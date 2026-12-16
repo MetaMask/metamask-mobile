@@ -6,16 +6,14 @@ import { useSelector } from 'react-redux';
 import QRScanner from '../QRScanner';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import DeviceAdded from '../AddDeviceToWallet/DeviceAdded';
-import { showExtensionCancelledErrorSheet } from '../../../core/QrSync/showExtensionCancelledErrorSheet';
-import { useAddDeviceResetToInstructionsListener } from '../../../core/QrSync/useAddDeviceResetToInstructionsListener';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import SyncFailure from '../AddDeviceToWallet/SyncFailure';
 import { useTheme } from '../../../util/theme';
 import { createNavigationDetails } from '../../../util/navigation/navUtils';
 import Routes from '../../../constants/navigation/Routes';
 import createStyles from './styles';
 import { ButtonIconSize, IconName } from '@metamask/design-system-react-native';
 import { endTrace, trace, TraceName } from '../../../util/trace';
-import { QrSyncPhases } from '../../../core/QrSync/constants';
-import type { QrSyncPhase } from '../../../core/QrSync/types';
 import {
   QrSyncOperations,
   QrSyncSurfaces,
@@ -26,8 +24,6 @@ import { useMessenger } from '../../../hooks/useMessenger';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { RouteMessengerInstance } from './messenger';
 import {
-  selectQrSyncError,
-  selectQrSyncPhase,
   selectQrSyncPresentation,
   selectQrSyncShouldShowOtpSheet,
 } from '../../../selectors/qrSyncController';
@@ -35,11 +31,6 @@ import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagControl
 import { useQrSyncImportNavigation } from '../../../core/QrSync/useQrSyncImportNavigation';
 import { showAddDeviceVerificationSheet } from '../../../core/QrSync/showAddDeviceVerificationSheet';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
-
-const DEVICE_LINKED_WAIT_PHASES: ReadonlySet<QrSyncPhase> = new Set([
-  QrSyncPhases.AWAITING_SYNC_READY,
-  QrSyncPhases.REVIEWING_IMPORT,
-]);
 
 export enum QRTabSwitcherScreens {
   Scanner,
@@ -78,6 +69,13 @@ export interface QRTabSwitcherParams {
   initialScreen?: QRTabSwitcherScreens;
   disableTabber?: boolean;
   origin?: string;
+  /**
+   * Verified hostname of the site that asked for the scan, shown on the
+   * camera screen when `origin` is `AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST`.
+   * Omit it when the requester's identity can't be verified (WalletConnect,
+   * SDK, MetaMask Connect); the scanner then shows "External app".
+   */
+  requesterName?: string;
   networkName?: string;
 }
 
@@ -89,52 +87,18 @@ const QRTabSwitcher = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const messenger = useMessenger<RouteMessengerInstance>();
-  const { onScanError, onScanSuccess, onStartScan, origin } =
+  const { onScanError, onScanSuccess, onStartScan, origin, requesterName } =
     route.params as QRTabSwitcherParams;
 
   const isAddDeviceOrigin = origin === Routes.ONBOARDING.ADD_DEVICE_TO_WALLET;
-  const phase = useSelector(selectQrSyncPhase);
   const presentation = useSelector(selectQrSyncPresentation);
   const shouldShowOtpSheet = useSelector(selectQrSyncShouldShowOtpSheet);
-  const qrSyncError = useSelector(selectQrSyncError);
   const hasOpenedVerificationSheetRef = useRef(false);
-  const hasShownExtensionCancelSheetRef = useRef(false);
-  const prevPhaseRef = useRef(phase);
-  const keepWaitingScreenAfterCancelRef = useRef(false);
-
-  if (isAddDeviceOrigin) {
-    if (
-      phase === QrSyncPhases.INITIALIZING ||
-      phase === QrSyncPhases.DISPLAYING_OTP
-    ) {
-      keepWaitingScreenAfterCancelRef.current = false;
-    } else if (
-      DEVICE_LINKED_WAIT_PHASES.has(prevPhaseRef.current) &&
-      (phase === QrSyncPhases.IDLE || phase === QrSyncPhases.FAILED)
-    ) {
-      keepWaitingScreenAfterCancelRef.current = true;
-    }
-  }
-
-  const showExtensionCancelSheetOnce = useCallback(() => {
-    if (hasShownExtensionCancelSheetRef.current) {
-      return;
-    }
-
-    hasShownExtensionCancelSheetRef.current = true;
-    showExtensionCancelledErrorSheet(navigation, {
-      errorMessage: qrSyncError?.message,
-    });
-  }, [navigation, qrSyncError?.message]);
+  const isLeavingAddDeviceFlowRef = useRef(false);
 
   const showVerificationSheet = useCallback(() => {
     showAddDeviceVerificationSheet(navigation);
   }, [navigation]);
-
-  const resetExtensionCancelSheetState = useCallback(() => {
-    hasShownExtensionCancelSheetRef.current = false;
-    keepWaitingScreenAfterCancelRef.current = false;
-  }, []);
 
   useEffect(() => {
     if (!isAddDeviceOrigin) {
@@ -155,53 +119,6 @@ const QRTabSwitcher = () => {
   }, [isAddDeviceOrigin, shouldShowOtpSheet, showVerificationSheet]);
 
   useQrSyncImportNavigation({ enabled: isAddDeviceOrigin });
-
-  const showDeviceAddedLoader =
-    isAddDeviceOrigin &&
-    (presentation === 'device-linked' ||
-      keepWaitingScreenAfterCancelRef.current);
-
-  useEffect(() => {
-    if (!isAddDeviceOrigin) {
-      return;
-    }
-
-    if (
-      phase === QrSyncPhases.INITIALIZING ||
-      phase === QrSyncPhases.DISPLAYING_OTP
-    ) {
-      hasShownExtensionCancelSheetRef.current = false;
-    }
-  }, [isAddDeviceOrigin, phase]);
-
-  useEffect(() => {
-    if (!isAddDeviceOrigin) {
-      prevPhaseRef.current = phase;
-      return;
-    }
-
-    const previousPhase = prevPhaseRef.current;
-    const wasWaitingOnExtension = DEVICE_LINKED_WAIT_PHASES.has(previousPhase);
-
-    if (
-      wasWaitingOnExtension &&
-      (phase === QrSyncPhases.IDLE || phase === QrSyncPhases.FAILED)
-    ) {
-      showExtensionCancelSheetOnce();
-    }
-
-    prevPhaseRef.current = phase;
-  }, [isAddDeviceOrigin, phase, showExtensionCancelSheetOnce]);
-
-  useAddDeviceResetToInstructionsListener({
-    enabled: isAddDeviceOrigin,
-    navigation,
-    shouldGoBack: true,
-    onReset: resetExtensionCancelSheetState,
-    onNavigateBack: () => {
-      navigation.navigate(Routes.ONBOARDING.ADD_DEVICE_TO_WALLET);
-    },
-  });
 
   // QR scanner displays camera view for scanning codes
   const selectedIndex = QRTabSwitcherScreens.Scanner;
@@ -247,6 +164,7 @@ const QRTabSwitcher = () => {
     // waiting UI is still device-linked. Skipping cancel + goBack only pops the
     // scanner and AddDevice remounts the same waiting screen.
     if (isAddDeviceOrigin) {
+      isLeavingAddDeviceFlowRef.current = true;
       Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
         () => undefined,
       );
@@ -267,7 +185,33 @@ const QRTabSwitcher = () => {
     }
   }, [isAddDeviceOrigin, messenger, navigation, onScanError]);
 
-  if (showDeviceAddedLoader) {
+  const handleSyncFailureBack = useCallback(() => {
+    Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
+      () => undefined,
+    );
+    navigation.goBack();
+  }, [messenger, navigation]);
+
+  const handleSyncFailureTryAgain = useCallback(() => {
+    Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
+      () => undefined,
+    );
+  }, [messenger]);
+
+  if (isAddDeviceOrigin && presentation === 'error') {
+    return (
+      <SyncFailure
+        onBack={handleSyncFailureBack}
+        onTryAgain={handleSyncFailureTryAgain}
+      />
+    );
+  }
+
+  if (isAddDeviceOrigin && isLeavingAddDeviceFlowRef.current) {
+    return null;
+  }
+
+  if (isAddDeviceOrigin && presentation === 'device-linked') {
     return <DeviceAdded onCancel={goBack} />;
   }
 
@@ -279,6 +223,7 @@ const QRTabSwitcher = () => {
           onScanSuccess={resolvedOnScanSuccess ?? (() => undefined)}
           onStartScan={onStartScan}
           origin={origin}
+          requesterName={requesterName}
           shouldDismissOnScan={
             origin !== Routes.ONBOARDING.ADD_DEVICE_TO_WALLET
           }

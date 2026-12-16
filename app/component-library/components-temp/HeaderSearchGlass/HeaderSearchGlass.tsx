@@ -40,7 +40,6 @@ const SearchFieldGlass = ({
         // The capsule draws the fill and the outline.
         className={withClass(
           'h-12 flex-1 border-0 bg-transparent',
-          textFieldSearchProps.twClassName,
           textFieldSearchProps.className,
         )}
       />
@@ -52,18 +51,13 @@ const ScreenRowGlass = ({
   variant: _variant,
   textFieldSearchProps,
   className,
-  twClassName,
   onPressBackButton,
   backButtonProps,
   ...boxProps
 }: HeaderSearchScreenProps) => (
   <Box
     {...boxProps}
-    className={withClass(
-      `${BASE_CLASS} ml-1 mr-4 gap-2`,
-      twClassName,
-      className,
-    )}
+    className={withClass(`${BASE_CLASS} ml-1 mr-4 gap-2`, className)}
   >
     <ButtonIconGlass
       isCapsule
@@ -80,14 +74,13 @@ const InlineRowGlass = ({
   variant: _variant,
   textFieldSearchProps,
   className,
-  twClassName,
   onPressCancelButton,
   cancelButtonProps,
   ...boxProps
 }: HeaderSearchInlineProps) => (
   <Box
     {...boxProps}
-    className={withClass(`${BASE_CLASS} mx-4 gap-2`, twClassName, className)}
+    className={withClass(`${BASE_CLASS} mx-4 gap-2`, className)}
   >
     <SearchFieldGlass textFieldSearchProps={textFieldSearchProps} />
     <CapsuleGlass className="h-12">
@@ -99,7 +92,6 @@ const InlineRowGlass = ({
           ...cancelButtonProps?.textProps,
           className: withClass(
             'text-default',
-            cancelButtonProps?.textProps?.twClassName,
             cancelButtonProps?.textProps?.className,
           ),
         }}

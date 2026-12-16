@@ -5,12 +5,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Image,
-  RefreshControl,
-  ScrollView,
-  useWindowDimensions,
-} from 'react-native';
+import { Image, Platform, useWindowDimensions } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { useQueryClient } from '@tanstack/react-query';
 import Animated from 'react-native-reanimated';
 import {
@@ -32,6 +28,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
 import { useApplePaySplashPrompt } from '../ApplePaySplash/useApplePaySplashPrompt';
+import { useApplePayUnavailable } from '../../hooks/useApplePayUnavailable';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconName } from '../../../../../component-library/components/Icons/Icon';
@@ -46,7 +43,6 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { useTheme } from '../../../../../util/theme';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import Engine from '../../../../../core/Engine';
 import I18n, { strings } from '../../../../../../locales/i18n';
@@ -80,6 +76,7 @@ import {
 } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import {
   isCardUkMigrationEligible,
+  selectCardTravelEnabled,
   selectMetalCardCheckoutFeatureFlag,
 } from '../../../../../selectors/featureFlagController/card';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
@@ -128,6 +125,7 @@ import CardActionsButtons from './components/CardActionsButtons';
 import CardBalanceDisplay from './components/CardBalanceDisplay';
 import CardMessageBox from '../../components/CardMessageBox/CardMessageBox';
 import { formatWithThreshold } from '../../../../../util/assets';
+import { formatCardRawBalance } from '../../util/formatCardTokenBalance';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import CardImageSection from './components/CardImageSection';
 import cardArtFallbackPng from '../../../../../images/mm_card_regular.png';
@@ -215,12 +213,12 @@ const CardHome = () => {
   const isMetalCardCheckoutEnabled = useSelector(
     selectMetalCardCheckoutFeatureFlag,
   );
+  const isTravelEnabled = useSelector(selectCardTravelEnabled);
   const navigation = useNavigation<AppNavigationProp>();
   const isFocused = useIsFocused();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const route =
     useRoute<RouteProp<{ params: CardHomeRouteParams }, 'params'>>();
-  const theme = useTheme();
   const tw = useTailwind();
   const { width: windowWidth } = useWindowDimensions();
   const [activeHomeSegment, setActiveHomeSegment] = useState<CardHomeSegment>(
@@ -305,9 +303,19 @@ const CardHome = () => {
   const isBlocked = data?.card?.status === CardStatus.BLOCKED;
 
   const platformWallet = getWalletTypeForPlatform();
+  // Apple Pay is not available in every Card region; in those regions iOS
+  // has no wallet to set up at all. Gate on the same country wallet
+  // provisioning resolves against (`walletProvisioning.countryCode`), not the
+  // selected onboarding country, so the gate agrees with the provisioning
+  // flag when the two signals differ. See `useApplePayUnavailable`.
+  const applePayUnavailable = useApplePayUnavailable(
+    data?.walletProvisioning?.countryCode,
+  );
+  const applePayUnavailableOnIos = applePayUnavailable && Platform.OS === 'ios';
   const platformWalletSupported =
     platformWallet === 'apple_wallet'
-      ? capabilities?.pushProvisioning?.applePay === true
+      ? capabilities?.pushProvisioning?.applePay === true &&
+        !applePayUnavailableOnIos
       : capabilities?.pushProvisioning?.googlePay === true;
   const {
     initiateProvisioning,
@@ -319,12 +327,16 @@ const CardHome = () => {
     canOpenInWallet,
     openInWallet,
     walletEntry,
-  } = useCardWalletProvisioning(data, { platformWalletSupported });
+  } = useCardWalletProvisioning(data, {
+    platformWalletSupported,
+    walletAvailable: !applePayUnavailableOnIos,
+  });
   useApplePaySplashPrompt({
     canAddToWallet,
     isPushProvisioningLoading,
     countryCode: data?.walletProvisioning?.countryCode,
     cardProcessor: data?.walletProvisioning?.cardProcessor,
+    applePayUnavailable,
   });
   const pendingDevicesLabel = formatPendingDevices(pendingVerificationDevices);
   const handleOpenInWallet = useCallback(() => {
@@ -601,9 +613,10 @@ const CardHome = () => {
         currency: currentCurrency?.toUpperCase() || 'USD',
       });
     }
-    return `${credit.creditBalance} ${
-      credit.creditCurrency?.toUpperCase() ?? ''
-    }`.trim();
+    return formatCardRawBalance(
+      credit.creditBalance,
+      credit.creditCurrency?.toUpperCase() ?? '',
+    );
   }, [
     credit.creditFiatNumber,
     credit.creditBalance,
@@ -864,7 +877,7 @@ const CardHome = () => {
       accessibilityLabel: strings('card.card_home.more_button_label'),
       testID: CardHomeSelectors.MORE_BUTTON,
       // Matches MoneyHeader: the default press fill covers the glass capsule.
-      twClassName: 'bg-transparent',
+      className: 'bg-transparent',
     }),
     [],
   );
@@ -893,7 +906,9 @@ const CardHome = () => {
     !hasSetupActions &&
     effectiveActions.some((a) => a.type === 'add_funds');
   const isCardDetailsVisible =
-    (!!actions.cardDetailsImageUrl || !!actions.cardSensitiveDetails) &&
+    (!!actions.cardDetailsImageUrl ||
+      !!actions.cardDetailsHostedPageUrl ||
+      !!actions.cardSensitiveDetails) &&
     isAuthenticated;
   const isFreezeLoading =
     actions.freeze.isPending || actions.unfreeze.isPending;
@@ -906,7 +921,8 @@ const CardHome = () => {
     actions.isCardDetailsLoading ||
     actions.isSensitiveDetailsLoading ||
     Boolean(actions.cardSensitiveDetails) ||
-    Boolean(actions.cardDetailsImageUrl);
+    Boolean(actions.cardDetailsImageUrl) ||
+    Boolean(actions.cardDetailsHostedPageUrl);
 
   // Offline: no Rive, on every hardware tier. A low-end phone on a slow
   // cell connection skips it too. An unknown network keeps the animation.
@@ -973,8 +989,8 @@ const CardHome = () => {
 
   // Activity / Manage segments only in the active and frozen states of a
   // fully set-up card whose history is the provider feed. Money-history users
-  // keep the management list with its history row, since the Activity panel
-  // previews provider transactions only.
+  // keep the management list, since the Activity panel previews provider
+  // transactions only.
   const showHomeSegments =
     transactionHistoryDestination === 'card' &&
     !isLoading &&
@@ -1151,17 +1167,9 @@ const CardHome = () => {
           }
           title={strings(waitingCopy.titleKey)}
           description={strings(waitingCopy.descriptionKey)}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={() => {
-                void handleRefresh();
-              }}
-              colors={[theme.colors.primary.default]}
-              tintColor={theme.colors.icon.default}
-              testID={CardHomeSelectors.SETUP_PENDING_REFRESH_CONTROL}
-            />
-          }
+          refreshing={isRefreshing}
+          onRefresh={handleRefresh}
+          isActive={isFocused}
           primaryButton={
             isAuthenticated
               ? {
@@ -1213,6 +1221,7 @@ const CardHome = () => {
                 actions.isSensitiveDetailsLoading
               }
               cardDetailsImageUrl={actions.cardDetailsImageUrl}
+              cardDetailsHostedPageUrl={actions.cardDetailsHostedPageUrl}
               isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
               onImageLoad={actions.onCardDetailsImageLoad}
               onImageError={actions.onCardDetailsImageError}
@@ -1244,6 +1253,7 @@ const CardHome = () => {
           actions.isCardDetailsLoading || actions.isSensitiveDetailsLoading
         }
         cardDetailsImageUrl={actions.cardDetailsImageUrl}
+        cardDetailsHostedPageUrl={actions.cardDetailsHostedPageUrl}
         isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
         onImageLoad={actions.onCardDetailsImageLoad}
         onImageError={actions.onCardDetailsImageError}
@@ -1267,20 +1277,17 @@ const CardHome = () => {
         // Shown whenever the old footer links showed (every non-loading state).
         endButtonIconProps={isLoading ? undefined : [moreButtonProps]}
       />
-      <ScrollView
-        style={tw.style('flex-1 bg-background-default')}
-        showsVerticalScrollIndicator={false}
-        alwaysBounceVertical={false}
-        contentContainerStyle={tw.style('flex-grow pb-8')}
-        testID={CardHomeSelectors.CARD_VIEW_TITLE}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            colors={[theme.colors.primary.default]}
-            tintColor={theme.colors.icon.default}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        isActive={isFocused}
+        scrollViewProps={{
+          style: tw.style('flex-1 bg-background-default'),
+          showsVerticalScrollIndicator: false,
+          alwaysBounceVertical: false,
+          contentContainerStyle: tw.style('flex-grow pb-8'),
+          testID: CardHomeSelectors.CARD_VIEW_TITLE,
+        }}
       >
         {isLoading ? (
           <CardHomeLoadingSkeleton />
@@ -1515,14 +1522,9 @@ const CardHome = () => {
                 onRetry={() => {
                   void refetchRecentTransactions();
                 }}
-                onSeeAll={
-                  transactionHistoryDestination
-                    ? () =>
-                        actions.transactionHistoryAction(
-                          transactionHistoryDestination,
-                        )
-                    : undefined
-                }
+                onSeeAll={() => {
+                  actions.transactionHistoryAction();
+                }}
                 onTransactionPress={handleRecentTransactionPress}
                 privacyMode={privacyMode}
               />
@@ -1602,6 +1604,7 @@ const CardHome = () => {
                     data?.primaryFundingAsset?.symbol
                   }
                   isMetalCardCheckoutEnabled={isMetalCardCheckoutEnabled}
+                  isTravelEnabled={isTravelEnabled}
                   isAuthenticated={isAuthenticated}
                   isLoading={isLoading}
                   hasSetupActions={hasSetupActions}
@@ -1624,6 +1627,7 @@ const CardHome = () => {
                   }
                   showHowToUseApplePay={isCardInWallet && !canAddToWallet}
                   onHowToUseApplePay={actions.howToUseApplePayAction}
+                  applePayUnavailable={applePayUnavailable}
                   showUnlinkMoneyAccount={canUnlinkMoneyAccount}
                   onUnlinkMoneyAccount={() =>
                     actions.unlinkMoneyAccountAction(
@@ -1641,30 +1645,28 @@ const CardHome = () => {
                   onCashback={actions.cashbackAction}
                   onTravel={actions.navigateToTravelPage}
                   onTransactionHistory={
-                    transactionHistoryDestination
-                      ? () =>
-                          actions.transactionHistoryAction(
-                            transactionHistoryDestination,
-                          )
+                    transactionHistoryDestination === 'card'
+                      ? () => {
+                          actions.transactionHistoryAction();
+                        }
                       : undefined
                   }
                   showTransactionHistoryDuringSetup={
                     isImmersve && hasSetupActions
-                  }
-                  showTransactionHistoryRow={
-                    transactionHistoryDestination === 'money'
                   }
                 />
               )}
 
             <CardScreenshotDeterrent
               enabled={
-                !!actions.cardDetailsImageUrl || !!actions.cardSensitiveDetails
+                !!actions.cardDetailsImageUrl ||
+                !!actions.cardDetailsHostedPageUrl ||
+                !!actions.cardSensitiveDetails
               }
             />
           </>
         )}
-      </ScrollView>
+      </PullToRefreshScrollView>
       {/* Outside the ScrollView so the sheet covers the whole screen,
           header included, and does not scroll with the list. */}
       {moreSheet}

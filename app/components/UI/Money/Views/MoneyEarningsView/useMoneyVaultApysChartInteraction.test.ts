@@ -4,7 +4,7 @@ import {
   createChartGestureEvent,
   createMoneyVaultApyChartPoints,
 } from './EarningsChart.testUtils';
-import { MoneyVaultApysChartPoint } from './MoneyVaultApysChart.types';
+import type { MoneyVaultApysChartPoint } from './MoneyVaultApysChart.types';
 
 const points = createMoneyVaultApyChartPoints();
 

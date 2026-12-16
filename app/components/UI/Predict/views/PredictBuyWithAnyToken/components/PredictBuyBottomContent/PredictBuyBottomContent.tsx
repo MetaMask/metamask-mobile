@@ -25,7 +25,7 @@ const PredictBuyBottomContent = ({
   return (
     <Box
       flexDirection={BoxFlexDirection.Column}
-      twClassName={`px-4 pb-0${hideBorder ? '' : ' border-t border-muted'}`}
+      className={`px-4 pb-0${hideBorder ? '' : ' border-t border-muted'}`}
     >
       <Box justifyContent={BoxJustifyContent.Center} className="gap-2">
         <Box className="w-full">{children}</Box>

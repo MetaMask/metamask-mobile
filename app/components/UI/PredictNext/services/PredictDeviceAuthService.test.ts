@@ -150,6 +150,7 @@ const deferred = <T>() => {
 const installRefreshableVenueProfileFixture = () => {
   const client = new RemoteVenueProfileClient({
     clientVersion: 'test',
+    clientPlatform: 'ios',
     fetch: jest.fn(),
   });
   const fetchRevoked = jest.spyOn(client, 'fetchRevoked').mockResolvedValue({

@@ -13,6 +13,7 @@ import {
   CandlePeriod,
   TimeDuration,
   getPerpsDisplaySymbol,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import {
   PERPS_EVENT_PROPERTY,
@@ -50,6 +51,7 @@ import { useIsPriceDeviatedAboveThreshold } from '../../../hooks/useIsPriceDevia
 import { usePerpsLiveCandles } from '../../../hooks/stream/usePerpsLiveCandles';
 import { usePerpsLiveOrders } from '../../../hooks/stream/usePerpsLiveOrders';
 import { getPerpsChartAnalyticsProperties } from '../../../utils/chartAnalytics';
+import { matchesPerpsProvider } from '../../../utils/marketUtils';
 import {
   buildChartOverlayLines,
   getChartLimitOrderLines,
@@ -59,10 +61,7 @@ import { CandlePeriodSelector } from '../../../../Charts/CandlePeriodSelector';
 import PerpsChartFullscreenModal from '../../../components/PerpsChartFullscreenModal/PerpsChartFullscreenModal';
 import PerpsOHLCVBar from '../../../components/PerpsOHLCVBar';
 import PerpsPriceDeviationWarning from '../../../components/PerpsPriceDeviationWarning';
-import TradingViewChart, {
-  type OhlcData,
-  type TradingViewChartRef,
-} from '../../../components/TradingViewChart';
+import { type OhlcData } from '../../../components/TradingViewChart';
 import PerpsMarketSummary from '../../../components/PerpsMarketSummary';
 
 // Panel stays 344px (Figma): 288 chart + 32 nav row + 8 gap + 16 padding.
@@ -80,10 +79,13 @@ const PRO_CHART_BUTTON = {
 interface PerpsProChartPanelProps {
   symbol: string;
   selectedCandlePeriod: CandlePeriod;
-  isAdvancedChartEnabled: boolean;
-  configuredChartLibrary: string;
   effectiveChartLibrary: string;
   marketContextKey: string;
+  /**
+   * Readiness identity for this chart, owned by the parent so it matches the
+   * key the parent compares resolved states against.
+   */
+  chartContextKey: string;
   isMarketContextReady: boolean;
   onCandlePeriodChange: (period: CandlePeriod) => void;
   onMorePress: () => void;
@@ -101,6 +103,8 @@ interface PerpsProChartPanelProps {
    * Falls back to symbol+provider derivation when absent.
    */
   marketId?: string;
+  /** Exchange the market belongs to; scopes candles and market metadata. */
+  providerId?: PerpsProviderType;
   onResolvedStateChange?: (
     symbol: string,
     state: PerpsMarketDetailSectionState,
@@ -116,11 +120,11 @@ interface PerpsProChartPanelProps {
  */
 const PerpsProChartPanel = ({
   symbol,
+  providerId,
   selectedCandlePeriod,
-  isAdvancedChartEnabled,
-  configuredChartLibrary,
   effectiveChartLibrary,
   marketContextKey,
+  chartContextKey,
   isMarketContextReady,
   onCandlePeriodChange,
   onMorePress,
@@ -143,12 +147,9 @@ const PerpsProChartPanel = ({
     useState(false);
   const [inlineViewportRevision, setInlineViewportRevision] = useState(0);
   const [ohlcData, setOhlcData] = useState<OhlcData | null>(null);
-  const chartRef = useRef<TradingViewChartRef>(null);
-  const previousIntervalRef = useRef<CandlePeriod | null>(null);
-  const chartContextKey = `${symbol}|${marketContextKey}|${selectedCandlePeriod}|${configuredChartLibrary}`;
 
   // Pro-only: the Advanced Chart unmounts while collapsed, so drop its last
-  // reported close. Symbol/period/flag resets are owned by
+  // reported close. Symbol/period resets are owned by
   // `usePerpsSyncedChartPrice` (same as Lite).
   useEffect(() => {
     if (!isChartExpanded) {
@@ -163,8 +164,6 @@ const PerpsProChartPanel = ({
 
   const {
     candleData,
-    isLoading,
-    hasHistoricalData,
     fetchMoreHistory,
     deliveryRevision = 0,
   } = usePerpsLiveCandles({
@@ -174,6 +173,7 @@ const PerpsProChartPanel = ({
     throttleMs: 1000,
     resetKey: marketContextKey,
     enabled: isMarketContextReady,
+    providerId,
   });
   const previousDeliveryRevisionRef = useRef(deliveryRevision);
   useEffect(() => {
@@ -200,37 +200,7 @@ const PerpsProChartPanel = ({
     onResolvedStateChange?.(symbol, 'loading', chartContextKey);
   }, [
     chartContextKey,
-    isAdvancedChartEnabled,
     isChartExpanded,
-    isMarketContextReady,
-    onResolvedStateChange,
-    selectedCandlePeriod,
-    symbol,
-  ]);
-
-  useEffect(() => {
-    if (
-      isChartExpanded &&
-      isMarketContextReady &&
-      !isAdvancedChartEnabled &&
-      candleData?.symbol === symbol &&
-      candleData.interval === selectedCandlePeriod &&
-      !isLoading
-    ) {
-      onResolvedStateChange?.(
-        symbol,
-        hasHistoricalData ? 'content' : 'empty',
-        chartContextKey,
-      );
-    }
-  }, [
-    candleData?.interval,
-    candleData?.symbol,
-    chartContextKey,
-    hasHistoricalData,
-    isAdvancedChartEnabled,
-    isChartExpanded,
-    isLoading,
     isMarketContextReady,
     onResolvedStateChange,
     selectedCandlePeriod,
@@ -254,19 +224,24 @@ const PerpsProChartPanel = ({
   );
   const { existingPosition } = useHasExistingPosition({
     asset: symbol,
+    providerId,
     loadOnMount: true,
   });
   const { orders: liveOrders } = usePerpsLiveOrders({ hideTpSl: true });
-  const { marketData } = usePerpsMarketData({ asset: symbol });
+  const { marketData } = usePerpsMarketData({ asset: symbol, providerId });
   const {
     isDeviatedAboveThreshold: isTradingHalted,
     isLoading: isLoadingTradingHalted,
-  } = useIsPriceDeviatedAboveThreshold(symbol);
+  } = useIsPriceDeviatedAboveThreshold(symbol, providerId);
 
   const limitOrders = useMemo(() => {
-    const marketOrders = liveOrders.filter((order) => order.symbol === symbol);
+    const marketOrders = liveOrders.filter(
+      (order) =>
+        order.symbol === symbol &&
+        matchesPerpsProvider(order.providerId, providerId),
+    );
     return getChartLimitOrderLines(marketOrders);
-  }, [liveOrders, symbol]);
+  }, [liveOrders, providerId, symbol]);
 
   const tpslLines = useMemo(() => {
     const chartPriceStr =
@@ -278,16 +253,6 @@ const PerpsProChartPanel = ({
       limitOrders,
     });
   }, [currentPrice, existingPosition, limitOrders]);
-
-  useEffect(() => {
-    const hasIntervalChanged =
-      previousIntervalRef.current !== selectedCandlePeriod;
-
-    if (hasIntervalChanged && candleData?.interval === selectedCandlePeriod) {
-      chartRef.current?.zoomToLatestCandle(visibleCandleCount);
-      previousIntervalRef.current = selectedCandlePeriod;
-    }
-  }, [candleData, selectedCandlePeriod, visibleCandleCount]);
 
   const handleToggleChartExpanded = useCallback(
     (expanded: boolean) => {
@@ -358,17 +323,21 @@ const PerpsProChartPanel = ({
       testID={PerpsProMarketViewSelectorsIDs.CHART_SKELETON}
     />
   );
-  if (isMarketContextReady && isAdvancedChartEnabled) {
+  if (isMarketContextReady) {
     chartContent = (
       <PerpsAdvancedChart
-        key={`${symbol}|${marketContextKey}|${inlineViewportRevision}`}
+        key={`${symbol}|${providerId ?? ''}|${marketContextKey}|${inlineViewportRevision}`}
         symbol={symbol}
+        providerId={providerId}
         interval={selectedCandlePeriod}
         visibleCandleCount={visibleCandleCount}
         height={PRO_CHART_HEIGHT}
         tpslLines={tpslLines}
         positionSize={existingPosition?.size}
-        szDecimals={marketData?.szDecimals}
+        // marketData still holds the previous market until the new fetch lands.
+        szDecimals={
+          marketData?.name === symbol ? marketData.szDecimals : undefined
+        }
         onCrosshairDataChange={setOhlcData}
         onLatestPriceChange={onLatestPriceChange}
         onResolved={handleAdvancedChartResolved}
@@ -382,35 +351,12 @@ const PerpsProChartPanel = ({
         showIndicatorBar
       />
     );
-  } else if (
-    isMarketContextReady &&
-    candleData?.symbol === symbol &&
-    candleData.interval === selectedCandlePeriod &&
-    !isLoading
-  ) {
-    chartContent = (
-      <TradingViewChart
-        key={`${symbol}|${marketContextKey}|${inlineViewportRevision}`}
-        ref={chartRef}
-        candleData={candleData}
-        height={PRO_CHART_HEIGHT}
-        visibleCandleCount={visibleCandleCount}
-        tpslLines={tpslLines}
-        symbol={symbol}
-        showOverlay={false}
-        coloredVolume
-        onOhlcDataChange={setOhlcData}
-        onNeedMoreHistory={fetchMoreHistory}
-        onVisibleCandleCountChange={onVisibleCandleCountChange}
-        testID={PerpsProMarketViewSelectorsIDs.CHART_LIGHTWEIGHT}
-      />
-    );
   }
 
   return (
     <>
       <PerpsMarketSummary
-        providerId={marketData?.providerId}
+        providerId={providerId ?? marketData?.providerId}
         symbol={symbol}
         currentPrice={currentPrice}
         testID={PerpsProMarketViewSelectorsIDs.MARKET_SUMMARY}
@@ -474,11 +420,11 @@ const PerpsProChartPanel = ({
                   selectedPeriod={selectedCandlePeriod}
                   onPeriodChange={onCandlePeriodChange}
                   onMorePress={onMorePress}
-                  twClassName="flex-1 py-0"
-                  groupTwClassName="gap-2"
+                  className="flex-1 py-0"
+                  groupClassName="gap-2"
                   filterVariant={FilterButtonVariant.Secondary}
-                  periodButtonTwClassName="h-8 rounded-lg px-1"
-                  moreButtonTwClassName="h-8 rounded-lg px-1"
+                  periodButtonClassName="h-8 rounded-lg px-1"
+                  moreButtonClassName="h-8 rounded-lg px-1"
                   textVariant={TextVariant.BodySm}
                   fillWidth
                   testID={PerpsProMarketViewSelectorsIDs.CHART_PERIOD_SELECTOR}
@@ -534,10 +480,12 @@ const PerpsProChartPanel = ({
           onClose={handleFullscreenChartClose}
           onIntervalChange={onCandlePeriodChange}
           onVisibleCandleCountChange={onVisibleCandleCountChange}
-          isAdvancedChartEnabled={isAdvancedChartEnabled}
+          providerId={providerId}
           symbol={symbol}
           positionSize={existingPosition?.size}
-          szDecimals={marketData?.szDecimals}
+          szDecimals={
+            marketData?.name === symbol ? marketData.szDecimals : undefined
+          }
           fallbackFetchMoreHistory={fetchMoreHistory}
         />
       )}

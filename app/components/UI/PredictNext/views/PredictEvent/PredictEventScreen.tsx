@@ -58,7 +58,12 @@ import {
   type MarketGroupProjection,
 } from './internal/createMarketGroupProjection';
 import { usePredictNextEventShare } from './internal/usePredictNextEventShare';
+import { markPredictEventViewed } from '../../analytics/predictSession';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
+import {
+  EventScreenAnalyticsProvider,
+  useEventScreenAnalytics,
+} from './internal/eventAnalytics';
 
 type RulesTarget =
   | { type: 'event' }
@@ -171,6 +176,7 @@ const EventLoadedHeader = React.memo(
         return (
           <PredictGameMarketHistory
             venueId={event.venueId}
+            game={game}
             home={{
               market: winnerQuotes.home.market,
               outcome: winnerQuotes.home.outcome,
@@ -328,12 +334,21 @@ const StandardEventContent = ({
   useEffect(() => {
     setRulesTarget(null);
   }, [event.id]);
+  const { trackInteraction } = useEventScreenAnalytics();
   const handleEventRulesPress = useCallback(() => {
+    trackInteraction('rules_opened', { rules_scope: 'event' });
     setRulesTarget({ type: 'event' });
-  }, []);
-  const handleMarketRulesPress = useCallback((market: PredictMarket) => {
-    setRulesTarget({ type: 'market', marketId: market.id });
-  }, []);
+  }, [trackInteraction]);
+  const handleMarketRulesPress = useCallback(
+    (market: PredictMarket) => {
+      trackInteraction('rules_opened', {
+        rules_scope: 'market',
+        market_id: market.id,
+      });
+      setRulesTarget({ type: 'market', marketId: market.id });
+    },
+    [trackInteraction],
+  );
   const handleRulesClose = useCallback(() => {
     setRulesTarget(null);
   }, []);
@@ -343,13 +358,13 @@ const StandardEventContent = ({
   });
   const handlePositionCashOut = useCallback(
     (position: PredictPosition) => {
-      openCashOut(position, liveEventRef.current);
+      openCashOut(position, liveEventRef.current, 'event_position_card');
     },
     [openCashOut],
   );
   const handleMarketOrder = useCallback(
     (market: PredictMarket, outcome: (typeof market.outcomes)[number]) => {
-      openBuyOrder(liveEventRef.current, market, outcome);
+      openBuyOrder(liveEventRef.current, market, outcome, 'event_market_card');
     },
     [openBuyOrder],
   );
@@ -416,7 +431,7 @@ const StandardEventContent = ({
  * Event with a parsed `window`) gets the Up/Down page; everything else the
  * standard Event screen.
  */
-export const PredictEventScreen = (): React.ReactElement => {
+const PredictEventRoute = (): React.ReactElement => {
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const { venueId, eventId, titleSnapshot } =
@@ -436,6 +451,12 @@ export const PredictEventScreen = (): React.ReactElement => {
       isUpDown: Boolean(upDownWindow),
     },
   });
+  const viewedEventId = query.data?.id;
+  useEffect(() => {
+    if (viewedEventId !== undefined) {
+      markPredictEventViewed(venueId, viewedEventId);
+    }
+  }, [venueId, viewedEventId]);
   useEffect(() => {
     if (query.isError) {
       setHasBlockingError(true);
@@ -450,6 +471,31 @@ export const PredictEventScreen = (): React.ReactElement => {
         : navigation.navigate(PredictNextRoutes.HOME),
     [navigation],
   );
+  // The standard screen reports its view from the Market list, which owns
+  // the active tab. The error state and the Up/Down page, which has no tabs,
+  // report here.
+  const { reportView, reportAssetView, reportError } =
+    useEventScreenAnalytics();
+  const shownEvent = query.data;
+  const shownEventRef = useRef(shownEvent);
+  shownEventRef.current = shownEvent;
+  useEffect(() => {
+    if (shownEventRef.current) {
+      reportAssetView(shownEventRef.current);
+    }
+  }, [viewedEventId, reportAssetView]);
+  const isErrorShown = !shownEvent && (query.isError || hasBlockingError);
+  useEffect(() => {
+    if (isErrorShown) {
+      reportError(eventId);
+    }
+  }, [eventId, isErrorShown, reportError]);
+  const isUpDown = Boolean(upDownWindow);
+  useEffect(() => {
+    if (isUpDown && shownEventRef.current) {
+      reportView(shownEventRef.current, 'up_down');
+    }
+  }, [isUpDown, shownEvent?.id, reportView]);
 
   if (query.data) {
     return upDownWindow ? (
@@ -502,3 +548,9 @@ export const PredictEventScreen = (): React.ReactElement => {
     </EventScreenLayout>
   );
 };
+
+export const PredictEventScreen = (): React.ReactElement => (
+  <EventScreenAnalyticsProvider>
+    <PredictEventRoute />
+  </EventScreenAnalyticsProvider>
+);

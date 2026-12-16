@@ -72,7 +72,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.cashback_screen.network_fee': 'Network fee',
       'card.cashback_screen.expected_to_receive': 'Expected to receive',
       'card.cashback_screen.to': 'To',
-      'card.card_spending_limit.money_account_label': 'Money account',
+      'card.card_spending_limit.money_account_label': 'MetaMask Money',
       'card.cashback_screen.withdraw': 'Withdraw',
       'card.cashback_screen.withdraw_unavailable': 'Withdrawal unavailable',
       'card.cashback_screen.withdrawal_success': 'Withdrawal completed',
@@ -88,11 +88,11 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.cashback_screen.funding_required.confirm_button_label':
         'Set up funding',
       'card.cashback_screen.money_account_required.title':
-        'Set up Money Account',
+        'Set up MetaMask Money',
       'card.cashback_screen.money_account_required.description':
-        'You need a linked Money Account before redeeming cashback.',
+        'Link MetaMask Money to redeem your mUSD back.',
       'card.cashback_screen.money_account_required.confirm_button_label':
-        'Set up Money Account',
+        'Set up MetaMask Money',
     };
     return translations[key] ?? key;
   },
@@ -165,6 +165,7 @@ let mockHookReturn = {
     type: string;
   } | null,
   isLoading: false,
+  isFetchingWallet: false,
   error: null as Error | null,
   estimation: null as {
     wei: string;
@@ -188,6 +189,20 @@ let mockHookReturn = {
 jest.mock('../../hooks/useRedeemableWallet', () => ({
   __esModule: true,
   default: jest.fn(() => mockHookReturn),
+}));
+
+const mockFetchCardHomeData = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('../../../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      CardController: {
+        fetchCardHomeData: (...args: unknown[]) =>
+          mockFetchCardHomeData(...args),
+      },
+    },
+  },
 }));
 
 import React from 'react';
@@ -238,6 +253,7 @@ describe('Cashback Component', () => {
     mockHookReturn = {
       wallet: null,
       isLoading: false,
+      isFetchingWallet: false,
       error: null,
       estimation: null,
       isEstimating: false,
@@ -283,6 +299,71 @@ describe('Cashback Component', () => {
 
       expect(
         screen.queryByTestId(CashbackSelectors.DETAILS_CARD),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('refetches only the wallet when the wallet query failed and retry is pressed', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.error = new Error('Network error');
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render();
+      fireEvent.press(
+        screen.getByTestId(CashbackSelectors.LOADING_ERROR_RETRY_BUTTON),
+      );
+
+      expect(fetchWallet).toHaveBeenCalledTimes(1);
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('forces a card home refetch only when card home data failed and retry is pressed', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render({ cardHomeDataStatus: 'error' });
+      fireEvent.press(
+        screen.getByTestId(CashbackSelectors.LOADING_ERROR_RETRY_BUTTON),
+      );
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+      expect(fetchWallet).not.toHaveBeenCalled();
+    });
+
+    it('retries both sources when the wallet and card home data both failed', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.error = new Error('Network error');
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render({ cardHomeDataStatus: 'error' });
+      fireEvent.press(
+        screen.getByTestId(CashbackSelectors.LOADING_ERROR_RETRY_BUTTON),
+      );
+
+      expect(fetchWallet).toHaveBeenCalledTimes(1);
+      expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('disables retry while the wallet refetch is in flight', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.error = new Error('Network error');
+      mockHookReturn.isFetchingWallet = true;
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render();
+      const retryButton = screen.getByTestId(
+        CashbackSelectors.LOADING_ERROR_RETRY_BUTTON,
+      );
+      fireEvent.press(retryButton);
+
+      expect(retryButton).toBeDisabled();
+      expect(fetchWallet).not.toHaveBeenCalled();
+    });
+
+    it('does not render the retry button when nothing failed', () => {
+      render();
+
+      expect(
+        screen.queryByTestId(CashbackSelectors.LOADING_ERROR_RETRY_BUTTON),
       ).not.toBeOnTheScreen();
     });
   });
@@ -591,12 +672,10 @@ describe('Cashback Component', () => {
         screen.getByTestId(CashbackSelectors.FUNDING_WARNING),
       ).toBeOnTheScreen();
       expect(
-        screen.getAllByText('Set up Money Account').length,
+        screen.getAllByText('Set up MetaMask Money').length,
       ).toBeGreaterThan(0);
       expect(
-        screen.getByText(
-          'You need a linked Money Account before redeeming cashback.',
-        ),
+        screen.getByText('Link MetaMask Money to redeem your mUSD back.'),
       ).toBeOnTheScreen();
 
       fireEvent.press(screen.getByTestId('confirm-button'));
@@ -1243,7 +1322,7 @@ describe('Cashback Component', () => {
         },
       });
 
-      expect(screen.getByText('Money account')).toBeOnTheScreen();
+      expect(screen.getByText('MetaMask Money')).toBeOnTheScreen();
     });
 
     it('renders the To row while the estimation is loading', () => {

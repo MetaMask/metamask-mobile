@@ -1,10 +1,14 @@
-import { getIntlDateTimeFormatter } from '../../../../../util/intl';
-import { parseApy, toApyPercent } from '../../utils/apy';
 import type {
-  VaultApyHistoryDailyPoint,
-  VaultApyHistoryDirection,
-  VaultApyHistoryResponse,
-} from '../../types/moneyHistoricalVaultApys';
+  ApyDirection,
+  ApyHistoryDailyApy,
+  ApyHistoryResponse,
+} from '@metamask/money-account-api-data-service';
+import I18n, { strings } from '../../../../../../locales/i18n';
+import {
+  getIntlDateTimeFormatter,
+  getIntlNumberFormatter,
+} from '../../../../../util/intl';
+import { parseApy, toApyPercent } from '../../utils/apy';
 import type {
   MoneyVaultApysChartGeometry,
   MoneyVaultApysChartModel,
@@ -22,30 +26,56 @@ export const APY_RANGE_DAYS: Record<MoneyVaultApysChartRange, number> = {
 };
 
 export const APY_RANGE_PERIODS: Record<
-  MoneyVaultApysChartRange,
+  Exclude<MoneyVaultApysChartRange, 'All'>,
   '7d' | '30d' | '90d' | '180d'
 > = {
   '1W': '7d',
   '1M': '30d',
   '3M': '90d',
   '6M': '180d',
-  All: '180d',
 };
 
 const CURRENT_APY_DAYS = 7;
 const MIN_DISPLAY_APY_PERCENT = 0.01;
+const SMALL_APY_PERCENT_DECIMAL_PLACES = 2;
+
+const formatMinimumApyPercentage = (): string =>
+  strings('money.earnings.apy_less_than_percentage', {
+    percentage: getIntlNumberFormatter(I18n.locale, {
+      minimumFractionDigits: SMALL_APY_PERCENT_DECIMAL_PLACES,
+      maximumFractionDigits: SMALL_APY_PERCENT_DECIMAL_PLACES,
+    }).format(MIN_DISPLAY_APY_PERCENT),
+  });
+
+const toDisplayApyPercent = (
+  apyDecimal: number | undefined,
+): number | undefined => {
+  if (apyDecimal === undefined) {
+    return undefined;
+  }
+
+  const roundedPercentage = toApyPercent(apyDecimal);
+  const rawPercentage = apyDecimal * 100;
+  if (roundedPercentage !== 0 || rawPercentage === 0) {
+    return roundedPercentage;
+  }
+
+  return Math.abs(rawPercentage) < MIN_DISPLAY_APY_PERCENT
+    ? rawPercentage
+    : Number(rawPercentage.toFixed(SMALL_APY_PERCENT_DECIMAL_PLACES));
+};
 
 const isFiniteTimestamp = (timestamp: string): boolean =>
   Number.isFinite(Date.parse(timestamp));
 
 const toChartPoint = (
-  point: VaultApyHistoryDailyPoint,
+  point: ApyHistoryDailyApy,
 ): MoneyVaultApysChartPoint | undefined => {
   if (point.status !== 'available' || !isFiniteTimestamp(point.boundary_at)) {
     return undefined;
   }
 
-  const apyPercent = toApyPercent(parseApy(point.apy));
+  const apyPercent = toDisplayApyPercent(parseApy(point.apy));
   return apyPercent !== undefined && Number.isFinite(apyPercent)
     ? { timestamp: point.boundary_at, apyPercent }
     : undefined;
@@ -59,7 +89,7 @@ const toChartPoint = (
  * @returns Chronological chart points, or an empty array when unavailable.
  */
 export const getApyChartPoints = (
-  response: VaultApyHistoryResponse | undefined,
+  response: ApyHistoryResponse | undefined,
   range: MoneyVaultApysChartRange,
 ): MoneyVaultApysChartPoint[] => {
   const dailyApy = response?.vaults[0]?.daily_apy;
@@ -84,7 +114,7 @@ export const getApyChartPoints = (
 };
 
 const getCurrentApyDateRange = (
-  dailyApy: VaultApyHistoryDailyPoint[],
+  dailyApy: ApyHistoryDailyApy[],
 ): MoneyVaultApysDateRange | undefined => {
   const latestSeven = dailyApy.slice(-CURRENT_APY_DAYS);
   const firstTimestamp = latestSeven.find((point) =>
@@ -107,7 +137,7 @@ const getCurrentApyDateRange = (
  * @returns APY model, or undefined when no finite chart data exists.
  */
 export const buildApyChartModel = (
-  response: VaultApyHistoryResponse | undefined,
+  response: ApyHistoryResponse | undefined,
   range: MoneyVaultApysChartRange,
 ): MoneyVaultApysChartModel | undefined => {
   const vault = response?.vaults[0];
@@ -127,16 +157,17 @@ export const buildApyChartModel = (
 
   const apyValues = points.map(({ apyPercent }) => apyPercent);
   const currentPeriod = vault.periods?.['7d'];
-  const selectedRangePeriod = vault.periods?.[APY_RANGE_PERIODS[range]];
-  const currentApyPercent = toApyPercent(
+  const selectedRangePeriod =
+    range === 'All' ? undefined : vault.periods?.[APY_RANGE_PERIODS[range]];
+  const currentApyPercent = toDisplayApyPercent(
     parseApy(currentPeriod?.realized_period_apy),
   );
-  const currentApyChangePercent = toApyPercent(
+  const currentApyChangePercent = toDisplayApyPercent(
     parseApy(currentPeriod?.absolute_change),
   );
   const selectedRangeApyChangePercent =
     selectedRangePeriod?.status === 'available'
-      ? toApyPercent(parseApy(selectedRangePeriod.absolute_change))
+      ? toDisplayApyPercent(parseApy(selectedRangePeriod.absolute_change))
       : undefined;
   const selectedRangeApyChangeDirection =
     selectedRangePeriod?.status === 'available'
@@ -176,7 +207,7 @@ export const formatApyPercentageValue = (
     Math.abs(percentage) > 0 &&
     Math.abs(percentage) < MIN_DISPLAY_APY_PERCENT
   ) {
-    return '<0.01%';
+    return formatMinimumApyPercentage();
   }
 
   return `${percentage}%`;
@@ -196,10 +227,7 @@ export const formatApyPercent = (
     return undefined;
   }
 
-  const rawPercentage = decimalApy * 100;
-  return rawPercentage > 0 && rawPercentage < MIN_DISPLAY_APY_PERCENT
-    ? '<0.01%'
-    : formatApyPercentageValue(toApyPercent(decimalApy));
+  return formatApyPercentageValue(toDisplayApyPercent(decimalApy));
 };
 
 /**
@@ -210,7 +238,7 @@ export const formatApyPercent = (
  */
 export const formatSignedApyPercentageValue = (
   percentage: number | undefined,
-  direction?: VaultApyHistoryDirection | null,
+  direction?: ApyDirection | null,
 ): string | undefined => {
   if (percentage === undefined || !Number.isFinite(percentage)) {
     return undefined;
@@ -246,20 +274,17 @@ export const formatSignedApyPercentageValue = (
  */
 export const formatSignedApyChange = (
   value: string | null | undefined,
-  direction?: VaultApyHistoryDirection | null,
+  direction?: ApyDirection | null,
 ): string | undefined => {
   const decimalChange = parseApy(value);
   if (decimalChange === undefined) {
     return undefined;
   }
 
-  const rawPercentage = decimalChange * 100;
-  const percentage =
-    rawPercentage !== 0 && Math.abs(rawPercentage) < MIN_DISPLAY_APY_PERCENT
-      ? rawPercentage
-      : toApyPercent(decimalChange);
-
-  return formatSignedApyPercentageValue(percentage, direction);
+  return formatSignedApyPercentageValue(
+    toDisplayApyPercent(decimalChange),
+    direction,
+  );
 };
 
 /**

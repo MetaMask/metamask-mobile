@@ -241,11 +241,7 @@ const RewardsClaimBottomSheetModal = ({
         className={`size-12 items-center justify-center rounded-full bg-muted`}
         testID={REWARDS_VIEW_SELECTORS.TIER_REWARD_ICON}
       >
-        <Icon
-          name={icon}
-          size={IconSize.Lg}
-          twClassName="text-primary-default"
-        />
+        <Icon name={icon} size={IconSize.Lg} className="text-primary-default" />
       </Box>
     </Box>
   );
@@ -274,7 +270,7 @@ const RewardsClaimBottomSheetModal = ({
           <Icon
             name={IconName.ArrowSquareOut}
             size={IconSize.Sm}
-            twClassName="text-primary-default"
+            className="text-primary-default"
           />
         </TouchableOpacity>
       )}

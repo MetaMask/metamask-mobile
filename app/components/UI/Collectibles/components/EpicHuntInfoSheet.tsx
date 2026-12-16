@@ -1,75 +1,81 @@
-import React, { useRef } from 'react';
-import { Modal } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import React, { type RefObject } from 'react';
 import {
-  BottomSheet,
+  BottomSheetFooter,
   BottomSheetHeader,
+  Box,
+  KeyValueRow,
   Text,
-  TextColor,
-  TextVariant,
-  type BottomSheetRef,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import ModalSafeAreaProvider from '../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { View } from '../../primitives/View';
+import { useFormatters } from '../../../hooks/useFormatters';
+import { getAveragePullsPerEpic } from '../utils/epicOdds';
+import { gaugeRatioThresholds } from '../Collectibles.constants';
+import { Sheet, type SheetRef } from './Sheet';
+import { FlameCounter } from './FlameCounter';
+
+const exampleAveragePulls = getAveragePullsPerEpic(0.01);
+
+const examples = [
+  { label: strings('collectibles.epic_hunt.below_average'), value: -6 },
+  { label: strings('collectibles.epic_hunt.at_average'), value: 0 },
+  { label: strings('collectibles.epic_hunt.just_past_average'), value: 1 },
+  { label: strings('collectibles.epic_hunt.well_past_average'), value: 6 },
+  { label: strings('collectibles.epic_hunt.far_past_average'), value: 50 },
+];
 
 interface Props {
-  onClose: () => void;
+  ref: RefObject<SheetRef | null>;
 }
 
-export function EpicHuntInfoSheet({ onClose }: Props) {
-  const tw = useTailwind();
-  const sheetRef = useRef<BottomSheetRef>(null);
-
-  const close = () => sheetRef.current?.onCloseBottomSheet();
+export function EpicHuntInfoSheet({ ref }: Props) {
+  const { formatNumber } = useFormatters();
+  const close = () => ref.current?.dismiss();
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      presentationStyle="overFullScreen"
-      statusBarTranslucent
-      onRequestClose={close}
-    >
-      <ModalSafeAreaProvider>
-        <GestureHandlerRootView style={tw.style('flex-1')}>
-          <BottomSheet
-            ref={sheetRef}
-            goBack={onClose}
-            keyboardAvoidingViewEnabled={false}
-            testID={collectiblesTestIds.epicHuntInfoSheet}
-          >
-            <BottomSheetHeader
-              onClose={close}
-              closeButtonProps={{
-                testID: collectiblesTestIds.epicHuntInfoClose,
-              }}
-            >
-              {strings('collectibles.landing.epic_hunt')}
-            </BottomSheetHeader>
-            <View className="gap-4 px-4 pb-6">
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-              >
-                {strings('collectibles.epic_hunt.info_ranking')}
-              </Text>
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-              >
-                {strings('collectibles.epic_hunt.info_gauge')}
-              </Text>
-              <Text variant={TextVariant.BodyMd}>
-                {strings('collectibles.epic_hunt.info_independent')}
-              </Text>
-            </View>
-          </BottomSheet>
-        </GestureHandlerRootView>
-      </ModalSafeAreaProvider>
-    </Modal>
+    <Sheet ref={ref} testID={collectiblesTestIds.epicHuntInfoSheet}>
+      <BottomSheetHeader
+        onClose={close}
+        closeButtonProps={{
+          testID: collectiblesTestIds.epicHuntInfoClose,
+        }}
+      >
+        {strings('collectibles.epic_hunt.how_it_works')}
+      </BottomSheetHeader>
+
+      <Box className="mb-4 gap-4 px-4">
+        <Text>{strings('collectibles.epic_hunt.info_ranking')}</Text>
+
+        <Text className="text-alternative">
+          {strings('collectibles.epic_hunt.info_independent')}
+        </Text>
+
+        <Box>
+          {examples.map(({ label, value }) => (
+            <KeyValueRow
+              key={label}
+              className="px-0"
+              keyLabel={label}
+              value={
+                <FlameCounter
+                  value={(exampleAveragePulls + value) / exampleAveragePulls}
+                  displayText={formatNumber(value, {
+                    signDisplay: 'exceptZero',
+                  })}
+                  thresholds={gaugeRatioThresholds}
+                />
+              }
+            />
+          ))}
+        </Box>
+      </Box>
+
+      <BottomSheetFooter
+        primaryButtonProps={{
+          onPress: close,
+          children: strings('collectibles.epic_hunt.got_it'),
+        }}
+      />
+    </Sheet>
   );
 }

@@ -33,6 +33,7 @@ interface EarningsApyHeroProps {
   model?: MoneyVaultApysChartModel;
   selectedPoint?: MoneyVaultApysChartPoint;
   isLoading?: boolean;
+  animationsEnabled?: boolean;
 }
 
 const getChangeColor = (
@@ -62,6 +63,7 @@ const EarningsApyHero = ({
   model,
   selectedPoint,
   isLoading = false,
+  animationsEnabled = true,
 }: EarningsApyHeroProps): React.ReactElement => {
   if (isLoading) {
     return (
@@ -73,7 +75,11 @@ const EarningsApyHero = ({
         <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
           {strings('money.earnings.apy_current')}
         </Text>
-        <Skeleton hideChildren className="rounded-md">
+        <Skeleton
+          hideChildren
+          className="rounded-md"
+          autoPlay={animationsEnabled}
+        >
           <Text
             variant={TextVariant.AmountDisplayLg}
             fontFamily={FontFamily.Hero}
@@ -83,10 +89,18 @@ const EarningsApyHero = ({
           </Text>
         </Skeleton>
         <Box className="flex-row items-start gap-2">
-          <Skeleton hideChildren className="rounded-md">
+          <Skeleton
+            hideChildren
+            className="rounded-md"
+            autoPlay={animationsEnabled}
+          >
             <Text variant={TextVariant.BodyMd}>{APY_CHANGE_PLACEHOLDER}</Text>
           </Skeleton>
-          <Skeleton hideChildren className="rounded-md">
+          <Skeleton
+            hideChildren
+            className="rounded-md"
+            autoPlay={animationsEnabled}
+          >
             <Text variant={TextVariant.BodyMd}>
               {APY_DATE_RANGE_PLACEHOLDER}
             </Text>

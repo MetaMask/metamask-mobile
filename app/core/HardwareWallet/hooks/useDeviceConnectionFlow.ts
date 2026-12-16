@@ -8,7 +8,7 @@ import {
   HardwareWalletError,
 } from '@metamask/hw-wallet-sdk';
 
-import { HardwareWalletAdapter } from '../types';
+import { HardwareWalletAdapter, EnsureDeviceReadyOptions } from '../types';
 import { createHardwareWalletError } from '../errors';
 import { withLedgerDeviceIdLookupTimeout } from '../helpers';
 import { getDeviceId } from '../../Ledger/Ledger';
@@ -44,7 +44,10 @@ interface UseDeviceConnectionFlowOptions {
 }
 
 interface UseDeviceConnectionFlowResult {
-  ensureDeviceReady: (targetDeviceId?: string | null) => Promise<boolean>;
+  ensureDeviceReady: (
+    targetDeviceId?: string | null,
+    options?: EnsureDeviceReadyOptions,
+  ) => Promise<boolean>;
   connect: (targetDeviceId: string) => Promise<void>;
   retryEnsureDeviceReady: () => Promise<void>;
   closeFlow: () => void;
@@ -118,6 +121,10 @@ export const useDeviceConnectionFlow = ({
   const lastDeviceIdRef = useRef<string | null>(deviceId);
   lastDeviceIdRef.current = deviceId;
 
+  const activeEnsureDeviceReadyOptionsRef = useRef<
+    EnsureDeviceReadyOptions | undefined
+  >(undefined);
+
   /**
    * Resolve an existing adapter or create a new one if the wallet type
    * doesn't match. Named replacement for the inline IIFE that was previously
@@ -175,14 +182,18 @@ export const useDeviceConnectionFlow = ({
     async (
       adapter: {
         walletType?: HardwareWalletType | null;
-        ensureDeviceReady: (id: string) => Promise<boolean>;
+        ensureDeviceReady: (
+          id: string,
+          options?: EnsureDeviceReadyOptions,
+        ) => Promise<boolean>;
         markFlowComplete: () => void;
       },
       targetDeviceId: string,
+      options?: EnsureDeviceReadyOptions,
     ): Promise<boolean> => {
       let isReady: boolean;
       try {
-        isReady = await adapter.ensureDeviceReady(targetDeviceId);
+        isReady = await adapter.ensureDeviceReady(targetDeviceId, options);
       } catch (error) {
         if (isDeviceMultipleConnected(error)) {
           // The keyring rejected this device (the connect pre-check may have
@@ -211,6 +222,7 @@ export const useDeviceConnectionFlow = ({
         if (resolvePending) {
           pendingReadyResolveRef.current = null;
           connectionSuccessCallbackRef.current = null;
+          activeEnsureDeviceReadyOptionsRef.current = undefined;
           flowActiveRef.current = false;
           resolvePending(true);
         }
@@ -228,10 +240,11 @@ export const useDeviceConnectionFlow = ({
     async (
       adapter: HardwareWalletAdapter,
       sessionDeviceId: string,
+      options?: EnsureDeviceReadyOptions,
     ): Promise<void> => {
       refs.abortControllerRef.current = new AbortController();
       try {
-        await tryEnsureReady(adapter, sessionDeviceId);
+        await tryEnsureReady(adapter, sessionDeviceId, options);
       } catch (error) {
         DevLogger.log('[HardwareWallet] ensureDeviceReady error:', error);
         if (flowActiveRef.current) {
@@ -371,7 +384,11 @@ export const useDeviceConnectionFlow = ({
         );
 
         try {
-          await tryEnsureReady(adapter, targetDeviceId);
+          await tryEnsureReady(
+            adapter,
+            targetDeviceId,
+            activeEnsureDeviceReadyOptionsRef.current,
+          );
         } catch (error) {
           DevLogger.log('[HardwareWallet] Readiness check failed:', error);
           if (flowActiveRef.current) {
@@ -398,7 +415,10 @@ export const useDeviceConnectionFlow = ({
   );
 
   const ensureDeviceReady = useCallback(
-    async (targetDeviceId?: string | null): Promise<boolean> => {
+    async (
+      targetDeviceId?: string | null,
+      options?: EnsureDeviceReadyOptions,
+    ): Promise<boolean> => {
       DevLogger.log(
         '[HardwareWallet] ensureDeviceReady called with deviceId:',
         targetDeviceId,
@@ -415,6 +435,7 @@ export const useDeviceConnectionFlow = ({
         if (resolvePending) {
           pendingReadyResolveRef.current = null;
           connectionSuccessCallbackRef.current = null;
+          activeEnsureDeviceReadyOptionsRef.current = undefined;
           resolvePending(false);
         }
       }
@@ -431,6 +452,8 @@ export const useDeviceConnectionFlow = ({
           'ensureDeviceReady called without a wallet type',
         );
       }
+
+      activeEnsureDeviceReadyOptionsRef.current = options;
 
       if (!targetDeviceId) {
         setters.setDeviceId(null);
@@ -449,7 +472,7 @@ export const useDeviceConnectionFlow = ({
         (async () => {
           const checkId = await resolveReadinessTarget(adapter, targetDeviceId);
           if (checkId) {
-            await runReadinessCheck(adapter, checkId);
+            await runReadinessCheck(adapter, checkId, options);
           }
         })();
       });
@@ -486,7 +509,11 @@ export const useDeviceConnectionFlow = ({
     if (effectiveDeviceId && adapter) {
       updateConnectionState({ status: ConnectionStatus.Connecting });
       try {
-        await tryEnsureReady(adapter, effectiveDeviceId);
+        await tryEnsureReady(
+          adapter,
+          effectiveDeviceId,
+          activeEnsureDeviceReadyOptionsRef.current,
+        );
       } catch (error) {
         if (flowActiveRef.current) {
           handleError(error);
@@ -513,6 +540,7 @@ export const useDeviceConnectionFlow = ({
     if (resolvePending) {
       pendingReadyResolveRef.current = null;
       connectionSuccessCallbackRef.current = null;
+      activeEnsureDeviceReadyOptionsRef.current = undefined;
       resolvePending(false);
     }
     setters.setTargetWalletType(null);
@@ -525,6 +553,7 @@ export const useDeviceConnectionFlow = ({
     const callback = connectionSuccessCallbackRef.current;
     if (callback) {
       connectionSuccessCallbackRef.current = null;
+      activeEnsureDeviceReadyOptionsRef.current = undefined;
       callback();
     }
     updateConnectionState({ status: ConnectionStatus.Disconnected });

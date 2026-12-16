@@ -366,17 +366,17 @@ export default [
   { files: ['**/*.{js,jsx}'], rules: pinJavascriptToToday },
   { files: ['**/*.{ts,tsx}'], rules: pinTypescriptToToday },
   ...overridesAfterTypescriptBlocks,
-  // After every block that sets these rules, so 'off' wins. Oxlint cannot
-  // parse app/declarations, so ESLint keeps the rules there.
+  // After every block that sets these rules, so 'off' wins.
   {
-    ignores: ['app/declarations/**'],
     rules: Object.fromEntries(rulesOwnedByOxlint.map((rule) => [rule, 'off'])),
   },
   // ESLint 9 warns on unused eslint-disable comments. ESLint 8 did not.
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   // Counts on this tree: nested findBy 13, fixed sleep 18, bare timeout 446,
   // clearAllMocks without a reset 43. Sleep and timeout moved with main;
-  // nested findBy is the same 13 sites.
+  // nested findBy is the same 13 sites. The two newer checks: 1801
+  // expect(await findBy*) sites in 153 files, and 260 sync content reads
+  // after an await in 40 files — both warn until those counts reach 0.
   {
     files: [
       '**/*.view.test.{js,ts,tsx,jsx}',
@@ -387,6 +387,12 @@ export default [
       'component-view/no-restricted-syntax': ['error', ...cvFlakeSelectors],
       'component-view/no-bare-query-timeout': 'error',
       'component-view/no-clear-all-mocks-without-reset': 'error',
+      // Warn, not error: the existing sites are not baselined in
+      // eslint-suppressions.json (that would be ~2000 entries across every
+      // feature team). The warnings ride along on changed files until the
+      // counts burn down, then flip to 'error'.
+      'component-view/no-expect-await-find': 'warn',
+      'component-view/no-sync-read-after-await': 'warn',
     },
   },
   // Existing violations are baselined in eslint-suppressions.json. After
@@ -397,7 +403,6 @@ export default [
     files: ['app/**/*.{js,jsx,ts,tsx}'],
     ignores: [
       '**/*.test.{js,jsx,ts,tsx}',
-      '**/*.stories.{js,jsx,ts,tsx}',
       '**/__mocks__/**',
     ],
     plugins: { '@metamask/design-tokens': designTokens },

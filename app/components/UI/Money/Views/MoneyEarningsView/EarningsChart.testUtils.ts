@@ -35,7 +35,12 @@ export const createChartGestureEvent = (
   locationX: number,
 ): GestureResponderEvent =>
   ({
-    nativeEvent: { locationX },
+    nativeEvent: {
+      locationX,
+      locationY: 0,
+      pageX: locationX,
+      pageY: 0,
+    },
     touchHistory: {
       indexOfSingleActiveTouch: 0,
       mostRecentTimeStamp: 1,

@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import packageJSON from '../../../../package.json';
 import {
   KalshiRemoteAdapter,
@@ -33,6 +34,7 @@ import type { PredictPortfolioServiceInitMessenger } from '../messengers/predict
 import { selectActiveVenue } from '../../../components/UI/PredictNext/implementation/activeVenue';
 import { subscribeToActiveVenueChanges } from '../../../components/UI/PredictNext/implementation/subscribeToActiveVenueChanges';
 import { store } from '../../../store';
+import { analytics } from '../../../util/analytics/analytics';
 import type { MessengerClientInitFunction } from '../types';
 import StorageWrapper from '../../../store/storage-wrapper';
 import { createDepositStatusJournal } from '../../../components/UI/PredictNext/services/internal/depositStatusJournal';
@@ -50,12 +52,15 @@ export const predictMarketDataServiceInit: MessengerClientInitFunction<
   PredictMarketDataServiceMessenger,
   PredictMarketDataServiceInitMessenger
 > = ({ controllerMessenger, initMessenger }) => {
+  const getBearerToken = (): Promise<string | undefined> =>
+    initMessenger.call('AuthenticationController:getBearerToken');
   const adapter = new KalshiRemoteAdapter(
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
-      getBearerToken: () =>
-        initMessenger.call('AuthenticationController:getBearerToken'),
+      clientPlatform: Platform.OS,
+      getAnalyticsEnabled: () => analytics.isEnabled(),
+      getBearerToken,
     }),
   );
   return {
@@ -63,6 +68,7 @@ export const predictMarketDataServiceInit: MessengerClientInitFunction<
       messenger: controllerMessenger,
       marketData: adapter.marketData,
       venueId: adapter.venueId,
+      getBearerToken,
     }),
   };
 };
@@ -75,8 +81,19 @@ export const predictLiveDataServiceInit: MessengerClientInitFunction<
   const controller = new PredictLiveDataService({
     messenger: controllerMessenger,
     venueId: KALSHI_VENUE_ID,
-    resolveEvent: (venueId, eventId) =>
-      initMessenger.call('PredictMarketDataService:getEvent', venueId, eventId),
+    resolveEvent: (venueId, eventId, options) =>
+      options
+        ? initMessenger.call(
+            'PredictMarketDataService:getEvent',
+            venueId,
+            eventId,
+            options,
+          )
+        : initMessenger.call(
+            'PredictMarketDataService:getEvent',
+            venueId,
+            eventId,
+          ),
     createClient: ({
       onGameUpdate,
       onQuoteUpdate,
@@ -110,6 +127,8 @@ export const predictPortfolioServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
+      getAnalyticsEnabled: () => analytics.isEnabled(),
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // Balance and position reads are device-signed; without signRead the
@@ -144,6 +163,8 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
+      getAnalyticsEnabled: () => analytics.isEnabled(),
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The Commit is a device-signed call: without signOperation the client
@@ -199,7 +220,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
       resolveVenueAuthProfile(
         parsePredictConfig(
           getState().engine.backgroundState.RemoteFeatureFlagController
-            .remoteFeatureFlags.predictConfig,
+            ?.remoteFeatureFlags?.predictConfig,
         ),
       ) !== undefined,
     getIdentityScope: async () => {
@@ -279,6 +300,8 @@ export const predictFundingServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
+      getAnalyticsEnabled: () => analytics.isEnabled(),
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The deposit address request is device-signed (funding.deposit).

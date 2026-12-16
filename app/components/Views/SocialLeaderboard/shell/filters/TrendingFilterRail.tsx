@@ -117,7 +117,7 @@ const TrendingFilterRail: React.FC<TrendingFilterRailProps> = ({
                 'social_leaderboard.shell.filters.title',
               )}
               accessibilityState={{ selected: isFilterActive }}
-              twClassName={
+              className={
                 isFilterActive
                   ? 'rounded-full bg-icon-default'
                   : 'rounded-full bg-muted'

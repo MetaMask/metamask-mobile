@@ -1,5 +1,6 @@
 import React from 'react';
 import { useMoneyTokenListCta } from '../../../../UI/Money/hooks/useMoneyTokenListCta';
+import { MONEY_VAULT_POLL_DEADLINE } from '../../../../UI/Money/utils/moneyPolling';
 import { SCREEN_NAMES } from '../../../../UI/Money/constants/moneyEvents';
 import { screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
@@ -19,6 +20,11 @@ jest.mock('@react-navigation/native', () => {
     }),
   };
 });
+
+// The section's unlock-readiness wiring is covered by useHomepageReady.test.ts.
+jest.mock('../../hooks/useHomepageReady', () => ({
+  useHomepageReady: jest.fn(),
+}));
 
 // Mock useRampNavigation to avoid deep import chain
 jest.mock('../../../../UI/Ramp/hooks/useRampNavigation', () => ({
@@ -598,7 +604,10 @@ describe('TokensSection', () => {
       <TokensSection sectionIndex={0} totalSectionsLoaded={1} />,
     );
 
-    expect(useMoneyTokenListCta).toHaveBeenCalledWith(SCREEN_NAMES.WALLET_HOME);
+    expect(useMoneyTokenListCta).toHaveBeenCalledWith(
+      SCREEN_NAMES.WALLET_HOME,
+      MONEY_VAULT_POLL_DEADLINE,
+    );
   });
 
   it('limits displayed tokens to MAX_TOKENS_DISPLAYED (5)', () => {
@@ -872,6 +881,21 @@ describe('TokensSection', () => {
     mockSortedTokenKeys.mockReturnValue([
       { chainId: '0x1', address: '0xtoken1', isStaked: false },
     ]);
+
+    const ref = React.createRef<{ refresh: () => Promise<void> }>();
+    renderWithProvider(
+      <TokensSection ref={ref} sectionIndex={0} totalSectionsLoaded={1} />,
+    );
+
+    await act(async () => {
+      await ref.current?.refresh();
+    });
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('invokes the refresh hook for zero-balance pull-to-refresh', async () => {
+    mockUseIsZeroBalanceAccount.mockReturnValue(true);
 
     const ref = React.createRef<{ refresh: () => Promise<void> }>();
     renderWithProvider(

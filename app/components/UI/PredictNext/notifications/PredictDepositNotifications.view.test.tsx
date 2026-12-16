@@ -86,7 +86,7 @@ describe('Predict deposit completion notifications', () => {
 
     expect(view.showToast).toHaveBeenCalledTimes(1);
     expect(view.toastLabels()).toEqual([
-      ['Deposit complete', '\n', '$25.50 is ready to trade.'],
+      ['Ready to trade', '$25.50 added to your balance'],
     ]);
   });
 

@@ -4,6 +4,8 @@ import { Box, BoxFlexDirection } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import type { QuoteErrorInfo } from '@metamask/transaction-pay-controller';
 import { AlertMessage } from '../alert-message';
+import { usePayAlternativeAssetLabel } from '../../../hooks/pay/usePayAlternativeAssetLabel';
+import { formatFiat } from '../../../utils/fiat';
 
 const TAPS_TO_TOGGLE = 2;
 
@@ -16,7 +18,17 @@ export function NoQuoteAlert({ error }: Props) {
   const isExpanded = Math.floor(tapCount / TAPS_TO_TOGGLE) % 2 === 1;
   const handlePress = useCallback(() => setTapCount((c) => c + 1), []);
 
-  const collapsedMessage = strings(getCollapsedMessageKey(error.reason));
+  const { alternativeSourceAssets, maxAmountUsd } = error;
+
+  const isAmountTooHigh = error.reason === 'amount-too-high';
+
+  const alternative = usePayAlternativeAssetLabel(
+    isAmountTooHigh ? alternativeSourceAssets?.[0] : undefined,
+  );
+
+  const collapsedMessage = isAmountTooHigh
+    ? getAmountTooHighMessage(maxAmountUsd, alternative)
+    : strings(getCollapsedMessageKey(error.reason));
 
   const allMessages = useMemo(() => {
     const messages = [collapsedMessage];
@@ -44,16 +56,45 @@ export function NoQuoteAlert({ error }: Props) {
 }
 
 /**
- * Maps a quote error reason to its collapsed message key.
+ * Builds the collapsed message of an `amount-too-high` quote error.
  *
- * TODO: The `amount-too-low` reason is not in the published
- * `@metamask/transaction-pay-controller` until MetaMask/core#11779 is released.
- * Type `reason` as `QuoteErrorInfo['reason']` once it is.
+ * @param maxAmountUsd - Max USD value of a single quote, if known.
+ * @param alternative - Resolved label of the first alternative source asset.
+ * @param alternative.chainName - Name of the alternative asset's chain.
+ * @param alternative.symbol - Symbol of the alternative asset.
+ * @returns The collapsed message.
+ */
+function getAmountTooHighMessage(
+  maxAmountUsd: number | undefined,
+  { chainName, symbol }: { chainName?: string; symbol?: string },
+): string {
+  if (maxAmountUsd === undefined) {
+    return strings('alert_system.pay_amount_too_high.message');
+  }
+
+  const amount = formatFiat(maxAmountUsd, 'usd');
+
+  if (chainName && symbol) {
+    return strings(
+      'alert_system.pay_amount_too_high.message_with_alternative',
+      {
+        amount,
+        chain: chainName,
+        token: symbol,
+      },
+    );
+  }
+
+  return strings('alert_system.deposit_limit.title', { amount });
+}
+
+/**
+ * Maps a quote error reason to its collapsed message key.
  *
  * @param reason - Machine-readable reason of the quote error, if any.
  * @returns The i18n key of the collapsed message.
  */
-function getCollapsedMessageKey(reason: string | undefined): string {
+function getCollapsedMessageKey(reason: QuoteErrorInfo['reason']): string {
   switch (reason) {
     case 'insufficient-source-balance':
       return 'alert_system.insufficient_pay_method_balance.message';

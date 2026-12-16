@@ -7,6 +7,12 @@ import {
   usePredictEligibility,
   getRefreshManagerForTesting,
 } from './usePredictEligibility';
+import {
+  markPolymarketEdgeBlocked,
+  setPolymarketUnavailable,
+  POLYMARKET_EDGE_BLOCK_TTL_MS,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
@@ -93,6 +99,7 @@ describe('usePredictEligibility', () => {
 
   afterEach(() => {
     getRefreshManagerForTesting().reset();
+    resetPolymarketEdgeBlockedForTesting();
     jest.resetAllMocks();
     jest.useRealTimers();
   });
@@ -370,6 +377,147 @@ describe('usePredictEligibility', () => {
       });
 
       expect(mockRefreshEligibility).toHaveBeenCalledTimes(2);
+    });
+
+    it('skips foreground refreshes once Polymarket is edge blocked', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'UNKNOWN',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+      markPolymarketEdgeBlocked();
+
+      renderHook(() => usePredictEligibility());
+
+      const handleAppStateChange = mockAppStateAddEventListener.mock
+        .calls[0][1] as (nextState: AppStateStatus) => void;
+
+      await act(async () => {
+        handleAppStateChange('background');
+        handleAppStateChange('active');
+      });
+
+      expect(mockRefreshEligibility).not.toHaveBeenCalled();
+    });
+
+    it('still refreshes a stale eligible result after an edge block', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'eligible',
+        country: 'US',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+      markPolymarketEdgeBlocked();
+
+      renderHook(() => usePredictEligibility());
+
+      const handleAppStateChange = mockAppStateAddEventListener.mock
+        .calls[0][1] as (nextState: AppStateStatus) => void;
+
+      await act(async () => {
+        handleAppStateChange('background');
+        handleAppStateChange('active');
+      });
+
+      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes eligibility when the edge block latch lapses while ineligible with UNKNOWN', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'UNKNOWN',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+      markPolymarketEdgeBlocked();
+
+      renderHook(() => usePredictEligibility());
+      expect(mockRefreshEligibility).not.toHaveBeenCalled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(POLYMARKET_EDGE_BLOCK_TTL_MS);
+        await Promise.resolve();
+      });
+
+      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh on latch lapse when eligibility is already a known country', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'DE',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+      markPolymarketEdgeBlocked();
+
+      renderHook(() => usePredictEligibility());
+
+      await act(async () => {
+        jest.advanceTimersByTime(POLYMARKET_EDGE_BLOCK_TTL_MS);
+        await Promise.resolve();
+      });
+
+      expect(mockRefreshEligibility).not.toHaveBeenCalled();
+    });
+
+    it('refreshes on mount when eligibility is UNKNOWN and the edge-block latch has expired', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'UNKNOWN',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+
+      renderHook(() => usePredictEligibility());
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh on mount when eligibility is already a known country and not edge-blocked', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'DE',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+
+      renderHook(() => usePredictEligibility());
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockRefreshEligibility).not.toHaveBeenCalled();
     });
 
     it('allows refresh when more than debounce interval has elapsed', async () => {
@@ -771,310 +919,28 @@ describe('usePredictEligibility', () => {
       mockRefreshEligibility.mockResolvedValue({ status: 'unavailable' });
     };
 
-    it('starts a retry cycle when eligibility is unavailable', async () => {
+    it('does not restart automatic retries on mount or foreground', async () => {
       setUnavailable();
-
+      setPolymarketUnavailable(true);
+      const { unmount } = renderHook(() => usePredictEligibility());
+      unmount();
       renderHook(() => usePredictEligibility());
-
+      const onChange = mockAppStateAddEventListener.mock.calls[1][1];
       await act(async () => {
-        jest.advanceTimersByTime(0);
-        await Promise.resolve();
+        onChange('background');
+        onChange('active');
+        jest.advanceTimersByTime(60_000);
       });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-      expect(mockDevLogger).toHaveBeenCalledWith(
-        'PredictController: Eligibility unavailable, auto-refreshing',
-        { retryCount: 1, maxRetries: 3 },
-      );
-    });
-
-    it('polls sequentially up to three automatic retries', async () => {
-      setUnavailable();
-
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        jest.advanceTimersByTime(0);
-        await Promise.resolve();
-      });
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(2);
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(3);
-    });
-
-    it('stops polling after reaching max retries', async () => {
-      setUnavailable();
-
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        jest.advanceTimersByTime(0);
-        await Promise.resolve();
-      });
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(3);
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(3);
-      expect(mockDevLogger).toHaveBeenCalledWith(
-        'PredictController: Max retries reached for unavailable eligibility',
-        expect.objectContaining({
-          retryCount: 3,
-        }),
-      );
-    });
-
-    it('does not start polling when eligibility is already known', async () => {
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        await Promise.resolve();
-      });
-
       expect(mockRefreshEligibility).not.toHaveBeenCalled();
     });
 
-    it('uses one retry cycle across multiple hook instances', async () => {
+    it('allows an explicit retry during the outage cooldown', async () => {
       setUnavailable();
-
-      renderHook(() => usePredictEligibility());
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        jest.advanceTimersByTime(0);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-    });
-
-    it('stops retrying once a definitive result is returned', async () => {
-      setUnavailable();
-      mockRefreshEligibility.mockResolvedValueOnce({
-        status: 'eligible',
-        country: 'PT',
-      });
-
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        jest.advanceTimersByTime(0);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-    });
-
-    it('continues retrying after an individual failure', async () => {
-      setUnavailable();
-      mockRefreshEligibility.mockRejectedValueOnce(new Error('Network error'));
-
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        jest.advanceTimersByTime(0);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-      expect(mockDevLogger).toHaveBeenCalledWith(
-        'PredictController: Auto-refresh for unavailable eligibility failed',
-        expect.objectContaining({
-          error: 'Network error',
-          retryCount: 1,
-        }),
-      );
-
-      mockRefreshEligibility.mockResolvedValueOnce({ status: 'unavailable' });
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(2);
-    });
-
-    it('clears the retry timeout on unmount', async () => {
-      setUnavailable();
-
-      const { unmount } = renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        jest.advanceTimersByTime(0);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-
-      unmount();
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-    });
-
-    it('allows an explicit retry after the automatic budget is exhausted', async () => {
-      setUnavailable();
-
+      setPolymarketUnavailable(true);
       const { result } = renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        jest.advanceTimersByTime(0);
-        await Promise.resolve();
-      });
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(3);
-
       await act(async () => {
         await result.current.refreshEligibility();
       });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(4);
-    });
-
-    it('waits for the in-flight response before scheduling the next poll', async () => {
-      setUnavailable();
-
-      let resolveRefresh: ((value: { status: string }) => void) | undefined;
-      const refreshPromise = new Promise<{ status: string }>((resolve) => {
-        resolveRefresh = resolve;
-      });
-      mockRefreshEligibility.mockReturnValueOnce(refreshPromise);
-
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        jest.advanceTimersByTime(0);
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-      });
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-
-      resolveRefresh?.({ status: 'unavailable' });
-      await act(async () => {
-        await refreshPromise;
-      });
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(2);
-    });
-
-    it('attaches to an in-flight check and starts retries if it becomes unavailable', async () => {
-      mockState.engine.backgroundState.PredictController.eligibility = {
-        status: 'checking',
-      };
-      (
-        Engine.context.PredictController as { state: { eligibility: unknown } }
-      ).state = {
-        eligibility: { status: 'checking' },
-      };
-
-      let resolveRefresh: ((value: { status: string }) => void) | undefined;
-      const refreshPromise = new Promise<{ status: string }>((resolve) => {
-        resolveRefresh = resolve;
-      });
-      mockRefreshEligibility.mockReturnValueOnce(refreshPromise);
-
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        resolveRefresh?.({ status: 'unavailable' });
-        await refreshPromise;
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(2);
-    });
-
-    it('does not start retries when an in-flight check becomes eligible', async () => {
-      mockState.engine.backgroundState.PredictController.eligibility = {
-        status: 'checking',
-      };
-      (
-        Engine.context.PredictController as { state: { eligibility: unknown } }
-      ).state = {
-        eligibility: { status: 'checking' },
-      };
-
-      mockRefreshEligibility.mockResolvedValueOnce({
-        status: 'eligible',
-        country: 'PT',
-      });
-
-      renderHook(() => usePredictEligibility());
-
-      await act(async () => {
-        await Promise.resolve();
-      });
-
-      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
-
       expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
     });
   });

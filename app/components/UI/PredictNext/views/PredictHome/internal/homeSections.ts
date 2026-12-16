@@ -513,3 +513,109 @@ export const assignHomeReadSlots = (
     ? previous
     : slots;
 };
+
+const sameEvents = (
+  a: readonly PredictEvent[],
+  b: readonly PredictEvent[],
+): boolean =>
+  a.length === b.length && a.every((event, index) => event === b[index]);
+
+const sameSectionMetadata = <TRead extends HomeFeedReadEvents>(
+  previous: HomeSectionView<TRead>,
+  next: HomeSectionView<TRead>,
+): boolean => {
+  if (previous.kind !== next.kind || previous.key !== next.key) {
+    return false;
+  }
+  switch (next.kind) {
+    case 'categories':
+      return true;
+    case 'trending':
+      return (
+        previous.kind === 'trending' &&
+        previous.title === next.title &&
+        previous.screen === next.screen &&
+        previous.isLoading === next.isLoading
+      );
+    case 'games-row':
+      return (
+        previous.kind === 'games-row' &&
+        previous.id === next.id &&
+        previous.title === next.title &&
+        previous.screen === next.screen &&
+        previous.isLoading === next.isLoading
+      );
+    case 'feed-preview':
+      return (
+        previous.kind === 'feed-preview' &&
+        previous.id === next.id &&
+        previous.title === next.title &&
+        previous.screen === next.screen &&
+        previous.limit === next.limit &&
+        previous.read === next.read
+      );
+    default:
+      return false;
+  }
+};
+
+/**
+ * Splits `liveEvents` back into `sections` in order, reusing unchanged section
+ * objects and `events` arrays from `previous` so a live update in one section
+ * does not change prop references for any other section.
+ */
+export const splitLiveHomeSections = <TRead extends HomeFeedReadEvents>(
+  previous: readonly HomeSectionView<TRead>[],
+  sections: readonly HomeSectionView<TRead>[],
+  liveEvents: readonly PredictEvent[],
+): readonly HomeSectionView<TRead>[] => {
+  const previousByKey = new Map(
+    previous.map((section) => [section.key, section]),
+  );
+  let start = 0;
+  let changed = previous.length !== sections.length;
+
+  const split = sections.map((section, index): HomeSectionView<TRead> => {
+    const prev = previousByKey.get(section.key);
+    if (!('events' in section)) {
+      const kept = prev && sameSectionMetadata(prev, section) ? prev : section;
+      if (kept !== previous[index]) {
+        changed = true;
+      }
+      return kept;
+    }
+
+    const end = start + section.events.length;
+    const nextEvents = liveEvents.slice(start, end);
+    start = end;
+
+    if (
+      prev &&
+      'events' in prev &&
+      sameSectionMetadata(prev, section) &&
+      sameEvents(prev.events, nextEvents)
+    ) {
+      if (prev !== previous[index]) {
+        changed = true;
+      }
+      return prev;
+    }
+
+    const reusedEvents =
+      prev && 'events' in prev && sameEvents(prev.events, nextEvents)
+        ? prev.events
+        : sameEvents(section.events, nextEvents)
+          ? section.events
+          : nextEvents;
+    const candidate =
+      reusedEvents === section.events
+        ? section
+        : { ...section, events: reusedEvents };
+    if (candidate !== previous[index]) {
+      changed = true;
+    }
+    return candidate;
+  });
+
+  return changed ? split : previous;
+};

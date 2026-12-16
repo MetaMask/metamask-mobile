@@ -48,6 +48,7 @@ import {
   requestLegendRealtimeRefresh,
 } from '../features/indicators/legend';
 import { forwardRealtimeTick } from './datafeed';
+import { buildLayoutSettledPayload } from './layoutSettledPayload';
 import { resolveAllPendingOlderBarsNoData } from '../pagination/rnBacked';
 import { slbCenterViewport } from '../overlays/socialLeaderboard';
 import type {
@@ -188,6 +189,7 @@ export function handleRealtimeUpdate(
   // M2: study values change with every tick — refresh the legend (throttled,
   // skipped while the user is scrubbing).
   requestLegendRealtimeRefresh();
+  notifyDataLifecycle('realtimeBar');
 }
 
 function applyVisibleRange(
@@ -255,7 +257,7 @@ function emitLayoutSettled(): void {
   }
   const send = (): void => {
     if (getWidget() && isChartReady()) {
-      postToRN('CHART_LAYOUT_SETTLED', {});
+      postToRN('CHART_LAYOUT_SETTLED', buildLayoutSettledPayload());
     }
   };
   try {

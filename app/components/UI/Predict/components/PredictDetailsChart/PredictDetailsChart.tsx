@@ -32,6 +32,7 @@ import {
   formatPriceHistoryLabel,
   getTimestampInMs,
 } from './utils';
+import { getFormatters } from '../../../../hooks/useFormatters';
 
 export interface ChartSeries {
   label: string;
@@ -154,7 +155,15 @@ const ChartTooltip: React.FC<TooltipProps> = ({
               series.label.length > maxLabelChars
                 ? `${series.label.substring(0, maxLabelChars)}...`
                 : series.label;
-            const labelText = `${truncatedLabel}: ${seriesData.value.toFixed(2)}%`;
+            const labelText = `${truncatedLabel}: ${getFormatters().formatNumber(
+              Number(seriesData.value.toFixed(2)) / 100,
+              {
+                style: 'percent',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+                useGrouping: false,
+              },
+            )}`;
             const textWidth = labelText.length * (fontSize * 0.55);
             const labelWidth = textWidth + labelPadding * 2;
 

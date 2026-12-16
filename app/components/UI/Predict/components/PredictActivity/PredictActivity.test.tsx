@@ -22,6 +22,7 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string) => {
     const mockStrings: Record<string, string> = {
       'predict.transactions.buy_title': 'Buy',
@@ -166,6 +167,8 @@ describe('PredictActivity', () => {
         expect.objectContaining({
           transaction_type: 'predict_buy',
           monetized_primitive: MonetizedPrimitive.Predict,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
         }),
       );
       expect(mockTrackEvent).toHaveBeenCalled();

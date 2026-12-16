@@ -9,13 +9,17 @@ import React, {
 } from 'react';
 import { Linking, View } from 'react-native';
 import { WebView, WebViewMessageEvent } from '@metamask/react-native-webview';
-import type { WebViewOpenWindowEvent } from '@metamask/react-native-webview/lib/WebViewTypes';
+import type {
+  ShouldStartLoadRequest,
+  WebViewOpenWindowEvent,
+} from '@metamask/react-native-webview/lib/WebViewTypes';
 import { Text, TextVariant } from '@metamask/design-system-react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
 import ChartCandleSkeleton from '../ChartCandleSkeleton';
 import { useStyles } from '../../../../component-library/hooks';
 import styleSheet, { DEFAULT_CHART_HEIGHT } from './AdvancedChart.styles';
+import { AdvancedChartSelectorsIDs } from './AdvancedChart.testIds';
 import {
   createAdvancedChartTemplate,
   CHARTING_LIBRARY_BASE_URL,
@@ -34,6 +38,54 @@ import {
   type RNToWebViewMessage,
 } from './AdvancedChart.types';
 
+/**
+ * TradingView domains allowed to be opened externally from the chart.
+ * Only these domains can be accessed when users click the TradingView logo.
+ */
+const ALLOWED_EXTERNAL_DOMAINS = ['www.tradingview.com', 'tradingview.com'];
+
+/**
+ * Returns true only for HTTPS URLs on the TradingView domain allowlist.
+ * Blocks all other URLs including MetaMask universal links (`link.metamask.io`,
+ * `metamask.app.link`), custom schemes (`ethereum:`, `metamask:`, `wc:`),
+ * and untrusted domains, so chart content cannot trigger send/sign flows or
+ * redirect to attacker-controlled sites.
+ */
+export const isSafeExternalUrl = (url: string): boolean => {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
+    // Only allow TradingView domains
+    return ALLOWED_EXTERNAL_DOMAINS.includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Returns true if a WebView navigation request should be allowed. Permits the
+ * internal navigations the charting library relies on (`about:`, `data:`,
+ * `blob:`, and `http(s):` for the library iframe, including a local dev
+ * server) and blocks everything else, notably custom-scheme deeplinks.
+ */
+export const isAllowedChartNavigation = (url: string): boolean => {
+  if (
+    url.startsWith('about:') ||
+    url.startsWith('data:') ||
+    url.startsWith('blob:')
+  ) {
+    return true;
+  }
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
 const openExternalBrowser = async (url: string): Promise<void> => {
   try {
     await Linking.openURL(url);
@@ -43,6 +95,9 @@ const openExternalBrowser = async (url: string): Promise<void> => {
 };
 
 const openInAppBrowser = async (url: string): Promise<void> => {
+  if (!isSafeExternalUrl(url)) {
+    return;
+  }
   try {
     if (await InAppBrowser.isAvailable()) {
       await InAppBrowser.open(url);
@@ -93,6 +148,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       indicatorDefinitions,
       positionLines,
       tradeMarkers,
+      avatarMarkers,
+      avatarImages,
       positionLineColors,
       chartType,
       showVolume = false,
@@ -108,6 +165,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       onInitFailed,
       onCrosshairMove,
       onTradeMarkerPress,
+      onAvatarMarkerPress,
       onChartInteracted,
       onVisibleCandleCountChange,
       onChartTradingViewClicked,
@@ -161,6 +219,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     const webViewLoadedRef = useRef(false);
     const prevPositionLinesRef = useRef(positionLines);
     const prevTradeMarkersRef = useRef(tradeMarkers);
+    /** Last avatar markers + image table posted to the WebView (undefined = none yet). */
+    const prevAvatarSyncRef = useRef<
+      | {
+          markers: AdvancedChartProps['avatarMarkers'];
+          images: AdvancedChartProps['avatarImages'];
+        }
+      | undefined
+    >(undefined);
     const prevPositionLineColorsRef = useRef(positionLineColors);
     const prevChartTypeRef = useRef(chartType);
     const prevOhlcvDataRef = useRef<OHLCVBar[]>([]);
@@ -191,6 +257,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     const initialVolumeSuccessColorRef = useRef(volumeSuccessColorOverride);
     const initialVolumeErrorColorRef = useRef(volumeErrorColorOverride);
     const themeColorsSentRef = useRef(false);
+    // The template bakes this value; later values are forwarded via
+    // SET_PRICE_DECIMALS. Only turning market-aware precision on or off
+    // rebuilds the template (it also changes the datafeed price scale).
+    const hasMarketPriceDecimals = priceDecimals != null;
+    const bakedPriceDecimalsRef = useRef(priceDecimals);
+    if ((bakedPriceDecimalsRef.current != null) !== hasMarketPriceDecimals) {
+      bakedPriceDecimalsRef.current = priceDecimals;
+    }
 
     const htmlContent = useMemo(() => {
       // Snapshot current color-override prop values at the moment the template
@@ -213,7 +287,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         enableDrawingTools,
         disabledFeatures,
         useSubscriptPriceFormat,
-        priceDecimals,
+        priceDecimals: bakedPriceDecimalsRef.current,
         hidePaneSeparator,
         gridLineColorOverride,
         lineColorOverride,
@@ -235,7 +309,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       enableDrawingTools,
       disabledFeatures,
       useSubscriptPriceFormat,
-      priceDecimals,
+      hasMarketPriceDecimals,
       labelStyleOverrides,
       hidePaneSeparator,
       gridLineColorOverride,
@@ -257,6 +331,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       setLegendRendered(false);
       prevPositionLinesRef.current = undefined;
       prevTradeMarkersRef.current = undefined;
+      prevAvatarSyncRef.current = undefined;
       prevPositionLineColorsRef.current = undefined;
       prevChartTypeRef.current = undefined;
       prevOhlcvDataRef.current = [];
@@ -365,6 +440,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       // Trade markers belong to the WebView session; clear so the fresh instance
       // re-posts them from scratch once it loads.
       prevTradeMarkersRef.current = undefined;
+      prevAvatarSyncRef.current = undefined;
     }, [useIntervalHotReload, ohlcvSeriesKey, resetWebViewSessionState]);
 
     // Technical-indicators path: remount only when `webViewInstanceKey` changes.
@@ -487,6 +563,9 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
      */
     const handleTradingViewOpen = useCallback(
       (url: string) => {
+        if (!isSafeExternalUrl(url)) {
+          return;
+        }
         const now = Date.now();
         if (
           now - tradingViewOpenInterceptRef.current <
@@ -506,6 +585,17 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         handleTradingViewOpen(event.nativeEvent.targetUrl);
       },
       [handleTradingViewOpen],
+    );
+
+    /**
+     * Blocks in-WebView navigations to custom schemes (e.g. `ethereum:` /
+     * `metamask:` deeplinks) that untrusted chart content could use to
+     * re-enter the wallet.
+     */
+    const handleShouldStartLoadWithRequest = useCallback(
+      (request: ShouldStartLoadRequest) =>
+        isAllowedChartNavigation(request.url),
+      [],
     );
 
     // ---- WebView message handling ----
@@ -529,7 +619,10 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             setLegendRendered(false);
             prevPositionLinesRef.current = undefined;
             prevTradeMarkersRef.current = undefined;
+            prevAvatarSyncRef.current = undefined;
             prevPositionLineColorsRef.current = undefined;
+            // Re-send on every ready so a missed load-time SET_CHART_TYPE is
+            // recovered; the WebView ignores a type it already shows.
             prevChartTypeRef.current = undefined;
             clearLayoutSettleTimeout();
             setLayoutSettling(false);
@@ -544,7 +637,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             clearLayoutSettleTimeout();
             setLayoutSettling(false);
             markIndicatorsSyncReady();
-            onChartLayoutSettled?.();
+            onChartLayoutSettled?.(message.payload);
             break;
 
           case 'INDICATOR_ADDED':
@@ -567,6 +660,10 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
 
           case 'TRADE_MARKER_PRESSED':
             onTradeMarkerPress?.(message.payload.id);
+            break;
+
+          case 'AVATAR_MARKER_PRESSED':
+            onAvatarMarkerPress?.(message.payload.ids);
             break;
 
           case 'CHART_INTERACTED':
@@ -645,6 +742,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         onInitFailed,
         onCrosshairMove,
         onTradeMarkerPress,
+        onAvatarMarkerPress,
         onChartInteracted,
         onVisibleCandleCountChange,
         handleTradingViewOpen,
@@ -703,6 +801,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
           activeIndicatorsRef.current.clear();
           prevPositionLinesRef.current = undefined;
           prevTradeMarkersRef.current = undefined;
+          prevAvatarSyncRef.current = undefined;
           prevPositionLineColorsRef.current = undefined;
           prevChartTypeRef.current = undefined;
           prevOhlcvDataRef.current = [];
@@ -721,6 +820,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     );
 
     // ---- Declarative prop syncing ----
+
+    // Forward the current price precision once the page is loaded. Declared
+    // before the OHLCV-sync effect so it reaches the WebView before the
+    // candles. Re-posting an unchanged value is harmless.
+    useEffect(() => {
+      if (!webViewLoaded || priceDecimals == null) return;
+      postMessage({ type: 'SET_PRICE_DECIMALS', payload: { priceDecimals } });
+    }, [priceDecimals, webViewLoaded, postMessage]);
 
     // Hot-swap chart colors via postMessage whenever overrides change.
     // IMPORTANT: this effect MUST be declared BEFORE the OHLCV-sync effect
@@ -918,6 +1025,15 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       });
     }, [realtimeBar, isChartReady, postMessage]);
 
+    // Sync chartType prop. Keep above the indicators sync: a type change runs
+    // detachToRight(), so it must reach the WebView before any MA is added.
+    useEffect(() => {
+      if (chartReadyCount === 0 || chartType === undefined) return;
+      if (chartType === prevChartTypeRef.current) return;
+      prevChartTypeRef.current = chartType;
+      setChartTypeInternal(chartType);
+    }, [chartType, chartReadyCount, setChartTypeInternal]);
+
     // Sync indicators prop (depends on chartReadyCount to re-fire on chart recreation).
     // `appliedIndicatorCount` re-runs the diff when an INDICATOR_ADDED/REMOVED ack
     // lands: an indicator deselected while its create was still in flight is only
@@ -983,13 +1099,27 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       });
     }, [tradeMarkers, chartReadyCount, postMessage]);
 
-    // Sync chartType prop
+    // Sync avatarMarkers + avatarImages (ASSETS-4102). Reference-compared like
+    // tradeMarkers, so parents should memoize both.
     useEffect(() => {
-      if (chartReadyCount === 0 || chartType === undefined) return;
-      if (chartType === prevChartTypeRef.current) return;
-      prevChartTypeRef.current = chartType;
-      setChartTypeInternal(chartType);
-    }, [chartType, chartReadyCount, setChartTypeInternal]);
+      if (chartReadyCount === 0) return;
+      const prev = prevAvatarSyncRef.current;
+      if (prev?.markers === avatarMarkers && prev?.images === avatarImages) {
+        return;
+      }
+      prevAvatarSyncRef.current = {
+        markers: avatarMarkers,
+        images: avatarImages,
+      };
+
+      postMessage({
+        type: 'SET_AVATAR_MARKERS',
+        payload: {
+          markers: avatarMarkers ?? null,
+          avatars: avatarImages ?? null,
+        },
+      });
+    }, [avatarMarkers, avatarImages, chartReadyCount, postMessage]);
 
     // Sync showVolume + optional volumeOverlay (fires on chart ready)
     useEffect(() => {
@@ -1101,8 +1231,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             style={styles.webview}
             onMessage={handleMessage}
             onOpenWindow={handleOpenWindow}
+            onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
             onError={handleWebViewError}
             onLoadEnd={handleLoadEnd}
+            // Keep permissive on purpose: react-native-webview hands any URL
+            // that fails originWhitelist to Linking.openURL before consulting
+            // onShouldStartLoadWithRequest, which would leak custom-scheme
+            // deeplinks to the OS. ['*'] routes every navigation through
+            // handleShouldStartLoadWithRequest instead.
             originWhitelist={['*']}
             javaScriptEnabled
             domStorageEnabled
@@ -1119,7 +1255,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             (skeletonVariant === 'candles' ? (
               <View
                 style={styles.skeletonOverlay}
-                testID="advanced-chart-skeleton"
+                testID={AdvancedChartSelectorsIDs.SKELETON}
               >
                 <ChartCandleSkeleton height={height} />
               </View>
@@ -1128,7 +1264,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
                 height={height}
                 width="100%"
                 style={styles.skeletonOverlay}
-                testID="advanced-chart-skeleton"
+                testID={AdvancedChartSelectorsIDs.SKELETON}
               />
             ))}
         </View>

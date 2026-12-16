@@ -72,7 +72,7 @@ export interface TabsListProps extends BoxComponentProps {
   /**
    * Tailwind CSS classes to apply to the tab content containers
    */
-  tabsListContentTwClassName?: string;
+  tabsListContentClassName?: string;
 }
 
 /**

@@ -2,6 +2,7 @@ import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import type { PredictPosition } from '../types';
 import { predictBalanceKeys } from './balance';
+import { shouldRetryPredictQuery } from './retry';
 
 const lastFetchSettlingByClient = new WeakMap<
   QueryClient,
@@ -72,6 +73,5 @@ export const predictPositionsOptions = ({ address }: { address: string }) =>
       return positions;
     },
     staleTime: 5_000,
-    retry: (failureCount, error) =>
-      !error.message.includes('timed out') && failureCount < 2,
+    retry: shouldRetryPredictQuery,
   });

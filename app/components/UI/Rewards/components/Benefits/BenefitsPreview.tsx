@@ -102,7 +102,7 @@ const BenefitsPreview = () => {
           name={IconName.ArrowRight}
           size={IconSize.Md}
           color={IconColor.IconAlternative}
-          twClassName="shrink-0"
+          className="shrink-0"
         />
       }
       // The growing end accessory takes the remaining row width so the count

@@ -1,4 +1,10 @@
 import type { KycSessionStatus } from '@metamask/kyc-controller';
+import type {
+  NeoBankAbilityStatus,
+  NeoBankCurrencyAbility,
+  NeoBankCustomerAbilities,
+  VbaOnboardingSnapshot,
+} from '@metamask/ramps-controller';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import ExtendedKeyringTypes from '../../../app/constants/keyringTypes';
@@ -28,6 +34,11 @@ interface InitialStateVbaOptions {
   hasActiveAccount?: boolean;
   /** Persisted UKYC session, which the delete-identity section requires. */
   hasKycSession?: boolean;
+  /**
+   * Whether the first-time splash was already shown. Defaults to true so
+   * existing flows reach vendor terms. Pass false to cover the splash.
+   */
+  splashSeen?: boolean;
 }
 
 /** Primary HD keyring id paired with {@link VBA_TEST_MONEY_ADDRESS}. */
@@ -54,6 +65,55 @@ export const VBA_TEST_KYC_SESSION = {
   vendorStatus: 'approved',
 } as const satisfies KycSessionStatus;
 
+/** Customer abilities entry for BRL, the fiat side of a Pix deposit. */
+export const VBA_TEST_BRL_CURRENCY: NeoBankCurrencyAbility = {
+  currency: { type: 'Fiat', code: 'BRL' },
+  flows: ['Onramp'],
+  counterparts: [],
+};
+
+/** Customer abilities entry for mUSD on Monad, the token the account buys. */
+export const VBA_TEST_MUSD_ON_MONAD: NeoBankCurrencyAbility = {
+  currency: { type: 'Crypto', token: 'mUSD', blockchain: 'Monad' },
+  flows: ['Onramp'],
+  counterparts: [],
+};
+
+/** Customer abilities entry for a token other than mUSD on Monad. */
+export const VBA_TEST_USDC_ON_ETHEREUM: NeoBankCurrencyAbility = {
+  currency: { type: 'Crypto', token: 'USDC', blockchain: 'Ethereum' },
+  flows: ['Onramp'],
+  counterparts: [],
+};
+
+/**
+ * MoonPay customer abilities with a Pix rail, listing `currencies`.
+ * Leave mUSD on Monad out to model a customer who is not offered it.
+ *
+ * @param currencies - Abilities `currencies` entries.
+ * @param pix - Status of the Pix rails.
+ * @returns Customer abilities for a BRL customer.
+ */
+export const vbaTestBrlAbilities = (
+  currencies: NeoBankCurrencyAbility[],
+  pix: NeoBankAbilityStatus = 'Active',
+): NeoBankCustomerAbilities => ({
+  fiat_deposit: { brl: { pix, pix_thirdparty: pix } },
+  fiat_payout: {},
+  currencies,
+  blocking_abilities: {},
+});
+
+/** Onboarding snapshot for a KYC-approved customer with account setup next. */
+export const VBA_TEST_APPROVED_SNAPSHOT: VbaOnboardingSnapshot = {
+  sessionExists: true,
+  vendorDisclaimersComplete: true,
+  sessionDisclaimersComplete: true,
+  providerFlowStatus: 'submitted',
+  kycStatus: 'approved',
+  autorampStatus: 'needs_source_currency',
+};
+
 /**
  * State shared by VBA entry points and onboarding screens.
  * The default represents an eligible Brazilian user with a primary Money
@@ -66,6 +126,7 @@ export const initialStateVba = ({
   legacyFlagEnabled = flagEnabled,
   hasActiveAccount = false,
   hasKycSession = false,
+  splashSeen = true,
 }: InitialStateVbaOptions = {}) =>
   initialStateWallet()
     .withRemoteFeatureFlags({
@@ -96,6 +157,7 @@ export const initialStateVba = ({
           }),
     })
     .withOverrides({
+      user: { vbaSplashSeen: splashSeen },
       engine: {
         backgroundState: {
           GeolocationController: {

@@ -55,6 +55,8 @@ interface ManageCardOptionsProps {
   account: CardAccountStatus | null | undefined;
   capabilities: CardProviderCapabilities | null;
   isMetalCardCheckoutEnabled: boolean;
+  /** Remote `cardTravelEnabled` gate. Off hides the travel row. */
+  isTravelEnabled?: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
   hasSetupActions: boolean;
@@ -75,6 +77,13 @@ interface ManageCardOptionsProps {
   onDigitalWalletInstructions: () => void;
   showHowToUseApplePay?: boolean;
   onHowToUseApplePay?: () => void;
+  /**
+   * Apple Pay is not available for this user's Card region. The "How to use
+   * Apple Pay" row is hidden, the digital-wallet row is hidden on iOS (no
+   * wallet to set up), and its description names Google Pay only. See
+   * `useApplePayUnavailable`.
+   */
+  applePayUnavailable?: boolean;
   showUnlinkMoneyAccount: boolean;
   onUnlinkMoneyAccount: () => void;
   showRevokeAllowance?: boolean;
@@ -117,11 +126,6 @@ interface ManageCardOptionsProps {
    * progress bar was.
    */
   spendingLimitOnly?: boolean;
-  /**
-   * Keeps the history row for a fully set-up card whose history has no
-   * Activity panel on Card home (history lives in Money activity).
-   */
-  showTransactionHistoryRow?: boolean;
 }
 
 type FundingTokenDisplayInput = Pick<
@@ -209,6 +213,7 @@ const ManageCardOptions = ({
   account,
   capabilities,
   isMetalCardCheckoutEnabled,
+  isTravelEnabled = false,
   isAuthenticated,
   isLoading,
   hasSetupActions,
@@ -229,6 +234,7 @@ const ManageCardOptions = ({
   onDigitalWalletInstructions,
   showHowToUseApplePay = false,
   onHowToUseApplePay,
+  applePayUnavailable = false,
   showUnlinkMoneyAccount,
   onUnlinkMoneyAccount,
   showRevokeAllowance = false,
@@ -251,7 +257,6 @@ const ManageCardOptions = ({
   onTransactionHistory,
   showTransactionHistoryDuringSetup = false,
   spendingLimitOnly = false,
-  showTransactionHistoryRow = false,
 }: ManageCardOptionsProps) => {
   const tw = useTailwind();
 
@@ -299,16 +304,15 @@ const ManageCardOptions = ({
       : 'card.card_home.manage_card_options.manage_spending_limit_description_restricted';
 
   // Recent activity panel (with its own "See all"). This row only remains for
-  // the setup override (Immersve while setup actions are pending) and for
-  // Money-history users, where the panel is not shown.
+  // the Immersve setup override, while setup actions are still pending.
   const showTransactionHistory =
     Boolean(onTransactionHistory) &&
     !isLoading &&
     isAuthenticated &&
     Boolean(card) &&
     !hideManageOptions &&
-    ((showTransactionHistoryDuringSetup && !isFullySetUp) ||
-      (showTransactionHistoryRow && isFullySetUp));
+    showTransactionHistoryDuringSetup &&
+    !isFullySetUp;
 
   // Amounts follow the old progress bar: a limited, supported allowance stays
   // visible at a zero balance. The other manage rows still wait for funds.
@@ -357,24 +361,27 @@ const ManageCardOptions = ({
   return (
     <>
       <Box style={tw.style((hasSetupActions || hasAlertOnlyState) && 'hidden')}>
-        {isFullySetUp && showHowToUseApplePay && Platform.OS === 'ios' && (
-          <ManageCardListItem
-            title={strings('card.apple_pay_usage.row_title')}
-            avatar={
-              <Box className="w-8 items-center">
-                <Image
-                  source={applePayMark}
-                  resizeMode="contain"
-                  accessible={false}
-                  style={styles.applePayMark}
-                />
-              </Box>
-            }
-            rightIcon={IconName.ArrowRight}
-            onPress={onHowToUseApplePay}
-            testID={CardHomeSelectors.APPLE_PAY_USAGE_ITEM}
-          />
-        )}
+        {isFullySetUp &&
+          showHowToUseApplePay &&
+          Platform.OS === 'ios' &&
+          !applePayUnavailable && (
+            <ManageCardListItem
+              title={strings('card.apple_pay_usage.row_title')}
+              avatar={
+                <Box className="w-8 items-center">
+                  <Image
+                    source={applePayMark}
+                    resizeMode="contain"
+                    accessible={false}
+                    style={styles.applePayMark}
+                  />
+                </Box>
+              }
+              rightIcon={IconName.ArrowRight}
+              onPress={onHowToUseApplePay}
+              testID={CardHomeSelectors.APPLE_PAY_USAGE_ITEM}
+            />
+          )}
         {isEligibleForMetalCard && !hideManageOptions && (
           <ManageCardListItem
             title={strings(
@@ -496,13 +503,16 @@ const ManageCardOptions = ({
           )}
         {isFullySetUp &&
           !hideManageOptions &&
-          showDigitalWalletInstructions && (
+          showDigitalWalletInstructions &&
+          !(applePayUnavailable && Platform.OS === 'ios') && (
             <ManageCardListItem
               title={strings(
                 'card.card_home.manage_card_options.add_to_digital_wallet',
               )}
               description={strings(
-                'card.card_home.manage_card_options.add_to_digital_wallet_description',
+                applePayUnavailable
+                  ? 'card.card_home.manage_card_options.add_to_digital_wallet_description_google_pay'
+                  : 'card.card_home.manage_card_options.add_to_digital_wallet_description',
               )}
               rightIcon={IconName.ArrowRight}
               onPress={onDigitalWalletInstructions}
@@ -632,18 +642,21 @@ const ManageCardOptions = ({
           testID={CardHomeSelectors.TRANSACTION_HISTORY_ITEM}
         />
       ) : null}
-      {capabilities?.supportsTravel && isFullySetUp && !hideManageOptions && (
-        <ManageCardListItem
-          title={strings('card.card_home.manage_card_options.travel_title')}
-          description={strings(
-            'card.card_home.manage_card_options.travel_description',
-          )}
-          rightIcon={IconName.ArrowSquareOut}
-          onPress={onTravel}
-          avatar={<RowIcon name={IconName.Global} />}
-          testID={CardHomeSelectors.TRAVEL_ITEM}
-        />
-      )}
+      {isTravelEnabled &&
+        capabilities?.supportsTravel &&
+        isFullySetUp &&
+        !hideManageOptions && (
+          <ManageCardListItem
+            title={strings('card.card_home.manage_card_options.travel_title')}
+            description={strings(
+              'card.card_home.manage_card_options.travel_description',
+            )}
+            rightIcon={IconName.ArrowSquareOut}
+            onPress={onTravel}
+            avatar={<RowIcon name={IconName.Global} />}
+            testID={CardHomeSelectors.TRAVEL_ITEM}
+          />
+        )}
     </>
   );
 };

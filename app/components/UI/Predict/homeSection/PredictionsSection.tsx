@@ -14,6 +14,7 @@ import { Box } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { SectionRefreshHandle } from '../../../Views/Homepage/types';
 import { selectPredictEnabledFlag } from '../selectors/featureFlags';
+import { usePredictEdgeBlocked } from '../hooks/usePredictEdgeBlocked';
 import useHomeViewedEvent, {
   HomeSectionNames,
   type HomeSectionName,
@@ -40,11 +41,12 @@ import {
 } from './hooks/usePredictionsSectionNavigation';
 import { usePredictionsDefaultSectionModel } from './hooks/usePredictionsDefaultSectionModel';
 import { selectPrivacyMode } from '../../../../selectors/preferencesController';
-import { useUnrealizedPnL } from '../hooks/useUnrealizedPnL';
 import { getPredictHomepageUnrealizedPnlRowState } from './utils/getPredictHomepageUnrealizedPnlRowState';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { PredictEventProperties } from '../constants/eventNames';
+import { getOpenPositionsPnl } from '../utils/positions';
+import { withLegacyPredictVenue } from '../utils/legacyVenueAnalytics';
 import {
   PredictPositionsEmptyStateVariant,
   type PredictEmptyStateCtaName,
@@ -85,11 +87,13 @@ const usePredictEmptyStateAnalytics = ({
 
     trackEvent(
       createEventBuilder(MetaMetricsEvents.PREDICT_EMPTY_STATE_VIEWED)
-        .addProperties({
-          [PredictEventProperties.SURFACE]: 'predict',
-          [PredictEventProperties.VARIANT]: variantName,
-          [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
-        })
+        .addProperties(
+          withLegacyPredictVenue({
+            [PredictEventProperties.SURFACE]: 'predict',
+            [PredictEventProperties.VARIANT]: variantName,
+            [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
+          }),
+        )
         .build(),
     );
     viewedAssignmentRef.current = assignmentKey;
@@ -114,13 +118,15 @@ const usePredictEmptyStateAnalytics = ({
 
       trackEvent(
         createEventBuilder(MetaMetricsEvents.PREDICT_EMPTY_STATE_CTA_CLICKED)
-          .addProperties({
-            [PredictEventProperties.CTA_NAME]: ctaName,
-            ...(categoryName && {
-              [PredictEventProperties.CATEGORY_NAME]: categoryName,
+          .addProperties(
+            withLegacyPredictVenue({
+              [PredictEventProperties.CTA_NAME]: ctaName,
+              ...(categoryName && {
+                [PredictEventProperties.CATEGORY_NAME]: categoryName,
+              }),
+              [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
             }),
-            [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
-          })
+          )
           .build(),
       );
     },
@@ -205,6 +211,7 @@ const usePredictPositionsSectionData = (homepageQueriesEnabled: boolean) => {
 
   const {
     positions,
+    allPositions,
     isLoading: isLoadingPositions,
     error: positionsError,
     refetch: refetchPositions,
@@ -214,27 +221,23 @@ const usePredictPositionsSectionData = (homepageQueriesEnabled: boolean) => {
   });
 
   const hasPositions = positions.length > 0;
-  const {
-    data: predictUnrealizedPnL,
-    isLoading: isPredictUnrealizedPnLLoading,
-  } = useUnrealizedPnL({
-    enabled: hasPositions,
-  });
+  // Same open positions and live best-bid valuation as the rows and the
+  // Balance Breakdown, so the header cannot disagree with them.
+  // allPositions holds only open positions (see usePredictPositionsForHomepage).
+  const predictUnrealizedPnL = useMemo(
+    () => getOpenPositionsPnl(allPositions),
+    [allPositions],
+  );
 
   const predictHomepageUnrealizedPnl = useMemo(
     () =>
       getPredictHomepageUnrealizedPnlRowState({
         hasPositions,
         privacyMode,
-        isPnlLoading: isPredictUnrealizedPnLLoading,
+        isPnlLoading: isLoadingPositions,
         pnl: predictUnrealizedPnL,
       }),
-    [
-      hasPositions,
-      privacyMode,
-      isPredictUnrealizedPnLLoading,
-      predictUnrealizedPnL,
-    ],
+    [hasPositions, privacyMode, isLoadingPositions, predictUnrealizedPnL],
   );
 
   return {
@@ -258,7 +261,6 @@ const PredictionsSectionDefault = forwardRef<
   ) => {
     const {
       isPredictEnabled,
-      queryClient,
       title,
       analyticsName,
       handleViewAllPredictions,
@@ -371,7 +373,6 @@ const PredictionsSectionDefault = forwardRef<
       : undefined;
 
     const refreshPositions = useRefreshPredictPositions({
-      queryClient,
       refetchPositions,
     });
 
@@ -501,7 +502,9 @@ const PredictionsSectionSportsOnly = forwardRef<
     { sectionIndex, totalSectionsLoaded }: Readonly<PredictionsSectionProps>,
     ref,
   ) => {
-    const isPredictEnabled = useSelector(selectPredictEnabledFlag);
+    const isPredictFlagEnabled = useSelector(selectPredictEnabledFlag);
+    const isEdgeBlocked = usePredictEdgeBlocked();
+    const isPredictEnabled = isPredictFlagEnabled && !isEdgeBlocked;
     const title = strings('homepage.sections.predictions');
     const { handleViewAllPredictions } = usePredictNavigationHandlers();
 

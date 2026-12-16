@@ -60,7 +60,7 @@ const ApplePaySplash = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         onClose={handleClose}
         closeButtonProps={{
           testID: 'apple-pay-splash-close',

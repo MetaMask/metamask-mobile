@@ -44,11 +44,15 @@ class HistoryDisclosureWebsite {
 
       // Native UiAutomator often lags or misses WebView `#result` text after
       // URL-bar navigation. serve-handler redirects .html paths to clean URLs,
-      // so use the canonical URL when selecting the CDP target.
+      // so use the canonical URL when selecting the CDP target. Clear the
+      // MetaMask WebView CDP cache after URL-bar nav so we do not attach to a
+      // stale visited-target target while polling history-disclosure.
+      ChromeCdpHelpers.resetMetaMaskWebViewCache();
       const text = await ChromeCdpHelpers.waitForElementTextInWebView(
         webViewUrl.toString(),
         RESULT_ELEMENT_ID,
         HISTORY_RESULT_TIMEOUT_MS,
+        { includes: NO_HISTORY_LEAKED_TEXT },
       );
       if (!text?.includes(NO_HISTORY_LEAKED_TEXT)) {
         throw new Error(

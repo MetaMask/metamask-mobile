@@ -151,6 +151,7 @@ import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { useUpdateFundingPriority } from '../../hooks/useUpdateFundingPriority';
 import { useCardHomeData } from '../../hooks/useCardHomeData';
 import { getAssetBalanceKey } from '../../util/getAssetBalanceKey';
+import I18n from '../../../../../../locales/i18n';
 
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
@@ -665,6 +666,20 @@ describe('AssetSelectionBottomSheet', () => {
       expect(zeroBalanceElements[0]).toBeOnTheScreen();
       expect(getByText('0 USDC')).toBeOnTheScreen();
     });
+
+    it('uses the narrow dollar symbol for the zero fallback in Portuguese', () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'pt';
+
+      const { queryByText } = setupComponent({
+        tokensWithAllowances: [createMockToken()],
+        delegationSettings: createMockDelegationSettings(),
+      });
+
+      I18n.locale = originalLocale;
+      expect(queryByText(/US\$/u)).toBeNull();
+      expect(queryByText(/^\$\s0,00$/u)).toBeOnTheScreen();
+    });
   });
 
   describe('token selection', () => {
@@ -1043,7 +1058,7 @@ describe('AssetSelectionBottomSheet', () => {
         delegationSettings,
       });
 
-      expect(getByText('Money account')).toBeOnTheScreen();
+      expect(getByText('MetaMask Money')).toBeOnTheScreen();
       expect(queryByText(/0xaa\.\.\./)).not.toBeOnTheScreen();
     });
 
@@ -1077,7 +1092,7 @@ describe('AssetSelectionBottomSheet', () => {
         delegationSettings,
       });
 
-      expect(getByText('Money account')).toBeOnTheScreen();
+      expect(getByText('MetaMask Money')).toBeOnTheScreen();
       expect(getByText(/0x1234\.\.\./)).toBeOnTheScreen();
     });
   });

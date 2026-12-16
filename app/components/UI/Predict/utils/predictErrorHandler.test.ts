@@ -14,6 +14,7 @@ import {
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { analytics } from '../../../../util/analytics/analytics';
 import Logger from '../../../../util/Logger';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 
 jest.mock('../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
@@ -330,6 +331,18 @@ describe('predictErrorHandler', () => {
       jest.mocked(Logger.error).mockClear();
       jest.mocked(addBreadcrumb).mockClear();
       jest.mocked(analytics.isEnabled).mockReset().mockReturnValue(true);
+    });
+
+    it('logs a breadcrumb, not a Sentry error, for a Polymarket edge block', () => {
+      reportPredictError(new PolymarketEdgeBlockedError(451), errorContext);
+
+      expect(Logger.error).not.toHaveBeenCalled();
+      expect(addBreadcrumb).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: 'predict.network',
+          data: expect.objectContaining({ code: '451' }),
+        }),
+      );
     });
 
     it('logs a breadcrumb for an iOS connectivity failure', () => {

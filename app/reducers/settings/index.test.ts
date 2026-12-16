@@ -9,6 +9,7 @@ import {
   setLockTime,
   setPerpsCrossMarginConfirmed,
   setPerpsChartIndicators,
+  setPerpsChartShowFills,
 } from '../../actions/settings';
 
 const getInitialState = () =>
@@ -111,6 +112,19 @@ describe('settingsReducer', () => {
       expect(state.perpsChartPreferences).toEqual(
         expect.objectContaining({
           indicators: ['RSI', 'MA20'],
+          preferredCandlePeriod: '15m',
+        }),
+      );
+    });
+  });
+
+  describe('perps chart fills', () => {
+    it('stores the fills choice without touching the other preferences', () => {
+      const state = settingsReducer(undefined, setPerpsChartShowFills(false));
+
+      expect(state.perpsChartPreferences).toEqual(
+        expect.objectContaining({
+          showFills: false,
           preferredCandlePeriod: '15m',
         }),
       );

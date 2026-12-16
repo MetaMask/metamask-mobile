@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -14,6 +14,8 @@ import {
 } from '@metamask/design-system-react-native';
 
 import BoxGlass from '../../../../component-library/components-temp/BoxGlass';
+import { strings } from '../../../../../locales/i18n';
+import { IndicatorBarSelectorsIDs } from './IndicatorBar.testIds';
 import {
   TOKEN_DETAILS_TOGGLE_INDICATORS,
   type ToggleIndicatorOption,
@@ -32,6 +34,10 @@ interface IndicatorBarProps {
   isGlass?: boolean;
   /** Toggle buttons rendered after the MA picker. Defaults to the Token Details set. */
   toggleIndicators?: readonly ToggleIndicatorOption[];
+  /** Whether fill pills show on the chart. Only used with `onFillsToggle`. */
+  fillsActive?: boolean;
+  /** Adds the fills toggle (two stacked pills) after the indicators. */
+  onFillsToggle?: () => void;
 }
 
 const IndicatorBar: React.FC<IndicatorBarProps> = ({
@@ -41,6 +47,8 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
   onIndicatorToggle,
   isGlass = false,
   toggleIndicators = TOKEN_DETAILS_TOGGLE_INDICATORS,
+  fillsActive = false,
+  onFillsToggle,
 }) => {
   const tw = useTailwind();
 
@@ -100,6 +108,34 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
           </React.Fragment>
         );
       })}
+
+      {onFillsToggle ? (
+        <>
+          <Box className="h-4 w-px bg-border-muted" />
+          <Pressable
+            style={({ pressed }) => tw.style('px-3', pressed && 'opacity-70')}
+            onPress={onFillsToggle}
+            accessibilityRole="button"
+            accessibilityLabel={strings('asset_overview.fills_toggle')}
+            testID={IndicatorBarSelectorsIDs.FILLS_TOGGLE}
+            accessibilityState={{ selected: fillsActive }}
+          >
+            {/* Two stacked pills, like the fill pills on the chart. */}
+            <View style={tw.style('h-4 w-3')}>
+              {['top-0', 'bottom-0'].map((position) => (
+                <View
+                  key={position}
+                  style={tw.style(
+                    'absolute left-0 h-2.5 w-2.5 rounded-full border border-background-default',
+                    position,
+                    fillsActive ? 'bg-icon-default' : 'bg-icon-muted',
+                  )}
+                />
+              ))}
+            </View>
+          </Pressable>
+        </>
+      ) : null}
     </>
   );
 

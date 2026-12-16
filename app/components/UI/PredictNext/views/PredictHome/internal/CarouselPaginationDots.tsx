@@ -36,7 +36,7 @@ export const CarouselPaginationDots = ({
           <Box
             key={page}
             testID={isActive ? `${testID}-active` : `${testID}-dot-${page}`}
-            twClassName={`h-1 rounded-full ${
+            className={`h-1 rounded-full ${
               isActive ? 'w-6 bg-icon-default' : 'w-1 bg-icon-alternative'
             }`}
           />

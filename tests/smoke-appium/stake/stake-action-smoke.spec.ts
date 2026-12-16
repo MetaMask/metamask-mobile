@@ -1,7 +1,10 @@
 import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import { LocalNode, LocalNodeType } from '../../framework/types.js';
-import { loginToAppPlaywright } from '../../flows/wallet.flow.js';
+import {
+  loginToAppPlaywright,
+  navigateToTokensFullView,
+} from '../../flows/wallet.flow.js';
 import TabBarComponent from '../../page-objects/wallet/TabBarComponent.js';
 import FixtureBuilder, {
   DEFAULT_FIXTURE_ACCOUNT,
@@ -203,7 +206,7 @@ appiumTest.describe(SmokeStake('Stake from Actions'), () => {
           await TabBarComponent.tapHome();
 
           // Navigate to TokensFullView and filter by Localhost
-          await NetworkManager.navigateToTokensFullView();
+          await navigateToTokensFullView();
           await NetworkManager.openNetworkManager();
           await NetworkManager.tapNetwork('eip155:1');
 

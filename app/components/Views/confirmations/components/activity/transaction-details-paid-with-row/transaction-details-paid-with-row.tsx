@@ -15,15 +15,20 @@ import {
 import { useFiatOrderStatus } from '../../../hooks/activity/useFiatOrderStatus';
 import PaymentMethodIcon from '../../../../../UI/Ramp/Aggregator/components/PaymentMethodIcon';
 import { getTokenDisplaySymbol } from '../../../../../UI/Earn/constants/musd';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 import { useTheme } from '../../../../../../util/theme';
 import { Text } from '@metamask/design-system-react-native';
+
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
 
 const MONEY_HERO_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictWithdraw,
 ];

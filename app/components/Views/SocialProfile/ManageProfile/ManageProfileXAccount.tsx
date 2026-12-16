@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -7,13 +7,11 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
@@ -21,10 +19,6 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { strings } from '../../../../../locales/i18n';
 import { useXAuth } from '../../../../hooks/useXAuth';
 import { CommonSelectorsIDs } from '../../../../util/Common.testIds';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import { ManageProfileSelectorsIDs } from './ManageProfile.testIds';
 import ProfileAvatar from './ProfileAvatar';
 import DisconnectXAccountSheet from './DisconnectXAccountSheet';
@@ -52,7 +46,6 @@ const ManageProfileXAccount = () => {
     disconnect,
     refresh,
   } = useXAuth();
-  const { toastRef } = useContext(ToastContext);
   const trackProfileEdited = useManageProfileAnalytics();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // `pending` is set by the sheet's confirm so a screen that is merely
@@ -102,29 +95,15 @@ const ManageProfileXAccount = () => {
       // `profile_edited` event as the other editors. Tracked here because this
       // screen owns the confirmed disconnect, and only on success.
       trackProfileEdited();
-      // The toast is hosted by the global ToastContext, so it survives the
+      // The toast is hosted by the global Toaster, so it survives the
       // navigation back to Manage profile.
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Plain,
-        labelOptions: [
-          {
-            label: strings('manage_profile.x_account_disconnect_success'),
-            isBold: true,
-          },
-        ],
-        startAccessory: (
-          <Box className="self-start pt-1">
-            <Icon
-              name={IconName.Confirmation}
-              size={IconSize.Lg}
-              color={IconColor.SuccessDefault}
-              testID={
-                ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_SUCCESS_ICON
-              }
-            />
-          </Box>
-        ),
-        hasNoTimeout: false,
+      toast({
+        severity: ToastSeverity.Success,
+        title: strings('manage_profile.x_account_disconnect_success'),
+        iconAlertProps: {
+          testID: ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_SUCCESS_ICON,
+        },
+        showCloseButton: false,
       });
     }
     navigation.goBack();
@@ -134,7 +113,6 @@ const ManageProfileXAccount = () => {
     isConnected,
     isDisconnecting,
     navigation,
-    toastRef,
     trackProfileEdited,
   ]);
 

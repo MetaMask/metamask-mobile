@@ -21,6 +21,7 @@ import {
   applyThemeColors,
   flushPendingTheme,
   initThemeFromConfig,
+  subscribeTheme,
 } from '../widget/theme';
 import { customDatafeed } from '../widget/datafeed';
 import { advancedChartPriceFormatterFactory } from '../widget/priceFormatter';
@@ -56,10 +57,18 @@ import {
   registerVolumeThemeSync,
 } from '../features/volume';
 import { registerTradeMarkerOverlay } from '../overlays/tradeMarkers';
+import {
+  attachFillPillSync,
+  wakeFillPills,
+} from '../overlays/tradeMarkers/fillPills';
 import { registerTradeMarkerPulseHandler } from '../overlays/tradeMarkers/animation';
 import { attachMarkerHitTest } from '../overlays/tradeMarkers/markerHitTest';
 import { registerFocusTimeOverlay } from '../overlays/focusTime';
 import { registerPositionLinesOverlay } from '../overlays/positionLines';
+import {
+  attachAvatarMarkerSync,
+  registerAvatarMarkerOverlay,
+} from '../overlays/avatarMarkers';
 import { slbScheduleInitialCentering } from '../overlays/socialLeaderboard';
 import { registerRnBackedPaginationHandler } from '../pagination/rnBacked';
 import {
@@ -118,6 +127,10 @@ export function bootstrap(): ChartConfig {
   registerHandler('SET_THEME_COLORS', (payload) => {
     applyThemeColors(payload);
   });
+  registerHandler('SET_PRICE_DECIMALS', (payload) => {
+    // The price formatter reads window.CONFIG on every call.
+    config.priceDecimals = payload.priceDecimals;
+  });
   registerHandler('SET_OHLCV_DATA', (payload) => {
     handleSetOHLCVData(payload);
   });
@@ -141,9 +154,11 @@ export function bootstrap(): ChartConfig {
   });
 
   registerTradeMarkerOverlay();
+  subscribeTheme(wakeFillPills);
   registerTradeMarkerPulseHandler();
   registerFocusTimeOverlay();
   registerPositionLinesOverlay();
+  registerAvatarMarkerOverlay();
   registerRnBackedPaginationHandler();
   registerVolumeThemeSync();
 
@@ -190,6 +205,8 @@ export function bootstrap(): ChartConfig {
               attachTapDismiss(widget);
               attachMarkerHitTest(widget, chart);
               attachVisibleRangeListeners(chart);
+              attachAvatarMarkerSync(widget, chart);
+              attachFillPillSync(widget, chart);
               chart
                 .selection()
                 .onChanged()

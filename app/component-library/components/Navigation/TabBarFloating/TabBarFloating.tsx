@@ -32,8 +32,8 @@ import {
   TAB_BAR_FLOATING_GAP,
   TAB_BAR_FLOATING_HEIGHT,
   TAB_BAR_FLOATING_HORIZONTAL_INSET,
-  TAB_BAR_FLOATING_TEST_IDS,
 } from './TabBarFloating.constants';
+import { TAB_BAR_FLOATING_TEST_IDS } from './TabBarFloating.testIds';
 import { getTabBarFloatingBottomPadding } from './TabBarFloating.utils';
 
 /** What the circular button beside the pill does. */

@@ -44,7 +44,11 @@ const VerificationCodeBottomSheet = () => {
   }, [closeSheet, phase]);
 
   return (
-    <BottomSheet ref={bottomSheetRef} goBack={closeSheet}>
+    <BottomSheet
+      ref={bottomSheetRef}
+      goBack={closeSheet}
+      isInteractable={false}
+    >
       <HeaderStandardGlass isFloating={false}>
         {strings('app_settings.add_device.enter_code_on_extension')}
       </HeaderStandardGlass>
@@ -52,7 +56,7 @@ const VerificationCodeBottomSheet = () => {
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          className="text-left"
+          className="text-center"
         >
           {strings('app_settings.add_device.enter_code_on_extension_desc')}
         </Text>

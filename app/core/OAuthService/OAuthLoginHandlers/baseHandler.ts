@@ -64,6 +64,8 @@ export interface BaseHandlerOptions {
   authServerUrl: string;
   clientId: string;
   web3AuthNetwork: string;
+  /** Caller-supplied nonce. Defaults to a random UUID when omitted. */
+  nonce?: string;
 }
 
 /**
@@ -94,7 +96,7 @@ export abstract class BaseLoginHandler {
 
   constructor(options: BaseHandlerOptions) {
     this.options = options;
-    this.nonce = this.generateNonce();
+    this.nonce = options.nonce ?? this.generateNonce();
   }
 
   /**

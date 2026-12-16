@@ -78,7 +78,7 @@ export const useOrderNextTrendingOutcome = () => {
         return false;
       }
       beforeOpen?.();
-      openBuyOrder(event, market, outcome);
+      openBuyOrder(event, market, outcome, 'explore_trending_card');
       return true;
     },
     [activeNextVenueId, openBuyOrder],

@@ -108,13 +108,13 @@ describe('ChartTypeToggle', () => {
     expect(onChartTypeSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('applies custom container classes when containerTwClassName is provided', () => {
+  it('applies custom container classes when containerClassName is provided', () => {
     const customClass = 'shrink-0 rounded-lg border border-border-muted p-0.5';
     const { UNSAFE_getByType } = render(
       <ChartTypeToggle
         chartType={ChartType.Line}
         onChartTypeSelect={jest.fn()}
-        containerTwClassName={customClass}
+        containerClassName={customClass}
       />,
     );
 

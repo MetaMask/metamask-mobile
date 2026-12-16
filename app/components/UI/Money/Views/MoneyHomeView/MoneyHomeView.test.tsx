@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import {
   Linking,
   Text as MockText,
@@ -13,6 +13,7 @@ import renderWithProvider, {
 } from '../../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../../reducers';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -104,17 +105,24 @@ import { selectIsMoneyAccountVisible } from '../../selectors/visibility';
 import { useCardHomeData } from '../../../Card/hooks/useCardHomeData';
 import { useCardEnableCard } from '../../../Card/Views/CardHome/hooks/useCardEnableCard';
 import {
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
   type VbaHomeCard,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard';
-import { openVbaEntry } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
+import {
+  navigateToVbaOnboardingDestination,
+  openVbaEntry,
+  resolveVbaOnboarding,
+} from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
+import { EMPTY_VBA_ONBOARDING_SNAPSHOT } from '../../../Ramp/Views/VirtualBankAccount/vbaOnboardingSnapshot';
 import { startVbaCufJourney } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTrace';
 import { VBA_CUF_ENTRY_SURFACE } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTags';
 import {
   useVbaEligibility,
   type VbaEligibility,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility';
+import { useVbaMusdAvailability } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaMusdAvailability';
 import { GLASS_SURFACE_SHEEN_TEST_ID } from '../../../../../component-library/components-temp/BoxGlass';
 let mockIsMoneyGlass = false;
 jest.mock('../../../../hooks/useIsGlassSurfaceEnabled', () => ({
@@ -172,11 +180,14 @@ const mockMoneyFormatUsd = moneyFormatUsd as jest.MockedFunction<
 let mockRouteParams: object | undefined;
 
 jest.mock('@react-navigation/native', () => ({
+  NavigationContext: jest.requireActual('@react-navigation/native')
+    .NavigationContext,
   NavigationContainer: (props: { children: unknown }) => props.children,
   useNavigation: () => ({
     goBack: mockGoBack,
     navigate: mockNavigate,
     setParams: jest.fn(),
+    isFocused: () => true,
   }),
   // Runs like a focus effect on an always-focused screen: on mount and when the callback changes.
   useFocusEffect: (callback: () => void | (() => void)) =>
@@ -358,7 +369,6 @@ jest.mock('../../selectors/entry', () => ({
 }));
 
 const mockMfaRetry = jest.fn();
-const mockMfaDismissBanner = jest.fn();
 const mockMfaRefreshCredentials = jest.fn();
 const mockShowEnabledConfirmation = jest.fn(() => false);
 const mockMfaSignIn = jest.fn().mockResolvedValue(undefined);
@@ -372,7 +382,6 @@ const mockMfaStatus = (
       status,
       retry: mockMfaRetry,
       signIn: mockMfaSignIn,
-      dismissSettingUpBanner: mockMfaDismissBanner,
       refreshCredentials: mockMfaRefreshCredentials,
       hasUnseenEnabledConfirmation,
       showEnabledConfirmation: mockShowEnabledConfirmation,
@@ -568,18 +577,28 @@ jest.mock('../../hooks/useOnboardingStep', () => ({
 jest.mock(
   '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting',
   () => ({
+    canOpenPersistedVbaDetails: jest.fn(() => false),
+    navigateToVbaOnboardingDestination: jest.fn(),
+    openVbaAccountSetup: jest.fn(),
     openVbaEntry: jest.fn(),
+    resolveVbaOnboarding: jest.fn(),
   }),
 );
 jest.mock('../../../Ramp/Views/VirtualBankAccount/vbaCufTrace', () => ({
+  endVbaCufJourney: jest.fn(),
   startVbaCufJourney: jest.fn(),
 }));
 
 const mockOpenVbaEntry = jest.mocked(openVbaEntry);
+const mockResolveVbaOnboarding = jest.mocked(resolveVbaOnboarding);
+const mockNavigateToVbaOnboardingDestination = jest.mocked(
+  navigateToVbaOnboardingDestination,
+);
 const mockStartVbaCufJourney = jest.mocked(startVbaCufJourney);
 
 const mockUseVbaHomeCard = jest.mocked(useVbaHomeCard);
 const mockUseVbaHomeCardRefresh = jest.mocked(useVbaHomeCardRefresh);
+const mockUseVbaAccountDiscovery = jest.mocked(useVbaAccountDiscovery);
 const mockUseVbaTransactionRefresh = jest.mocked(useVbaTransactionRefresh);
 const mockUseMoneyDepositNavigation = jest.mocked(useMoneyDepositNavigation);
 const mockUseActiveGroupCryptoPresence = jest.mocked(
@@ -588,6 +607,7 @@ const mockUseActiveGroupCryptoPresence = jest.mocked(
 jest.mock(
   '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard',
   () => ({
+    useVbaAccountDiscovery: jest.fn(),
     useVbaHomeCard: jest.fn(),
     useVbaHomeCardRefresh: jest.fn(),
   }),
@@ -617,6 +637,14 @@ jest.mock(
   '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility',
   () => ({
     useVbaEligibility: jest.fn(),
+  }),
+);
+
+const mockUseVbaMusdAvailability = jest.mocked(useVbaMusdAvailability);
+jest.mock(
+  '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaMusdAvailability',
+  () => ({
+    useVbaMusdAvailability: jest.fn(),
   }),
 );
 
@@ -811,7 +839,7 @@ jest.mock('../../../../UI/AssetOverview/Balance/Balance', () => ({
 }));
 jest.mock('../../../../../util/Logger', () => ({
   __esModule: true,
-  default: { error: jest.fn() },
+  default: { error: jest.fn(), log: jest.fn() },
 }));
 const mockLoggerError = jest.mocked(Logger.error);
 
@@ -1023,6 +1051,10 @@ describe('MoneyHomeView', () => {
       isLoading: false,
     });
     mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_NOT_ELIGIBLE);
+    mockUseVbaMusdAvailability.mockReturnValue({
+      isLoading: false,
+      isUnavailable: false,
+    });
     mockSelectUsableVbaAutoramp.mockReturnValue(undefined);
     mockOpenVbaEntry.mockClear();
     mockUseVbaDetailsNewDot.mockReturnValue({
@@ -1225,6 +1257,59 @@ describe('MoneyHomeView', () => {
       );
     });
 
+    it('keeps the tapped card on screen while its CTA resolves, even when the picked card changes', async () => {
+      let resolveOnboarding!: (
+        result: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
+      ) => void;
+      mockResolveVbaOnboarding.mockReturnValue(
+        new Promise((resolve) => {
+          resolveOnboarding = resolve;
+        }),
+      );
+      mockUseVbaHomeCard.mockReturnValue({ type: 'finish_verification' });
+      const rendered = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(
+        rendered.getByTestId(
+          MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CTA_BUTTON,
+        ),
+      );
+      // Resolving approves KYC and learns mUSD is not offered, which on its
+      // own would hide the card.
+      mockUseVbaHomeCard.mockReturnValue({ type: 'identity_verified' });
+      mockUseVbaMusdAvailability.mockReturnValue({
+        isLoading: false,
+        isUnavailable: true,
+      });
+      rendered.rerender(<MoneyHomeView />);
+
+      expect(
+        rendered.getByTestId(
+          MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CONTAINER,
+        ),
+      ).toBeOnTheScreen();
+
+      const snapshot = { ...EMPTY_VBA_ONBOARDING_SNAPSHOT };
+      await act(async () => {
+        resolveOnboarding({
+          status: 'ready',
+          destinationId: 'accountCreateUnavailable',
+          snapshot,
+        });
+      });
+
+      expect(mockNavigateToVbaOnboardingDestination).toHaveBeenCalledWith(
+        expect.anything(),
+        'accountCreateUnavailable',
+        snapshot,
+      );
+      expect(
+        rendered.queryByTestId(
+          MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CONTAINER,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
     it('renders the kyc_pending card', () => {
       mockUseVbaHomeCard.mockReturnValue({
         type: 'kyc_pending',
@@ -1343,6 +1428,16 @@ describe('MoneyHomeView', () => {
       renderWithProvider(<MoneyHomeView />);
 
       expect(mockUseVbaHomeCardRefresh).toHaveBeenCalled();
+    });
+
+    it('wires VBA account discovery on mount', () => {
+      mockUseVbaHomeCard.mockReturnValue({
+        type: 'none',
+      });
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(mockUseVbaAccountDiscovery).toHaveBeenCalled();
     });
 
     it('wires the VBA autoramp transaction refresh on mount', () => {
@@ -1560,6 +1655,24 @@ describe('MoneyHomeView', () => {
       renderWithProvider(<MoneyHomeView />);
 
       expect(loadMore).not.toHaveBeenCalled();
+    });
+
+    it('keeps auto-filling while the preview is empty with historical valuations enabled', () => {
+      const loadMore = jest.fn();
+      mockSelectHistoricalValuationsEnabled.mockReturnValue(true);
+      mockUseMoneyAccountApiActivity.mockReturnValue(
+        apiActivityResult({
+          activity: [],
+          hasMore: true,
+          isComplete: false,
+          pageCount: 1,
+          loadMore,
+        }),
+      );
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(loadMore).toHaveBeenCalled();
     });
 
     it('keeps the existing auto-fill when historical valuations are disabled', () => {
@@ -1835,17 +1948,47 @@ describe('MoneyHomeView', () => {
   });
 
   describe('pull to refresh', () => {
+    const triggerNativeRefresh = async (scrollView: ReactTestInstance) => {
+      const { refreshControl } = scrollView.props;
+      expect(refreshControl && refreshControl.props.enabled !== false).toBe(
+        true,
+      );
+      await act(async () => {
+        refreshControl.props.onRefresh();
+      });
+    };
+
     it('refreshes balance, interest, and card home data when refresh control onRefresh runs', async () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
       expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
       expect(mockRefetchInterest).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('allows pull-to-refresh only while the Money tab is selected', async () => {
+      const { getByTestId, rerender } = renderWithProvider(
+        <TabSelectionContext.Provider value={false}>
+          <MoneyHomeView />
+        </TabSelectionContext.Provider>,
+      );
+
+      expect(
+        getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW).props.refreshControl.props
+          .enabled,
+      ).toBe(false);
+
+      rerender(
+        <TabSelectionContext.Provider value>
+          <MoneyHomeView />
+        </TabSelectionContext.Provider>,
+      );
+      await triggerNativeRefresh(getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW));
+
+      expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
     });
 
     it('skips card home data when a logged-out cardholder pulls to refresh', async () => {
@@ -1853,9 +1996,7 @@ describe('MoneyHomeView', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
       expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).not.toHaveBeenCalled();
@@ -1867,13 +2008,13 @@ describe('MoneyHomeView', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
-      expect(mockLoggerError).toHaveBeenCalledWith(
-        expect.any(Error),
-        '[MoneyHomeView] Pull-to-refresh failed',
+      await waitFor(() =>
+        expect(mockLoggerError).toHaveBeenCalledWith(
+          expect.any(Error),
+          '[MoneyHomeView] Pull-to-refresh failed',
+        ),
       );
     });
   });
@@ -2740,19 +2881,6 @@ describe('MoneyHomeView', () => {
       });
     });
 
-    it('tracks closing the setting-up banner', () => {
-      mockMfaStatus('setting_up');
-      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
-
-      fireEvent.press(getByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE));
-
-      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
-        button_type: MONEY_BUTTON_TYPES.ICON,
-        button_intent: MONEY_BUTTON_INTENTS.DISMISS,
-        component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
-      });
-    });
-
     it('tracks Transfer as redirecting to the setting up sheet while the Money account is set up', () => {
       mockMfaStatus('setting_up');
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
@@ -3374,7 +3502,7 @@ describe('MoneyHomeView', () => {
   });
 
   describe('vault status on Money home', () => {
-    it('shows neither the Premium tag nor a pending pill in the base state', () => {
+    it('shows neither the Member badge nor a pending pill in the base state', () => {
       mockUseMoneyVaultState.mockReturnValue({
         ...defaultMoneyVaultState,
         status: 'base',
@@ -3390,7 +3518,7 @@ describe('MoneyHomeView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows the Premium tag when vault status is premium', () => {
+    it('shows the Member badge when vault status is premium', () => {
       mockUseMoneyVaultState.mockReturnValue({
         ...defaultMoneyVaultState,
         status: 'premium',
@@ -3614,12 +3742,9 @@ describe('MoneyHomeView', () => {
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: AppConstants.URLS.MONEY_LANDING,
-        timestamp: expect.any(Number),
-        fromMoney: true,
-      },
+      newTabUrl: AppConstants.URLS.MONEY_LANDING,
+      timestamp: expect.any(Number),
+      fromMoney: true,
     });
     mockOpenURL.mockRestore();
   });
@@ -3923,12 +4048,9 @@ describe('MoneyHomeView', () => {
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockTrackSurfaceClicked).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MUSD_PRICE,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MUSD_PRICE,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       expect(mockTrackSurfaceClicked).toHaveBeenCalledWith({
         component_name: COMPONENT_NAMES.MONEY_CONDENSED_INFO_CARDS_MUSD,
@@ -3958,12 +4080,9 @@ describe('MoneyHomeView', () => {
         redirect_target: MONEY_URLS.MONEY_LANDING,
       });
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MONEY_LANDING,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MONEY_LANDING,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       mockOpenURL.mockRestore();
     });
@@ -4233,12 +4352,9 @@ describe('MoneyHomeView', () => {
       expect(mockOpenURL).not.toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MONEY_LANDING,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MONEY_LANDING,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       mockOpenURL.mockRestore();
     });
@@ -5385,6 +5501,60 @@ describe('MoneyHomeView', () => {
       ).not.toBeOnTheScreen();
       expect(
         getByTestId(MoneyActionButtonRowTestIds.CARD_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('leaves the sign-in prompt after signing in to a provider without verification status', () => {
+      mockUseMoneyAccountTransactions.mockReturnValue({
+        allTransactions: [],
+        deposits: [],
+        transfers: [],
+        submittedTransactions: [],
+        moneyAddress: '0x0000000000000000000000000000000000000001',
+      });
+      mockSelectHasCard.mockReturnValue(true);
+      mockSelectIsCardStateResolved.mockReturnValue(true);
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        createLinkageMock({
+          hasMoneyAccountRequirements: true,
+          hasMoneyAccountBaseRequirements: true,
+          isCardAuthenticated: false,
+          isCardVerified: false,
+          isCardLinkedToMoneyAccount: false,
+          isMoneyCardSectionAvailable: true,
+          reportsVerificationStatus: false,
+          primaryMoneyAccount: MOCK_MONEY_ACCOUNT,
+        }),
+      );
+      const { getByTestId, queryByTestId, store } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+      expect(
+        getByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
+      ).toBeOnTheScreen();
+
+      mockSelectIsCardStateResolved.mockReturnValue(false);
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        createLinkageMock({
+          hasMoneyAccountRequirements: true,
+          hasMoneyAccountBaseRequirements: true,
+          isCardAuthenticated: true,
+          isCardVerified: false,
+          isCardLinkedToMoneyAccount: false,
+          isMoneyCardSectionAvailable: true,
+          reportsVerificationStatus: false,
+          primaryMoneyAccount: MOCK_MONEY_ACCOUNT,
+        }),
+      );
+      act(() => {
+        store.dispatch({ type: 'SET_SHOW_HEX_DATA', showHexData: true });
+      });
+
+      expect(
+        queryByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
+      ).not.toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyMetaMaskCardTestIds.VIRTUAL_CARD_ROW),
       ).toBeOnTheScreen();
     });
 

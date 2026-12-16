@@ -45,6 +45,8 @@ export interface PositionSheetHeaderProps {
    * onboarding opens full screen.
    */
   runNavigation?: (navigate: () => void) => void;
+  /** Shows a leading back button. No back button when absent. */
+  onBack?: () => void;
 }
 
 const PositionSheetHeader = ({
@@ -54,7 +56,8 @@ const PositionSheetHeader = ({
   onShare,
   isSharing = false,
   runNavigation,
-}: PositionSheetHeaderProps) => {
+  onBack,
+}: PositionSheetHeaderProps): React.JSX.Element => {
   const tw = useTailwind();
   const { isFollowing, toggleFollow } = useFollowToggle(author.id);
   const { followWithSetup } = useFollowWithNotificationSetup({
@@ -66,13 +69,16 @@ const PositionSheetHeader = ({
 
   const handleFollowPress = useCallback(
     () =>
-      followWithSetup(isFollowing, () =>
-        toggleFollow({
-          source: 'trader_feed',
-          traderAddress: author.address ?? '',
-          traderUsername: author.username,
-          traderAvatarUri: author.avatarUri,
-        }),
+      followWithSetup(
+        isFollowing,
+        () =>
+          toggleFollow({
+            source: 'trader_feed',
+            traderAddress: author.address ?? '',
+            traderUsername: author.username,
+            traderAvatarUri: author.avatarUri,
+          }),
+        author.username,
       ),
     [followWithSetup, isFollowing, toggleFollow, author],
   );
@@ -84,6 +90,17 @@ const PositionSheetHeader = ({
       className="justify-between border-b border-muted px-4 py-2"
       testID={PositionDetailsSheetSelectorsIDs.HEADER}
     >
+      {onBack ? (
+        <ButtonIcon
+          iconName={IconName.ArrowLeft}
+          size={ButtonIconSize.Md}
+          iconProps={{ color: IconColor.IconDefault }}
+          onPress={onBack}
+          accessibilityLabel={strings('navigation.back')}
+          testID={PositionDetailsSheetSelectorsIDs.BACK_BUTTON}
+          className="-ml-1 mr-2"
+        />
+      ) : null}
       <Pressable
         onPress={onPressTrader}
         accessibilityRole="button"

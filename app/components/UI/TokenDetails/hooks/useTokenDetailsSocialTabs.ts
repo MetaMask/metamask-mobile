@@ -10,17 +10,30 @@ import {
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectMemecoinTdpV1TabConfigOrder } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
+import { STABLECOIN_TOKEN_SYMBOLS } from '../../Money/constants/moneyTokens';
 import { getTopTenWalletHolders } from '../utils/securityFacts';
 import Logger from '../../../../util/Logger';
+
+const isStablecoinSymbol = (symbol: string | undefined): boolean => {
+  if (!symbol) {
+    return false;
+  }
+  const normalizedSymbol = symbol.toUpperCase();
+  return STABLECOIN_TOKEN_SYMBOLS.some(
+    (stablecoinSymbol) => stablecoinSymbol.toUpperCase() === normalizedSymbol,
+  );
+};
 
 export const useTokenDetailsSocialTabs = ({
   caip19AssetId,
   orderAssetChainId,
   topHolders,
+  symbol,
 }: {
   caip19AssetId: CaipAssetType | null;
   orderAssetChainId: CaipChainId | undefined;
   topHolders: Parameters<typeof getTopTenWalletHolders>[0];
+  symbol?: string;
 }): {
   tabConfigOrder: ReturnType<typeof selectMemecoinTdpV1TabConfigOrder>;
   showFeedTab: boolean;
@@ -48,7 +61,10 @@ export const useTokenDetailsSocialTabs = ({
     canCheckFeedEligibility &&
     quoteTokens.isSuccess &&
     !isUnsupportedPostTradeAsset(caip19AssetId, orderAssetChainId);
+  const isStablecoin = isStablecoinSymbol(symbol);
   const showHoldersTab =
-    socialEnabled && getTopTenWalletHolders(topHolders).length > 0;
+    socialEnabled &&
+    !isStablecoin &&
+    getTopTenWalletHolders(topHolders).length > 0;
   return { tabConfigOrder, showFeedTab, showHoldersTab };
 };

@@ -97,9 +97,12 @@ const renderComponent = (
     onTransactionHistory?: () => void;
     showTransactionHistoryDuringSetup?: boolean;
     hasPriorityTokenBalance?: boolean;
+    isTravelEnabled?: boolean;
     hasAlertOnlyState?: boolean;
     isAuthenticated?: boolean;
     showHowToUseApplePay?: boolean;
+    showDigitalWalletInstructions?: boolean;
+    applePayUnavailable?: boolean;
     hiddenQuickActionRows?: CardHomeActionVisibility;
     spendingLimitReadOnly?: boolean;
     spendingLimitOnly?: boolean;
@@ -146,9 +149,12 @@ const renderComponent = (
       spendingLimitTotal={overrides.spendingLimitTotal}
       spendingLimitSymbol={overrides.spendingLimitSymbol}
       onContactDetails={jest.fn()}
-      showDigitalWalletInstructions={false}
+      showDigitalWalletInstructions={
+        overrides.showDigitalWalletInstructions ?? false
+      }
       onDigitalWalletInstructions={jest.fn()}
       showHowToUseApplePay={overrides.showHowToUseApplePay}
+      applePayUnavailable={overrides.applePayUnavailable}
       showUnlinkMoneyAccount={overrides.showUnlinkMoneyAccount ?? false}
       onUnlinkMoneyAccount={jest.fn()}
       showRevokeAllowance={overrides.showRevokeAllowance ?? false}
@@ -158,6 +164,7 @@ const renderComponent = (
       onChangeAsset={overrides.onChangeAsset ?? jest.fn()}
       currentFundingToken={overrides.currentFundingToken}
       hasPriorityTokenBalance={overrides.hasPriorityTokenBalance ?? true}
+      isTravelEnabled={overrides.isTravelEnabled ?? true}
       hiddenQuickActionRows={overrides.hiddenQuickActionRows}
       onCashback={jest.fn()}
       onTravel={jest.fn()}
@@ -343,6 +350,15 @@ describe('ManageCardOptions travel gating', () => {
 
     expect(queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
   });
+
+  it('hides the travel option when the travel flag is off', () => {
+    const { queryByTestId } = renderComponent(
+      buildCapabilities({ supportsTravel: true }),
+      { isTravelEnabled: false },
+    );
+
+    expect(queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
+  });
 });
 
 describe('ManageCardOptions digital wallet instructions gating', () => {
@@ -492,6 +508,67 @@ describe('ManageCardOptions digital wallet instructions gating', () => {
     const { queryByTestId } = renderComponent(
       buildCapabilities({ supportsFundingLimits: true }),
       { showHowToUseApplePay: true, ...overrides },
+    );
+
+    expect(queryByTestId(CardHomeSelectors.APPLE_PAY_USAGE_ITEM)).toBeNull();
+    Object.defineProperty(Platform, 'OS', {
+      value: originalPlatform,
+      writable: true,
+    });
+  });
+
+  it('keeps the Apple Pay or Google Pay description by default', () => {
+    const { getByText, queryByText } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: false }),
+      { showDigitalWalletInstructions: true },
+    );
+
+    expect(getByText('Set up Apple Pay or Google Pay')).toBeOnTheScreen();
+    expect(queryByText('Set up Google Pay')).toBeNull();
+  });
+
+  it('shows the Google Pay-only description on Android when Apple Pay is unavailable', () => {
+    const originalPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'android', writable: true });
+
+    const { getByText, queryByText } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: false }),
+      { showDigitalWalletInstructions: true, applePayUnavailable: true },
+    );
+
+    expect(getByText('Set up Google Pay')).toBeOnTheScreen();
+    expect(queryByText('Set up Apple Pay or Google Pay')).toBeNull();
+    Object.defineProperty(Platform, 'OS', {
+      value: originalPlatform,
+      writable: true,
+    });
+  });
+
+  it('hides the digital wallet row on iOS when Apple Pay is unavailable', () => {
+    const originalPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'ios', writable: true });
+
+    const { queryByTestId } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: false }),
+      { showDigitalWalletInstructions: true, applePayUnavailable: true },
+    );
+
+    expect(
+      queryByTestId(CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM),
+    ).toBeNull();
+    Object.defineProperty(Platform, 'OS', {
+      value: originalPlatform,
+      writable: true,
+    });
+  });
+
+  it('hides the How to use Apple Pay row when Apple Pay is unavailable', () => {
+    const originalPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'ios', writable: true });
+
+    const { queryByTestId } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: true }),
+      { showHowToUseApplePay: true, applePayUnavailable: true },
     );
 
     expect(queryByTestId(CardHomeSelectors.APPLE_PAY_USAGE_ITEM)).toBeNull();

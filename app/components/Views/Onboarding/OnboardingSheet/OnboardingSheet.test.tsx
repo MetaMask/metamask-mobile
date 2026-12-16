@@ -34,8 +34,8 @@ jest.mock('@metamask/design-system-react-native', () => {
   };
 });
 
-jest.mock('../../../../selectors/featureFlagController/addDeviceSync', () => ({
-  selectAddDeviceSyncEnabled: () => true,
+jest.mock('../../../../selectors/featureFlagController/qrSync', () => ({
+  selectQrSyncEnabled: () => true,
 }));
 
 describe('OnboardingSheet', () => {

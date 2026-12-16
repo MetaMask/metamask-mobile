@@ -192,12 +192,12 @@ const CreatePriceAlertView: React.FC = () => {
             { ticker: displayTicker },
           )}
           titleProps={{
-            twClassName: 'text-center',
+            className: 'text-center',
             testID: CreatePriceAlertTestIds.HEADER_TITLE,
           }}
           subtitle={formattedCurrentPrice}
           subtitleProps={{
-            twClassName: 'text-center',
+            className: 'text-center',
             testID: CreatePriceAlertTestIds.HEADER_SUBTITLE,
           }}
           onBack={handleBack}

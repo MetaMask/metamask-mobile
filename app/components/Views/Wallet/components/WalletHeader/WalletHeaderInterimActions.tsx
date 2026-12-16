@@ -16,6 +16,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
 import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
+import WalletHeaderRewardsButton from './WalletHeaderRewardsButton';
 
 interface TouchAreaSlop {
   top: number;
@@ -74,7 +75,8 @@ export interface WalletHeaderInterimActionsProps
   handleSearchPress: () => void;
   handleRewardsPress?: () => void;
   isSocialLayout?: boolean;
-  twClassName?: string;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
 }
 
 /** Search, Activity/Rewards and Menu, in one tight row. */
@@ -86,20 +88,15 @@ const WalletHeaderInterimActions = ({
   handleHamburgerPress,
   touchAreaSlop,
   isSocialLayout = false,
-  twClassName = '',
+  className = '',
 }: WalletHeaderInterimActionsProps) => {
   let secondaryAction: React.ReactNode = null;
 
   if (isSocialLayout) {
     secondaryAction = (
-      <ButtonIcon
-        iconProps={{ color: MMDSIconColor.IconDefault }}
+      <WalletHeaderRewardsButton
         onPress={handleRewardsPress}
-        iconName={MMDSIconName.Gift}
-        size={ButtonIconSize.Md}
-        testID={WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON}
-        accessibilityLabel={strings('wallet.rewards_accessibility_label')}
-        hitSlop={touchAreaSlop}
+        touchAreaSlop={touchAreaSlop}
         className={HEADER_ICON_BUTTON_CLASS}
       />
     );
@@ -122,7 +119,7 @@ const WalletHeaderInterimActions = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={`gap-2 ${twClassName}`}
+      className={`gap-2 ${className}`}
     >
       <ButtonIcon
         iconProps={{ color: MMDSIconColor.IconDefault }}

@@ -63,3 +63,8 @@ export const selectPerpsChartIndicators = createSelector(
     );
   },
 );
+
+/** Whether fill pills (B / S) show on the Perps chart. On unless turned off. */
+export const selectPerpsChartShowFills = (state: RootState): boolean =>
+  (state.settings as { perpsChartPreferences?: { showFills?: unknown } })
+    .perpsChartPreferences?.showFills !== false;

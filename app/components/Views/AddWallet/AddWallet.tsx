@@ -1,4 +1,11 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Alert } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation, StackActions } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -16,6 +23,7 @@ import {
   IconSize,
   ListItem,
   ListItemVariant,
+  Spinner,
   Text,
   TextVariant,
   TitleStandard,
@@ -29,16 +37,23 @@ import { navigateWithDetails } from '../../../util/navigation/navUtils';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { IMetaMetricsEvent } from '../../../core/Analytics/MetaMetrics.types';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
-import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
+import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { createNewSecretRecoveryPhrase } from '../../../actions/multiSrp';
+import Logger from '../../../util/Logger';
 import { AddWalletTestIds } from './AddWallet.testIds';
 
 interface ActionConfig {
   analyticsEvent?: IMetaMetricsEvent;
   description: string;
   iconName: IconName;
-  onPress?: () => void;
+  /** Route to navigate to when the row only performs a simple navigation. */
   routeName?: string;
+  /**
+   * Custom handler for rows that need to run custom or async work
+   * (e.g. "Create a new wallet" or opening the import options sheet).
+   */
+  onPress?: () => void | Promise<void>;
   testID: string;
   title: string;
 }
@@ -47,15 +62,61 @@ const AddWallet = () => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
+  const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
   const importOptionsSheetRef = useRef<BottomSheetRef>(null);
+  const isCreatingWalletRef = useRef(false);
+  const isMountedRef = useRef(true);
   const [showImportOptions, setShowImportOptions] = useState(false);
+  const [isCreatingWallet, setIsCreatingWallet] = useState(false);
+
+  useEffect(
+    () => () => {
+      isMountedRef.current = false;
+    },
+    [],
+  );
 
   const openImportOptions = useCallback(() => {
     setShowImportOptions(true);
   }, []);
 
-  const hasMultipleImportMethods = isAddDeviceSyncEnabled;
+  const handleCreateWallet = useCallback(async () => {
+    if (isCreatingWalletRef.current) {
+      return;
+    }
+    isCreatingWalletRef.current = true;
+    setIsCreatingWallet(true);
+    try {
+      const { words, entropySource } = await createNewSecretRecoveryPhrase();
+      if (!isMountedRef.current) {
+        return;
+      }
+      // Replace AddWallet with the backup flow (mirrors the hardware-wallet row
+      // below) so the backup screens don't stack on top of this entry screen.
+      // Swiping back or completing the flow then returns to the wallet instead
+      // of this screen, and avoids the double transition of pushing onto it.
+      navigation.dispatch(
+        StackActions.replace(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
+          seedPhrase: words,
+          keyringId: entropySource,
+          isNewWallet: true,
+        }),
+      );
+    } catch (error) {
+      Logger.error(error as Error, 'AddWallet: failed to create a new wallet');
+      isCreatingWalletRef.current = false;
+      if (!isMountedRef.current) {
+        return;
+      }
+      setIsCreatingWallet(false);
+      Alert.alert(
+        strings('multichain_accounts.create_wallet_error_title'),
+        strings('multichain_accounts.create_wallet_error_message'),
+      );
+    }
+  }, [navigation]);
+
+  const hasMultipleImportMethods = isQrSyncEnabled;
 
   const actionConfigs = useMemo<ActionConfig[]>(
     () => [
@@ -91,6 +152,15 @@ const AddWallet = () => {
         title: strings('accounts.import_account'),
       },
       {
+        description: strings(
+          'multichain_accounts.add_wallet_create_description',
+        ),
+        iconName: IconName.Add,
+        onPress: handleCreateWallet,
+        testID: AddWalletTestIds.CREATE_WALLET_BUTTON,
+        title: strings('multichain_accounts.add_wallet_create'),
+      },
+      {
         analyticsEvent: MetaMetricsEvents.ADD_HARDWARE_WALLET,
         description: strings(
           'multichain_accounts.add_wallet_hardware_description',
@@ -101,7 +171,7 @@ const AddWallet = () => {
         title: strings('connect_hardware.title_select_hardware'),
       },
     ],
-    [hasMultipleImportMethods, openImportOptions],
+    [handleCreateWallet, hasMultipleImportMethods, openImportOptions],
   );
 
   const handleBack = useCallback(() => navigation.goBack(), [navigation]);
@@ -109,7 +179,10 @@ const AddWallet = () => {
   const handleActionPress = useCallback(
     (config: ActionConfig) => {
       if (config.onPress) {
-        config.onPress();
+        if (config.analyticsEvent) {
+          trackEvent(createEventBuilder(config.analyticsEvent).build());
+        }
+        void config.onPress();
         return;
       }
       if (!config.routeName || !config.analyticsEvent) {
@@ -141,6 +214,17 @@ const AddWallet = () => {
     },
     [createEventBuilder, navigation, trackEvent],
   );
+
+  if (isCreatingWallet) {
+    return (
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={tw.style('flex-1 items-center justify-center bg-default')}
+      >
+        <Spinner />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView

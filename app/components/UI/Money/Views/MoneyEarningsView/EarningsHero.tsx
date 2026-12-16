@@ -7,9 +7,9 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { typography } from '@metamask/design-tokens';
+import type { InterestHistoryGranularity } from '@metamask/money-account-api-data-service';
 import I18n, { strings } from '../../../../../../locales/i18n';
 import { getIntlDateTimeFormatter } from '../../../../../util/intl';
-import type { InterestHistoryGranularity } from '../../types/moneyInterestHistory';
 import { formatSignedUsdWithThreshold } from '../../utils/moneyFormatFiat';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import { isCrossYearRange } from './EarningsChart.utils';
@@ -23,6 +23,7 @@ const HERO_PERIOD_SKELETON_WIDTH = 100;
 type EarningsHeroProps =
   | {
       isLoading: true;
+      animationsEnabled?: boolean;
       totalEarnedUsd?: never;
       periodStart?: never;
       periodEndExclusive?: never;
@@ -32,6 +33,7 @@ type EarningsHeroProps =
     }
   | {
       isLoading?: false;
+      animationsEnabled?: boolean;
       totalEarnedUsd: number;
       periodStart: string;
       periodEndExclusive: string;
@@ -80,11 +82,13 @@ const EarningsHero = (props: EarningsHeroProps): React.ReactElement => {
           height={HERO_TOTAL_SKELETON_HEIGHT}
           width={HERO_TOTAL_SKELETON_WIDTH}
           testID={MoneyEarningsViewTestIds.HERO_TOTAL_SKELETON}
+          autoPlay={props.animationsEnabled ?? true}
         />
         <Skeleton
           height={HERO_PERIOD_SKELETON_HEIGHT}
           width={HERO_PERIOD_SKELETON_WIDTH}
           testID={MoneyEarningsViewTestIds.HERO_PERIOD_DATE_SKELETON}
+          autoPlay={props.animationsEnabled ?? true}
         />
       </Box>
     );

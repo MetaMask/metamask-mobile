@@ -1853,7 +1853,7 @@ describe('PerpsProOrderForm', () => {
       const view = renderForm({ rebateQuote });
       expect(mockPerpsRebateBanner).toHaveBeenCalledWith({
         ...rebateQuote,
-        textTwClassName: 'text-body-xs leading-[16px]',
+        textClassName: 'text-body-xs leading-[16px]',
       });
 
       view.rerender(

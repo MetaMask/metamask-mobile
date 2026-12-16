@@ -11,6 +11,8 @@
 export interface ChartTheme {
   backgroundColor: string;
   borderColor: string;
+  /** `border.default` (stronger than `borderColor`, which is `border.muted`). */
+  borderDefaultColor?: string;
   textColor: string;
   textDefaultColor: string;
   sectionBackgroundColor: string;
@@ -21,6 +23,9 @@ export interface ChartTheme {
   successColor: string;
   lineColor: string;
   errorColor: string;
+  /** Text on success / error fills (B / S pills); same as the Long / Short buttons. */
+  successInverseColor?: string;
+  errorInverseColor?: string;
   primaryColor: string;
   currentPriceColor: string;
   volumeSuccessColor?: string;
@@ -148,10 +153,20 @@ export interface TVSubscription<TArgs extends unknown[] = []> {
   unsubscribe(scope: unknown, cb: (...args: TArgs) => void): void;
 }
 
+/**
+ * Subset of v30.1.0 `ITimeScaleApi` that we call.
+ * https://www.tradingview.com/charting-library-docs/v30/api/interfaces/Charting_Library.ITimeScaleApi
+ */
 export interface TVTimeScale {
   setRightOffset(offset: number): void;
   barSpacingChanged(): TVSubscription;
   width?(): number;
+  /** Current bar spacing (px per bar). */
+  barSpacing?(): number;
+  /** Current right offset (bars of empty space right of the last bar). */
+  rightOffset?(): number;
+  /** Fires whenever the chart is scrolled left/right. */
+  rightOffsetChanged?(): TVSubscription;
 }
 
 /** v30.1.0 `CrossHairMovedEventSourceValue` — value pre-formatted by TV. */
@@ -219,6 +234,11 @@ export interface TVShapeCreateOptions {
   zOrder?: 'top' | 'bottom';
 }
 
+/**
+ * Subset of v30.1.0 `IPriceScaleApi`. Note: v30 has no `priceToCoordinate`;
+ * see overlays/avatarMarkers/chartCoordinates.ts.
+ * https://www.tradingview.com/charting-library-docs/v30/api/interfaces/Charting_Library.IPriceScaleApi
+ */
 export interface TVPriceScale {
   getVisiblePriceRange(): { from: number; to: number } | null;
   width?(): number;

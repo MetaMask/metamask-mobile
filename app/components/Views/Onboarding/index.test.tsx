@@ -378,8 +378,8 @@ jest.mock('@react-navigation/native-stack', () => ({
   }),
 }));
 
-// trackOnboarding still defers through InteractionManager, and testSetup mocks
-// it as a no-op, so it has to run synchronously here for analytics assertions.
+// testSetup's InteractionManager mock does not invoke callbacks. Run them so
+// screens in this tree can finish work they still schedule that way.
 const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
   cb();
   return {
@@ -724,7 +724,7 @@ describe('Onboarding', () => {
       mockSeedlessOnboardingEnabled.mockReturnValue(true);
       (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
 
-      const { getByTestId, getByText } = renderScreen(
+      const { getByTestId, getByText, queryByTestId } = renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -764,8 +764,8 @@ describe('Onboarding', () => {
         }),
       );
       expect(
-        getByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
-      ).toBeOnTheScreen();
+        queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('navigates to ChoosePassword when create wallet is pressed with seedless disabled', async () => {
@@ -1058,7 +1058,7 @@ describe('Onboarding', () => {
       mockSeedlessOnboardingEnabled.mockReturnValue(true);
       (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
 
-      const stateWithAddDeviceSync = {
+      const stateWithQrSync = {
         ...mockInitialState,
         engine: {
           backgroundState: {
@@ -1069,18 +1069,18 @@ describe('Onboarding', () => {
               remoteFeatureFlags: {
                 ...mockInitialState.engine.backgroundState
                   .RemoteFeatureFlagController?.remoteFeatureFlags,
-                [FeatureFlagNames.addDeviceSyncEnabled]: true,
+                [FeatureFlagNames.qrSyncEnabled]: true,
               },
             },
           },
         },
       };
 
-      const { getByTestId } = renderScreen(
+      const { getByTestId, queryByTestId } = renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
-          state: stateWithAddDeviceSync,
+          state: stateWithQrSync,
         },
       );
 
@@ -1106,6 +1106,9 @@ describe('Onboarding', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.ADD_DEVICE_TO_WALLET,
       );
+      expect(
+        queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('navigates to import flow when import wallet is pressed with seedless disabled', async () => {

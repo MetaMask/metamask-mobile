@@ -22,7 +22,7 @@ import {
 } from './moneyAccountTransactions';
 import ReduxService from '../../../../core/redux/ReduxService';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -66,9 +66,15 @@ jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectMoneyAccounts: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/accountsController', () => ({
-  selectEvmAddress: jest.fn(),
-}));
+jest.mock(
+  '../../../../selectors/multichainAccounts/accountTreeController',
+  () => ({
+    ...jest.requireActual(
+      '../../../../selectors/multichainAccounts/accountTreeController',
+    ),
+    selectSelectedAccountGroupEvmInternalAccount: jest.fn(),
+  }),
+);
 
 jest.mock('../../../../selectors/transactionPayController', () => ({
   selectAccountOverrideAddressByTransactionId: jest.fn(),
@@ -332,6 +338,54 @@ describe('moneyAccountTransactions', () => {
       expect(result.approveTx.params.data?.startsWith('0x')).toBe(true);
     });
 
+    it('encodes a premium self-deposit with the compliance signature and vault allowance', async () => {
+      mockPreviewDeposit.mockResolvedValue(ethers.BigNumber.from('1000000'));
+      const authorization = {
+        recipient: MOCK_OTHER_TOKEN_ADDRESS,
+        deadline: 1800000000,
+        signature: '0x1234' as const,
+      };
+
+      const { approveTx, depositTx } = await buildMoneyAccountDepositBatch({
+        amount: 500_000n,
+        chainId: MOCK_CHAIN_ID,
+        boringVault: MOCK_BORING_VAULT,
+        tellerAddress: MOCK_TELLER,
+        accountantAddress: MOCK_ACCOUNTANT,
+        lensAddress: MOCK_LENS,
+        provider: MOCK_PROVIDER,
+        premiumAuthorization: authorization,
+      });
+
+      expect(depositTx.params.to).toBe(MOCK_TELLER);
+      expect(depositTx.params.data?.slice(0, 10)).toBe('0x7bad3765');
+      const coder = ethers.utils.defaultAbiCoder;
+      const [deposit, recipient, referralAddress, compliance] = coder.decode(
+        [
+          'tuple(address,uint256,uint256)',
+          'address',
+          'address',
+          'tuple(uint256,bytes)',
+        ],
+        `0x${depositTx.params.data?.slice(10)}`,
+      );
+      expect(deposit[0].toLowerCase()).toBe(MOCK_MUSD_ADDRESS.toLowerCase());
+      expect(deposit[1].toString()).toBe('500000');
+      expect(deposit[2].toString()).toBe('998000');
+      expect(recipient.toLowerCase()).toBe(
+        authorization.recipient.toLowerCase(),
+      );
+      expect(referralAddress).toBe(ethers.constants.AddressZero);
+      expect(compliance[0].toNumber()).toBe(authorization.deadline);
+      expect(compliance[1]).toBe(authorization.signature);
+      const [spender, allowance] = coder.decode(
+        ['address', 'uint256'],
+        `0x${approveTx.params.data?.slice(10)}`,
+      );
+      expect(spender.toLowerCase()).toBe(MOCK_BORING_VAULT.toLowerCase());
+      expect(allowance.toString()).toBe('500000');
+    });
+
     it('calls previewDeposit with correct arguments', async () => {
       mockPreviewDeposit.mockResolvedValue(ethers.BigNumber.from('500000'));
 
@@ -499,7 +553,9 @@ describe('moneyAccountTransactions', () => {
     const mockSelectPrimaryMoneyAccount = jest.mocked(
       selectPrimaryMoneyAccount,
     );
-    const mockSelectEvmAddress = jest.mocked(selectEvmAddress);
+    const mockSelectEvmAccount = jest.mocked(
+      selectSelectedAccountGroupEvmInternalAccount,
+    ) as jest.Mock;
     const mockGetProviderByChainId = jest.mocked(getProviderByChainId);
     const mockSelectPaymentToken = jest.mocked(
       selectTransactionPaymentTokenByTransactionId,
@@ -528,7 +584,7 @@ describe('moneyAccountTransactions', () => {
       mockSelectPrimaryMoneyAccount.mockReturnValue({
         address: MOCK_MONEY_ACCOUNT_ADDRESS,
       } as ReturnType<typeof selectPrimaryMoneyAccount>);
-      mockSelectEvmAddress.mockReturnValue(MOCK_RECIPIENT);
+      mockSelectEvmAccount.mockReturnValue({ address: MOCK_RECIPIENT });
       mockSelectPaymentToken.mockReturnValue(undefined);
       mockGetProviderByChainId.mockReturnValue(
         MOCK_PROVIDER as ReturnType<typeof getProviderByChainId>,
@@ -582,8 +638,8 @@ describe('moneyAccountTransactions', () => {
       expect(result).toEqual([]);
     });
 
-    it('returns empty array when recipient (selectEvmAddress) is missing', async () => {
-      mockSelectEvmAddress.mockReturnValue(undefined);
+    it('returns empty array when the selected account group has no EVM account', async () => {
+      mockSelectEvmAccount.mockReturnValue(null);
 
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
@@ -626,7 +682,7 @@ describe('moneyAccountTransactions', () => {
       );
     });
 
-    it('falls back to selectEvmAddress when recipientOverride is undefined', async () => {
+    it("falls back to the selected account group's EVM account when recipientOverride is undefined", async () => {
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
         '1',
@@ -1044,6 +1100,9 @@ describe('moneyAccountTransactions', () => {
       selectPrimaryMoneyAccount,
     );
     const mockGetProvider = jest.mocked(getProviderByChainId);
+    const mockSelectEvmAccount = jest.mocked(
+      selectSelectedAccountGroupEvmInternalAccount,
+    ) as jest.Mock;
 
     const MOCK_MONEY_ACCOUNT_ADDRESS =
       '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as Hex;
@@ -1055,6 +1114,7 @@ describe('moneyAccountTransactions', () => {
       mockSelectPrimaryMoneyAccount.mockReturnValue({
         address: MOCK_MONEY_ACCOUNT_ADDRESS,
       } as ReturnType<typeof selectPrimaryMoneyAccount>);
+      mockSelectEvmAccount.mockReturnValue({ address: MOCK_RECIPIENT });
       mockGetProvider.mockReturnValue(
         MOCK_PROVIDER as ReturnType<typeof getProviderByChainId>,
       );
@@ -1091,6 +1151,29 @@ describe('moneyAccountTransactions', () => {
       expect(result[1].data?.toLowerCase()).toContain(
         MOCK_RECIPIENT.toLowerCase().slice(2),
       );
+    });
+
+    it("falls back to the selected account group's EVM account", async () => {
+      const result = await getMoneyAccountWithdrawTransactionsData(
+        MOCK_CHAIN_ID,
+        '1.0',
+      );
+
+      expect(result[1].data?.toLowerCase()).toContain(
+        MOCK_RECIPIENT.toLowerCase().slice(2),
+      );
+    });
+
+    it('returns [] when the selected account group has no EVM account', async () => {
+      mockSelectEvmAccount.mockReturnValue(null);
+
+      const result = await getMoneyAccountWithdrawTransactionsData(
+        MOCK_CHAIN_ID,
+        '1.0',
+      );
+
+      expect(result).toEqual([]);
+      expect(mockGetRate).not.toHaveBeenCalled();
     });
 
     it('returns [] when vault config is missing', async () => {

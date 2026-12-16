@@ -100,7 +100,7 @@ const PredictHeaderStacked: React.FC<PredictHeaderStackedProps> = ({
       endAccessory={
         isGlass ? (
           <CapsuleGlass
-            twClassName="gap-1 px-2"
+            className="gap-1 px-2"
             testID={PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS}
           >
             <PredictVenueSelectorButton variant="glass-group" />

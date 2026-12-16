@@ -291,3 +291,16 @@ export const TEST_VENUE_PROFILE_RAW = `{
   }
 }
 `;
+
+/** The proposed registry v2 (PRED-1664): v1 with `create_order.count` down
+ * to the venue's 0.01 granularity, so a Position below one contract can be
+ * sold. */
+export const TEST_VENUE_PROFILE_V2_RAW = TEST_VENUE_PROFILE_RAW.replace(
+  '"version": 1,',
+  '"version": 2,',
+).replace(
+  `"scale": 2,
+                "min": "1"`,
+  `"scale": 2,
+                "min": "0.01"`,
+);

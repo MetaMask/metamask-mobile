@@ -1,12 +1,18 @@
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
-import { withTiming } from 'react-native-reanimated';
+import { act, fireEvent } from '@testing-library/react-native';
+import { Skeleton } from '@metamask/design-system-react-native';
+import { useAnimatedProps, withTiming } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
-import MoneyVaultApysChart from './MoneyVaultApysChart';
+import MoneyVaultApysChart, {
+  MoneyVaultApysChartSkeleton,
+} from './MoneyVaultApysChart';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import type { MoneyVaultApysChartModel } from './MoneyVaultApysChart.types';
-import { createMoneyVaultApyChartPoints } from './EarningsChart.testUtils';
+import {
+  createChartGestureEvent,
+  createMoneyVaultApyChartPoints,
+} from './EarningsChart.testUtils';
 
 jest.mock('react-native-reanimated', () => {
   const { createReanimatedChartMock } = jest.requireActual<
@@ -30,6 +36,18 @@ describe('MoneyVaultApysChart', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('disables loading skeleton animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <MoneyVaultApysChartSkeleton animationsEnabled={false} />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('renders one line path, two gridlines, axis labels, and latest marker', () => {
@@ -94,5 +112,62 @@ describe('MoneyVaultApysChart', () => {
     );
 
     expect(withTimingMock).toHaveBeenCalled();
+  });
+
+  it('renders final line and marker values without starting animation when disabled', () => {
+    const useAnimatedPropsMock = jest.mocked(useAnimatedProps);
+    const withTimingMock = jest.mocked(withTiming);
+    const { getByTestId } = renderWithProvider(
+      <MoneyVaultApysChart model={createModel()} animationsEnabled={false} />,
+    );
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+    expect(useAnimatedPropsMock.mock.results[1]?.value).toEqual(
+      expect.objectContaining({ opacity: 0.2 }),
+    );
+    expect(useAnimatedPropsMock.mock.results[2]?.value).toEqual(
+      expect.objectContaining({ opacity: 1 }),
+    );
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows only the selector line during scrub and restores the latest marker on release', () => {
+    const { getByTestId, queryByTestId } = renderWithProvider(
+      <MoneyVaultApysChart model={createModel()} />,
+    );
+    const plot = getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT);
+
+    act(() => {
+      plot.props.onResponderGrant(createChartGestureEvent(0), {});
+    });
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER),
+    ).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER_INNER),
+    ).not.toBeOnTheScreen();
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE).props,
+    ).toEqual(
+      expect.objectContaining({
+        x1: 0,
+        x2: 0,
+        y1: 0,
+        y2: 160,
+        strokeWidth: 1,
+      }),
+    );
+
+    act(() => {
+      plot.props.onResponderRelease(createChartGestureEvent(0), {});
+    });
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER).props.cx,
+    ).toBe(304);
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
+    ).not.toBeOnTheScreen();
   });
 });

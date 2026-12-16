@@ -11,6 +11,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import BoxGlass from '../../../../../component-library/components-temp/BoxGlass';
 
 import SensitiveText, {
@@ -68,6 +69,7 @@ const PredictClaimButton: React.FC<PredictClaimButtonProps> = ({
   isGlass = false,
   testID = PREDICT_CLAIM_BUTTON_TEST_IDS.PREDICT_CLAIM_BUTTON,
 }) => {
+  const { formatNumber } = useFormatters();
   const isDisabled = disabled || isLoading;
 
   const withGlass = (button: React.ReactElement) =>
@@ -98,8 +100,12 @@ const PredictClaimButton: React.FC<PredictClaimButtonProps> = ({
     );
   }
 
+  // The translation places the `$`, so only the number is localized here.
   const amountLabel = strings('predict.claim_amount_text', {
-    amount: amount.toFixed(2),
+    amount: formatNumber(Number(amount.toFixed(2)), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }),
   });
 
   return withGlass(

@@ -17,6 +17,7 @@ import { useRWAToken } from './useRWAToken';
 import { useSwitchTokens } from './useSwitchTokens';
 import { useIsNetworkEnabled } from './useIsNetworkEnabled';
 import { useAutoUpdateDestToken } from './useAutoUpdateDestToken';
+import { isSameBridgeToken } from '../utils/tokenUtils';
 import { RpcEndpointType } from '@metamask/network-controller';
 import { toHex } from '@metamask/controller-utils';
 import { Hex } from '@metamask/utils';
@@ -62,10 +63,7 @@ export const useTokenSelection = (type: TokenSelectorType) => {
       const otherToken = isSourcePicker ? destToken : sourceToken;
 
       // Check if the selected token matches the "other" token
-      const isSelectingOtherToken =
-        otherToken &&
-        token.address === otherToken.address &&
-        token.chainId === otherToken.chainId;
+      const isSelectingOtherToken = isSameBridgeToken(token, otherToken);
 
       if (isStockToken(token) && isTokenMarketFullyClosed(token)) {
         // Only stock tokens have market hours. Show the modal when the market is

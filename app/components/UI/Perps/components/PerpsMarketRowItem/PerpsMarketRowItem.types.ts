@@ -67,8 +67,8 @@ export interface PerpsMarketRowItemProps {
   onWatchlistPress?: (market: PerpsMarketData) => void;
   /** Whether the market is currently watchlisted (renders a filled star). */
   isWatchlisted?: boolean;
-  /** Optional utility classes when embedding the row in another list. */
-  twClassName?: string;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
   accessibilityActions?: ComponentProps<
     typeof ListItem
   >['accessibilityActions'];

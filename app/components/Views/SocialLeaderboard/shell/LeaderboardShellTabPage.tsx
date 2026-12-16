@@ -113,7 +113,8 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
   const tw = useTailwind();
   const isFocused = useIsFocused();
   const floatingTabBarInset = useFloatingTabBarInset();
-  const route = useRoute<RouteProp<RootStackParamList, 'SocialV0View'>>();
+  const route =
+    useRoute<RouteProp<RootStackParamList, 'SocialLeaderboardTab'>>();
   const analyticsSource = getSocialEventSource(route.params?.source);
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
   const { track } = useSocialLeaderboardAnalytics();
@@ -279,7 +280,7 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
                             TopTradersViewSelectorsIDs.FILTER_BUTTON
                           }
                           testID={TopTradersViewSelectorsIDs.FILTER_BAR}
-                          twClassName="px-4 pb-4"
+                          className="px-4 pb-4"
                         >
                           {isPerpsEnabled ? (
                             <TypeFilterSelector

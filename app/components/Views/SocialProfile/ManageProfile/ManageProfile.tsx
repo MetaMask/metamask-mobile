@@ -162,7 +162,7 @@ const ManageProfile = () => {
         <Box alignItems={BoxAlignItems.Center} className="py-4">
           <ProfileAvatar
             src={profile.image}
-            twClassName="bg-default"
+            className="bg-default"
             imageProps={{ contentFit: 'contain' }}
             accessibilityLabel={
               profile.displayName ||

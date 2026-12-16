@@ -25,6 +25,8 @@ const PLUGIN_RULES = [
   'component-view/no-restricted-syntax',
   'component-view/no-bare-query-timeout',
   'component-view/no-clear-all-mocks-without-reset',
+  'component-view/no-expect-await-find',
+  'component-view/no-sync-read-after-await',
 ] as const;
 const SPACING_RULE = '@metamask/design-tokens/spacing-grid';
 const SPACING_RULES = [
@@ -35,7 +37,6 @@ const SPACING_RULES = [
 // existing, so the spacing wiring checks pin no real repo file.
 const SPACING_FILE = 'app/components/UI/example.ts';
 const SPACING_TEST_FILE = 'app/components/UI/example.test.tsx';
-const SPACING_STORY_FILE = 'app/components/UI/example.stories.tsx';
 const REPO_ROOT = path.join(__dirname, '..');
 const VIEW_TEST_FILE =
   'app/components/UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView.view.test.tsx';
@@ -224,7 +225,6 @@ const { syntax: resolvedRules, plugin: resolvedPluginRules } = loadResolvedRules
     'app/core/Engine/Engine.ts',
     SPACING_FILE,
     SPACING_TEST_FILE,
-    SPACING_STORY_FILE,
     'tests/component-view/platform.ts',
   ],
 );
@@ -396,6 +396,41 @@ await screen.findByTestId("header", {}, { timeout: TIMEOUT_MS });
     code: 'await new Promise((resolve) => setTimeout(resolve, 0));\n',
     message: null,
   },
+  {
+    name: 'view test warns on expect(await findBy)',
+    file: VIEW_TEST_FILE,
+    ruleId: 'component-view/no-expect-await-find',
+    code: 'expect(await findByTestId("row")).toBeOnTheScreen();\n',
+    message: 'Do not assert on await findBy*',
+  },
+  {
+    name: 'view test allows expect on a sync query',
+    file: VIEW_TEST_FILE,
+    ruleId: 'component-view/no-expect-await-find',
+    code: 'await waitFor(() => { expect(getByTestId("row")).toBeOnTheScreen(); });\n',
+    message: null,
+  },
+  {
+    name: 'view test warns on a sync content read after awaiting a sibling',
+    file: VIEW_TEST_FILE,
+    ruleId: 'component-view/no-sync-read-after-await',
+    code: `const continueButton = await findByTestId("continue");
+expect(view.getByTestId("alert")).toHaveTextContent("unavailable");
+`,
+    message: 'synchronous getBy* read',
+  },
+  {
+    name: 'view test allows a loaded-marker re-query and within-scoped reads',
+    file: VIEW_TEST_FILE,
+    ruleId: 'component-view/no-sync-read-after-await',
+    code: `await findByTestId("loaded-content");
+expect(view.getByTestId("static-header")).toBeOnTheScreen();
+expect(within(view.getByTestId("row")).getByText("Token A")).toHaveTextContent("$1.00");
+const row = within(await findByTestId("row"));
+expect(row.getByTestId("title")).toHaveTextContent("Token A");
+`,
+    message: null,
+  },
 ];
 
 const lintPluginRule = (
@@ -459,14 +494,13 @@ describe('design-system spacing grid wiring', () => {
     expect(Array.isArray(rule) ? rule[0] : rule).toBe(2);
   });
 
-  it.each([SPACING_TEST_FILE, SPACING_STORY_FILE])(
-    'leaves %s unwired',
-    (file) => {
-      for (const ruleId of SPACING_RULES) {
-        expect(resolvedPluginRules[file]?.[ruleId] ?? null).toBeNull();
-      }
-    },
-  );
+  it('leaves test files unwired', () => {
+    for (const ruleId of SPACING_RULES) {
+      expect(
+        resolvedPluginRules[SPACING_TEST_FILE]?.[ruleId] ?? null,
+      ).toBeNull();
+    }
+  });
 
   it('keeps the base no-restricted-syntax bans on app source', () => {
     const selectors = selectorsOf(resolvedRules[SPACING_FILE]);

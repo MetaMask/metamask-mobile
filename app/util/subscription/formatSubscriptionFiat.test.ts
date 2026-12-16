@@ -30,6 +30,7 @@ describe('formatSubscriptionFiat', () => {
     ['en-US', 1200, 'jpy', '¥1,200.00'],
     ['de-DE', 7.99, 'eur', '7,99\u00a0€'],
     ['es-MX', 1234.5, 'usd', '$1,234.50'],
+    ['fa-IR', 1234.5, 'usd', '$1,234.50'],
   ] as const)(
     'formats %s %s %s as %s',
     (locale, amount, currency, expected) => {
