@@ -1,15 +1,9 @@
 /* eslint-disable react/prop-types */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Switch,
-  ScrollView,
-  View,
-  Keyboard,
-  Linking,
-  InteractionManager,
-} from 'react-native';
+import { Switch, ScrollView, View, Keyboard, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import StorageWrapper from '../../../../store/storage-wrapper';
+import { rethrowDeferredError } from '../../../../util/rethrowDeferredError';
 import { useDispatch, useSelector } from 'react-redux';
 import { MAINNET } from '../../../../constants/network';
 import ActionModal from '../../../UI/ActionModal';
@@ -229,10 +223,16 @@ const Settings: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      if (!params?.scrollToSection) return;
+      if (!params?.scrollToSection) return undefined;
 
-      const task = InteractionManager.runAfterInteractions(scrollToSection);
-      return () => task.cancel();
+      const immediateId = setImmediate(() => {
+        try {
+          scrollToSection();
+        } catch (error) {
+          rethrowDeferredError(error);
+        }
+      });
+      return () => clearImmediate(immediateId);
     }, [scrollToSection, params?.scrollToSection]),
   );
 

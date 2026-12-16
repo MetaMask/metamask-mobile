@@ -4,7 +4,7 @@ import { createUpdateNeededNavDetails } from '../../UI/UpdateNeeded/UpdateNeeded
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import { InteractionManager } from 'react-native';
+import { rethrowDeferredError } from '../../../util/rethrowDeferredError';
 import { RootState } from '../../../reducers';
 import { selectAppMinimumBuild } from '../../../selectors/featureFlagController/minimumAppVersion';
 import { navigateWithDetails } from '../../../util/navigation/navUtils';
@@ -19,8 +19,12 @@ const useMinimumVersions = () => {
 
   useEffect(() => {
     if (shouldTriggerUpdateFlow) {
-      InteractionManager.runAfterInteractions(() => {
-        navigateWithDetails(navigation, createUpdateNeededNavDetails());
+      setImmediate(() => {
+        try {
+          navigateWithDetails(navigation, createUpdateNeededNavDetails());
+        } catch (error) {
+          rethrowDeferredError(error);
+        }
       });
     }
   }, [navigation, shouldTriggerUpdateFlow]);

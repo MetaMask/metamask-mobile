@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { checkForUpdateAsync, fetchUpdateAsync } from 'expo-updates';
-import { InteractionManager } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../core/NavigationService/types';
 import Logger from '../../util/Logger';
+import { rethrowDeferredError } from '../../util/rethrowDeferredError';
 import { createOTAUpdatesModalNavDetails } from '../UI/OTAUpdatesModal/OTAUpdatesModal';
 import { selectOtaUpdatesEnabledFlag } from '../../selectors/featureFlagController/otaUpdates';
 import { selectCompletedOnboarding } from '../../selectors/onboarding';
@@ -79,13 +79,17 @@ export const useOTAUpdates = () => {
           const fetchResult = await fetchUpdateAsync();
 
           if (fetchResult.isNew) {
-            InteractionManager.runAfterInteractions(() => {
-              if (hadCompletedOnboarding) {
-                setIsUpdateReady(true);
-              } else {
-                Logger.log(
-                  'OTA Updates: New update available on onboarding, will apply on next launch',
-                );
+            setImmediate(() => {
+              try {
+                if (hadCompletedOnboarding) {
+                  setIsUpdateReady(true);
+                } else {
+                  Logger.log(
+                    'OTA Updates: New update available on onboarding, will apply on next launch',
+                  );
+                }
+              } catch (error) {
+                rethrowDeferredError(error);
               }
             });
           } else {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { InteractionManager } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { AppStackNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
+import { rethrowDeferredError } from '../../../../util/rethrowDeferredError';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import type { FeatureNotificationsGateFeature } from './featureNotificationsGateConfig';
 import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
@@ -108,8 +108,12 @@ function useOsPushPermissionPrompt({
 
     hasPromptedRef.current = true;
     // Defer so the sheet's open animation does not swallow the OS Alert.
-    InteractionManager.runAfterInteractions(() => {
-      void promptOsPushPermissionIfNeeded();
+    setImmediate(() => {
+      try {
+        void promptOsPushPermissionIfNeeded();
+      } catch (error) {
+        rethrowDeferredError(error);
+      }
     });
   }, [isPushEnabled, isPreferencesReady]);
 }

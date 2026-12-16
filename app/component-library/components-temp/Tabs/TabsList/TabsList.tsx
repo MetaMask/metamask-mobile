@@ -11,7 +11,7 @@ import React, {
 import { Box } from '@metamask/design-system-react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import { InteractionManager } from 'react-native';
+import { rethrowDeferredError } from '../../../../util/rethrowDeferredError';
 
 import TabsBar from '../TabsBar';
 import { TabsListProps, TabsListRef, TabItem } from './TabsList.types';
@@ -77,16 +77,18 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
       normalizeTabIndex(initialActiveIndex),
     );
     const [loadedTabs, setLoadedTabs] = useState<Set<number>>(new Set());
-    const interactionHandleRef = useRef<{ cancel?: () => void } | null>(null);
+    const deferredLoadRef = useRef<ReturnType<typeof setImmediate> | null>(
+      null,
+    );
     const fallbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
       null,
     );
 
-    // Cancel any pending InteractionManager + fallback timeout
+    // Cancel any pending deferred load + fallback timeout
     const cancelPendingLoad = useCallback(() => {
-      if (interactionHandleRef.current) {
-        interactionHandleRef.current.cancel?.();
-        interactionHandleRef.current = null;
+      if (deferredLoadRef.current !== null) {
+        clearImmediate(deferredLoadRef.current);
+        deferredLoadRef.current = null;
       }
       if (fallbackTimeoutRef.current) {
         clearTimeout(fallbackTimeoutRef.current);
@@ -94,8 +96,8 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
       }
     }, []);
 
-    // Schedule tab content loading via InteractionManager with a fallback timeout
-    // in case the InteractionManager callback never fires (observed in repeated
+    // Schedule tab content loading after the current turn with a fallback
+    // timeout in case the deferred callback never fires (observed in repeated
     // Perps Home -> Activity navigation)
     useEffect(() => {
       if (activeIndex >= 0 && activeIndex < tabs.length) {
@@ -114,8 +116,14 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
           });
         };
 
-        interactionHandleRef.current =
-          InteractionManager.runAfterInteractions(markLoaded);
+        deferredLoadRef.current = setImmediate(() => {
+          deferredLoadRef.current = null;
+          try {
+            markLoaded();
+          } catch (error) {
+            rethrowDeferredError(error);
+          }
+        });
 
         fallbackTimeoutRef.current = setTimeout(
           markLoaded,

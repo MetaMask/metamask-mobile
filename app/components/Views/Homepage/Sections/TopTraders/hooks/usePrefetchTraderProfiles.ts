@@ -1,6 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef } from 'react';
-import { InteractionManager } from 'react-native';
 import { useSelector } from 'react-redux';
 import ReactQueryService from '../../../../../../core/ReactQueryService';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
@@ -41,7 +40,9 @@ export const usePrefetchTraderProfiles = (
   isSocialV1Ref.current = isSocialV1;
   const previouslyVisibleRef = useRef<string[]>([]);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const interactionTaskRef = useRef<{ cancel: () => void } | null>(null);
+  const deferredPrefetchRef = useRef<ReturnType<typeof setImmediate> | null>(
+    null,
+  );
   const visibleTraderIdsRef = useRef(visibleTraderIds);
   visibleTraderIdsRef.current = visibleTraderIds;
 
@@ -56,8 +57,10 @@ export const usePrefetchTraderProfiles = (
       debounceTimerRef.current = null;
     }
 
-    interactionTaskRef.current?.cancel();
-    interactionTaskRef.current = null;
+    if (deferredPrefetchRef.current !== null) {
+      clearImmediate(deferredPrefetchRef.current);
+      deferredPrefetchRef.current = null;
+    }
   }, []);
 
   const runPrefetch = useCallback((traderIds: string[]) => {
@@ -65,9 +68,12 @@ export const usePrefetchTraderProfiles = (
       return;
     }
 
-    interactionTaskRef.current?.cancel();
-    interactionTaskRef.current = InteractionManager.runAfterInteractions(() => {
-      interactionTaskRef.current = null;
+    if (deferredPrefetchRef.current !== null) {
+      clearImmediate(deferredPrefetchRef.current);
+      deferredPrefetchRef.current = null;
+    }
+    deferredPrefetchRef.current = setImmediate(() => {
+      deferredPrefetchRef.current = null;
 
       if (!shouldPrefetchRef.current) {
         return;

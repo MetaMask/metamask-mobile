@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { InteractionManager, TouchableOpacity } from 'react-native';
+import { TouchableOpacity } from 'react-native';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -21,6 +21,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { strings } from '../../../../../../locales/i18n';
+import { rethrowDeferredError } from '../../../../../util/rethrowDeferredError';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
@@ -64,14 +65,18 @@ const RwaUnavailableBottomSheet = forwardRef<
   }, [onDismiss]);
 
   const handleOndoEligibilityPress = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: ONDO_ELIGIBILITY_URL,
-          title: strings('rwa.unavailable.link'),
-        },
-      });
+    setImmediate(() => {
+      try {
+        navigation.navigate('Webview', {
+          screen: 'SimpleWebview',
+          params: {
+            url: ONDO_ELIGIBILITY_URL,
+            title: strings('rwa.unavailable.link'),
+          },
+        });
+      } catch (error) {
+        rethrowDeferredError(error);
+      }
     });
   }, [navigation]);
 

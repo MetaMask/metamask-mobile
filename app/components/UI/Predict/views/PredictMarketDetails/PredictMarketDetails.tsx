@@ -1,11 +1,11 @@
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { InteractionManager } from 'react-native';
 import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { TraceName } from '../../../../../util/trace';
+import { rethrowDeferredError } from '../../../../../util/rethrowDeferredError';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { PredictNavigationParamList } from '../../types/navigation';
 import { PredictEventValues } from '../../constants/eventNames';
@@ -378,14 +378,18 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   ]);
 
   const handlePolymarketResolution = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url: 'https://docs.polymarket.com/polymarket-learn/markets/how-are-markets-resolved',
-          title: strings('predict.market_details.resolution_details'),
-        },
-      });
+    setImmediate(() => {
+      try {
+        navigation.navigate(Routes.WEBVIEW.MAIN, {
+          screen: Routes.WEBVIEW.SIMPLE,
+          params: {
+            url: 'https://docs.polymarket.com/polymarket-learn/markets/how-are-markets-resolved',
+            title: strings('predict.market_details.resolution_details'),
+          },
+        });
+      } catch (error) {
+        rethrowDeferredError(error);
+      }
     });
   }, [navigation]);
 

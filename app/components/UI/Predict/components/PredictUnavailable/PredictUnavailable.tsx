@@ -14,9 +14,10 @@ import {
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { InteractionManager, TouchableOpacity } from 'react-native';
+import { TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import { rethrowDeferredError } from '../../../../../util/rethrowDeferredError';
 import { strings } from '../../../../../../locales/i18n';
 
 // Internal dependencies.
@@ -74,14 +75,18 @@ const PredictUnavailable = forwardRef<
   };
 
   const handlePolymarketTermsPress = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: 'https://polymarket.com/tos',
-          title: strings('predict.unavailable.webview_title'),
-        },
-      });
+    setImmediate(() => {
+      try {
+        navigation.navigate('Webview', {
+          screen: 'SimpleWebview',
+          params: {
+            url: 'https://polymarket.com/tos',
+            title: strings('predict.unavailable.webview_title'),
+          },
+        });
+      } catch (error) {
+        rethrowDeferredError(error);
+      }
     });
   }, [navigation]);
 

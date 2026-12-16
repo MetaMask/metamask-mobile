@@ -1,10 +1,11 @@
 import PropTypes from 'prop-types';
 import React, { PureComponent } from 'react';
-import { InteractionManager, TouchableOpacity, View } from 'react-native';
+import { TouchableOpacity, View } from 'react-native';
 import { connect } from 'react-redux';
 import { strings } from '../../../../locales/i18n';
 import Text from '../../../component-library/components/Texts/Text';
 import NotificationManager from '../../../core/NotificationManager';
+import { rethrowDeferredError } from '../../../util/rethrowDeferredError';
 import AccountInfoCard from '../AccountInfoCard';
 import StyledButton from '../StyledButton';
 import TransactionHeader from '../TransactionHeader';
@@ -177,15 +178,19 @@ class AccountApproval extends PureComponent {
   showWalletConnectNotification = (confirmation = false) => {
     if (this.props.walletConnectRequest) {
       const title = this.props.currentPageInformation.title;
-      InteractionManager.runAfterInteractions(() => {
-        NotificationManager.showSimpleNotification({
-          status: `simple_notification${!confirmation ? '_rejected' : ''}`,
-          duration: 5000,
-          title: confirmation
-            ? strings('notifications.wc_connected_title', { title })
-            : strings('notifications.wc_connected_rejected_title'),
-          description: strings('notifications.wc_description'),
-        });
+      setImmediate(() => {
+        try {
+          NotificationManager.showSimpleNotification({
+            status: `simple_notification${!confirmation ? '_rejected' : ''}`,
+            duration: 5000,
+            title: confirmation
+              ? strings('notifications.wc_connected_title', { title })
+              : strings('notifications.wc_connected_rejected_title'),
+            description: strings('notifications.wc_description'),
+          });
+        } catch (error) {
+          rethrowDeferredError(error);
+        }
       });
     }
   };

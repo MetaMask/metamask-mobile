@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { InteractionManager, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { rethrowDeferredError } from '../../../../../util/rethrowDeferredError';
 
 import Alert, { AlertType } from '../../../../Base/Alert';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
@@ -346,18 +347,22 @@ const SearchTokenAutocomplete = ({
 
     setSelectedAssets([]);
 
-    InteractionManager.runAfterInteractions(() => {
-      NotificationManager.showSimpleNotification({
-        status: `import_success`,
-        duration: 5000,
-        title: strings('wallet.token_toast.token_imported_title'),
-        description:
-          selectedAssets.length > 1
-            ? strings('wallet.token_toast.tokens_import_success_multiple', {
-                tokensNumber: selectedAssets.length,
-              })
-            : strings('wallet.token_toast.token_imported_desc_1'),
-      });
+    setImmediate(() => {
+      try {
+        NotificationManager.showSimpleNotification({
+          status: `import_success`,
+          duration: 5000,
+          title: strings('wallet.token_toast.token_imported_title'),
+          description:
+            selectedAssets.length > 1
+              ? strings('wallet.token_toast.tokens_import_success_multiple', {
+                  tokensNumber: selectedAssets.length,
+                })
+              : strings('wallet.token_toast.token_imported_desc_1'),
+        });
+      } catch (error) {
+        rethrowDeferredError(error);
+      }
     });
   }, [addTokens, selectedAssets]);
 

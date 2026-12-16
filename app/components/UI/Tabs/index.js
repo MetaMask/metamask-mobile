@@ -1,16 +1,11 @@
 import PropTypes from 'prop-types';
 import React, { PureComponent } from 'react';
-import {
-  Dimensions,
-  InteractionManager,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import Text, {
   TextVariant,
 } from '../../../component-library/components/Texts/Text';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { rethrowDeferredError } from '../../../util/rethrowDeferredError';
 import { strings } from '../../../../locales/i18n';
 import { BrowserViewSelectorsIDs } from '../../Views/BrowserTab/BrowserView.testIds';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -158,9 +153,13 @@ class Tabs extends PureComponent {
       // Scroll if needed (account for grid gap between rows)
       const pos = row * (THUMB_HEIGHT + GRID_GAP);
 
-      InteractionManager.runAfterInteractions(() => {
-        this.scrollview.current &&
-          this.scrollview.current.scrollTo({ x: 0, y: pos, animated: true });
+      setImmediate(() => {
+        try {
+          this.scrollview.current &&
+            this.scrollview.current.scrollTo({ x: 0, y: pos, animated: true });
+        } catch (error) {
+          rethrowDeferredError(error);
+        }
       });
     }
   }

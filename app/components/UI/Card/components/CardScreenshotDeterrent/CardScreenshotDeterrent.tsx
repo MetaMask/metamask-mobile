@@ -1,8 +1,9 @@
 import React, { useEffect, useCallback, useRef } from 'react';
-import { View, Alert, InteractionManager } from 'react-native';
+import { View, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import PreventScreenshot from '../../../../../core/PreventScreenshot';
 import useScreenshotDeterrent from '../../../../hooks/useScreenshotDeterrent';
+import { rethrowDeferredError } from '../../../../../util/rethrowDeferredError';
 import { strings } from '../../../../../../locales/i18n';
 
 interface CardScreenshotDeterrentProps {
@@ -51,8 +52,12 @@ const CardScreenshotDeterrent = ({ enabled }: CardScreenshotDeterrentProps) => {
   useFocusEffect(
     useCallback(() => {
       if (enabled) {
-        InteractionManager.runAfterInteractions(() => {
-          PreventScreenshot.forbid();
+        setImmediate(() => {
+          try {
+            PreventScreenshot.forbid();
+          } catch (error) {
+            rethrowDeferredError(error);
+          }
         });
       }
 
@@ -60,8 +65,12 @@ const CardScreenshotDeterrent = ({ enabled }: CardScreenshotDeterrentProps) => {
         // Only call allow() if forbid() was called (when enabled was true)
         // This prevents incorrectly re-enabling screenshots if another component blocked them
         if (enabled) {
-          InteractionManager.runAfterInteractions(() => {
-            PreventScreenshot.allow();
+          setImmediate(() => {
+            try {
+              PreventScreenshot.allow();
+            } catch (error) {
+              rethrowDeferredError(error);
+            }
           });
         }
         alertShownRef.current = false;
