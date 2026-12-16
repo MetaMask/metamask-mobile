@@ -8,6 +8,7 @@ import type {
   FiatCurrency,
   RegionsService,
 } from '@metamask/money-mvmt-sdk';
+import { isCaipAssetType } from '@metamask/utils';
 import renderWithProvider, {
   type DeepPartial,
 } from '../../../app/util/test/renderWithProvider';
@@ -285,14 +286,19 @@ export function wireRampsControllerForStore(store: Store) {
     });
   };
 
-  // Pure read mirroring the real controller's `getCanonicalAssetId`, resolved
-  // against the SAME Redux catalog `useRampsTokens` reads so the unified buy
-  // gate stays consistent: exact CAIP-19 match, then case-insensitive `eip155`
-  // ERC-20, then the chain's native `slip44` token by prefix. Returns the
-  // catalog token's own `assetId` (canonical spelling), or `undefined` when the
-  // id is unlisted or the catalog has not loaded.
+  // Deliberate copy of the real controller's `getCanonicalAssetId` contract,
+  // resolved against the SAME Redux catalog `useRampsTokens` reads so the
+  // unified buy gate stays consistent. Keep in sync with
+  // `@metamask/ramps-controller`'s `RampsController.getCanonicalAssetId`: reject
+  // structurally malformed ids with `isCaipAssetType` first (so a malformed
+  // `/slip44:` id returns `undefined` here exactly as the controller would,
+  // instead of resolving to the chain's native token), then exact CAIP-19
+  // match, then case-insensitive `eip155` ERC-20, then the chain's native
+  // `slip44` token by prefix. Returns the catalog token's own `assetId`
+  // (canonical spelling), or `undefined` when the id is malformed, unlisted, or
+  // the catalog has not loaded.
   rampsController.getCanonicalAssetId = (assetId) => {
-    if (!assetId) {
+    if (!isCaipAssetType(assetId)) {
       return undefined;
     }
     const backgroundState = store.getState().engine.backgroundState as Record<
