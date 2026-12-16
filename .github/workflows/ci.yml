@@ -1351,6 +1351,88 @@ jobs:
             echo "No changes detected"
           fi
 
+  select-component-view-tests:
+    name: Select component view tests
+    permissions:
+      contents: read
+    cache-mode: none
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    env:
+      # Effective provider for this job. Steps must test this, never inputs.runner_provider
+      # directly, or a provider set through the repo variables would be ignored.
+      RESOLVED_RUNNER_PROVIDER: >-
+        ${{
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
+        }}
+    if: >-
+      ${{
+        !cancelled() &&
+        github.event_name == 'pull_request' &&
+        needs.get_requirements.result == 'success' &&
+        needs.get_requirements.outputs.skip_everything != 'true' &&
+        needs.get_requirements.outputs.skip_jest_tests != 'true'
+      }}
+    needs:
+      - get_requirements
+      - prepare-ci-js-deps
+    outputs:
+      mode: ${{ steps.select.outputs.mode || 'full' }}
+      reason: ${{ steps.select.outputs.reason || '' }}
+      selected_count: ${{ steps.select.outputs.selected_count || '0' }}
+      active_shards: ${{ steps.select.outputs.active_shards || ',' }}
+      shards_json: ${{ steps.select.outputs.shards_json || '{}' }}
+    steps:
+      - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        with:
+          fetch-depth: 2
+      - uses: actions/checkout@v6
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        with:
+          fetch-depth: 2
+      # TEMP: artifact fallback for non-Namespace runners.
+      # Remove these two steps once Namespace passes the trial and becomes the default.
+      - name: Download CI JS deps artifact
+        id: download-ci-js-deps
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: .
+      - name: Extract CI JS deps
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
+        run: tar --zstd -xf ci-js-deps.tar.zst && rm ci-js-deps.tar.zst
+      - uses: ./.github/actions/setup-ci-js-deps
+        with:
+          runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+      - name: Ensure PR base commit is available for merge-base
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$PR_BASE_SHA" ]; then
+            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --depth=50 origin "$PR_BASE_SHA" || true
+              if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+                git fetch --no-tags --unshallow || true
+              fi
+            fi
+          fi
+      - name: Compute affected component view tests
+        id: select
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SHARD_COUNT: '10'
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: node .github/scripts/qa-automation/cv-selection/select-cv-tests.mjs
+
   component-view-tests:
     name: Component view tests (${{ matrix.shard }})
     permissions:
@@ -1368,10 +1450,31 @@ jobs:
         ${{
           (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
-    if: ${{ !cancelled() && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' }}
+      CV_SELECTION_MODE: >-
+        ${{
+          needs.select-component-view-tests.result == 'success' &&
+          needs.select-component-view-tests.outputs.mode == 'selective' &&
+          'selective' || 'full'
+        }}
+      CV_SHARD_HAS_FILES: >-
+        ${{
+          needs.select-component-view-tests.result != 'success' ||
+          needs.select-component-view-tests.outputs.mode != 'selective' ||
+          contains(needs.select-component-view-tests.outputs.active_shards, format(',{0},', matrix.shard))
+        }}
+    if: >-
+      ${{
+        always() &&
+        !cancelled() &&
+        needs.get_requirements.result == 'success' &&
+        needs.prepare-ci-js-deps.result == 'success' &&
+        needs.select-component-view-tests.result != 'cancelled' &&
+        needs.get_requirements.outputs.skip_everything != 'true'
+      }}
     needs:
       - get_requirements
       - prepare-ci-js-deps
+      - select-component-view-tests
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
@@ -1382,41 +1485,64 @@ jobs:
       - name: Skip on docs-only changes
         if: ${{ needs.get_requirements.outputs.skip_jest_tests == 'true' }}
         run: echo "Docs-only pull request; skipping this job's work and reporting success."
+      - name: Skip shard with no selected CV tests
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES != 'true' }}
+        shell: bash
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SELECTION_REASON: ${{ needs.select-component-view-tests.outputs.reason }}
+        run: echo "Selective CV mode; no test files assigned to shard ${SHARD_INDEX} (${SELECTION_REASON})."
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
       # TEMP: artifact fallback for non-Namespace runners.
       # Remove these two steps once Namespace passes the trial and becomes the default.
       - name: Download CI JS deps artifact
         id: download-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           name: ci-js-deps
           path: .
       - name: Extract CI JS deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
         run: tar --zstd -xf ci-js-deps.tar.zst && rm ci-js-deps.tar.zst
       - uses: ./.github/actions/setup-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
       - name: Prepare results directory
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
         run: mkdir -p tests/results
-      - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+      - name: Run component view tests
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
+        shell: bash
         run: |
-          yarn test:view:ci \
-            --shard=${{ matrix.shard }}/10 \
-            ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
-            --json \
-            --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
+          if [ "$CV_SELECTION_MODE" = "selective" ]; then
+            mapfile -t SHARD_FILES < <(jq -r --arg s "$SHARD_INDEX" '.[$s][]? // empty' <<< "$CV_SHARDS_JSON")
+            echo "Selective CV shard ${SHARD_INDEX}: running ${#SHARD_FILES[@]} test file(s)"
+            yarn test:view:ci \
+              --passWithNoTests \
+              --runTestsByPath \
+              ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
+              --json \
+              --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json \
+              -- "${SHARD_FILES[@]}"
+          else
+            yarn test:view:ci \
+              --shard=${{ matrix.shard }}/10 \
+              ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
+              --json \
+              --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
+          fi
         env:
           NODE_OPTIONS: --max-old-space-size=12288
+          CV_SHARDS_JSON: ${{ needs.select-component-view-tests.outputs.shards_json }}
+          SHARD_INDEX: ${{ matrix.shard }}
       - name: Rename coverage report and extract test count for this shard
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
         shell: bash
         run: |
           mkdir -p ./tests/coverage
@@ -1428,7 +1554,7 @@ jobs:
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/cv-test-results-${{ matrix.shard }}.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json
       - name: Upload coverage CV shard (artifact stores)
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
         uses: ./.github/actions/dual-upload-e2e-artifact
         with:
           name: coverage-cv-${{ matrix.shard }}
