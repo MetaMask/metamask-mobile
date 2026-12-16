@@ -91,22 +91,6 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
     );
   }
 
-  const handleViewOnBlockExplorer = () => {
-    if (!selectedInternalAccount) {
-      return;
-    }
-    const explorerUrl = getExplorerUrl(selectedInternalAccount.address);
-    if (!explorerUrl) {
-      return;
-    }
-    trackBlockExplorerLinkClicked(trackEvent, createEventBuilder, {
-      location: 'perps_transaction_details',
-      text: strings('perps.transactions.view_on_explorer'),
-      url: explorerUrl,
-    });
-    navigation.navigate(...createWebviewNavDetails({ url: explorerUrl }));
-  };
-
   const order = transaction.order;
   const orderType = order ? resolvePerpsTransactionOrderType(order) : undefined;
   const { showTriggerPrice, showLimitPrice } =
@@ -173,6 +157,22 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
       value: feeValue,
     },
   ];
+
+  const handleViewOnBlockExplorer = () => {
+    if (!selectedInternalAccount) {
+      return;
+    }
+    const explorerUrl = getExplorerUrl(selectedInternalAccount.address);
+    if (!explorerUrl) {
+      return;
+    }
+    trackBlockExplorerLinkClicked(trackEvent, createEventBuilder, {
+      location: 'perps_transaction_details',
+      text: strings('perps.transactions.view_on_explorer'),
+      url: explorerUrl,
+    });
+    navigation.navigate(...createWebviewNavDetails({ url: explorerUrl }));
+  };
 
   return (
     <ScreenView>
