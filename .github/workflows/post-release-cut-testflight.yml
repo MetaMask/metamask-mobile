@@ -22,6 +22,10 @@
 # of the builds.yml `distribution` map, so the version is already cleared whenever builds
 # start going to MetaMask Internal.
 #
+# Manual runs (workflow_dispatch from main) build and submit a given version, for example to
+# backfill a cut whose run failed or a version that predates the MetaMask Internal step. `app`
+# picks which apps are built; it defaults to internal so a backfill does not resubmit MetaMask.
+#
 # Follows up the version bump made by merge-version-bump-pr.yml.
 #
 # Triggered by push to main (not pull_request) so the run's OIDC subject is
@@ -37,6 +41,21 @@ on:
     branches: [main]
     paths:
       - 'package.json'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build and submit for external review (e.g. 8.26.0)'
+        required: true
+        type: string
+      app:
+        description: 'Apps to build and submit'
+        required: true
+        type: choice
+        options:
+          - internal
+          - main
+          - both
+        default: internal
 
 permissions:
   contents: read
@@ -56,7 +75,19 @@ jobs:
 
       - name: Compute x+2 version
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if ! [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::version must be X.Y.Z, got '${INPUT_VERSION}'"
+              exit 1
+            fi
+            echo "bumped=true" >> "$GITHUB_OUTPUT"
+            echo "next=$INPUT_VERSION" >> "$GITHUB_OUTPUT"
+            echo "Manual run → TestFlight version: $INPUT_VERSION"
+            exit 0
+          fi
           CURRENT=$(node -p "require('./package.json').version")
           git show HEAD~1:package.json > /tmp/prev-package.json
           PREV=$(node -p "require('/tmp/prev-package.json').version")
@@ -82,6 +113,8 @@ jobs:
   build:
     name: Build iOS (exp)
     needs: [compute-version, generate-build-version]
+    # inputs.app is empty on push, which builds both apps.
+    if: inputs.app != 'internal'
     permissions:
       contents: read
       id-token: write # AWS OIDC for code signing in build.yml
@@ -118,6 +151,7 @@ jobs:
   build-internal:
     name: Build iOS MetaMask Internal (exp)
     needs: [compute-version, generate-build-version]
+    if: inputs.app != 'main'
     permissions:
       contents: read
       id-token: write # AWS OIDC for code signing in build.yml
