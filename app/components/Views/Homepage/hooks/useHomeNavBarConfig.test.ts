@@ -15,14 +15,14 @@ jest.mock('../../../../hooks', () => ({
 }));
 
 let mockHeaderVariant = HeaderNavBarVariant.Control;
-let mockHasSocialV1Access = false;
+let mockSocialEnabled = false;
 let mockInterimEnabled = false;
 
 describe('useHomeNavBarConfig', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockHeaderVariant = HeaderNavBarVariant.Control;
-    mockHasSocialV1Access = false;
+    mockSocialEnabled = false;
     mockInterimEnabled = false;
     jest
       .mocked(useSelector)
@@ -31,7 +31,7 @@ describe('useHomeNavBarConfig', () => {
           return mockInterimEnabled;
         }
         if (selector === selectSocialLeaderboardEnabled) {
-          return mockHasSocialV1Access;
+          return mockSocialEnabled;
         }
         throw new Error('Unexpected selector');
       });
@@ -121,8 +121,34 @@ describe('useHomeNavBarConfig', () => {
     );
   });
 
+  it('falls back to the experiment header when the Social kill switch is off', () => {
+    mockHeaderVariant = HeaderNavBarVariant.TradeFocused;
+
+    const { result } = renderHook(() => useHomeNavBarConfig());
+
+    expect(result.current).toStrictEqual({
+      isRefreshedNavBar: true,
+      isCompactHeader: true,
+      isInterimHeader: false,
+      isSocialHeader: false,
+      isHeaderSearchEnabled: true,
+      isSocialTabAllowed: true,
+      trailingNavBarAction: 'trade',
+    });
+  });
+
+  it('exposes the header experiment when the Social kill switch is off', () => {
+    renderHook(() => useHomeNavBarConfig({ trackExposure: true }));
+
+    expect(jest.mocked(useABTest)).toHaveBeenLastCalledWith(
+      'homeTMCU1276AbtestHeaderNavBar',
+      HEADER_NAV_BAR_VARIANTS,
+      expect.objectContaining({ trackExposure: true }),
+    );
+  });
+
   it('uses the Social layout when the user has Social V1 access', () => {
-    mockHasSocialV1Access = true;
+    mockSocialEnabled = true;
 
     const { result } = renderHook(() => useHomeNavBarConfig());
 
@@ -138,7 +164,7 @@ describe('useHomeNavBarConfig', () => {
   });
 
   it('keeps the Social layout on the interim header path', () => {
-    mockHasSocialV1Access = true;
+    mockSocialEnabled = true;
     mockInterimEnabled = true;
 
     const { result } = renderHook(() => useHomeNavBarConfig());
@@ -148,7 +174,7 @@ describe('useHomeNavBarConfig', () => {
   });
 
   it('suppresses header experiment exposure for the Social layout', () => {
-    mockHasSocialV1Access = true;
+    mockSocialEnabled = true;
 
     renderHook(() => useHomeNavBarConfig({ trackExposure: true }));
 

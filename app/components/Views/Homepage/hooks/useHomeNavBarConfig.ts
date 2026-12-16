@@ -42,11 +42,13 @@ const SOCIAL_CONFIG: HomeNavBarConfig = {
 };
 
 /**
- * Home header and tab bar layout. Social V1 owns its launch composition and
+ * Home header and tab bar layout. While the Social kill switch
+ * (`aiSocialLeaderboardEnabled`) is on, Social owns the launch composition and
  * reuses the interim Liquid Glass header path. Either override suppresses the
- * TMCU-1276 exposure event. `active_ab_tests` tagging still follows the remote
- * assignment, so pause TMCU-1276 while an override is on. Only the surfaces
- * that own the experiment should pass `trackExposure`.
+ * TMCU-1276 exposure event. With the kill switch off, the header falls back to
+ * the interim layout or the TMCU-1276 variant. `active_ab_tests` tagging still
+ * follows the remote assignment, so pause TMCU-1276 while an override is on.
+ * Only the surfaces that own the experiment should pass `trackExposure`.
  */
 export const useHomeNavBarConfig = ({
   trackExposure = false,
