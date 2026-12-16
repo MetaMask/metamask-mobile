@@ -33,7 +33,7 @@ export const multiply = (a, b) => a * b;
 export const pubToAddress = (pubKey, sanitize = false) => {
   let key = pubKey;
   if (sanitize && pubKey.length !== 64) {
-    key = secp256k1.ProjectivePoint.fromHex(pubKey).toRawBytes(false).slice(1);
+    key = secp256k1.Point.fromBytes(pubKey).toBytes(false).slice(1);
   }
   if (key.length !== 64) {
     throw new Error('Expected pubKey to be of length 64');
