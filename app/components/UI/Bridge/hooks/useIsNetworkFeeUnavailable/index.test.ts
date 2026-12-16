@@ -1,3 +1,4 @@
+import { renderHook } from '@testing-library/react-native';
 import {
   ChainId,
   formatChainIdToCaip,
@@ -6,7 +7,7 @@ import {
   getNativeAssetForChainId,
 } from '@metamask/bridge-controller';
 import { mockQuoteWithMetadata } from '../../_mocks_/bridgeQuoteWithMetadata';
-import { isQuoteNetworkFeeUnavailable } from '.';
+import { isQuoteNetworkFeeUnavailable, useIsNetworkFeeUnavailable } from '.';
 import { useBridgeQuoteData } from '../useBridgeQuoteData';
 import { mergeWith } from 'lodash';
 
@@ -219,5 +220,84 @@ describe('isQuoteNetworkFeeUnavailable', () => {
         }),
       ),
     ).toBe(false);
+  });
+
+  it('returns false when there is no quote', () => {
+    const result = isQuoteNetworkFeeUnavailable(undefined);
+
+    expect(result).toBe(false);
+  });
+
+  it('returns true when a BTC quote has no fee data', () => {
+    const quote = createQuote({
+      quote: {
+        feeData: undefined,
+      },
+    });
+
+    const result = isQuoteNetworkFeeUnavailable(quote);
+
+    expect(result).toBe(true);
+  });
+
+  it.each(['NaN', 'Infinity'] as const)(
+    'returns true for a BTC quote with a non-finite %s network fee',
+    (normalizedAmount) => {
+      const quote = createQuote({
+        quote: {
+          feeData: {
+            network: [{ normalizedAmount }],
+          },
+        },
+      });
+
+      const result = isQuoteNetworkFeeUnavailable(quote);
+
+      expect(result).toBe(true);
+    },
+  );
+
+  it('returns false when only the relayer fee is a positive amount', () => {
+    const quote = createQuote({
+      quote: {
+        feeData: {
+          network: [],
+          relayer: [
+            {
+              normalizedAmount: '0.0001',
+              asset: toBridgeAssetV2(getNativeAssetForChainId(ChainId.BTC)),
+            },
+          ],
+        },
+      },
+    });
+
+    const result = isQuoteNetworkFeeUnavailable(quote);
+
+    expect(result).toBe(false);
+  });
+});
+
+describe('useIsNetworkFeeUnavailable', () => {
+  it('returns true when the quote network fee is unavailable', () => {
+    const quote = createQuote({
+      quote: {
+        feeData: {
+          network: [{ normalizedAmount: '0' }],
+        },
+      },
+    });
+
+    const { result } = renderHook(() => useIsNetworkFeeUnavailable(quote));
+
+    expect(result.current).toBe(true);
+  });
+
+  it('returns false when the quote network fee is available', () => {
+    const quote = createQuote();
+
+    const { result } = renderHook(() => useIsNetworkFeeUnavailable(quote));
+
+    expect(result.current).toBe(false);
   });
 });
