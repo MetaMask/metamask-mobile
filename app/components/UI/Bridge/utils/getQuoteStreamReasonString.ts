@@ -1,6 +1,5 @@
 import { QuoteStreamCompleteReason } from '@metamask/bridge-controller';
 import { strings } from '../../../../../locales/i18n';
-import { navigateToMoneyHomeRoute } from '../../Money/navigation/navigateToMoneyHome';
 
 export const getQuoteStreamReasonString = (
   reason?: QuoteStreamCompleteReason,
@@ -38,14 +37,15 @@ export const getQuoteStreamReasonString = (
 };
 
 export const getQuoteStreamReasonCtaDetails = (
-  reason?: QuoteStreamCompleteReason,
+  reason: QuoteStreamCompleteReason | undefined,
+  onMoneyAccountOperationPress: () => void,
 ) => {
   if (reason === QuoteStreamCompleteReason.MONEY_ACCOUNT_OPERATION) {
     return {
       actionButtonLabel: strings(
         'bridge.quote_stream_complete_money_account_operation_cta',
       ),
-      actionButtonOnPress: (): void => navigateToMoneyHomeRoute(),
+      actionButtonOnPress: onMoneyAccountOperationPress,
     };
   }
   return {};

@@ -73,20 +73,24 @@ describe('getQuoteStreamReasonString', () => {
 
 describe('getQuoteStreamReasonCtaDetails', () => {
   it('returns the Money home action for a Money account operation', () => {
+    const onMoneyAccountOperationPress = jest.fn();
+
     const result = getQuoteStreamReasonCtaDetails(
       QuoteStreamCompleteReason.MONEY_ACCOUNT_OPERATION,
+      onMoneyAccountOperationPress,
     );
 
     expect(result).toEqual({
       actionButtonLabel:
         'bridge.quote_stream_complete_money_account_operation_cta',
-      actionButtonOnPress: expect.any(Function),
+      actionButtonOnPress: onMoneyAccountOperationPress,
     });
   });
 
   it('returns no action for other quote reasons', () => {
     const result = getQuoteStreamReasonCtaDetails(
       QuoteStreamCompleteReason.AMOUNT_TOO_HIGH,
+      jest.fn(),
     );
 
     expect(result).toEqual({});

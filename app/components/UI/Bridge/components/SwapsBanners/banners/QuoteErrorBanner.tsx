@@ -20,6 +20,7 @@ import {
 import { ERROR_BANNER_TW_CLASSNAME } from '../SwapsBanners.constants';
 import { SwapsBannersSelectorsIDs } from '../SwapsBanners.testIds';
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { useMoneyHomeNavigation } from '../../../../Money/hooks/useMoneyHomeNavigation';
 import { NETWORK_TO_SHORT_NETWORK_NAME_MAP } from '../../../../../../constants/bridge';
 
 /**
@@ -32,6 +33,10 @@ export const QuoteErrorBanner = () => {
   const {
     quoteParams: { srcToken, destToken },
   } = useBridgeSession();
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
+  const openMoneyHome = () => {
+    navigateToMoneyHome();
+  };
 
   const moneyToken =
     destToken?.isMoneyToken || srcToken?.isMoneyToken
@@ -75,7 +80,10 @@ export const QuoteErrorBanner = () => {
           })}
         </Text>
       }
-      {...getQuoteStreamReasonCtaDetails(quoteStreamComplete?.reason)}
+      {...getQuoteStreamReasonCtaDetails(
+        quoteStreamComplete?.reason,
+        openMoneyHome,
+      )}
     />
   );
 };
