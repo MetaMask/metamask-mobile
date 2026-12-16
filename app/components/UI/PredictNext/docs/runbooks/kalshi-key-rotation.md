@@ -67,7 +67,7 @@ example-only-01 RDWNYVsiE5nEH12D3dCSDTiRPOqlGyMrMDJyWzH2roY
 **Production is pending.** Kalshi has not issued a key or confirmed the audience. Keep `allowedKeys` empty and omit `aud`. Production builds resolve their Predict API host from `MM_API_ENV=prod`.
 
 - [ ] [Check the production key](#check-a-public-key) with Kalshi. Confirm the release build uses the approved production host.
-- [ ] Test in dev, then on the Exp build. Check the API host and flag environment first. Predict defines `dev` and `uat`, not `Exp`. If Exp does not use UAT, [test UAT separately](../active-venue.md#kalshi-deposit-signing-keys). Use each environment's own key and audience. Stop if either is unknown.
+- [ ] Test in dev, then on the Exp build. Check the API host and flag environment first. Predict defines `dev`, `uat`, and `prod`, not `Exp`. If Exp does not use UAT, [test UAT separately](../active-venue.md#kalshi-deposit-signing-keys). Use each environment's own key and audience. Stop if either is unknown.
 - [ ] With a sandbox account, open **Predict > Add funds**, enter an amount and tap **Continue**. Check that both the original and refreshed plans verify against the expected `kid` and MetaMask Auth profile.
 - [ ] Repeat in the sandbox with only the returned address changed. Mobile must reject the plan without reporting a transfer.
 - [ ] Submit the production key and audience for approval. After the device receives the update, verify a production plan with the expected `kid` before expanding the rollout. Do not authorize a payment.
