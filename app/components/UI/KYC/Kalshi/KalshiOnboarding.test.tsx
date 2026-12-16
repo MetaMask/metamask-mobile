@@ -10,7 +10,13 @@ const mockGoBack = jest.fn();
 const mockUnsubscribe = jest.fn();
 const mockAddListener = jest.fn<
   jest.Mock,
-  [string, (event: { preventDefault: () => void }) => void]
+  [
+    string,
+    (event: {
+      preventDefault: () => void;
+      data: { action: { type: string } };
+    }) => void,
+  ]
 >(() => mockUnsubscribe);
 let mockRouteParams: { skipRetryScreen?: boolean } | undefined;
 
@@ -332,19 +338,42 @@ describe('KalshiOnboarding', () => {
       `);
     });
 
-    it('stops system back on the vendor MFA code and shows the email step', () => {
-      const screen = render('kalshi_mfa_challenge');
-      const beforeRemove = mockAddListener.mock.calls.find(
-        ([event]) => event === 'beforeRemove',
-      )?.[1];
-      const preventDefault = jest.fn();
+    it.each(['GO_BACK', 'POP'])(
+      'stops a %s on the vendor MFA code and shows the email step',
+      (type) => {
+        const screen = render('kalshi_mfa_challenge');
+        const beforeRemove = mockAddListener.mock.calls.find(
+          ([event]) => event === 'beforeRemove',
+        )?.[1];
+        const preventDefault = jest.fn();
 
-      act(() => beforeRemove?.({ preventDefault }));
+        act(() =>
+          beforeRemove?.({ preventDefault, data: { action: { type } } }),
+        );
 
-      expect(preventDefault).toHaveBeenCalledTimes(1);
-      expect(mockGoBack).not.toHaveBeenCalled();
-      expect(screen.getByText('email:reopened')).toBeOnTheScreen();
-    });
+        expect(preventDefault).toHaveBeenCalledTimes(1);
+        expect(mockGoBack).not.toHaveBeenCalled();
+        expect(screen.getByText('email:reopened')).toBeOnTheScreen();
+      },
+    );
+
+    it.each(['RESET', 'NAVIGATE', 'REPLACE'])(
+      'lets a %s leave the vendor MFA code',
+      (type) => {
+        const screen = render('kalshi_mfa_challenge');
+        const beforeRemove = mockAddListener.mock.calls.find(
+          ([event]) => event === 'beforeRemove',
+        )?.[1];
+        const preventDefault = jest.fn();
+
+        act(() =>
+          beforeRemove?.({ preventDefault, data: { action: { type } } }),
+        );
+
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(screen.getByText('vendorMfa')).toBeOnTheScreen();
+      },
+    );
 
     it('stops listening for system back once the email step is showing', () => {
       const screen = render('kalshi_mfa_challenge');

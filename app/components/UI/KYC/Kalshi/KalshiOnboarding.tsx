@@ -96,6 +96,10 @@ const KalshiOnboarding = () => {
       return undefined;
     }
     return navigation.addListener('beforeRemove', (event) => {
+      const { type } = event.data.action;
+      if (type !== 'GO_BACK' && type !== 'POP') {
+        return;
+      }
       event.preventDefault();
       backToEmail();
     });
