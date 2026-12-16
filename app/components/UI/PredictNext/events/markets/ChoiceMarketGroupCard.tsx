@@ -30,6 +30,8 @@ export interface ChoiceMarketGroupCardProps {
     yes: PredictOutcome,
   ) => ChoiceRowAppearance;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
+  /** Opens a row's Market rules from its label, when that Market has rules. */
+  onRulesPress?: (market: PredictMarket) => void;
   testIds?: ChoiceMarketGroupCardTestIdSet;
 }
 
@@ -56,6 +58,7 @@ export const ChoiceMarketGroupCard = React.memo(
     title,
     describeRow,
     onOrder,
+    onRulesPress,
     testIds = ChoiceMarketGroupCardTestIds,
   }: ChoiceMarketGroupCardProps) => {
     const rows = useMemo(() => toRows(markets), [markets]);
@@ -77,6 +80,7 @@ export const ChoiceMarketGroupCard = React.memo(
           {rows.map(({ market, yes }) => {
             const { label, color, leading } = describeRow(market, yes);
             const price = formatAskPrice(yes.askPrice);
+            const hasRules = Boolean(market.rules?.trim());
 
             return (
               <OutcomeRow.Root
@@ -89,6 +93,15 @@ export const ChoiceMarketGroupCard = React.memo(
                   percent={getAskPricePercent(yes.askPrice)}
                   color={color}
                   lineTestID={testIds.line(groupKey, market.id)}
+                  onLabelPress={
+                    hasRules && onRulesPress
+                      ? () => onRulesPress(market)
+                      : undefined
+                  }
+                  labelAccessibilityHint={strings(
+                    'predict.rules.market_accessibility_label',
+                  )}
+                  labelTestID={testIds.label(groupKey, market.id)}
                 />
                 <OutcomeRow.Price
                   price={price}

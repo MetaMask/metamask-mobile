@@ -130,6 +130,28 @@ describe('MoneylineMarketGroupCard', () => {
     );
   });
 
+  it("opens each option's own rules from its name, the tie included", () => {
+    const onRulesPress = jest.fn();
+    const withRules = [away, tie, home].map((market) => ({
+      ...market,
+      rules: `${market.id} rules`,
+    }));
+    render(
+      <MoneylineMarketGroupCard
+        groupKey={GROUP}
+        markets={withRules}
+        game={game}
+        onRulesPress={onRulesPress}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Carolina Panthers' }));
+    fireEvent.press(screen.getByTestId(TestIds.label(GROUP, tie.id)));
+
+    expect(onRulesPress).toHaveBeenNthCalledWith(1, withRules[0]);
+    expect(onRulesPress).toHaveBeenNthCalledWith(2, withRules[1]);
+  });
+
   it('renders a period moneyline with the tie between the Teams', () => {
     renderCard([away, tie, home]);
 

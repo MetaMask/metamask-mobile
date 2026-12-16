@@ -55,7 +55,8 @@ describe('TotalMarketGroupCard', () => {
     expect(screen.queryByTestId(TestIds.title(GROUP))).not.toBeOnTheScreen();
   });
 
-  it('has no header or rules entry without a title, even with rules and a handler', () => {
+  it('opens the line rules from both Outcome labels without a title', () => {
+    const onRulesPress = jest.fn();
     const withRules = { ...market, rules: 'Resolves on the final score.' };
     screen.rerender(
       <TotalMarketGroupCard
@@ -63,11 +64,28 @@ describe('TotalMarketGroupCard', () => {
         markets={[withRules]}
         selectedMarket={withRules}
         onSelectMarket={jest.fn()}
-        onRulesPress={jest.fn()}
+        onRulesPress={onRulesPress}
       />,
     );
 
+    fireEvent.press(screen.getByRole('button', { name: 'Over' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Under' }));
+
     expect(screen.queryByTestId(TestIds.title(GROUP))).not.toBeOnTheScreen();
+    expect(onRulesPress).toHaveBeenCalledTimes(2);
+    expect(onRulesPress).toHaveBeenNthCalledWith(1, withRules);
+    expect(onRulesPress).toHaveBeenNthCalledWith(2, withRules);
+    expect(
+      screen.getByTestId(TestIds.label(GROUP, market.id, 'yes')),
+    ).toHaveProp(
+      'accessibilityHint',
+      strings('predict.rules.market_accessibility_label'),
+    );
+  });
+
+  it('keeps the Outcome labels plain when the line has no rules', () => {
+    expect(screen.queryByRole('button', { name: 'Over' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Under' })).toBeNull();
     expect(
       screen.queryByHintText(
         strings('predict.rules.market_accessibility_label'),

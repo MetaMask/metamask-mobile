@@ -83,6 +83,37 @@ describe('OutcomeRow', () => {
         lineHeight: 22,
       });
     });
+
+    it('renders a plain label that is not a button without onLabelPress', () => {
+      render(<OutcomeRow.Label label="Over" color={TEAM_COLOR} />);
+
+      expect(screen.getByText('Over')).toBeOnTheScreen();
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('makes the label a button with its hint when onLabelPress is given', () => {
+      const onLabelPress = jest.fn();
+      render(
+        <OutcomeRow.Label
+          label="Over"
+          percent={48}
+          color={TEAM_COLOR}
+          lineTestID="line"
+          onLabelPress={onLabelPress}
+          labelAccessibilityHint="Opens the rules"
+          labelTestID="label"
+        />,
+      );
+
+      fireEvent.press(screen.getByRole('button', { name: 'Over' }));
+
+      expect(onLabelPress).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('label')).toHaveProp(
+        'accessibilityHint',
+        'Opens the rules',
+      );
+      expect(screen.getByTestId('line')).toBeOnTheScreen();
+    });
   });
 
   describe('Price', () => {

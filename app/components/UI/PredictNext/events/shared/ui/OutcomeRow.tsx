@@ -10,6 +10,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { UnderlinedTextButton } from './UnderlinedTextButton';
 
 const Root = ({
   children,
@@ -29,13 +30,23 @@ const Root = ({
   </Box>
 );
 
-/** The Outcome label with its chance drawn as a line underneath. */
+// Stays clear of the price pill on the right; reaches 44 px tall.
+const LABEL_HIT_SLOP = { top: 12, bottom: 4, left: 8 };
+
+/**
+ * The Outcome label with its chance drawn as a line underneath. With
+ * `onLabelPress` the label is underlined and opens something about the
+ * Outcome, such as its Market's rules; the line stays inert.
+ */
 const Label = ({
   label,
   percent,
   color,
   lineTestID,
   variant = TextVariant.BodyMd,
+  onLabelPress,
+  labelAccessibilityHint,
+  labelTestID,
 }: {
   label: string;
   /** Line width in percent; no line when undefined. */
@@ -43,11 +54,26 @@ const Label = ({
   color: string;
   lineTestID?: string;
   variant?: TextVariant;
+  onLabelPress?: () => void;
+  labelAccessibilityHint?: string;
+  labelTestID?: string;
 }) => (
   <Box className="min-w-0 flex-1 gap-2">
-    <Text variant={variant} numberOfLines={1}>
-      {label}
-    </Text>
+    {onLabelPress ? (
+      <UnderlinedTextButton
+        variant={variant}
+        hitSlop={LABEL_HIT_SLOP}
+        accessibilityHint={labelAccessibilityHint}
+        testID={labelTestID}
+        onPress={onLabelPress}
+      >
+        {label}
+      </UnderlinedTextButton>
+    ) : (
+      <Text variant={variant} numberOfLines={1} testID={labelTestID}>
+        {label}
+      </Text>
+    )}
     {percent === undefined ? null : (
       <Box
         testID={lineTestID}

@@ -120,6 +120,7 @@ const LabelledChoiceCard = ({
   title?: string;
   game?: PredictGame;
   onOrder: EventMarketLayoutCardProps['onOrder'];
+  onRulesPress: EventMarketLayoutCardProps['onRulesPress'];
 }): React.ReactElement => {
   const { colors } = useTheme();
   const teamColors = useGameTeamColors(game);
@@ -175,8 +176,9 @@ export const getLayoutCardMarketIds = (
 
 /**
  * Renders one projected card with the component for its group's shape. Line
- * pickers have no title or rules button: the section header names them. A
- * threshold picker is the exception: it's titled with its label and line.
+ * pickers and moneylines have no title: the section header names them, and
+ * each row's Outcome label opens its Market's rules. A threshold picker is the
+ * exception: it's titled with its label and line, and the title opens them.
  */
 export const EventMarketLayoutCard = React.memo(
   ({
@@ -218,6 +220,7 @@ export const EventMarketLayoutCard = React.memo(
             game={game}
             logoVariant={logoVariant}
             onOrder={onOrder}
+            onRulesPress={onRulesPress}
           />
         );
       }
@@ -228,6 +231,7 @@ export const EventMarketLayoutCard = React.memo(
           title={label}
           game={game}
           onOrder={onOrder}
+          onRulesPress={onRulesPress}
         />
       );
     }
@@ -242,6 +246,7 @@ export const EventMarketLayoutCard = React.memo(
       onSelectMarket: (marketId: PredictMarket['id']): void =>
         onSelectMarket(card.key, marketId),
       onOrder,
+      onRulesPress,
     };
 
     switch (card.marketType) {
@@ -250,12 +255,7 @@ export const EventMarketLayoutCard = React.memo(
       case PREDICT_MARKET_TYPES.TOTAL:
         return <TotalMarketGroupCard {...groupProps} />;
       case PREDICT_MARKET_TYPES.THRESHOLD:
-        return (
-          <ThresholdMarketGroupCard
-            {...groupProps}
-            onRulesPress={onRulesPress}
-          />
-        );
+        return <ThresholdMarketGroupCard {...groupProps} />;
       case PREDICT_MARKET_TYPES.TEAM_TOTAL:
         return (
           <TotalMarketGroupCard

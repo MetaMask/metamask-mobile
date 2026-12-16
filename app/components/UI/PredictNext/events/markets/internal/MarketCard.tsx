@@ -9,11 +9,9 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { Pressable } from 'react-native';
 import { strings } from '../../../../../../../locales/i18n';
-import { useTheme } from '../../../../../../util/theme';
-import DottedUnderline from '../../../../DottedUnderline';
 import { formatPercent } from '../../shared/formatting';
+import { UnderlinedTextButton } from '../../shared/ui';
 
 interface ChildrenProps {
   children: React.ReactNode;
@@ -44,63 +42,40 @@ const Summary = ({ children }: ChildrenProps) => (
   <Box className="min-w-0 flex-1 gap-1">{children}</Box>
 );
 
-interface TitleProps extends ChildrenProps {
+interface TitleProps {
+  children: string;
   testID?: string;
   /** Makes the title a button that opens the Market's rules. */
   onPress?: () => void;
   accessibilityHint?: string;
 }
 
-const Title = ({
-  children,
-  testID,
-  onPress,
-  accessibilityHint,
-}: TitleProps) => {
-  const { colors } = useTheme();
+// Reaches 44 px around short titles such as "Tie". The bottom slop overlaps
+// the inert volume line below on purpose.
+const TITLE_HIT_SLOP = { top: 10, bottom: 10, left: 12, right: 12 };
 
-  if (!onPress) {
-    return (
-      <Text
-        testID={testID}
-        variant={TextVariant.HeadingSm}
-        fontWeight={FontWeight.Bold}
-        numberOfLines={1}
-      >
-        {children}
-      </Text>
-    );
-  }
-
-  return (
-    <Pressable
+const Title = ({ children, testID, onPress, accessibilityHint }: TitleProps) =>
+  onPress ? (
+    <UnderlinedTextButton
       testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={typeof children === 'string' ? children : undefined}
+      variant={TextVariant.HeadingSm}
+      fontWeight={FontWeight.Bold}
+      hitSlop={TITLE_HIT_SLOP}
       accessibilityHint={accessibilityHint}
-      // Reaches 44 px around short titles such as "Tie". The bottom slop
-      // overlaps the inert volume line below on purpose.
-      hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
       onPress={onPress}
-      style={({ pressed }) => ({
-        alignSelf: 'flex-start',
-        maxWidth: '100%',
-        opacity: pressed ? 0.7 : 1,
-      })}
     >
-      {/* The same dotted underline as Money's APY, so it renders on Android. */}
-      <DottedUnderline color={colors.text.default}>
-        <Text
-          variant={TextVariant.HeadingSm}
-          fontWeight={FontWeight.Bold}
-          numberOfLines={1}
-        >
-          {children}
-        </Text>
-      </DottedUnderline>
-    </Pressable>
+      {children}
+    </UnderlinedTextButton>
+  ) : (
+    <Text
+      testID={testID}
+      variant={TextVariant.HeadingSm}
+      fontWeight={FontWeight.Bold}
+      numberOfLines={1}
+    >
+      {children}
+    </Text>
   );
-};
 
 const Volume = ({ value, testID }: { value: string; testID?: string }) => (
   <Text

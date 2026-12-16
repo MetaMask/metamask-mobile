@@ -105,6 +105,41 @@ describe('ChoiceMarketGroupCard', () => {
     ).toBeOnTheScreen();
   });
 
+  it("opens a row's own Market rules from its label", () => {
+    const onRulesPress = jest.fn();
+    const withRules = [sixty, forty].map((market) => ({
+      ...market,
+      rules: `${market.id} rules`,
+    }));
+    render(
+      <ChoiceMarketGroupCard
+        groupKey={GROUP}
+        markets={withRules}
+        describeRow={describeRow}
+        onRulesPress={onRulesPress}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId(TestIds.label(GROUP, 'henry-40')));
+
+    expect(onRulesPress).toHaveBeenCalledTimes(1);
+    expect(onRulesPress).toHaveBeenCalledWith(withRules[1]);
+  });
+
+  it('keeps a label plain when its Market has no rules', () => {
+    render(
+      <ChoiceMarketGroupCard
+        groupKey={GROUP}
+        markets={[sixty, { ...forty, rules: 'Forty rules' }]}
+        describeRow={describeRow}
+        onRulesPress={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: '60+ yards' })).toBeNull();
+    expect(screen.getByRole('button', { name: '40+ yards' })).toBeOnTheScreen();
+  });
+
   it('colors each row and shows its leading element', () => {
     render(
       <ChoiceMarketGroupCard

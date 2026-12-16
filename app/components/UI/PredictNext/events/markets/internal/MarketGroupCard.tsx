@@ -27,8 +27,8 @@ export interface MarketGroupCardProps {
   selectedMarket: PredictMarket;
   onSelectMarket: (marketId: PredictMarket['id']) => void;
   /**
-   * Opens the selected line's rules from the title, when it has rules. The
-   * title is the only entry point, so without a `title` this never fires.
+   * Opens the selected line's rules, when it has rules, from the title and
+   * from each row's Outcome label.
    */
   onRulesPress?: (market: PredictMarket) => void;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
@@ -65,12 +65,15 @@ function OutcomeRow({
   market,
   outcome,
   onOrder,
+  onLabelPress,
   appearance: { color, value },
 }: {
   groupKey: string;
   market: PredictMarket;
   outcome: PredictOutcome;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
+  /** Opens the line's rules from the Outcome label. */
+  onLabelPress?: () => void;
   appearance: MarketGroupOutcomeAppearance;
 }): React.JSX.Element {
   const price = formatAskPrice(outcome.askPrice);
@@ -90,6 +93,15 @@ function OutcomeRow({
         }
         color={color}
         lineTestID={MarketGroupCardTestIds.quoteBar(
+          groupKey,
+          market.id,
+          outcome.side,
+        )}
+        onLabelPress={onLabelPress}
+        labelAccessibilityHint={strings(
+          'predict.rules.market_accessibility_label',
+        )}
+        labelTestID={MarketGroupCardTestIds.label(
           groupKey,
           market.id,
           outcome.side,
@@ -163,6 +175,7 @@ export function MarketGroupCard({
               market={selectedMarket}
               outcome={outcome}
               onOrder={onOrder}
+              onLabelPress={handleRulesPress}
               appearance={describeOutcome(selectedMarket, outcome)}
             />
           );

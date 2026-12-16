@@ -3168,6 +3168,66 @@ describe('PredictEventScreen', () => {
       );
     });
 
+    it("opens each Game Lines Market's own rules from its Outcome label, per period", async () => {
+      const game = makePredictNextLaidOutGameEvent();
+      resolveEvent({
+        ...game,
+        venueId,
+        id: eventId,
+        rules: undefined,
+        markets: game.markets.map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      const view = renderPredictEventScreen(routeParams);
+      await view.findByTestId(MarketGroupCardTestIds.card('nfl-spreads'));
+      const closeRules = async (rules: string) => {
+        fireEvent.press(view.getByTestId(RulesBottomSheetTestIds.CLOSE_BUTTON));
+        await waitFor(() => expect(view.queryByText(rules)).toBeNull());
+      };
+
+      fireEvent.press(
+        view.getByTestId(
+          MoneylineMarketGroupCardTestIds.label(
+            'nfl-composite:moneyline',
+            AWAY_WINNER,
+          ),
+        ),
+      );
+      await waitFor(() =>
+        expect(view.getByText(`Rules for ${AWAY_WINNER}.`)).toBeOnTheScreen(),
+      );
+      await closeRules(`Rules for ${AWAY_WINNER}.`);
+
+      fireEvent.press(
+        view.getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
+      );
+      fireEvent.press(
+        await view.findByTestId(
+          MoneylineMarketGroupCardTestIds.label(
+            'nfl-composite-1h:moneyline',
+            'nfl-composite-1h-tie',
+          ),
+        ),
+      );
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-1h-tie.'),
+        ).toBeOnTheScreen(),
+      );
+      await closeRules('Rules for nfl-composite-1h-tie.');
+
+      fireEvent.press(
+        view.getByTestId(
+          MarketGroupCardTestIds.label('nfl-total-points', FIRST_TOTAL, 'no'),
+        ),
+      );
+      await waitFor(() =>
+        expect(view.getByText(`Rules for ${FIRST_TOTAL}.`)).toBeOnTheScreen(),
+      );
+    });
+
     it('follows the selected line of a line picker', async () => {
       const { view } = await renderFullGame();
       const before = scopeCalls().length;

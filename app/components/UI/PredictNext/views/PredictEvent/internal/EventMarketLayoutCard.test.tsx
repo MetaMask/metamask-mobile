@@ -264,11 +264,106 @@ describe('EventMarketLayoutCard', () => {
       expect(
         screen.getByTestId(MarketGroupCardTestIds.title('team-total')),
       ).toHaveTextContent(title);
-      expect(
-        screen.getByTestId(MarketGroupCardTestIds.title('team-total')),
-      ).not.toHaveProp('accessibilityRole', 'button');
     },
   );
+
+  it.each([
+    ['spread', 'spreads'],
+    ['total', 'totals'],
+    ['team_total', 'team-total'],
+  ])(
+    'opens the selected %s line rules from its Outcome labels',
+    (type, key) => {
+      const { onRulesPress } = renderCard(lines(key, type, 'away'), {
+        selectedMarketId: 'over-2',
+      });
+
+      fireEvent.press(
+        screen.getByTestId(MarketGroupCardTestIds.label(key, 'over-2', 'yes')),
+      );
+      fireEvent.press(
+        screen.getByTestId(MarketGroupCardTestIds.label(key, 'over-2', 'no')),
+      );
+
+      expect(onRulesPress).toHaveBeenCalledTimes(2);
+      expect(onRulesPress).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ id: 'over-2' }),
+      );
+      expect(onRulesPress).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ id: 'over-2' }),
+      );
+    },
+  );
+
+  it('opens a team total line rules from its title', () => {
+    const { onRulesPress } = renderCard(
+      lines('team-total', 'team_total', 'home'),
+    );
+
+    fireEvent.press(
+      screen.getByTestId(MarketGroupCardTestIds.title('team-total')),
+    );
+
+    expect(onRulesPress).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'over' }),
+    );
+  });
+
+  it("opens each moneyline option's own rules from its Team name", () => {
+    const withRules: MarketLayoutCard = {
+      ...moneyline,
+      markets: moneyline.markets.map((market) => ({
+        ...market,
+        rules: `${market.id} rules`,
+      })),
+    };
+    const { onRulesPress } = renderCard(withRules);
+
+    fireEvent.press(screen.getByRole('button', { name: game.homeTeam.name }));
+
+    expect(onRulesPress).toHaveBeenCalledTimes(1);
+    expect(onRulesPress).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'home' }),
+    );
+    expect(
+      screen.getByTestId(
+        MoneylineMarketGroupCardTestIds.label('moneyline', 'away'),
+      ),
+    ).toHaveProp('accessibilityRole', 'button');
+  });
+
+  it('keeps moneyline Team names plain when their Markets have no rules', () => {
+    renderCard(moneyline);
+
+    expect(
+      screen.queryByRole('button', { name: game.homeTeam.name }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: game.awayTeam.name }),
+    ).toBeNull();
+  });
+
+  it("opens a labelled choice row's rules from its label", () => {
+    const { onRulesPress } = renderCard({
+      ...henry,
+      markets: henry.markets.map((market) => ({
+        ...market,
+        rules: 'Henry rules',
+      })),
+    });
+
+    fireEvent.press(
+      screen.getByTestId(
+        ChoiceMarketGroupCardTestIds.label('henry', 'henry-40'),
+      ),
+    );
+
+    expect(onRulesPress).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'henry-40' }),
+    );
+  });
 
   it.each([
     ['without a Team', lines('team-total', 'team_total'), true],
