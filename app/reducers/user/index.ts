@@ -33,6 +33,7 @@ export const userInitialState: UserState = {
   musdConversionAssetDetailCtasSeen: {},
   moneySplashSeen: false,
   vbaSplashSeen: false,
+  moneyAccountSrpBackupBannerDismissed: false,
   moneyEarnBannerDismissedTokens: {},
   tokenOverviewChartType: ChartType.Line,
   tokenOverviewChartInterval: DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
@@ -192,6 +193,11 @@ const userReducer = (
       return {
         ...state,
         vbaSplashSeen: action.payload.seen,
+      };
+    case UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED:
+      return {
+        ...state,
+        moneyAccountSrpBackupBannerDismissed: true,
       };
     case UserActionType.SET_MONEY_EARN_BANNER_DISMISSED:
       return {

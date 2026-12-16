@@ -29,6 +29,7 @@ import {
   type ClearMusdConversionAssetDetailCtasSeenAction,
   type SetMoneySplashSeenAction,
   type SetVbaSplashSeenAction,
+  type SetMoneyAccountSrpBackupBannerDismissedAction,
   type SetMoneyEarnBannerDismissedAction,
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetTokenOverviewChartTypeAction,
@@ -271,6 +272,12 @@ export function setVbaSplashSeen(seen: boolean): SetVbaSplashSeenAction {
   return {
     type: UserActionType.SET_VBA_SPLASH_SEEN,
     payload: { seen },
+  };
+}
+
+export function setMoneyAccountSrpBackupBannerDismissed(): SetMoneyAccountSrpBackupBannerDismissedAction {
+  return {
+    type: UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED,
   };
 }
 

@@ -33,6 +33,7 @@ export enum UserActionType {
   CLEAR_MUSD_CONVERSION_ASSET_DETAIL_CTAS_SEEN = 'CLEAR_MUSD_CONVERSION_ASSET_DETAIL_CTAS_SEEN',
   SET_MONEY_SPLASH_SEEN = 'SET_MONEY_SPLASH_SEEN',
   SET_VBA_SPLASH_SEEN = 'SET_VBA_SPLASH_SEEN',
+  SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED = 'SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED',
   SET_MONEY_EARN_BANNER_DISMISSED = 'SET_MONEY_EARN_BANNER_DISMISSED',
   CLEAR_MONEY_EARN_BANNER_DISMISSED_TOKENS = 'CLEAR_MONEY_EARN_BANNER_DISMISSED_TOKENS',
   SET_TOKEN_OVERVIEW_CHART_TYPE = 'SET_TOKEN_OVERVIEW_CHART_TYPE',
@@ -143,6 +144,9 @@ export type SetVbaSplashSeenAction =
     payload: { seen: boolean };
   };
 
+export type SetMoneyAccountSrpBackupBannerDismissedAction =
+  Action<UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED>;
+
 export type SetMoneyEarnBannerDismissedAction =
   Action<UserActionType.SET_MONEY_EARN_BANNER_DISMISSED> & {
     payload: { key: string };
@@ -220,6 +224,7 @@ export type UserAction =
   | ClearMusdConversionAssetDetailCtasSeenAction
   | SetMoneySplashSeenAction
   | SetVbaSplashSeenAction
+  | SetMoneyAccountSrpBackupBannerDismissedAction
   | SetMoneyEarnBannerDismissedAction
   | ClearMoneyEarnBannerDismissedTokensAction
   | SetTokenOverviewChartTypeAction

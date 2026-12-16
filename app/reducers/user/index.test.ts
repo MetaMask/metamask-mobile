@@ -16,6 +16,7 @@ import {
 } from '../../actions/user/types';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
+import { setMoneyAccountSrpBackupBannerDismissed } from '../../actions/user';
 
 describe('user reducer', () => {
   describe('initial state', () => {
@@ -55,6 +56,28 @@ describe('user reducer', () => {
 
     it('has srpBackupState as empty object', () => {
       expect(userInitialState.srpBackupState).toEqual({});
+    });
+
+    it('has moneyAccountSrpBackupBannerDismissed as false', () => {
+      expect(userInitialState.moneyAccountSrpBackupBannerDismissed).toBe(false);
+    });
+  });
+
+  describe('SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED', () => {
+    it('creates a typed dismissal action', () => {
+      const action = setMoneyAccountSrpBackupBannerDismissed();
+
+      expect(action).toEqual({
+        type: UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED,
+      });
+    });
+
+    it('sets moneyAccountSrpBackupBannerDismissed to true', () => {
+      const action = setMoneyAccountSrpBackupBannerDismissed();
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.moneyAccountSrpBackupBannerDismissed).toBe(true);
     });
   });
 
