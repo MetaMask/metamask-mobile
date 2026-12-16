@@ -42,6 +42,7 @@ import {
 } from '@react-navigation/native-stack';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { PredictRoot } from '../../../app/components/UI/PredictNext';
+import PredictUnavailableModal from '../../../app/components/UI/Predict/views/PredictUnavailableModal';
 import {
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
@@ -727,6 +728,73 @@ export const renderPredictRoot = ({
     { name: PREDICT_ENTRY_POINT_ROUTE },
     [{ name: Routes.PREDICT.ROOT, Component: PredictRoot }],
     providerValues,
+  );
+};
+
+const RegionBlockModalStack = (): React.JSX.Element => {
+  const ModalStack = createNativeStackNavigator();
+  return (
+    <ModalStack.Navigator>
+      <ModalStack.Screen
+        name={Routes.PREDICT.MODALS.UNAVAILABLE}
+        component={PredictUnavailableModal}
+      />
+    </ModalStack.Navigator>
+  );
+};
+
+const PredictRootWithRegionBlock = (): React.JSX.Element => {
+  const navigation = useNavigation<AppNavigationProp>();
+  React.useEffect(() => {
+    navigation.navigate(Routes.PREDICT.MODALS.ROOT, {
+      screen: Routes.PREDICT.MODALS.UNAVAILABLE,
+    });
+  }, [navigation]);
+  return <PredictRoot />;
+};
+
+export interface RenderPredictRootWithRegionBlockOptions {
+  predictConfig: PredictConfig;
+  venueState?: Partial<PredictVenueControllerState>;
+}
+
+/**
+ * Mounts the real root `Predict` route in the legacy home with the legacy
+ * region-block sheet opened over it, as `PredictModals` does in the app.
+ */
+export const renderPredictRootWithRegionBlock = ({
+  predictConfig,
+  venueState = {},
+}: RenderPredictRootWithRegionBlockOptions): ReturnType<
+  typeof renderScreenWithRoutes
+> => {
+  const overrides: DeepPartial<RootState> = {
+    engine: {
+      backgroundState: {
+        PredictVenueController: {
+          venueSelectionPreference: null,
+          lastActiveVenue: null,
+          sessionDefault: null,
+          ...venueState,
+        },
+      },
+    },
+  };
+  const state = initialStatePredict()
+    .withRemoteFeatureFlags({ predictConfig })
+    .withOverrides(overrides)
+    .build();
+
+  return renderScreenWithRoutes(
+    PredictRootWithRegionBlock,
+    { name: Routes.PREDICT.ROOT },
+    [
+      {
+        name: Routes.PREDICT.MODALS.ROOT,
+        Component: RegionBlockModalStack,
+      },
+    ],
+    { state },
   );
 };
 

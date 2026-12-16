@@ -9,12 +9,13 @@ import React, {
 import {
   Box,
   Text,
+  TextColor,
   TextVariant,
   BoxAlignItems,
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { InteractionManager, TouchableOpacity } from 'react-native';
+import { InteractionManager } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { strings } from '../../../../../../locales/i18n';
@@ -28,6 +29,7 @@ import { PREDICT_UNAVAILABLE_TEST_IDS } from './PredictUnavailable.testIds';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { useVenueSelection } from '../../../PredictNext/venueSelection';
 
 interface PredictUnavailableProps {
   onDismiss?: () => void;
@@ -47,23 +49,30 @@ const PredictUnavailable = forwardRef<
   const [isVisible, setIsVisible] = useState(false);
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
+  const { selectableVenues, selectVenue } = useVenueSelection();
+  const canSwitchToKalshi = selectableVenues.includes('kalshi');
 
   const handleSheetClosed = useCallback(() => {
     setIsVisible(false);
     onDismiss?.();
   }, [onDismiss]);
 
-  const closeSheet = useCallback(() => {
-    if (!sheetRef.current) {
-      setIsVisible(false);
-      onDismiss?.();
-      return;
-    }
+  const closeSheet = useCallback(
+    (afterClose?: () => void) => {
+      if (!sheetRef.current) {
+        setIsVisible(false);
+        onDismiss?.();
+        afterClose?.();
+        return;
+      }
 
-    sheetRef.current.onCloseBottomSheet(() => {
-      setIsVisible(false);
-    });
-  }, [onDismiss]);
+      sheetRef.current.onCloseBottomSheet(() => {
+        setIsVisible(false);
+        afterClose?.();
+      });
+    },
+    [onDismiss],
+  );
 
   const handleClose = () => {
     closeSheet();
@@ -72,6 +81,12 @@ const PredictUnavailable = forwardRef<
   const handleGotItPress = () => {
     handleClose();
   };
+
+  const handleSwitchToKalshiPress = useCallback(() => {
+    closeSheet(() => {
+      selectVenue('kalshi');
+    });
+  }, [closeSheet, selectVenue]);
 
   const handlePolymarketTermsPress = useCallback(() => {
     InteractionManager.runAfterInteractions(() => {
@@ -113,6 +128,12 @@ const PredictUnavailable = forwardRef<
     return null;
   }
 
+  const description = canSwitchToKalshi
+    ? `${strings('predict.unavailable.description')} ${strings(
+        'predict.unavailable.description_kalshi',
+      )}`
+    : strings('predict.unavailable.description');
+
   return (
     <BottomSheet
       ref={sheetRef}
@@ -128,33 +149,44 @@ const PredictUnavailable = forwardRef<
         onClose={handleClose}
       />
 
-      <TouchableOpacity
-        onPress={handlePolymarketTermsPress}
-        testID={PREDICT_UNAVAILABLE_TEST_IDS.POLYMARKET_TERMS_LINK}
-        activeOpacity={0.8}
+      <Box
+        alignItems={BoxAlignItems.Start}
+        justifyContent={BoxJustifyContent.Start}
+        className="px-4 pb-4"
       >
-        <Box
-          alignItems={BoxAlignItems.Start}
-          justifyContent={BoxJustifyContent.Start}
-          className="px-4 pb-4"
+        <Text
+          variant={TextVariant.BodySm}
+          color={TextColor.TextAlternative}
+          testID={PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION}
         >
-          <Text variant={TextVariant.BodyMd} className="text-alternative">
-            {strings('predict.unavailable.description')}{' '}
-            <Text variant={TextVariant.BodyMd} className="text-primary-default">
-              {strings('predict.unavailable.link')}
-            </Text>
-            .
+          {description}{' '}
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.PrimaryDefault}
+            onPress={handlePolymarketTermsPress}
+            testID={PREDICT_UNAVAILABLE_TEST_IDS.POLYMARKET_TERMS_LINK}
+            accessibilityRole="link"
+          >
+            {strings('predict.unavailable.link')}
           </Text>
-        </Box>
-      </TouchableOpacity>
+          .
+        </Text>
+      </Box>
 
       <BottomSheetFooter
         buttonPropsArray={[
-          {
-            variant: ButtonVariants.Primary,
-            label: strings('predict.unavailable.button'),
-            onPress: handleGotItPress,
-          },
+          canSwitchToKalshi
+            ? {
+                variant: ButtonVariants.Primary,
+                label: strings('predict.unavailable.switch_button'),
+                onPress: handleSwitchToKalshiPress,
+                testID: PREDICT_UNAVAILABLE_TEST_IDS.SWITCH_TO_KALSHI_BUTTON,
+              }
+            : {
+                variant: ButtonVariants.Primary,
+                label: strings('predict.unavailable.button'),
+                onPress: handleGotItPress,
+              },
         ]}
         style={tw.style('px-4')}
       />
