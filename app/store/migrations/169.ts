@@ -34,13 +34,16 @@ export default function migrate(state: unknown): unknown {
 
   const { moneyAccounts, ...rest } = controllerState;
 
+  let moneyAccountLifecycles: Record<string, unknown> = {};
+  if (isObject(rest.moneyAccountLifecycles)) {
+    moneyAccountLifecycles = rest.moneyAccountLifecycles;
+  } else if (isObject(moneyAccounts)) {
+    moneyAccountLifecycles = moneyAccounts;
+  }
+
   state.engine.backgroundState.MoneyAccountLifecycleController = {
     ...rest,
-    moneyAccountLifecycles: isObject(rest.moneyAccountLifecycles)
-      ? rest.moneyAccountLifecycles
-      : isObject(moneyAccounts)
-        ? moneyAccounts
-        : {},
+    moneyAccountLifecycles,
   };
 
   return state;
