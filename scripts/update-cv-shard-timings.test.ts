@@ -8,8 +8,8 @@ import {
 const CI_ROOT = '/home/runner/work/metamask-mobile/metamask-mobile';
 
 /**
- * Three files: `First` ran first with a 140s cold load; `Second` and `Third`
- * are warm (14s and 10s load) so the median warm load is 12s.
+ * `First` ran first with a 140s cold load; `Second` and `Third` are warm
+ * (14s and 10s load), so the median warm load is 12s.
  */
 function coldShardResults(): {
   testResults: {
@@ -139,34 +139,21 @@ describe('aggregateTimingsAcrossRuns', () => {
 describe('parseArgs', () => {
   it('parses every supported flag', () => {
     expect(
-      parseArgs([
-        '--runs',
-        '3',
-        '--shards',
-        '10',
-        '--output',
-        'out.json',
-        '--from-dir',
-        '/tmp/runs',
-        '--warm-cache',
-      ]),
-    ).toEqual({
-      runs: 3,
-      shards: 10,
-      output: 'out.json',
-      fromDir: '/tmp/runs',
-      warmCache: true,
-    });
+      parseArgs(['--runs', '3', '--output', 'out.json', '--warm-cache']),
+    ).toEqual({ runs: 3, output: 'out.json', warmCache: true });
   });
 
-  it('defaults to cold-cache mode', () => {
-    expect(parseArgs([]).warmCache).toBe(false);
+  it('defaults to five runs in cold-cache mode', () => {
+    expect(parseArgs([])).toEqual({
+      runs: 5,
+      output: 'tests/component-view/shard-timings.json',
+      warmCache: false,
+    });
   });
 
   it.each([
     [['--bogus'], /Unknown argument/],
     [['--runs', '0'], /positive integer/],
-    [['--shards', '-1'], /positive integer/],
   ])('rejects invalid arguments %p', (argv, error) => {
     expect(() => parseArgs(argv)).toThrow(error);
   });

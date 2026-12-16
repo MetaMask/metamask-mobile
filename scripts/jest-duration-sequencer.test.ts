@@ -12,24 +12,30 @@ import {
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-function makeTest(
-  relativePath: string,
-  options: { fileSize?: number } = {},
-): Test {
+function makeTest(relativePath: string, fileSize?: number): Test {
   return {
     path: path.join(REPO_ROOT, relativePath),
     context: {
       config: { rootDir: REPO_ROOT },
-      hasteFS: { getSize: () => options.fileSize ?? null },
+      hasteFS: { getSize: () => fileSize ?? null },
     },
   } as unknown as Test;
 }
 
-function writeTempJson(content: string): { dir: string; file: string } {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-seq-'));
-  const file = path.join(dir, 'timings.json');
+let tmpDir: string;
+
+beforeAll(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-seq-'));
+});
+
+afterAll(() => {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+function writeTimings(name: string, content: string): string {
+  const file = path.join(tmpDir, name);
   fs.writeFileSync(file, content, 'utf8');
-  return { dir, file };
+  return file;
 }
 
 describe('binPackByDuration', () => {
@@ -88,9 +94,9 @@ describe('binPackByDuration', () => {
 
   it('weights files by size in bytes when no timings exist', () => {
     const tests = [
-      makeTest('app/small.view.test.tsx', { fileSize: 100 }),
-      makeTest('app/medium.view.test.tsx', { fileSize: 300 }),
-      makeTest('app/large.view.test.tsx', { fileSize: 500 }),
+      makeTest('app/small.view.test.tsx', 100),
+      makeTest('app/medium.view.test.tsx', 300),
+      makeTest('app/large.view.test.tsx', 500),
     ];
 
     const bins = binPackByDuration(tests, {}, 2);
@@ -125,34 +131,20 @@ describe('binPackByDuration', () => {
 
 describe('loadTimings', () => {
   it('returns an empty object when the file is missing', () => {
-    const { dir } = writeTempJson('{}');
-    try {
-      expect(loadTimings(path.join(dir, 'missing.json'))).toEqual({});
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+    expect(loadTimings(path.join(tmpDir, 'missing.json'))).toEqual({});
   });
 
   it('returns an empty object when the file is not valid JSON', () => {
-    const { dir, file } = writeTempJson('{not valid');
-    try {
-      expect(loadTimings(file)).toEqual({});
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+    expect(loadTimings(writeTimings('bad.json', '{not valid'))).toEqual({});
   });
 
   it('returns an empty object when the JSON is not an object map', () => {
-    const { dir, file } = writeTempJson('[1, 2, 3]');
-    try {
-      expect(loadTimings(file)).toEqual({});
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+    expect(loadTimings(writeTimings('array.json', '[1, 2, 3]'))).toEqual({});
   });
 
   it('keeps only positive finite numeric entries', () => {
-    const { dir, file } = writeTempJson(
+    const file = writeTimings(
+      'mixed.json',
       JSON.stringify({
         'app/valid.view.test.tsx': 12345,
         'app/zero.view.test.tsx': 0,
@@ -160,11 +152,8 @@ describe('loadTimings', () => {
         'app/str.view.test.tsx': '100',
       }),
     );
-    try {
-      expect(loadTimings(file)).toEqual({ 'app/valid.view.test.tsx': 12345 });
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+
+    expect(loadTimings(file)).toEqual({ 'app/valid.view.test.tsx': 12345 });
   });
 });
 
@@ -219,7 +208,8 @@ describe('DurationTestSequencer.shard', () => {
 
 describe('DurationTestSequencer.sort', () => {
   it('runs the slowest recorded file first', () => {
-    const { dir, file } = writeTempJson(
+    const file = writeTimings(
+      'sort.json',
       JSON.stringify({
         'app/fast.view.test.tsx': 5000,
         'app/slow.view.test.tsx': 90000,
@@ -229,9 +219,7 @@ describe('DurationTestSequencer.sort', () => {
     const previous = process.env.JEST_SHARD_TIMINGS_PATH;
     process.env.JEST_SHARD_TIMINGS_PATH = file;
     try {
-      const sequencer = new DurationTestSequencer();
-
-      const first = sequencer.sort([
+      const first = new DurationTestSequencer().sort([
         makeTest('app/fast.view.test.tsx'),
         makeTest('app/slow.view.test.tsx'),
         makeTest('app/mid.view.test.tsx'),
@@ -243,7 +231,6 @@ describe('DurationTestSequencer.sort', () => {
     } finally {
       if (previous === undefined) delete process.env.JEST_SHARD_TIMINGS_PATH;
       else process.env.JEST_SHARD_TIMINGS_PATH = previous;
-      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 });
