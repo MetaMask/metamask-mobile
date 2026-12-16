@@ -5,17 +5,23 @@ import {
   createGamePresentation,
   findGameTradingQuote,
   formatGameStartShort,
+  getEventTeamLogoVariant,
   getGameTeamOrder,
+  getTennisSetCells,
+  isTennisEvent,
+  type TennisSetCell,
   type GameSelection,
   type GameSelectionQuote,
   type GameTeamOrder,
 } from '../../game';
 import {
   formatAskPrice,
+  formatPercent,
   getAskPricePercent,
-  parsePredictDecimal,
+  parseAskPrice,
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
+import type { TeamLogoVariant } from '../../shared/ui';
 import { formatMultiplier } from './formatMultiplier';
 
 export type { GameSelection };
@@ -56,6 +62,13 @@ export interface GameCardProjection {
   hiddenMarketCount: number;
   /** The order the card lists Teams in, from the Game. */
   teamOrder: GameTeamOrder;
+  /** Flags for tennis Players, logos for Teams. */
+  logoVariant: TeamLogoVariant;
+  /**
+   * A tennis match's games per set, shown in place of `score` (sets won).
+   * Undefined for other sports and before the first set.
+   */
+  tennisSets?: Record<GameSelection, TennisSetCell[]>;
   /** The first Team's share of the two Team prices, as a percent. */
   firstTeamProbabilityPercent?: number;
 }
@@ -168,9 +181,6 @@ const resolveGameTeamShortName = (words: string[]): string => {
   return words[words.length - 1];
 };
 
-const formatPercentLabel = (percent?: number): string | undefined =>
-  percent !== undefined ? `${Math.round(percent)}%` : undefined;
-
 export const formatGameTeamLabel = (
   team: PredictTeam,
   abbreviation: string,
@@ -215,6 +225,10 @@ const createTeamProjection = (
   // The Team control's quote trades the Yes side of the selection's winner
   // Market; the Game Selection tag itself is chart association only.
   const quote = findGameTradingQuote(event, selection);
+  // A Player's name reads in full; the mascot rules are for Team names.
+  const label = isTennisEvent(event)
+    ? team.name.trim() || abbreviation
+    : formatGameTeamLabel(team, abbreviation);
   const formattedPrice = formatAskPrice(quote?.outcome.askPrice);
   const percent = getAskPricePercent(quote?.outcome.askPrice);
 
@@ -222,11 +236,11 @@ const createTeamProjection = (
     team,
     quote,
     abbreviation,
-    label: formatGameTeamLabel(team, abbreviation),
+    label,
     formattedPrice,
     multiplier: formatMultiplier(quote?.outcome.askPrice),
     percent,
-    percentLabel: formatPercentLabel(percent),
+    percentLabel: formatPercent(percent),
     canOrder: Boolean(quote && isOutcomeTradeable(quote.market, quote.outcome)),
   };
 };
@@ -246,7 +260,7 @@ const createDrawProjection = (
     quote,
     formattedPrice,
     percent,
-    percentLabel: formatPercentLabel(percent),
+    percentLabel: formatPercent(percent),
     canOrder: isOutcomeTradeable(quote.market, quote.outcome),
   };
 };
@@ -298,6 +312,19 @@ const createCardStatus = (
   };
 };
 
+const getCardTennisSets = (
+  event: PredictEvent,
+  game: PredictGame,
+): GameCardProjection['tennisSets'] => {
+  if (!isTennisEvent(event) || !game.tennis?.sets.length) {
+    return undefined;
+  }
+  return {
+    away: getTennisSetCells(game, 'away'),
+    home: getTennisSetCells(game, 'home'),
+  };
+};
+
 export const createGameCardProjection = (
   event: PredictEvent,
   game: PredictGame,
@@ -325,12 +352,8 @@ export const createGameCardProjection = (
   );
   const teamOrder = getGameTeamOrder(game);
   const [firstSelection, secondSelection] = teamOrder;
-  const first = parsePredictDecimal(
-    teams[firstSelection].quote?.outcome.askPrice,
-  );
-  const second = parsePredictDecimal(
-    teams[secondSelection].quote?.outcome.askPrice,
-  );
+  const first = parseAskPrice(teams[firstSelection].quote?.outcome.askPrice);
+  const second = parseAskPrice(teams[secondSelection].quote?.outcome.askPrice);
   const total = first && second ? first.plus(second) : undefined;
   const firstTeamProbabilityPercent =
     first && total?.gt(0)
@@ -346,6 +369,8 @@ export const createGameCardProjection = (
       (market) => !representedMarkets.has(market.id),
     ).length,
     teamOrder,
+    logoVariant: getEventTeamLogoVariant(event),
+    tennisSets: getCardTennisSets(event, game),
     firstTeamProbabilityPercent,
   };
 };

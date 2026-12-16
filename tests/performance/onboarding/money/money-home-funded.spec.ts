@@ -24,7 +24,7 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       );
 
       const timer = new TimerHelper(
-        'Time since the user taps Money tab until content is visible',
+        'Money tap → Money home content',
         // Android base from the Oct 2026 Pixel 8 Pro baseline (max 6104ms).
         // iOS stays wide until an iOS baseline exists.
         { ios: 60_000, android: 15_600 },
@@ -32,7 +32,7 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       );
       // Report-only until a TestMu baseline exists.
       const activityTimer = new TimerHelper(
-        'Time since the user taps Money tab until activity content is visible',
+        'Money tap → Activity list',
         undefined,
         currentDeviceDetails.platform,
       );
@@ -52,9 +52,14 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       });
 
       // Polled after the other sections, so this is an upper bound until an in-app probe exists.
+      let scrolledForActivity = false;
       await activityTimer.measureFrom(moneyHomeOpenedAt, async () => {
-        await MoneyHomeView.waitForActivityLoaded();
+        scrolledForActivity = await MoneyHomeView.waitForActivityLoaded();
       });
+
+      if (scrolledForActivity) {
+        await MoneyHomeView.scrollToTop();
+      }
 
       // Only include data fetching assertions in measure().
       // Each assertion carries overhead and can inflate results.

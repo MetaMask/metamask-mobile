@@ -5,6 +5,7 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import Engine from '../../../../core/Engine';
 import {
+  getBatchOperationStatus,
   type Order,
   type CancelOrdersParams,
   type CancelOrdersResult,
@@ -12,6 +13,7 @@ import {
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import { useNavigateToPerpsHome } from '../utils/perpsModeSwitch';
+import { useWatchOnlyGuard } from '../../../hooks/useWatchOnlyGuard';
 
 export interface UsePerpsCancelAllOrdersOptions {
   /** Callback invoked when cancellation succeeds */
@@ -98,6 +100,7 @@ export const usePerpsCancelAllOrders = (
   const navigation = useNavigation<AppNavigationProp>();
   const navigateToPerpsHome = useNavigateToPerpsHome();
   const [isCanceling, setIsCanceling] = useState(false);
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
   const [error, setError] = useState<Error | null>(null);
 
   const {
@@ -110,6 +113,9 @@ export const usePerpsCancelAllOrders = (
   const orderCount = orders?.length || 0;
 
   const handleCancelAll = useCallback(async () => {
+    if (guardWatchOnly()) {
+      return;
+    }
     if (!orders || orders.length === 0) {
       DevLogger.log('[usePerpsCancelAllOrders] No orders to cancel');
       return;
@@ -128,6 +134,7 @@ export const usePerpsCancelAllOrders = (
       const result = await Engine.context.PerpsController.cancelOrders(
         buildCancelOrdersParams(orders, isFiltered),
       );
+      const status = result.status ?? getBatchOperationStatus(result);
 
       DevLogger.log('[usePerpsCancelAllOrders] Cancel result', {
         success: result.success,
@@ -140,8 +147,7 @@ export const usePerpsCancelAllOrders = (
         onSuccess(result);
       }
 
-      // Navigate back on any success (full or partial)
-      if (navigateBackOnSuccess && result.successCount > 0) {
+      if (navigateBackOnSuccess && status === 'all') {
         if (navigation.canGoBack()) {
           navigation.goBack();
         } else {
@@ -153,7 +159,7 @@ export const usePerpsCancelAllOrders = (
       // `failureCount` is 0 when the request matched no cancelable order at all,
       // so fall back to the listed count rather than returning quietly — a
       // silent return reads to the user as a dead button.
-      if (result.successCount === 0) {
+      if (status === 'none') {
         throw new Error(
           strings('perps.cancel_all_modal.error_message', {
             count: result.failureCount || orders.length,
@@ -176,6 +182,7 @@ export const usePerpsCancelAllOrders = (
       setIsCanceling(false);
     }
   }, [
+    guardWatchOnly,
     orders,
     isFiltered,
     onSuccess,

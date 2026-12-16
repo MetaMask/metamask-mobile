@@ -10,7 +10,7 @@ import { homePackFrom, isPackAvailable } from '../utils/packTypes';
 
 export function useEpicHuntPacks() {
   const { formatNumber } = useFormatters();
-  const { data: catalogue, isPending } = usePackTypes(epicHuntPackTypesRequest);
+  const { data: catalogue, isLoading } = usePackTypes(epicHuntPackTypesRequest);
 
   const data: EpicHuntPack[] = (catalogue?.items ?? [])
     .flatMap((item) => {
@@ -24,9 +24,7 @@ export function useEpicHuntPacks() {
         : [
             {
               ...homePackFrom(item),
-              subtitle: strings('collectibles.epic_hunt.pulls_line', {
-                count: pulledSinceLastEpic,
-                formattedCount: formatNumber(pulledSinceLastEpic),
+              subtitle: strings('collectibles.epic_hunt.chance_line', {
                 odds: formatNumber(item.pack.odds.epic, {
                   style: 'percent',
                   maximumFractionDigits: 2,
@@ -39,5 +37,5 @@ export function useEpicHuntPacks() {
     })
     .slice(0, homeCarouselPacksLimit);
 
-  return { data, isPending };
+  return { data, isLoading };
 }

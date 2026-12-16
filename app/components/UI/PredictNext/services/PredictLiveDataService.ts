@@ -22,6 +22,7 @@ import { isOlderLiveFrame, mergeGameLiveFrames } from '../utils/mergeLiveData';
 import {
   LiveEventSubscriptions,
   type LiveMarketScope,
+  type ResolveEventOptions,
 } from './internal/LiveEventSubscriptions';
 
 export const PREDICT_LIVE_DATA_SERVICE_NAME = 'PredictLiveDataService' as const;
@@ -164,6 +165,7 @@ export type PredictLiveDataTransportFactory = (
 export type PredictLiveDataEventResolver = (
   venueId: PredictVenueId,
   eventId: PredictEntityId,
+  options?: ResolveEventOptions,
 ) => Promise<PredictEvent>;
 
 export interface PredictLiveDataServiceOptions {
@@ -261,7 +263,10 @@ export class PredictLiveDataService {
         this.onIndexReleased(eventIds, reason),
     });
     this.#events = new LiveEventSubscriptions({
-      resolveEvent: (eventId) => resolveEvent(venueId, eventId),
+      resolveEvent: (eventId, options) =>
+        options
+          ? resolveEvent(venueId, eventId, options)
+          : resolveEvent(venueId, eventId),
       subscribe: (topic, ids) => this.#watch(topic, ids),
       unsubscribe: (topic, ids) => this.#unwatch(topic, ids),
       replay: (topic, ids) => this.#replay(topic, ids),

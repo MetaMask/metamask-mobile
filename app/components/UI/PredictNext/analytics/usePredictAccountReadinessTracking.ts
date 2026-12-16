@@ -1,16 +1,13 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootState } from '../../../../reducers';
 import { selectPrimaryHDKeyring } from '../../../../selectors/keyringController';
-import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import {
   getKalshiAccountReadiness,
-  getKalshiOnboardingStateFromKyc,
-  getRecordedKalshiOnboardingStatus,
-  subscribeToKalshiOnboardingStatus,
-} from './accountReadiness';
+  useKalshiOnboardingState,
+} from '../accountReadiness';
 import {
   getKalshiReadinessReason,
   readLastPredictAccountReadiness,
@@ -20,11 +17,6 @@ import { usePredictAnalytics } from './usePredictAnalytics';
 
 const selectPrimaryKeyringId = (state: RootState): string | undefined =>
   selectPrimaryHDKeyring(state)?.metadata?.id;
-
-const selectKalshiKyc = (state: RootState) =>
-  state.engine.backgroundState.VendorOnboardingController?.vendors?.[
-    KALSHI_KYC_VENDOR.id
-  ];
 
 /**
  * Sends `Predict Account Readiness Changed` once each time the Kalshi
@@ -48,21 +40,9 @@ export const usePredictAccountReadinessTracking = (
 ): void => {
   const keyringId = useSelector(selectPrimaryKeyringId);
   const isTracked = venue === 'kalshi' && keyringId !== undefined;
-  const kyc = useSelector(selectKalshiKyc);
-  const onboardingStatus = useSyncExternalStore(
-    subscribeToKalshiOnboardingStatus,
-    getRecordedKalshiOnboardingStatus,
-    getRecordedKalshiOnboardingStatus,
-  );
+  const { step, status, onboardingState } = useKalshiOnboardingState();
   const { trackEvent } = usePredictAnalytics();
 
-  const step = kyc?.step;
-  const status = kyc?.status;
-  const onboardingState = getKalshiOnboardingStateFromKyc(
-    step,
-    status,
-    onboardingStatus,
-  );
   const readiness = getKalshiAccountReadiness(onboardingState);
 
   useEffect(() => {

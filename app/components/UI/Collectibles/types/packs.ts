@@ -1,4 +1,3 @@
-/** One pack tile in the Home carousel. Placeholder shape until the APIs land. */
 export interface HomePack {
   code: string;
   name: string;
@@ -27,12 +26,7 @@ export interface ListedPack extends CatalogPack {
 export interface PackCategory {
   id: string;
   name: string;
-  iconUrl?: string;
-}
-
-export interface PackCategoryMapping {
-  categories: PackCategory[];
-  packCategories: Record<string, string>;
+  iconUrl?: string | null;
 }
 
 export interface EpicHuntPack extends HomePack {

@@ -315,6 +315,7 @@ describe('getSocialInteractionMilestones', () => {
         outcome: Outcome.SUCCESS,
         composer_entry: 'social_feed',
         trade_type: Trade.PERPS,
+        asset: 'BTC',
         has_gif: false,
       }),
     ).toEqual([
@@ -323,6 +324,7 @@ describe('getSocialInteractionMilestones', () => {
         properties: {
           composer_entry: 'social_feed',
           trade_type: Trade.PERPS,
+          asset: 'BTC',
           has_gif: false,
         },
       },
@@ -495,6 +497,39 @@ describe('getSocialInteractionMilestones', () => {
 });
 
 describe('getSocialScreenViewedMilestones', () => {
+  it('reports the loaded post, including when it has no position', () => {
+    expect(
+      getSocialScreenViewedMilestones({
+        screen_name: Screen.POST_VIEWED,
+        outcome: Outcome.CONTENT,
+        source: SocialEvent.Source.DEEP_LINK,
+        post_id: 'post-id',
+        has_position: false,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_POST_VIEWED,
+        properties: {
+          source: 'deep_link',
+          post_id: 'post-id',
+          has_position: false,
+        },
+      },
+    ]);
+  });
+
+  it('does not report an unavailable post as viewed', () => {
+    expect(
+      getSocialScreenViewedMilestones({
+        screen_name: Screen.POST_VIEWED,
+        outcome: Outcome.EMPTY,
+        source: SocialEvent.Source.DEEP_LINK,
+        post_id: 'post-id',
+        has_position: false,
+      }),
+    ).toEqual([]);
+  });
+
   it('reports the onboarding screen as onboarding viewed', () => {
     expect(
       getSocialScreenViewedMilestones({

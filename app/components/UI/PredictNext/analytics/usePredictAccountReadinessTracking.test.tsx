@@ -6,9 +6,10 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import {
+  recordKalshiOnboardingRead,
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
-} from './accountReadiness';
+} from '../accountReadiness';
 import { resetLastPredictAccountReadinessForTesting } from './accountReadinessChange';
 import { usePredictAccountReadinessTracking } from './usePredictAccountReadinessTracking';
 
@@ -154,9 +155,12 @@ describe('usePredictAccountReadinessTracking', () => {
     const store = createStore({ step: { id: 'decision' }, status: 'approved' });
     render(store);
 
+    act(() => recordKalshiOnboardingRead('keyring-1', 'reading'));
+    act(() => recordKalshiOnboardingRead('keyring-1', 'failed'));
+
     expect(readinessEvents()).toHaveLength(0);
 
-    act(() => recordKalshiOnboardingStatus('active'));
+    act(() => recordKalshiOnboardingStatus('keyring-1', 'active'));
 
     expect(readinessEvents()).toEqual([
       [
@@ -175,7 +179,7 @@ describe('usePredictAccountReadinessTracking', () => {
     stored = 'setup_in_progress';
     render(createStore({ step: { id: 'decision' }, status: 'approved' }));
 
-    act(() => recordKalshiOnboardingStatus('approved'));
+    act(() => recordKalshiOnboardingStatus('keyring-1', 'approved'));
 
     // Same readiness: approved is still in setup until the wallet is active.
     expect(readinessEvents()).toHaveLength(0);

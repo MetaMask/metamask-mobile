@@ -344,9 +344,7 @@ describe('VbaDetails', () => {
       strings('virtual_bank_account.vba_details.title'),
     );
     expect(
-      getByText(
-        'Add funds directly from your bank. Funds usually land in your Money account within minutes.',
-      ),
+      getByText(strings('virtual_bank_account.vba_details.description')),
     ).toBeOnTheScreen();
     expect(getByTestId(VbaDetailsSelectorsIDs.DONE_BUTTON)).toBeOnTheScreen();
     await waitFor(() => {

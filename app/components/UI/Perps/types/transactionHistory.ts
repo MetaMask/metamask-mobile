@@ -1,5 +1,6 @@
 import { RouteProp } from '@react-navigation/native';
-import type { OrderType } from '@metamask/perps-controller';
+import type { OrderType, PerpsProviderType } from '@metamask/perps-controller';
+import type { CaipChainId } from '@metamask/utils';
 import type { PerpsNavigationParamList } from './navigation';
 
 export enum PerpsOrderTransactionStatus {
@@ -47,6 +48,9 @@ export interface PerpsTransaction {
   subtitle: string; // Asset amount (e.g., "2.01 ETH")
   timestamp: number;
   asset: string;
+  chainId?: CaipChainId;
+  /** Venue the row came from. Set only when the provider reports it (aggregated mode). */
+  providerId?: PerpsProviderType;
   // For trades: fill info
   fill?: {
     shortTitle: string; // e.g., "Opened long" or "Closed long"

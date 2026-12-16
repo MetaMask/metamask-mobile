@@ -1,14 +1,17 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Carousel } from 'react-native-reanimated-carousel';
 import Routes from '#app/constants/navigation/Routes';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectorCryptUrl } from '#app/components/UI/Collectibles/Collectibles.constants';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
 import type { HomePack } from '#app/components/UI/Collectibles/types/packs';
 import { getFormatters } from '#app/components/hooks/useFormatters';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { homePackFrom } from '#app/components/UI/Collectibles/utils/packTypes';
 import { PackCarousel } from '#app/components/UI/Collectibles/components/PackCarousel';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 
 let mockQuery: { data?: HomePack[] };
 const mockNavigate = jest.fn();
@@ -16,11 +19,19 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: mockNavigate }),
+  useRoute: () => ({ params: undefined }),
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
   useHomePacks: () => mockQuery,
 }));
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: () => ({ data: undefined, isPending: true }),
+  }),
+);
 
 jest.mock('#app/hooks/useNetworkTier', () => ({
   useNetworkTier: () => 'WIFI',
@@ -29,6 +40,19 @@ jest.mock('#app/hooks/useNetworkTier', () => ({
 jest.mock('#app/util/deviceCapability', () => ({
   getHardwareTier: () => 'LOW',
 }));
+
+const mockHomePacks = [
+  { packType: 'pokemon-25', name: 'Pokémon 25', price: '25000000' },
+  { packType: 'pokemon-50', name: 'Pokémon 50', price: '50000000' },
+  { packType: 'one-piece-50', name: 'One Piece 50', price: '50000000' },
+].map((pack) =>
+  homePackFrom(
+    createPackTypeItem({
+      ...pack,
+      imageUrl: `https://example.com/${pack.packType}.webp`,
+    }),
+  ),
+);
 
 describe('PackCarousel', () => {
   beforeEach(() => {
@@ -70,7 +94,6 @@ describe('PackCarousel', () => {
       screen.getByText(
         strings('collectibles.packs.open_price', {
           price: getFormatters().formatCurrency(first.priceUsd, 'USD', {
-            minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }),
         }),
@@ -84,17 +107,51 @@ describe('PackCarousel', () => {
     ).toBeOnTheScreen();
   });
 
-  it('does not render an artwork fallback for a pack without art', () => {
+  it('renders an artwork fallback for a pack without art', () => {
     const pack = { ...mockHomePacks[0], imageUrl: undefined };
     mockQuery = { data: [pack] };
 
     renderWithProvider(<PackCarousel />);
 
     expect(
-      screen.queryByTestId(
+      screen.getByTestId(
         collectiblesTestIds.packCarouselPackArtFallback(pack.code),
       ),
-    ).toBeNull();
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps the selected pack when a refetch reorders the packs', () => {
+    const [first, second, third] = mockHomePacks;
+    mockQuery = { data: mockHomePacks };
+    const { rerender, UNSAFE_getByType } = renderWithProvider(<PackCarousel />);
+
+    act(() => {
+      UNSAFE_getByType(Carousel).props.onSnapToItem(1);
+    });
+    mockQuery = { data: [second, first, third] };
+    rerender(<PackCarousel />);
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.packCarouselName),
+    ).toHaveTextContent(second.name);
+    expect(
+      screen.getByTestId(collectiblesTestIds.packCarouselPack(second.code)),
+    ).toBeSelected();
+  });
+
+  it('opens the pack detail when the focused pack is pressed', () => {
+    const [first] = mockHomePacks;
+    mockQuery = { data: mockHomePacks };
+
+    renderWithProvider(<PackCarousel />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packCarouselPack(first.code)),
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
+      packType: first.code,
+    });
   });
 
   it('opens Collector Crypt in SimpleWebview when the provider link is pressed', () => {

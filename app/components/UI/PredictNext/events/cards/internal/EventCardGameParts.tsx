@@ -18,11 +18,12 @@ import type {
   PredictMarket,
   PredictOutcome,
 } from '../../../types';
-import { formatVolume } from '../../shared/formatting';
 import {
   OutcomeRow as SharedOutcomeRow,
   TeamLogo as SharedTeamLogo,
 } from '../../shared/ui';
+import { EventCard } from './EventCard';
+import type { TennisSetCell } from '../../game';
 import {
   createGameCardProjection,
   type GameCardProjection,
@@ -229,6 +230,36 @@ const OutcomePill = ({
   );
 };
 
+/**
+ * A tennis Player's games per set, as Kalshi shows them: a won set in the
+ * default color, a lost or running set muted. Tiebreaks stay on the match
+ * screen; the card has no room for them.
+ */
+const TennisSetScores = ({
+  cells,
+  testID,
+}: {
+  cells: readonly TennisSetCell[];
+  testID: string;
+}): React.ReactElement => (
+  <Box className="shrink-0 flex-row gap-2" testID={testID}>
+    {cells.map((cell, index) => (
+      <Text
+        // Sets only grow and never reorder.
+        // eslint-disable-next-line react/no-array-index-key
+        key={index}
+        variant={TextVariant.BodyMd}
+        fontWeight={FontWeight.Medium}
+        color={cell.won ? TextColor.TextDefault : TextColor.TextAlternative}
+        className="min-w-[12px] text-center tabular-nums"
+        testID={`${testID}-set-${index}`}
+      >
+        {cell.games}
+      </Text>
+    ))}
+  </Box>
+);
+
 const TeamOutcomeRow = ({
   selection,
   labelVariant,
@@ -250,7 +281,11 @@ const TeamOutcomeRow = ({
     canOrder,
     actions,
   } = useTeam(selection);
-  const score = projection.showScore ? game.score?.[selection] : undefined;
+  const setCells = projection.showScore
+    ? projection.tennisSets?.[selection]
+    : undefined;
+  const score =
+    projection.showScore && !setCells ? game.score?.[selection] : undefined;
   const barPercent =
     percent !== undefined ? Math.max(0, Math.min(100, percent)) : undefined;
 
@@ -268,6 +303,7 @@ const TeamOutcomeRow = ({
           team={team}
           abbreviation={abbreviation}
           size="xs"
+          variant={projection.logoVariant}
           flipped={false}
           testID={`predict-next-game-logo-${event.id}-${selection}`}
           fallbackTestID={`predict-next-game-logo-fallback-${event.id}-${selection}`}
@@ -291,6 +327,12 @@ const TeamOutcomeRow = ({
             />
           ) : null}
         </Box>
+        {setCells ? (
+          <TennisSetScores
+            cells={setCells}
+            testID={`predict-next-game-score-${event.id}-${selection}`}
+          />
+        ) : null}
         {score !== undefined ? (
           <Text
             variant={TextVariant.BodyMd}
@@ -411,27 +453,14 @@ const OutcomeRows = ({
 
 const VolumeFooter = () => {
   const { event, actions } = useGameCard();
-  const volume = formatVolume(event.volume);
-
-  if (volume === undefined) {
-    return null;
-  }
 
   return (
-    <NativePressable
+    <EventCard.VolumeFooter
+      volume={event.volume}
       onPress={actions.openEvent}
-      accessible={false}
       testID={`predict-next-game-${event.id}-footer`}
-    >
-      <Text
-        variant={TextVariant.BodyXs}
-        fontWeight={FontWeight.Regular}
-        color={TextColor.TextAlternative}
-        testID={`predict-next-event-volume-${event.id}`}
-      >
-        {strings('predict_next.event.card_volume_label', { volume })}
-      </Text>
-    </NativePressable>
+      volumeTestID={`predict-next-event-volume-${event.id}`}
+    />
   );
 };
 
@@ -513,7 +542,7 @@ const SmallQuote = ({ selection }: { selection: GameSelection }) => {
  */
 const SmallTeamRow = ({ selection }: { selection: GameSelection }) => {
   const tw = useTailwind();
-  const { event, team, abbreviation, actions } = useTeam(selection);
+  const { event, projection, team, abbreviation, actions } = useTeam(selection);
 
   return (
     <Box
@@ -531,6 +560,7 @@ const SmallTeamRow = ({ selection }: { selection: GameSelection }) => {
           team={team}
           abbreviation={abbreviation}
           size="small"
+          variant={projection.logoVariant}
           flipped={false}
           testID={`predict-next-game-logo-${event.id}-${selection}`}
           fallbackTestID={`predict-next-game-logo-fallback-${event.id}-${selection}`}

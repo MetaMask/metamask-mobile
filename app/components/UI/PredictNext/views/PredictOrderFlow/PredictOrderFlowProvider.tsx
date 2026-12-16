@@ -27,6 +27,7 @@ import { formatThresholdLine } from '../../events/shared/formatting';
 import { PredictError, PredictErrorCode } from '../../errors';
 import { usePredictNextDepositAvailable } from '../../funding';
 import { PredictNextRoutes } from '../../navigation/routes';
+import { usePredictDepositLauncher } from '../PredictDeposit';
 import type {
   PredictEvent,
   PredictMarket,
@@ -157,6 +158,16 @@ const orderOutcomeLabel = (
     : outcome.label;
 };
 
+/** The Outcome label the opposite-side note names a side with: the same
+ * game-outcome mapping as the sheet title, without its threshold line. */
+const orderOutcomeSideLabel = (
+  market: PredictMarket,
+  outcome: PredictOutcome,
+): string =>
+  formatThresholdLine(market)
+    ? outcome.label
+    : orderOutcomeLabel(market, outcome);
+
 /** Contracts available to sell from a Position's decimal share count: the
  * exact holding, in the venue's hundredths, so a fraction is never stranded. */
 const sellableContracts = (shares: PredictPosition['shares']): number => {
@@ -168,19 +179,32 @@ const createBuyOrderIntent = (
   event: PredictEvent,
   market: PredictMarket,
   outcome: PredictOutcome,
-): PredictOrderFlowIntent => ({
-  action: 'buy',
-  eventId: event.id,
-  venueId: event.venueId,
-  marketId: market.id,
-  side: outcome.side,
-  outcomeLabel: orderOutcomeLabel(market, outcome),
-  eventTitle: event.title,
-  eventImageUrl: event.imageUrl,
-  ...(event.category === undefined ? {} : { category: event.category }),
-  askPrice: outcome.askPrice,
-  fractionalTradingEnabled: market.fractionalTradingEnabled,
-});
+): PredictOrderFlowIntent => {
+  const oppositeOutcome = market.outcomes.find(
+    (candidate) => candidate.side !== outcome.side,
+  );
+  return {
+    action: 'buy',
+    eventId: event.id,
+    venueId: event.venueId,
+    marketId: market.id,
+    side: outcome.side,
+    outcomeLabel: orderOutcomeLabel(market, outcome),
+    outcomeSideLabel: orderOutcomeSideLabel(market, outcome),
+    ...(oppositeOutcome === undefined
+      ? {}
+      : {
+          oppositeOutcomeSideLabel: orderOutcomeSideLabel(
+            market,
+            oppositeOutcome,
+          ),
+        }),
+    eventTitle: event.title,
+    eventImageUrl: event.imageUrl,
+    ...(event.category === undefined ? {} : { category: event.category }),
+    askPrice: outcome.askPrice,
+  };
+};
 
 const createCashOutIntent = (
   position: PredictPosition,
@@ -276,20 +300,30 @@ const SupportedOrderFlowSheet = ({
   const navigation = useNavigation<AppNavigationProp>();
   const canDeposit = usePredictNextDepositAvailable(intent.venueId);
   const isWholeVenueBlocked = isVenueBlocked(restriction);
+  const openDepositScreen = useCallback(
+    () =>
+      navigation.navigate(Routes.PREDICT.ROOT, {
+        screen: PredictNextRoutes.DEPOSIT,
+        params: {
+          venueId: intent.venueId,
+          sourceSurface: 'order_insufficient_balance',
+          payFallback: true,
+        },
+      }),
+    [intent.venueId, navigation],
+  );
+  const launchDeposit = usePredictDepositLauncher(intent.venueId, {
+    openDepositScreen,
+    stack: Routes.PREDICT.ROOT,
+  });
   const openDeposit = useCallback(() => {
     if (isWholeVenueBlocked) {
       setAdmission({ status: 'regionBlocked', attemptedAction: 'deposit' });
       return;
     }
     onClose();
-    navigation.navigate(Routes.PREDICT.ROOT, {
-      screen: PredictNextRoutes.DEPOSIT,
-      params: {
-        venueId: intent.venueId,
-        sourceSurface: 'order_insufficient_balance',
-      },
-    });
-  }, [intent.venueId, isWholeVenueBlocked, navigation, onClose]);
+    launchDeposit();
+  }, [isWholeVenueBlocked, launchDeposit, onClose]);
   // A location that turns blocked after the sheet opened (the refresh lands
   // late, or the user travels) stops the Buy at the tap, never mid-Commit.
   const guardCommit = (): boolean => {

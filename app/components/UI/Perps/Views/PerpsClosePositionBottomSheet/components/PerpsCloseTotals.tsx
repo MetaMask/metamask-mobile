@@ -1,5 +1,9 @@
 import React from 'react';
-import { PERPS_CONSTANTS, type MarginMode } from '@metamask/perps-controller';
+import {
+  PERPS_CONSTANTS,
+  type MarginMode,
+  PERPS_DISPLAY_PRECISION,
+} from '@metamask/perps-controller';
 import {
   KeyValueRow,
   KeyValueRowVariant,
@@ -13,14 +17,6 @@ import {
   formatSignedCloseSummaryFiat,
   getCloseSummaryPnlColor,
 } from '../../../components/PerpsCloseSummary/closeSummaryFormat';
-
-// `formatPercentage` renders -0 as "+0.00%"; a limit RoE that rounds to
-// zero from below (a limit just under the entry price) must keep its minus
-// sign so the percentage agrees with the $P&L rendered beside it. The $P&L
-// must also be negative, so a market RoE of exactly -0 beside a non-negative
-// P&L keeps the plain formatted value.
-const formatSummaryPercentage = (value: number, pnl: number) =>
-  Object.is(value, -0) && pnl < 0 ? '-0.00%' : formatPercentage(value);
 
 export interface PerpsCloseTotalsProps {
   /** P&L realized by the close; undefined while unavailable. */
@@ -54,9 +50,8 @@ export interface PerpsCloseTotalsProps {
 }
 
 /**
- * Receive and P&L rows for the close sheet. Deliberately shorter than
- * `PerpsCloseSummary`, which the full-screen close flow uses: the sheet drops
- * the fees and rewards rows, and shows margin only when `showMargin` is set.
+ * Receive and P&L rows for the close sheet. Shows margin only when
+ * `showMargin` is set.
  */
 const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
   pnl,
@@ -83,6 +78,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
       {showMargin && marginMode ? (
         <KeyValueRow
           variant={KeyValueRowVariant.Summary}
+          className="h-8"
           keyLabel={strings('perps.close_position.margin')}
           keyEndAccessory={
             <PerpsMarginModeTag
@@ -99,6 +95,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
 
       <KeyValueRow
         variant={KeyValueRowVariant.Summary}
+        className="h-8"
         keyLabel={strings('perps.close_position.total_receive')}
         value={formatCloseSummaryFiat(receiveAmount)}
         valueTextProps={{
@@ -108,7 +105,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
 
       <KeyValueRow
         variant={KeyValueRowVariant.Summary}
-        className="mt-0.5"
+        className="h-8"
         // One native element carries the label with its value for automation.
         accessible
         testID={pnlRowTestID}
@@ -123,7 +120,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
             ? PERPS_CONSTANTS.FallbackDataDisplay
             : `${formatSignedCloseSummaryFiat(pnl)}${
                 roePercentage !== undefined
-                  ? ` (${formatSummaryPercentage(roePercentage, pnl)})`
+                  ? ` (${formatPercentage(roePercentage, PERPS_DISPLAY_PRECISION.RoePercent)})`
                   : ''
               }`
         }

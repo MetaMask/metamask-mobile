@@ -17,16 +17,24 @@ import Logger from '../../../../../util/Logger';
 import { useMfa } from '../../../../../util/identity/mfa';
 import { selectKycSessionStatus } from '../../../../../selectors/kycController';
 import { selectNeobankMarkets } from '../../../../../selectors/featureFlagController/moneyAccount';
+import { selectHasKalshiKycData } from '../../../../UI/KYC/Kalshi/selectHasKalshiKycData';
+import { resetKalshiKycState } from '../../../../UI/KYC/Kalshi/resetKalshiKycState';
 import { SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON } from '../SecuritySettings.constants';
 
 /**
  * Security settings section that deletes the encrypted identity data MetaMask
- * stores. Hidden when no neobank market is open, or until the customer has
- * started verification, since there is nothing to delete otherwise.
+ * stores for every service the customer verified with: the neobank account
+ * and Kalshi prediction markets. One button removes it all.
+ *
+ * Hidden until there is something to delete: a neobank customer needs an open
+ * market and a started verification, a Kalshi customer needs to be past the
+ * Kalshi terms.
  */
 const DeleteIdentityData = () => {
   const neobankMarkets = useSelector(selectNeobankMarkets);
   const kycSessionStatus = useSelector(selectKycSessionStatus);
+  const hasKalshiKycData = useSelector(selectHasKalshiKycData);
+  const hasBankData = neobankMarkets.length > 0 && Boolean(kycSessionStatus);
   const [isDeleting, setIsDeleting] = useState(false);
   const { verifyOrEnroll } = useMfa();
 
@@ -44,6 +52,14 @@ const DeleteIdentityData = () => {
       }
 
       await Engine.context.KycController.deleteEncryptedStorage({ aal2Token });
+      try {
+        resetKalshiKycState();
+      } catch (resetError) {
+        Logger.error(
+          resetError as Error,
+          'DeleteIdentityData: failed to reset Kalshi state after deletion',
+        );
+      }
       Alert.alert(
         strings('identity_verification.delete_success_title'),
         strings('identity_verification.delete_success_message'),
@@ -81,7 +97,7 @@ const DeleteIdentityData = () => {
     );
   }, [deleteIdentityData]);
 
-  if (neobankMarkets.length === 0 || !kycSessionStatus) {
+  if (!hasBankData && !hasKalshiKycData) {
     return null;
   }
 

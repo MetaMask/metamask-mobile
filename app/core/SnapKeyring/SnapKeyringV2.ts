@@ -4,10 +4,8 @@ import {
 } from '@metamask/eth-snap-keyring/v2';
 import { KeyringType } from '@metamask/keyring-api/v2';
 import type { KeyringAccount } from '@metamask/keyring-api';
-import type {
-  KeyringBuilder,
-  KeyringV2Builder,
-} from '@metamask/keyring-controller';
+import type { KeyringV2Builder } from '@metamask/keyring-controller';
+import type { LegacyKeyringBuilder } from '../Engine/types';
 import type { Keyring } from '@metamask/keyring-utils';
 import { assert } from '@metamask/utils';
 import { SnapKeyringImpl } from './SnapKeyring';
@@ -38,7 +36,7 @@ export class SnapKeyringV2Impl extends SnapKeyringImpl {
  */
 export function snapKeyringV2AdaptedAsV1Builder(
   messenger: SnapKeyringV2BuilderMessenger,
-): KeyringBuilder {
+): LegacyKeyringBuilder {
   const SnapKeyringV2AdaptedAsV1BuilderV2 = () => {
     const v2 = new SnapKeyringV2({
       // The app and `@metamask/eth-snap-keyring` resolve to separate copies

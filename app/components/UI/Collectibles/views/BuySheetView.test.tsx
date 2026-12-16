@@ -1,102 +1,85 @@
 import React from 'react';
+import type { CaipAssetType } from '@metamask/utils';
+import type { RootState } from '#app/reducers';
+import { View } from 'react-native';
+import type { WalletPayToken } from '#app/selectors/payTokens';
 import { fireEvent, screen } from '@testing-library/react-native';
-import type { BridgeToken } from '#app/components/UI/Bridge/types';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
-import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
-import devnetFixture from '#app/components/UI/Collectibles/services/clients/fixtures/devnet.json';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView';
-import { usdcSolana } from '#app/components/UI/PayWith/constants';
+import { usdcSolanaAsset } from '#app/components/UI/PayWith/constants';
+import type { useBuyPacks } from '#app/components/UI/Collectibles/hooks/useBuyPacks';
+import { DEVNET_ASSET } from '#app/components/UI/Collectibles/testUtils/settlement';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 
-const mockPayWithToken = {
-  symbol: 'USDC',
-  name: 'USD Coin',
-  address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-  decimals: 6,
-  chainId: '0x1' as const,
-  balance: '100.5',
-  tokenFiatAmount: 600,
+let mockWalletTokens: WalletPayToken[];
+const walletUsdc = {
+  ...usdcSolanaAsset,
+  balance: { amount: '26.14207' },
+  fiatValue: 26.16,
+  balanceInSelectedCurrency: '€26.16',
 };
 
-let mockPayWithOptions: BridgeToken[] = [mockPayWithToken];
-
-const mockBuyPacks = jest.fn();
-let mockBuyState = { isPending: false, isError: false };
+const idleBuyState = { isPending: false };
+let mockBuyState: typeof idleBuyState & {
+  pendingMemo?: string;
+  failure?: ReturnType<typeof useBuyPacks>['failure'];
+  data?: {
+    cardId: string;
+    pendingMemo?: string;
+    partialPurchase?: { purchased: number; quantity: number };
+  };
+} = idleBuyState;
 
 jest.mock('../hooks/useBuyPacks', () => ({
-  useBuyPacks: () => ({ mutate: mockBuyPacks, ...mockBuyState }),
-}));
-
-jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: mockPayWithOptions }),
-}));
-
-const mockOpenQuickBuy = jest.fn();
-
-jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
-  useQuickBuySheet: () => ({
-    openQuickBuy: mockOpenQuickBuy,
-    quickBuySheet: null,
+  useBuyPacks: () => ({
+    mutate: jest.fn(),
+    reset: jest.fn(),
+    ...mockBuyState,
   }),
 }));
 
-jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
-  PayWithSheet: () => null,
+jest.mock('#app/selectors/payTokens', () => {
+  const actual = jest.requireActual('#app/selectors/payTokens');
+  return {
+    selectWalletPayTokens: () => mockWalletTokens,
+    selectWalletPayToken: (state: RootState, id: CaipAssetType) =>
+      mockWalletTokens.find((token) => token.id === id) ??
+      actual.selectWalletPayToken(state, id),
+  };
+});
+
+let mockQuickBuySheet: React.ReactNode = null;
+
+jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
+  useQuickBuySheet: () => ({
+    openQuickBuy: jest.fn(),
+    closeQuickBuy: jest.fn(),
+    isQuickBuyOpen: mockQuickBuySheet !== null,
+    quickBuySheet: mockQuickBuySheet,
+  }),
 }));
 
-const [pack] = mockHomePacks;
-const { instantBuybackPercent } = devnetFixture.catalogue.items[0].pack;
+const cataloguePack = createPackTypeItem({ price: '25000000' }).pack;
 const { formatCurrency } = getFormatters();
-const formatTotal = (amount: number) =>
-  formatCurrency(amount, 'USD', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
-
 describe('BuySheetView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockPayWithOptions = [mockPayWithToken];
-    mockBuyState = { isPending: false, isError: false };
+    mockWalletTokens = [{ ...walletUsdc, balance: { amount: '600' } }];
+    mockBuyState = idleBuyState;
+    mockQuickBuySheet = null;
   });
 
   it('shows the pack name as the title', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
-    expect(screen.getByText(pack.name)).toBeOnTheScreen();
-  });
-
-  it('shows the price of one pack as the amount and total', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    expect(screen.getAllByText(formatTotal(pack.priceUsd))).toHaveLength(2);
+    expect(screen.getByText(cataloguePack.name)).toBeOnTheScreen();
   });
 
   it('labels the button for one pack by default', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     expect(
       screen.getByText(
@@ -105,34 +88,9 @@ describe('BuySheetView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('multiplies the amount and total by the chosen quantity', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    fireEvent.press(
-      screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 5 }),
-      }),
-    );
-
-    expect(screen.getAllByText(formatTotal(pack.priceUsd * 5))).toHaveLength(2);
-  });
-
-  it('updates the button label with the chosen quantity', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+  it('updates the button label and exact total with the chosen quantity', () => {
+    const pack = createPackTypeItem({ price: '24490000' }).pack;
+    render(<BuySheetView pack={pack} onDismiss={jest.fn()} />);
 
     fireEvent.press(
       screen.getByRole('button', {
@@ -150,79 +108,19 @@ describe('BuySheetView', () => {
         name: strings('collectibles.buy_sheet.pack_count', { count: 10 }),
       }),
     ).toBeSelected();
-  });
-
-  it('selects the max quantity from the max chip', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    fireEvent.press(
-      screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
-      }),
-    );
-
     expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.open_packs', { count: 20 }),
-      ),
-    ).toBeOnTheScreen();
-    expect(screen.getAllByText(formatTotal(pack.priceUsd * 20))).toHaveLength(
-      2,
-    );
-  });
-
-  it('auto-selects the highest-balance token by default', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.pay_with_balance', {
-          symbol: mockPayWithToken.symbol,
-          balance: formatCurrency(mockPayWithToken.tokenFiatAmount, 'USD'),
-        }),
-      ),
+      screen.getAllByText(formatCurrency(244.9, 'USD'))[0],
     ).toBeOnTheScreen();
   });
 
-  it('auto-selects USDC on Solana over a higher-balance token', () => {
-    const heldUsdcSolana = {
-      symbol: 'USDC',
-      name: 'USD Coin',
-      address:
-        'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-      decimals: 6,
-      chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as const,
-      balance: '50',
-      tokenFiatAmount: 50,
-    };
-    // ETH has higher balance but Solana USDC should still be preferred
-    const ethToken = {
-      ...mockPayWithToken,
-      symbol: 'ETH',
-      name: 'Ethereum',
-      tokenFiatAmount: 600,
-    };
-    mockPayWithOptions = [ethToken, heldUsdcSolana];
-
+  it('defaults to wallet USDC by asset ID regardless of the pack and other USDC tickers', () => {
+    mockWalletTokens = [
+      { ...walletUsdc, id: DEVNET_ASSET, fiatValue: 99 },
+      walletUsdc,
+    ];
     render(
       <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
+        pack={{ ...cataloguePack, assetId: DEVNET_ASSET }}
         onDismiss={jest.fn()}
       />,
     );
@@ -231,80 +129,65 @@ describe('BuySheetView', () => {
       screen.getByText(
         strings('collectibles.buy_sheet.pay_with_balance', {
           symbol: 'USDC',
-          balance: formatCurrency(50, 'USD'),
+          balance: walletUsdc.balanceInSelectedCurrency,
         }),
       ),
     ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+      }),
+    ).toBeEnabled();
   });
 
-  it('opens the Pay With sheet when the row is pressed', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+  it('disables checkout when the selected token cannot cover the total', () => {
+    const token = {
+      ...walletUsdc,
+      id: 'eip155:1/slip44:60' as const,
+      chainId: 'eip155:1' as const,
+      balance: { amount: '1' },
+      metadata: {
+        ...walletUsdc.metadata,
+        type: 'native',
+        symbol: 'ETH',
+        name: 'Ether',
+      },
+      price: { ...walletUsdc.price, usdPrice: 1 },
+    };
+    mockWalletTokens = [walletUsdc, token];
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     fireEvent.press(screen.getByTestId(collectiblesTestIds.payWithRow));
-
-    // PayWithSheet is mocked to null, so we just verify the row is pressable
-    // and doesn't throw.
-    expect(
-      screen.getByTestId(collectiblesTestIds.payWithRow),
-    ).toBeOnTheScreen();
-  });
-
-  it('turns skip reveals on when switched', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    fireEvent(
-      screen.getByRole('switch', {
-        name: strings('collectibles.buy_sheet.skip_reveals'),
-      }),
-      'valueChange',
-      true,
-    );
+    fireEvent.press(screen.getByText('Ether'));
 
     expect(
-      screen.getByRole('switch', {
-        name: strings('collectibles.buy_sheet.skip_reveals'),
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.insufficient_funds'),
       }),
-    ).toBeChecked();
+    ).toBeDisabled();
   });
 
-  it('increments the total when + is pressed', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
+  it('shows a status check action after a partial purchase', () => {
+    const partialPurchase = { purchased: 1, quantity: 2 };
+    mockBuyState = {
+      ...idleBuyState,
+      data: { cardId: 'first-card', partialPurchase, pendingMemo: 'remaining' },
+    };
+
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      strings('collectibles.buy_sheet.partial_purchase', partialPurchase),
     );
-
-    fireEvent.press(screen.getByLabelText('Increase quantity'));
-
-    expect(screen.getAllByText(formatTotal(pack.priceUsd * 2))).toHaveLength(2);
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.check_purchase_status'),
+      }),
+    ).toBeEnabled();
   });
 
   it('updates the button label when + is pressed', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     fireEvent.press(screen.getByLabelText('Increase quantity'));
 
@@ -316,14 +199,7 @@ describe('BuySheetView', () => {
   });
 
   it('updates the stepper label when a chip is pressed', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     fireEvent.press(
       screen.getByRole('button', {
@@ -340,14 +216,7 @@ describe('BuySheetView', () => {
   });
 
   it('selects the 20 packs chip at the cap', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     fireEvent.press(
       screen.getByRole('button', {
@@ -363,14 +232,7 @@ describe('BuySheetView', () => {
   });
 
   it('does not select the 10 packs chip at the cap', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     fireEvent.press(
       screen.getByRole('button', {
@@ -386,21 +248,8 @@ describe('BuySheetView', () => {
   });
 
   it('offers Add Funds when the selected USDC on Solana balance is insufficient', () => {
-    mockPayWithOptions = [
-      {
-        ...mockPayWithToken,
-        ...usdcSolana,
-        tokenFiatAmount: pack.priceUsd - 1,
-      },
-    ];
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+    mockWalletTokens = [{ ...walletUsdc, balance: { amount: '24' } }];
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     expect(
       screen.getByRole('button', {
@@ -410,51 +259,27 @@ describe('BuySheetView', () => {
     expect(
       screen.getByText(
         strings('collectibles.buy_sheet.add_funds_shortfall', {
-          amount: formatCurrency(1, 'USD'),
+          amount: formatCurrency(1, 'USD', { maximumFractionDigits: 6 }),
         }),
       ),
     ).toBeOnTheScreen();
   });
 
-  it('shows Insufficient funds and prompts to switch when a non-Solana token is short', () => {
-    mockPayWithOptions = [
-      { ...mockPayWithToken, tokenFiatAmount: pack.priceUsd - 1 },
-    ];
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      strings('collectibles.buy_sheet.switch_to_usdc_solana'),
-    );
-    expect(
-      screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.insufficient_funds'),
-      }),
-    ).toBeDisabled();
-  });
-
-  it('defaults to USDC on Solana with a $0 balance when no token is held', () => {
-    mockPayWithOptions = [];
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+  it('defaults to USDC on Solana with a zero balance when no token is held', () => {
+    mockWalletTokens = [];
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />, {
+      state: {
+        engine: {
+          backgroundState: { AssetsController: { selectedCurrency: 'eur' } },
+        },
+      },
+    });
 
     expect(
       screen.getByText(
         strings('collectibles.buy_sheet.pay_with_balance', {
           symbol: 'USDC',
-          balance: formatCurrency(0, 'USD'),
+          balance: formatCurrency(0, 'EUR'),
         }),
       ),
     ).toBeOnTheScreen();
@@ -465,88 +290,44 @@ describe('BuySheetView', () => {
     ).toBeEnabled();
   });
 
-  it('tops up USDC on Solana when adding funds', () => {
-    mockPayWithOptions = [
-      {
-        ...mockPayWithToken,
-        ...usdcSolana,
-        tokenFiatAmount: pack.priceUsd - 1,
-      },
-    ];
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+  it('shows Quick Buy and blocks purchase while funds are being added', () => {
+    mockQuickBuySheet = <View testID="quick-buy-sheet" />;
 
-    fireEvent.press(
-      screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.add_funds'),
-      }),
-    );
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
-    expect(mockOpenQuickBuy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        target: {
-          tokenAddress: usdcSolana.address,
-          tokenSymbol: usdcSolana.symbol,
-          tokenName: usdcSolana.name,
-          chain: usdcSolana.chainId,
-        },
-      }),
-    );
+    expect(screen.getByTestId('quick-buy-sheet')).toBeOnTheScreen();
+    expect(screen.getByTestId(collectiblesTestIds.payWithRow)).toBeDisabled();
   });
 
-  it('shows the No fees chip only when paying with USDC on Solana', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-    expect(
-      screen.queryByText(strings('collectibles.buy_sheet.no_fees')),
-    ).toBeNull();
+  it('shows No fees for the supported Solana settlement', () => {
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
-    mockPayWithOptions = [{ ...mockPayWithToken, ...usdcSolana }];
-    screen.unmount();
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
     expect(
       screen.getByText(strings('collectibles.buy_sheet.no_fees')),
     ).toBeOnTheScreen();
   });
 
-  it('shows a dash and disables the button when the balance is unknown', () => {
-    mockPayWithOptions = [{ ...mockPayWithToken, tokenFiatAmount: undefined }];
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+  it('disables checkout for a selected token without a USD price', () => {
+    mockWalletTokens = [
+      walletUsdc,
+      {
+        ...walletUsdc,
+        id: 'eip155:1/slip44:60',
+        chainId: 'eip155:1',
+        metadata: {
+          ...walletUsdc.metadata,
+          type: 'native',
+          symbol: 'ETH',
+          name: 'Ether',
+        },
+        balanceInSelectedCurrency: undefined,
+      },
+    ];
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
-    expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.pay_with_balance', {
-          symbol: 'USDC',
-          balance: '-',
-        }),
-      ),
-    ).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.payWithRow));
+    fireEvent.press(screen.getByText('Ether'));
+
     expect(
       screen.getByRole('button', {
         name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
@@ -554,74 +335,59 @@ describe('BuySheetView', () => {
     ).toBeDisabled();
   });
 
-  it('shows Buying and blocks another tap while the purchase is pending', () => {
-    mockBuyState = { isPending: true, isError: false };
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+  it('shows Buying and locks the form while the purchase is pending', () => {
+    mockBuyState = { isPending: true };
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     expect(
       screen.getByText(strings('collectibles.buy_sheet.buying')),
     ).toBeOnTheScreen();
-    fireEvent.press(screen.getByText(strings('collectibles.buy_sheet.buying')));
-    expect(mockBuyPacks).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Increase quantity')).toBeDisabled();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.pack_count', { count: 5 }),
+      }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('switch', {
+        name: strings('collectibles.buy_sheet.auto_buyback'),
+      }),
+    ).toBeDisabled();
+    expect(screen.getByTestId(collectiblesTestIds.payWithRow)).toBeDisabled();
   });
 
-  it('shows an error and keeps the sheet usable when the purchase fails', () => {
-    mockBuyState = { isPending: false, isError: true };
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
+  it('shows the error and retry action when a status check fails', () => {
+    mockBuyState = {
+      ...idleBuyState,
+      failure: 'purchaseFailed',
+      pendingMemo: 'submitted-payment',
+    };
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      strings('collectibles.buy_sheet.purchase_failed'),
+      strings('collectibles.buy_sheet.purchase_status_failed'),
     );
     expect(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+        name: strings('collectibles.buy_sheet.check_purchase_status'),
       }),
     ).toBeEnabled();
   });
 
-  it('shows the pack buyback rate in the auto-buyback info', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={90}
-        onDismiss={jest.fn()}
-      />,
-    );
+  it('shows a payment-method error when checkout rejects the selected asset', () => {
+    mockBuyState = { ...idleBuyState, failure: 'unsupportedPaymentAsset' };
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
-    fireEvent.press(
-      screen.getByText(strings('collectibles.buy_sheet.auto_buyback')),
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      strings('collectibles.buy_sheet.payment_asset_rejected'),
     );
-
-    expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.auto_buyback_info', { rate: '90%' }),
-      ),
-    ).toBeOnTheScreen();
   });
 
   it('shows a plain auto-buyback label when the rate is unknown', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        onDismiss={jest.fn()}
-      />,
-    );
+    const { pack } = createPackTypeItem({
+      instantBuybackPercent: undefined,
+    });
+    render(<BuySheetView pack={pack} onDismiss={jest.fn()} />);
 
     expect(
       screen.getByText(strings('collectibles.buy_sheet.auto_buyback')),
