@@ -173,8 +173,8 @@ class NetworkManager {
    * @param symbol - Token symbol to scroll to.
    * @param options - Scroll overrides.
    * @param options.timeout - Bound Appium scroll budget (maps to maxScrolls).
-   *   Pass a short value from {@link waitForTokenInAssetList} so each retry
-   *   pass fails fast instead of burning the outer timeout.
+   * Pass a short value from {@link waitForTokenInAssetList} so each retry
+   * pass fails fast instead of burning the outer timeout.
    */
   async scrollToToken(
     symbol: string,
