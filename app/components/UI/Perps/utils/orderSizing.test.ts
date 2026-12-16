@@ -420,15 +420,41 @@ describe('getPayWithTokenQuoteAmount', () => {
     expect(result).toBe('15.22');
   });
 
-  it('quotes again when the required deposit drops more than twice the headroom below the quoted amount', () => {
+  it('keeps a quoted amount that still covers a lower required deposit', () => {
     // Arrange / Act
     const result = getPayWithTokenQuoteAmount({
       requiredAmount: '14.7',
       quotedAmount: '15.05',
     });
 
-    // Assert: 15.05 > 14.7 * 1.02, so re-quote at 14.7 * 1.01 = 14.847
-    expect(result).toBe('14.85');
+    // Assert
+    expect(result).toBe('15.05');
+  });
+
+  it('drops the headroom that Pay costs would make unaffordable', () => {
+    // Arrange / Act: $15.20 balance, $0.25 Pay cost funds at most $14.95
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '14.9',
+      quotedAmount: '',
+      balanceUsd: '15.2',
+      payCostUsd: 0.25,
+    });
+
+    // Assert
+    expect(result).toBe('14.95');
+  });
+
+  it('quotes again when the balance no longer funds the quoted amount', () => {
+    // Arrange / Act: the quoted 15.05 plus $0.25 Pay cost exceeds $15.20
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '14.9',
+      quotedAmount: '15.05',
+      balanceUsd: '15.2',
+      payCostUsd: 0.25,
+    });
+
+    // Assert
+    expect(result).toBe('14.95');
   });
 
   it('caps the headroom at the pay token balance', () => {

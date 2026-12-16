@@ -336,34 +336,43 @@ export interface PayWithTokenQuoteAmountInput {
   requiredAmount: string;
   /** Deposit amount already quoted, or `''` when nothing is quoted yet. */
   quotedAmount: string;
-  /** Pay token balance in USD. The headroom never quotes more than this. */
+  /** Pay token balance in USD. Deposit plus Pay costs never exceed it. */
   balanceUsd?: string;
+  /** Pay route costs in USD (provider and network fees) for the quote. */
+  payCostUsd?: number;
 }
 
 /**
- * Deposit amount to quote for a pay-with-token order. Keeps the quoted amount
- * while it still covers the required deposit and is not more than twice
- * `PAY_WITH_TOKEN_QUOTE_BUFFER` above it, so mark-price ticks do not re-quote.
- * Otherwise quotes the required deposit plus that headroom, capped at the pay
- * token balance but never below the required deposit.
+ * Deposit amount to quote for a pay-with-token market order. Keeps the quoted
+ * amount while it still covers the required deposit and the pay balance still
+ * funds it with Pay costs, so mark-price ticks do not re-quote. Otherwise
+ * quotes the required deposit plus `PAY_WITH_TOKEN_QUOTE_BUFFER` headroom,
+ * reduced to what the balance funds after Pay costs but never below the
+ * required deposit.
  *
- * @param input - Required deposit, current quoted amount and pay balance.
+ * @param input - Required deposit, current quoted amount, pay balance and Pay costs.
  * @returns The amount to quote in USD, or `''` while the deposit is unknown.
  */
 export const getPayWithTokenQuoteAmount = ({
   requiredAmount,
   quotedAmount,
   balanceUsd,
+  payCostUsd = 0,
 }: PayWithTokenQuoteAmountInput): string => {
   if (!requiredAmount) {
     return '';
   }
 
   const required = new BigNumber(requiredAmount);
+  const fundable = new BigNumber(balanceUsd ?? Number.NaN)
+    .minus(payCostUsd)
+    .decimalPlaces(2, BigNumber.ROUND_DOWN);
+  const isFunded = (amount: BigNumber) =>
+    !fundable.isFinite() || amount.lte(fundable);
+
   if (quotedAmount) {
     const quoted = new BigNumber(quotedAmount);
-    const maxQuoted = required.times(1 + 2 * PAY_WITH_TOKEN_QUOTE_BUFFER);
-    if (quoted.gte(required) && quoted.lte(maxQuoted)) {
+    if (quoted.gte(required) && isFunded(quoted)) {
       return quotedAmount;
     }
   }
@@ -371,12 +380,8 @@ export const getPayWithTokenQuoteAmount = ({
   const buffered = required
     .times(1 + PAY_WITH_TOKEN_QUOTE_BUFFER)
     .decimalPlaces(2, BigNumber.ROUND_UP);
-  const balance = new BigNumber(balanceUsd ?? Number.NaN).decimalPlaces(
-    2,
-    BigNumber.ROUND_DOWN,
-  );
-  if (balance.isFinite() && buffered.gt(balance)) {
-    return BigNumber.max(required, balance).toString(10);
+  if (!isFunded(buffered)) {
+    return BigNumber.max(required, fundable).toString(10);
   }
   return buffered.toString(10);
 };

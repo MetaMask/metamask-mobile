@@ -2104,9 +2104,9 @@ describe('PerpsOrderView', () => {
         TransactionPayController?: PayControllerStub;
       };
 
-    const publishPaymentOverride = (
+    const publishPayTransactionData = (
       transactionId: string,
-      paymentOverride: PaymentOverride,
+      data: Record<string, unknown>,
     ) => {
       const store = orderViewStore;
       if (!store) {
@@ -2128,7 +2128,7 @@ describe('PerpsOrderView', () => {
           ...(current.transactionData ?? {}),
           [transactionId]: {
             ...(current.transactionData?.[transactionId] ?? {}),
-            paymentOverride,
+            ...data,
           },
         },
       };
@@ -2141,6 +2141,11 @@ describe('PerpsOrderView', () => {
       };
       store.dispatch(updateBgState({ key: payControllerKey }));
     };
+
+    const publishPaymentOverride = (
+      transactionId: string,
+      paymentOverride: PaymentOverride,
+    ) => publishPayTransactionData(transactionId, { paymentOverride });
 
     beforeEach(() => {
       moneyBalanceFetches = 0;
@@ -2351,6 +2356,64 @@ describe('PerpsOrderView', () => {
         moneyAccountName,
       );
       expect(screen.queryByText(moneyAccountName)).toBeNull();
+    });
+
+    it('keeps the Pay amount through in-band mark ticks and writes a new one once the quote no longer covers', async () => {
+      // Arrange: Money account pays; the deposit token decimals come from Pay.
+      const usdcArbitrum = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+      const payAmountWrites = jest.mocked(
+        Engine.context.TransactionController.updateEditableParams,
+      );
+      payAmountWrites.mockClear();
+      (
+        Engine.context.PerpsController.calculateFees as jest.Mock
+      ).mockResolvedValue({
+        feeRate: 0.0005,
+        feeAmount: 0,
+        protocolFeeRate: 0.00045,
+        metamaskFeeRate: 0.00005,
+      });
+      const writtenUsd = () =>
+        payAmountWrites.mock.calls.map(
+          ([, txParams]) =>
+            Number(BigInt(`0x${String(txParams.data).slice(-64)}`)) / 1e6,
+        );
+      const { stream } = renderMoneyAccountOrder({
+        account: accountWithBalance('0'),
+        availableToTrade: { long: '0', short: '0' },
+      });
+      const emitTick = async (price: string) => {
+        emitEthPrice(stream, '2', price);
+        await waitForDeferredOrderData();
+      };
+      await waitForDeferredOrderData();
+      act(() =>
+        publishPayTransactionData(confirmationTxId, {
+          tokens: [{ address: usdcArbitrum, chainId: '0xa4b1', decimals: 6 }],
+        }),
+      );
+      emitEthPrice(stream);
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeGreaterThan(30);
+      });
+      const quotedUsd = writtenUsd().at(-1);
+      const writesAfterQuote = payAmountWrites.mock.calls.length;
+
+      // Act: mark ticks that move the required deposit by a few cents
+      for (const price of ['2501', '2502', '2499', '2503']) {
+        await emitTick(price);
+      }
+
+      // Assert: no new Pay amount
+      expect(payAmountWrites.mock.calls.length).toBe(writesAfterQuote);
+
+      // Act: the mark rises past what the quoted amount covers
+      await emitTick('2600');
+
+      // Assert: a new, larger Pay amount
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeGreaterThan(quotedUsd ?? 0);
+      });
     });
 
     it('selects the Money account once available to trade is zero', async () => {

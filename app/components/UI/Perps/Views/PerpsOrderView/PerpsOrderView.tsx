@@ -1081,6 +1081,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // the mark price, and every new amount re-quotes and drops the current
   // quote, so the quote never settles. Keep the quoted amount while it covers
   // the order; a new size, leverage, order type or pay token quotes again.
+  // Limit and trigger orders keep the exact required deposit.
   const payQuoteInputsKey = [
     orderForm.amount,
     orderForm.leverage,
@@ -1088,12 +1089,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     payTokenIdentity,
   ].join('|');
   const [payQuote, setPayQuote] = useState({ inputsKey: '', amount: '' });
-  const quotedDepositAmount = getPayWithTokenQuoteAmount({
-    requiredAmount: depositAmount,
-    quotedAmount:
-      payQuote.inputsKey === payQuoteInputsKey ? payQuote.amount : '',
-    balanceUsd: payTokenBalanceUsd,
-  });
+  const quotedDepositAmount = isMarketOrder
+    ? getPayWithTokenQuoteAmount({
+        requiredAmount: depositAmount,
+        quotedAmount:
+          payQuote.inputsKey === payQuoteInputsKey ? payQuote.amount : '',
+        balanceUsd: payTokenBalanceUsd,
+        payCostUsd: depositFeeUsd,
+      })
+    : depositAmount;
   if (
     payQuote.inputsKey !== payQuoteInputsKey ||
     payQuote.amount !== quotedDepositAmount
@@ -2428,15 +2432,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // Get updateTokenAmountCallback directly for more control
   const { updateTokenAmount: updateTokenAmountCallback } =
     useUpdateTokenAmount();
-
-  useEffect(() => {
-    if (quotedDepositAmount) {
-      DevLogger.log(
-        'PerpsOrderView: pay with token deposit amount quoted',
-        quotedDepositAmount,
-      );
-    }
-  }, [quotedDepositAmount]);
 
   // Set deposit amount when the quoted deposit amount changes
   useEffect(() => {
