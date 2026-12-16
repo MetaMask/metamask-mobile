@@ -13,6 +13,7 @@ import { hasTestOverrides } from '../../../../util/test/utils';
 import PerpsConnectionErrorView from '../components/PerpsConnectionErrorView';
 import {
   PERPS_CONSTANTS,
+  isAbortError,
   type ReconnectOptions,
 } from '@metamask/perps-controller';
 import Logger from '../../../../util/Logger';
@@ -129,6 +130,9 @@ export const PerpsConnectionProvider: React.FC<
       source: PERPS_CONNECTION_SOURCE.PERPS_FULLSCREEN_ENTRY,
     }).catch((err) => {
       const providerName = PerpsConnectionManager.getActiveProviderName();
+      Logger.log(
+        `[TAT-4503] BUG_MARKER: ensureConnectedOnEntry reporting connection error abort=${isAbortError(err)} message=${ensureError(err).message}`,
+      );
       Logger.error(
         ensureError(err, 'PerpsConnectionProvider.ensureConnectedOnEntry'),
         {
@@ -163,6 +167,9 @@ export const PerpsConnectionProvider: React.FC<
       });
     } catch (err) {
       const providerName = PerpsConnectionManager.getActiveProviderName();
+      Logger.log(
+        `[TAT-4503] BUG_MARKER: connect reporting connection error abort=${isAbortError(err)} message=${ensureError(err).message}`,
+      );
       Logger.error(ensureError(err, 'PerpsConnectionProvider.connect'), {
         tags: {
           feature: PERPS_CONSTANTS.FeatureName,
