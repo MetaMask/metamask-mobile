@@ -38,6 +38,7 @@ import MoneyUpsellMessage, {
 } from './components/MoneyUpsellMessage';
 import MembershipHero from './components/MembershipHero';
 import MembershipStatusPill from './components/MembershipStatusPill';
+import ResumeMembershipSheet from './components/ResumeMembershipSheet';
 import {
   formatSignedEarnings,
   formatUsd,
@@ -112,6 +113,8 @@ const ProHub = () => {
     resumeMembership,
     isResuming,
     errorMessage: resumeErrorMessage,
+    isResumedSheetVisible,
+    dismissResumedSheet,
   } = useResumeMembership();
   const { access: proAccess, isSubscriptionsSettled } =
     useMoneyAccountPlusAccessState();
@@ -495,6 +498,13 @@ const ProHub = () => {
             </Button>
           </Box>
         </PullToRefreshScrollView>
+      )}
+      {isResumedSheetVisible && (
+        <ResumeMembershipSheet
+          apy={moneyBalanceApy}
+          rate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
+          onClose={dismissResumedSheet}
+        />
       )}
     </SafeAreaView>
   );

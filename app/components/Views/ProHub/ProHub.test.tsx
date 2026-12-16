@@ -21,6 +21,7 @@ import type { RootState } from '../../../reducers';
 import configureStore from '../../../util/test/configureStore';
 import ProHub from './ProHub';
 import { ProHubTestIds } from './ProHub.testIds';
+import { ResumeMembershipSheetTestIds } from './components/ResumeMembershipSheet';
 import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import {
   ALSO_INCLUDED_ITEMS,
@@ -164,14 +165,18 @@ jest.mock('./hooks/useProHubCardEarnings', () => ({
 }));
 
 let mockResumeMembership: jest.Mock;
+let mockDismissResumedSheet: jest.Mock;
 let mockIsResuming = false;
 let mockResumeErrorMessage: string | null = null;
+let mockIsResumedSheetVisible = false;
 
 jest.mock('./hooks/useResumeMembership', () => ({
   useResumeMembership: () => ({
     resumeMembership: mockResumeMembership,
     isResuming: mockIsResuming,
     errorMessage: mockResumeErrorMessage,
+    isResumedSheetVisible: mockIsResumedSheetVisible,
+    dismissResumedSheet: mockDismissResumedSheet,
   }),
 }));
 
@@ -311,8 +316,10 @@ describe('ProHub', () => {
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
     mockResumeMembership = jest.fn();
+    mockDismissResumedSheet = jest.fn();
     mockIsResuming = false;
     mockResumeErrorMessage = null;
+    mockIsResumedSheetVisible = false;
     mockSubscriptionsSettled = undefined;
     mockUseMoneyAccountPlusAccess.mockReturnValue(
       MoneyAccountPlusAccess.Subscriber,
@@ -1126,6 +1133,19 @@ describe('ProHub', () => {
       expect(mockNavigate).not.toHaveBeenCalledWith(
         Routes.PRO_SUBSCRIPTION.ROOT,
       );
+    });
+
+    it('shows the resume confirmation sheet when visible and closes it on Let’s go', () => {
+      mockIsResumedSheetVisible = true;
+      const { getByTestId } = renderProHub();
+
+      expect(getByTestId(ResumeMembershipSheetTestIds.TITLE)).toHaveTextContent(
+        strings('pro_hub.membership.resume_sheet.title'),
+      );
+
+      fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
+
+      expect(mockDismissResumedSheet).toHaveBeenCalledTimes(1);
     });
 
     it('announces resume and shows the failure on the banner', () => {

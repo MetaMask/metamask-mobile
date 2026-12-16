@@ -912,7 +912,12 @@ describe('CancelMembership', () => {
       expect(
         getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_TITLE),
       ).toHaveTextContent(
-        strings('pro_hub.cancel_membership.post_cancel_sheet.title'),
+        strings(
+          'pro_hub.cancel_membership.post_cancel_sheet.period_end_title',
+          {
+            date: formatSubscriptionPeriodEnd(CURRENT_PERIOD_END) ?? '',
+          },
+        ),
       );
       expect(
         getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_DESCRIPTION),

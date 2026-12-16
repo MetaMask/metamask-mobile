@@ -28,6 +28,7 @@ import CancelPostCancelSheet, {
 } from './components/CancelPostCancelSheet';
 import CancelSurveyStep from './components/CancelSurveyStep';
 import CancelStayStep from './components/CancelStayStep';
+import { useResumeMembership } from '../../hooks/useResumeMembership';
 
 /** Cashback stays fixed until the membership API exposes the rate. */
 const POST_CANCEL_CASHBACK_RATE = '3%';
@@ -49,6 +50,11 @@ const CancelMembership = () => {
     refetchInterval: false,
   });
   const postCancelApy = ratePercentFormatted ?? MISSING_PREMIUM_APY;
+  const {
+    resumeMembership,
+    isResuming,
+    errorMessage: resumeErrorMessage,
+  } = useResumeMembership();
   const [orderedReasons] = useState(() => shuffleCancelReasons(CANCEL_REASONS));
   const [step, setStep] = useState<CancelStep>(CANCEL_STEPS.REASON);
   const [selectedReasonId, setSelectedReasonId] = useState<string | null>(null);
@@ -90,6 +96,17 @@ const CancelMembership = () => {
       ),
     );
   }, [cancelOutcome, navigation]);
+
+  const handleCancelOutcomeResume = useCallback(() => {
+    if (!cancelOutcome || isNavigatingRef.current) return;
+    resumeMembership()
+      .then((resumed) => {
+        if (!resumed || isNavigatingRef.current) return;
+        isNavigatingRef.current = true;
+        navigation.goBack();
+      })
+      .catch(() => undefined);
+  }, [cancelOutcome, navigation, resumeMembership]);
 
   const handleCancelConfirm = useCallback(async () => {
     if (isSubmittingRef.current || isNavigatingRef.current) return;
@@ -250,6 +267,9 @@ const CancelMembership = () => {
           apy={postCancelApy}
           rate={POST_CANCEL_CASHBACK_RATE}
           onConfirm={handleCancelOutcomeConfirm}
+          onResume={handleCancelOutcomeResume}
+          isResuming={isResuming}
+          resumeErrorMessage={resumeErrorMessage}
         />
       )}
     </SafeAreaView>

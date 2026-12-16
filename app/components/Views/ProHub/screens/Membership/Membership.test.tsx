@@ -13,6 +13,7 @@ import {
 } from '@metamask/subscription-controller';
 import Membership from './Membership';
 import { MembershipTestIds } from './Membership.testIds';
+import { ResumeMembershipSheetTestIds } from '../../components/ResumeMembershipSheet';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../../reducers';
@@ -31,6 +32,11 @@ const BILLING_PORTAL_URL = 'https://billing.stripe.com/p/session/test';
 
 jest.mock('../../hooks/useProHubTotalEarnings', () => ({
   useProHubTotalEarnings: () => mockUseProHubTotalEarnings(),
+}));
+
+jest.mock('../../../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
+  __esModule: true,
+  default: () => ({ ratePercentFormatted: '7%' }),
 }));
 
 jest.mock('@react-navigation/native', () => {
@@ -853,6 +859,26 @@ describe('Membership', () => {
           },
         }),
       );
+    });
+
+    it('shows the resume confirmation sheet on success and closes it on Let’s go', async () => {
+      mockUnCancelSubscription.mockResolvedValueOnce(undefined);
+      const { getByTestId, queryByTestId } =
+        renderMembership(pendingCancellation);
+
+      expect(queryByTestId(ResumeMembershipSheetTestIds.SHEET)).toBeNull();
+
+      fireEvent.press(getByTestId(MembershipTestIds.RESUME_MEMBERSHIP_ROW));
+
+      await waitFor(() =>
+        expect(
+          getByTestId(ResumeMembershipSheetTestIds.TITLE),
+        ).toHaveTextContent(strings('pro_hub.membership.resume_sheet.title')),
+      );
+
+      fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
+
+      expect(queryByTestId(ResumeMembershipSheetTestIds.SHEET)).toBeNull();
     });
   });
 });

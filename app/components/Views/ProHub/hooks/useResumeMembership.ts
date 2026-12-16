@@ -8,9 +8,11 @@ import { strings } from '../../../../../locales/i18n';
 import { canResumeMembership } from '../ProHub.utils';
 
 export interface UseResumeMembershipResult {
-  resumeMembership: () => Promise<void>;
+  resumeMembership: () => Promise<boolean>;
   isResuming: boolean;
   errorMessage: string | null;
+  isResumedSheetVisible: boolean;
+  dismissResumedSheet: () => void;
 }
 
 /**
@@ -19,21 +21,27 @@ export interface UseResumeMembershipResult {
  * Shared by Membership and any later Pro Hub entry point. The callback
  * returns early unless `canResumeMembership` is true.
  *
- * @returns Resume callback, in-flight state, and a localized failure message.
+ * @returns Resume callback, in-flight state, localized failure message, and
+ * confirmation sheet state.
  */
 export function useResumeMembership(): UseResumeMembershipResult {
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
   const [isResuming, setIsResuming] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isResumedSheetVisible, setIsResumedSheetVisible] = useState(false);
   const isResumingRef = useRef(false);
 
-  const resumeMembership = useCallback(async () => {
+  const dismissResumedSheet = useCallback(() => {
+    setIsResumedSheetVisible(false);
+  }, []);
+
+  const resumeMembership = useCallback(async (): Promise<boolean> => {
     if (
       isResumingRef.current ||
       !subscription ||
       !canResumeMembership(subscription)
     ) {
-      return;
+      return false;
     }
 
     isResumingRef.current = true;
@@ -44,6 +52,8 @@ export function useResumeMembership(): UseResumeMembershipResult {
       await Engine.context.SubscriptionController.unCancelSubscription({
         subscriptionId: subscription.id,
       });
+      setIsResumedSheetVisible(true);
+      return true;
     } catch (error) {
       Logger.error(
         ensureError(error, 'useResumeMembership.unCancelSubscription'),
@@ -55,11 +65,18 @@ export function useResumeMembership(): UseResumeMembershipResult {
         },
       );
       setErrorMessage(strings('pro_hub.membership.resume_failed'));
+      return false;
     } finally {
       isResumingRef.current = false;
       setIsResuming(false);
     }
   }, [subscription]);
 
-  return { resumeMembership, isResuming, errorMessage };
+  return {
+    resumeMembership,
+    isResuming,
+    errorMessage,
+    isResumedSheetVisible,
+    dismissResumedSheet,
+  };
 }

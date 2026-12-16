@@ -50,6 +50,14 @@ import {
 } from './Membership.utils';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
 import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import { MOCK_PRO_HUB_STATS } from '../../ProHub.constants';
+import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
+
+/** Shown when the premium vault rate is not in the cache yet. */
+const MISSING_PREMIUM_APY = '—';
+/** Cashback stays fixed until the membership API exposes the rate. */
+const RESUME_CASHBACK_RATE = `${MOCK_PRO_HUB_STATS.musdBackRate}%`;
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -251,10 +259,17 @@ const Membership = () => {
     [plusPricing, subscription],
   );
   const { amount: membershipValue } = useProHubTotalEarnings();
+  // Pro Hub already observes this query. Reuse the cache and skip a second poll.
+  const { ratePercentFormatted } = useMoneyPremiumVaultRate({
+    refetchInterval: false,
+  });
+  const resumeSheetApy = ratePercentFormatted ?? MISSING_PREMIUM_APY;
   const {
     resumeMembership,
     isResuming,
     errorMessage: resumeErrorMessage,
+    isResumedSheetVisible,
+    dismissResumedSheet,
   } = useResumeMembership();
   const {
     openInvoices,
@@ -531,6 +546,13 @@ const Membership = () => {
           ) : null}
         </Box>
       </ScrollView>
+      {isResumedSheetVisible && (
+        <ResumeMembershipSheet
+          apy={resumeSheetApy}
+          rate={RESUME_CASHBACK_RATE}
+          onClose={dismissResumedSheet}
+        />
+      )}
     </View>
   );
 };
