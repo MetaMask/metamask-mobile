@@ -1168,6 +1168,125 @@ describeForPlatforms('TokenDetailsV1', () => {
     ).toBeOnTheScreen();
   });
 
+  describe('people you follow', () => {
+    beforeEach(() => {
+      // The followed fetch is gated on the network tier; an unreachable
+      // NetInfo would read as offline and never send the request.
+      __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+      // Signed-in viewer (bearer token) for the followed fetch. Installed per
+      // test because clearing an earlier test's messenger spy wipes the shared
+      // Engine mock's implementation.
+      setupLeaderboardApiMock();
+    });
+
+    afterEach(() => {
+      __resetMockNetInfo();
+      clearLeaderboardApiMock();
+    });
+
+    it('lists only the followed holders when the people-you-follow line is tapped', async () => {
+      setupTokenDetailsV1ApiMocks({
+        holders: 'populated',
+        followed: 'populated',
+      });
+      const { findByTestId, findAllByTestId, getByTestId, getAllByTestId } =
+        renderTokenDetailsV1View({
+          socialEnabled: true,
+          tabConfigOrder: ['holders', 'overview', 'security'],
+        });
+      await findAllByTestId(
+        TokenHolderRowSelectorsIDs.CONTAINER,
+        {},
+        FIND_TIMEOUT,
+      );
+
+      await userEvent.press(
+        await findByTestId(
+          TokenDetailsIds.followedHoldersLine,
+          {},
+          FIND_TIMEOUT,
+        ),
+      );
+
+      await waitFor(() => {
+        expect(
+          getAllByTestId(TokenHolderRowSelectorsIDs.CONTAINER),
+        ).toHaveLength(1);
+      });
+      expect(
+        within(
+          getAllByTestId(TokenHolderRowSelectorsIDs.CONTAINER)[0],
+        ).getByTestId(TokenHolderRowSelectorsIDs.NAME),
+      ).toHaveTextContent(TOKEN_DETAILS_V1_HOLDER_NAMES.openWhale);
+      expect(
+        getByTestId(TokenDetailsIds.followingFilterChip),
+      ).toBeOnTheScreen();
+    });
+
+    it('returns to every holder when the following filter chip is turned off', async () => {
+      setupTokenDetailsV1ApiMocks({
+        holders: 'populated',
+        followed: 'populated',
+      });
+      const { findByTestId, findAllByTestId, getByTestId, getAllByTestId } =
+        renderTokenDetailsV1View({
+          socialEnabled: true,
+          tabConfigOrder: ['holders', 'overview', 'security'],
+        });
+      await findAllByTestId(
+        TokenHolderRowSelectorsIDs.CONTAINER,
+        {},
+        FIND_TIMEOUT,
+      );
+      await userEvent.press(
+        await findByTestId(
+          TokenDetailsIds.followedHoldersLine,
+          {},
+          FIND_TIMEOUT,
+        ),
+      );
+      await waitFor(() => {
+        expect(
+          getAllByTestId(TokenHolderRowSelectorsIDs.CONTAINER),
+        ).toHaveLength(1);
+      });
+
+      await userEvent.press(getByTestId(TokenDetailsIds.followingFilterChip));
+
+      await waitFor(() => {
+        expect(
+          getAllByTestId(TokenHolderRowSelectorsIDs.CONTAINER),
+        ).toHaveLength(tokenDetailsV1OpenHolders.length);
+      });
+    });
+
+    it('queries posts from followed traders once the following filter is on', async () => {
+      setupTokenDetailsV1ApiMocks({ holders: 'empty', followed: 'populated' });
+      const messenger = serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+      const { findByTestId, getByTestId } = renderTokenDetailsV1View({
+        socialEnabled: true,
+        tabConfigOrder: ['feed', 'holders', 'overview', 'security'],
+      });
+      await findByTestId(TokenDetailsIds.tabPage('feed'), {}, FIND_TIMEOUT);
+
+      await userEvent.press(
+        await findByTestId(
+          TokenDetailsIds.followedHoldersLine,
+          {},
+          FIND_TIMEOUT,
+        ),
+      );
+      await userEvent.press(getByTestId(TokenDetailsIds.followingFilterChip));
+
+      await waitFor(() => {
+        expect(messenger).toHaveBeenCalledWith(
+          'SocialService:fetchFeed',
+          expect.objectContaining({ scope: 'following_v1' }),
+        );
+      });
+    });
+  });
+
   it('switches tabs from the docked tab bar once the page scrolls past it', async () => {
     const { findByTestId, getByTestId, queryByTestId } =
       renderTokenDetailsV1View();

@@ -134,6 +134,12 @@ export interface TokenDetailsV1ApiMockOptions {
   security?: boolean;
   /** `populated` returns two open holders and one closed position. */
   holders?: 'populated' | 'empty';
+  /**
+   * `populated` returns one followed trader holding the token from
+   * `followed-by-me`. Defaults to `empty`, so the people-you-follow line stays
+   * hidden unless a test asks for it.
+   */
+  followed?: 'populated' | 'empty';
 }
 
 const buildAssetRecord = (launchpad: boolean) => {
@@ -197,7 +203,12 @@ export const buildTokenDetailsV1RouteParams = (): TokenDetailsRouteParams => ({
 export function setupTokenDetailsV1ApiMocks(
   options: TokenDetailsV1ApiMockOptions = {},
 ): void {
-  const { launchpad = true, security = true, holders = 'empty' } = options;
+  const {
+    launchpad = true,
+    security = true,
+    holders = 'empty',
+    followed = 'empty',
+  } = options;
 
   clearAllNockMocks();
   disableNetConnect();
@@ -230,6 +241,17 @@ export function setupTokenDetailsV1ApiMocks(
   priceApi
     .post(/.*/)
     .reply(200, (request: Request) => priceReply(nockRequestUri(request)));
+
+  // Registered before the holders route below, which also matches this path:
+  // nock answers with the first interceptor that matches.
+  nock(AppConstants.SOCIAL_API_URL)
+    .persist()
+    .get(/\/api\/v1\/positions\/.*\/followed-by-me/)
+    .query(true)
+    .reply(200, {
+      items: followed === 'populated' ? [tokenDetailsV1OpenHolders[0]] : [],
+      pagination: { hasMore: false },
+    });
 
   nock(AppConstants.SOCIAL_API_URL)
     .persist()
