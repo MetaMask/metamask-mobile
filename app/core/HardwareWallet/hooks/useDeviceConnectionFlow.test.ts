@@ -1277,6 +1277,7 @@ describe('useDeviceConnectionFlow', () => {
       });
       expect(mockAdapter.ensureDeviceReady).toHaveBeenLastCalledWith(
         'device-123',
+        undefined,
       );
 
       await act(async () => {
