@@ -275,9 +275,12 @@ export function setVbaSplashSeen(seen: boolean): SetVbaSplashSeenAction {
   };
 }
 
-export function setMoneyAccountSrpBackupBannerDismissed(): SetMoneyAccountSrpBackupBannerDismissedAction {
+export function setMoneyAccountSrpBackupBannerDismissed(
+  dismissed: boolean,
+): SetMoneyAccountSrpBackupBannerDismissedAction {
   return {
     type: UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED,
+    payload: { dismissed },
   };
 }
 

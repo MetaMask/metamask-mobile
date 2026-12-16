@@ -151,7 +151,7 @@ const MoneySrpBackupBanner = ({
       button_type: MONEY_BUTTON_TYPES.ICON,
       button_intent: MONEY_BUTTON_INTENTS.DISMISS,
     });
-    dispatch(setMoneyAccountSrpBackupBannerDismissed());
+    dispatch(setMoneyAccountSrpBackupBannerDismissed(true));
   }, [dispatch, trackButtonClicked]);
 
   return (

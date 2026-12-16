@@ -180,6 +180,7 @@ describe('MoneySrpBackupBanner', () => {
     });
     expect(mockDispatch).toHaveBeenCalledWith({
       type: UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED,
+      payload: { dismissed: true },
     });
   });
 });

@@ -145,7 +145,9 @@ export type SetVbaSplashSeenAction =
   };
 
 export type SetMoneyAccountSrpBackupBannerDismissedAction =
-  Action<UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED>;
+  Action<UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED> & {
+    payload: { dismissed: boolean };
+  };
 
 export type SetMoneyEarnBannerDismissedAction =
   Action<UserActionType.SET_MONEY_EARN_BANNER_DISMISSED> & {

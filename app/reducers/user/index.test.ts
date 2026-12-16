@@ -65,20 +65,24 @@ describe('user reducer', () => {
 
   describe('SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED', () => {
     it('creates a typed dismissal action', () => {
-      const action = setMoneyAccountSrpBackupBannerDismissed();
+      const action = setMoneyAccountSrpBackupBannerDismissed(true);
 
       expect(action).toEqual({
         type: UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED,
+        payload: { dismissed: true },
       });
     });
 
-    it('sets moneyAccountSrpBackupBannerDismissed to true', () => {
-      const action = setMoneyAccountSrpBackupBannerDismissed();
+    it.each([true, false])(
+      'sets moneyAccountSrpBackupBannerDismissed to %s',
+      (dismissed) => {
+        const action = setMoneyAccountSrpBackupBannerDismissed(dismissed);
 
-      const newState = userReducer(userInitialState, action);
+        const newState = userReducer(userInitialState, action);
 
-      expect(newState.moneyAccountSrpBackupBannerDismissed).toBe(true);
-    });
+        expect(newState.moneyAccountSrpBackupBannerDismissed).toBe(dismissed);
+      },
+    );
   });
 
   describe('SRP_NOT_BACKED_UP', () => {

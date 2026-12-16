@@ -15,6 +15,7 @@ import {
   logOut,
   passwordSet,
   setExistingUser,
+  setMoneyAccountSrpBackupBannerDismissed,
   setMoneySplashSeen,
   setVbaSplashSeen,
 } from '../../actions/user';
@@ -1916,6 +1917,7 @@ class AuthenticationService {
     await StorageWrapper.removeItem(OPTIN_META_METRICS_UI_SEEN);
     await clearMoneyMfaDeviceState();
     ReduxService.store.dispatch(clearOnboarding());
+    ReduxService.store.dispatch(setMoneyAccountSrpBackupBannerDismissed(false));
     // The Money splash flag lives in persisted user state and is not wiped by
     // the Engine rebuild, so without this the splash is skipped after a reset.
     ReduxService.store.dispatch(setMoneySplashSeen(false));

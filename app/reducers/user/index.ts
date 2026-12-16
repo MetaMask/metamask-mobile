@@ -197,7 +197,7 @@ const userReducer = (
     case UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED:
       return {
         ...state,
-        moneyAccountSrpBackupBannerDismissed: true,
+        moneyAccountSrpBackupBannerDismissed: action.payload.dismissed,
       };
     case UserActionType.SET_MONEY_EARN_BANNER_DISMISSED:
       return {

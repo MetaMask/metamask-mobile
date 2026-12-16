@@ -27,6 +27,7 @@ import {
   setExistingUser,
   logIn,
   passwordSet,
+  setMoneyAccountSrpBackupBannerDismissed,
   setMoneySplashSeen,
 } from '../../actions/user';
 import { clearOnboarding } from '../../actions/onboarding';
@@ -4670,6 +4671,9 @@ describe('Authentication', () => {
       expect(deleteWalletMockDispatch).toHaveBeenCalledWith(clearOnboarding());
       expect(deleteWalletMockDispatch).toHaveBeenCalledWith(
         setMoneySplashSeen(false),
+      );
+      expect(deleteWalletMockDispatch).toHaveBeenCalledWith(
+        setMoneyAccountSrpBackupBannerDismissed(false),
       );
       expect(EngineClass.disableAutomaticVaultBackup).toBe(false);
     });
