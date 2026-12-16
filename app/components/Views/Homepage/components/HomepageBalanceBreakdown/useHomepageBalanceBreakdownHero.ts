@@ -65,7 +65,7 @@ export function useHomepageBalanceBreakdownHero(hero: HeroData) {
       ? '—'
       : formatCurrency(
           floorToCents(
-            new BigNumber(hero.totalFiat),
+            new BigNumber(hero.totalFiat.toPrecision(15)),
             hero.userCurrency,
           ).toNumber(),
           hero.userCurrency,
