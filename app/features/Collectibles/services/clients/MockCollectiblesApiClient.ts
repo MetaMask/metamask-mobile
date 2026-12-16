@@ -258,10 +258,14 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   }: Parameters<
     CollectiblesApiClient['getPackTypeEpicIntervals']
   >[0]): ReturnType<CollectiblesApiClient['getPackTypeEpicIntervals']> {
-    const current = packStats.get(packType)?.pulledSinceLastEpic;
-    if (current === undefined || current === null) return { items: [] };
+    const epic = (fixture.openedPacks as OpenedPack[]).find(
+      (pack) => pack.packType === packType && pack.card.rarity === 'epic',
+    );
+    if (!epic) return { items: [] };
+
+    const { packId, chainId, packName, card, opening } = epic;
     const counts = [
-      current,
+      packStats.get(packType)?.pulledSinceLastEpic ?? 0,
       150,
       22,
       47,
@@ -282,31 +286,42 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
       9,
       38,
     ];
+    // Anchor the preview history to the matching Epic and space older pulls a day apart.
+    const latest = Date.parse(opening.occurredAt);
     const boundary = (
-      day: number,
-    ): Pick<CollectiblesEpicInterval, 'startPackId' | 'startOpenedAt'> => ({
-      startPackId: 'ee' + String(day).padStart(62, '0'),
-      startOpenedAt: new Date(Date.UTC(2026, 10, day)).toISOString(),
-    });
+      index: number,
+    ): Pick<CollectiblesEpicInterval, 'startPackId' | 'startOpenedAt'> => {
+      const time = latest - index * 24 * hourMs;
+      return {
+        startPackId:
+          index === 0 ? packId : 'ee' + String(time).padStart(62, '0'),
+        startOpenedAt: new Date(time).toISOString(),
+      };
+    };
     const items = counts
       .slice(0, limit)
       .map((pullCount, index): CollectiblesEpicInterval => {
-        const start = boundary(counts.length - index);
+        const start = boundary(index);
         if (!index)
           return {
             ...start,
             pullCount,
             status: 'ongoing',
-            endPackId: null,
-            endOpenedAt: null,
+            endPack: null,
           };
-        const end = boundary(counts.length - index + 1);
+        const end = boundary(index - 1);
         return {
           ...start,
           pullCount,
           status: 'completed',
-          endPackId: end.startPackId,
-          endOpenedAt: end.startOpenedAt,
+          endPack: {
+            packId: end.startPackId,
+            chainId,
+            packType,
+            packName,
+            opening: { occurredAt: end.startOpenedAt },
+            card,
+          },
         };
       });
     return { items };

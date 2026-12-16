@@ -384,7 +384,44 @@ describe('Collectibles preview scenarios', () => {
       status: 'ongoing',
       pullCount: stats.pulledSinceLastEpic,
     });
-    expect(items[1].endPackId).toBe(items[0].startPackId);
+    for (const [index, interval] of items.slice(1).entries()) {
+      expect(interval.endPack).toMatchObject({
+        packId: items[index].startPackId,
+        opening: { occurredAt: items[index].startOpenedAt },
+      });
+    }
+  });
+
+  it.each(fixture.openedPacks)(
+    'uses the matching Epic for $packType when limiting the history',
+    async ({ packType, packId, packName, chainId, opening, card }) => {
+      const api = new MockCollectiblesApiClient();
+
+      const { items } = await api.getPackTypeEpicIntervals({
+        packType,
+        limit: 2,
+      });
+
+      expect(items).toHaveLength(2);
+      expect(items[1].endPack).toEqual({
+        packId,
+        packType,
+        packName,
+        chainId,
+        opening: { occurredAt: opening.occurredAt },
+        card,
+      });
+    },
+  );
+
+  it('returns no intervals without an Epic for the requested pack type', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const result = await api.getPackTypeEpicIntervals({
+      packType: 'pack_partner:sports_25',
+    });
+
+    expect(result.items).toEqual([]);
   });
 
   it('paginates the sports pool without exposing an owner offer', async () => {

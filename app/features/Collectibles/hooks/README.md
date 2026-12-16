@@ -34,7 +34,9 @@ hooks even when their replacement screen is not connected yet.
 
 `useCollectiblesPackTypeEpicIntervals({ packType, limit }, { enabled })` reads
 `GET /v1/pack-types/{packType}/epic-intervals`. The API defaults to 20 intervals
-(1–100 allowed), newest first, including the ongoing interval with null end fields.
+(1–100 allowed), newest first. The ongoing interval has `endPack: null`.
+Completed intervals include the pack ID, opening timestamp and indexed card with
+its stored metadata in `endPack`. The hook returns this data in one read.
 `pullCount` excludes both Epic boundaries; consecutive Epics have a zero count.
 An empty list means no Epic baseline was observed. Counts and ordering come from
 the API; the hook does not calculate odds or intervals. Unknown network quality
