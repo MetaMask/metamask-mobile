@@ -1,48 +1,11 @@
 import { RuntimeCapture } from '../capture/hermes-collector';
 import { ScenarioPhase } from '../scenarios/types';
-import { SwapsPerformanceArtifact } from './artifact';
+import { createArtifact } from './artifact.fixture';
 import {
   findScenarioFindings,
   summarizeCapture,
   summarizeNetworkRequestCounts,
 } from './summarize';
-
-function createArtifact(): SwapsPerformanceArtifact {
-  return {
-    schemaVersion: 1,
-    run: {
-      id: 'swaps-perf-001-run',
-      scenario: 'open-swaps-fetch-one-eth-quote',
-      scenarioId: 'SWAPS-PERF-001',
-      scenarioName: 'Open Swaps and fetch a 1 ETH quote',
-      scenarioDescription: 'Measures the 1 ETH quote flow.',
-      createdAt: '2026-08-11T00:00:00.000Z',
-      commit: 'abc1234',
-      platform: 'ios-simulator',
-      metroPort: 8081,
-      status: 'passed',
-    },
-    preconditions: { walletUnlocked: true },
-    phases: [],
-    capture: {
-      enabled: false,
-      startedAt: 100,
-      markers: [],
-      renders: { BridgeView: { count: 1, timestamps: [110] } },
-      network: [],
-      console: [],
-    },
-    summary: {
-      networkRequests: 0,
-      failedNetworkRequests: 0,
-      consoleErrors: 0,
-      renders: { BridgeView: 1 },
-      networkRequestsByPhase: {},
-      slowestNetworkRequests: [],
-    },
-    failure: null,
-  };
-}
 
 describe('Swaps performance summary', () => {
   it('summarizes renders and phase-scoped network requests', () => {
@@ -58,7 +21,6 @@ describe('Swaps performance summary', () => {
     const capture: RuntimeCapture = {
       enabled: false,
       startedAt: 90,
-      markers: [],
       renders: { BridgeView: { count: 3, timestamps: [120, 250, 450] } },
       network: [
         {
@@ -105,7 +67,6 @@ describe('Swaps performance summary', () => {
     const capture: RuntimeCapture = {
       enabled: false,
       startedAt: 90,
-      markers: [],
       renders: {},
       network: [200, 300].map((timestamp) => ({
         timestamp,
@@ -169,21 +130,20 @@ describe('Swaps performance summary', () => {
   });
 
   it('flags failed and slow network requests', () => {
-    const artifact = createArtifact();
-    if (!artifact.summary) {
-      throw new Error('Expected a scenario summary');
-    }
-    artifact.summary.failedNetworkRequests = 1;
-    artifact.summary.slowestNetworkRequests = [
-      {
-        timestamp: 120,
-        method: 'GET',
-        host: 'example.test',
-        path: '/quote',
-        status: 500,
-        durationMs: 6_000,
+    const artifact = createArtifact({
+      capture: {
+        network: [
+          {
+            timestamp: 120,
+            method: 'GET',
+            host: 'example.test',
+            path: '/quote',
+            status: 500,
+            durationMs: 6_000,
+          },
+        ],
       },
-    ];
+    });
 
     const findings = findScenarioFindings(artifact);
 

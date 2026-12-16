@@ -33,11 +33,10 @@ describe('Swaps performance Hermes collector', () => {
     expect(result).toBe('{"ok":true}');
   });
 
-  it('parses a complete runtime capture', () => {
+  it('parses current captures and ignores legacy markers', () => {
     const capture = {
       enabled: false,
       startedAt: 100,
-      markers: [{ name: 'scenario:start', timestamp: 100 }],
       renders: { BridgeView: { count: 1, timestamps: [110] } },
       network: [
         {
@@ -53,6 +52,12 @@ describe('Swaps performance Hermes collector', () => {
     const result = parseRuntimeCapture(capture);
 
     expect(result).toEqual(capture);
+    expect(
+      parseRuntimeCapture({
+        ...capture,
+        markers: [{ name: 'scenario:start', timestamp: 100 }],
+      }),
+    ).toEqual(capture);
   });
 
   it('rejects a runtime capture without required buffers', () => {

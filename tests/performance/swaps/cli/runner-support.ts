@@ -254,7 +254,6 @@ export function captureBefore(
     ...capture,
     renders,
     network,
-    markers: capture.markers.filter((marker) => marker.timestamp < cutoff),
     console: capture.console.filter((entry) => entry.timestamp < cutoff),
   };
 }

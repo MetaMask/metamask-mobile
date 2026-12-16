@@ -85,7 +85,7 @@ Contract-address search adds a search request to the destination-selection phase
 
 Successful runs also persist the source chain, native asset, denomination, and resolved quote experiment variants. Compare rejects mixed variants and does not mix older runs that lack these preconditions with new runs.
 
-The command writes or replaces `comparison.md` in the supplied scenario folder. It reports minimum, median, maximum, and absolute range for phase durations, total measured phase time, render counts, request totals, failures, console errors, and per-phase request counts. It also groups sanitized network requests across runs and reports call-frequency ranges and duration distributions. Findings identify failures, missing probes, intermittent requests, requests over five seconds, and phase or render-count ranges greater than 20 percent of their medians. That variability threshold is diagnostic guidance, not a regression gate.
+The command writes or replaces `comparison.md` with ranges for phase timings, render counts, and request totals, plus per-endpoint call frequency and duration across successful runs. Findings flag failed runs, missing render probes, endpoints seen in only some successful runs, any endpoint with a request over five seconds, and phase or render-count ranges greater than 20 percent of their medians. These are diagnostic flags, not regression gates.
 
 Until artifacts record a working-tree fingerprint, the comparison assumes every run used a clean working tree at the recorded commit.
 

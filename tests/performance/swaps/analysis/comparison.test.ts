@@ -1,317 +1,118 @@
-import { RuntimeNetworkEntry } from '../capture/hermes-collector';
-import { SwapsPerformanceArtifact } from './artifact';
+import { createArtifact } from './artifact.fixture';
 import {
-  calculateRangeStatistics,
   compareSwapsPerformanceArtifacts,
+  formatComparisonMarkdown,
 } from './comparison';
 
-interface ArtifactOptions {
-  id: string;
-  createdAt: string;
-  status?: 'passed' | 'failed';
-  commit?: string;
-  preconditions?: SwapsPerformanceArtifact['preconditions'];
-  phaseDurations?: number[];
-  renders?: Record<string, number>;
-  network?: RuntimeNetworkEntry[];
-  failedNetworkRequests?: number;
-  consoleErrors?: number;
-  failure?: string | null;
-}
-
-function createArtifact(options: ArtifactOptions): SwapsPerformanceArtifact {
-  const status = options.status ?? 'passed';
-  const phaseNames = ['open-swaps', 'fetch-first-quote'];
-  const phases = (options.phaseDurations ?? [100, 200]).map(
-    (durationMs, index) => ({
-      name: phaseNames[index],
-      startedAt: index * 1_000,
-      endedAt: index * 1_000 + durationMs,
-      durationMs,
-    }),
-  );
-  const network = options.network ?? [];
-  const renders = options.renders ?? { BridgeView: 2 };
-
-  return {
-    schemaVersion: 1,
-    run: {
-      id: options.id,
-      scenario: 'open-swaps-fetch-one-eth-quote',
-      scenarioId: 'SWAPS-PERF-001',
-      scenarioName: 'Open Swaps and fetch a 1 ETH quote',
-      scenarioDescription: 'Measures the 1 ETH quote flow.',
-      createdAt: options.createdAt,
-      commit: options.commit ?? 'abc1234',
-      platform: 'ios-simulator',
-      metroPort: 8081,
-      status,
-    },
-    preconditions: options.preconditions ?? {
-      walletUnlocked: true,
-      sourceTokenText: 'ETH',
-    },
-    phases: status === 'passed' ? phases : [],
-    capture:
-      status === 'passed'
-        ? {
-            enabled: false,
-            startedAt: 0,
-            markers: [],
-            renders: Object.fromEntries(
-              Object.entries(renders).map(([name, count]) => [
-                name,
-                { count, timestamps: [] },
-              ]),
-            ),
-            network,
-            console: [],
-          }
-        : null,
-    summary:
-      status === 'passed'
-        ? {
-            networkRequests: network.length,
-            failedNetworkRequests: options.failedNetworkRequests ?? 0,
-            consoleErrors: options.consoleErrors ?? 0,
-            renders,
-            networkRequestsByPhase: {
-              'open-swaps': 1,
-              'fetch-first-quote': network.length,
-            },
-            slowestNetworkRequests: [],
-          }
-        : null,
-    failure:
-      options.failure ??
-      (status === 'failed' ? 'Scenario did not finish' : null),
-  };
-}
-
 describe('Swaps performance comparison', () => {
-  it('calculates min, median, max, and absolute range', () => {
-    expect(calculateRangeStatistics([8, 2, 4, 6])).toEqual({
-      samples: 4,
-      min: 2,
-      median: 5,
-      max: 8,
-      range: 6,
-    });
-  });
-
-  it('sorts runs, excludes failures from ranges, and groups network calls', () => {
-    const sharedRequest = {
-      timestamp: 100,
-      method: 'POST',
-      host: 'quotes.test',
-      path: '/quote',
-      rpcMethod: 'eth_call',
-    };
-    const first = createArtifact({
-      id: 'first',
-      createdAt: '2026-08-11T00:00:00.000Z',
-      phaseDurations: [100, 200],
-      renders: { BridgeView: 2 },
-      network: [
-        { ...sharedRequest, durationMs: 10 },
-        {
-          timestamp: 150,
-          method: 'GET',
-          host: 'tokens.test',
-          path: '/tokens',
-          durationMs: 50,
-        },
-      ],
-    });
+  it('sorts runs, reports ranges and missing probes, and excludes failed runs', () => {
+    const first = createArtifact({ run: { id: 'first' } });
     const failed = createArtifact({
-      id: 'failed',
-      createdAt: '2026-08-11T00:01:00.000Z',
-      status: 'failed',
-      failure: 'Quote timed out',
+      run: { id: 'failed', createdAt: '2026-08-11T00:01:00Z' },
+      failure: 'mm session cleanup failed',
+      phases: [{ ...first.phases[0], endedAt: 999, durationMs: 899 }],
     });
-    const second = createArtifact({
-      id: 'second',
-      createdAt: '2026-08-11T00:02:00.000Z',
-      phaseDurations: [200, 400],
-      renders: { BridgeView: 4 },
-      network: [
-        { ...sharedRequest, durationMs: 20 },
-        { ...sharedRequest, timestamp: 200, durationMs: 40 },
-      ],
-      failedNetworkRequests: 1,
-    });
-
-    const comparison = compareSwapsPerformanceArtifacts([
-      second,
-      failed,
-      first,
-    ]);
-
-    expect(comparison.runs.map((artifact) => artifact.run.id)).toEqual([
-      'first',
-      'failed',
-      'second',
-    ]);
-    expect(comparison.successfulRuns).toHaveLength(2);
-    expect(comparison.failedRuns).toHaveLength(1);
-    expect(comparison.phaseDurations[0].statistics).toMatchObject({
-      min: 100,
-      median: 150,
-      max: 200,
-      range: 100,
-    });
-    expect(comparison.totalPhaseDuration).toMatchObject({
-      min: 300,
-      median: 450,
-      max: 600,
-      range: 300,
-    });
-    expect(comparison.renders[0]).toMatchObject({
-      name: 'BridgeView',
-      runsObserved: 2,
-      statistics: { min: 2, median: 3, max: 4, range: 2 },
-    });
-    expect(comparison.requestGroups[0]).toMatchObject({
-      method: 'POST',
-      host: 'quotes.test',
-      path: '/quote',
-      rpcMethod: 'eth_call',
-      runsObserved: 2,
-      totalCalls: 3,
-      callsPerRun: { min: 1, median: 1.5, max: 2, range: 1 },
-      durationMs: { samples: 3, min: 10, median: 20, max: 40 },
-    });
-    expect(comparison.findings).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ message: expect.stringContaining('failed') }),
-        expect.objectContaining({
-          message: expect.stringContaining('only some successful runs'),
-        }),
-      ]),
-    );
-  });
-
-  it('flags render probes missing from a successful run', () => {
-    const first = createArtifact({
-      id: 'first',
-      createdAt: '2026-08-11T00:00:00.000Z',
-      renders: { BridgeView: 2, QuoteDetailsCard: 1 },
-    });
-    const second = createArtifact({
-      id: 'second',
-      createdAt: '2026-08-11T00:01:00.000Z',
-      renders: { BridgeView: 3 },
-    });
-
-    const comparison = compareSwapsPerformanceArtifacts([first, second]);
-
-    expect(comparison.renders).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'QuoteDetailsCard',
-          runsObserved: 1,
-        }),
-      ]),
-    );
-    expect(comparison.findings).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          severity: 'high',
-          message: expect.stringContaining('captured in 1 of 2'),
-        }),
-      ]),
-    );
-  });
-
-  it('rejects successful runs from different commits', () => {
-    const first = createArtifact({
-      id: 'first',
-      createdAt: '2026-08-11T00:00:00.000Z',
-    });
-    const second = createArtifact({
-      id: 'second',
-      createdAt: '2026-08-11T00:01:00.000Z',
-      commit: 'def5678',
-    });
-
-    expect(() => compareSwapsPerformanceArtifacts([first, second])).toThrow(
-      'different commit',
-    );
-  });
-
-  it.each([
-    [
-      'preconditions',
-      createArtifact({
-        id: 'second',
-        createdAt: '2026-08-11T00:01:00.000Z',
-        preconditions: { walletUnlocked: true, sourceTokenText: 'WETH' },
-      }),
-    ],
-    [
-      'ordered phase names',
-      {
-        ...createArtifact({
-          id: 'second',
-          createdAt: '2026-08-11T00:01:00.000Z',
-        }),
-        phases: [
+    const last = createArtifact({
+      run: { id: 'last', createdAt: '2026-08-11T00:02:00Z' },
+      preconditions: { walletUnlocked: true, connectionWarmup: 'control' },
+      phases: [{ ...first.phases[0], endedAt: 300, durationMs: 200 }],
+      capture: {
+        renders: { QuoteDetailsCard: { count: 2, timestamps: [125, 150] } },
+        network: [
           {
-            name: 'different-phase',
-            startedAt: 0,
-            endedAt: 100,
-            durationMs: 100,
-          },
-          {
-            name: 'fetch-first-quote',
-            startedAt: 1_000,
-            endedAt: 1_200,
-            durationMs: 200,
+            timestamp: 120,
+            method: 'GET',
+            host: 'quotes.test',
+            path: '/quote',
           },
         ],
       },
-    ],
-  ])('rejects different successful run %s', (expected, second) => {
-    const first = createArtifact({
-      id: 'first',
-      createdAt: '2026-08-11T00:00:00.000Z',
     });
 
-    expect(() => compareSwapsPerformanceArtifacts([first, second])).toThrow(
-      expected,
+    const comparison = compareSwapsPerformanceArtifacts([last, failed, first]);
+    const report = formatComparisonMarkdown(comparison);
+
+    expect(comparison.runs.map(({ run }) => run.id)).toEqual([
+      'first',
+      'failed',
+      'last',
+    ]);
+    expect(comparison.failedRuns).toEqual([failed]);
+    expect(report).toContain('## Phase duration ranges');
+    expect(report).toContain(
+      '| fetch-first-quote | 100 ms | 150 ms | 200 ms | 100 ms |',
     );
+    expect(report).toContain('## Run-level diagnostic ranges');
+    expect(report).toContain('| Network requests | 0 | 0.5 | 1 | 1 |');
+    expect(report).toContain('## Render-count ranges');
+    expect(report).toContain('| QuoteDetailsCard | 1/2 | 2 | 2 | 2 | 0 |');
+    expect(report).toContain('## Network requests by phase');
+    expect(report).toContain('greater than 20% of its median');
+    expect(report).toContain('failed: mm session cleanup failed');
   });
 
-  it('rejects runs with different resolved connection warmup variants', () => {
+  it('reports per-endpoint ranges and flags slow or intermittent endpoints using only successful runs', () => {
+    const request = {
+      timestamp: 120,
+      method: 'POST',
+      host: 'rpc.test',
+      path: '/',
+      rpcMethod: 'eth_call',
+    };
     const first = createArtifact({
-      id: 'control',
-      createdAt: '2026-08-11T00:00:00.000Z',
-      preconditions: { connectionWarmup: 'control' },
+      capture: { network: [{ ...request, durationMs: 5_000 }] },
     });
     const second = createArtifact({
-      id: 'treatment',
-      createdAt: '2026-08-11T00:01:00.000Z',
-      preconditions: { connectionWarmup: 'treatment' },
+      capture: {
+        network: [
+          request,
+          { ...request, durationMs: 6_000 },
+          { ...request, rpcMethod: 'eth_chainId' },
+        ],
+      },
+    });
+    const failed = createArtifact({
+      failure: 'mm session cleanup failed',
+      capture: {
+        network: [{ ...request, rpcMethod: 'eth_chainId', durationMs: 9_000 }],
+      },
     });
 
-    expect(() => compareSwapsPerformanceArtifacts([first, second])).toThrow(
-      'Run treatment has different persisted preconditions',
+    const report = formatComparisonMarkdown(
+      compareSwapsPerformanceArtifacts([first, second, failed]),
     );
+
+    expect(report).toContain(
+      '| POST rpc.test/ | eth_call | 2/2 | 3 | 1 | 1.5 | 2 | 1 | 2 | 5000 ms | 5500 ms | 6000 ms |',
+    );
+    expect(report).toContain(
+      '| POST rpc.test/ | eth_chainId | 1/2 | 1 | 0 | 0.5 | 1 | 1 | 0 | — | — | — |',
+    );
+    expect(report).toContain('Intermittent endpoints: 1 request group(s)');
+    expect(report).toContain('Slow endpoints: 1 request group(s)');
+  });
+
+  it.each([
+    ['different commit', createArtifact({ run: { commit: 'def5678' } })],
+    ['different scenario ID', createArtifact({ run: { scenarioId: 'OTHER' } })],
+    [
+      'different persisted preconditions',
+      createArtifact({
+        preconditions: { connectionWarmup: 'treatment', walletUnlocked: true },
+      }),
+    ],
+    ['different ordered phase names', createArtifact({ phases: [] })],
+    ['missing its runtime capture', createArtifact({ capture: null })],
+  ])('rejects runs with %s', (message, incompatible) => {
+    expect(() =>
+      compareSwapsPerformanceArtifacts([createArtifact(), incompatible]),
+    ).toThrow(message);
   });
 
   it('requires at least two successful runs', () => {
-    const passed = createArtifact({
-      id: 'passed',
-      createdAt: '2026-08-11T00:00:00.000Z',
-    });
-    const failed = createArtifact({
-      id: 'failed',
-      createdAt: '2026-08-11T00:01:00.000Z',
-      status: 'failed',
-    });
-
-    expect(() => compareSwapsPerformanceArtifacts([passed, failed])).toThrow(
-      'At least two successful runs are required; found 1',
-    );
+    const failed = createArtifact({ failure: 'Quote timed out' });
+    expect(() =>
+      compareSwapsPerformanceArtifacts([createArtifact(), failed]),
+    ).toThrow('At least two successful runs are required; found 1');
   });
 });

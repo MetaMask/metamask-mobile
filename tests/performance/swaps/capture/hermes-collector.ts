@@ -3,11 +3,6 @@ import {
   SWAPS_PERFORMANCE_QUOTE_VARIANTS_KEY,
 } from './render-probe-template';
 
-export interface RuntimeMarker {
-  name: string;
-  timestamp: number;
-}
-
 export interface RuntimeNetworkEntry {
   timestamp: number;
   method: string;
@@ -52,7 +47,6 @@ export interface RuntimeRenderEntry {
 export interface RuntimeCapture {
   enabled: boolean;
   startedAt: number;
-  markers: RuntimeMarker[];
   renders: Record<string, RuntimeRenderEntry>;
   network: RuntimeNetworkEntry[];
   console: RuntimeConsoleEntry[];
@@ -60,14 +54,6 @@ export interface RuntimeCapture {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isRuntimeMarker(value: unknown): value is RuntimeMarker {
-  return (
-    isRecord(value) &&
-    typeof value.name === 'string' &&
-    typeof value.timestamp === 'number'
-  );
 }
 
 export function isRuntimeNetworkEntry(
@@ -143,7 +129,6 @@ export function buildInstallDiagnosticsExpression(): string {
     root[key] = {
       enabled: true,
       startedAt: Date.now(),
-      markers: [],
       renders: {},
       network: [],
       console: []
@@ -369,7 +354,6 @@ export function parseRuntimeCapture(value: unknown): RuntimeCapture | null {
     !isRecord(value) ||
     typeof value.enabled !== 'boolean' ||
     typeof value.startedAt !== 'number' ||
-    !Array.isArray(value.markers) ||
     !Array.isArray(value.network) ||
     !Array.isArray(value.console)
   ) {
@@ -379,7 +363,6 @@ export function parseRuntimeCapture(value: unknown): RuntimeCapture | null {
   const renders = parseRuntimeRenders(value.renders);
   if (
     !renders ||
-    !value.markers.every(isRuntimeMarker) ||
     !value.network.every(isRuntimeNetworkEntry) ||
     !value.console.every(isRuntimeConsoleEntry)
   ) {
@@ -389,7 +372,6 @@ export function parseRuntimeCapture(value: unknown): RuntimeCapture | null {
   return {
     enabled: value.enabled,
     startedAt: value.startedAt,
-    markers: value.markers,
     renders,
     network: value.network,
     console: value.console,

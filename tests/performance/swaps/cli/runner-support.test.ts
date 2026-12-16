@@ -300,7 +300,6 @@ describe('Swaps performance runner support', () => {
           { ...request, timestamp: 101 },
         ],
         console: [{ timestamp: 104, level: 'warn', message: 'after quote' }],
-        markers: [],
       },
       100,
     );

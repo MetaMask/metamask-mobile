@@ -8,8 +8,10 @@ import {
 } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseSwapsPerformanceArtifact } from '../analysis/artifact';
-import { compareSwapsPerformanceArtifacts } from '../analysis/comparison';
-import { formatComparisonMarkdown } from '../analysis/comparison-report';
+import {
+  compareSwapsPerformanceArtifacts,
+  formatComparisonMarkdown,
+} from '../analysis/comparison';
 
 const LOG_PREFIX = '[SWAPS_PERF_ANALYSIS]';
 
