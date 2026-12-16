@@ -1,6 +1,4 @@
 import { PerpsMode } from '@metamask/perps-controller';
-import { initialState as bridgeInitialState } from '../../../app/core/redux/slices/bridge';
-import { BridgeViewMode } from '../../../app/components/UI/Bridge/types';
 import type { DeeplinkFixtureState } from '../../../app/core/DeeplinkManager/__fixtures__/deeplinkUriCases';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
@@ -16,28 +14,30 @@ import { buildNotificationsState } from './notifications';
  * feature teams add a `DeeplinkFixtureState` plus its remote flags/override
  * when a case needs one.
  */
+const perpsControllerOverrides = (
+  state: Record<string, unknown>,
+): DeepPartial<RootState> => ({
+  engine: { backgroundState: { PerpsController: state } },
+});
+
 const baselineBuilder = (): StateFixtureBuilder =>
   initialStatePerps({ socialEnabled: false })
     .withOverrides(buildNotificationsState())
-    .withOverrides({
-      engine: {
-        backgroundState: {
-          PerpsController: {
-            isFirstTimeUser: { mainnet: false, testnet: false },
-          },
-        },
-      },
-    });
+    .withOverrides(
+      perpsControllerOverrides({
+        isFirstTimeUser: { mainnet: false, testnet: false },
+      }),
+    );
+
+const PERPS_PRO_FLAGS = {
+  perpsProModeEnabled: { enabled: true, minimumVersion: '0.0.0' },
+};
 
 const STATE_REMOTE_FLAGS: Partial<
   Record<Exclude<DeeplinkFixtureState, 'baseline'>, Record<string, unknown>>
 > = {
-  'perps-pro': {
-    perpsProModeEnabled: { enabled: true, minimumVersion: '0.0.0' },
-  },
-  'perps-pro-active': {
-    perpsProModeEnabled: { enabled: true, minimumVersion: '0.0.0' },
-  },
+  'perps-pro': PERPS_PRO_FLAGS,
+  'perps-pro-active': PERPS_PRO_FLAGS,
   'predict-kalshi': {
     predictConfig: {
       enabled: true,
@@ -53,37 +53,10 @@ const STATE_REMOTE_FLAGS: Partial<
 const STATE_OVERRIDES: Partial<
   Record<Exclude<DeeplinkFixtureState, 'baseline'>, DeepPartial<RootState>>
 > = {
-  'perps-first-time': {
-    engine: {
-      backgroundState: {
-        PerpsController: {
-          isFirstTimeUser: { mainnet: true, testnet: true },
-        },
-      },
-    },
-  },
-  'perps-pro-active': {
-    engine: {
-      backgroundState: {
-        PerpsController: {
-          mode: PerpsMode.Pro,
-        },
-      },
-    },
-  },
-  'rewards-stale': {
-    rewards: {
-      pendingDeeplink: { page: 'campaigns', campaign: 'ondo' },
-    },
-  },
-  'swap-session-seeded': {
-    bridge: {
-      ...bridgeInitialState,
-      sourceAmount: '42',
-      isMaxSourceAmount: true,
-      bridgeViewMode: BridgeViewMode.Unified,
-    },
-  },
+  'perps-first-time': perpsControllerOverrides({
+    isFirstTimeUser: { mainnet: true, testnet: true },
+  }),
+  'perps-pro-active': perpsControllerOverrides({ mode: PerpsMode.Pro }),
 };
 
 export const initialStateDeeplinks = (
