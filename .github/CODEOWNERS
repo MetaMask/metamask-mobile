@@ -12,7 +12,7 @@ tailwind.config.js                   @MetaMask/design-system-engineers
 # Native projects (signing configs, entitlements, native dependencies)
 /android/                                                   @MetaMask/mobile-platform
 /ios/                                                       @MetaMask/mobile-platform
-.ai-pr-analyzer/modes/dependency-audit-fix/                 @MetaMask/mobile-platform
+.github/scripts/audit-autofix/                              @MetaMask/mobile-platform
 # Patches
 patches/@react-native-clipboard+clipboard+1.16.1.patch      @MetaMask/mobile-platform
 patches/micro-ftch+0.3.1.patch                              @MetaMask/mobile-platform
