@@ -545,7 +545,7 @@ A focused handler test like this one stays useful for the handler's own branches
 
 ## Deeplink regression coverage
 
-Real URIs are run through the real parser, universal-link dispatch, and intent builders in **resolve mode**, without Appium and without a React Navigation tree. The **platform** owns the harness and a small set of **exemplars**. **Feature teams** (and their agents) own the scenario rows for their actions.
+Real URIs are run through the real parser, universal-link dispatch, and intent builders in **resolve mode**, without Appium and without a React Navigation tree. The **platform** owns the harness and the **action-level URI matrix**. **Feature teams** (and their agents) own the scenario rows for their actions.
 
 | Layer                          | What it proves                                                                                                                         | Where                                                                                                                                                            |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -553,7 +553,7 @@ Real URIs are run through the real parser, universal-link dispatch, and intent b
 | Unit contract (`resolve` mode) | Each URI resolves to the expected intent (or non-navigation outcome). Resolve neither navigates nor applies prepare effects.           | [`parseDeeplink.routes.test.ts`](../../app/core/DeeplinkManager/utils/parseDeeplink.routes.test.ts)                                                              |
 | Redux / boundary helpers       | Named fixture states and optional HTTP/Engine stubs declared by a case's `boundary`.                                                   | [`presets/deeplinks.ts`](../../tests/component-view/presets/deeplinks.ts), [`deeplinkSwapToken.ts`](../../tests/component-view/api-mocking/deeplinkSwapToken.ts) |
 
-The checked-in matrix is **exemplars only** (home-tab + volatile, alternate scheme, main-stack nesting, prepare presence, HTTP/Engine boundary, explicit `backTab`, non-navigation). It is not a catalogue of every deeplink.
+The checked-in matrix covers every resolve-capable action (`RESOLVE_CAPABLE_ACTIONS`, derived from the resolve handlers in [`handleUniversalLink.ts`](../../app/core/DeeplinkManager/handlers/handleUniversalLink.ts)) with one or more scenario rows, plus state, scheme, fallback and rejection variants (main-stack and home-tab targets, `prepare` presence, `backTab`, volatile params, HTTP/Engine boundary, alternate schemes, non-navigation). The unit suite fails when a resolve handler has no fixture row, or when a fixture names an action without a resolve handler, so a new resolve handler cannot ship green without URI coverage. The guard proves action-level coverage; feature teams still own exhaustive branch, param and fallback scenarios for their actions.
 
 Executor and reset wiring stay in their existing unit suites (`executeDeeplinkIntent.test.ts`, `resetToHomeNav.test.ts`, per-handler tests, `parseDeeplink.test.ts`). Component-view navigation coverage is out of scope for now; add it later only if resolve-mode contracts prove insufficient.
 
@@ -572,18 +572,17 @@ Update coverage in the **same change** as the deeplink contract change (includin
 1. **Append a row** to `DEEPLINK_URI_CASES` in [`deeplinkUriCases.ts`](../../app/core/DeeplinkManager/__fixtures__/deeplinkUriCases.ts). Prefer `toCases({ path, expected, … })` when both `https` and `metamask://` matter; otherwise one scheme is enough. Author `expected.target` independently (helpers: `homeTabIntent`, `mainStackIntent`). Set `state`, `origin`, `volatile`, `hasPrepare`, and `boundary` only when the case needs them.
 2. **State variant.** If the destination depends on Redux not covered by `baseline`, add a `DeeplinkFixtureState` value and a matching override in [`presets/deeplinks.ts`](../../tests/component-view/presets/deeplinks.ts).
 3. **External data.** If the handler needs HTTP or Engine data, extend `boundary` and [`installDeeplinkCaseBoundary`](../../tests/component-view/api-mocking/deeplinkSwapToken.ts) (copy the `swap-source-token` pattern).
-4. **Pickup.** The unit `describe.each` picks new rows up with no test-file edits.
+4. **Pickup.** The unit `describe.each` picks new rows up with no test-file edits. The action-coverage guard requires at least one row for every action derived from the resolve handlers.
 5. **Verify.** Run the resolve-mode unit suite. Record harness gaps in the PR.
 
 For a **changed or retired** link: update or keep a fallback/rejection row; do not delete the only coverage of a still-supported URI.
 
 ### Scope and limits
 
-- Platform exemplars teach the harness. Feature teams own full coverage of their actions (params, fallbacks, schemes, state variants).
+- The action-coverage guard enforces at least one row for every resolve-capable action. Feature teams own full branch coverage of their actions (params, fallbacks, schemes, state variants); one row per action is not exhaustive coverage.
 - This layer proves URI → intent. It does not mount React Navigation, prove production route registration, Back/startup stacks, OS dispatch, unlock, or process lifecycle.
 - Legacy switch-only actions (buy, sell, home, asset, send, create-account and others), SDK, WalletConnect and MWP paths stay outside this harness. Do not force them in, and do not add Appium for them automatically.
 - Fixture states: `baseline` plus named variants in the preset. Other tab layouts and feature-flag configurations are not covered unless a team adds a state.
-- Nothing enforces that a new action was added to the matrix. These instructions are the control; green CI on exemplars does not prove coverage of a new action.
 
 ## Signature Verification
 

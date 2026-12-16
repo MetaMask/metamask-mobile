@@ -10,6 +10,7 @@ import Engine from '../../Engine';
 import NavigationService from '../../NavigationService';
 import ReduxService from '../../redux';
 import type { DeeplinkManager } from '../DeeplinkManager';
+import { RESOLVE_CAPABLE_ACTIONS } from '../handlers/handleUniversalLink';
 import type { DeeplinkIntent } from '../types/DeeplinkIntent';
 import {
   DEEPLINK_URI_CASES,
@@ -40,6 +41,17 @@ jest.mock('react-native-branch', () => ({
   getLatestReferringParams: jest.fn().mockResolvedValue({}),
 }));
 
+// Deterministic app version so version-gated flags (Perps Pro) resolve the
+// same way in CI and locally.
+jest.mock('react-native-device-info', () => ({
+  __esModule: true,
+  getVersion: jest.fn(() => '99.0.0'),
+  getBuildNumber: jest.fn(() => '999'),
+  getBrand: jest.fn(() => 'Apple'),
+  getApplicationName: jest.fn(async () => 'MetaMask'),
+  getTotalMemorySync: jest.fn(() => 6 * 1024 ** 3),
+}));
+
 // The universal-link path only touches the manager for legacy actions
 // (send/wc) that are outside this suite.
 const deeplinkManager = {} as unknown as DeeplinkManager;
@@ -48,7 +60,9 @@ describe('parseDeeplink resolve contract (real URIs)', () => {
   const navigate = jest.fn();
   const reset = jest.fn();
 
-  const bindStore = (state: Parameters<typeof initialStateDeeplinks>[0]) => {
+  const bindStore = (
+    state: Parameters<typeof initialStateDeeplinks>[0],
+  ): ReturnType<typeof configureStore> => {
     const store = configureStore(initialStateDeeplinks(state));
     ReduxService.store = store;
     return store;
@@ -65,6 +79,27 @@ describe('parseDeeplink resolve contract (real URIs)', () => {
   afterEach(() => {
     NavigationService.resetForTesting();
     jest.restoreAllMocks();
+  });
+
+  describe('resolve-capable action coverage', () => {
+    const coveredActions = new Set(
+      DEEPLINK_URI_CASES.map((testCase) => testCase.action),
+    );
+
+    it.each(RESOLVE_CAPABLE_ACTIONS)(
+      'has at least one URI fixture row for %s',
+      (action) => {
+        expect(coveredActions.has(action)).toBe(true);
+      },
+    );
+
+    it('only exercises actions with a resolve handler', () => {
+      const resolveCapable = new Set(RESOLVE_CAPABLE_ACTIONS);
+      const unsupported = [...coveredActions].filter(
+        (action) => !resolveCapable.has(action),
+      );
+      expect(unsupported).toEqual([]);
+    });
   });
 
   describe.each(DEEPLINK_URI_CASES.map((testCase) => [testCase.id, testCase]))(

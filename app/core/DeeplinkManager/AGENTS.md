@@ -15,7 +15,7 @@ Read [Deeplink regression coverage](../../../docs/readme/deeplinking.md#deeplink
 
 ## Where the coverage lives
 
-- URI fixtures (shared schema + exemplars; **you append your rows**): [`__fixtures__/deeplinkUriCases.ts`](__fixtures__/deeplinkUriCases.ts)
+- URI fixtures (shared schema + action matrix; **you append your rows**): [`__fixtures__/deeplinkUriCases.ts`](__fixtures__/deeplinkUriCases.ts)
 - Unit contract (real parser, `resolve` mode — picks up new rows): [`utils/parseDeeplink.routes.test.ts`](utils/parseDeeplink.routes.test.ts)
 - Redux baseline / named states: [`tests/component-view/presets/deeplinks.ts`](../../../tests/component-view/presets/deeplinks.ts)
 - HTTP/Engine boundary hook: [`tests/component-view/api-mocking/deeplinkSwapToken.ts`](../../../tests/component-view/api-mocking/deeplinkSwapToken.ts)
@@ -23,6 +23,6 @@ Read [Deeplink regression coverage](../../../docs/readme/deeplinking.md#deeplink
 ## Rules
 
 - Author expected results independently of the code under test. Never derive them by calling the parser or handlers.
-- A new intent-capable action needs rows in `DEEPLINK_URI_CASES`. The checked-in list is exemplars only; your feature owns its scenarios. Nothing enforces this automatically.
+- Every resolve-capable action must have at least one row in `DEEPLINK_URI_CASES`. The unit suite derives `RESOLVE_CAPABLE_ACTIONS` from the resolve handlers and fails when coverage is missing or a fixture names an action without a resolve handler. The guard proves action-level coverage only; your feature still owns its branch, param and fallback scenarios.
 - Run the resolve-mode unit suite before marking the change complete. Commands are in the canonical section.
 - Legacy switch-only, SDK, WalletConnect and MWP paths are outside this harness. Do not force them in or add Appium.
