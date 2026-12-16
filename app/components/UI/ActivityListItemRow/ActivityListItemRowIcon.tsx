@@ -16,6 +16,7 @@ import type { ActivityListItemRowStyles } from './ActivityListItemRow.styles';
 import { getTokenImageSource } from './tokenIcon';
 import type { PerpsProviderType } from '@metamask/perps-controller';
 import PerpsTokenLogo from '../Perps/components/PerpsTokenLogo';
+import PerpsProviderLogos from '../Perps/components/PerpsProviderLogos';
 
 function TokenAvatar({
   fallbackIconName,
@@ -159,6 +160,22 @@ export function ActivityListItemRowIcon({
       tokens={tokens}
     />
   );
+
+  if (perpsProviderId && !perpsMarketSymbol) {
+    return (
+      <BadgeWrapper
+        position={BadgeWrapperPosition.BottomRight}
+        badge={
+          <PerpsProviderLogos
+            providerIds={[perpsProviderId]}
+            appearance="badge"
+          />
+        }
+      >
+        {avatar}
+      </BadgeWrapper>
+    );
+  }
 
   if (!networkImageSource) {
     return avatar;

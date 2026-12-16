@@ -20,7 +20,9 @@ import {
   PERPS_EVENT_VALUE,
   getPerpsDisplaySymbol,
   type PerpsMarketData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
+import { isStrictHexString } from '@metamask/utils';
 import { strings } from '../../../../../../locales/i18n';
 import { formatFundingPayment } from '../../../../UI/Perps/utils/formatUtils';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -39,7 +41,10 @@ import {
 import { ActivityDetailsSelectorsIDs } from '../../ActivityDetails.testIds';
 import { ActivityDetailsPerpsExplorerButton } from './ActivityDetailsPerpsExplorerButton';
 import { ActivityDetailsPerpsHero } from './ActivityDetailsPerpsHero';
-import { ActivityDetailsPerpsMetadata } from './ActivityDetailsPerpsMetadata';
+import {
+  ActivityDetailsPerpsMetadata,
+  ActivityDetailsPerpsVenueRow,
+} from './ActivityDetailsPerpsMetadata';
 import { ActivityDetailsPerpsStepTimeline } from './ActivityDetailsPerpsStepTimeline';
 import {
   formatPerpsFiat,
@@ -85,11 +90,17 @@ function toPerpsFundsStatus(
   return 'pending';
 }
 
-function useTradeAgain(asset: string | undefined) {
+function useTradeAgain(
+  asset: string | undefined,
+  providerId?: PerpsProviderType,
+) {
   const navigation = useNavigation<AppNavigationProp>();
   const market = useMemo<Partial<PerpsMarketData> | undefined>(
-    () => (asset ? { symbol: asset, name: asset } : undefined),
-    [asset],
+    () =>
+      asset
+        ? { symbol: asset, name: asset, ...(providerId && { providerId }) }
+        : undefined,
+    [asset, providerId],
   );
 
   return useCallback(() => {
@@ -146,7 +157,10 @@ function TradeDetails({
   transaction: PerpsTransaction;
 }) {
   const fill = transaction.fill;
-  const handleTradeAgain = useTradeAgain(transaction.asset);
+  const handleTradeAgain = useTradeAgain(
+    transaction.asset,
+    transaction.providerId,
+  );
 
   return (
     <ActivityDetailsTemplateFrame
@@ -160,6 +174,7 @@ function TradeDetails({
       metadata={
         <ActivityDetailSection>
           <StatusAndDateRows item={item} />
+          <ActivityDetailsPerpsVenueRow providerId={transaction.providerId} />
           <ActivityDetailRow
             label={strings('perps.transactions.position.size')}
             value={getPerpsPositionSize(fill)}
@@ -206,7 +221,9 @@ function TradeDetails({
       }
       footer={
         <>
-          <ActivityDetailsPerpsExplorerButton />
+          <ActivityDetailsPerpsExplorerButton
+            providerId={transaction.providerId}
+          />
           <ActivityDetailsDoItAgainButton
             label={strings('perps.transactions.trade_again')}
             onPress={handleTradeAgain}
@@ -225,7 +242,10 @@ function OrderDetails({
   transaction: PerpsTransaction;
 }) {
   const order = transaction.order;
-  const handleTryAgain = useTradeAgain(transaction.asset);
+  const handleTryAgain = useTradeAgain(
+    transaction.asset,
+    transaction.providerId,
+  );
   const shouldShowTryAgain =
     item.status === 'cancelled' || item.status === 'failed';
   const {
@@ -285,6 +305,7 @@ function OrderDetails({
             item={item}
             statusLabel={resolvePerpsOrderStatusLabel(item.status)}
           />
+          <ActivityDetailsPerpsVenueRow providerId={transaction.providerId} />
           <ActivityDetailRow
             label={strings('perps.transactions.order.size')}
             value={order?.size ? getPerpsPriceValue(order.size) : undefined}
@@ -309,7 +330,9 @@ function OrderDetails({
       }
       footer={
         <>
-          <ActivityDetailsPerpsExplorerButton />
+          <ActivityDetailsPerpsExplorerButton
+            providerId={transaction.providerId}
+          />
           {shouldShowTryAgain ? (
             <ActivityDetailsDoItAgainButton
               label={strings('perps.transactions.try_again')}
@@ -346,6 +369,7 @@ function FundingDetails({
       metadata={
         <ActivityDetailSection>
           <StatusAndDateRows item={item} />
+          <ActivityDetailsPerpsVenueRow providerId={transaction.providerId} />
           <ActivityDetailRow
             label={strings('perps.transactions.funding.rate')}
             value={funding?.rate}
@@ -372,7 +396,11 @@ function FundingDetails({
           />
         </ActivityDetailSection>
       }
-      footer={<ActivityDetailsPerpsExplorerButton />}
+      footer={
+        <ActivityDetailsPerpsExplorerButton
+          providerId={transaction.providerId}
+        />
+      }
     />
   );
 }
@@ -439,18 +467,26 @@ function FundsDetails({
 }) {
   const depositWithdrawal = transaction.depositWithdrawal;
   const openPerpsHome = useNavigateToPerpsHome();
-  // Provider-backed rows carry no `metamaskPay`; it is resolved from the local
-  // transaction behind this row's hash.
-  const pay = useActivityPayFiat(item);
+  const ledgerHash = depositWithdrawal?.txHash;
+  // Tagged ledger rows use the venue-scoped ID for navigation. Use the
+  // underlying hash only to look up local wallet metadata.
+  const walletItem = ledgerHash ? { ...item, hash: ledgerHash } : item;
+  const localTx = useLocalTransactionMeta(ledgerHash);
+  const pay = useActivityPayFiat(walletItem);
   const { depositRoute, destinationNetwork } =
-    usePerpsDepositTimelineConfig(item);
-  // The perps source prefixes wallet-originated funds movements with `wallet-`;
-  // only those carry a real on-chain `txHash` we can link to a block explorer.
-  // Other deposit/withdrawal ids (e.g. internal transfers) have no explorer tx.
-  const isWalletOriginated = transaction.id.startsWith('wallet-');
+    usePerpsDepositTimelineConfig(walletItem);
   const stepExplorerTarget =
-    isWalletOriginated && depositWithdrawal?.txHash
-      ? { chainId: item.chainId, hash: depositWithdrawal.txHash }
+    transaction.id.startsWith('wallet-') && ledgerHash
+      ? { chainId: item.chainId, hash: ledgerHash }
+      : undefined;
+  // A venue ledger hash can be an internal reference. Use a direct link only
+  // when the wallet confirms the hash and supplies the chain.
+  const walletHash = localTx?.hash;
+  const transactionTarget =
+    localTx?.chainId &&
+    walletHash?.length === 66 &&
+    isStrictHexString(walletHash)
+      ? { chainId: localTx.chainId, hash: walletHash }
       : undefined;
 
   if (!depositWithdrawal) {
@@ -469,7 +505,11 @@ function FundsDetails({
         />
       }
       metadata={
-        <ActivityDetailsPerpsMetadata item={item} isDeposit={isDeposit} />
+        <ActivityDetailsPerpsMetadata
+          item={item}
+          isDeposit={isDeposit}
+          providerId={transaction.providerId}
+        />
       }
       details={
         <PerpsFundsDetailsBody
@@ -487,10 +527,18 @@ function FundsDetails({
         />
       }
       footer={
-        <ActivityDetailsDoItAgainButton
-          label={getPerpsFundsCtaLabel(item.status, isDeposit)}
-          onPress={openPerpsHome}
-        />
+        <>
+          {transaction.providerId ? (
+            <ActivityDetailsPerpsExplorerButton
+              providerId={transaction.providerId}
+              transactionTarget={transactionTarget}
+            />
+          ) : null}
+          <ActivityDetailsDoItAgainButton
+            label={getPerpsFundsCtaLabel(item.status, isDeposit)}
+            onPress={openPerpsHome}
+          />
+        </>
       }
     />
   );

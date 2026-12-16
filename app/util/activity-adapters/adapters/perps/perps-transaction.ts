@@ -235,8 +235,11 @@ export function mapPerpsTransaction({
       chainId: resolvedChainId,
       status: mapDepositWithdrawalStatus(dw.status),
       timestamp,
-      hash: dw.txHash || id,
+      // Ledger references are venue-local; keep the row identity venue-scoped.
+      // Wallet-originated and legacy untagged rows retain their original hash.
+      hash: transaction.providerId ? id : dw.txHash || id,
       data: {
+        ...perpsProviderId,
         token: {
           ...toAssetToken(
             String(dw.amountNumber),
@@ -262,6 +265,7 @@ export function mapPerpsTransaction({
       timestamp,
       hash: id,
       data: {
+        ...perpsProviderId,
         token: toToken(f.feeNumber, direction, quoteAsset),
         // Market the funding accrued on (e.g. BTC) — rows render it as the
         // subtitle. No amount: funding is denominated in the quote currency.

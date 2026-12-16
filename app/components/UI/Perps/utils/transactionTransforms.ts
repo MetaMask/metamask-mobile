@@ -980,12 +980,13 @@ export function transformFundingToTransactions(
   funding: Funding[],
 ): PerpsTransaction[] {
   return funding.map((fundingItem) => {
-    const { symbol, amountUsd, rate, timestamp } = fundingItem;
+    const { symbol, amountUsd, rate, timestamp, providerId } = fundingItem;
 
     const isPositive = BigNumber(amountUsd).isGreaterThan(0);
 
     return {
-      id: `funding-${timestamp}-${symbol}`,
+      id: `funding-${providerId ? `${providerId}-` : ''}${timestamp}-${symbol}`,
+      ...(providerId && { providerId }),
       type: 'funding',
       category: 'funding_fee',
       title: `${isPositive ? 'Received' : 'Paid'} funding fee`,
@@ -1014,7 +1015,8 @@ export function transformUserHistoryToTransactions(
   return userHistory
     .filter((item) => item.status === 'completed')
     .map((item) => {
-      const { id, timestamp, type, amount, asset, txHash, status } = item;
+      const { id, timestamp, type, amount, asset, txHash, status, providerId } =
+        item;
 
       const isDeposit = type === 'deposit';
 
@@ -1040,7 +1042,8 @@ export function transformUserHistoryToTransactions(
           });
 
       return {
-        id: `${type}-${id}`,
+        id: `${type}-${providerId ? `${providerId}-` : ''}${id}`,
+        ...(providerId && { providerId }),
         type: isDeposit ? 'deposit' : 'withdrawal',
         category: isDeposit ? 'deposit' : 'withdrawal',
         title,

@@ -1,3 +1,4 @@
+import { Box } from '@metamask/design-system-react-native';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import {
   hasTransactionType,
@@ -26,6 +27,11 @@ import React, {
 } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
+import Banner, {
+  BannerAlertSeverity,
+  BannerVariant,
+} from '../../../component-library/components/Banners/Banner';
+import { PROVIDER_DISPLAY_INFO } from '../../UI/Perps/components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import { useSelector } from 'react-redux';
 import Animated, {
   runOnJS,
@@ -93,6 +99,10 @@ import { type ActivityListItem } from './types';
 import {
   getGroupedActivityListItemKey,
   groupActivityListItems,
+  PERPS_FUNDING_KINDS,
+  PERPS_FUNDS_KINDS,
+  PERPS_ORDER_KINDS,
+  PERPS_TRADE_KINDS,
   preferLocalOrApiActivityItem,
   type ActivityKind,
   type GroupedActivityListItem,
@@ -138,6 +148,12 @@ import { PERPS_TRANSACTION_TYPES } from '../../../util/transactions/perps';
 const confirmedEvmOverscan = 5;
 const visibilityConfig = { itemVisiblePercentThreshold: 1 };
 const NO_LIMIT_ORDERS: LimitOrder[] = [];
+const PERPS_HISTORY_SOURCE_KINDS = {
+  fills: PERPS_TRADE_KINDS,
+  orders: PERPS_ORDER_KINDS,
+  funding: PERPS_FUNDING_KINDS,
+  userHistory: PERPS_FUNDS_KINDS,
+};
 
 type ActivityFlashListProps = FlashListProps<GroupedActivityListItem> & {
   ref?: React.Ref<FlashListRef<GroupedActivityListItem>>;
@@ -1071,6 +1087,61 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       isPerpsEnabled &&
       perps.items.length > 0;
 
+    const perpsHistoryWarnings = useMemo(() => {
+      if (
+        typeFilter !== ActivityTypeFilter.Perps ||
+        isRelevantActivityLoading
+      ) {
+        return [];
+      }
+
+      const providers = new Set(
+        perps.historyFailures
+          ?.filter(
+            ({ source }) =>
+              !subFilterKinds ||
+              PERPS_HISTORY_SOURCE_KINDS[source].some((kind) =>
+                subFilterKinds.has(kind),
+              ),
+          )
+          .map(({ providerId }) => providerId),
+      );
+      if (perps.error) {
+        providers.add(undefined);
+      }
+      return [...providers].map((providerId) => ({
+        key: providerId ?? 'perps-history',
+        title: providerId
+          ? strings('activity_view.perps_venue_unavailable', {
+              venue: PROVIDER_DISPLAY_INFO[providerId].name,
+            })
+          : strings('activity_view.perps_history_unavailable'),
+      }));
+    }, [
+      isRelevantActivityLoading,
+      perps.error,
+      perps.historyFailures,
+      subFilterKinds,
+      typeFilter,
+    ]);
+
+    const activityListHeader = perpsHistoryWarnings.length ? (
+      <>
+        {header}
+        {perpsHistoryWarnings.map(({ key, title }) => (
+          <Box key={key} className="px-4 py-2" accessible={false}>
+            <Banner
+              variant={BannerVariant.Alert}
+              severity={BannerAlertSeverity.Warning}
+              title={title}
+            />
+          </Box>
+        ))}
+      </>
+    ) : (
+      header
+    );
+
     const renderEmptyList = () => (
       <View style={styles.emptyList}>
         <ActivityEmptyState
@@ -1215,11 +1286,13 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                       renderItem={renderItem}
                       keyExtractor={generateGroupedKey}
                       getItemType={getGroupedItemType}
-                      ListHeaderComponent={header}
+                      ListHeaderComponent={activityListHeader}
                       ListEmptyComponent={
                         isRelevantActivityLoading
                           ? renderInitialLoading
-                          : renderEmptyList
+                          : perpsHistoryWarnings.length === 0
+                            ? renderEmptyList
+                            : undefined
                       }
                       ListFooterComponent={footerComponent}
                       maintainVisibleContentPosition={{

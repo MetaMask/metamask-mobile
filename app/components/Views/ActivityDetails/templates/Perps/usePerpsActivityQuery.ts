@@ -6,7 +6,10 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import type { CaipAccountId, CaipChainId } from '@metamask/utils';
-import type { OrderFill } from '@metamask/perps-controller';
+import {
+  HistoryDiscoveryError,
+  type OrderFill,
+} from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
 import { settleHistoryLegs } from '../../../../UI/Perps/utils/settleHistoryLegs';
 import { MINUTE } from '../../../../../constants/time';
@@ -35,6 +38,35 @@ import {
   walletPerpsWithdrawalsToRequests,
 } from '../../../../UI/Perps/utils/transactionTransforms';
 
+interface PerpsActivityHistoryFailure {
+  source: 'fills' | 'orders' | 'funding' | 'userHistory';
+  providerId?: HistoryDiscoveryError['failures'][number]['providerId'];
+}
+
+async function recoverPartialHistory<Row>(
+  read: Promise<Row[]>,
+  source: PerpsActivityHistoryFailure['source'],
+  getRows: (
+    partial: HistoryDiscoveryError['partial'],
+  ) => readonly Row[] | undefined,
+  historyFailures: PerpsActivityHistoryFailure[],
+): Promise<Row[]> {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof HistoryDiscoveryError) {
+      const rows = getRows(error.partial);
+      if (rows !== undefined) {
+        historyFailures.push(
+          ...error.failures.map(({ providerId }) => ({ source, providerId })),
+        );
+        return [...rows];
+      }
+    }
+    throw error;
+  }
+}
+
 interface PerpsActivityPage {
   transactions: PerpsTransaction[];
   /**
@@ -42,6 +74,7 @@ interface PerpsActivityPage {
    * without refetching; they are turned into transactions when the list is assembled.
    */
   fills: OrderFill[];
+  historyFailures?: PerpsActivityHistoryFailure[];
   nextCursor?: number;
 }
 
@@ -66,7 +99,7 @@ async function fetchPerpsActivityPage({
 }: {
   accountId?: CaipAccountId;
   cursor?: number;
-}) {
+}): Promise<PerpsActivityPage> {
   const controller = Engine.context.PerpsController;
   const provider = controller?.getActiveProviderOrNull();
   if (!controller || !provider) {
@@ -75,6 +108,9 @@ async function fetchPerpsActivityPage({
 
   const now = Date.now();
   const maxStartTime = now - MAX_LOOKBACK_MS;
+  const historyFailures: PerpsActivityHistoryFailure[] = [];
+  // Otherwise venue implementations may return [] for an unavailable read.
+  const strictOptions = { throwOnUnavailable: true };
 
   if (cursor !== undefined) {
     if (cursor <= maxStartTime) {
@@ -82,16 +118,23 @@ async function fetchPerpsActivityPage({
     }
 
     const startTime = Math.max(cursor - PAGE_WINDOW_MS, maxStartTime);
-    const olderFunding = await provider.getFunding({
-      accountId,
-      startTime,
-      endTime: cursor,
-    });
+    const olderFunding = await recoverPartialHistory(
+      provider.getFunding({
+        accountId,
+        startTime,
+        endTime: cursor,
+        ...strictOptions,
+      }),
+      'funding',
+      (partial) => (partial.method === 'getFunding' ? partial.rows : undefined),
+      historyFailures,
+    );
     const nextCursor = cursor - PAGE_WINDOW_MS;
 
     return {
       transactions: transformFundingToTransactions(olderFunding),
       fills: [],
+      historyFailures,
       nextCursor: nextCursor > maxStartTime ? nextCursor : undefined,
     };
   }
@@ -100,15 +143,37 @@ async function fetchPerpsActivityPage({
   // not blank the whole list.
   const { fills, orders, funding, userHistory } = await settleHistoryLegs(
     {
-      fills: controller.getOrderFills(
-        { accountId, aggregateByTime: false },
-        { forceRefresh: true },
+      fills: recoverPartialHistory(
+        controller.getOrderFills(
+          { accountId, aggregateByTime: false, ...strictOptions },
+          { forceRefresh: true },
+        ),
+        'fills',
+        (partial) =>
+          partial.method === 'getOrderFills' ? partial.rows : undefined,
+        historyFailures,
       ),
       orders: controller.getOrders({ accountId }, { forceRefresh: true }),
-      funding: controller.getFunding({ accountId }, { forceRefresh: true }),
-      userHistory: provider.getUserHistory({ accountId }),
+      funding: recoverPartialHistory(
+        controller.getFunding(
+          { accountId, ...strictOptions },
+          { forceRefresh: true },
+        ),
+        'funding',
+        (partial) =>
+          partial.method === 'getFunding' ? partial.rows : undefined,
+        historyFailures,
+      ),
+      userHistory: recoverPartialHistory(
+        provider.getUserHistory({ accountId, ...strictOptions }),
+        'userHistory',
+        (partial) =>
+          partial.method === 'getUserHistory' ? partial.rows : undefined,
+        historyFailures,
+      ),
     },
     'Perps activity',
+    (source) => historyFailures.push({ source }),
   );
 
   // Keyed by providerId + orderId: venue-local order ids can collide in
@@ -135,6 +200,7 @@ async function fetchPerpsActivityPage({
   return {
     transactions,
     fills: enrichedFills,
+    historyFailures,
     nextCursor: nextCursor > maxStartTime ? nextCursor : undefined,
   };
 }
@@ -195,7 +261,10 @@ export function usePerpsActivityQuery(
     // single venue never shows the other mode's cached rows.
     queryKey: ['perpsActivity', accountId ?? null, activeProvider ?? null],
     queryFn: ({ pageParam }: { pageParam: number | undefined }) =>
-      fetchPerpsActivityPage({ accountId, cursor: pageParam }),
+      fetchPerpsActivityPage({
+        accountId,
+        cursor: pageParam,
+      }),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (lastPage: PerpsActivityPage) => lastPage.nextCursor,
     enabled,
@@ -280,8 +349,14 @@ export function usePerpsActivityQuery(
     );
   }, [query.data, walletDeposits, walletWithdrawals, fillDisplay]);
 
+  const historyFailures = useMemo(
+    () => query.data?.pages.flatMap((page) => page.historyFailures ?? []) ?? [],
+    [query.data],
+  );
+
   return {
     ...query,
     transactions,
+    historyFailures,
   };
 }

@@ -8,6 +8,7 @@ import { ensureError } from '../../../../util/errorUtils';
  *
  * @param legs - Named history reads, started by the caller.
  * @param context - Label used in the reported error message.
+ * @param onFailure - Optional callback for callers that surface failed reads.
  * @returns The resolved value of each leg, `[]` for failed ones.
  */
 export async function settleHistoryLegs<
@@ -15,18 +16,20 @@ export async function settleHistoryLegs<
 >(
   legs: Legs,
   context: string,
+  onFailure?: (name: Extract<keyof Legs, string>) => void,
 ): Promise<{ [K in keyof Legs]: Awaited<Legs[K]> }> {
-  const names = Object.keys(legs);
+  const names = Object.keys(legs) as Extract<keyof Legs, string>[];
   const results = await Promise.allSettled(Object.values(legs));
 
   const failures = results.flatMap((result, index) =>
     result.status === 'rejected' ? [{ name: names[index], result }] : [],
   );
-  failures.forEach(({ name, result }) =>
+  failures.forEach(({ name, result }) => {
+    onFailure?.(name);
     Logger.error(ensureError(result.reason), {
       message: `${context} ${name} failed`,
-    }),
-  );
+    });
+  });
   if (failures.length === results.length) {
     throw failures[0].result.reason;
   }
