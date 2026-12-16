@@ -1,5 +1,6 @@
 import {
   findDisclaimerByKeyword,
+  getIdosPrivacyNoticeUrl,
   groupDisclaimers,
   isListedIdosDocument,
 } from './partnerDisclaimers';
@@ -56,19 +57,36 @@ describe('findDisclaimerByKeyword', () => {
     ).toBe(idosPrivacy);
   });
 
-  it('can target the privacy notice without matching the privacy policy', () => {
-    const privacyNotice = disclaimer('idOS:privacy-2', 'idos-privacy-notice');
-
-    expect(
-      findDisclaimerByKeyword([idosPrivacy, privacyNotice], 'privacy-notice'),
-    ).toBe(privacyNotice);
-    expect(
-      findDisclaimerByKeyword([idosPrivacy], 'privacy-notice'),
-    ).toBeUndefined();
-  });
-
   it('returns undefined when the backend renamed the key', () => {
     expect(findDisclaimerByKeyword([idosTerms], 'privacy')).toBeUndefined();
+  });
+});
+
+describe('getIdosPrivacyNoticeUrl', () => {
+  const policy = disclaimer('idOS:policy', 'idos-privacy-policy');
+
+  it.each([
+    ['notice', 'idOS Privacy Notice'],
+    ['IDOS_PRIVACY_NOTICE', 'Notice'],
+  ])(
+    'links the hidden catalog Notice for key %s and title %s',
+    (key, title) => {
+      const notice = { ...disclaimer('idOS:notice', key), title };
+
+      expect(isListedIdosDocument(notice)).toBe(false);
+      expect(getIdosPrivacyNoticeUrl([policy, notice])).toBe(notice.url);
+    },
+  );
+
+  it('uses the published Notice instead of the Policy for a blank Notice URL', () => {
+    const notice = {
+      ...disclaimer('idOS:notice', 'idos-privacy-notice'),
+      url: ' ',
+    };
+
+    expect(getIdosPrivacyNoticeUrl([policy, notice])).toBe(
+      'https://www.idos.network/legal/privacy-notice',
+    );
   });
 });
 

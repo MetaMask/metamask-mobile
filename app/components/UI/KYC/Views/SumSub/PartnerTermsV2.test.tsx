@@ -388,20 +388,31 @@ describe('KycPartnerTermsV2', () => {
     ).toBeEnabled();
   });
 
-  it('keeps the consent sentence readable when no idOS privacy document matches', () => {
-    const { getByTestId, queryByTestId } = renderScreen([
-      IDOS_TERMS,
-      SUMSUB_NOTICE,
-    ]);
+  it('opens the published Notice without consenting when only the Policy is listed', () => {
+    const openUrlSpy = jest
+      .spyOn(Linking, 'openURL')
+      .mockResolvedValue(undefined);
+    const { getByRole, getByTestId } = renderWithProvider(
+      <KycPartnerTermsV2
+        disclaimers={[
+          IDOS_TERMS,
+          IDOS_PRIVACY,
+          IDOS_TRANSPARENCY,
+          SUMSUB_NOTICE,
+        ]}
+        dataRecipient="kalshi"
+        onAgree={mockOnAgree}
+      />,
+    );
 
-    expect(
-      getByTestId(KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT),
-    ).toHaveTextContent(
-      'I explicitly consent to idOS Association processing my facial images and the biometric data derived from them to verify my identity, as described in the idOS Privacy Notice.',
+    fireEvent.press(getByRole('link', { name: 'idOS Privacy Notice' }));
+
+    expect(openUrlSpy).toHaveBeenCalledWith(
+      'https://www.idos.network/legal/privacy-notice',
     );
     expect(
-      queryByTestId(KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_LINK),
-    ).not.toBeOnTheScreen();
+      getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
+    ).toBeDisabled();
   });
 
   it('links the footer agreement to the idOS terms document', () => {
