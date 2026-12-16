@@ -38,6 +38,8 @@ import {
 import type { ImmersveService } from './services/ImmersveService';
 import type { ImmersveProviderConfig } from './services/immersve-config';
 import Logger from '../../../../util/Logger';
+import { toTokenMinimalUnit } from '../../../../util/number/bigint';
+import { encodeErc20ApproveCalldata } from './utils/encodeErc20ApproveCalldata';
 
 jest.mock('./CardTokenStore');
 jest.mock('./CardOnboardingStore');
@@ -3511,7 +3513,14 @@ describe('CardController — data pass-throughs', () => {
       subscribedHandlers: ((meta: unknown) => void)[];
       addTransactionBatchCalls: unknown[][];
       signPersonalMessageCalls: unknown[][];
-      transactionsState: { id: string; batchId?: string; hash?: string }[];
+      transactionsState: {
+        id: string;
+        batchId?: string;
+        hash?: string;
+        status?: string;
+        chainId?: string;
+        txParams?: { to?: string; from?: string; data?: string };
+      }[];
     }
 
     function buildLinkMessenger({
@@ -3519,11 +3528,7 @@ describe('CardController — data pass-throughs', () => {
       transactionsStateOverride,
     }: {
       addTransactionBatchResult?: () => Promise<{ batchId: string }>;
-      transactionsStateOverride?: {
-        id: string;
-        batchId?: string;
-        hash?: string;
-      }[];
+      transactionsStateOverride?: LinkMessengerHandle['transactionsState'];
     } = {}): LinkMessengerHandle {
       const confirmedHandlers: ((meta: unknown) => void)[] = [];
       const failedHandlers: ((payload: unknown) => void)[] = [];
@@ -4306,6 +4311,263 @@ describe('CardController — data pass-throughs', () => {
           }),
           mockTokenSet,
         );
+      });
+
+      const bothApprovals = (
+        premium: string,
+      ): {
+        vault: 'standard' | 'premium';
+        tokenAddress: string;
+        spender: string;
+        decimals: number;
+        caipChainId: 'eip155:143';
+      }[] => [
+        {
+          vault: 'standard' as const,
+          tokenAddress: TOKEN_ADDRESS,
+          spender: DELEGATION_CONTRACT,
+          decimals: 6,
+          caipChainId: 'eip155:143' as const,
+        },
+        {
+          vault: 'premium' as const,
+          tokenAddress: premium,
+          spender: DELEGATION_CONTRACT,
+          decimals: 6,
+          caipChainId: 'eip155:143' as const,
+        },
+      ];
+
+      const zeroAllowances = (
+        premium: string,
+      ): { tokenAddress: string; spender: string; allowance: string }[] => [
+        {
+          tokenAddress: TOKEN_ADDRESS,
+          spender: DELEGATION_CONTRACT,
+          allowance: '0',
+        },
+        {
+          tokenAddress: premium,
+          spender: DELEGATION_CONTRACT,
+          allowance: '0',
+        },
+      ];
+
+      it('submits again when a confirmed approve is stale and the allowance is zero', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(zeroAllowances(premium)),
+        });
+        const handle = buildLinkMessenger({
+          transactionsStateOverride: [
+            {
+              id: 'stale',
+              status: 'confirmed',
+              hash: '0xstale',
+              chainId: '0x8f',
+              txParams: {
+                to: TOKEN_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(DELEGATION_CONTRACT, '0'),
+              },
+            },
+            { id: 'tx-1', batchId: 'batch-1', hash: '0xfresh' },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        const linkPromise = controller.linkMoneyAccountCard({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: '10',
+          approveBothVaults: true,
+          fundedVault: 'standard',
+        });
+        await waitFor(() => handle.addTransactionBatchCalls.length === 1);
+        handle.emitConfirmed({ hash: '0xfresh' });
+        await waitFor(() => handle.addTransactionBatchCalls.length === 2);
+        handle.emitConfirmed({ hash: '0xfresh' });
+        await linkPromise;
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(2);
+      });
+
+      it('waits for a pending approve of the requested amount', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const requested = toTokenMinimalUnit('10', 6).toString();
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(zeroAllowances(premium)),
+        });
+        const handle = buildLinkMessenger({
+          transactionsStateOverride: [
+            {
+              id: 'pending-standard',
+              status: 'submitted',
+              chainId: '0x8f',
+              txParams: {
+                to: TOKEN_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(
+                  DELEGATION_CONTRACT,
+                  requested,
+                ),
+              },
+            },
+            { id: 'tx-1', batchId: 'batch-1', hash: '0xpremium' },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        const linkPromise = controller.linkMoneyAccountCard({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: '10',
+          approveBothVaults: true,
+        });
+        await waitFor(() => handle.subscribedHandlers.length === 1);
+        handle.emitConfirmed({ id: 'pending-standard', hash: '0xstandard' });
+        await waitFor(() => handle.addTransactionBatchCalls.length === 1);
+        handle.emitConfirmed({ id: 'tx-1', hash: '0xpremium' });
+        await linkPromise;
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(1);
+        expect(provider.completeMoneyAccountLink).toHaveBeenCalledWith(
+          expect.objectContaining({
+            confirmedApprovals: expect.arrayContaining([
+              expect.objectContaining({ txHash: '0xpremium' }),
+            ]),
+          }),
+          mockTokenSet,
+        );
+      });
+
+      it('does not submit over a conflicting pending approval', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(zeroAllowances(premium)),
+        });
+        const handle = buildLinkMessenger({
+          transactionsStateOverride: [
+            {
+              id: 'pending-revoke',
+              status: 'submitted',
+              chainId: '0x8f',
+              txParams: {
+                to: TOKEN_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(DELEGATION_CONTRACT, '0'),
+              },
+            },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        await expect(
+          controller.linkMoneyAccountCard({
+            moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+            delegationAmountHuman: '10',
+            approveBothVaults: true,
+          }),
+        ).rejects.toThrow(/conflicts/);
+        expect(handle.addTransactionBatchCalls).toHaveLength(0);
+        expect(provider.completeMoneyAccountLink).not.toHaveBeenCalled();
+      });
+
+      it('does not treat an unresolved confirmation as a finished approval', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(zeroAllowances(premium)),
+        });
+        const handle = buildLinkMessenger({
+          transactionsStateOverride: [
+            {
+              id: 'unhashed',
+              status: 'confirmed',
+              chainId: '0x8f',
+              txParams: {
+                to: TOKEN_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(DELEGATION_CONTRACT, '1'),
+              },
+            },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        await expect(
+          controller.linkMoneyAccountCard({
+            moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+            delegationAmountHuman: '10',
+            approveBothVaults: true,
+          }),
+        ).rejects.toThrow(/unresolved/);
+        expect(handle.addTransactionBatchCalls).toHaveLength(0);
+      });
+
+      it('keeps a revoke on the single-token path', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+        });
+        const handle = buildLinkMessenger();
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        const linkPromise = controller.linkMoneyAccountCard({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: '0',
+          approveBothVaults: true,
+        });
+        await waitFor(() => handle.addTransactionBatchCalls.length === 1);
+        handle.emitConfirmed();
+        await linkPromise;
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(1);
+        expect(provider.readMoneyAccountApprovalAllowances).toBeUndefined();
       });
 
       it('submits the approve on the prepared chain when that chain is sponsored', async () => {

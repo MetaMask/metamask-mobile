@@ -1,5 +1,6 @@
 import { TransactionStatus } from '@metamask/transaction-controller';
 import type { CaipChainId } from '@metamask/utils';
+import { ethers } from 'ethers';
 
 import {
   getVaultPresence,
@@ -61,6 +62,7 @@ export interface ObservedApprovalTransaction {
   id: string;
   status: string;
   hash?: string;
+  chainId?: string;
   to?: string;
   from?: string;
   data?: string;
@@ -68,8 +70,8 @@ export interface ObservedApprovalTransaction {
 
 export type ApprovalObservation =
   | { kind: 'none' }
-  | { kind: 'pending'; id: string }
-  | { kind: 'confirmed'; id: string; hash: string }
+  | { kind: 'pending'; id: string; amount: string }
+  | { kind: 'confirmed'; id: string; hash: string; amount: string }
   | { kind: 'failed' }
   | { kind: 'unknown'; status: string };
 
@@ -210,7 +212,9 @@ export const partitionMoneyAccountApprovals = ({
       );
     }
     const current = BigInt(reading.allowance);
-    const requested = requestedByToken[target.tokenAddress.toLowerCase()];
+    const requested = Object.entries(requestedByToken).find(([tokenAddress]) =>
+      sameAddress(tokenAddress, target.tokenAddress),
+    )?.[1];
     if (requested === undefined) {
       throw new Error(`Missing requested allowance for ${target.tokenAddress}`);
     }
@@ -220,44 +224,91 @@ export const partitionMoneyAccountApprovals = ({
     }
     // A positive allowance is a spending limit the user already set.
     satisfied.push(target);
-    if (current < requested) {
-      continue;
-    }
   }
   return { submit, satisfied };
 };
 
-const spenderInCalldata = (
+const APPROVE_INTERFACE = new ethers.utils.Interface([
+  'function approve(address spender, uint256 value)',
+]);
+const APPROVE_SELECTOR = '0x095ea7b3';
+
+const decodeApprove = (
   data: string | undefined,
-  spender: string,
-): boolean =>
-  Boolean(data?.toLowerCase().includes(spender.slice(2).toLowerCase()));
+): { spender: string; amount: string } | null => {
+  if (!data?.toLowerCase().startsWith(APPROVE_SELECTOR)) {
+    return null;
+  }
+  try {
+    const decoded = APPROVE_INTERFACE.decodeFunctionData('approve', data);
+    const spender = decoded.spender;
+    const value = decoded.value;
+    if (typeof spender !== 'string' || value === undefined) {
+      return null;
+    }
+    return { spender, amount: BigInt(value.toString()).toString() };
+  } catch {
+    return null;
+  }
+};
+
+const sameChain = (
+  left: string | undefined,
+  right: string | undefined,
+): boolean => {
+  if (!left || !right) {
+    return false;
+  }
+  try {
+    return BigInt(left) === BigInt(right);
+  } catch {
+    return left.toLowerCase() === right.toLowerCase();
+  }
+};
 
 /**
- * The newest matching approve wins. A confirmed transaction without a hash
- * stays unknown so the caller does not treat it as finished.
+ * The newest exact approve wins. Calldata must decode as
+ * approve(spender, amount) for this owner, token and chain. A confirmed
+ * transaction without a hash stays unknown.
  */
 export const observeApprovalTransaction = (
   transactions: ObservedApprovalTransaction[],
-  target: { tokenAddress: string; spender: string; from: string },
+  target: {
+    tokenAddress: string;
+    spender: string;
+    from: string;
+    chainId: string;
+    amount?: string;
+  },
 ): ApprovalObservation => {
-  const matches = transactions.filter(
-    (transaction) =>
+  const matches = transactions.filter((transaction) => {
+    const decoded = decodeApprove(transaction.data);
+    return (
+      decoded !== null &&
       sameAddress(transaction.to, target.tokenAddress) &&
       sameAddress(transaction.from, target.from) &&
-      spenderInCalldata(transaction.data, target.spender),
-  );
+      sameAddress(decoded.spender, target.spender) &&
+      sameChain(transaction.chainId, target.chainId) &&
+      (target.amount === undefined || decoded.amount === target.amount)
+    );
+  });
   const latest = matches[matches.length - 1];
-  if (!latest) {
+  const decoded = latest ? decodeApprove(latest.data) : null;
+  if (!latest || !decoded) {
     return { kind: 'none' };
   }
   if (latest.status === TransactionStatus.confirmed) {
     return latest.hash
-      ? { kind: 'confirmed', id: latest.id, hash: latest.hash }
+      ? {
+          kind: 'confirmed',
+          id: latest.id,
+          hash: latest.hash,
+          amount: decoded.amount,
+        }
       : { kind: 'unknown', status: latest.status };
   }
   if (PENDING_STATUSES.has(latest.status)) {
-    return { kind: 'pending', id: latest.id };
+    return { kind: 'pending', id: latest.id, amount: decoded.amount };
   }
   if (FAILED_STATUSES.has(latest.status)) {
     return { kind: 'failed' };
