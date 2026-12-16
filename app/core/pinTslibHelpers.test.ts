@@ -5,6 +5,9 @@ import {
 } from 'tslib';
 import { pinTslibHelpers } from './pinTslibHelpers';
 
+// testSetup.js stubs the module with configurable globals; test the real pin.
+jest.unmock('./pinTslibHelpers');
+
 type Get = (
   receiver: object,
   state: WeakMap<object, unknown> | WeakSet<object>,
