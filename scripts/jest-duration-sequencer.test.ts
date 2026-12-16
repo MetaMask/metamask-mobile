@@ -130,16 +130,12 @@ describe('binPackByDuration', () => {
 });
 
 describe('loadTimings', () => {
-  it('returns an empty object when the file is missing', () => {
-    expect(loadTimings(path.join(tmpDir, 'missing.json'))).toEqual({});
-  });
-
-  it('returns an empty object when the file is not valid JSON', () => {
-    expect(loadTimings(writeTimings('bad.json', '{not valid'))).toEqual({});
-  });
-
-  it('returns an empty object when the JSON is not an object map', () => {
-    expect(loadTimings(writeTimings('array.json', '[1, 2, 3]'))).toEqual({});
+  it.each([
+    ['missing', (): string => path.join(tmpDir, 'missing.json')],
+    ['not valid JSON', (): string => writeTimings('bad.json', '{not valid')],
+    ['not an object map', (): string => writeTimings('array.json', '[1, 2, 3]')],
+  ])('returns an empty object when the file is %s', (_label, fileFor) => {
+    expect(loadTimings(fileFor())).toEqual({});
   });
 
   it('keeps only positive finite numeric entries', () => {

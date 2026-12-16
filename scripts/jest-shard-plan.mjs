@@ -1,13 +1,7 @@
 /**
- * Duration-balanced sharding helpers for component view tests.
- *
- * Jest's default `--shard` splits by a SHA-1 hash of each path, so shards end
- * up with similar file counts but very different wall-clock time. This
- * sequencer bin-packs files by recorded warm duration instead. Timings come
- * from `tests/component-view/shard-timings.json`, refreshed by
- * `scripts/update-cv-shard-timings.mjs`.
- *
- * Consumed by `jest-duration-sequencer.js`, which Jest loads via `testSequencer`.
+ * Duration-balanced sharding helpers for component view tests. Consumed by
+ * `jest-duration-sequencer.js`; timings come from
+ * `tests/component-view/shard-timings.json` (see `update-cv-shard-timings.mjs`).
  */
 
 import fs from 'node:fs';
@@ -46,8 +40,8 @@ export function computeMedian(values) {
 }
 
 /**
- * Loads recorded per-file durations in ms. Missing or malformed files yield `{}`
- * so a broken timings file degrades to size-based sharding instead of failing.
+ * Loads recorded per-file durations in ms. A missing or malformed file yields
+ * `{}`, which degrades sharding to file size instead of failing the run.
  *
  * @param {string} timingsPath
  * @returns {Record<string, number>}
@@ -71,26 +65,10 @@ export function loadTimings(timingsPath) {
 }
 
 /**
- * @param {{ path: string, context: { hasteFS?: { getSize(p: string): number | null } } }} testItem
- * @returns {number}
- */
-function getFileSizeFallback(testItem) {
-  const hasteSize = testItem.context.hasteFS?.getSize(testItem.path);
-  if (typeof hasteSize === 'number' && hasteSize > 0) return hasteSize;
-  try {
-    const statSize = fs.statSync(testItem.path).size;
-    if (statSize > 0) return statSize;
-  } catch {
-    // Synthetic paths (e.g. unit tests) have no file on disk.
-  }
-  return 1;
-}
-
-/**
- * Partitions tests into `shardCount` bins with deterministic Longest Processing
- * Time (LPT) bin-packing. Files without a recorded duration take the median of
- * the recorded ones, or their size in bytes when no timings exist. Ties break
- * on the repo-relative path, so every shard computes the same partition.
+ * Partitions tests into `shardCount` bins by deterministic Longest Processing
+ * Time (LPT) bin-packing. Unrecorded files weigh the median recorded duration,
+ * or their size in bytes when no timings exist. Ties break on the repo-relative
+ * path, so every shard computes the same partition.
  *
  * @template {{ path: string, context: { config: { rootDir: string }, hasteFS?: { getSize(p: string): number | null } } }} T
  * @param {T[]} tests
@@ -113,18 +91,13 @@ export function binPackByDuration(tests, timings, shardCount) {
     const recorded = timings[relativePath];
     const isValid =
       typeof recorded === 'number' && Number.isFinite(recorded) && recorded > 0;
-    return {
-      test: testItem,
-      relativePath,
-      recorded: isValid ? recorded : undefined,
-    };
+    return { test: testItem, relativePath, recorded: isValid ? recorded : undefined };
   });
 
   const knownDurations = withPaths
     .map((entry) => entry.recorded)
     .filter((value) => value !== undefined);
-  const pool =
-    knownDurations.length > 0 ? knownDurations : Object.values(timings);
+  const pool = knownDurations.length > 0 ? knownDurations : Object.values(timings);
   const medianFallback = pool.length > 0 ? computeMedian(pool) : undefined;
 
   const weighted = withPaths
@@ -132,16 +105,15 @@ export function binPackByDuration(tests, timings, shardCount) {
       test: entry.test,
       relativePath: entry.relativePath,
       weight:
-        entry.recorded ?? medianFallback ?? getFileSizeFallback(entry.test),
+        entry.recorded ??
+        medianFallback ??
+        entry.test.context.hasteFS?.getSize(entry.test.path) ??
+        1,
     }))
     .sort(
       (a, b) =>
         b.weight - a.weight ||
-        (a.relativePath < b.relativePath
-          ? -1
-          : a.relativePath > b.relativePath
-            ? 1
-            : 0),
+        (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0),
     );
 
   /** @type {{ tests: T[], totalWeight: number }[]} */

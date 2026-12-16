@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { computeMedian } from './jest-shard-plan.mjs';
 
 const DEFAULT_RUNS = 5;
 const DEFAULT_OUTPUT = 'tests/component-view/shard-timings.json';
@@ -32,18 +33,6 @@ export function normalizeTestPath(rawPath) {
   return index >= 0
     ? normalized.slice(index + marker.length)
     : normalized.replace(/^\/+/, '');
-}
-
-/**
- * @param {number[]} values non-empty
- * @returns {number}
- */
-export function computeMedian(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[mid - 1] + sorted[mid]) / 2
-    : sorted[mid];
 }
 
 /**
