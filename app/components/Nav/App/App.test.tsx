@@ -17,6 +17,7 @@ import {
   NavigationProp,
   NavigationState,
   ParamListBase,
+  StackActions,
   PartialState,
 } from '@react-navigation/native';
 import configureMockStore from 'redux-mock-store';
@@ -1622,12 +1623,12 @@ describe('App', () => {
       routeState: PartialState<NavigationState>,
       state: DeepPartial<RootState> = initialState,
     ) => {
-      const navigationRef = createNavigationContainerRef();
       const mockStore = configureMockStore();
       const store = mockStore(state);
+      const navigationRef = createNavigationContainerRef();
 
       const Providers = ({ children }: { children: React.ReactElement }) => (
-        <NavigationContainer ref={navigationRef} initialState={routeState}>
+        <NavigationContainer initialState={routeState} ref={navigationRef}>
           <Provider store={store}>
             <ThemeContext.Provider value={mockTheme}>
               {children}
@@ -1804,6 +1805,43 @@ describe('App', () => {
           expect(navigationRef.getCurrentRoute()).toEqual(
             expect.objectContaining({ name, params }),
           );
+        });
+      },
+    );
+
+    describe.each([Routes.HW.CONNECT_QR_DEVICE, Routes.HW.CONNECT_LEDGER])(
+      '%s from the hardware picker',
+      (name) => {
+        const openDevice = () =>
+          renderAppAtRoute({
+            index: 2,
+            routes: [
+              { name: Routes.ONBOARDING.HOME_NAV, key: 'caller' },
+              { name: Routes.HW.CONNECT, key: 'picker' },
+              { name },
+            ],
+          });
+
+        it('inherits AppFlow presentation and returns to the same picker on Back', () => {
+          const { navigationRef } = openDevice();
+          expect(navigationRef.getCurrentRoute()?.name).toBe(name);
+          expect(navigationRef.getCurrentOptions()).toMatchObject({
+            presentation: 'transparentModal',
+            animation: 'none',
+          });
+
+          act(() => navigationRef.goBack());
+
+          expect(navigationRef.getCurrentRoute()?.key).toBe('picker');
+        });
+
+        it('returns to the original caller on completion', () => {
+          const { navigationRef } = openDevice();
+          expect(navigationRef.getCurrentRoute()?.name).toBe(name);
+
+          act(() => navigationRef.dispatch(StackActions.pop(2)));
+
+          expect(navigationRef.getCurrentRoute()?.key).toBe('caller');
         });
       },
     );

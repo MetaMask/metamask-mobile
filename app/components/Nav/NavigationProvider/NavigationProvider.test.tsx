@@ -373,11 +373,16 @@ describe('NavigationProvider', () => {
     expect(resolvePreviousScreenName(wallet)).toBe('BrowserView');
   });
 
-  it('records the current route when navigation is ready', () => {
+  it.each([
+    ['WalletView', 'WalletView'],
+    [Routes.HW.CONNECT, 'SelectHardwareWallet'],
+    [Routes.HW.CONNECT_QR_DEVICE, 'ConnectQRHardware'],
+    [Routes.HW.CONNECT_LEDGER, 'LedgerConnect'],
+  ])('records %s as %s for previous_screen on ready', (name, expected) => {
     resetNavigationAnalyticsAttributionForTests();
     jest.mocked(NavigationService.getCurrentRoute).mockReturnValue({
-      key: 'wallet-ready',
-      name: 'WalletView',
+      key: 'current',
+      name,
       params: {},
     });
 
@@ -389,7 +394,7 @@ describe('NavigationProvider', () => {
 
     expect(
       resolvePreviousScreenName({ name: 'BrowserView', key: 'browser' }),
-    ).toBe('WalletView');
+    ).toBe(expected);
   });
 
   it('ignores an undefined navigation state', () => {

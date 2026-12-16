@@ -1181,8 +1181,6 @@ const AppFlow = () => {
         name={Routes.HW.CONNECT_QR_DEVICE}
         component={ConnectQRHardware}
         options={{
-          presentation: 'modal',
-          animation: 'slide_from_bottom',
           contentStyle: { backgroundColor: colors.background.default },
         }}
       />
