@@ -73,6 +73,9 @@ import {
 import TokenDetailsFeedTab from '../components/tabs/FeedTab';
 import { useTokenHolders } from '../components/tabs/holders/useTokenHolders';
 import TokenDetailsHoldersTab from '../components/tabs/HoldersTab';
+import FollowedHoldersLine from '../components/followedHolders/FollowedHoldersLine';
+import FollowingFilterChip from '../components/followedHolders/FollowingFilterChip';
+import { useFollowedHoldersSummary } from '../components/followedHolders/useFollowedHoldersSummary';
 import TokenDetailsActionsSection from '../components/sections/TokenDetailsActionsSection';
 import TokenDetailsV1TabBar, {
   usePinnedTokenDetailsV1TabBar,
@@ -676,6 +679,33 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     });
   }, [navigation, token, analyticsBase]);
 
+  // "People you follow": social proof under the chart, and a chip above the
+  // Feed and Holders tabs. Both appear only when a followed trader holds the
+  // token, and the filter resets when that stops being true.
+  const followedHolders = useFollowedHoldersSummary(
+    caip19AssetId ?? null,
+    showSocialTabs,
+  );
+  const [followingOnly, setFollowingOnly] = useState(false);
+  const showFollowedHolders = followedHolders.isVisible;
+  useEffect(() => {
+    if (!showFollowedHolders && followingOnly) {
+      setFollowingOnly(false);
+    }
+  }, [showFollowedHolders, followingOnly]);
+  const handleFollowingChipPress = useCallback(() => {
+    setFollowingOnly((current) => !current);
+  }, []);
+  // Tapping the proof line turns the filter on and jumps to Holders, which
+  // lists the followed traders. Without a Holders tab it stays on the page.
+  const handleFollowedHoldersPress = useCallback(() => {
+    setFollowingOnly(true);
+    if (visibleTabs.includes('holders')) {
+      activateTab('holders');
+    }
+    scrollToTabBar();
+  }, [activateTab, scrollToTabBar, visibleTabs]);
+
   // `isActive` reaches the paginated tabs: every mounted tab sees the page's
   // scroll, and a hidden one must not page itself in behind the active tab.
   const renderTabPage = useCallback(
@@ -714,12 +744,17 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
             onCopyTrade={handleFeedCopyTrade}
             hasBalance={hasBalanceValue}
             onEmptyChange={handleFeedEmptyChange}
+            followingOnly={followingOnly}
           />
         );
       }
       if (tab === 'holders' && showSocialTabs && caip19AssetId) {
         return (
-          <TokenDetailsHoldersTab assetId={caip19AssetId} isActive={isActive} />
+          <TokenDetailsHoldersTab
+            assetId={caip19AssetId}
+            isActive={isActive}
+            followingOnly={followingOnly}
+          />
         );
       }
       return <TokenDetailsV1TabPlaceholder tab={tab} />;
@@ -740,6 +775,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
       hasBalanceValue,
       handleFeedEmptyChange,
       handleFeedCopyTrade,
+      followingOnly,
     ],
   );
 
@@ -865,6 +901,17 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                     </Box>
 
                     <Price.Chart uniformSpacing />
+
+                    {showFollowedHolders ? (
+                      <Box className="px-4 pb-2">
+                        <FollowedHoldersLine
+                          count={followedHolders.count}
+                          avatarUrls={followedHolders.avatarUrls}
+                          symbol={token.symbol}
+                          onPress={handleFollowedHoldersPress}
+                        />
+                      </Box>
+                    ) : null}
                   </Price.Provider>
 
                   <TokenDetailsActionsSection
@@ -885,6 +932,16 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                       tabs={visibleTabs}
                     />
                   </View>
+
+                  {showFollowedHolders &&
+                  (activeTab === 'feed' || activeTab === 'holders') ? (
+                    <Box className="px-4 pt-3">
+                      <FollowingFilterChip
+                        selected={followingOnly}
+                        onPress={handleFollowingChipPress}
+                      />
+                    </Box>
+                  ) : null}
 
                   <GestureDetector gesture={swipeGesture}>
                     <View
