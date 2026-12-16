@@ -50,6 +50,11 @@ import { TokenDetailsIds } from '../testIds';
 import type { TokenDetailsV1TabKey } from '../constants/constants';
 import { TokenStatKey } from '../constants/tokenStats';
 import { StatBarSelectors } from '../components/V1/StatBar/StatBar.testIds';
+import {
+  MEMECOIN_STAT_KEYS,
+  NATIVE_STAT_KEYS,
+  STANDARD_STAT_KEYS,
+} from '../components/V1/StatBar/StatBar.constants';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 
 const mockIsUnsupportedPostTradeAsset = jest.fn(
@@ -1896,24 +1901,15 @@ describe('TokenDetails', () => {
   });
 
   describe('stat bar', () => {
-    const NATIVE_KEYS = [
-      TokenStatKey.MarketCap,
-      TokenStatKey.Volume24h,
-      TokenStatKey.HighLow24h,
-      TokenStatKey.CirculatingSupply,
-    ];
-    const MEMECOIN_ONLY_KEYS = [
-      TokenStatKey.Liquidity,
-      TokenStatKey.Top10,
-      TokenStatKey.LiquidityToMarketCap,
-      TokenStatKey.Tax,
-    ];
+    const MEMECOIN_ONLY_KEYS = MEMECOIN_STAT_KEYS.filter(
+      (key) => !STANDARD_STAT_KEYS.includes(key),
+    );
 
     it('shows the standard stats, holders included, for an ERC20', () => {
       const { getByTestId, queryByTestId } = render(<TokenDetails />);
 
       expect(getByTestId(StatBarSelectors.BAR)).toBeOnTheScreen();
-      [...NATIVE_KEYS, TokenStatKey.Holders].forEach((key) =>
+      STANDARD_STAT_KEYS.forEach((key) =>
         expect(getByTestId(StatBarSelectors.cell(key))).toBeOnTheScreen(),
       );
       MEMECOIN_ONLY_KEYS.forEach((key) =>
@@ -1933,7 +1929,7 @@ describe('TokenDetails', () => {
 
       const { getByTestId, queryByTestId } = render(<TokenDetails />);
 
-      NATIVE_KEYS.forEach((key) =>
+      NATIVE_STAT_KEYS.forEach((key) =>
         expect(getByTestId(StatBarSelectors.cell(key))).toBeOnTheScreen(),
       );
       [TokenStatKey.Holders, ...MEMECOIN_ONLY_KEYS].forEach((key) =>
