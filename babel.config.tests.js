@@ -1,6 +1,23 @@
 /* eslint-disable import-x/no-commonjs */
 
 const baseConfig = require('./babel.config');
+// Transform cache keys on this file, not files it requires: run
+// `yarn jest --clearCache` after editing scripts/babel/lazy-imports.js.
+const {
+  getExpoPresetOptions,
+  isTestFile,
+  keepsEagerImports,
+  lazyImports,
+} = require('./scripts/babel/lazy-imports');
+
+const expoOptions = getExpoPresetOptions(baseConfig.presets);
+
+const newPresets = baseConfig.presets.map((preset) => {
+  const [name, options] = Array.isArray(preset) ? preset : [preset];
+  return name === 'babel-preset-expo'
+    ? ['babel-preset-expo', { ...options, lazyImports }]
+    : preset;
+});
 
 // `transform-inline-environment-variables` is configured in the base config as
 // an array (`[name, options]`) so it can exclude `JEST_WORKER_ID`. Match on the
@@ -156,10 +173,19 @@ const newOverrides = [
     ],
     plugins: ['transform-inline-environment-variables'],
   },
+  {
+    test: keepsEagerImports,
+    presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
+  },
+  {
+    test: isTestFile,
+    presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
+  },
 ];
 
 module.exports = {
   ...baseConfig,
+  presets: newPresets,
   plugins: newPlugins,
   overrides: newOverrides,
 };

@@ -31,6 +31,7 @@ describe('getHomeCategoryIcon', () => {
     ['trending', IconName.TrendUp],
     ['football', IconName.Football],
     ['basketball', IconName.Basketball],
+    ['tennis', IconName.TennisBall],
     ['politics', IconName.Global],
     ['sports', IconName.Trophy],
     ['crypto', IconName.MoneyBag],
