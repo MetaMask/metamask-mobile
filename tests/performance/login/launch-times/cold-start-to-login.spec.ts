@@ -44,7 +44,7 @@ perfTest.describe(
         await AppiumGestures.terminateApp(currentDeviceDetails);
 
         const timer1 = new TimerHelper(
-          'Time since the the app is launched, until login screen appears',
+          'App launch → Login screen',
           { ios: 3000, android: 3000 },
           currentDeviceDetails.platform,
         );

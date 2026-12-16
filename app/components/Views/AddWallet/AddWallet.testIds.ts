@@ -1,6 +1,7 @@
 export const AddWalletTestIds = {
   SCREEN: 'add-wallet-screen',
   BACK_BUTTON: 'add-wallet-back-button',
+  CREATE_WALLET_BUTTON: 'add-wallet-create-wallet-button',
   IMPORT_WALLET_BUTTON: 'add-account-srp-account',
   IMPORT_OPTIONS_SHEET: 'add-wallet-import-options-sheet',
   IMPORT_FROM_EXTENSION_BUTTON: 'add-wallet-import-from-extension-button',

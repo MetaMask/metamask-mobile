@@ -283,7 +283,7 @@ test('keeps the original quality-gate violation when a later duplicate row is a 
                 violations: [
                   {
                     type: 'step',
-                    stepName: 'Open Add Funds',
+                    stepName: 'Add funds tap → Add funds screen',
                     actual: 7368,
                     threshold: 4600,
                   },
@@ -308,7 +308,7 @@ test('keeps the original quality-gate violation when a later duplicate row is a 
   assert.match(text, /^\*Performance E2E: 1 of 1 tests failed\*/);
   assert.match(
     text,
-    /• \*Perps add funds\* — Quality gates exceeded: "Open Add Funds" took 7368 ms > max of 4600 ms — <https:\/\/example\.test\/measured\.mp4\|TestMu>/,
+    /• \*Perps add funds\* — Quality gates exceeded: "Add funds tap → Add funds screen" took 7368 ms > max of 4600 ms — <https:\/\/example\.test\/measured\.mp4\|TestMu>/,
   );
   assert.doesNotMatch(text, /Retries are not allowed/);
 });

@@ -1,8 +1,10 @@
 import type { PredictAccountReadinessView } from '../../../accountReadiness';
 import { PredictError, PredictErrorCode } from '../../../errors';
+import type { PredictPortfolioSummary } from '../../../types';
 import {
   getHomeBalanceState,
   getHomePortfolioMode,
+  holdsFunds,
   type HomeBalanceState,
   type HomePortfolioMode,
 } from './homePortfolioMode';
@@ -94,5 +96,41 @@ describe('getHomePortfolioMode', () => {
     ['unknown', 'unavailable', 'check_failed'],
   ])('maps %s with a %s check to %s', (readiness, check, mode) => {
     expect(getHomePortfolioMode({ readiness, check })).toBe(mode);
+  });
+});
+
+describe('getHomePortfolioMode with funds', () => {
+  it.each<
+    [
+      PredictAccountReadinessView['readiness'],
+      PredictAccountReadinessView['check'],
+    ]
+  >([
+    ['setup_required', 'settled'],
+    ['setup_in_progress', 'settled'],
+    ['ineligible', 'settled'],
+    ['unknown', 'settled'],
+    ['unknown', 'checking'],
+    ['unknown', 'failed'],
+    ['unknown', 'unavailable'],
+  ])('is ready for %s with a %s check', (readiness, check) => {
+    expect(
+      getHomePortfolioMode({ readiness, check }, { holdsFunds: true }),
+    ).toBe('ready');
+  });
+});
+
+describe('holdsFunds', () => {
+  const summary = (totalValue: string): PredictPortfolioSummary =>
+    ({ totalValue }) as PredictPortfolioSummary;
+
+  it.each([
+    [undefined, false],
+    [summary('0'), false],
+    [summary('0.00'), false],
+    [summary('0.01'), true],
+    [summary('168.13'), true],
+  ])('reads %o as holding funds: %s', (value, expected) => {
+    expect(holdsFunds(value)).toBe(expected);
   });
 });
