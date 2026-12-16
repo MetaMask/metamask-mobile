@@ -63,7 +63,7 @@ export enum COMPONENT_NAMES {
   // — Onboarding card —
   /** The Stepper Card component on Money Home screen (add funds, get/link card). */
   MONEY_ONBOARDING_CARD = 'money_onboarding_card',
-  MONEY_BACK_UP_SRP_BANNER = 'money_backup_srp_card',
+  MONEY_BACK_UP_SRP_BANNER = 'money_backup_srp_banner',
 
   // — VBA Home Cards —
   /** GET_STARTED VBA identity-status card on Money Home (Figma node 2267-17522). */

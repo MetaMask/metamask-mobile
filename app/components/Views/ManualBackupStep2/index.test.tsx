@@ -162,7 +162,7 @@ describe('ManualBackupStep2', () => {
   };
   const moneyBackupFlowContext = {
     analytics: {
-      referrer: 'money_backup_srp_card',
+      referrer: 'money_backup_srp_banner',
       hdEntropyIndex: 0,
     },
     completionRoute: moneyCompletionRoute,
@@ -489,7 +489,7 @@ describe('ManualBackupStep2', () => {
       ).toEqual(
         expect.objectContaining({
           properties: {
-            referrer: 'money_backup_srp_card',
+            referrer: 'money_backup_srp_banner',
             hd_entropy_index: 0,
           },
         }),
@@ -499,7 +499,7 @@ describe('ManualBackupStep2', () => {
       ).toEqual(
         expect.objectContaining({
           properties: {
-            referrer: 'money_backup_srp_card',
+            referrer: 'money_backup_srp_banner',
           },
         }),
       );
