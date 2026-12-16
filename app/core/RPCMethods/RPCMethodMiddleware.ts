@@ -738,7 +738,6 @@ export const getRpcMethodMiddleware = ({
             ?.then(resolve)
             .catch(reject);
         }),
-      eth_accounts: getEthAccounts,
       eth_coinbase: getEthAccounts,
       parity_defaultAccount: getEthAccounts,
       eth_sendTransaction: async () => {

@@ -36,6 +36,7 @@ import type { RPCMethodsMiddleParameters } from '../RPCMethods/RPCMethodMiddlewa
 import { createOriginThrottlingMiddleware } from '../RPCMethods/OriginThrottlingMiddleware';
 import { createTrustSignalsMiddleware } from '../RPCMethods/TrustSignalsMiddleware';
 import { createEip5792Middleware } from '../RPCMethods/createEip5792Middleware';
+import { createEthAccountsMethodMiddleware } from '../RPCMethods/createEthAccountsMethodMiddleware';
 import { createSanitizationMiddleware } from '../SanitizationMiddleware';
 import { getPermittedAccounts } from '../Permissions';
 import PPOMUtil from '../../lib/ppom/ppom-util';
@@ -227,6 +228,12 @@ export class BaseBridge extends EventEmitter {
 
     prePermissions.push(
       asLegacyMiddleware(createWalletSnapPermissionMiddleware()),
+    );
+
+    prePermissions.push(
+      createEthAccountsMethodMiddleware({
+        getAccounts: (requestOrigin) => getPermittedAccounts(requestOrigin),
+      }),
     );
 
     // The Snaps RPC methods are disabled in WalletConnect and SDK for now.
