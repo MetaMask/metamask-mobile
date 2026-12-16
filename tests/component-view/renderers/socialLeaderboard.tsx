@@ -2,9 +2,6 @@
  * Component-view renderers for Top Traders / Social Leaderboard screens.
  *
  * Provides:
- * - renderTopTradersView – standalone leaderboard page
- * - renderTopTradersViewWithRoutes – leaderboard + extra registered routes (use for navigation assertions)
- * - renderTopTradersViewWithProps – leaderboard with host-owned props (pinned type, V1 chrome)
  * - renderHomeTopTradersSection – homepage "Top traders" carousel inside a measurable homepage viewport
  * - renderSocialMarkersBottomSheet – trades behind a tapped chart avatar marker
  */
@@ -27,7 +24,6 @@ import {
 import Routes from '../../../app/constants/navigation/Routes';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import type { ReduxStore } from '../../../app/core/redux/types';
-import TopTradersView from '../../../app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView';
 import {
   SOCIAL_ONBOARDING_AB_KEY,
   SocialOnboardingVariant,
@@ -48,7 +44,6 @@ import SocialProfileOnboardingView from '../../../app/components/Views/SocialLea
 import ProfileGateSheet from '../../../app/components/Views/SocialLeaderboard/ProfileGateSheet';
 import MyProfileView from '../../../app/components/Views/SocialLeaderboard/MyProfileView/MyProfileView';
 import SocialV1View from '../../../app/components/Views/SocialLeaderboard/SocialV1View';
-import TraderProfileView from '../../../app/components/Views/SocialLeaderboard/TraderProfileView';
 import GifPickerSheet from '../../../app/components/Views/SocialLeaderboard/SocialPostComposerView/GifPickerSheet';
 import SocialPostDecisionView from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView';
 import type { SocialPostDecisionViewParams } from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
@@ -66,8 +61,6 @@ import {
   SocialV1Variant,
 } from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
-
-type TopTradersViewProps = React.ComponentProps<typeof TopTradersView>;
 
 interface ExtraRoute {
   name: string;
@@ -97,37 +90,6 @@ function SocialPostPageWithCompliance() {
 export interface RenderSocialLeaderboardOptions {
   presetOptions?: SocialLeaderboardPresetOptions;
   overrides?: DeepPartial<RootState>;
-}
-
-export const CV_TRADER_PROFILE_PARAMS = {
-  traderId: 'trader-1',
-  traderName: 'alpha.eth',
-  traderAddress: '0x0000000000000000000000000000000000000001',
-  source: 'leaderboard',
-  traderRank: 1,
-} as const;
-
-/**
- * Renders `TraderProfileView` with the leaderboard preset and optional extra
- * routes. Route params default to the shared fixture trader.
- */
-export function renderTraderProfileView(
-  extraRoutes: ExtraRoute[] = [],
-  options: RenderSocialLeaderboardOptions & {
-    initialParams?: Record<string, unknown>;
-  } = {},
-) {
-  const { presetOptions, overrides, initialParams } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-
-  return renderScreenWithRoutes(
-    TraderProfileView,
-    { name: Routes.SOCIAL.PROFILE },
-    extraRoutes,
-    { state: builder.build() },
-    initialParams ?? CV_TRADER_PROFILE_PARAMS,
-  );
 }
 
 /**
@@ -248,80 +210,6 @@ export function renderMyProfileView(
     MyProfileView,
     { name: Routes.SOCIAL.MY_PROFILE },
     { state: builder.build() },
-  );
-}
-
-// ---------------------------------------------------------------------------
-// TopTradersView – leaderboard page
-// ---------------------------------------------------------------------------
-
-/**
- * Renders `TopTradersView` inside the CV framework (QueryClient + Navigator).
- * Use when the test only needs to assert visible state without navigating away.
- */
-export function renderTopTradersView(
-  options: RenderSocialLeaderboardOptions = {},
-) {
-  const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
-
-  return renderComponentViewScreen(
-    TopTradersView,
-    { name: Routes.SOCIAL.V0 },
-    { state },
-  );
-}
-
-/**
- * Renders `TopTradersView` with additional routes registered so tests can
- * assert navigation by checking for route probe elements.
- *
- * @param extraRoutes - Routes that the component may navigate to during the
- * test (e.g. PROFILE, TRADING_SIGNALS_SETUP). Each becomes a probe screen
- * with `testID = route-${name}` unless a custom Component is given.
- */
-export function renderTopTradersViewWithRoutes(
-  extraRoutes: { name: string; Component?: React.ComponentType<object> }[],
-  options: RenderSocialLeaderboardOptions = {},
-) {
-  const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
-
-  return renderScreenWithRoutes(
-    TopTradersView,
-    { name: Routes.SOCIAL.V0 },
-    extraRoutes,
-    { state },
-  );
-}
-
-/**
- * Renders `TopTradersView` with host-owned props (e.g. `pinnedTypeFilter`,
- * `useV1Filters`) plus extra routes. The Social V1 shell and the legacy
- * Follow Trading home mount the same view with different props; this lets a
- * test exercise those arms without rendering the whole shell.
- */
-export function renderTopTradersViewWithProps(
-  props: Partial<TopTradersViewProps>,
-  extraRoutes: ExtraRoute[] = [],
-  options: RenderSocialLeaderboardOptions = {},
-) {
-  const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
-
-  const TopTradersViewWithProps = () => <TopTradersView {...props} />;
-
-  return renderScreenWithRoutes(
-    TopTradersViewWithProps,
-    { name: Routes.SOCIAL.V0 },
-    extraRoutes,
-    { state },
   );
 }
 

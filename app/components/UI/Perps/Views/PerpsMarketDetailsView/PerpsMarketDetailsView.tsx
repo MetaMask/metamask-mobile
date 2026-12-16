@@ -811,6 +811,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     marketContextKey,
     isMarketContextReady,
     providerId: market?.providerId,
+    // Show the live price right away instead of waiting for the first candle.
+    fallbackPrice: currentPrice,
   });
   const previousPriceDeliveryRevisionRef = useRef(priceDeliveryRevision);
   useEffect(() => {
@@ -1774,14 +1776,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     return status.isOpen ? 'market_hours' : 'after_hours_trading';
   })();
 
-  // Determine risk disclaimer source and HIP type based on market
-  const riskDisclaimerParams = useMemo(() => {
-    const isHip3 = !!market?.marketSource;
-    return {
-      source: isHip3 ? market.marketSource : 'Hyperliquid',
-    };
-  }, [market?.marketSource]);
-
   // Determine if any action buttons will be visible
   const hasLongShortButtons = useMemo(
     () => !isLoadingPosition,
@@ -1946,7 +1940,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         key: 'recent-trades',
         visible: Boolean(market?.symbol) && isDeferredReady,
         content: market?.symbol ? (
-          <PerpsMarketTradesList symbol={market.symbol} />
+          <PerpsMarketTradesList
+            symbol={market.symbol}
+            providerId={market.providerId}
+          />
         ) : null,
       },
       {
@@ -2122,7 +2119,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
         >
-          {strings('perps.risk_disclaimer', riskDisclaimerParams)}{' '}
+          {strings('perps.risk_disclaimer')}{' '}
           <Text
             variant={TextVariant.BodyXs}
             color={TextColor.TextAlternative}
@@ -2505,10 +2502,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       )}
 
       {/* More Candle Periods Bottom Sheet - Rendered at root level */}
-      {/* Remount on market change so a draft cannot carry into another market. */}
       {isTradeOnSheetVisible ? (
         <PerpsTradeOnSheet
-          key={routeMarket?.symbol}
           selectedProviderId={tradeVenueId}
           defaultProviderId={defaultProvider}
           venues={tradeOnVenues}

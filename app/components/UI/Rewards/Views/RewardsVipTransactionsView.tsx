@@ -1,10 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Pressable } from 'react-native';
 import {
   useNavigation,
   type NavigationProp,
@@ -43,6 +38,7 @@ import type {
 } from '../../../../core/Engine/controllers/rewards-controller/types';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 type TransactionListItem =
@@ -316,20 +312,24 @@ const RewardsVipTransactionsView: React.FC = () => {
 
         {renderListHeader()}
 
-        <FlatList<TransactionListItem>
-          testID={REWARDS_VIP_TRANSACTIONS_VIEW_TEST_IDS.LIST}
-          data={groupedItems}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          onEndReached={onEndReached}
-          onEndReachedThreshold={0.3}
-          ListFooterComponent={renderFooter}
-          ListEmptyComponent={renderEmpty}
-          refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={refresh} />
-          }
-          showsVerticalScrollIndicator={false}
-        />
+        <PullToRefresh refreshing={isRefreshing} onRefresh={refresh}>
+          {({ scrollProps, refreshControl, renderScrollComponent }) => (
+            <FlatList<TransactionListItem>
+              testID={REWARDS_VIP_TRANSACTIONS_VIEW_TEST_IDS.LIST}
+              data={groupedItems}
+              renderItem={renderItem}
+              keyExtractor={keyExtractor}
+              onEndReached={onEndReached}
+              onEndReachedThreshold={0.3}
+              ListFooterComponent={renderFooter}
+              ListEmptyComponent={renderEmpty}
+              {...scrollProps}
+              renderScrollComponent={renderScrollComponent}
+              refreshControl={refreshControl}
+              showsVerticalScrollIndicator={false}
+            />
+          )}
+        </PullToRefresh>
       </SafeAreaView>
     </ErrorBoundary>
   );

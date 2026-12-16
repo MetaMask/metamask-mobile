@@ -1,10 +1,10 @@
 import {
   calculateAccountSummary,
-  formatPerpsFiat,
   PERPS_CONSTANTS,
   PRICE_RANGES_UNIVERSAL,
   type AccountState,
   type CrossLiquidationEstimate,
+  type CrossMarginRatioTone,
   type PerpsAccountSummary,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
@@ -13,16 +13,12 @@ import type {
   HardwareTier,
   NetworkTier,
 } from '../../../../util/deviceCapability/types';
-import { formatCrossMarginRatio } from './formatUtils';
+import { formatCrossMarginRatio, formatPerpsFiat } from './formatUtils';
 import {
-  CROSS_MARGIN_RATIO_DANGER_THRESHOLD,
-  CROSS_MARGIN_RATIO_WARNING_THRESHOLD,
   CROSS_MARGIN_SUMMARY_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS,
   CROSS_MARGIN_SUMMARY_SLOW_NETWORK_THROTTLE_MS,
 } from '../constants/perpsConfig';
 import { matchesPerpsProvider } from './marketUtils';
-
-export type CrossMarginRatioTone = 'safe' | 'warning' | 'danger';
 
 /** A ratio that needs an alert. Safe and unknown ratios do not. */
 export type CrossMarginRatioAlert = Exclude<CrossMarginRatioTone, 'safe'>;
@@ -99,6 +95,7 @@ export const calculateCrossMarginAccountSummaryFromAccount = (
         totalEquity: venueAccount.totalBalance,
         crossMarginSummary: venueAccount.crossMarginSummary,
         spotCollateral: venueAccount.spotCollateral,
+        accountMode: venueAccount.accountMode,
       })
     : EMPTY_ACCOUNT_SUMMARY;
 };
@@ -141,6 +138,21 @@ export interface PresentedCrossLiquidation {
   rawPrice: string;
   contentKey: CrossLiquidationContentKey;
 }
+
+/**
+ * The streamed account figures a Cross liquidation estimate depends on, as a
+ * request key: the estimate is made again when they move, never on a timer.
+ */
+export const getCrossAccountKey = (
+  account: AccountState | null | undefined,
+): string | undefined =>
+  account?.crossMarginSummary
+    ? JSON.stringify([
+        account.accountMode,
+        account.crossMarginSummary,
+        account.spotCollateral,
+      ])
+    : undefined;
 
 /**
  * Key that changes with the account figures and open position behind a cross
@@ -326,18 +338,6 @@ export const selectOrderLiquidationRow = ({
     rawPrice: isolatedPrice ?? '',
     distancePrice: hasIsolatedPrice ? parsedIsolatedPrice : undefined,
   };
-};
-
-export const getCrossMarginRatioTone = (
-  ratio: number | undefined,
-): CrossMarginRatioTone | undefined => {
-  if (ratio === undefined || !Number.isFinite(ratio)) {
-    return undefined;
-  }
-  if (ratio < CROSS_MARGIN_RATIO_WARNING_THRESHOLD) {
-    return 'safe';
-  }
-  return ratio <= CROSS_MARGIN_RATIO_DANGER_THRESHOLD ? 'warning' : 'danger';
 };
 
 /** The alert level of a tone, or undefined when the ratio is safe or unknown. */

@@ -44,6 +44,7 @@ export interface PerpsProSizeInputModel {
  * controlled range rather than a Pro-only percentage adapter.
  */
 export interface PerpsProSizeSliderModel {
+  disabled?: boolean;
   value: number;
   maximumValue: number;
   onValueChange: (value: number) => void;

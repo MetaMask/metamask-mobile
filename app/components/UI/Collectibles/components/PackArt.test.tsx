@@ -5,7 +5,7 @@ import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectible
 import { trendingPackOpensThreshold } from '#app/components/UI/Collectibles/Collectibles.constants';
 import { PackArt } from '#app/components/UI/Collectibles/components/PackArt';
 import { FlameCounter } from '#app/components/UI/Collectibles/components/FlameCounter';
-import { CapsuleGlass } from '#app/components/UI/primitives/CapsuleGlass';
+import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import { strings } from '../../../../../locales/i18n';
 
 const mockUseLiquidGlass = jest.fn();

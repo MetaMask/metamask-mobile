@@ -15,7 +15,7 @@ import type {
   PredictIndexPoint,
 } from '../../contracts/v1/liveData';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
-import { formatVolume, getAskPricePercent } from '../shared/formatting';
+import { formatAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow } from '../shared/ui';
 import {
@@ -49,19 +49,7 @@ import { UpDownChart, type UpDownChartTone } from './UpDownChart';
  */
 export const formatUpDownOdds = (
   askPrice: PredictOutcome['askPrice'],
-): string | undefined => {
-  const percent = getAskPricePercent(askPrice);
-  if (percent === undefined) {
-    return undefined;
-  }
-  if (percent > 0 && percent < 1) {
-    return '<1%';
-  }
-  if (percent > 99 && percent < 100) {
-    return '>99%';
-  }
-  return `${Math.round(percent)}%`;
-};
+): string | undefined => formatAskPricePercent(askPrice);
 
 /** The last stretch of a window: the dot and the timer turn red. */
 export const UP_DOWN_FINAL_SECONDS_MS = WINDOW_FINAL_STRETCH_MS;
@@ -512,8 +500,6 @@ const UpDownContent = ({
           coin: windowInfo.coin,
           minutes,
         });
-  const volume = formatVolume(event.volume);
-
   return (
     <EventCard.Root
       testID={TestIds.root(event.venueId, event.id)}
@@ -596,23 +582,12 @@ const UpDownContent = ({
         endsAt={endsAt}
         onOrder={onOrder}
       />
-      {volume === undefined ? null : (
-        <NativePressable
-          onPress={onPress}
-          accessible={false}
-          style={tw.style('pt-1')}
-          testID={TestIds.footer(event.id)}
-        >
-          <Text
-            variant={TextVariant.BodyXs}
-            fontWeight={FontWeight.Regular}
-            color={TextColor.TextAlternative}
-            testID={TestIds.volume(event.id)}
-          >
-            {strings('predict_next.event.card_volume_label', { volume })}
-          </Text>
-        </NativePressable>
-      )}
+      <EventCard.VolumeFooter
+        volume={event.volume}
+        onPress={onPress}
+        testID={TestIds.footer(event.id)}
+        volumeTestID={TestIds.volume(event.id)}
+      />
     </EventCard.Root>
   );
 };
