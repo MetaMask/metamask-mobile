@@ -5,6 +5,7 @@ import { AssetType } from '../../../Views/confirmations/types/token';
 import { MONEY_DEFAULT_FIAT_CURRENCY } from '../constants/fiat';
 import {
   formatSignedUsd,
+  floorFiatForDisplay,
   floorToCents,
   formatSignedUsdWithThreshold,
   moneyFormatFiat,
@@ -278,6 +279,20 @@ describe('moneyFormatFiat', () => {
         style: 'currency',
         currency: 'USD',
       });
+    });
+  });
+
+  describe('floorFiatForDisplay', () => {
+    it('floors a converted number to cents', () => {
+      expect(floorFiatForDisplay(4.989989, 'USD').toNumber()).toBe(4.98);
+    });
+
+    it('strips binary float noise before flooring (0.7 + 0.1 gives 0.80)', () => {
+      expect(floorFiatForDisplay(0.7 + 0.1, 'USD').toNumber()).toBe(0.8);
+    });
+
+    it('floors to whole units for JPY', () => {
+      expect(floorFiatForDisplay(749.99, 'JPY').toNumber()).toBe(749);
     });
   });
 

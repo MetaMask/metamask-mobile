@@ -20,6 +20,7 @@ jest.mock(
 
 const hero = (overrides: Partial<HeroData> = {}): HeroData => ({
   totalFiat: 1_000,
+  displayTotalFiat: 1_000,
   userCurrency: 'USD',
   status: 'ready',
   ...overrides,

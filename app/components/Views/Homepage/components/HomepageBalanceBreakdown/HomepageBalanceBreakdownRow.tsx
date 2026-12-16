@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSelector } from 'react-redux';
-import BigNumber from 'bignumber.js';
 import {
   Box,
   BoxAlignItems,
@@ -38,7 +37,7 @@ import Logger from '../../../../../util/Logger';
 import { useTheme } from '../../../../../util/theme';
 import { getAppLocale, useFormatters } from '../../../../hooks/useFormatters';
 import DottedUnderline from '../../../../UI/DottedUnderline';
-import { floorToCents } from '../../../../UI/Money/utils/moneyFormatFiat';
+import { floorFiatForDisplay } from '../../../../UI/Money/utils/moneyFormatFiat';
 import {
   COMPONENT_NAMES,
   MONEY_BUTTON_TYPES,
@@ -146,11 +145,12 @@ const HomepageBalanceBreakdownRow = ({
           style: 'percent',
           maximumFractionDigits: 0,
         });
-  // The Money balance is floored to cents for display only. The raw value
-  // stays in the slice so a sub-cent balance is not treated as zero.
-  const displayFiat = isMoneyRow
-    ? floorToCents(new BigNumber(slice.valueFiat), userCurrency).toNumber()
-    : slice.valueFiat;
+  // Every balance row is floored to cents for display only. The raw value stays
+  // in the slice so a sub-cent balance is not treated as zero.
+  const displayFiat = floorFiatForDisplay(
+    slice.valueFiat,
+    userCurrency,
+  ).toNumber();
   const formattedValue = formatCurrency(displayFiat, userCurrency);
   const zeroValue = formatCurrency(0, userCurrency);
   const displayValue =

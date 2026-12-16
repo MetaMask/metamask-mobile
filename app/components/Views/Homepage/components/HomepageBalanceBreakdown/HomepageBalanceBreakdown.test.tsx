@@ -184,6 +184,7 @@ const makeSlice = (
 const breakdown: BreakdownData = {
   hero: {
     totalFiat: 50,
+    displayTotalFiat: 50,
     userCurrency: 'USD',
     status: 'ready',
     delta: { amount: 2, percent: 0.04 },
@@ -544,6 +545,7 @@ describe('HomepageBalanceBreakdown', () => {
       hero: {
         ...breakdown.hero,
         totalFiat: 75,
+        displayTotalFiat: 75,
       },
     });
     rerender(<HomepageBalanceBreakdown />);
@@ -559,6 +561,7 @@ describe('HomepageBalanceBreakdown', () => {
       hero: {
         ...breakdown.hero,
         totalFiat: 0,
+        displayTotalFiat: 0,
       },
     });
 
@@ -715,6 +718,22 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.VALUE('money')),
+    ).toHaveTextContent('USD 4.98');
+  });
+
+  it('floors the Tokens row display to cents like the Money row', () => {
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      slices: {
+        ...breakdown.slices,
+        tokens: makeSlice('tokens', { valueFiat: 4.989989 }),
+      },
+    });
+
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    expect(
+      getByTestId(HomepageBalanceBreakdownTestIds.VALUE('tokens')),
     ).toHaveTextContent('USD 4.98');
   });
 

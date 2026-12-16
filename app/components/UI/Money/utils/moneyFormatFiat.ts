@@ -84,6 +84,20 @@ export const floorToCents = (
   );
 
 /**
+ * Floors a summed or converted fiat number for the Homepage balance breakdown.
+ * Strips binary float noise first (`0.7 + 0.1` is `0.7999999999999999`), so
+ * it floors to `0.80`, not `0.79`.
+ *
+ * @param value - The fiat number to floor.
+ * @param currency - ISO 4217 currency code.
+ * @returns The floored amount as a BigNumber.
+ */
+export const floorFiatForDisplay = (
+  value: number,
+  currency: string,
+): BigNumber => floorToCents(new BigNumber(value.toPrecision(15)), currency);
+
+/**
  * Formats a US-dollar balance floored to cents, for every balance display.
  *
  * @param value - The dollar balance to format.

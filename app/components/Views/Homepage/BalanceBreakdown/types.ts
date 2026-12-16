@@ -47,7 +47,10 @@ export interface SliceData extends BalanceSlice {
 }
 
 export interface HeroData {
+  /** Raw sum, used for the empty-state and delta checks. */
   totalFiat: number;
+  /** Sum of the floored row values, used for the hero text. */
+  displayTotalFiat: number;
   userCurrency: string;
   delta?: SliceDelta;
   status: SliceStatus;
