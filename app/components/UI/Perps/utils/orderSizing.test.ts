@@ -3,6 +3,7 @@ import {
   deriveOrderSizing,
   getMaxAllowedAmountAtExecutionPrice,
   getPayWithTokenDepositAmount,
+  getPayWithTokenQuoteAmount,
   getProspectiveExecutionPrice,
   getReduceOnlyMaxUsdAmount,
   getTriggerMarketSlippageCapPrice,
@@ -373,6 +374,92 @@ describe('getPayWithTokenDepositAmount', () => {
       ...base,
       marginRequired: undefined,
       orderType: 'market',
+    });
+
+    // Assert
+    expect(result).toBe('');
+  });
+});
+
+describe('getPayWithTokenQuoteAmount', () => {
+  it('quotes the required deposit plus 1% headroom when nothing is quoted yet', () => {
+    // Arrange / Act
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '14.9',
+      quotedAmount: '',
+    });
+
+    // Assert: 14.9 * 1.01 = 15.049, rounded up to cents
+    expect(result).toBe('15.05');
+  });
+
+  it('keeps the quoted amount while mark-price ticks move the required deposit within the headroom', () => {
+    // Arrange
+    const quotedAmount = getPayWithTokenQuoteAmount({
+      requiredAmount: '14.9',
+      quotedAmount: '',
+    });
+
+    // Act: required deposit values seen on consecutive mark ticks
+    const results = ['14.93', '14.86', '14.87', '15.05'].map((requiredAmount) =>
+      getPayWithTokenQuoteAmount({ requiredAmount, quotedAmount }),
+    );
+
+    // Assert
+    expect(results).toStrictEqual(['15.05', '15.05', '15.05', '15.05']);
+  });
+
+  it('quotes again when the required deposit rises above the quoted amount', () => {
+    // Arrange / Act
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '15.06',
+      quotedAmount: '15.05',
+    });
+
+    // Assert: 15.06 * 1.01 = 15.2106, rounded up to cents
+    expect(result).toBe('15.22');
+  });
+
+  it('quotes again when the required deposit drops more than twice the headroom below the quoted amount', () => {
+    // Arrange / Act
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '14.7',
+      quotedAmount: '15.05',
+    });
+
+    // Assert: 15.05 > 14.7 * 1.02, so re-quote at 14.7 * 1.01 = 14.847
+    expect(result).toBe('14.85');
+  });
+
+  it('caps the headroom at the pay token balance', () => {
+    // Arrange / Act
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '16.1',
+      quotedAmount: '',
+      balanceUsd: '16.25',
+    });
+
+    // Assert
+    expect(result).toBe('16.25');
+  });
+
+  it('never quotes less than the required deposit when the balance is short', () => {
+    // Arrange / Act
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '17',
+      quotedAmount: '',
+      balanceUsd: '16.25',
+    });
+
+    // Assert
+    expect(result).toBe('17');
+  });
+
+  it('returns an empty amount while the required deposit is unknown', () => {
+    // Arrange / Act
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '',
+      quotedAmount: '15.05',
     });
 
     // Assert

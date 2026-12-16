@@ -10,6 +10,7 @@ import {
   type OrderType,
 } from '@metamask/perps-controller';
 import { BigNumber } from 'bignumber.js';
+import { PAY_WITH_TOKEN_QUOTE_BUFFER } from '../constants/perpsConfig';
 
 export interface ProspectiveExecutionPriceInput {
   orderType: OrderType;
@@ -328,4 +329,54 @@ export const getPayWithTokenDepositAmount = ({
     .plus(estimatedFeesUsd)
     .decimalPlaces(2, BigNumber.ROUND_UP)
     .toString(10);
+};
+
+export interface PayWithTokenQuoteAmountInput {
+  /** Deposit the order needs now, from `getPayWithTokenDepositAmount`. */
+  requiredAmount: string;
+  /** Deposit amount already quoted, or `''` when nothing is quoted yet. */
+  quotedAmount: string;
+  /** Pay token balance in USD. The headroom never quotes more than this. */
+  balanceUsd?: string;
+}
+
+/**
+ * Deposit amount to quote for a pay-with-token order. Keeps the quoted amount
+ * while it still covers the required deposit and is not more than twice
+ * `PAY_WITH_TOKEN_QUOTE_BUFFER` above it, so mark-price ticks do not re-quote.
+ * Otherwise quotes the required deposit plus that headroom, capped at the pay
+ * token balance but never below the required deposit.
+ *
+ * @param input - Required deposit, current quoted amount and pay balance.
+ * @returns The amount to quote in USD, or `''` while the deposit is unknown.
+ */
+export const getPayWithTokenQuoteAmount = ({
+  requiredAmount,
+  quotedAmount,
+  balanceUsd,
+}: PayWithTokenQuoteAmountInput): string => {
+  if (!requiredAmount) {
+    return '';
+  }
+
+  const required = new BigNumber(requiredAmount);
+  if (quotedAmount) {
+    const quoted = new BigNumber(quotedAmount);
+    const maxQuoted = required.times(1 + 2 * PAY_WITH_TOKEN_QUOTE_BUFFER);
+    if (quoted.gte(required) && quoted.lte(maxQuoted)) {
+      return quotedAmount;
+    }
+  }
+
+  const buffered = required
+    .times(1 + PAY_WITH_TOKEN_QUOTE_BUFFER)
+    .decimalPlaces(2, BigNumber.ROUND_UP);
+  const balance = new BigNumber(balanceUsd ?? Number.NaN).decimalPlaces(
+    2,
+    BigNumber.ROUND_DOWN,
+  );
+  if (balance.isFinite() && buffered.gt(balance)) {
+    return BigNumber.max(required, balance).toString(10);
+  }
+  return buffered.toString(10);
 };

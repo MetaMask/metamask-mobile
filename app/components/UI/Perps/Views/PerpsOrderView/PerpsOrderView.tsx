@@ -176,6 +176,7 @@ import { getPerpsOrderTpSlWarnings } from '../../utils/tpslValidation';
 import {
   deriveOrderSizing,
   getPayWithTokenDepositAmount,
+  getPayWithTokenQuoteAmount,
 } from '../../utils/orderSizing';
 import {
   buildPerpsOrderParams,
@@ -1075,6 +1076,30 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     }
     return Number(depositAmount) > Number(payTokenBalanceUsd);
   }, [hasCustomTokenSelected, depositAmount, payToken, payTokenBalanceUsd]);
+
+  // Amount written to the Pay quote. On a market order `depositAmount` follows
+  // the mark price, and every new amount re-quotes and drops the current
+  // quote, so the quote never settles. Keep the quoted amount while it covers
+  // the order; a new size, leverage, order type or pay token quotes again.
+  const payQuoteInputsKey = [
+    orderForm.amount,
+    orderForm.leverage,
+    orderForm.type,
+    payTokenIdentity,
+  ].join('|');
+  const [payQuote, setPayQuote] = useState({ inputsKey: '', amount: '' });
+  const quotedDepositAmount = getPayWithTokenQuoteAmount({
+    requiredAmount: depositAmount,
+    quotedAmount:
+      payQuote.inputsKey === payQuoteInputsKey ? payQuote.amount : '',
+    balanceUsd: payTokenBalanceUsd,
+  });
+  if (
+    payQuote.inputsKey !== payQuoteInputsKey ||
+    payQuote.amount !== quotedDepositAmount
+  ) {
+    setPayQuote({ inputsKey: payQuoteInputsKey, amount: quotedDepositAmount });
+  }
 
   // Standard confirmation blocking alerts for pay-with-any-token flow.
   // These validate the relay quote totals (input + fees) against the actual
@@ -2404,20 +2429,28 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { updateTokenAmount: updateTokenAmountCallback } =
     useUpdateTokenAmount();
 
-  // Set deposit amount when depositAmount changes
   useEffect(() => {
-    if (depositAmount && depositAmount.trim() !== '' && activeTransactionMeta) {
-      updatePendingAmount(depositAmount);
+    if (quotedDepositAmount) {
+      DevLogger.log(
+        'PerpsOrderView: pay with token deposit amount quoted',
+        quotedDepositAmount,
+      );
     }
-  }, [depositAmount, activeTransactionMeta, updatePendingAmount]);
+  }, [quotedDepositAmount]);
+
+  // Set deposit amount when the quoted deposit amount changes
+  useEffect(() => {
+    if (quotedDepositAmount && activeTransactionMeta) {
+      updatePendingAmount(quotedDepositAmount);
+    }
+  }, [quotedDepositAmount, activeTransactionMeta, updatePendingAmount]);
 
   // Update token amount when amountHuman changes (after updatePendingAmount has updated it)
   useEffect(() => {
     if (
       amountHuman &&
       amountHuman !== '0' &&
-      depositAmount &&
-      depositAmount.trim() !== '' &&
+      quotedDepositAmount &&
       activeTransactionMeta
     ) {
       // useUpdateTokenAmount logs a failed update before rethrowing it.
@@ -2425,7 +2458,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     }
   }, [
     amountHuman,
-    depositAmount,
+    quotedDepositAmount,
     activeTransactionMeta,
     updateTokenAmountCallback,
   ]);
