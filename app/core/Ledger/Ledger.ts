@@ -49,18 +49,38 @@ const throwIfLedgerOperationAborted = (abortSignal?: AbortSignal) => {
 };
 
 /**
+ * Build a Ledger single-device error.
+ *
+ * NOTE: The error is constructed directly (instead of via
+ * `createHardwareWalletError`) to avoid a module cycle:
+ * Ledger -> HardwareWallet/errors -> mappings -> helpers -> Ledger.
+ */
+const createLedgerDeviceError = (
+  code: ErrorCode,
+  messageKey: string,
+  message?: string,
+): HardwareWalletError => {
+  const userMessage = strings(messageKey, {
+    device: strings('hardware_wallet.device_names.ledger'),
+  });
+  return new HardwareWalletError(message ?? userMessage, {
+    code,
+    severity: Severity.Err,
+    category: Category.DeviceState,
+    userMessage,
+    metadata: { walletType: HardwareWalletType.Ledger },
+  });
+};
+
+/**
  * Reject rebinding the keyring to a different physical device.
  *
  * A single `LedgerKeyring` owns one deviceId; `setDeviceId` would silently
  * redirect signing to the wrong device. Callers must invoke this inside the
  * keyring mutex, immediately before `setDeviceId`. An unbound keyring (empty
  * id) and reconnecting the same device are allowed.
- *
- * NOTE: The error is constructed directly (instead of via
- * `createHardwareWalletError`) to avoid a module cycle:
- * Ledger -> HardwareWallet/errors -> mappings -> helpers -> Ledger.
  */
-const throwIfLedgerDeviceRebindBlocked = (
+export const throwIfLedgerDeviceRebindBlocked = (
   keyring: LedgerKeyring,
   deviceId: string,
 ): void => {
@@ -69,17 +89,10 @@ const throwIfLedgerDeviceRebindBlocked = (
     return;
   }
 
-  throw new HardwareWalletError(
+  throw createLedgerDeviceError(
+    ErrorCode.DeviceMultipleConnected,
+    'hardware_wallet.errors.multiple_devices',
     'A different Ledger is already bound; multi-device is not supported',
-    {
-      code: ErrorCode.DeviceMultipleConnected,
-      severity: Severity.Err,
-      category: Category.DeviceState,
-      userMessage: strings('hardware_wallet.errors.multiple_devices', {
-        device: strings('hardware_wallet.device_names.ledger'),
-      }),
-      metadata: { walletType: HardwareWalletType.Ledger },
-    },
   );
 };
 
@@ -406,10 +419,9 @@ export const unlockLedgerWalletAccount = async (
           expectedAddress &&
           account.address.toLowerCase() !== expectedAddress.toLowerCase()
         ) {
-          throw new Error(
-            strings('hardware_wallet.errors.wrong_device', {
-              device: strings('hardware_wallet.device_names.ledger'),
-            }),
+          throw createLedgerDeviceError(
+            ErrorCode.DeviceUsedElsewhere,
+            'hardware_wallet.errors.wrong_device',
           );
         }
 

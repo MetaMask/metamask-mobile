@@ -954,7 +954,10 @@ describe('Ledger core', () => {
           1,
           '0x0000000000000000000000000000000000000001',
         ),
-      ).rejects.toThrow('not the correct device');
+      ).rejects.toMatchObject({
+        code: ErrorCode.DeviceUsedElsewhere,
+        message: expect.stringContaining('not the correct device'),
+      });
 
       expect(MockEngine.setSelectedAddress).not.toHaveBeenCalled();
     });

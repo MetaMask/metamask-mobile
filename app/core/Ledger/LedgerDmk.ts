@@ -6,7 +6,7 @@ import {
 import { LedgerDmkBridge } from '@metamask/eth-ledger-bridge-keyring';
 import { ErrorCode, HardwareWalletType } from '@metamask/hw-wallet-sdk';
 import { createHardwareWalletError } from '../HardwareWallet/errors';
-import { withLedgerKeyring } from './Ledger';
+import { throwIfLedgerDeviceRebindBlocked, withLedgerKeyring } from './Ledger';
 
 /**
  * Type guard for the DMK keyring bridge. These helpers are DMK-only, so a
@@ -69,16 +69,8 @@ export const connectLedgerDmkHardware = async (
   throwIfLedgerOperationAborted(abortSignal);
 
   const bridge = await withLedgerKeyring(async ({ keyring }) => {
-    // Same single-device invariant as the legacy connect path: never rebind
-    // the keyring to a different physical device.
-    const boundDeviceId = keyring.getDeviceId();
-    if (boundDeviceId && boundDeviceId !== deviceId) {
-      throw createHardwareWalletError(
-        ErrorCode.DeviceMultipleConnected,
-        HardwareWalletType.Ledger,
-        'A different Ledger is already bound; multi-device is not supported',
-      );
-    }
+    // Same single-device invariant as the legacy connect path.
+    throwIfLedgerDeviceRebindBlocked(keyring, deviceId);
 
     keyring.setDeviceId(deviceId);
     const dmkBridge = assertLedgerDmkBridge(keyring.bridge);
