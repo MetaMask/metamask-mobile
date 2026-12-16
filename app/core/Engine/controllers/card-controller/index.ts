@@ -29,6 +29,7 @@ import {
   readImmersveFundingChannels,
   resolveImmersveFundingChannel,
   type CardFeatureFlag,
+  type ImmersveFundingChannel,
   type ImmersveProgramConfig,
 } from '../../../../selectors/featureFlagController/card';
 
@@ -93,7 +94,7 @@ export const cardControllerInit: MessengerClientInitFunction<
     findFundingChannelById: (channelId) =>
       findImmersveFundingChannelById(getRemoteFeatureFlags(), channelId),
     getMoneyAccountVaultChannels: (): ReturnType<
-      typeof matchMoneyAccountVaultChannels
+      typeof matchMoneyAccountVaultChannels<ImmersveFundingChannel>
     > =>
       matchMoneyAccountVaultChannels(
         Object.values(readImmersveFundingChannels(getRemoteFeatureFlags())),

@@ -1636,7 +1636,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
     const confirm = async (
       positions?: Record<string, unknown>[],
-    ): Promise<ReturnType<typeof renderHook>> => {
+    ): Promise<ReturnType<typeof useMoneyAccountCardLinkage>> => {
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false, gcTime: 0 } },
       });
@@ -1665,7 +1665,7 @@ describe('useMoneyAccountCardLinkage', () => {
       await act(async () => {
         await rendered.result.current.confirmLinkInBackground();
       });
-      return rendered;
+      return rendered.result.current;
     };
 
     it('approves both vaults from the premium position', async () => {
@@ -1721,7 +1721,7 @@ describe('useMoneyAccountCardLinkage', () => {
         { vault_address: PREMIUM, current_value_usd: '2' },
       ]);
       expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
-      expect(rendered.result.current.status).toBe('error');
+      expect(rendered.status).toBe('error');
     });
   });
 
