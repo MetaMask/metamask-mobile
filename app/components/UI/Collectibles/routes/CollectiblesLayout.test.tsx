@@ -111,6 +111,30 @@ jest.mock('react-native-pager-view', () => {
   return { __esModule: true, default: MockPagerView };
 });
 
+// react-native-reanimated-carousel 5.2.2 ships worklets compiled by an older
+// plugin whose `__closure` is an object, which reanimated 4.7.1 cannot spread
+// at runtime. Render the items directly so tests exercise the collectibles
+// routes instead of the library's gesture internals.
+jest.mock('react-native-reanimated-carousel', () => {
+  const ReactActual = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  const MockCarousel = ReactActual.forwardRef(
+    (props: {
+      data?: unknown[];
+      renderItem?: (info: { item: unknown; index: number }) => React.ReactNode;
+      testID?: string;
+    }) =>
+      ReactActual.createElement(
+        View,
+        { testID: props.testID },
+        (props.data ?? []).map((item, index) =>
+          props.renderItem?.({ item, index }),
+        ),
+      ),
+  );
+  return { __esModule: true, Carousel: MockCarousel };
+});
+
 const Stack = createNativeStackNavigator();
 
 const tabs = [
