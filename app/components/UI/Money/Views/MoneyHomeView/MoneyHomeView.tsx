@@ -1653,9 +1653,11 @@ const MoneyHomeView = () => {
           <MoneyMfaSetupCard onSetUp={handleMfaSetUpPress} isGlass={isGlass} />
         ) : null}
         {moneyHomeCard.type === 'srp_backup' && (
-          <MoneySrpBackupBanner
-            analyticsContext={{ screenName: SCREEN_NAMES.MONEY_HOME }}
-          />
+          <Box className="mt-2 px-4">
+            <MoneySrpBackupBanner
+              analyticsContext={{ screenName: SCREEN_NAMES.MONEY_HOME }}
+            />
+          </Box>
         )}
         {moneyHomeCard.type === 'vba' && (
           <MoneyVbaHomeCard

@@ -60,8 +60,8 @@ const MoneySrpBackupBanner = ({
   return (
     <BannerBase
       testID={MoneySrpBackupBannerTestIds.CONTAINER}
-      backgroundColor={BoxBackgroundColor.BackgroundAlternative}
-      className="rounded-2xl px-3 py-4"
+      backgroundColor={BoxBackgroundColor.BackgroundMuted}
+      className="rounded-2xl"
       startAccessory={
         <Box className="size-9 shrink-0 items-center justify-center rounded-full bg-muted">
           <Icon
@@ -72,7 +72,9 @@ const MoneySrpBackupBanner = ({
         </Box>
       }
       title={strings('money.srp_backup_banner.title')}
-      titleProps={{ testID: MoneySrpBackupBannerTestIds.TITLE }}
+      titleProps={{
+        testID: MoneySrpBackupBannerTestIds.TITLE,
+      }}
       description={strings('money.srp_backup_banner.description')}
       descriptionProps={{
         color: TextColor.TextAlternative,
@@ -82,11 +84,11 @@ const MoneySrpBackupBanner = ({
       actionButtonOnPress={handleBackUpNowPress}
       actionButtonProps={{
         testID: MoneySrpBackupBannerTestIds.CTA_BUTTON,
+        className: 'mt-2',
       }}
       onClose={handleDismissPress}
       closeButtonProps={{
         accessibilityLabel: strings('navigation.close'),
-        hitSlop: 6,
         testID: MoneySrpBackupBannerTestIds.DISMISS_BUTTON,
       }}
     />
