@@ -192,6 +192,12 @@
       "prettier --write"
     ]
   },
+  "previewBuilds": {
+    "@metamask/ramps-controller": {
+      "type": "non-breaking",
+      "previewVersion": "32.0.0-preview-c7071d7"
+    }
+  },
   "resolutions": {
     "@metamask/seedless-onboarding-controller": "13.0.0",
     "uniffi-bindgen-react-native": "0.31.0-2",
