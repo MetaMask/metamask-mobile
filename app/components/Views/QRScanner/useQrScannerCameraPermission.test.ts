@@ -109,4 +109,48 @@ describe('useQrScannerCameraPermission', () => {
 
     expect(mockRequestPermission).toHaveBeenCalled();
   });
+
+  it('does not re-request on foreground resume when inactive without recheck opt-in', async () => {
+    Object.defineProperty(AppState, 'currentState', {
+      configurable: true,
+      get: () => 'background',
+    });
+
+    renderHook(() => useQrScannerCameraPermission({ isActive: false }));
+
+    await flushAsyncEffects();
+    mockRequestPermission.mockClear();
+
+    await act(async () => {
+      appStateListener?.('active');
+      await Promise.resolve();
+    });
+
+    expect(mockRequestPermission).not.toHaveBeenCalled();
+    expect(appStateListener).toBeUndefined();
+  });
+
+  it('re-requests on foreground resume when inactive if recheckPermissionOnForeground is set', async () => {
+    Object.defineProperty(AppState, 'currentState', {
+      configurable: true,
+      get: () => 'background',
+    });
+
+    renderHook(() =>
+      useQrScannerCameraPermission({
+        isActive: false,
+        recheckPermissionOnForeground: true,
+      }),
+    );
+
+    await flushAsyncEffects();
+    mockRequestPermission.mockClear();
+
+    await act(async () => {
+      appStateListener?.('active');
+      await Promise.resolve();
+    });
+
+    expect(mockRequestPermission).toHaveBeenCalled();
+  });
 });

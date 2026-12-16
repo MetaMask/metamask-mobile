@@ -463,8 +463,6 @@ const Routes = {
   SOCIAL: {
     ROOT: 'Social',
     TAB: 'SocialLeaderboardTab',
-    V0: 'SocialV0View',
-    PROFILE: 'TraderProfileView',
     MY_PROFILE: 'MyProfileView',
     V1_PROFILE: 'SocialV1ProfileView',
     FOLLOW_CONNECTIONS: 'FollowConnectionsView',
@@ -571,6 +569,7 @@ const Routes = {
       MONEY_BALANCE_INFO_SHEET: 'MoneyBalanceInfoSheet',
       LINK_CARD_SHEET: 'MoneyLinkCardSheet',
       EARN_CRYPTO_INFO_SHEET: 'MoneyEarnCryptoInfoSheet',
+      TOOLTIP_SHEET: 'MoneyTooltipSheet',
       GEO_BLOCK_SHEET: 'MoneyGeoBlockSheet',
       DEEPLINK_MODAL: 'MoneyDeeplinkModal',
       MFA_PROMPT_SHEET: 'MoneyMfaPromptSheet',

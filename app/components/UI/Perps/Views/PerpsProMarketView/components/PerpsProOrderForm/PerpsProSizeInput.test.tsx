@@ -430,6 +430,22 @@ describe('PerpsProSizeInput', () => {
     });
   });
 
+  it('keeps size editable when only the slider is unavailable', () => {
+    const onChangeText = jest.fn();
+    renderInput({
+      sizeSlider: createSizeSlider({ disabled: true, maximumValue: 0 }),
+      onChangeText,
+    });
+
+    fireEvent.changeText(screen.getByTestId(ids.SIZE_INPUT), '125');
+
+    expect(onChangeText).toHaveBeenCalledWith('125');
+    expect(screen.UNSAFE_getByType(host('PerpsSlider'))).toHaveProp(
+      'disabled',
+      true,
+    );
+  });
+
   it('passes the amount-domain slider model to PerpsSlider', () => {
     const onValueChange = jest.fn();
     const onDragEnd = jest.fn();

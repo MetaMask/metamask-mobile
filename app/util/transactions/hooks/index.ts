@@ -51,6 +51,7 @@ import {
 } from '../../../components/Views/confirmations/constants/confirmations';
 import { getPostQuoteTransactionType } from '../../../components/Views/confirmations/utils/transaction';
 import { isBridgeDepositTx } from '../../bridge/money-operations';
+import { getAccountHardwareType } from '../../hardware-wallets/account-hardware-type';
 
 const STX_GET_FEES_ERROR_METRIC_NAME = 'stx_get_fees_error';
 
@@ -206,6 +207,8 @@ function publishHook({
         controllerMessenger:
           initMessenger as unknown as SubmitSmartTransactionRequest['controllerMessenger'],
         featureFlags,
+        getAccountHardwareType: (address) =>
+          getAccountHardwareType(initMessenger, address),
         shouldUseSmartTransaction,
         signedTransactionInHex,
         smartTransactionsController:
@@ -379,6 +382,8 @@ function publishBatchHook({
       controllerMessenger:
         initMessenger as unknown as SubmitSmartTransactionRequest['controllerMessenger'],
       featureFlags,
+      getAccountHardwareType: (address) =>
+        getAccountHardwareType(initMessenger, address),
       shouldUseSmartTransaction,
       smartTransactionsController:
         getSmartTransactionsController(initMessenger),

@@ -85,31 +85,6 @@ export const selectPerpsMobileChaseEnabledFlag = createSelector(
 );
 
 /**
- * Client-config / Redux key for the Perps advanced chart feature flag.
- * LaunchDarkly key (kebab-case): `perps-advanced-chart-enabled-v2`
- */
-export const PERPS_ADVANCED_CHART_ENABLED_FLAG_KEY =
-  'perpsAdvancedChartEnabledV2' as const;
-
-/**
- * Selector for Perps advanced chart feature flag.
- * Controls whether market detail and fullscreen charts use the shared AdvancedChart
- * (TradingView) instead of the Lightweight Charts WebView.
- *
- * @returns boolean - true if advanced chart should be shown, false otherwise
- */
-export const selectPerpsAdvancedChartEnabledFlag = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags) => {
-    const remoteFlag = remoteFeatureFlags?.[
-      PERPS_ADVANCED_CHART_ENABLED_FLAG_KEY
-    ] as unknown as VersionGatedFeatureFlag;
-
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
-  },
-);
-
-/**
  * Client-config / Redux key for the Perps show full asset names feature flag.
  * LaunchDarkly key (kebab-case): `perps-show-full-asset-names`
  */
@@ -320,8 +295,7 @@ export const selectPerpsTopMoversEnabledFlag = createSelector(
 
 /**
  * Selector for Perps Recently Added feature flag.
- * Controls visibility of the Recently Added section on the Perps home screen,
- * independently of the Terminal backend flag that supplies `listedAt` data.
+ * Controls visibility of the Recently Added section on the Perps home screen.
  *
  * @returns boolean - true if the Recently Added section should be shown, false otherwise
  */
@@ -440,7 +414,7 @@ export const selectPerpsSocialVersionSupported = createSelector(
 );
 
 /**
- * Perps Social follows Social V1 access (treatment bucket or early access).
+ * Perps Social follows Social V1 access (treatment bucket).
  * `perpsSocialEnabled` contributes only its `minimumVersion` floor.
  */
 export const selectIsPerpsSocialEnabled = createSelector(
@@ -490,23 +464,6 @@ export const selectPerpsProTwapEnabledFlag = createSelector(
     const remoteFlag = remoteFeatureFlags?.[
       PERPS_MOBILE_TWAP_FLAG_KEY
     ] as unknown as VersionGatedFeatureFlag;
-
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
-  },
-);
-
-/**
- * Selector for Terminal Backend feature flag.
- * Controls whether market-data calls route through the MetaMask Terminal API
- * (with HyperLiquid fallback) or go directly to HyperLiquid.
- *
- * @returns boolean - true if Terminal API should be used, false otherwise
- */
-export const selectPerpsTerminalBackendEnabledFlag = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags) => {
-    const remoteFlag =
-      remoteFeatureFlags?.perpsTerminalBackendEnabled as unknown as VersionGatedFeatureFlag;
 
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
   },

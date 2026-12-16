@@ -19,7 +19,7 @@ export const FeedScreenTabs = ({
 }: FeedScreenTabsProps) => {
   const tw = useTailwind();
 
-  if (tabs.length === 0) {
+  if (tabs.length <= 1) {
     return null;
   }
 

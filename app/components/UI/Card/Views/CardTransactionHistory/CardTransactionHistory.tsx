@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl, SectionList, StyleSheet } from 'react-native';
+import { SectionList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -35,6 +35,7 @@ import type { CardScreensStackParamList } from '../../types/navigation';
 import { formatCardTransactionDate } from '../../utils/cardTransactionDisplayInfo';
 import CardTransactionRow from '../../components/CardTransactionRow/CardTransactionRow';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface TransactionSection {
@@ -247,39 +248,43 @@ const CardTransactionHistory = () => {
         onBack={headerHandlers.onBack}
       />
 
-      <SectionList
-        sections={sections}
-        keyExtractor={(item) => item.id}
-        renderSectionHeader={({ section }) => (
-          <Box className="bg-background-default px-4 pb-1 pt-2">
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextAlternative}
-            >
-              {section.title}
-            </Text>
-          </Box>
-        )}
-        renderItem={({ item }) => (
-          <CardTransactionRow
-            transaction={item}
-            onPress={handleTransactionPress}
-            privacyMode={privacyMode}
+      <PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh}>
+        {({ scrollProps, refreshControl, renderScrollComponent }) => (
+          <SectionList
+            sections={sections}
+            keyExtractor={(item) => item.id}
+            renderSectionHeader={({ section }) => (
+              <Box className="bg-background-default px-4 pb-1 pt-2">
+                <Text
+                  variant={TextVariant.BodyMd}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextAlternative}
+                >
+                  {section.title}
+                </Text>
+              </Box>
+            )}
+            renderItem={({ item }) => (
+              <CardTransactionRow
+                transaction={item}
+                onPress={handleTransactionPress}
+                privacyMode={privacyMode}
+              />
+            )}
+            ListEmptyComponent={renderEmpty}
+            ListFooterComponent={listFooter}
+            onEndReached={handleEndReached}
+            onEndReachedThreshold={0.3}
+            {...scrollProps}
+            renderScrollComponent={renderScrollComponent}
+            refreshControl={refreshControl}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={tw.style(
+              items.length === 0 ? 'flex-grow' : undefined,
+            )}
           />
         )}
-        ListEmptyComponent={renderEmpty}
-        ListFooterComponent={listFooter}
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.3}
-        refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-        }
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={tw.style(
-          items.length === 0 ? 'flex-grow' : undefined,
-        )}
-      />
+      </PullToRefresh>
     </Box>
   );
 };

@@ -14,6 +14,7 @@ import {
 import type { TokenAmount } from '../../../util/activity-adapters';
 import type { ActivityListItemRowStyles } from './ActivityListItemRow.styles';
 import { getTokenImageSource } from './tokenIcon';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import PerpsTokenLogo from '../Perps/components/PerpsTokenLogo';
 
 function TokenAvatar({
@@ -21,6 +22,7 @@ function TokenAvatar({
   isFailed,
   iconUrl,
   perpsMarketSymbol,
+  perpsProviderId,
   styles,
   testIdSuffix,
   tokens,
@@ -29,6 +31,7 @@ function TokenAvatar({
   isFailed: boolean;
   iconUrl?: string;
   perpsMarketSymbol?: string;
+  perpsProviderId?: PerpsProviderType;
   styles: ActivityListItemRowStyles;
   testIdSuffix: string | number;
   tokens: TokenAmount[];
@@ -49,6 +52,7 @@ function TokenAvatar({
         symbol={perpsMarketSymbol}
         size={32}
         recyclingKey={perpsMarketSymbol}
+        providerId={perpsProviderId}
       />
     );
   }
@@ -120,6 +124,7 @@ export function ActivityListItemRowIcon({
   iconUrl,
   networkImageSource,
   perpsMarketSymbol,
+  perpsProviderId,
   styles,
   testIdSuffix,
   tokens,
@@ -137,6 +142,7 @@ export function ActivityListItemRowIcon({
    */
   networkImageSource?: ImageSourcePropType;
   perpsMarketSymbol?: string;
+  perpsProviderId?: PerpsProviderType;
   styles: ActivityListItemRowStyles;
   testIdSuffix: string | number;
   tokens: TokenAmount[];
@@ -147,6 +153,7 @@ export function ActivityListItemRowIcon({
       isFailed={isFailed}
       iconUrl={iconUrl}
       perpsMarketSymbol={perpsMarketSymbol}
+      perpsProviderId={perpsProviderId}
       styles={styles}
       testIdSuffix={testIdSuffix}
       tokens={tokens}

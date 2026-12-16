@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { PERPS_ERROR_CODES } from '@metamask/perps-controller';
 import { usePerpsLiquidationPrice } from './usePerpsLiquidationPrice';
 import { usePerpsTrading } from './usePerpsTrading';
@@ -258,6 +258,108 @@ describe('usePerpsLiquidationPrice', () => {
       asset: 'BTC',
       marginType: 'isolated',
     });
+  });
+
+  it('keeps the last quote while the same draft reprices, but not across markets', async () => {
+    let resolveRepriced: (value: string) => void = () => undefined;
+    mockCalculateLiquidationPrice
+      .mockResolvedValueOnce('45000.00')
+      .mockReturnValueOnce(
+        new Promise<string>((resolve) => {
+          resolveRepriced = resolve;
+        }),
+      )
+      .mockReturnValueOnce(new Promise<string>(() => undefined));
+    const draft = { leverage: 10, direction: 'long' as const, asset: 'BTC' };
+    const { result, rerender } = renderHook(
+      (props) => usePerpsLiquidationPrice(props),
+      { initialProps: { ...draft, entryPrice: 50000 } },
+    );
+    await waitFor(() =>
+      expect(result.current.liquidationPrice).toBe('45000.00'),
+    );
+
+    rerender({ ...draft, entryPrice: 50100 });
+
+    expect(result.current.liquidationPrice).toBe('45000.00');
+    expect(result.current.isCalculating).toBe(true);
+    await waitFor(() =>
+      expect(mockCalculateLiquidationPrice).toHaveBeenCalledTimes(2),
+    );
+    await act(async () => resolveRepriced('45090.00'));
+    await waitFor(() =>
+      expect(result.current.liquidationPrice).toBe('45090.00'),
+    );
+
+    rerender({ ...draft, asset: 'ETH', entryPrice: 3000 });
+
+    expect(result.current.liquidationPrice).toBeUndefined();
+    expect(result.current.isCalculating).toBe(true);
+    await waitFor(() =>
+      expect(mockCalculateLiquidationPrice).toHaveBeenCalledTimes(3),
+    );
+  });
+
+  it.each([
+    ['leverage', { leverage: 20 }],
+    ['position size', { positionSize: 2 }],
+  ])('drops the last quote when the %s changes', async (_label, change) => {
+    mockCalculateLiquidationPrice
+      .mockReset()
+      .mockResolvedValueOnce('45000.00')
+      .mockReturnValueOnce(new Promise<string>(() => undefined));
+    const draft = {
+      leverage: 10,
+      direction: 'long' as const,
+      asset: 'BTC',
+      entryPrice: 50000,
+      positionSize: 1,
+    };
+    const { result, rerender } = renderHook(
+      (props) => usePerpsLiquidationPrice(props),
+      { initialProps: draft },
+    );
+    await waitFor(() =>
+      expect(result.current.liquidationPrice).toBe('45000.00'),
+    );
+
+    rerender({ ...draft, ...change });
+
+    expect(result.current.liquidationPrice).toBeUndefined();
+    expect(result.current.isCalculating).toBe(true);
+    await waitFor(() =>
+      expect(mockCalculateLiquidationPrice).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it('ignores a result from the previous account', async () => {
+    let resolvePrevious: (value: string) => void = () => undefined;
+    mockCalculateLiquidationPrice
+      .mockReturnValueOnce(
+        new Promise<string>((resolve) => {
+          resolvePrevious = resolve;
+        }),
+      )
+      .mockResolvedValueOnce('44000');
+    const params = {
+      entryPrice: 50000,
+      leverage: 10,
+      direction: 'long' as const,
+      asset: 'BTC',
+    };
+    const { result, rerender } = renderHook(
+      ({ contextKey }) => usePerpsLiquidationPrice(params, { contextKey }),
+      { initialProps: { contextKey: 'account-a' } },
+    );
+    await waitFor(() =>
+      expect(mockCalculateLiquidationPrice).toHaveBeenCalledTimes(1),
+    );
+
+    rerender({ contextKey: 'account-b' });
+
+    await waitFor(() => expect(result.current.liquidationPrice).toBe('44000'));
+    await act(async () => resolvePrevious('45000'));
+    expect(result.current.liquidationPrice).toBe('44000');
   });
 
   it('marks a non-Error rejection as unavailable', async () => {

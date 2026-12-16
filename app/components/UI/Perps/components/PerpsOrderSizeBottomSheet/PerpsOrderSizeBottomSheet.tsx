@@ -177,17 +177,16 @@ const PerpsOrderSizeBottomSheet: React.FC<PerpsOrderSizeBottomSheetProps> = ({
     if (
       !Number.isFinite(parsedSize) ||
       parsedSize <= 0 ||
+      minimumOrderAmount === undefined ||
       minimumOrderAmount <= 0
     ) {
       return '';
     }
 
     if (notionalUsd > 0 && notionalUsd < minimumOrderAmount) {
-      // `minimum_amount` already includes a literal "$" prefix, so the
-      // amount is passed as a plain number (matches other call sites of
-      // this string) rather than a pre-formatted fiat value.
+      // `minimum_amount` already includes the "$", so the amount has none.
       return strings('perps.order.validation.minimum_amount', {
-        amount: minimumOrderAmount.toString(),
+        amount: formatPerpsFiat(minimumOrderAmount, { symbol: false }),
       });
     }
 
