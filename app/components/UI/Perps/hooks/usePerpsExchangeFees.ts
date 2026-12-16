@@ -8,6 +8,7 @@ import { ensureError } from '../../../../util/errorUtils';
 import {
   getStreamManagerInstance,
   usePerpsStream,
+  type PerpsStreamManager,
 } from '../providers/PerpsStreamManager';
 import {
   PERPS_DEFAULT_EXCHANGE_IDS,
@@ -44,6 +45,10 @@ export type PerpsExchangeFees = Partial<
 export function usePerpsExchangeFees(): PerpsExchangeFees {
   const [fees, setFees] = useState<PerpsExchangeFees>({});
   const stream = usePerpsStream();
+  // Only the fee-rates channel identifies the subscription: the stream
+  // manager itself may be rebuilt without the channel changing. Typed
+  // partial: an E2E mock manager may predate this channel.
+  const contextFeeRates = (stream as Partial<PerpsStreamManager>).feeRates;
   // Venues whose unquoted failure has been logged, so core's re-read
   // attempts do not turn into repeated error reports per venue.
   const loggedUnquotedErrors = useRef(new Set<PerpsProviderType>());
@@ -57,12 +62,8 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
     // as a failed read. A manager with neither marks every venue
     // unavailable, so the UI never shows a zero.
     const feeRatesChannel =
-      (stream as { feeRates?: { subscribeToFeeRates?: unknown } }).feeRates ??
-      (
-        getStreamManagerInstance() as {
-          feeRates?: { subscribeToFeeRates?: unknown };
-        }
-      ).feeRates;
+      contextFeeRates ??
+      (getStreamManagerInstance() as Partial<PerpsStreamManager>).feeRates;
     if (
       !feeRatesChannel ||
       typeof feeRatesChannel.subscribeToFeeRates !== 'function'
@@ -141,7 +142,7 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
       cancelled = true;
       unsubscribes.forEach((unsubscribe) => unsubscribe());
     };
-  }, [stream]);
+  }, [contextFeeRates]);
 
   return fees;
 }

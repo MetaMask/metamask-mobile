@@ -30,6 +30,7 @@ import { determineMakerStatus } from '../utils/orderUtils';
 import {
   getStreamManagerInstance,
   usePerpsStream,
+  type PerpsStreamManager,
 } from '../providers/PerpsStreamManager';
 
 // Enhanced cache for points calculation - stores everything needed to calculate locally
@@ -157,6 +158,10 @@ export function usePerpsOrderFees({
   const selectedAddress = evmAccount?.address;
   const currentChainId = useSelector(selectChainId);
   const stream = usePerpsStream();
+  // Only the fee-rates channel identifies the subscription: the stream
+  // manager itself may be rebuilt without the channel changing. Typed
+  // partial: an E2E mock manager may predate this channel.
+  const contextFeeRates = (stream as Partial<PerpsStreamManager>).feeRates;
 
   const isMaker = useMemo(() => {
     if (orderType === 'chase') {
@@ -509,12 +514,8 @@ export function usePerpsOrderFees({
     // as a failed read. A manager with neither settles unavailable, so the
     // UI never blocks.
     const feeRatesChannel =
-      (stream as { feeRates?: { subscribeToFeeRates?: unknown } }).feeRates ??
-      (
-        getStreamManagerInstance() as {
-          feeRates?: { subscribeToFeeRates?: unknown };
-        }
-      ).feeRates;
+      contextFeeRates ??
+      (getStreamManagerInstance() as Partial<PerpsStreamManager>).feeRates;
     if (
       !feeRatesChannel ||
       typeof feeRatesChannel.subscribeToFeeRates !== 'function'
@@ -688,7 +689,7 @@ export function usePerpsOrderFees({
     clearFeeState,
     selectedAddress,
     currentChainId,
-    stream,
+    contextFeeRates,
   ]);
 
   return useMemo(() => {

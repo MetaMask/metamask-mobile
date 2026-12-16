@@ -75,13 +75,12 @@ jest.mock('../providers/PerpsStreamManager', () => {
       subscribers.delete(id);
     };
   });
+  // A stable channel and manager, as the provider exposes them in the app.
+  const feeRates = { subscribeToFeeRates };
+  const streamManager = { feeRates };
   return {
-    getStreamManagerInstance: () => ({
-      feeRates: { subscribeToFeeRates },
-    }),
-    usePerpsStream: () => ({
-      feeRates: { subscribeToFeeRates },
-    }),
+    getStreamManagerInstance: () => streamManager,
+    usePerpsStream: () => streamManager,
     __feeRatesSubscribers: subscribers,
     __subscribeToFeeRates: subscribeToFeeRates,
   };
