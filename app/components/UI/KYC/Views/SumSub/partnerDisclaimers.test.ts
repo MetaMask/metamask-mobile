@@ -62,18 +62,20 @@ describe('findDisclaimerByKeyword', () => {
   });
 });
 
+const privacyNotices = [
+  { ...disclaimer('idOS:notice', 'notice'), title: 'idOS Privacy Notice' },
+  {
+    ...disclaimer('idOS:IDOS_PRIVACY_NOTICE', 'IDOS_PRIVACY_NOTICE'),
+    title: 'Notice',
+  },
+];
+
 describe('getIdosPrivacyNoticeUrl', () => {
   const policy = disclaimer('idOS:policy', 'idos-privacy-policy');
 
-  it.each([
-    ['notice', 'idOS Privacy Notice'],
-    ['IDOS_PRIVACY_NOTICE', 'Notice'],
-  ])(
-    'links the hidden catalog Notice for key %s and title %s',
-    (key, title) => {
-      const notice = { ...disclaimer('idOS:notice', key), title };
-
-      expect(isListedIdosDocument(notice)).toBe(false);
+  it.each(privacyNotices)(
+    'links the catalog Notice for key $key and title $title',
+    (notice) => {
       expect(getIdosPrivacyNoticeUrl([policy, notice])).toBe(notice.url);
     },
   );
@@ -91,6 +93,13 @@ describe('getIdosPrivacyNoticeUrl', () => {
 });
 
 describe('isListedIdosDocument', () => {
+  it.each(privacyNotices)(
+    'omits the inline Notice for key $key and title $title',
+    (notice) => {
+      expect(isListedIdosDocument(notice)).toBe(false);
+    },
+  );
+
   it('lists the privacy policy and the transparency document', () => {
     expect(
       isListedIdosDocument(disclaimer('idOS:privacy', 'idos-privacy-policy')),

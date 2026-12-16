@@ -1,6 +1,7 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
+import { strings } from '../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import KycPartnerTermsV2 from './PartnerTermsV2';
 import { KycPartnerTermsV2SelectorsIDs } from './VerifyIdentityV2.testIds';
@@ -405,7 +406,11 @@ describe('KycPartnerTermsV2', () => {
       />,
     );
 
-    fireEvent.press(getByRole('link', { name: 'idOS Privacy Notice' }));
+    fireEvent.press(
+      getByRole('link', {
+        name: strings('kyc.partner_terms.biometric_consent_privacy_notice'),
+      }),
+    );
 
     expect(openUrlSpy).toHaveBeenCalledWith(
       'https://www.idos.network/legal/privacy-notice',
