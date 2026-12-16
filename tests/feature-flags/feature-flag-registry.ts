@@ -1501,6 +1501,23 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  // Not in production yet. Stays closed until the verified native release is
+  // written into minimumVersion and the LaunchDarkly flag is created.
+  cardOrangeEnabled: {
+    name: 'cardOrangeEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: false,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.25.0',
+      providers: {
+        immersve: false,
+        baanx: false,
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   carouselBanners: {
     name: 'carouselBanners',
     type: FeatureFlagType.Remote,
