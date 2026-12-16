@@ -3665,13 +3665,50 @@ describe('PredictOrderFlow', () => {
       });
     };
 
-    it('shows the effect on the held opposite side and updates with the entered amount', async () => {
+    it.each([
+      [
+        'reduces',
+        '2',
+        "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+      ],
+      [
+        'closes',
+        '5',
+        "This will sell all 5 of your Down shares. You won't hold any shares in this market.",
+      ],
+      [
+        'flips',
+        '8',
+        "This will sell your 5 Down shares. You'll hold 3 Up shares.",
+      ],
+    ] as const)(
+      'shows the note when the order %s the held Position',
+      async (_name, amount, copy) => {
+        stubPositions([downPosition]);
+        stubUpDownQuotes();
+
+        await openSheet(UpDownBuyProbe);
+        await typeAndQuote(amount);
+
+        await waitFor(
+          () =>
+            expect(
+              screen.getByTestId(
+                PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE,
+              ),
+            ).toHaveTextContent(copy, { exact: true }),
+          SHEET_LOAD,
+        );
+      },
+      30000,
+    );
+
+    it('updates the note when the entered amount changes', async () => {
       stubPositions([downPosition]);
       stubUpDownQuotes();
 
       await openSheet(UpDownBuyProbe);
       await typeAndQuote('2');
-
       await waitFor(
         () =>
           expect(
@@ -3683,18 +3720,7 @@ describe('PredictOrderFlow', () => {
         SHEET_LOAD,
       );
 
-      replaceAmount('2', '5');
-      await awaitQuote();
-      await expectQuoteEnabled();
-
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
-      ).toHaveTextContent(
-        "This will sell all 5 of your Down shares. You won't hold any shares in this market.",
-        { exact: true },
-      );
-
-      replaceAmount('5', '8');
+      replaceAmount('2', '8');
       await awaitQuote();
       await expectQuoteEnabled();
 

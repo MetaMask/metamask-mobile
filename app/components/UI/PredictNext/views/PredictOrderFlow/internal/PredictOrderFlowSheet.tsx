@@ -118,8 +118,9 @@ export type PredictOrderFlowIntent =
       category?: string;
       askPrice?: PredictDecimal;
       /** The bought Outcome's own label ("Up", "Yes", "Lakers"), without
-       * the threshold line the sheet title adds. */
-      outcomeSideLabel: string;
+       * the threshold line the sheet title adds. Falls back to the localized
+       * side when a caller does not supply it. */
+      outcomeSideLabel?: string;
       /** The opposite Outcome's own label in the same Market. */
       oppositeOutcomeSideLabel?: string;
     }
@@ -999,7 +1000,7 @@ export const PredictOrderFlowSheet = ({
       intent.oppositeOutcomeSideLabel ??
       strings(`predict_next.portfolio.outcome_side.${heldSide}`);
     const boughtSideLabel =
-      intent.outcomeSideLabel ||
+      intent.outcomeSideLabel ??
       strings(`predict_next.portfolio.outcome_side.${intent.side}`);
     return getOppositePositionNote({
       heldShares: oppositePosition.shares,
