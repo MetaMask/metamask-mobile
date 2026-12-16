@@ -182,7 +182,6 @@ export class RPCBridgeAdapter
       getApprovedHosts: () => ({
         [selfReportedDappUrl]: true,
       }),
-      isWalletConnect: false,
       wcRequestActions: undefined,
     });
   }

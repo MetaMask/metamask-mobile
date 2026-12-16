@@ -57,31 +57,14 @@ describe('ExecutionServiceInit', () => {
       const connectionStream = new Duplex();
 
       const snapBridgeMock = jest.mocked(SnapBridge);
-      const setupProviderConnection = jest.fn();
-
-      // @ts-expect-error: Partial mock.
-      snapBridgeMock.mockImplementationOnce(() => ({
-        setupProviderConnection,
-      }));
 
       // @ts-expect-error The stream type doesn't match because of a version mismatch.
       setupSnapProvider(snapId, connectionStream);
 
-      expect(setupProviderConnection).toHaveBeenCalled();
       expect(snapBridgeMock).toHaveBeenCalledWith({
         snapId,
         connectionStream,
-        getRPCMethodMiddleware: expect.any(Function),
       });
-
-      const getRPCMethodMiddleware =
-        snapBridgeMock.mock.calls[0][0].getRPCMethodMiddleware;
-      const rpcMethodMiddleware = getRPCMethodMiddleware({
-        hostname: 'test-hostname',
-        getProviderState: jest.fn(),
-      });
-
-      expect(rpcMethodMiddleware).toBeInstanceOf(Function);
     });
   });
 });

@@ -118,7 +118,6 @@ export const setupBridge = ({
       });
     },
     isMainFrame: true,
-    isWalletConnect: false,
     wcRequestActions: undefined,
   });
 

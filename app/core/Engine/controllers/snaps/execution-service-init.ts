@@ -9,7 +9,6 @@ import { WebViewExecutionService } from '@metamask/snaps-controllers/react-nativ
 import { createWebView, removeWebView } from '../../../../lib/snaps';
 import Logger from '../../../../util/Logger';
 import { SnapBridge } from '../../../Snaps';
-import getRpcMethodMiddleware from '../../../RPCMethods/RPCMethodMiddleware';
 import { SnapId } from '@metamask/snaps-sdk';
 
 /**
@@ -35,30 +34,10 @@ export const executionServiceInit: MessengerClientInitFunction<
       snapId,
     );
 
-    // TODO:
-    // Develop a simpler getRpcMethodMiddleware object for SnapBridge.
-    // Consider developing an abstract class to derived custom implementations
-    // for each use case.
-    const bridge = new SnapBridge({
+    new SnapBridge({
       snapId: snapId as SnapId,
       connectionStream,
-      getRPCMethodMiddleware: ({ hostname, getProviderState }) =>
-        getRpcMethodMiddleware({
-          hostname,
-          getProviderState,
-          navigation: null,
-          title: { current: 'Snap' },
-          icon: { current: undefined },
-          tabId: false,
-          isWalletConnect: false,
-          isMMSDK: false,
-          url: { current: '' },
-          analytics: {},
-        }),
     });
-
-    // TODO: Connection is now set up by the BaseBridge constructor.
-    // bridge.setupProviderConnection();
   };
 
   return {
