@@ -1,17 +1,13 @@
 import React from 'react';
 import { Image, StyleSheet } from 'react-native';
 import VipIcon from '../../../../images/rewards/vip.svg';
-import foxIcon from '../../../../images/fox.png';
+import orangeBadge from '../../../../images/orange-badge.png';
 import { strings } from '../../../../../locales/i18n';
 import { useVipTier } from '../../Rewards/hooks/useVipTier';
 import { RewardsDiscountBadge } from '../../Rewards/components/RewardsDiscountBadge';
-import { colors } from '../../../../styles/common';
 
-const FOX_ICON_SIZE = 14;
-const MEMBER_BORDER_COLORS = [
-  colors.rewardsMemberOrange,
-  colors.rewardsMemberOrangeTransparent,
-];
+const ORANGE_BADGE_WIDTH = 63;
+const ORANGE_BADGE_HEIGHT = 14;
 
 export const MembershipVipBadgeSelectorsIDs = {
   MEMBER_BADGE: 'rewards-member-badge',
@@ -19,20 +15,17 @@ export const MembershipVipBadgeSelectorsIDs = {
 } as const;
 
 const styles = StyleSheet.create({
-  foxIcon: {
-    width: FOX_ICON_SIZE,
-    height: FOX_ICON_SIZE,
-  },
-  memberLabel: {
-    color: colors.rewardsMemberLabel,
+  orangeBadge: {
+    height: ORANGE_BADGE_HEIGHT,
+    width: ORANGE_BADGE_WIDTH,
   },
 });
 
 interface MembershipVipBadgeProps {
   /**
    * True when this fee was priced from a Plus entitlement.
-   * Membership wins over a VIP tier, so a subscription-priced fee stays a
-   * Member chip even when the account also has a VIP tier.
+   * Membership wins over a VIP tier, so a subscription-priced fee stays the
+   * Orange badge even when the account also has a VIP tier.
    * Omitted means only the VIP badge can appear.
    */
   hasProEntitlement?: boolean;
@@ -41,14 +34,12 @@ interface MembershipVipBadgeProps {
 export const MembershipMemberBadge: React.FC<{ testID?: string }> = ({
   testID = MembershipVipBadgeSelectorsIDs.MEMBER_BADGE,
 }) => (
-  <RewardsDiscountBadge
+  <Image
+    accessibilityLabel="Orange"
+    resizeMode="contain"
+    source={orangeBadge}
+    style={styles.orangeBadge}
     testID={testID}
-    startIcon={
-      <Image source={foxIcon} style={styles.foxIcon} resizeMode="contain" />
-    }
-    label={strings('rewards.pro_member_badge_label')}
-    borderColors={MEMBER_BORDER_COLORS}
-    labelStyle={styles.memberLabel}
   />
 );
 

@@ -13725,7 +13725,6 @@
       "retry_button": "重试"
     },
     "main_title": "奖励",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "距下一等级还需 {{pointsRemaining}} 积分",
       "bps_unit": "基点",

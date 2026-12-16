@@ -13725,7 +13725,6 @@
       "retry_button": "다시 시도"
     },
     "main_title": "보상",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "다음 티어까지 {{pointsRemaining}}포인트 남음",
       "bps_unit": "bps",

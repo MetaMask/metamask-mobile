@@ -13725,7 +13725,6 @@
       "retry_button": "Thử lại"
     },
     "main_title": "Phần thưởng",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "Còn {{pointsRemaining}} điểm để lên bậc tiếp theo",
       "bps_unit": "bps",

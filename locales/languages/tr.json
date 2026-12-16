@@ -13725,7 +13725,6 @@
       "retry_button": "Tekrar Dene"
     },
     "main_title": "Ödüller",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "Sonraki aşamaya kalan: {{pointsRemaining}} puan",
       "bps_unit": "bps",

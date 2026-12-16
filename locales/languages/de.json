@@ -13725,7 +13725,6 @@
       "retry_button": "Erneut versuchen"
     },
     "main_title": "Belohnungen",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "{{pointsRemaining}} Punkte zur nächsten Stufe",
       "bps_unit": "Basispunkte",

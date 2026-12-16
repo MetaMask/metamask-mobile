@@ -784,14 +784,12 @@ describe('RecurringConfirmOrderSheet', () => {
 
     const { getByTestId, queryByTestId } = renderSheet();
 
-    expect(getByTestId('rewards-member-badge')).toHaveTextContent(
-      strings('rewards.pro_member_badge_label'),
-    );
+    expect(getByTestId('rewards-member-badge')).toBeOnTheScreen();
     expect(queryByTestId('rewards-discount-badge')).not.toBeOnTheScreen();
     expect(
       getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),
     ).toHaveTextContent(
-      `${strings('rewards.pro_member_badge_label')}${strings('bridge.fee_percentage', { feePercentage: 0.875 })}${strings('bridge.no_fees_with_orange')}`,
+      `${strings('bridge.fee_percentage', { feePercentage: 0.875 })}${strings('bridge.no_fees_with_orange')}`,
     );
     expect(
       getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),

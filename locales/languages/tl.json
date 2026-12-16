@@ -13725,7 +13725,6 @@
       "retry_button": "Subukang muli"
     },
     "main_title": "Mga Reward",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "{{pointsRemaining}} (na) puntos pa hanggang sa susunod na tier",
       "bps_unit": "bps",

@@ -223,9 +223,7 @@ describe('QuickBuyQuoteDetailsScreen', () => {
 
     render(<QuickBuyQuoteDetailsScreen />);
 
-    expect(screen.getByTestId('rewards-member-badge')).toHaveTextContent(
-      'rewards.pro_member_badge_label',
-    );
+    expect(screen.getByTestId('rewards-member-badge')).toBeOnTheScreen();
     expect(
       screen.queryByTestId('rewards-discount-badge'),
     ).not.toBeOnTheScreen();

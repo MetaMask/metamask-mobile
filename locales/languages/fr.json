@@ -13725,7 +13725,6 @@
       "retry_button": "Réessayer"
     },
     "main_title": "Récompenses",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "{{pointsRemaining}} points pour passer au niveau supérieur",
       "bps_unit": "points de base",

@@ -13725,7 +13725,6 @@
       "retry_button": "Coba lagi"
     },
     "main_title": "Reward",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "{{pointsRemaining} poin ke tingkat berikutnya",
       "bps_unit": "bps",

@@ -18,16 +18,7 @@ export const RewardsDiscountBadge: React.FC<{
   label: string;
   startIcon?: ReactNode;
   testID?: string;
-  /** 1px border gradient, start → transparent. Defaults to VIP gold. */
-  borderColors?: string[];
-  labelStyle?: { color: string };
-}> = ({
-  label,
-  startIcon,
-  testID = 'rewards-discount-badge',
-  borderColors = DEFAULT_BORDER_COLORS,
-  labelStyle,
-}) => {
+}> = ({ label, startIcon, testID = 'rewards-discount-badge' }) => {
   const tw = useTailwind();
 
   return (
@@ -37,17 +28,13 @@ export const RewardsDiscountBadge: React.FC<{
         angle={169}
         angleCenter={{ x: 0.5, y: 0.7 }}
         locations={[0.3, 0.9]}
-        colors={borderColors}
+        colors={DEFAULT_BORDER_COLORS}
         style={tw.style('flex-1 w-full h-full rounded-[4px] p-[1px]')}
       >
         <Box className="rounded-[4px] bg-default">
           <Box className="flex w-min max-w-min flex-row items-center gap-1 whitespace-nowrap rounded-sm bg-warning-default bg-opacity-10 px-2 py-0 blur-sm filter">
             {startIcon}
-            <Text
-              variant={TextVariant.BodyXs}
-              fontWeight={FontWeight.Medium}
-              {...(labelStyle ? { style: labelStyle } : {})}
-            >
+            <Text variant={TextVariant.BodyXs} fontWeight={FontWeight.Medium}>
               {label}
             </Text>
           </Box>

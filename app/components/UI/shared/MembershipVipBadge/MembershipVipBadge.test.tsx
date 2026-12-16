@@ -14,9 +14,6 @@ jest.mock('../../../../../locales/i18n', () => ({
     if (key === 'rewards.vip.badge_label' && params) {
       return `Mock VIP ${params.tier}`;
     }
-    if (key === 'rewards.pro_member_badge_label') {
-      return 'Member';
-    }
     return key;
   }),
 }));
@@ -41,7 +38,10 @@ describe('MembershipVipBadge', () => {
       <MembershipVipBadge hasProEntitlement />,
     );
 
-    expect(getByTestId('rewards-member-badge')).toHaveTextContent('Member');
+    expect(getByTestId('rewards-member-badge')).toHaveProp(
+      'accessibilityLabel',
+      'Orange',
+    );
     expect(queryByTestId('rewards-vip-badge')).toBeNull();
   });
 
@@ -52,7 +52,10 @@ describe('MembershipVipBadge', () => {
       <MembershipVipBadge hasProEntitlement />,
     );
 
-    expect(getByTestId('rewards-member-badge')).toHaveTextContent('Member');
+    expect(getByTestId('rewards-member-badge')).toHaveProp(
+      'accessibilityLabel',
+      'Orange',
+    );
     expect(queryByTestId('rewards-vip-badge')).toBeNull();
   });
 
@@ -85,12 +88,15 @@ describe('MembershipVipBadge', () => {
     expect(queryByTestId('rewards-member-badge')).toBeNull();
   });
 
-  it('renders Member directly via MembershipMemberBadge without calling useVipTier', () => {
+  it('renders the Orange badge directly via MembershipMemberBadge without calling useVipTier', () => {
     const { getByTestId } = render(
       <MembershipMemberBadge testID="custom-member-badge" />,
     );
 
-    expect(getByTestId('custom-member-badge')).toHaveTextContent('Member');
+    expect(getByTestId('custom-member-badge')).toHaveProp(
+      'accessibilityLabel',
+      'Orange',
+    );
     expect(mockUseVipTier).not.toHaveBeenCalled();
   });
 });

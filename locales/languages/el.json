@@ -13725,7 +13725,6 @@
       "retry_button": "Επανάληψη"
     },
     "main_title": "Ανταμοιβές",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "{{pointsRemaining}} πόντοι μέχρι το επόμενο επίπεδο",
       "bps_unit": "bps",

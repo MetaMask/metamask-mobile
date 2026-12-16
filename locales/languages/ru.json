@@ -13725,7 +13725,6 @@
       "retry_button": "Повтор"
     },
     "main_title": "Награды",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "{{pointsRemaining}} балла(-ов) до следующего уровня",
       "bps_unit": "базисные пункты",

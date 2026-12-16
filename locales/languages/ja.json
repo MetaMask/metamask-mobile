@@ -13725,7 +13725,6 @@
       "retry_button": "再試行"
     },
     "main_title": "報酬",
-    "pro_member_badge_label": "Member",
     "vip": {
       "progress_to_next_tier": "次のレベルまであと{{pointsRemaining}}ポイント",
       "bps_unit": "bps",
