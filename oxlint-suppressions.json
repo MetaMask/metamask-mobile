@@ -4810,12 +4810,9 @@
   },
   "app/components/UI/KYC/Views/SumSub/PartnerTerms.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
-    "typescript/promise-function-async": {
+    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
@@ -4825,13 +4822,7 @@
     }
   },
   "app/components/UI/KYC/Views/SumSub/VerifyIdentity.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
@@ -4844,14 +4835,6 @@
     },
     "typescript/promise-function-async": {
       "count": 2
-    }
-  },
-  "app/components/UI/KYC/components/SentenceWithLinks.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/UI/KYC/hooks/useKycSessionDisclaimers.ts": {
