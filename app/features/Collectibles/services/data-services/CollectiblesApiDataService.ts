@@ -130,7 +130,7 @@ type Request<Key extends Exclude<keyof Client, 'signingEnabled'>> = Parameters<
   Client[Key]
 >[0];
 type Method =
-  | 'getPackCategories'
+  | 'getCategories'
   | 'getCardStats'
   | 'getPack'
   | 'getWalletStats'
@@ -231,8 +231,8 @@ export class CollectiblesApiDataService extends BaseDataService<
     this.#now = now;
     this.#queryCache = queryCache;
     messenger.registerActionHandler(
-      'CollectiblesApiDataService:getPackCategories',
-      this.getPackCategories.bind(this),
+      'CollectiblesApiDataService:getCategories',
+      this.getCategories.bind(this),
     );
     messenger.registerActionHandler(
       'CollectiblesApiDataService:getCardStats',
@@ -305,12 +305,12 @@ export class CollectiblesApiDataService extends BaseDataService<
     );
   }
 
-  async getPackCategories(
+  async getCategories(
     scope: string,
     request: undefined = undefined,
-  ): Promise<Result<'getPackCategories'>> {
-    return this.#fetchApiRead('getPackCategories', scope, request, async () =>
-      this.#client.getPackCategories(),
+  ): Promise<Result<'getCategories'>> {
+    return this.#fetchApiRead('getCategories', scope, request, async () =>
+      this.#client.getCategories(),
     );
   }
 
@@ -955,10 +955,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     // The descriptor owns the argument type; QueryKey intentionally erases it to Json.
     const request: unknown = queryKey[2];
     switch (action) {
-      case `${NAME}:getPackCategories`:
-        return this.getPackCategories(
+      case `${NAME}:getCategories`:
+        return this.getCategories(
           apiScope,
-          request as Request<'getPackCategories'>,
+          request as Request<'getCategories'>,
         );
       case `${NAME}:getCardStats`:
         return this.getCardStats(apiScope, request as Request<'getCardStats'>);

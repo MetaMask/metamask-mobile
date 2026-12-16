@@ -417,9 +417,9 @@ describe('Collectibles reads through the unified data service', () => {
 
   it.each([
     [
-      'getPackCategories',
+      'getCategories',
       undefined,
-      'pack-categories',
+      'categories',
       { categories: [], categoryByPackType: {} },
     ],
     [

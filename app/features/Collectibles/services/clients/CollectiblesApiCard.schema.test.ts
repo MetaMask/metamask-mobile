@@ -10,11 +10,15 @@ const snapshot = {
 };
 
 describe('walletCardSnapshotStruct', () => {
-  it('accepts a complete API snapshot without optional category mapping', () => {
-    const { categoryId: _categoryId, ...legacyCard } = fixture.card;
+  it('accepts a complete API snapshot written with the legacy provider category field', () => {
+    const {
+      categoryId: _categoryId,
+      externalCategory,
+      ...legacyCard
+    } = fixture.card;
 
     const valid = is(
-      { ...snapshot, items: [legacyCard] },
+      { ...snapshot, items: [{ ...legacyCard, category: externalCategory }] },
       walletCardSnapshotStruct,
     );
 
@@ -25,6 +29,7 @@ describe('walletCardSnapshotStruct', () => {
     { cardId: ' ' },
     { insuredValue: '-1' },
     { insuredValue: '1.25' },
+    { externalCategory: 1 },
     { nftStandard: 'unsupported' },
     { buyback: { status: 'available', amount: '1.5' } },
   ])('rejects incompatible stored card fields %j', (fields) => {

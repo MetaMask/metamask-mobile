@@ -74,7 +74,7 @@ export const createCard = (
   imageUrl: null,
   thumbnailUrl: null,
   metadata: null,
-  category: null,
+  externalCategory: null,
   nftStandard: null,
   name: 'Charizard Holo',
   set: 'Base Set',

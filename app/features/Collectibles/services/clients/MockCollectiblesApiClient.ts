@@ -106,7 +106,7 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
       ...opening.card,
       rarity: opening.card.rarity as ApiCard['rarity'],
       acquiredAt: null,
-      category: null,
+      externalCategory: null,
       nftStandard: null,
     };
   }
@@ -190,10 +190,8 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
       : (fixture.openedPacks as OpenedPack[]);
   }
 
-  async getPackCategories(): ReturnType<
-    CollectiblesApiClient['getPackCategories']
-  > {
-    return fixture.packCategories;
+  async getCategories(): ReturnType<CollectiblesApiClient['getCategories']> {
+    return fixture.categories;
   }
   async getCardStats(): ReturnType<CollectiblesApiClient['getCardStats']> {
     return { lastOpening: null };

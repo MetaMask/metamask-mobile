@@ -46,14 +46,16 @@ describe('MockCollectiblesApiClient', () => {
     const api = new MockCollectiblesApiClient();
     const catalogue = await api.getPackTypes({});
 
-    const result = await api.getPackCategories();
+    const result = await api.getCategories();
 
     expect(result.categoryByPackType).toEqual(
       Object.fromEntries(
         catalogue.items.map(({ pack }) => [pack.packType, pack.categoryId]),
       ),
     );
-    expect(result.categories).toEqual(catalogue.categories);
+    expect(result.categories).toContainEqual(
+      expect.objectContaining({ id: 'comics', name: 'Comics' }),
+    );
     for (const { pack } of catalogue.items) {
       expect(result.categories).toContainEqual(
         expect.objectContaining({ id: pack.categoryId, name: pack.category }),

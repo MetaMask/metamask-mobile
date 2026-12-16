@@ -17,7 +17,7 @@ export const mockRevealedCard = {
   insuredValue: '37000000',
   buyback: { status: 'available', amount: '31450000' },
   acquiredAt: null,
-  category: null,
+  externalCategory: null,
   nftStandard: null,
   metadata: null,
   sourcePackType: 'pack_partner:pokemon_25',

@@ -29,12 +29,12 @@ describe('createCollectiblesApiClient', () => {
       '  https://collectibles.test/  ',
       getAccessToken,
     );
-    const result = await client.getPackCategories();
+    const result = await client.getCategories();
 
     expect(client.signingEnabled).toBe(true);
     expect(result).toEqual({ items: [] });
     expect(fetcher).toHaveBeenCalledWith(
-      'https://collectibles.test/v1/pack-categories',
+      'https://collectibles.test/v1/categories',
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: 'Bearer token' }),
       }),
@@ -51,7 +51,7 @@ describe('createCollectiblesApiClient', () => {
       async () => 'token',
     );
 
-    const result = client.getPackCategories();
+    const result = client.getCategories();
 
     await expect(result).rejects.toThrow('Collectibles API returned HTTP 503');
   });
