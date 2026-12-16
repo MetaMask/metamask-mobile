@@ -1,5 +1,8 @@
 import '../../../../../tests/component-view/mocks';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { Icon, IconName } from '@metamask/design-system-react-native';
+import { lightTheme } from '@metamask/design-tokens';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { strings } from '../../../../../locales/i18n';
 import {
   configurePredictNextFeeds,
   messengerCall,
@@ -129,6 +132,61 @@ describe('PredictVenueSelectorButton', () => {
     jest.restoreAllMocks();
   });
 
+  it('explains the venues and marks only the active one', async () => {
+    const view = renderRoot();
+    await findLegacyHome(view);
+
+    const sheet = await openPicker(view);
+    const polymarket = view.getByTestId(
+      PredictVenueSelectorTestIds.option('polymarket'),
+    );
+    const kalshi = view.getByTestId(
+      PredictVenueSelectorTestIds.option('kalshi'),
+    );
+
+    expect(
+      within(sheet).getByText(strings('predict_next.venue_selector.title')),
+    ).toBeOnTheScreen();
+    expect(
+      within(sheet).getByText(strings('predict_next.venue_selector.subtitle')),
+    ).toBeOnTheScreen();
+    expect(
+      within(polymarket).getByText(
+        strings('predict_next.venue_selector.venues.polymarket'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(polymarket).getByText(
+        strings('predict_next.venue_selector.venue_descriptions.polymarket'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(kalshi).getByText(
+        strings('predict_next.venue_selector.venues.kalshi'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(kalshi).getByText(
+        strings('predict_next.venue_selector.venue_descriptions.kalshi'),
+      ),
+    ).toBeOnTheScreen();
+
+    expect(polymarket).toHaveProp('accessibilityRole', 'radio');
+    expect(polymarket).toHaveProp('accessibilityState', { checked: true });
+    expect(kalshi).toHaveProp('accessibilityRole', 'radio');
+    expect(kalshi).toHaveProp('accessibilityState', { checked: false });
+    expect(polymarket).toHaveStyle({
+      backgroundColor: lightTheme.colors.background.muted,
+    });
+    expect(kalshi).not.toHaveStyle({
+      backgroundColor: lightTheme.colors.background.muted,
+    });
+    const selectedIcons = within(polymarket).UNSAFE_getAllByType(Icon);
+    expect(selectedIcons).toHaveLength(1);
+    expect(selectedIcons[0].props.name).toBe(IconName.Check);
+    expect(within(kalshi).UNSAFE_queryByType(Icon)).toBeNull();
+  });
+
   it('switches the root route from the legacy home to the PredictNext home and back', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
     const view = renderRoot();
@@ -136,11 +194,15 @@ describe('PredictVenueSelectorButton', () => {
 
     await openPicker(view);
     expect(
-      view.getByTestId(PredictVenueSelectorTestIds.option('polymarket')),
-    ).toHaveTextContent('Polymarket');
+      within(
+        view.getByTestId(PredictVenueSelectorTestIds.option('polymarket')),
+      ).getByText(strings('predict_next.venue_selector.venues.polymarket')),
+    ).toBeOnTheScreen();
     expect(
-      view.getByTestId(PredictVenueSelectorTestIds.option('kalshi')),
-    ).toHaveTextContent('Kalshi');
+      within(
+        view.getByTestId(PredictVenueSelectorTestIds.option('kalshi')),
+      ).getByText(strings('predict_next.venue_selector.venues.kalshi')),
+    ).toBeOnTheScreen();
     expect(isMarked(view, 'polymarket')).toBe(true);
     expect(isMarked(view, 'kalshi')).toBe(false);
 
