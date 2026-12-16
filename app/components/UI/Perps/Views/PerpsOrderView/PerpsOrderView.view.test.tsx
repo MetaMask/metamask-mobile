@@ -1657,6 +1657,10 @@ describe('PerpsOrderView', () => {
   });
 
   describe('market order liquidity', () => {
+    const orderButtonLabelKeys: Record<'long' | 'short', string> = {
+      long: 'perps.order.button.long',
+      short: 'perps.order.button.short',
+    };
     const bookLevel = (price: number, size: number): OrderBookLevel => ({
       price: String(price),
       size: String(size),
@@ -1759,6 +1763,18 @@ describe('PerpsOrderView', () => {
           deliver(book([bookLevel(2500, 1)], direction));
         });
         await waitForEnabledPlaceOrderButton(submitId);
+        expect(
+          await screen.findByRole('button', {
+            name: strings(orderButtonLabelKeys[direction], { asset: 'ETH' }),
+          }),
+        ).toBeEnabled();
+        expect(
+          await screen.findByRole('button', {
+            name: strings('perps.trade_sheet.order_type_accessibility_label', {
+              orderType: strings('perps.order.market'),
+            }),
+          }),
+        ).toBeOnTheScreen();
         expect(screen.queryByText(message)).not.toBeOnTheScreen();
         await act(async () => {
           fireEvent.press(screen.getByTestId(submitId));

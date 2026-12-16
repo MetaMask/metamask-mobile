@@ -67,6 +67,11 @@ describe('PerpsWithdrawView', () => {
     expect(continueButton).toHaveAccessibleName(
       strings('perps.withdrawal.withdraw'),
     );
+    const withdrawButton = await screen.findByRole('button', {
+      name: strings('perps.withdrawal.withdraw'),
+    });
+    expect(withdrawButton).toBe(continueButton);
+    expect(withdrawButton).toBeEnabled();
     fireEvent.press(continueButton);
 
     await waitFor(() => {

@@ -316,6 +316,16 @@ describe('PerpsHomeView', () => {
         PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
       ),
     ).toHaveTextContent('$100');
+    expect(
+      await screen.findByRole('button', {
+        name: strings('perps.add_funds'),
+      }),
+    ).toBeEnabled();
+    expect(
+      await screen.findByRole('button', {
+        name: strings('perps.withdraw'),
+      }),
+    ).toBeEnabled();
 
     fireEvent.press(
       screen.getByTestId(
