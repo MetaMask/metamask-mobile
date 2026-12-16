@@ -89,7 +89,7 @@ describe('usePerpsMarketRoute', () => {
     });
   });
 
-  it('ignores the route exchange when useRouteProvider is false', () => {
+  it('skips the catalog and keeps the routed market when no route exchange is given', () => {
     const routed = buildMarket();
     mockUsePerpsMarkets.mockReturnValue({
       markets: [buildMarket({ providerId: LIGHTER })],
@@ -99,11 +99,7 @@ describe('usePerpsMarketRoute', () => {
     });
 
     const { result } = renderHook(() =>
-      usePerpsMarketRoute({
-        routeMarket: routed,
-        routeProviderId: LIGHTER,
-        useRouteProvider: false,
-      }),
+      usePerpsMarketRoute({ routeMarket: routed }),
     );
 
     expect(mockUsePerpsMarkets).toHaveBeenCalledWith({

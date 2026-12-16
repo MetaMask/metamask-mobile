@@ -393,8 +393,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // `usePerpsTradeVenue`; it never changes which market this screen is on.
   const { identity: rowMarket, markets } = usePerpsMarketRoute({
     routeMarket,
-    routeProviderId,
-    useRouteProvider: false,
     alsoFetchCatalog: needsMarketsForRelated,
   });
 

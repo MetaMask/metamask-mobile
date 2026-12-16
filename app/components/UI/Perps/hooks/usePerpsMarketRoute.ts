@@ -18,13 +18,12 @@ interface UsePerpsMarketRouteParams<
 > {
   /** Market carried by the route; may be partial (deep links, activity). */
   routeMarket: TRouteMarket;
-  /** Exchange named by the entry point, or picked in "Trade on". */
-  routeProviderId?: PerpsProviderType;
   /**
-   * Whether the route exchange changes the market. Pro follows it; Lite shows
-   * the routed market and applies the pick through its venue hook.
+   * Exchange named by the entry point. Changes the venue market, never the
+   * identity. Lite omits it and applies its "Trade on" pick through its venue
+   * hook.
    */
-  useRouteProvider?: boolean;
+  routeProviderId?: PerpsProviderType;
   /** Fetch the catalog even when the route market is complete. */
   alsoFetchCatalog?: boolean;
 }
@@ -38,7 +37,6 @@ export const usePerpsMarketRoute = <
 >({
   routeMarket,
   routeProviderId,
-  useRouteProvider = true,
   alsoFetchCatalog = false,
 }: UsePerpsMarketRouteParams<TRouteMarket>): ResolvedPerpsMarket<TRouteMarket> & {
   defaultProviderId: PerpsProviderType;
@@ -49,9 +47,6 @@ export const usePerpsMarketRoute = <
 } => {
   const defaultProviderId =
     useSelector(selectPerpsOrderProvider) ?? PROVIDER_CONFIG.DefaultProvider;
-  const effectiveRouteProviderId = useRouteProvider
-    ? routeProviderId
-    : undefined;
 
   const { markets, isLoading, error, hasResolvedInitialData } = usePerpsMarkets(
     {
@@ -60,7 +55,7 @@ export const usePerpsMarketRoute = <
         !alsoFetchCatalog &&
         !needsPerpsMarketCatalog({
           routeMarket,
-          routeProviderId: effectiveRouteProviderId,
+          routeProviderId,
           defaultProviderId,
         }),
     },
@@ -70,11 +65,11 @@ export const usePerpsMarketRoute = <
     () =>
       resolvePerpsMarket({
         routeMarket,
-        routeProviderId: effectiveRouteProviderId,
+        routeProviderId,
         defaultProviderId,
         markets,
       }),
-    [defaultProviderId, effectiveRouteProviderId, markets, routeMarket],
+    [defaultProviderId, routeProviderId, markets, routeMarket],
   );
 
   return {

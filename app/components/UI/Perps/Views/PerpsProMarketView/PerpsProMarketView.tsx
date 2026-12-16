@@ -307,6 +307,7 @@ const PerpsProMarketView = ({
     venueMarket: market,
     needsCatalog,
     isCatalogMatch,
+    providerId: routeProviderId,
     defaultProviderId,
     isLoading: areMarketsLoading,
     error: marketsError,
@@ -315,10 +316,6 @@ const PerpsProMarketView = ({
     routeMarket,
     routeProviderId: route.params?.providerId,
   });
-  const routeMarketProviderId = routeMarket?.providerId ?? defaultProviderId;
-  // An entry point that holds a specific exchange (e.g. a position card)
-  // passes it explicitly; it wins over the row's own exchange.
-  const routeProviderId = route.params?.providerId ?? routeMarketProviderId;
   const { isOrderBookExpanded, setOrderBookExpanded } =
     usePerpsProOrderBookExpanded();
   const isOrderBookCollapsed = !isOrderBookExpanded;
