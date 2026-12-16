@@ -1,7 +1,6 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import { BigNumber } from 'bignumber.js';
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSelector } from 'react-redux';
@@ -16,28 +15,37 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../../component-library/hooks';
+import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import ScreenView from '../../../../Base/ScreenView';
 import PerpsTransactionDetailAssetHero from '../../components/PerpsTransactionDetailAssetHero';
+import { usePerpsBlockExplorerUrl } from '../../hooks';
 import {
   PerpsFundingTransactionRouteProp,
   PerpsTransaction,
 } from '../../types/transactionHistory';
 import {
-  formatPerpsFiat,
+  formatFundingPayment,
   formatTransactionDate,
 } from '../../utils/formatUtils';
 import { styleSheet } from './PerpsFundingTransactionView.styles';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
-import { usePerpsTransactionExplorer } from './usePerpsTransactionExplorer';
 
 const PerpsFundingTransactionView: React.FC = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
 
   const navigation = useNavigation<AppNavigationProp>();
-  const handleViewOnBlockExplorer = usePerpsTransactionExplorer(navigation);
+  const { trackEvent, createEventBuilder } = useAnalytics();
   const route = useRoute<PerpsFundingTransactionRouteProp>();
+
+  const selectedInternalAccount = useSelector(
+    selectSelectedInternalAccountByScope,
+  )('eip155:1');
+  const { getExplorerUrl } = usePerpsBlockExplorerUrl();
 
   // Get transaction from route params
   const transaction = route.params?.transaction as PerpsTransaction;
@@ -59,7 +67,21 @@ const PerpsFundingTransactionView: React.FC = () => {
     );
   }
 
-  const feeNumber = transaction.fundingAmount?.feeNumber || 0;
+  const handleViewOnBlockExplorer = () => {
+    if (!selectedInternalAccount) {
+      return;
+    }
+    const explorerUrl = getExplorerUrl(selectedInternalAccount.address);
+    if (!explorerUrl) {
+      return;
+    }
+    trackBlockExplorerLinkClicked(trackEvent, createEventBuilder, {
+      location: 'perps_transaction_details',
+      text: strings('perps.transactions.view_on_explorer'),
+      url: explorerUrl,
+    });
+    navigation.navigate(...createWebviewNavDetails({ url: explorerUrl }));
+  };
 
   // Funding detail rows based on design
   const detailRows = [
@@ -69,15 +91,7 @@ const PerpsFundingTransactionView: React.FC = () => {
     },
     {
       label: strings('perps.transactions.funding.fee'),
-      value:
-        BigNumber(feeNumber).isLessThan(0.01) &&
-        BigNumber(feeNumber).isGreaterThan(-0.01)
-          ? `${transaction.fundingAmount?.isPositive ? '+' : '-'}$${Math.abs(
-              feeNumber,
-            )}`
-          : `${
-              transaction.fundingAmount?.isPositive ? '+' : '-'
-            }${formatPerpsFiat(Math.abs(feeNumber))}`,
+      value: formatFundingPayment(transaction.fundingAmount?.feeNumber),
     },
     {
       label: strings('perps.transactions.funding.rate'),

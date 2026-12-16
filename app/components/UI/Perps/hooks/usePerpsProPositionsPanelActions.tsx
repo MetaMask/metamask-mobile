@@ -29,6 +29,10 @@ import {
 } from '../selectors/perpsController';
 import { toPerpsEntryAttribution } from '../utils/perpsAnalyticsAttribution';
 import {
+  NO_ORDER_ACTION_FEE_USD,
+  toCoreTrackingData,
+} from '../utils/orderParams';
+import {
   getOrderPositionDirection,
   getValidOrderPrice,
   getValidTriggerPrice,
@@ -328,11 +332,6 @@ export const usePerpsProPositionsPanelActions =
       ],
     );
 
-    const isOrderCancelable = useCallback(
-      (order: Order) => isSyntheticOrderCancelable(order),
-      [],
-    );
-
     const handleCancelOrder = useCallback(
       async (
         order: Order,
@@ -340,7 +339,7 @@ export const usePerpsProPositionsPanelActions =
       ) => {
         // Mirror openEditSheet: block cancel while another cancel or edit is in flight.
         if (
-          !isOrderCancelable(order) ||
+          !isSyntheticOrderCancelable(order) ||
           cancelingOrderId ||
           editingOrderId ||
           guardWatchOnly()
@@ -360,7 +359,7 @@ export const usePerpsProPositionsPanelActions =
             orderDirection,
             order.size,
             order.symbol,
-            order.orderType,
+            order.triggerOrderType ?? order.orderType,
           ),
         );
 
@@ -368,22 +367,25 @@ export const usePerpsProPositionsPanelActions =
           const result = await cancelOrder({
             orderId: order.orderId,
             symbol: order.symbol,
-            providerId: order.providerId,
-            trackingData: {
-              totalFee: 0,
-              marketPrice: effectivePrice ?? 0,
+            // Cancel on the order's venue, or Core falls back to the default one.
+            ...(order.providerId !== undefined
+              ? { providerId: order.providerId }
+              : {}),
+            trackingData: toCoreTrackingData({
+              totalFee: NO_ORDER_ACTION_FEE_USD,
+              marketPrice: effectivePrice,
               source: PRO_MARKET_SOURCE,
               ...toPerpsEntryAttribution({
                 source: PRO_MARKET_SOURCE,
               }),
-            },
+            }),
           });
 
           if (result.success) {
             showToast(
               PerpsToastOptions.orderManagement.shared.cancellationSuccess(
                 order.reduceOnly,
-                order.orderType,
+                order.triggerOrderType ?? order.orderType,
                 orderDirection,
                 order.size,
                 order.symbol,
@@ -409,7 +411,6 @@ export const usePerpsProPositionsPanelActions =
         cancelingOrderId,
         editingOrderId,
         guardWatchOnly,
-        isOrderCancelable,
         playImpact,
         showToast,
       ],
@@ -515,7 +516,7 @@ export const usePerpsProPositionsPanelActions =
       handleCancelAllPress,
       cancelingOrderId,
       editingOrderId,
-      isOrderCancelable,
+      isOrderCancelable: isSyntheticOrderCancelable,
       isOrderEditable,
       isOrderSizeEditable,
       isPositionMarginEditable,
