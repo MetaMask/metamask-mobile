@@ -257,6 +257,48 @@ describe('resolvePerpsMarket identity', () => {
     expect(identity).toBe(defaultRow);
   });
 
+  it('falls back to the venue row for a partial route on a Lighter-only market', () => {
+    const lighterOnly = buildMarket({
+      symbol: 'KPEPE',
+      providerId: LIGHTER,
+      marketKey: 'kpepe',
+    });
+
+    const { identity } = resolvePerpsMarket({
+      routeMarket: { symbol: 'KPEPE' },
+      routeProviderId: LIGHTER,
+      defaultProviderId: HYPERLIQUID,
+      markets: [lighterOnly],
+    });
+
+    expect(identity).toBe(lighterOnly);
+  });
+
+  it('keeps the raw route market when the catalog has no row on any exchange', () => {
+    const routeMarket = { symbol: 'KPEPE' };
+
+    const { identity } = resolvePerpsMarket({
+      routeMarket,
+      routeProviderId: LIGHTER,
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+
+    expect(identity).toBe(routeMarket);
+  });
+
+  it('keeps the raw route market when the route names no exchange and the catalog misses', () => {
+    const routeMarket = { symbol: 'KPEPE' };
+
+    const { identity } = resolvePerpsMarket({
+      routeMarket,
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+
+    expect(identity).toBe(routeMarket);
+  });
+
   it('uses the same market for identity and venue when the route names no other exchange', () => {
     const { identity, venueMarket } = resolvePerpsMarket({
       routeMarket: groupedRow,

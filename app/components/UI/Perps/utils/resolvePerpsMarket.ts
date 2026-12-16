@@ -130,10 +130,18 @@ export const resolvePerpsMarket = <
 ): ResolvedPerpsMarket<TRouteMarket> => {
   const needsCatalog = needsPerpsMarketCatalog(params);
   const venueMarket = resolveRow(params);
+  const identityParams = { ...params, routeProviderId: undefined };
+  // A route row with no exchange of its own, on a market the default exchange
+  // does not list (e.g. Lighter-only), has no identity row to enrich from;
+  // the venue row is the catalog row for it.
+  const identityHasNoRow =
+    params.routeMarket?.providerId === undefined &&
+    findPerpsMarketRow(identityParams) === undefined &&
+    findPerpsMarketRow(params) !== undefined;
   const identity =
-    params.routeProviderId === undefined
+    params.routeProviderId === undefined || identityHasNoRow
       ? venueMarket
-      : resolveRow({ ...params, routeProviderId: undefined });
+      : resolveRow(identityParams);
 
   return {
     identity,
