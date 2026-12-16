@@ -1,11 +1,21 @@
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import type { CaipChainId } from '@metamask/utils';
+import { AccessibilityInfo } from 'react-native';
+import { strings } from '../../../../../locales/i18n';
 import type { ActivityDetailsParams } from '../../../../components/Views/ActivityDetails/ActivityDetails.types';
 import Routes from '../../../../constants/navigation/Routes';
 import {
   selectInternalEvmAccounts,
   selectSelectedInternalAccount,
 } from '../../../../selectors/accountsController';
-import { areAddressesEqual } from '../../../../util/address';
+import {
+  selectAccountToGroupMap,
+  selectSelectedAccountGroupId,
+} from '../../../../selectors/multichainAccounts/accountTreeController';
+import {
+  areAddressesEqual,
+  renderShortAddress,
+} from '../../../../util/address';
 import { parseHex } from '../../../../util/notifications/pushNotificationDeeplink';
 import {
   cancelDeeplinkProcessedTrace,
@@ -33,6 +43,27 @@ const parseEvmCaipChainId = (rawChainId: string | null): CaipChainId | null => {
   return trimmed && /^eip155:[1-9]\d*$/.test(trimmed)
     ? (trimmed as CaipChainId)
     : null;
+};
+
+const showSwitchedAccountToast = (accountName: string): void => {
+  const title = strings('notifications.switched_account_toast_title', {
+    accountName,
+  });
+  const description = strings(
+    'notifications.switched_account_toast_description',
+  );
+  try {
+    toast({
+      title,
+      description,
+      severity: ToastSeverity.Default,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+    AccessibilityInfo.announceForAccessibility(`${title}. ${description}`);
+  } catch {
+    // Toaster is registered at app root; ignore if it is not mounted yet.
+  }
 };
 
 /**
@@ -65,15 +96,25 @@ export const createActivityDetailsDeeplinkIntent = ({
     return null;
   }
 
+  const matchingGroup = selectAccountToGroupMap(state)[matchingAccount.id];
+  const selectedGroupId = selectSelectedAccountGroupId(state);
   const selectedAccount = selectSelectedInternalAccount(state);
-  const prepare =
-    selectedAccount?.id !== matchingAccount.id
-      ? (): void => {
-          Engine.context.AccountTreeController.setSelectedAccountGroupByAccountId(
-            matchingAccount.id,
-          );
-        }
-      : undefined;
+  const shouldSwitch = matchingGroup?.id
+    ? selectedGroupId !== matchingGroup.id
+    : selectedAccount?.id !== matchingAccount.id;
+
+  const prepare = shouldSwitch
+    ? (): void => {
+        Engine.context.AccountTreeController.setSelectedAccountGroupByAccountId(
+          matchingAccount.id,
+        );
+        const accountName =
+          matchingGroup?.metadata?.name?.trim() ||
+          matchingAccount.metadata?.name?.trim() ||
+          renderShortAddress(matchingAccount.address);
+        showSwitchedAccountToast(accountName);
+      }
+    : undefined;
 
   const params: ActivityDetailsParams = {
     chainId,
