@@ -2150,6 +2150,68 @@ describe('CandleStreamChannel', () => {
     });
   });
 
+  describe('subscription errors', () => {
+    interface ControllerCandleParams {
+      callback: (data: CandleData) => void;
+      onError: (error: Error) => void;
+    }
+
+    it('delivers candles the controller sends after reporting an error', () => {
+      let controllerParams: ControllerCandleParams | undefined;
+      mockSubscribeToCandles.mockImplementation(
+        (params: ControllerCandleParams) => {
+          controllerParams = params;
+          return jest.fn();
+        },
+      );
+      const callback = jest.fn();
+      const onError = jest.fn();
+      const error = new Error('Network request failed');
+      channel.subscribe({
+        symbol: 'BTC',
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+        callback,
+        onError,
+      });
+      flushConnectDebounce();
+
+      controllerParams?.onError(error);
+      controllerParams?.callback(mockCandleData);
+
+      expect(onError).toHaveBeenCalledWith(error);
+      expect(callback).toHaveBeenCalledWith(mockCandleData);
+    });
+
+    it('keeps the controller subscription when the error is reported while subscribing', () => {
+      let controllerParams: ControllerCandleParams | undefined;
+      const mockUnsubscribe = jest.fn();
+      mockSubscribeToCandles.mockImplementation(
+        (params: ControllerCandleParams) => {
+          controllerParams = params;
+          params.onError(new Error('CLIENT_NOT_INITIALIZED'));
+          return mockUnsubscribe;
+        },
+      );
+      const callback = jest.fn();
+      const unsubscribe = channel.subscribe({
+        symbol: 'BTC',
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+        callback,
+      });
+      flushConnectDebounce();
+
+      controllerParams?.callback(mockCandleData);
+      unsubscribe();
+      flushTeardownDelay();
+
+      expect(callback).toHaveBeenCalledWith(mockCandleData);
+      expect(mockSubscribeToCandles).toHaveBeenCalledTimes(1);
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('reconnect', () => {
     it('reconnects an untagged HIP-3 dex named lighter separately from a Lighter listing', () => {
       mockSubscribeToCandles.mockReturnValue(jest.fn());

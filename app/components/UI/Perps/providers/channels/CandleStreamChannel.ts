@@ -600,9 +600,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
           subscriber.onError?.(error);
         });
 
-        // Clean up failed subscription
-        this.activeSubscriptionGenerations.delete(cacheKey);
-        this.wsSubscriptions.delete(cacheKey);
+        // Keep the subscription: the controller keeps this reader attached
+        // and retries the source, so the candles it delivers next must still
+        // reach the chart. Explicit disconnects release it.
       },
     });
 
