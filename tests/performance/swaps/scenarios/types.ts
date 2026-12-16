@@ -1,7 +1,11 @@
 import type {
   QuoteVariants,
   ScenarioInputSnapshot,
-} from '../capture/hermes-collector';
+  ScenarioPhase,
+  ScenarioPreconditionState,
+} from '../schemas';
+
+export type { ScenarioPhase, ScenarioPreconditionState } from '../schemas';
 
 export interface ScenarioMetadata {
   id: string;
@@ -11,20 +15,6 @@ export interface ScenarioMetadata {
   description: string;
   platform: 'ios-simulator';
 }
-
-export interface ScenarioPhase {
-  name: string;
-  startedAt: number;
-  endedAt: number;
-  durationMs: number;
-}
-
-export type ScenarioPreconditionValue = boolean | number | string | null;
-
-export type ScenarioPreconditionState = Record<
-  string,
-  ScenarioPreconditionValue
->;
 
 export interface ScenarioContext {
   log(message: string): void;

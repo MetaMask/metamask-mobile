@@ -5,9 +5,23 @@ describe('Swaps performance artifact', () => {
   it('parses the current artifact schema', () => {
     const artifact = createArtifact();
 
-    const parsed = parseSwapsPerformanceArtifact(artifact);
+    const parsed = parseSwapsPerformanceArtifact({
+      ...artifact,
+      extra: true,
+      run: { ...artifact.run, extra: true },
+    });
 
     expect(parsed).toEqual(artifact);
+  });
+
+  it('rejects string durations and array-shaped preconditions', () => {
+    const artifact = createArtifact();
+    const phases = [{ ...artifact.phases[0], durationMs: '120' }];
+
+    expect(parseSwapsPerformanceArtifact({ ...artifact, phases })).toBeNull();
+    expect(
+      parseSwapsPerformanceArtifact({ ...artifact, preconditions: [] }),
+    ).toBeNull();
   });
 
   it.each(['scenarioId', 'scenarioName', 'scenarioDescription'] as const)(

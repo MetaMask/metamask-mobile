@@ -1,19 +1,12 @@
-import {
-  isRuntimeNetworkEntry,
+import type { SwapsPerformanceArtifact } from './artifact';
+import type {
   RuntimeCapture,
   RuntimeNetworkEntry,
-} from '../capture/hermes-collector';
-import { ScenarioPhase } from '../scenarios/types';
-import type { SwapsPerformanceArtifact } from './artifact';
+  ScenarioPhase,
+  ScenarioSummary,
+} from '../schemas';
 
-export interface ScenarioSummary {
-  networkRequests: number;
-  failedNetworkRequests: number;
-  consoleErrors: number;
-  renders: Record<string, number>;
-  networkRequestsByPhase: Record<string, number>;
-  slowestNetworkRequests: RuntimeNetworkEntry[];
-}
+export type { ScenarioSummary } from '../schemas';
 
 export interface ScenarioFinding {
   severity: 'high' | 'medium' | 'info';
@@ -26,55 +19,6 @@ export interface NetworkRequestCount {
   path: string;
   rpcMethod?: string;
   count: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function parseNumberRecord(value: unknown): Record<string, number> | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const numbers: Record<string, number> = {};
-  for (const [name, entry] of Object.entries(value)) {
-    if (typeof entry !== 'number') {
-      return null;
-    }
-    numbers[name] = entry;
-  }
-  return numbers;
-}
-
-export function parseScenarioSummary(value: unknown): ScenarioSummary | null {
-  if (
-    !isRecord(value) ||
-    typeof value.networkRequests !== 'number' ||
-    typeof value.failedNetworkRequests !== 'number' ||
-    typeof value.consoleErrors !== 'number' ||
-    !Array.isArray(value.slowestNetworkRequests) ||
-    !value.slowestNetworkRequests.every(isRuntimeNetworkEntry)
-  ) {
-    return null;
-  }
-
-  const renders = parseNumberRecord(value.renders);
-  const networkRequestsByPhase = parseNumberRecord(
-    value.networkRequestsByPhase,
-  );
-  if (!renders || !networkRequestsByPhase) {
-    return null;
-  }
-
-  return {
-    networkRequests: value.networkRequests,
-    failedNetworkRequests: value.failedNetworkRequests,
-    consoleErrors: value.consoleErrors,
-    renders,
-    networkRequestsByPhase,
-    slowestNetworkRequests: value.slowestNetworkRequests,
-  };
 }
 
 export function summarizeCapture(

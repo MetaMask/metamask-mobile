@@ -1,113 +1,19 @@
+import { validate } from '@metamask/superstruct';
+import { runtimeCaptureSchema, type RuntimeCapture } from '../schemas';
 import {
   SWAPS_PERFORMANCE_DIAGNOSTICS_KEY,
   SWAPS_PERFORMANCE_QUOTE_VARIANTS_KEY,
 } from './render-probe-template';
 
-export interface RuntimeNetworkEntry {
-  timestamp: number;
-  method: string;
-  host: string;
-  path: string;
-  status?: number;
-  durationMs?: number;
-  rpcMethod?: string;
-  error?: string;
-  quoteStream?: {
-    headersAt?: number;
-    firstQuoteAt?: number;
-    matchesScenarioRequest: boolean;
-  };
-}
-
-export interface ScenarioInputSnapshot {
-  chainId: string;
-  isNative: boolean;
-  denomination: 'token_amount' | 'fiat_value';
-  amount: string | null;
-}
-
-export interface QuoteVariants {
-  connectionWarmup: string;
-  immediateFirstQuoteFetch: string;
-  yieldAfterFirstQuote: string;
-  selectAssetInputCache: string;
-}
-
-export interface RuntimeConsoleEntry {
-  timestamp: number;
-  level: 'error' | 'warn';
-  message: string;
-}
-
-export interface RuntimeRenderEntry {
-  count: number;
-  timestamps: number[];
-}
-
-export interface RuntimeCapture {
-  enabled: boolean;
-  startedAt: number;
-  renders: Record<string, RuntimeRenderEntry>;
-  network: RuntimeNetworkEntry[];
-  console: RuntimeConsoleEntry[];
-}
+export type {
+  QuoteVariants,
+  RuntimeCapture,
+  RuntimeNetworkEntry,
+  ScenarioInputSnapshot,
+} from '../schemas';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-export function isRuntimeNetworkEntry(
-  value: unknown,
-): value is RuntimeNetworkEntry {
-  return (
-    isRecord(value) &&
-    typeof value.timestamp === 'number' &&
-    typeof value.method === 'string' &&
-    typeof value.host === 'string' &&
-    typeof value.path === 'string' &&
-    (value.quoteStream === undefined ||
-      (isRecord(value.quoteStream) &&
-        typeof value.quoteStream.matchesScenarioRequest === 'boolean' &&
-        (value.quoteStream.headersAt === undefined ||
-          typeof value.quoteStream.headersAt === 'number') &&
-        (value.quoteStream.firstQuoteAt === undefined ||
-          typeof value.quoteStream.firstQuoteAt === 'number')))
-  );
-}
-
-function isRuntimeConsoleEntry(value: unknown): value is RuntimeConsoleEntry {
-  return (
-    isRecord(value) &&
-    typeof value.timestamp === 'number' &&
-    (value.level === 'error' || value.level === 'warn') &&
-    typeof value.message === 'string'
-  );
-}
-
-function isRuntimeRenderEntry(value: unknown): value is RuntimeRenderEntry {
-  return (
-    isRecord(value) &&
-    typeof value.count === 'number' &&
-    Array.isArray(value.timestamps) &&
-    value.timestamps.every((timestamp) => typeof timestamp === 'number')
-  );
-}
-
-function parseRuntimeRenders(
-  value: unknown,
-): Record<string, RuntimeRenderEntry> | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const renders: Record<string, RuntimeRenderEntry> = {};
-  for (const [name, entry] of Object.entries(value)) {
-    if (!isRuntimeRenderEntry(entry)) {
-      return null;
-    }
-    renders[name] = entry;
-  }
-  return renders;
 }
 
 /**
@@ -341,30 +247,9 @@ export function extractCdpEvaluationValue(output: unknown): unknown {
 
 /** Validates JSON serialized by the Hermes collector. */
 export function parseRuntimeCapture(value: unknown): RuntimeCapture | null {
-  if (
-    !isRecord(value) ||
-    typeof value.enabled !== 'boolean' ||
-    typeof value.startedAt !== 'number' ||
-    !Array.isArray(value.network) ||
-    !Array.isArray(value.console)
-  ) {
-    return null;
-  }
-
-  const renders = parseRuntimeRenders(value.renders);
-  if (
-    !renders ||
-    !value.network.every(isRuntimeNetworkEntry) ||
-    !value.console.every(isRuntimeConsoleEntry)
-  ) {
-    return null;
-  }
-
-  return {
-    enabled: value.enabled,
-    startedAt: value.startedAt,
-    renders,
-    network: value.network,
-    console: value.console,
-  };
+  const [, capture] = validate(value, runtimeCaptureSchema, {
+    coerce: true,
+    mask: true,
+  });
+  return capture ?? null;
 }

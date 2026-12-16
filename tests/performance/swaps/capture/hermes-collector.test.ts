@@ -2,11 +2,26 @@ import {
   buildDrainDiagnosticsExpression,
   buildInstallDiagnosticsExpression,
   extractCdpEvaluationValue,
-  isRuntimeNetworkEntry,
   parseRuntimeCapture,
 } from './hermes-collector';
 
 describe('Swaps performance Hermes collector', () => {
+  const quoteCapture = {
+    enabled: false,
+    startedAt: 100,
+    renders: {},
+    console: [],
+    network: [
+      {
+        timestamp: 100,
+        method: 'GET',
+        host: 'bridge.test',
+        path: '/getQuoteStream',
+        quoteStream: { matchesScenarioRequest: false },
+      },
+    ],
+  };
+
   it('builds a sanitized bounded collector', () => {
     const expression = buildInstallDiagnosticsExpression();
 
@@ -69,15 +84,7 @@ describe('Swaps performance Hermes collector', () => {
   });
 
   it('accepts a failed quote stream entry without response milestones', () => {
-    expect(
-      isRuntimeNetworkEntry({
-        timestamp: 100,
-        method: 'GET',
-        host: 'bridge.test',
-        path: '/getQuoteStream',
-        quoteStream: { matchesScenarioRequest: false },
-      }),
-    ).toBe(true);
+    expect(parseRuntimeCapture(quoteCapture)).toEqual(quoteCapture);
   });
 
   it.each([
@@ -87,14 +94,8 @@ describe('Swaps performance Hermes collector', () => {
     { matchesScenarioRequest: true, headersAt: '100' },
     { matchesScenarioRequest: true, firstQuoteAt: '100' },
   ])('rejects malformed quote stream milestones (%j)', (quoteStream) => {
-    expect(
-      isRuntimeNetworkEntry({
-        timestamp: 100,
-        method: 'GET',
-        host: 'bridge.test',
-        path: '/getQuoteStream',
-        quoteStream,
-      }),
-    ).toBe(false);
+    const network = [{ ...quoteCapture.network[0], quoteStream }];
+
+    expect(parseRuntimeCapture({ ...quoteCapture, network })).toBeNull();
   });
 });

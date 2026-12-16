@@ -2,6 +2,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { validate, type Struct } from '@metamask/superstruct';
 import { SwapsPerformanceArtifact } from '../analysis/artifact';
 import { formatArtifactMarkdown } from '../analysis/markdown-report';
 import { summarizeCapture } from '../analysis/summarize';
@@ -12,9 +13,7 @@ import {
   buildReadScenarioInputExpression,
   extractCdpEvaluationValue,
   parseRuntimeCapture,
-  QuoteVariants,
   RuntimeCapture,
-  ScenarioInputSnapshot,
 } from '../capture/hermes-collector';
 import { getInstrumentationStatus } from '../capture/source-instrumentation';
 import { resolveScenario } from '../scenarios/registry';
@@ -23,6 +22,12 @@ import {
   ScenarioPhase,
   ScenarioPreconditionState,
 } from '../scenarios/types';
+import {
+  quoteVariantsSchema,
+  scenarioInputSchema,
+  type QuoteVariants,
+  type ScenarioInputSnapshot,
+} from '../schemas';
 import { resolveArtifactOutputPaths } from './artifact-paths';
 import {
   captureBefore,
@@ -155,7 +160,11 @@ function stopAndReadDiagnostics(): RuntimeCapture {
   return capture;
 }
 
-function readRuntimeRecord(expression: string): Record<string, unknown> {
+function readRuntimeRecord<Value>(
+  expression: string,
+  schema: Struct<Value>,
+  invalidMessage: string,
+): Value {
   const serialized = evaluateRuntime(expression);
   const value: unknown =
     typeof serialized === 'string' ? JSON.parse(serialized) : null;
@@ -164,49 +173,25 @@ function readRuntimeRecord(expression: string): Record<string, unknown> {
       'The active dev bundle did not provide Swaps scenario data.',
     );
   }
-  return { ...value };
+  const [error, record] = validate(value, schema, { coerce: true, mask: true });
+  if (error) throw new Error(invalidMessage);
+  return record;
 }
 
 function readScenarioInput(): ScenarioInputSnapshot {
-  const { chainId, isNative, denomination, amount } = readRuntimeRecord(
+  return readRuntimeRecord(
     buildReadScenarioInputExpression(),
+    scenarioInputSchema,
+    'The active dev bundle did not report a valid Swaps input.',
   );
-  if (
-    typeof chainId !== 'string' ||
-    typeof isNative !== 'boolean' ||
-    (denomination !== 'token_amount' && denomination !== 'fiat_value') ||
-    (amount !== null && typeof amount !== 'string')
-  ) {
-    throw new Error(
-      'The active dev bundle did not report a valid Swaps input.',
-    );
-  }
-  return { chainId, isNative, denomination, amount };
 }
 
 function readQuoteVariants(): QuoteVariants {
-  const {
-    connectionWarmup,
-    immediateFirstQuoteFetch,
-    yieldAfterFirstQuote,
-    selectAssetInputCache,
-  } = readRuntimeRecord(buildReadQuoteVariantsExpression());
-  if (
-    typeof connectionWarmup !== 'string' ||
-    typeof immediateFirstQuoteFetch !== 'string' ||
-    typeof yieldAfterFirstQuote !== 'string' ||
-    typeof selectAssetInputCache !== 'string'
-  ) {
-    throw new Error(
-      'The active dev bundle did not report all quote experiment variants.',
-    );
-  }
-  return {
-    connectionWarmup,
-    immediateFirstQuoteFetch,
-    yieldAfterFirstQuote,
-    selectAssetInputCache,
-  };
+  return readRuntimeRecord(
+    buildReadQuoteVariantsExpression(),
+    quoteVariantsSchema,
+    'The active dev bundle did not report all quote experiment variants.',
+  );
 }
 
 function getCommit(): string {
