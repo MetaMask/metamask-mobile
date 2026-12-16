@@ -267,9 +267,11 @@ describe('NftDetails', () => {
     expect(getByText('$1,206.43')).toBeOnTheScreen();
   });
 
-  it('converts the floor price to the selected currency', () => {
+  const buildCurrencyState = (
+    selectedCurrency: AssetsControllerState['selectedCurrency'],
+    ethPriceInSelectedCurrency: number,
+  ) => {
     const nativeEthAssetId = 'eip155:1/slip44:60';
-    const selectedCurrency: AssetsControllerState['selectedCurrency'] = 'eur';
     const ethInfo: AssetsControllerState['assetsInfo'][CaipAssetType] = {
       type: 'native',
       symbol: 'ETH',
@@ -278,11 +280,11 @@ describe('NftDetails', () => {
     };
     const ethPrice: AssetsControllerState['assetsPrice'][CaipAssetType] = {
       assetPriceType: 'fungible',
-      price: 2000,
+      price: ethPriceInSelectedCurrency,
       usdPrice: 3000,
       lastUpdated: Date.now(),
     };
-    const state = {
+    return {
       engine: {
         backgroundState: {
           ...backgroundState,
@@ -301,14 +303,45 @@ describe('NftDetails', () => {
         },
       },
     };
+  };
+
+  it('converts the floor price to the selected currency', () => {
+    const { getByText } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: buildCurrencyState('eur', 2000) },
+    );
+
+    expect(getByText('€800.00')).toBeOnTheScreen();
+  });
+
+  it('shows the floor price like a token amount for a crypto display currency', () => {
+    mockUseParamsValues = {
+      collectible: {
+        ...TEST_COLLECTIBLE,
+        collection: {
+          ...TEST_COLLECTIBLE.collection,
+          floorAsk: {
+            ...TEST_COLLECTIBLE.collection.floorAsk,
+            price: {
+              ...TEST_COLLECTIBLE.collection.floorAsk.price,
+              amount: {
+                ...TEST_COLLECTIBLE.collection.floorAsk.price.amount,
+                native: 0.0626,
+              },
+            },
+          },
+        },
+      },
+    };
 
     const { getByText } = renderScreen(
       QrScanner,
       { name: 'NftDetails' },
-      { state },
+      { state: buildCurrencyState('eth', 1) },
     );
 
-    expect(getByText('€800.00')).toBeOnTheScreen();
+    expect(getByText('0.0626 ETH')).toBeOnTheScreen();
   });
 
   it('copies the contract address when its copy icon is pressed', () => {
