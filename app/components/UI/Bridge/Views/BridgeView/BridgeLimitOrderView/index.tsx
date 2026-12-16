@@ -586,13 +586,27 @@ const BridgeLimitOrderViewContent = ({
     location,
   ]);
 
+  const marketComparisonLabel = marketComparison?.label;
+  const marketComparisonIsNegative = marketComparison?.isNegative;
+
   // Keeps the market-comparison label in sync everywhere it's shown: this
   // screen keeps running (and this effect keeps firing) behind the
   // confirmation modal, which reads the same Redux value instead of
-  // deriving its own, so the two surfaces never disagree.
+  // deriving its own, so the two surfaces never disagree. Depend on the
+  // displayed fields rather than the object identity so a fresh-but-equal
+  // comparison cannot re-trigger this effect on every render.
   useEffect(() => {
-    dispatch(setLimitOrderMarketComparison(marketComparison));
-  }, [dispatch, marketComparison]);
+    dispatch(
+      setLimitOrderMarketComparison(
+        marketComparisonLabel === undefined
+          ? undefined
+          : {
+              label: marketComparisonLabel,
+              isNegative: Boolean(marketComparisonIsNegative),
+            },
+      ),
+    );
+  }, [dispatch, marketComparisonLabel, marketComparisonIsNegative]);
 
   return (
     <Box className="flex-1 bg-default">

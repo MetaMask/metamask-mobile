@@ -11,6 +11,8 @@ import { useSelector } from 'react-redux';
 import { Image as ExpoImage } from 'expo-image';
 import { v4 as uuidv4 } from 'uuid';
 import {
+  BannerAlert,
+  BannerAlertSeverity,
   BottomSheet,
   Box,
   Button,
@@ -38,6 +40,12 @@ import { selectIsSignedIn } from '../../../../../../selectors/identity';
 import Logger from '../../../../../../util/Logger';
 import { useBalance } from '../../../hooks/useBalance';
 import { useVenueStatus } from '../../../hooks/useVenueStatus';
+import {
+  getOppositePositionNote,
+  resolveOppositePositionSideLabels,
+} from './oppositePositionNote';
+import { useOppositePosition } from './useOppositePosition';
+import { KALSHI_VENUE_ID } from '../../../adapters/remote/KalshiRemoteAdapter';
 import { usePredictImplementation } from '../../../implementation';
 import { getVenueCapabilitySource } from '../../../capabilities/venueCapabilities';
 import { PredictError, PredictErrorCode } from '../../../errors';
@@ -110,6 +118,12 @@ export type PredictOrderFlowIntent =
       /** The Event's Category, which location rules may block. */
       category?: string;
       askPrice?: PredictDecimal;
+      /** The bought Outcome's own label ("Up", "Yes", "Lakers"), without
+       * the threshold line the sheet title adds. Falls back to the localized
+       * side when a caller does not supply it. */
+      outcomeSideLabel?: string;
+      /** The opposite Outcome's own label in the same Market. */
+      oppositeOutcomeSideLabel?: string;
     }
   | {
       action: 'sell';
@@ -337,6 +351,18 @@ export const PredictOrderFlowSheet = ({
 
   const isSignedIn = useSelector(selectIsSignedIn);
   const showOrderControls = intent.action === 'sell' || isSignedIn;
+  const oppositePosition = useOppositePosition({
+    venueId: intent.venueId,
+    marketId: intent.marketId,
+    side: intent.side,
+    // Opposite-side netting is Kalshi-specific; a stale sheet must not
+    // keep paginating the previous Venue's Positions.
+    enabled:
+      intent.action === 'buy' &&
+      showOrderControls &&
+      !isStale &&
+      intent.venueId === KALSHI_VENUE_ID,
+  });
   const balanceQuery = useBalance(intent.venueId);
   const availableBalance = balanceQuery.data?.available;
   const venueStatusQuery = useVenueStatus(intent.venueId);
@@ -964,6 +990,33 @@ export const PredictOrderFlowSheet = ({
     : (preview?.averagePrice ?? contextPrice);
   const buyOdds =
     intent.action === 'buy' ? formatOdds(displayedPrice) : undefined;
+  const oppositePositionNote = useMemo(() => {
+    const buyPreview = preview?.action === 'buy' ? preview : undefined;
+    if (
+      intent.action !== 'buy' ||
+      !oppositePosition ||
+      !buyPreview ||
+      isQuoting ||
+      !new BigNumber(buyPreview.requestedAmount).isEqualTo(amount)
+    ) {
+      return undefined;
+    }
+    const { heldSideLabel, boughtSideLabel } =
+      resolveOppositePositionSideLabels({
+        boughtSide: intent.side,
+        boughtLabels: [intent.outcomeSideLabel],
+        heldLabels: [
+          intent.oppositeOutcomeSideLabel,
+          oppositePosition.context?.outcomeLabel,
+        ],
+      });
+    return getOppositePositionNote({
+      heldShares: oppositePosition.shares,
+      orderShares: buyPreview.estimatedContracts,
+      heldSideLabel,
+      boughtSideLabel,
+    });
+  }, [amount, intent, isQuoting, oppositePosition, preview]);
   const toWinLabel = formatUsd(
     preview?.action === 'buy' ? preview.potentialPayout : '0.00',
   );
@@ -1375,6 +1428,14 @@ export const PredictOrderFlowSheet = ({
               )}
               {showOrderControls && (
                 <Box className="py-3">
+                  {oppositePositionNote ? (
+                    <BannerAlert
+                      severity={BannerAlertSeverity.Info}
+                      description={oppositePositionNote}
+                      testID={PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE}
+                      className="mb-2"
+                    />
+                  ) : null}
                   {intent.action === 'sell' ? (
                     // The Cash out tap approves proceeds that assume a full
                     // fill, so the caveat stays beside it, never behind a tap.
