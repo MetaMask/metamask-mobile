@@ -110,8 +110,11 @@ export const useTokenHolders = ({
     retry: false,
   });
 
+  // The followed-by-me route serves the same enriched row shape as the holders
+  // route. The local `FollowingPositionItem` models only the chart's fields,
+  // so widen it here rather than fork the mapper.
   const holderItems: FeedItem[] | undefined = followingOnly
-    ? followed.data?.items
+    ? (followed.data?.items as unknown as FeedItem[] | undefined)
     : query.data?.pages.flatMap((page) => page.items ?? []);
 
   const rows = useMemo(() => {
