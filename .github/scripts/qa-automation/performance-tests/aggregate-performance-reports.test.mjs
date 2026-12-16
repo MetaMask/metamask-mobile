@@ -60,7 +60,7 @@ test('createSummary keeps original quality-gate violation when later execution i
   const violations = [
     {
       type: 'step',
-      stepName: 'Open Add Funds',
+      stepName: 'Add funds tap → Add funds screen',
       actual: 7368,
       threshold: 4600,
     },
@@ -131,7 +131,7 @@ test('createSummary still overwrites an earlier quality-gate failure on a genuin
             violations: [
               {
                 type: 'step',
-                stepName: 'Open Add Funds',
+                stepName: 'Add funds tap → Add funds screen',
                 actual: 7368,
                 threshold: 4600,
               },
@@ -140,7 +140,7 @@ test('createSummary still overwrites an earlier quality-gate failure on a genuin
           qualityGatesViolations: [
             {
               type: 'step',
-              stepName: 'Open Add Funds',
+              stepName: 'Add funds tap → Add funds screen',
               actual: 7368,
               threshold: 4600,
             },

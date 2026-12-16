@@ -292,7 +292,7 @@ const SocialEntryOptionsBottomSheetInner: React.FC<
 
   // iOS PagerView page 0 (Trending) cannot present an RN Modal — even when
   // the Modal is hosted outside the pager. FullWindowOverlay opens a new
-  // UIWindow instead (same as HardwareWalletProvider / ToasterOverlay).
+  // UIWindow instead (same as HardwareWalletProvider / design-system Toaster).
   // Nested Modals cannot present from that window, so iOS skips Modal.
   // Android FullWindowOverlay is a plain View and would break layout.
   if (Platform.OS === 'ios') {

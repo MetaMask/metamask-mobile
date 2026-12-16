@@ -49,6 +49,7 @@ import type {
 import { buildMessengerClientInitRequestMock } from '../utils/test-utils';
 import { getPredictApiUrl } from '../../../components/UI/PredictNext/config/predictClusterUrls';
 import { store } from '../../../store';
+import { analytics } from '../../../util/analytics/analytics';
 import {
   predictFundingServiceInit,
   predictLiveDataServiceInit,
@@ -99,6 +100,10 @@ jest.mock(
 
 jest.mock('../../../store', () => ({
   store: { subscribe: jest.fn() },
+}));
+
+jest.mock('../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn() },
 }));
 beforeEach(() => {
   jest.mocked(store.subscribe).mockReturnValue(jest.fn());
@@ -830,6 +835,42 @@ describe('Predict service initialization', () => {
             ({ clientPlatform }) => clientPlatform === 'android',
           ),
         ).toBe(true);
+        controller.destroy();
+      },
+    );
+
+    it.each([
+      ['market data', predictMarketDataServiceInit, 'PredictMarketDataService'],
+      ['portfolio', predictPortfolioServiceInit, 'PredictPortfolioService'],
+      ['funding', predictFundingServiceInit, 'PredictFundingService'],
+      ['order', predictOrderServiceInit, 'PredictOrderService'],
+    ] as const)(
+      'passes a request-time analytics getter to the %s client',
+      (_name, init, namespace) => {
+        jest.mocked(PredictApiReadClient).mockClear();
+        jest.mocked(analytics.isEnabled).mockClear();
+        jest.mocked(analytics.isEnabled).mockReturnValue(false);
+
+        const { controller } = (
+          init as unknown as (request: unknown) => {
+            controller: { destroy: () => void };
+          }
+        )(buildRequest(namespace, lifecycleMessenger()));
+
+        const options = allOptions();
+        expect(options).not.toHaveLength(0);
+        expect(
+          options.every(
+            ({ getAnalyticsEnabled }) =>
+              typeof getAnalyticsEnabled === 'function',
+          ),
+        ).toBe(true);
+        expect(analytics.isEnabled).not.toHaveBeenCalled();
+        jest.mocked(analytics.isEnabled).mockReturnValue(true);
+        expect(
+          options.every(({ getAnalyticsEnabled }) => getAnalyticsEnabled()),
+        ).toBe(true);
+        expect(analytics.isEnabled).toHaveBeenCalledTimes(options.length);
         controller.destroy();
       },
     );

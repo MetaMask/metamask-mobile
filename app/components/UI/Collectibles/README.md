@@ -70,8 +70,9 @@ sessions and delegates signing guards to the Solana Snap. The legacy direct
 partner client, schemas and model mappers have been removed.
 
 The controller activates the provider. [Endpoint and operation hooks](hooks/README.md)
-are available independently of screens; presentation and Social remain in rest.
-The homepage entry and existing screens are unchanged by this infrastructure.
+are available independently of screens. Popular now uses the recent-openings
+presentation queue above Greatest Hits; see the [hook guide](hooks/README.md#recent-openings-presentation).
+Social and the remaining POC presentation stay in rest.
 
 ## Controller registration and persistence
 

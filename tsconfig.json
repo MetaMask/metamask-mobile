@@ -26,9 +26,8 @@
       ],
       "#app/*": ["./app/*"],
       "images/*": ["./app/images/*"],
-      "@keystonehq/ur-decoder": [
-        "./app/declarations/@keystonehq/ur-decoder.d.ts"
-      ],
+      // The package's types pull in uncompiled TypeScript from a dependency.
+      "@keystonehq/ur-decoder": ["./app/types/declarations.d.ts"],
       "@metamask/perps-controller/types": [
         "./node_modules/@metamask/perps-controller/dist/types/index.d.ts"
       ],
@@ -88,7 +87,6 @@
     "allowImportingTsExtensions": true
   },
   "include": [
-    "app/declarations/index.d.ts",
     "app/**/*",
     "node_modules/expect-webdriverio",
     "node_modules/expect-webdriverio/jest",
