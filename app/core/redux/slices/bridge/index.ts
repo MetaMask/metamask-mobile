@@ -379,9 +379,9 @@ const slice = createSlice({
     ) => {
       const next = action.payload;
       const current = state.limitOrderMarketComparison;
-      // The limit-order view rebuilds this object every render. Skip the
-      // write when the displayed comparison is unchanged so that dispatch
-      // does not schedule another render.
+      // The limit-order view computes a new object whenever live rates or the
+      // limit price change. Skip writes that would not change the displayed
+      // comparison so subscribers are only notified on visible changes.
       if (
         current?.label === next?.label &&
         current?.isNegative === next?.isNegative
