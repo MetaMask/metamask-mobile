@@ -5,7 +5,10 @@ import {
 } from '@metamask/perps-controller';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
-import { getStreamManagerInstance } from '../providers/PerpsStreamManager';
+import {
+  getStreamManagerInstance,
+  usePerpsStream,
+} from '../providers/PerpsStreamManager';
 import {
   PERPS_DEFAULT_EXCHANGE_IDS,
   PERPS_EXCHANGE_FEE_SYMBOL,
@@ -40,6 +43,7 @@ export type PerpsExchangeFees = Partial<
  */
 export function usePerpsExchangeFees(): PerpsExchangeFees {
   const [fees, setFees] = useState<PerpsExchangeFees>({});
+  const stream = usePerpsStream();
   // Venues whose unquoted failure has been logged, so core's re-read
   // attempts do not turn into repeated error reports per venue.
   const loggedUnquotedErrors = useRef(new Set<PerpsProviderType>());
@@ -47,8 +51,35 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
   useEffect(() => {
     let cancelled = false;
 
+    // The context manager may not carry a fee-rates channel (e.g. an E2E
+    // mock built before this channel existed): fall back to the real
+    // singleton's channel, whose controller guard reports a missing method
+    // as a failed read. A manager with neither marks every venue
+    // unavailable, so the UI never shows a zero.
+    const feeRatesChannel =
+      (stream as { feeRates?: { subscribeToFeeRates?: unknown } }).feeRates ??
+      (
+        getStreamManagerInstance() as {
+          feeRates?: { subscribeToFeeRates?: unknown };
+        }
+      ).feeRates;
+    if (
+      !feeRatesChannel ||
+      typeof feeRatesChannel.subscribeToFeeRates !== 'function'
+    ) {
+      setFees(
+        Object.fromEntries(
+          PERPS_DEFAULT_EXCHANGE_IDS.map((providerId) => [
+            providerId,
+            { unavailable: true },
+          ]),
+        ) as PerpsExchangeFees,
+      );
+      return;
+    }
+
     const unsubscribes = PERPS_DEFAULT_EXCHANGE_IDS.map((providerId) =>
-      getStreamManagerInstance().feeRates.subscribeToFeeRates({
+      feeRatesChannel.subscribeToFeeRates({
         symbol: PERPS_EXCHANGE_FEE_SYMBOL,
         providerId,
         callback: (rates) => {
@@ -110,7 +141,7 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
       cancelled = true;
       unsubscribes.forEach((unsubscribe) => unsubscribe());
     };
-  }, []);
+  }, [stream]);
 
   return fees;
 }

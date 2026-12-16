@@ -1,4 +1,4 @@
-import '../mocks';
+import { recordPerpsCvFeeRatesSubscription } from '../mocks';
 import React from 'react';
 import Engine from '../../../app/core/Engine';
 import { Pressable, Text } from 'react-native';
@@ -705,6 +705,37 @@ export function createTestStreamManager(
     focusedPrice: focusedPriceChannel(
       streamOverrides?.cachedFocusedPrice ?? null,
     ),
+    // Fee rates bridge to the calculateFees stub the tests control, so a
+    // rejecting calculateFees fails the stream read identically.
+    feeRates: {
+      subscribeToFeeRates: (params: {
+        symbol: string;
+        callback: (rates: {
+          symbol: string;
+          taker: unknown;
+          maker: unknown;
+        }) => void;
+        onError?: (error: Error) => void;
+      }) => {
+        recordPerpsCvFeeRatesSubscription(params);
+        void Promise.resolve()
+          .then(async () => {
+            const taker = await Engine.context.PerpsController.calculateFees({
+              symbol: params.symbol,
+              isMaker: false,
+              orderType: 'market',
+            });
+            const maker = await Engine.context.PerpsController.calculateFees({
+              symbol: params.symbol,
+              isMaker: true,
+              orderType: 'limit',
+            });
+            params.callback({ symbol: params.symbol, taker, maker });
+          })
+          .catch((error: Error) => params.onError?.(error));
+        return noopUnsubscribe;
+      },
+    },
     // The venue reports no margin limits, so views use the local estimate.
     marginLimits: {
       subscribeToSymbol: (params: {

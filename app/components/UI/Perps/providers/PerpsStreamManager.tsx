@@ -3382,36 +3382,47 @@ class FeeRatesStreamChannel extends StreamChannel<PerpsFeeRates | null> {
       this.deferConnect(PERPS_CONSTANTS.ReconnectionCleanupDelayMs);
       return;
     }
+    const controller = Engine.context.PerpsController as {
+      subscribeToFeeRates?: unknown;
+    };
+    if (typeof controller.subscribeToFeeRates !== 'function') {
+      // A controller environment without a fee-rates method (e.g. an E2E
+      // mock): report the read as failed rather than crash the channel.
+      this.deliverErrorToKey(
+        key,
+        new Error('Fee rates are not available in this environment'),
+      );
+      return;
+    }
     const [venueKey, symbol, orderType, amount] = key.split('|');
     const providerId =
       venueKey === 'default' ? undefined : (venueKey as PerpsProviderType);
     const subscriptionContext = this.getSubscriptionContext();
-    const controllerUnsubscribe =
-      Engine.context.PerpsController.subscribeToFeeRates({
-        symbol,
-        ...(orderType !== 'default-order-type'
-          ? { orderType: orderType as OrderType }
-          : {}),
-        ...(amount !== 'no-amount' ? { amount } : {}),
-        ...(providerId ? { providerId } : {}),
-        callback: (rates: PerpsFeeRates) => {
-          if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
-            return;
-          }
-          this.ratesByKey.set(key, rates);
-          this.deliverToKey(key, rates);
-        },
-        onError: (error: Error) => {
-          this.deliverErrorToKey(key, error);
-        },
-        onReset: () => {
-          // The controller moved the stream to another provider or account:
-          // every cached rate belongs to the previous context now, so clear
-          // them all and let the reopened reads deliver the new context's.
-          this.ratesByKey.clear();
-          this.notifyClearedSubscribers();
-        },
-      });
+    const controllerUnsubscribe = controller.subscribeToFeeRates({
+      symbol,
+      ...(orderType !== 'default-order-type'
+        ? { orderType: orderType as OrderType }
+        : {}),
+      ...(amount !== 'no-amount' ? { amount } : {}),
+      ...(providerId ? { providerId } : {}),
+      callback: (rates: PerpsFeeRates) => {
+        if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
+          return;
+        }
+        this.ratesByKey.set(key, rates);
+        this.deliverToKey(key, rates);
+      },
+      onError: (error: Error) => {
+        this.deliverErrorToKey(key, error);
+      },
+      onReset: () => {
+        // The controller moved the stream to another provider or account:
+        // every cached rate belongs to the previous context now, so clear
+        // them all and let the reopened reads deliver the new context's.
+        this.ratesByKey.clear();
+        this.notifyClearedSubscribers();
+      },
+    });
     this.controllerUnsubscribesByKey.set(key, controllerUnsubscribe);
   }
 

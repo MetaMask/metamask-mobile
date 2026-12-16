@@ -27,7 +27,10 @@ import {
 } from '@metamask/perps-controller';
 import { formatPercentage } from '../utils/formatUtils';
 import { determineMakerStatus } from '../utils/orderUtils';
-import { getStreamManagerInstance } from '../providers/PerpsStreamManager';
+import {
+  getStreamManagerInstance,
+  usePerpsStream,
+} from '../providers/PerpsStreamManager';
 
 // Enhanced cache for points calculation - stores everything needed to calculate locally
 let pointsCalculationCache: {
@@ -153,6 +156,7 @@ export function usePerpsOrderFees({
   const evmAccount = useSelector(selectSelectedAccountGroupEvmInternalAccount);
   const selectedAddress = evmAccount?.address;
   const currentChainId = useSelector(selectChainId);
+  const stream = usePerpsStream();
 
   const isMaker = useMemo(() => {
     if (orderType === 'chase') {
@@ -484,6 +488,10 @@ export function usePerpsOrderFees({
   useEffect(() => {
     let isComponentMounted = true;
 
+    // Any subscription-identity change (amount included) re-quotes: gate the
+    // order button until the fresh read lands.
+    setIsLoadingFees(true);
+
     // Both sides arrive as one resolved pair, so the taker/maker breakdown
     // needs no second request: each side's combined rate is its protocol fee
     // plus its MetaMask fee.
@@ -495,95 +503,87 @@ export function usePerpsOrderFees({
         ? side.protocolFeeRate + side.metamaskFeeRate
         : undefined;
 
-    const unsubscribe = getStreamManagerInstance().feeRates.subscribeToFeeRates(
-      {
-        symbol,
-        orderType,
-        ...(providerId !== undefined ? { providerId } : {}),
-        amount,
-        callback: (rates) => {
-          if (!isComponentMounted) return;
-          if (rates === null) {
-            // The stream moved to another provider or account: the quoted
-            // rates belong to the previous context.
-            clearFeeState();
-            hasQuotedRatesRef.current = false;
-            setIsLoadingFees(true);
-            return;
-          }
+    // The context manager may not carry a fee-rates channel (e.g. an E2E
+    // mock built before this channel existed): fall back to the real
+    // singleton's channel, whose controller guard reports a missing method
+    // as a failed read. A manager with neither settles unavailable, so the
+    // UI never blocks.
+    const feeRatesChannel =
+      (stream as { feeRates?: { subscribeToFeeRates?: unknown } }).feeRates ??
+      (
+        getStreamManagerInstance() as {
+          feeRates?: { subscribeToFeeRates?: unknown };
+        }
+      ).feeRates;
+    if (
+      !feeRatesChannel ||
+      typeof feeRatesChannel.subscribeToFeeRates !== 'function'
+    ) {
+      clearFeeState('Fee rates are not available in this environment');
+      setIsLoadingFees(false);
+      return;
+    }
 
-          // This order's side prices the fee; the opposite side feeds the
-          // taker/maker breakdown.
-          const thisSide = isMaker ? rates.maker : rates.taker;
+    const unsubscribe = feeRatesChannel.subscribeToFeeRates({
+      symbol,
+      orderType,
+      ...(providerId !== undefined ? { providerId } : {}),
+      amount,
+      callback: (rates) => {
+        if (!isComponentMounted) return;
+        if (rates === null) {
+          // The stream moved to another provider or account: the quoted
+          // rates belong to the previous context.
+          clearFeeState();
+          hasQuotedRatesRef.current = false;
+          setIsLoadingFees(true);
+          return;
+        }
 
-          // Rates unavailable - set all states to undefined for the
-          // unavailable display instead of a misleading $0
-          if (
-            thisSide.metamaskFeeRate === undefined ||
-            thisSide.protocolFeeRate === undefined
-          ) {
-            hasQuotedRatesRef.current = false;
-            setError(null);
-            updateFeeState(
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-            );
-            setIsLoadingFees(false);
-            return;
-          }
+        // This order's side prices the fee; the opposite side feeds the
+        // taker/maker breakdown.
+        const thisSide = isMaker ? rates.maker : rates.taker;
 
-          hasQuotedRatesRef.current = true;
+        // Rates unavailable - set all states to undefined for the
+        // unavailable display instead of a misleading $0
+        if (
+          thisSide.metamaskFeeRate === undefined ||
+          thisSide.protocolFeeRate === undefined
+        ) {
+          hasQuotedRatesRef.current = false;
           setError(null);
-          // calculateFees returns the charged rate and its presentation
-          // fields as one resolved quote.
-          const source = thisSide.feeSource;
-          const resolvedMetamaskRate = thisSide.metamaskFeeRate;
-          const originalRate = getPresentedOriginalMetamaskFeeRate(thisSide);
-          const discountPercentage =
-            thisSide.metamaskFeeDiscountBips !== undefined
-              ? thisSide.metamaskFeeDiscountBips / 100
-              : undefined;
-          const takerRate = includeFeeRateBreakdown
-            ? combinedRate(rates.taker)
-            : undefined;
-          const makerRate = includeFeeRateBreakdown
-            ? combinedRate(rates.maker)
-            : undefined;
+          updateFeeState(
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+          );
+          setIsLoadingFees(false);
+          return;
+        }
 
-          // Handle points estimation if user has address and valid amount
-          if (!selectedAddress || Number.parseFloat(amount) <= 0) {
-            updateFeeState(
-              thisSide.protocolFeeRate,
-              originalRate,
-              resolvedMetamaskRate,
-              discountPercentage,
-              undefined,
-              undefined,
-              source,
-              takerRate,
-              makerRate,
-            );
-            setIsLoadingFees(false);
-            return;
-          }
+        hasQuotedRatesRef.current = true;
+        setError(null);
+        // calculateFees returns the charged rate and its presentation
+        // fields as one resolved quote.
+        const source = thisSide.feeSource;
+        const resolvedMetamaskRate = thisSide.metamaskFeeRate;
+        const originalRate = getPresentedOriginalMetamaskFeeRate(thisSide);
+        const discountPercentage =
+          thisSide.metamaskFeeDiscountBips !== undefined
+            ? thisSide.metamaskFeeDiscountBips / 100
+            : undefined;
+        const takerRate = includeFeeRateBreakdown
+          ? combinedRate(rates.taker)
+          : undefined;
+        const makerRate = includeFeeRateBreakdown
+          ? combinedRate(rates.maker)
+          : undefined;
 
-          const actualFeeUSD = Number.parseFloat(amount) * resolvedMetamaskRate;
-          DevLogger.log('Rewards: Calculating points with resolved fee', {
-            metamaskFeeRate: resolvedMetamaskRate,
-            feeSource: source,
-            metamaskFeeDiscountBips: thisSide.metamaskFeeDiscountBips,
-            originalRate,
-            discountPercentage,
-            adjustedRate: resolvedMetamaskRate,
-            amount: Number.parseFloat(amount),
-            actualFeeUSD,
-          });
-          // The quote is settled the moment rates arrive: release the order
-          // button now and patch the points estimate in when it returns.
+        // Handle points estimation if user has address and valid amount
+        if (!selectedAddress || Number.parseFloat(amount) <= 0) {
           updateFeeState(
             thisSide.protocolFeeRate,
             originalRate,
@@ -596,54 +596,81 @@ export function usePerpsOrderFees({
             makerRate,
           );
           setIsLoadingFees(false);
-          handlePointsEstimation(selectedAddress, actualFeeUSD)
-            .then((pointsResult) => {
-              if (!isComponentMounted) return;
-              updateFeeState(
-                thisSide.protocolFeeRate,
-                originalRate,
-                resolvedMetamaskRate,
-                discountPercentage,
-                pointsResult.points,
-                pointsResult.bonusBips,
-                source,
-                takerRate,
-                makerRate,
-              );
-            })
-            .catch(() => {
-              if (!isComponentMounted) return;
-              // Points are presentation-only; the quote itself is settled.
-              updateFeeState(
-                thisSide.protocolFeeRate,
-                originalRate,
-                resolvedMetamaskRate,
-                discountPercentage,
-                undefined,
-                undefined,
-                source,
-                takerRate,
-                makerRate,
-              );
-            });
-        },
-        onError: (streamError) => {
-          if (!isComponentMounted) return;
-          if (hasQuotedRatesRef.current) {
-            // Core keeps the last rates current while it re-reads; note the
-            // failure without blanking the quoted fee.
-            setError(streamError.message);
-            return;
-          }
-          // No rates to keep: settle into the explicit unavailable state.
-          // The retries are core's, so nothing restarts here — the next
-          // successful read delivers through the same subscription.
-          hasQuotedRatesRef.current = false;
-          clearFeeState(streamError.message);
-          setIsLoadingFees(false);
-        },
+          return;
+        }
+
+        const actualFeeUSD = Number.parseFloat(amount) * resolvedMetamaskRate;
+        DevLogger.log('Rewards: Calculating points with resolved fee', {
+          metamaskFeeRate: resolvedMetamaskRate,
+          feeSource: source,
+          metamaskFeeDiscountBips: thisSide.metamaskFeeDiscountBips,
+          originalRate,
+          discountPercentage,
+          adjustedRate: resolvedMetamaskRate,
+          amount: Number.parseFloat(amount),
+          actualFeeUSD,
+        });
+        // The quote is settled the moment rates arrive: release the order
+        // button now and patch the points estimate in when it returns.
+        updateFeeState(
+          thisSide.protocolFeeRate,
+          originalRate,
+          resolvedMetamaskRate,
+          discountPercentage,
+          undefined,
+          undefined,
+          source,
+          takerRate,
+          makerRate,
+        );
+        setIsLoadingFees(false);
+        handlePointsEstimation(selectedAddress, actualFeeUSD)
+          .then((pointsResult) => {
+            if (!isComponentMounted) return;
+            updateFeeState(
+              thisSide.protocolFeeRate,
+              originalRate,
+              resolvedMetamaskRate,
+              discountPercentage,
+              pointsResult.points,
+              pointsResult.bonusBips,
+              source,
+              takerRate,
+              makerRate,
+            );
+          })
+          .catch(() => {
+            if (!isComponentMounted) return;
+            // Points are presentation-only; the quote itself is settled.
+            updateFeeState(
+              thisSide.protocolFeeRate,
+              originalRate,
+              resolvedMetamaskRate,
+              discountPercentage,
+              undefined,
+              undefined,
+              source,
+              takerRate,
+              makerRate,
+            );
+          });
       },
-    );
+      onError: (streamError) => {
+        if (!isComponentMounted) return;
+        if (hasQuotedRatesRef.current) {
+          // Core keeps the last rates current while it re-reads; note the
+          // failure without blanking the quoted fee.
+          setError(streamError.message);
+          return;
+        }
+        // No rates to keep: settle into the explicit unavailable state.
+        // The retries are core's, so nothing restarts here — the next
+        // successful read delivers through the same subscription.
+        hasQuotedRatesRef.current = false;
+        clearFeeState(streamError.message);
+        setIsLoadingFees(false);
+      },
+    });
 
     return () => {
       isComponentMounted = false;
@@ -661,6 +688,7 @@ export function usePerpsOrderFees({
     clearFeeState,
     selectedAddress,
     currentChainId,
+    stream,
   ]);
 
   return useMemo(() => {

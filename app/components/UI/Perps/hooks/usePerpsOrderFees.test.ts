@@ -79,6 +79,9 @@ jest.mock('../providers/PerpsStreamManager', () => {
     getStreamManagerInstance: () => ({
       feeRates: { subscribeToFeeRates },
     }),
+    usePerpsStream: () => ({
+      feeRates: { subscribeToFeeRates },
+    }),
     __feeRatesSubscribers: subscribers,
     __subscribeToFeeRates: subscribeToFeeRates,
   };
@@ -345,11 +348,12 @@ describe('usePerpsOrderFees', () => {
         expect(result.current.totalFeeRate).toBeCloseTo(0.00145);
       });
 
-      // A new amount re-reads through the same stream context; the quoted
+      // A new amount re-reads through the same stream context: the button
+      // gate re-arms while the re-read prices the new amount, and the quoted
       // rate stays current until the fresh delivery replaces it.
       rerender({ amount: '200000' });
 
-      expect(result.current.isLoadingMetamaskFee).toBe(false);
+      expect(result.current.isLoadingMetamaskFee).toBe(true);
       expect(result.current.totalFeeRate).toBeCloseTo(0.00145);
     });
   });

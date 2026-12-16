@@ -28,6 +28,9 @@ jest.mock('../providers/PerpsStreamManager', () => {
     getStreamManagerInstance: () => ({
       feeRates: { subscribeToFeeRates },
     }),
+    usePerpsStream: () => ({
+      feeRates: { subscribeToFeeRates },
+    }),
     __feeRatesSubscribers: subscribers,
     __subscribeToFeeRates: subscribeToFeeRates,
   };

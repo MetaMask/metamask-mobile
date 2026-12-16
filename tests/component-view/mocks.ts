@@ -883,6 +883,20 @@ const feeRatesSubscriptions: {
  */
 export const getPerpsCvFeeRatesSubscriptions = () => feeRatesSubscriptions;
 
+/**
+ * Records a fee-rates subscription for `getPerpsCvFeeRatesSubscriptions`.
+ * Renderers that build their own stream fake call this so assertions on the
+ * subscription params see every open made through any fake.
+ */
+export const recordPerpsCvFeeRatesSubscription = (params: {
+  symbol: string;
+  orderType?: string;
+  amount?: string;
+  providerId?: string;
+}) => {
+  feeRatesSubscriptions.push(params);
+};
+
 const perpsStreamManager = getStreamManagerInstance() as unknown as {
   feeRates: unknown;
 };
