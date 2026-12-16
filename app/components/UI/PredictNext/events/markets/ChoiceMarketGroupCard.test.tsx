@@ -105,8 +105,9 @@ describe('ChoiceMarketGroupCard', () => {
     ).toBeOnTheScreen();
   });
 
-  it("opens a row's own Market rules from its label", () => {
+  it('keeps the rules label and order button as separate actions', () => {
     const onRulesPress = jest.fn();
+    const onOrder = jest.fn();
     const withRules = [sixty, forty].map((market) => ({
       ...market,
       rules: `${market.id} rules`,
@@ -117,6 +118,7 @@ describe('ChoiceMarketGroupCard', () => {
         markets={withRules}
         describeRow={describeRow}
         onRulesPress={onRulesPress}
+        onOrder={onOrder}
       />,
     );
 
@@ -124,18 +126,32 @@ describe('ChoiceMarketGroupCard', () => {
 
     expect(onRulesPress).toHaveBeenCalledTimes(1);
     expect(onRulesPress).toHaveBeenCalledWith(withRules[1]);
+    expect(onOrder).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId(TestIds.price(GROUP, 'henry-40')));
+
+    expect(onOrder).toHaveBeenCalledTimes(1);
+    expect(onOrder).toHaveBeenCalledWith(withRules[1], forty.outcomes[0]);
+    expect(onRulesPress).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps a label plain when its Market has no rules', () => {
+  it.each([undefined, '   '])('keeps a label plain with rules %p', (rules) => {
+    const onRulesPress = jest.fn();
     render(
       <ChoiceMarketGroupCard
         groupKey={GROUP}
-        markets={[sixty, { ...forty, rules: 'Forty rules' }]}
+        markets={[
+          { ...sixty, rules },
+          { ...forty, rules: 'Forty rules' },
+        ]}
         describeRow={describeRow}
-        onRulesPress={jest.fn()}
+        onRulesPress={onRulesPress}
       />,
     );
 
+    fireEvent.press(screen.getByTestId(TestIds.label(GROUP, sixty.id)));
+
+    expect(onRulesPress).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '60+ yards' })).toBeNull();
     expect(screen.getByRole('button', { name: '40+ yards' })).toBeOnTheScreen();
   });

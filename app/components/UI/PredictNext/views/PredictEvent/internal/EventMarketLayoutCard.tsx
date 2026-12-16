@@ -175,10 +175,9 @@ export const getLayoutCardMarketIds = (
 };
 
 /**
- * Renders one projected card with the component for its group's shape. Line
- * pickers and moneylines have no title: the section header names them, and
- * each row's Outcome label opens its Market's rules. A threshold picker is the
- * exception: it's titled with its label and line, and the title opens them.
+ * Renders each projected card with the component for its group's shape.
+ * Game Lines rules open from Outcome labels; a team total's title names the
+ * Team but stays inert. A threshold picker opens rules from its title.
  */
 export const EventMarketLayoutCard = React.memo(
   ({
@@ -246,21 +245,37 @@ export const EventMarketLayoutCard = React.memo(
       onSelectMarket: (marketId: PredictMarket['id']): void =>
         onSelectMarket(card.key, marketId),
       onOrder,
-      onRulesPress,
     };
 
     switch (card.marketType) {
       case PREDICT_MARKET_TYPES.SPREAD:
-        return <SpreadMarketGroupCard {...groupProps} game={game} />;
+        return (
+          <SpreadMarketGroupCard
+            {...groupProps}
+            game={game}
+            onOutcomeRulesPress={onRulesPress}
+          />
+        );
       case PREDICT_MARKET_TYPES.TOTAL:
-        return <TotalMarketGroupCard {...groupProps} />;
+        return (
+          <TotalMarketGroupCard
+            {...groupProps}
+            onOutcomeRulesPress={onRulesPress}
+          />
+        );
       case PREDICT_MARKET_TYPES.THRESHOLD:
-        return <ThresholdMarketGroupCard {...groupProps} />;
+        return (
+          <ThresholdMarketGroupCard
+            {...groupProps}
+            onRulesPress={onRulesPress}
+          />
+        );
       case PREDICT_MARKET_TYPES.TEAM_TOTAL:
         return (
           <TotalMarketGroupCard
             {...groupProps}
             title={getTeamTotalTitle(card.markets, game)}
+            onOutcomeRulesPress={onRulesPress}
           />
         );
       default:

@@ -30,7 +30,7 @@ const Root = ({
   </Box>
 );
 
-// Stays clear of the price pill on the right; reaches 44 px tall.
+// No right slop toward the price pill. Bottom slop stops before the chance line.
 const LABEL_HIT_SLOP = { top: 12, bottom: 4, left: 8 };
 
 /**
@@ -57,7 +57,7 @@ const Label = ({
   onLabelPress?: () => void;
   labelAccessibilityHint?: string;
   labelTestID?: string;
-}) => (
+}): React.JSX.Element => (
   <Box className="min-w-0 flex-1 gap-2">
     {onLabelPress ? (
       <UnderlinedTextButton

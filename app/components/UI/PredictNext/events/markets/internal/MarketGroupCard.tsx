@@ -26,11 +26,10 @@ export interface MarketGroupCardProps {
   markets: readonly PredictMarket[];
   selectedMarket: PredictMarket;
   onSelectMarket: (marketId: PredictMarket['id']) => void;
-  /**
-   * Opens the selected line's rules, when it has rules, from the title and
-   * from each row's Outcome label.
-   */
+  /** Opens the selected line's rules from the title, when both exist. */
   onRulesPress?: (market: PredictMarket) => void;
+  /** Opens the selected line's rules from either Outcome label. */
+  onOutcomeRulesPress?: (market: PredictMarket) => void;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
   /** Supplied by the spread or total composition. */
   describeOutcome: (
@@ -138,13 +137,20 @@ export function MarketGroupCard({
   selectedMarket,
   onSelectMarket,
   onRulesPress,
+  onOutcomeRulesPress,
   onOrder,
   describeOutcome,
   orderSides,
 }: MarketGroupCardProps): React.JSX.Element | null {
   const rules = selectedMarket.rules?.trim();
-  const handleRulesPress =
-    rules && onRulesPress ? () => onRulesPress(selectedMarket) : undefined;
+  const handleTitlePress =
+    rules && onRulesPress
+      ? (): void => onRulesPress(selectedMarket)
+      : undefined;
+  const handleLabelPress =
+    rules && onOutcomeRulesPress
+      ? (): void => onOutcomeRulesPress(selectedMarket)
+      : undefined;
   const yesOutcome = findOutcome(selectedMarket, 'yes');
   const noOutcome = findOutcome(selectedMarket, 'no');
 
@@ -157,7 +163,7 @@ export function MarketGroupCard({
       {title ? (
         <MarketCard.Title
           testID={MarketGroupCardTestIds.title(groupKey)}
-          onPress={handleRulesPress}
+          onPress={handleTitlePress}
           accessibilityHint={strings(
             'predict.rules.market_accessibility_label',
           )}
@@ -175,7 +181,7 @@ export function MarketGroupCard({
               market={selectedMarket}
               outcome={outcome}
               onOrder={onOrder}
-              onLabelPress={handleRulesPress}
+              onLabelPress={handleLabelPress}
               appearance={describeOutcome(selectedMarket, outcome)}
             />
           );

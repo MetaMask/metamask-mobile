@@ -5,10 +5,11 @@ import {
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useTheme } from '../../../../../../util/theme';
 import DottedUnderline from '../../../../DottedUnderline';
 
-export interface UnderlinedTextButtonProps {
+interface UnderlinedTextButtonProps {
   /** One line of text; also the button's accessibility label. */
   children: string;
   onPress: () => void;
@@ -21,8 +22,8 @@ export interface UnderlinedTextButtonProps {
 
 /**
  * One line of text with a dotted underline that is a button, such as a
- * Market title or an Outcome label that opens the Market's rules. Only the
- * text is pressable: it hugs its start and never grows past its container.
+ * Market title or an Outcome label that opens the Market's rules. The
+ * button hugs the text and stays within the available width.
  */
 export const UnderlinedTextButton = ({
   children,
@@ -32,7 +33,8 @@ export const UnderlinedTextButton = ({
   hitSlop,
   accessibilityHint,
   testID,
-}: UnderlinedTextButtonProps) => {
+}: UnderlinedTextButtonProps): React.JSX.Element => {
+  const tw = useTailwind();
   const { colors } = useTheme();
 
   return (
@@ -43,11 +45,12 @@ export const UnderlinedTextButton = ({
       accessibilityHint={accessibilityHint}
       hitSlop={hitSlop}
       onPress={onPress}
-      style={({ pressed }) => ({
-        alignSelf: 'flex-start',
-        maxWidth: '100%',
-        opacity: pressed ? 0.7 : 1,
-      })}
+      style={({ pressed }) =>
+        tw.style(
+          'self-start max-w-full',
+          pressed ? 'opacity-70' : 'opacity-100',
+        )
+      }
     >
       {/* The same dotted underline as Money's APY, so it renders on Android. */}
       <DottedUnderline color={colors.text.default}>

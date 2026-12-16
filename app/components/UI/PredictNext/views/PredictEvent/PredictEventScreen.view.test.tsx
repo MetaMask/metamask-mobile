@@ -1993,6 +1993,133 @@ describe('PredictEventScreen', () => {
     );
   });
 
+  it('opens the full-game Team and first-half tie rules from moneyline labels', async () => {
+    const game = makePredictNextLaidOutGameEvent();
+    resolveEventForRoute({
+      ...game,
+      rules: undefined,
+      markets: game.markets.map((market) => ({
+        ...market,
+        rules: `Rules for ${market.id}.`,
+      })),
+    });
+    const view = renderPredictEventScreen(routeParams);
+    const awayLabel = MoneylineMarketGroupCardTestIds.label(
+      'nfl-composite:moneyline',
+      'nfl-composite-away-market',
+    );
+    await view.findByTestId(awayLabel);
+
+    fireEvent.press(view.getByTestId(awayLabel));
+
+    await waitFor(() =>
+      expect(
+        view.getByText('Rules for nfl-composite-away-market.'),
+      ).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(view.getByTestId(RulesBottomSheetTestIds.CLOSE_BUTTON));
+    await waitFor(() =>
+      expect(
+        view.queryByTestId(RulesBottomSheetTestIds.SHEET),
+      ).not.toBeOnTheScreen(),
+    );
+    fireEvent.press(
+      within(
+        view.getByTestId(EventMarketLayoutSectionTestIds.section('moneyline')),
+      ).getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
+    );
+
+    const tieLabel = MoneylineMarketGroupCardTestIds.label(
+      'nfl-composite-1h:moneyline',
+      'nfl-composite-1h-tie',
+    );
+    await view.findByTestId(tieLabel);
+    expect(view.queryByTestId(awayLabel)).not.toBeOnTheScreen();
+    fireEvent.press(view.getByTestId(tieLabel));
+
+    await waitFor(() =>
+      expect(
+        view.getByText('Rules for nfl-composite-1h-tie.'),
+      ).toBeOnTheScreen(),
+    );
+  });
+
+  it.each(['first_half', 'second_half'])(
+    'opens rules for the selected total line in %s, not the full-game line',
+    async (period) => {
+      const game = makePredictNextLaidOutGameEvent();
+      const totalsKey = 'nfl-total-points';
+      const defaultLineId = 'nfl-total-218-5';
+      const otherLineId = 'nfl-total-220-5';
+      const periodTotalsKey = `${totalsKey}-${period}`;
+      const selectedLineId = `${otherLineId}-${period}`;
+      const periodTotals = game.markets.flatMap((market): PredictMarket[] => {
+        if (market.group?.key !== totalsKey || !market.layout) return [];
+
+        const id = `${market.id}-${period}` as PredictEntityId;
+        const [over, under] = market.outcomes;
+        return [
+          {
+            ...market,
+            id,
+            outcomes: [
+              { ...over, id: `${id}-yes` as PredictEntityId },
+              { ...under, id: `${id}-no` as PredictEntityId },
+            ],
+            group: { ...market.group, key: periodTotalsKey },
+            layout: {
+              ...market.layout,
+              subgroup: { key: period, order: 1 },
+            },
+          },
+        ];
+      });
+      resolveEventForRoute({
+        ...game,
+        rules: undefined,
+        markets: [...game.markets, ...periodTotals].map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      const view = renderPredictEventScreen(routeParams);
+      const fullGameLabel = MarketGroupCardTestIds.label(
+        totalsKey,
+        defaultLineId,
+        'no',
+      );
+      await view.findByTestId(fullGameLabel);
+
+      fireEvent.press(
+        within(
+          view.getByTestId(
+            EventMarketLayoutSectionTestIds.section('total_points'),
+          ),
+        ).getByTestId(EventMarketPeriodChipsTestIds.CHIP(period)),
+      );
+
+      const lineOption = MarketGroupCardTestIds.option(
+        periodTotalsKey,
+        selectedLineId,
+      );
+      await view.findByTestId(lineOption);
+      expect(view.queryByTestId(fullGameLabel)).not.toBeOnTheScreen();
+      fireEvent.press(view.getByTestId(lineOption));
+      fireEvent.press(
+        view.getByTestId(
+          MarketGroupCardTestIds.label(periodTotalsKey, selectedLineId, 'no'),
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          view.getByText(`Rules for ${selectedLineId}.`),
+        ).toBeOnTheScreen(),
+      );
+    },
+  );
+
   it('opens the Event rules from the Event header', async () => {
     resolveEvent(createEvent({ rules: 'Event-only rule.' }));
     const view = renderPredictEventScreen(routeParams);
@@ -3165,66 +3292,6 @@ describe('PredictEventScreen', () => {
             sorted([AWAY_WINNER, HOME_WINNER, FIRST_SPREAD, FIRST_TOTAL]),
           ],
         ]),
-      );
-    });
-
-    it("opens each Game Lines Market's own rules from its Outcome label, per period", async () => {
-      const game = makePredictNextLaidOutGameEvent();
-      resolveEvent({
-        ...game,
-        venueId,
-        id: eventId,
-        rules: undefined,
-        markets: game.markets.map((market) => ({
-          ...market,
-          rules: `Rules for ${market.id}.`,
-        })),
-      });
-      const view = renderPredictEventScreen(routeParams);
-      await view.findByTestId(MarketGroupCardTestIds.card('nfl-spreads'));
-      const closeRules = async (rules: string) => {
-        fireEvent.press(view.getByTestId(RulesBottomSheetTestIds.CLOSE_BUTTON));
-        await waitFor(() => expect(view.queryByText(rules)).toBeNull());
-      };
-
-      fireEvent.press(
-        view.getByTestId(
-          MoneylineMarketGroupCardTestIds.label(
-            'nfl-composite:moneyline',
-            AWAY_WINNER,
-          ),
-        ),
-      );
-      await waitFor(() =>
-        expect(view.getByText(`Rules for ${AWAY_WINNER}.`)).toBeOnTheScreen(),
-      );
-      await closeRules(`Rules for ${AWAY_WINNER}.`);
-
-      fireEvent.press(
-        view.getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
-      );
-      fireEvent.press(
-        await view.findByTestId(
-          MoneylineMarketGroupCardTestIds.label(
-            'nfl-composite-1h:moneyline',
-            'nfl-composite-1h-tie',
-          ),
-        ),
-      );
-      await waitFor(() =>
-        expect(
-          view.getByText('Rules for nfl-composite-1h-tie.'),
-        ).toBeOnTheScreen(),
-      );
-      await closeRules('Rules for nfl-composite-1h-tie.');
-
-      fireEvent.press(
-        view.getByTestId(
-          MarketGroupCardTestIds.label('nfl-total-points', FIRST_TOTAL, 'no'),
-        ),
-      );
-      await waitFor(() =>
-        expect(view.getByText(`Rules for ${FIRST_TOTAL}.`)).toBeOnTheScreen(),
       );
     });
 

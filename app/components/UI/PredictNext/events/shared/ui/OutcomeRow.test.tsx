@@ -105,6 +105,9 @@ describe('OutcomeRow', () => {
         />,
       );
 
+      fireEvent.press(screen.getByTestId('line'));
+      expect(onLabelPress).not.toHaveBeenCalled();
+
       fireEvent.press(screen.getByRole('button', { name: 'Over' }));
 
       expect(onLabelPress).toHaveBeenCalledTimes(1);
@@ -112,7 +115,6 @@ describe('OutcomeRow', () => {
         'accessibilityHint',
         'Opens the rules',
       );
-      expect(screen.getByTestId('line')).toBeOnTheScreen();
     });
   });
 

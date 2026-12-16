@@ -54,7 +54,12 @@ interface TitleProps {
 // the inert volume line below on purpose.
 const TITLE_HIT_SLOP = { top: 10, bottom: 10, left: 12, right: 12 };
 
-const Title = ({ children, testID, onPress, accessibilityHint }: TitleProps) =>
+const Title = ({
+  children,
+  testID,
+  onPress,
+  accessibilityHint,
+}: TitleProps): React.JSX.Element =>
   onPress ? (
     <UnderlinedTextButton
       testID={testID}

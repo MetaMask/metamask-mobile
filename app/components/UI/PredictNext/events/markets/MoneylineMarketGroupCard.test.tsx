@@ -146,10 +146,13 @@ describe('MoneylineMarketGroupCard', () => {
     );
 
     fireEvent.press(screen.getByRole('button', { name: 'Carolina Panthers' }));
-    fireEvent.press(screen.getByTestId(TestIds.label(GROUP, tie.id)));
+    fireEvent.press(screen.getByRole('button', { name: 'Tie' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Green Bay Packers' }));
 
+    expect(onRulesPress).toHaveBeenCalledTimes(3);
     expect(onRulesPress).toHaveBeenNthCalledWith(1, withRules[0]);
     expect(onRulesPress).toHaveBeenNthCalledWith(2, withRules[1]);
+    expect(onRulesPress).toHaveBeenNthCalledWith(3, withRules[2]);
   });
 
   it('renders a period moneyline with the tie between the Teams', () => {

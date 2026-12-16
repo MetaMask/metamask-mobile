@@ -46,7 +46,7 @@ describe('TotalMarketGroupCard', () => {
         markets={[market]}
         selectedMarket={market}
         onSelectMarket={jest.fn()}
-        onRulesPress={jest.fn()}
+        onOutcomeRulesPress={jest.fn()}
       />,
     );
   });
@@ -64,20 +64,18 @@ describe('TotalMarketGroupCard', () => {
         markets={[withRules]}
         selectedMarket={withRules}
         onSelectMarket={jest.fn()}
-        onRulesPress={onRulesPress}
+        onOutcomeRulesPress={onRulesPress}
       />,
     );
 
-    fireEvent.press(screen.getByRole('button', { name: 'Over' }));
+    const over = screen.getByRole('button', { name: 'Over' });
+    fireEvent.press(over);
     fireEvent.press(screen.getByRole('button', { name: 'Under' }));
 
-    expect(screen.queryByTestId(TestIds.title(GROUP))).not.toBeOnTheScreen();
     expect(onRulesPress).toHaveBeenCalledTimes(2);
     expect(onRulesPress).toHaveBeenNthCalledWith(1, withRules);
     expect(onRulesPress).toHaveBeenNthCalledWith(2, withRules);
-    expect(
-      screen.getByTestId(TestIds.label(GROUP, market.id, 'yes')),
-    ).toHaveProp(
+    expect(over).toHaveProp(
       'accessibilityHint',
       strings('predict.rules.market_accessibility_label'),
     );
@@ -110,7 +108,7 @@ describe('TotalMarketGroupCard', () => {
     );
   });
 
-  it('opens the line rules from the title only when the line has rules and a handler', () => {
+  it('keeps the existing title trigger separate from the Outcome labels', () => {
     const withRules = { ...market, rules: 'Resolves on the final score.' };
     const onRulesPress = jest.fn();
     screen.rerender(
@@ -125,10 +123,17 @@ describe('TotalMarketGroupCard', () => {
     );
 
     const title = screen.getByTestId(TestIds.title(GROUP));
-    expect(title).toHaveProp('accessibilityRole', 'button');
     fireEvent.press(title);
-    expect(onRulesPress).toHaveBeenCalledWith(withRules);
+    fireEvent.press(screen.getByTestId(TestIds.label(GROUP, market.id, 'yes')));
+    fireEvent.press(screen.getByTestId(TestIds.label(GROUP, market.id, 'no')));
 
+    expect(title).toHaveProp('accessibilityRole', 'button');
+    expect(onRulesPress).toHaveBeenCalledTimes(1);
+    expect(onRulesPress).toHaveBeenCalledWith(withRules);
+  });
+
+  it('keeps the title inert when there is no rules handler', () => {
+    const withRules = { ...market, rules: 'Resolves on the final score.' };
     screen.rerender(
       <TotalMarketGroupCard
         title="Total points"
@@ -143,8 +148,6 @@ describe('TotalMarketGroupCard', () => {
       'accessibilityRole',
       'button',
     );
-    fireEvent.press(screen.getByTestId(TestIds.title(GROUP)));
-    expect(onRulesPress).toHaveBeenCalledTimes(1);
   });
 
   it('shows Over and Under with the prefixed line', () => {

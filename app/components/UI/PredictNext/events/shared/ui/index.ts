@@ -1,8 +1,5 @@
 export { OutcomeRow } from './OutcomeRow';
-export {
-  UnderlinedTextButton,
-  type UnderlinedTextButtonProps,
-} from './UnderlinedTextButton';
+export { UnderlinedTextButton } from './UnderlinedTextButton';
 export {
   TeamLogo,
   type TeamLogoProps,

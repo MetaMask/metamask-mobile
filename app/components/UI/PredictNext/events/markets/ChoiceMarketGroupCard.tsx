@@ -95,7 +95,7 @@ export const ChoiceMarketGroupCard = React.memo(
                   lineTestID={testIds.line(groupKey, market.id)}
                   onLabelPress={
                     hasRules && onRulesPress
-                      ? () => onRulesPress(market)
+                      ? (): void => onRulesPress(market)
                       : undefined
                   }
                   labelAccessibilityHint={strings(
