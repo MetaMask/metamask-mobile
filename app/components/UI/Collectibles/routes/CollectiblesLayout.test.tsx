@@ -246,13 +246,10 @@ describe('CollectiblesLayout', () => {
       });
 
       fireEvent.press(await screen.findByRole('button', { name: buyLink }));
-      fireEvent.press(
-        await screen.findByText(
-          strings('collectibles.buy_sheet.pack_count', { count: 5 }),
-        ),
-      );
+      fireEvent.press(await screen.findByRole('button', { name: '5' }));
       const openPack = strings('collectibles.buy_sheet.open_packs', {
         count: 5,
+        price: formatCurrency(mockPack.priceUsd * 5, 'USD'),
       });
       await act(async () => fireEvent.press(await screen.findByText(openPack)));
       await screen.findByTestId(collectiblesTestIds.revealedCard);
@@ -288,7 +285,10 @@ describe('CollectiblesLayout', () => {
       await act(async () =>
         fireEvent.press(
           await screen.findByText(
-            strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+            strings('collectibles.buy_sheet.open_packs', {
+              count: 1,
+              price: formatCurrency(mockPack.priceUsd, 'USD'),
+            }),
           ),
         ),
       );

@@ -6106,6 +6106,7 @@
   },
   "collectibles": {
     "title": "Collectibles",
+    "history": "History",
     "trade_menu": {
       "description": "Explore packs and cards"
     },
@@ -6151,8 +6152,8 @@
       "total": "Total",
       "no_fees": "No fees",
       "open_packs": {
-        "one": "Open {{count}} pack",
-        "other": "Open {{count}} packs"
+        "one": "Open {{count}} pack • {{price}}",
+        "other": "Open {{count}} packs • {{price}}"
       },
       "add_funds": "Add funds",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
