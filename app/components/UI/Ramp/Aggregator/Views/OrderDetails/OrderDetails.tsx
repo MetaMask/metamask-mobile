@@ -10,8 +10,7 @@ import { ActivityIndicator, RefreshControl } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
-import { Order } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { Order, OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { ScrollView } from 'react-native-gesture-handler';
 import useAnalytics from '../../../hooks/useAnalytics';
 import useThunkDispatch from '../../../../../hooks/useThunkDispatch';
@@ -46,6 +45,7 @@ import { useRampNavigation } from '../../../hooks/useRampNavigation';
 import { useAggregatorOrderNetworkName } from '../../hooks/useAggregatorOrderNetworkName';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
+import { AggregatorOrderDetailsSelectorsIDs } from './OrderDetails.testIds';
 
 export interface OrderDetailsParams {
   orderId?: string;
@@ -190,7 +190,8 @@ const OrderDetails = () => {
     }
     hasAttemptedInitialCreatedRefreshRef.current = true;
     if (order?.state === FIAT_ORDER_STATES.CREATED) {
-      handleOnRefresh();
+      // eslint-disable-next-line no-void -- handleOnRefresh logs its own errors.
+      void handleOnRefresh();
     }
   }, [order?.state, handleOnRefresh]);
 
@@ -205,7 +206,8 @@ const OrderDetails = () => {
 
   useInterval(
     () => {
-      handleOnRefresh({ fromInterval: true });
+      // eslint-disable-next-line no-void -- handleOnRefresh logs its own errors.
+      void handleOnRefresh({ fromInterval: true });
     },
     {
       delay:
@@ -283,6 +285,7 @@ const OrderDetails = () => {
         onBack={() => navigation.goBack()}
       />
       <ScrollView
+        testID={AggregatorOrderDetailsSelectorsIDs.SCROLL_VIEW}
         refreshControl={
           <RefreshControl
             colors={[colors.primary.default]}
@@ -301,6 +304,7 @@ const OrderDetails = () => {
           <ScreenLayout.Content>
             {order.orderType === OrderOrderTypeEnum.Sell &&
             !order.sellTxHash &&
+            !order.providerRemoved &&
             order.state === FIAT_ORDER_STATES.CREATED ? (
               <Row>
                 <Button
@@ -315,18 +319,19 @@ const OrderDetails = () => {
               </Row>
             ) : null}
 
-            {order.state !== FIAT_ORDER_STATES.CREATED &&
-              order.state !== FIAT_ORDER_STATES.PENDING && (
-                <Button
-                  size={ButtonSize.Lg}
-                  onPress={handleMakeAnotherPurchase}
-                  label={strings(
-                    'fiat_on_ramp_aggregator.order_details.start_new_order',
-                  )}
-                  variant={ButtonVariants.Primary}
-                  width={ButtonWidthTypes.Full}
-                />
-              )}
+            {(Boolean(order.providerRemoved) ||
+              (order.state !== FIAT_ORDER_STATES.CREATED &&
+                order.state !== FIAT_ORDER_STATES.PENDING)) && (
+              <Button
+                size={ButtonSize.Lg}
+                onPress={handleMakeAnotherPurchase}
+                label={strings(
+                  'fiat_on_ramp_aggregator.order_details.start_new_order',
+                )}
+                variant={ButtonVariants.Primary}
+                width={ButtonWidthTypes.Full}
+              />
+            )}
           </ScreenLayout.Content>
         </ScreenLayout.Footer>
       </ScrollView>

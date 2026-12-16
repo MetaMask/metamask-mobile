@@ -17,7 +17,6 @@ import { createStateFixture } from '../stateFixture';
 
 const Root = createNativeStackNavigator();
 const Main = createNativeStackNavigator();
-const Wallet = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
 
 export const PUSH_PRE_PROMPT_NAV_TEST_IDS = {
@@ -29,14 +28,9 @@ const Home = () => <Text testID={PUSH_PRE_PROMPT_NAV_TEST_IDS.HOME}>Home</Text>;
 const Cover = () => (
   <Text testID={PUSH_PRE_PROMPT_NAV_TEST_IDS.COVER}>Cover</Text>
 );
-const WalletStack = () => (
-  <Wallet.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
-    <Wallet.Screen name={Routes.WALLET_VIEW} component={Home} />
-  </Wallet.Navigator>
-);
 const HomeTabs = () => (
   <Tabs.Navigator screenOptions={{ headerShown: false }}>
-    <Tabs.Screen name={Routes.WALLET.HOME} component={WalletStack} />
+    <Tabs.Screen name={Routes.WALLET.HOME} component={Home} />
   </Tabs.Navigator>
 );
 const MainFlow = () => (
@@ -50,9 +44,9 @@ const MainFlow = () => (
 );
 
 /**
- * This presenter is global and reads the hydrated root tree. A flat probe
- * stack cannot exercise its contract, so reproduce the actual HomeNav -> Home
- * -> tab -> WalletView boundaries, with real navigation and Redux eligibility.
+ * The global presenter reads the hydrated root tree, so this fixture uses
+ * real navigation from HomeNav through Home to the WalletTabHome leaf,
+ * together with Redux eligibility.
  */
 export function renderPushPrePrompt(completedOnboarding = true) {
   const navigation = createNavigationContainerRef<ParamListBase>();

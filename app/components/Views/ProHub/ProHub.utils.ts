@@ -1,5 +1,7 @@
 import {
   CANCEL_TYPES,
+  PRODUCT_TYPES,
+  RECURRING_INTERVALS,
   SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
@@ -283,3 +285,40 @@ export const formatWholeUsd = (amount: number): string =>
  * @returns e.g. `$16,384.34`.
  */
 export const formatUsd = (amount: number): string => formatUsdAmount(amount, 2);
+
+const MONTHS_PER_YEAR = 12;
+
+/**
+ * What the user pays for Money Account Plus over one year on their current
+ * plan, in USD. This is not the price of the annual plan: a monthly member
+ * pays 12 monthly charges a year, so monthly plans are multiplied by 12.
+ * Returns undefined when the subscription or its Plus product is missing.
+ */
+export const getAnnualMembershipPrice = (
+  subscription: Subscription | undefined,
+): number | undefined => {
+  if (!subscription) {
+    return undefined;
+  }
+
+  const plusProduct = subscription.products?.find(
+    (product) => product.name === PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+  );
+  if (!plusProduct) {
+    return undefined;
+  }
+
+  const amount = plusProduct.unitAmount / 10 ** plusProduct.unitDecimals;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return undefined;
+  }
+
+  if (subscription.interval === RECURRING_INTERVALS.year) {
+    return amount;
+  }
+  if (subscription.interval === RECURRING_INTERVALS.month) {
+    return amount * MONTHS_PER_YEAR;
+  }
+
+  return undefined;
+};

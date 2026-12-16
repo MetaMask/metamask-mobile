@@ -369,12 +369,12 @@ describe('JsonReportGenerator', () => {
           apiCalls: [
             {
               method: 'GET',
-              url: 'https://api.example.com/v1/a?x=1',
+              url: 'https://price.api.cx.metamask.io/v1/a?x=1',
               status: 200,
             },
             {
               method: 'GET',
-              url: 'https://api.example.com/v1/a?x=2',
+              url: 'https://price.api.cx.metamask.io/v1/a?x=2',
               status: 200,
             },
             { method: 'GET', url: 'https://other.example.com/b', status: 500 },
@@ -387,19 +387,21 @@ describe('JsonReportGenerator', () => {
           unique: 2,
           duplicates: 1,
           failed: 1,
-          byHost: { 'api.example.com': 2, 'other.example.com': 1 },
-          app: { total: 3, unique: 2, duplicates: 1, failed: 1 },
+          byHost: { 'price.api.cx.metamask.io': 2, 'other.example.com': 1 },
+          byKind: { app: 2, unclassified: 1 },
+          harTimespan: null,
+          app: { total: 2, unique: 1, duplicates: 1, failed: 0 },
           topEndpoints: [
             {
               method: 'GET',
               kind: 'app',
-              url: 'api.example.com/v1/a',
+              url: 'price.api.cx.metamask.io/v1/a',
               count: 2,
               failed: 0,
             },
             {
               method: 'GET',
-              kind: 'app',
+              kind: 'unclassified',
               url: 'other.example.com/b',
               count: 1,
               failed: 1,
@@ -416,6 +418,49 @@ describe('JsonReportGenerator', () => {
           },
         });
         expect(artifact.apiCalls).toHaveLength(3);
+      });
+
+      it('writes the raw HAR under network-hars and strips it from device metrics JSON', () => {
+        const rawHar = {
+          log: {
+            version: '1.2',
+            entries: [
+              {
+                request: {
+                  method: 'GET',
+                  url: 'https://price.api.cx.metamask.io/a',
+                },
+                response: { status: 200 },
+              },
+            ],
+          },
+        };
+        const artifact = writeArtifact({
+          apiCalls: [
+            {
+              method: 'GET',
+              url: 'https://price.api.cx.metamask.io/a',
+              status: 200,
+            },
+          ],
+          rawNetworkHar: rawHar,
+        });
+
+        expect(artifact.rawHarFile).toMatch(
+          /^network-hars\/network-har-.*\.har$/,
+        );
+        const harWrite = mockWriteFileSync.mock.calls.find((c: unknown[]) =>
+          (c[0] as string).endsWith('.har'),
+        );
+        expect(harWrite).toBeDefined();
+        expect(JSON.parse(harWrite[1] as string)).toEqual(rawHar);
+
+        const metricsWrite = mockWriteFileSync.mock.calls.find((c: unknown[]) =>
+          (c[0] as string).includes('performance-metrics-'),
+        );
+        expect(metricsWrite).toBeDefined();
+        const writtenMetrics = JSON.parse(metricsWrite[1] as string);
+        expect(writtenMetrics[0]).not.toHaveProperty('rawNetworkHar');
       });
 
       it('includes the per-step breakdown when timers and request starts are known', () => {

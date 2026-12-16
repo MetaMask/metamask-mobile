@@ -21,6 +21,7 @@ export enum MONEY_BUTTON_INTENTS {
   OPEN_PRO_HUB = 'open_pro_hub',
   ENABLE_MFA = 'enable_mfa',
   RETRY_MFA_SETUP = 'retry_mfa_setup',
+  REFRESH_DATA = 'refresh_data',
   VIEW_MFA_STATUS = 'view_mfa_status',
 }
 

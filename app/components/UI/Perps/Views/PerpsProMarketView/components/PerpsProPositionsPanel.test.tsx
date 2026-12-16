@@ -6,7 +6,10 @@ import type {
   Position,
   TwapOrder,
 } from '@metamask/perps-controller';
-import { PERPS_EVENT_VALUE } from '@metamask/perps-controller/constants';
+import {
+  PERPS_CONSTANTS,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller/constants';
 import React from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
@@ -129,6 +132,14 @@ const mockUsePerpsChaseOrders = jest.mocked(usePerpsChaseOrders);
 const mockUsePerpsTwapOrders = jest.mocked(usePerpsTwapOrders);
 const mockUsePerpsTerminateTwap = jest.mocked(usePerpsTerminateTwap);
 const mockReconcileCanceledChaseOrder = jest.fn().mockResolvedValue([]);
+const emptyChaseState: ReturnType<typeof usePerpsChaseOrders> = {
+  chaseOrders: [],
+  getChaseOrders: jest.fn(),
+  hasLiveChaseOrders: false,
+  isChaseOrderDiscoveryResolved: true,
+  reconcileCanceledChaseOrder: mockReconcileCanceledChaseOrder,
+  suspendChaseOrders: jest.fn(),
+};
 const mockRefreshTwapOrders = jest.fn().mockResolvedValue(undefined);
 const mockTerminateTwap = jest.fn();
 
@@ -300,10 +311,7 @@ describe('PerpsProPositionsPanel', () => {
       positions: [],
       isInitialLoading: false,
     } as ReturnType<typeof usePerpsLivePositions>);
-    mockUsePerpsChaseOrders.mockReturnValue({
-      chaseOrders: [],
-      reconcileCanceledChaseOrder: mockReconcileCanceledChaseOrder,
-    } as unknown as ReturnType<typeof usePerpsChaseOrders>);
+    mockUsePerpsChaseOrders.mockReturnValue(emptyChaseState);
     mockUsePerpsTwapOrders.mockReturnValue({
       twapOrders: [],
       isLoading: false,
@@ -1103,6 +1111,72 @@ describe('PerpsProPositionsPanel', () => {
     expect(screen.queryByText('No short TWAPs.')).not.toBeOnTheScreen();
   });
 
+  it('shows unavailable price and distance rather than progress for a waiting Chase', () => {
+    mockUsePerpsChaseOrders.mockReturnValue({
+      ...emptyChaseState,
+      hasLiveChaseOrders: true,
+      chaseOrders: [
+        {
+          ...chaseOrder,
+          restingOrderId: null,
+          restingPrice: undefined,
+          distanceChasedBps: undefined,
+          maxDistanceBps: 100,
+        },
+      ],
+    });
+    renderPanel();
+    fireEvent.press(
+      screen.getByTestId(
+        PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL_TAB_CHASE,
+      ),
+    );
+
+    expect(
+      screen.getByText(strings('perps.order.chase.waiting')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(PERPS_CONSTANTS.FallbackPriceDisplay),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        strings('perps.order.chase.card.distance_chased_with_max', {
+          distance: PERPS_CONSTANTS.FallbackPercentageDisplay,
+          max: '1%',
+        }),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not display the Lighter arrival price as a resting limit price', () => {
+    mockUsePerpsChaseOrders.mockReturnValue({
+      ...emptyChaseState,
+      hasLiveChaseOrders: true,
+      chaseOrders: [
+        {
+          ...chaseOrder,
+          providerId: 'lighter',
+          restingOrderId: null,
+          restingPrice: chaseOrder.arrivalPrice,
+          distanceChasedBps: 0,
+          repricings: 0,
+        },
+      ],
+    });
+    renderPanel();
+
+    fireEvent.press(
+      screen.getByTestId(
+        PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL_TAB_CHASE,
+      ),
+    );
+
+    expect(
+      screen.getByText(PERPS_CONSTANTS.FallbackPriceDisplay),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('$99.25')).not.toBeOnTheScreen();
+  });
+
   it('counts Chase rows after ticker and side filters', () => {
     mockUsePerpsChaseOrders.mockReturnValue({
       chaseOrders: [
@@ -1226,6 +1300,43 @@ describe('PerpsProPositionsPanel', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText('BTC')).toBeOnTheScreen();
     expect(screen.getByText('ETH')).toBeOnTheScreen();
+  });
+
+  it('shows the venue mark price, not the mid or the oracle, on the position card', () => {
+    mockUsePerpsLivePositions.mockReturnValue({
+      // positionValue / size = 51000; the mid, mark and oracle all differ
+      positions: [makePosition()],
+      isInitialLoading: false,
+      prices: {
+        BTC: {
+          symbol: 'BTC',
+          price: '50400',
+          markPrice: '50500',
+          oraclePrice: '50800',
+          timestamp: 0,
+          isTradable: true,
+        },
+      },
+    });
+
+    renderPanel('BTC');
+
+    expect(screen.getByText('$50,500')).toBeOnTheScreen();
+    expect(screen.queryByText('$50,400')).toBeNull();
+    expect(screen.queryByText('$50,800')).toBeNull();
+    expect(screen.queryByText('$51,000')).toBeNull();
+  });
+
+  it('shows the unknown aggregate PnL as the placeholder, not a settled zero', () => {
+    mockUsePerpsLivePositions.mockReturnValue({
+      positions: [makePosition({ unrealizedPnl: '' })],
+      isInitialLoading: false,
+    });
+
+    renderPanel('BTC');
+
+    expect(screen.getByText('$--- (--%)')).toBeOnTheScreen();
+    expect(screen.queryByText('+$0.00 (+0.0%)')).toBeNull();
   });
 
   it('uses filtered count and filtered empty copy for ticker-only with no match', () => {

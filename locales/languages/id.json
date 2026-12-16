@@ -4054,7 +4054,7 @@
         "no_transactions": "Belum ada transaksi {{type}}. Riwayat perdagangan Anda akan muncul di sini"
       }
     },
-    "risk_disclaimer": "Kontrak berjangka sangat berisiko, dan Anda bisa tiba-tiba kehilangan seluruh investasi Anda tanpa pemberitahuan. Anda berdagang dengan risiko yang sepenuhnya ditanggung sendiri. Didukung oleh {{source}}. Grafik harga didukung oleh",
+    "risk_disclaimer": "Kontrak berjangka sangat berisiko, dan Anda bisa tiba-tiba kehilangan seluruh investasi Anda tanpa pemberitahuan. Anda berdagang dengan risiko yang sepenuhnya ditanggung sendiri. Grafik harga didukung oleh",
     "order_book": {
       "title": "Daftar Order",
       "bids": "Penawaran",
@@ -10592,7 +10592,6 @@
     "your_balance": "Saldo Anda",
     "apy_label": "APY {{percentage}}%",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Upgrading to Premium APY",
     "apy_downgrading_pill": "Moving to standard APY",
     "balance_unavailable": "Saldo tidak tersedia",

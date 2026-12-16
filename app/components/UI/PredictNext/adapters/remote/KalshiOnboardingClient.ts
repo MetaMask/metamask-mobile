@@ -8,6 +8,10 @@ import {
   type KalshiOnboardingStatus,
 } from '../../contracts/v1/onboarding';
 import {
+  buildPredictApiHeaders,
+  type AnalyticsEnabledGetter,
+} from '../../utils/predictApiHeaders';
+import {
   buildOnboardingVenueAuthorization,
   signOnboardingRequest,
   toOnboardingSigningContext,
@@ -48,6 +52,8 @@ export interface KalshiOnboardingClientOptions {
   baseUrl?: string;
   clientVersion: string;
   clientPlatform: string;
+  /** Read at request time for `x-metamask-analyticsenabled`. */
+  getAnalyticsEnabled: AnalyticsEnabledGetter;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /** The A2T the `Authorization` header carries, or undefined without one. */
@@ -92,6 +98,15 @@ const toHttpError = (response: RawResponse): KalshiOnboardingHttpError =>
     response.retryAfterSec,
   );
 
+/** Hermes has no `AbortSignal.throwIfAborted`. */
+const throwIfAborted = (signal?: AbortSignal): void => {
+  if (signal?.aborted) {
+    const aborted = new Error('The request was aborted.');
+    aborted.name = 'AbortError';
+    throw aborted;
+  }
+};
+
 /** `{onboarded:true}` — the balance probe succeeded. */
 const isOnboardedPayload = (value: unknown): value is { onboarded: true } =>
   typeof value === 'object' &&
@@ -129,10 +144,14 @@ export class KalshiOnboardingClient {
     this.#fetch = options.fetch ?? global.fetch;
   }
 
-  async getStatus(): Promise<KalshiOnboardingStatus> {
+  /** `signal` aborts the request, including a retry after a stale signature. */
+  async getStatus({
+    signal,
+  }: { signal?: AbortSignal } = {}): Promise<KalshiOnboardingStatus> {
     const value = await this.#signedCall({
       method: 'GET',
       route: ['onboarded'],
+      signal,
       // One envelope covers the intent read and the balance probe.
       request: {
         method: 'GET',
@@ -205,8 +224,10 @@ export class KalshiOnboardingClient {
      * `values`, byte for byte. The same JSON goes in the HTTP body.
      */
     body?: Record<string, string>;
+    signal?: AbortSignal;
   }): Promise<unknown> {
     const send = async (): Promise<RawResponse> => {
+      throwIfAborted(input.signal);
       const context = await this.#resolveContext();
       const signatures = await Promise.all(
         [input.request, ...(input.alsoSign ?? [])].map((request) =>
@@ -231,6 +252,7 @@ export class KalshiOnboardingClient {
         input.route,
         input.body && { ...input.body },
         header,
+        input.signal,
       );
     };
     const response = await this.#sendOnceThenRetry(send);
@@ -275,13 +297,17 @@ export class KalshiOnboardingClient {
     route: readonly string[],
     body: Record<string, string> | undefined,
     deviceAuth?: { name: string; value: string },
+    signal?: AbortSignal,
   ): Promise<RawResponse> {
     const bearerToken = await this.#resolveBearerToken();
+    throwIfAborted(signal);
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      'x-metamask-clientproduct': 'metamask-mobile',
-      'x-metamask-clientversion': this.#options.clientVersion,
-      'x-metamask-clientplatform': this.#options.clientPlatform,
+      ...buildPredictApiHeaders({
+        clientVersion: this.#options.clientVersion,
+        clientPlatform: this.#options.clientPlatform,
+        getAnalyticsEnabled: this.#options.getAnalyticsEnabled,
+      }),
       Authorization: `Bearer ${bearerToken}`,
     };
     if (method === 'POST') {
@@ -295,6 +321,7 @@ export class KalshiOnboardingClient {
       method,
       headers,
       ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
+      ...(signal ? { signal } : {}),
     });
     const text = await response.text();
     let parsed: unknown;

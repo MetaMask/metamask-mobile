@@ -53,6 +53,31 @@ describe('MoneyCard', () => {
     expect(queryByTestId(`${CARD_ID}-available`)).toBeNull();
   });
 
+  it('masks the balance and available amount in privacy mode', () => {
+    const { getByTestId } = renderCard({ privacyMode: true });
+
+    expect(getByTestId(`${CARD_ID}-used`)).not.toHaveTextContent('$948.86');
+    expect(getByTestId(`${CARD_ID}-available`)).not.toHaveTextContent(
+      '$16,384.34 available',
+    );
+    expect(getByTestId(`${CARD_ID}-trailing`)).not.toHaveTextContent(
+      '+$2.81 earned',
+    );
+  });
+
+  it('keeps the primary status label visible in privacy mode', () => {
+    const { getByTestId } = renderCard({
+      privacyMode: true,
+      statusLabel: 'Start earning',
+      statusTone: 'primary',
+      onStatusPress: jest.fn(),
+    });
+
+    expect(getByTestId(`${CARD_ID}-trailing`)).toHaveTextContent(
+      'Start earning',
+    );
+  });
+
   it('renders the status label', () => {
     const { getByTestId } = renderCard({ statusLabel: 'Start earning' });
 

@@ -203,3 +203,100 @@ describe('index topic frames', () => {
     expect(frame).toBeUndefined();
   });
 });
+
+describe('game frames with a tennis block', () => {
+  const tennisFrame = {
+    type: 'game',
+    game: {
+      venueId: 'kalshi',
+      eventId: 'KXITFMATCH-26DEC15SMIJON',
+      type: 'tennis_tournament_singles',
+      status: 'in_progress',
+      score: { home: '1', away: '1' },
+      tennis: {
+        tour: 'ITF',
+        tournamentName: 'M25 Monastir',
+        round: 'Quarterfinal',
+        bestOf: 3,
+        sets: [
+          { home: 7, away: 6, homeTiebreak: 7, awayTiebreak: 4 },
+          { home: 3, away: 6 },
+          { home: 2, away: 1 },
+        ],
+        currentGame: { home: '40', away: 'AD' },
+        server: 'home',
+        seed: { home: 2 },
+      },
+      observedAt: '2026-12-15T15:32:10Z',
+    },
+  };
+
+  it('parses the tennis block of a game frame', () => {
+    expect(parsePredictLiveDataServerFrame(tennisFrame)).toEqual(tennisFrame);
+  });
+
+  it.each([
+    ['a count sent as a string', { sets: [{ home: '6', away: 4 }] }],
+    [
+      'points sent as numbers',
+      { sets: [], currentGame: { home: 15, away: 0 } },
+    ],
+    ['a negative count', { sets: [{ home: -1, away: 4 }] }],
+    ['a fractional count', { sets: [{ home: 6.5, away: 4 }] }],
+    ['a best-of of zero', { bestOf: 0, sets: [] }],
+    ['a seed of zero', { sets: [], seed: { home: 0 } }],
+  ])('drops a tennis block with %s', (_case, tennis) => {
+    const frame = parsePredictLiveDataServerFrame({
+      ...tennisFrame,
+      game: { ...tennisFrame.game, tennis },
+    });
+
+    expect(frame).toMatchObject({
+      type: 'game',
+      game: { status: 'in_progress' },
+    });
+    expect(frame?.type === 'game' && frame.game.tennis).toBeUndefined();
+  });
+
+  it('accepts zero games and tiebreak points', () => {
+    const tennis = {
+      sets: [{ home: 7, away: 6, homeTiebreak: 7, awayTiebreak: 0 }],
+    };
+    const frame = parsePredictLiveDataServerFrame({
+      ...tennisFrame,
+      game: { ...tennisFrame.game, tennis },
+    });
+
+    expect(frame?.type === 'game' && frame.game.tennis).toEqual(tennis);
+  });
+
+  it('strips unknown fields inside the tennis block', () => {
+    const frame = parsePredictLiveDataServerFrame({
+      ...tennisFrame,
+      game: {
+        ...tennisFrame.game,
+        tennis: {
+          sets: [{ home: 6, away: 4, duration: 42 }],
+          kalshiDetails: { raw: true },
+        },
+      },
+    });
+
+    expect(frame?.type === 'game' && frame.game.tennis).toEqual({
+      sets: [{ home: 6, away: 4 }],
+    });
+  });
+
+  it('drops a malformed tennis block and keeps the rest of the frame', () => {
+    const frame = parsePredictLiveDataServerFrame({
+      ...tennisFrame,
+      game: { ...tennisFrame.game, tennis: { sets: 'none', server: 'net' } },
+    });
+
+    expect(frame).toMatchObject({
+      type: 'game',
+      game: { status: 'in_progress', score: { home: '1', away: '1' } },
+    });
+    expect(frame?.type === 'game' && frame.game.tennis).toBeUndefined();
+  });
+});

@@ -4054,7 +4054,7 @@
         "no_transactions": "Aún no hay transacciones de {{type}}. Tu historial de transacciones aparecerá aquí"
       }
     },
-    "risk_disclaimer": "Los contratos perpetuos son muy riesgosos y podrías perder repentinamente y sin previo aviso toda tu inversión. Operas completamente bajo tu propio riesgo. Desarrollado por Hyperliquid. Gráfico de precios proporcionado por",
+    "risk_disclaimer": "Los contratos perpetuos son muy riesgosos y podrías perder repentinamente y sin previo aviso toda tu inversión. Operas completamente bajo tu propio riesgo. Gráfico de precios proporcionado por",
     "order_book": {
       "title": "Libro de órdenes",
       "bids": "Compras",
@@ -10592,7 +10592,6 @@
     "your_balance": "Su saldo",
     "apy_label": "{{percentage}} % de APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Actualizando al APY Premium",
     "apy_downgrading_pill": "Cambiando al APY estándar",
     "balance_unavailable": "Saldo no disponible",

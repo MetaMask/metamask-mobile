@@ -89,6 +89,7 @@ app/
 ├── selectors/            # Redux selectors (use reselect)
 ├── util/                 # Utility functions
 ├── hooks/                # Custom React hooks
+├── platform/             # Typed APIs that hide native platform differences
 └── styles/               # Global styles
 
 tests/smoke-appium        # Appium Smoke E2E tests

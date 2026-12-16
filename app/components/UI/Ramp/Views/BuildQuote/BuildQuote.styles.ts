@@ -1,12 +1,8 @@
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Theme } from '../../../../../util/theme/models';
 
-const styleSheet = (params: {
-  theme: Theme;
-  vars: { amountFontSize: number };
-}) => {
-  const { theme, vars } = params;
-  const { amountFontSize } = vars;
+const styleSheet = (params: { theme: Theme }) => {
+  const { theme } = params;
 
   return StyleSheet.create({
     content: {
@@ -25,19 +21,6 @@ const styleSheet = (params: {
     amountRow: {
       flexDirection: 'row',
       alignItems: 'center',
-    },
-    cursor: {
-      width: 1,
-      height: Math.round(amountFontSize * 0.95),
-      backgroundColor: theme.colors.text.muted,
-      // Android renders glyphs lower than iOS in a line box equal to fontSize.
-      transform: [
-        {
-          translateY: Math.round(
-            amountFontSize * (Platform.OS === 'android' ? 0.02 : -0.04),
-          ),
-        },
-      ],
     },
     actionSection: {
       paddingBottom: 16,

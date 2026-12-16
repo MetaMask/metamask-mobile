@@ -4054,7 +4054,7 @@
         "no_transactions": "Henüz {{type}} işlemi yok. İşlem geçmişiniz burada görüntülenecektir"
       }
     },
-    "risk_disclaimer": "Perps çok risklidir ve aniden ve habersiz bir şekilde tüm yatırımınızı kaybedebilirsiniz. İşlemler tamamen kendi riskiniz altındadır. {{source}} tarafından sağlanır. Fiyat grafiğini sağlayan",
+    "risk_disclaimer": "Perps çok risklidir ve aniden ve habersiz bir şekilde tüm yatırımınızı kaybedebilirsiniz. İşlemler tamamen kendi riskiniz altındadır. Fiyat grafiğini sağlayan",
     "order_book": {
       "title": "Emir Defteri",
       "bids": "Alış Emirleri",
@@ -10592,7 +10592,6 @@
     "your_balance": "Bakiyeniz",
     "apy_label": "%{{percentage}} Yıllık Bileşik Getiri",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Premium APY'ye yükseltiliyor",
     "apy_downgrading_pill": "Standart APY'ye yükseltiliyor",
     "balance_unavailable": "Bakiye kullanılamıyor",

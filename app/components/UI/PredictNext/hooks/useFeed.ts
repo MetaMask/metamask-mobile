@@ -9,6 +9,23 @@ import type { PredictFeedId, PredictVenueId } from '../types';
 /** Placeholder key for an absent Feed; the query is disabled and never runs. */
 const NO_FEED_ID = '' as PredictFeedId;
 
+interface FeedQueryOptions {
+  queryKey: ReturnType<typeof marketDataQueries.getFeed>['queryKey'];
+  initialPageParam: string | undefined;
+  getNextPageParam: (lastPage: GetFeedResult) => string | undefined;
+}
+
+export const getFeedQueryOptions = (
+  venueId: PredictVenueId,
+  feedId: PredictFeedId,
+  params: FeedParams,
+): FeedQueryOptions => ({
+  queryKey: marketDataQueries.getFeed(venueId, feedId, params).queryKey,
+  initialPageParam: undefined,
+  getNextPageParam: (lastPage): string | undefined =>
+    lastPage.nextCursor || undefined,
+});
+
 /**
  * Reads a paginated Feed for a Venue. An undefined `feedId` (the Venue does
  * not support the Feed's key) reads nothing and stays idle. `enabled: false`
@@ -26,10 +43,7 @@ export const useFeed = (
   }: { enabled?: boolean; refetchInterval?: number | false } = {},
 ) =>
   useInfiniteQuery<GetFeedResult>({
-    queryKey: marketDataQueries.getFeed(venueId, feedId ?? NO_FEED_ID, params)
-      .queryKey,
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
+    ...getFeedQueryOptions(venueId, feedId ?? NO_FEED_ID, params),
     enabled: enabled && feedId !== undefined,
     refetchInterval,
   });

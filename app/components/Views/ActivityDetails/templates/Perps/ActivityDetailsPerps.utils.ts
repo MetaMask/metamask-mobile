@@ -1,5 +1,12 @@
 import BigNumber from 'bignumber.js';
+import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
+import {
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
+import type { CaipChainId } from '@metamask/utils';
 import { strings } from '../../../../../../locales/i18n';
+import { areAddressesEqual } from '../../../../../util/address';
 import type {
   ActivityListItem,
   PerpsOrderKind,
@@ -8,12 +15,15 @@ import type {
 import {
   formatTransactionDate as formatPerpsTransactionDate,
   formatPerpsFiat,
-  formatPositiveFiat,
   PRICE_RANGES_UNIVERSAL,
 } from '../../../../UI/Perps/utils/formatUtils';
 import { getAssetIconUrls as getPerpsAssetIconUrls } from '../../../../UI/Perps/utils/marketUtils';
 import type { PerpsTransaction as PerpsTransactionSource } from '../../../../UI/Perps/types/transactionHistory';
 /* eslint-enable import-x/no-restricted-paths */
+
+const ERC20_APPROVE_SELECTOR = '0x095ea7b3';
+
+export type PerpsDepositRoute = 'bridged' | 'approve' | 'direct';
 
 export type PerpsTransaction = PerpsTransactionSource;
 
@@ -42,29 +52,7 @@ export type PerpsActivityListItem = ActivityListItem & {
   type: PerpsActivityType;
 };
 
-export {
-  formatPerpsTransactionDate,
-  getPerpsAssetIconUrls,
-  formatPositiveFiat,
-};
-
-export function formatSignedPerpsFiat(
-  amount: number | string,
-  isPositive: boolean,
-): string {
-  const absolute = BigNumber(amount).absoluteValue();
-  const sign = isPositive ? '+' : '-';
-
-  if (absolute.isEqualTo(0)) {
-    return '$0';
-  }
-
-  if (absolute.isLessThan(0.01)) {
-    return `${sign}$${absolute.toFixed()}`;
-  }
-
-  return `${sign}${formatPerpsFiat(absolute.toString())}`;
-}
+export { formatPerpsTransactionDate, getPerpsAssetIconUrls, formatPerpsFiat };
 
 export function getPerpsPositionSize(
   fill: PerpsTransaction['fill'],
@@ -73,7 +61,7 @@ export function getPerpsPositionSize(
     return undefined;
   }
 
-  return formatPositiveFiat(
+  return formatPerpsFiat(
     BigNumber(fill.size).times(fill.entryPrice).absoluteValue().toString(),
   );
 }
@@ -111,19 +99,99 @@ export function getPerpsFundsCtaLabel(
     : strings('perps.withdrawal.withdraw');
 }
 
-export function getPerpsStepLabels(type: 'deposit' | 'withdrawal'): string[] {
-  return type === 'deposit'
-    ? [
-        strings('perps.transactions.steps.approve_funds'),
-        strings('perps.transactions.steps.bridge_funds'),
-        strings('perps.transactions.steps.receive_usdc'),
-        strings('perps.transactions.steps.add_funds'),
-      ]
-    : [
-        strings('perps.transactions.steps.initiate_withdrawal'),
-        strings('perps.transactions.steps.process_withdrawal'),
-        strings('perps.transactions.steps.receive_funds'),
-      ];
+export function getPerpsDepositRoute(
+  itemChainId: CaipChainId,
+  localTx: TransactionMeta | undefined,
+): PerpsDepositRoute {
+  if (!localTx || toEvmCaipChainId(localTx.chainId) !== itemChainId) {
+    return 'bridged';
+  }
+
+  const pay = localTx.metamaskPay;
+  const hasBridgeFee = Number(pay?.bridgeFeeFiat) > 0;
+  const isCrossChainPay = Boolean(
+    pay?.chainId && toEvmCaipChainId(pay.chainId) !== itemChainId,
+  );
+  if (hasBridgeFee || isCrossChainPay) {
+    return 'bridged';
+  }
+
+  const hasApproveCall =
+    localTx.type === TransactionType.tokenMethodApprove ||
+    Boolean(
+      localTx.txParams?.data?.toLowerCase().startsWith(ERC20_APPROVE_SELECTOR),
+    ) ||
+    Boolean(
+      localTx.nestedTransactions?.some(
+        (nested) =>
+          nested.type === TransactionType.tokenMethodApprove ||
+          Boolean(
+            nested.data?.toLowerCase().startsWith(ERC20_APPROVE_SELECTOR),
+          ),
+      ),
+    );
+  const targetAssetAddress = localTx.requiredAssets?.[0]?.address;
+  const hasCrossTokenPay = Boolean(
+    pay?.tokenAddress &&
+      targetAssetAddress &&
+      !areAddressesEqual(pay.tokenAddress, targetAssetAddress),
+  );
+  if (hasApproveCall || hasCrossTokenPay) {
+    return 'approve';
+  }
+
+  return 'direct';
+}
+
+export function getPerpsStepLabels(
+  type: 'deposit' | 'withdrawal',
+  options?: {
+    depositRoute?: PerpsDepositRoute;
+    destinationNetwork?: string;
+  },
+): string[] {
+  if (type === 'withdrawal') {
+    return [
+      strings('perps.transactions.steps.initiate_withdrawal'),
+      strings('perps.transactions.steps.process_withdrawal'),
+      strings('perps.transactions.steps.receive_funds'),
+    ];
+  }
+
+  const route = options?.depositRoute;
+  if (!route) {
+    return [
+      strings('perps.transactions.steps.approve_funds'),
+      strings('perps.transactions.steps.bridge_funds'),
+      strings('perps.transactions.steps.receive_usdc'),
+      strings('perps.transactions.steps.add_funds'),
+    ];
+  }
+  if (route === 'approve') {
+    return [
+      strings('perps.transactions.steps.approve_funds'),
+      strings('perps.transactions.steps.add_funds'),
+    ];
+  }
+  if (route === 'direct') {
+    return [
+      strings('perps.transactions.steps.initiate_deposit'),
+      strings('perps.transactions.steps.add_funds'),
+    ];
+  }
+
+  const receiveStep = options?.destinationNetwork
+    ? strings('perps.transactions.steps.receive_usdc_on_network', {
+        network: options.destinationNetwork,
+      })
+    : strings('perps.transactions.steps.receive_usdc_generic');
+
+  return [
+    strings('perps.transactions.steps.approve_funds'),
+    strings('perps.transactions.steps.bridge_funds'),
+    receiveStep,
+    strings('perps.transactions.steps.add_funds'),
+  ];
 }
 
 export function getPerpsCompletedStepCount({

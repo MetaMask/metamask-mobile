@@ -1,7 +1,10 @@
 import { renderHook } from '@testing-library/react-native';
 import { SocialEvent } from '../../Views/SocialLeaderboard/analytics/socialEvents';
 import { useSocialScreenAnalytics } from '../../Views/SocialLeaderboard/analytics';
-import { useSocialFeedScreenView } from './socialFeedTracking';
+import {
+  socialFeedScreenFor,
+  useSocialFeedScreenView,
+} from './socialFeedTracking';
 
 jest.mock('../../Views/SocialLeaderboard/analytics', () => ({
   ...jest.requireActual('../../Views/SocialLeaderboard/analytics/socialEvents'),
@@ -11,6 +14,16 @@ jest.mock('../../Views/SocialLeaderboard/analytics', () => ({
 }));
 
 const { Screen, Tab } = SocialEvent;
+
+describe('socialFeedScreenFor', () => {
+  it('returns the screen a tracked feed location reports from', () => {
+    expect(socialFeedScreenFor('social_trending')).toBe(Screen.TRENDING);
+  });
+
+  it('returns undefined when no location is known', () => {
+    expect(socialFeedScreenFor(undefined)).toBeUndefined();
+  });
+});
 
 describe('useSocialFeedScreenView', () => {
   it('records the Trending screen view from the feed state', () => {

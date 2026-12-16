@@ -24,6 +24,7 @@
 jest.mock('react-native-reanimated', () => {
   const Reanimated = jest.requireActual('react-native-reanimated/mock');
   Reanimated.default.call = () => undefined;
+  Reanimated.useReducedMotion = (): boolean => false;
   return Reanimated;
 });
 
@@ -40,6 +41,7 @@ jest.mock('react-native-gesture-handler', () => {
   });
   return {
     GestureHandlerRootView: RN.View,
+    ScrollView: RN.ScrollView,
     GestureDetector: ({ children }: { children: React.ReactNode }) => children,
     Gesture: {
       Pan: jest.fn(mockGesture),
@@ -82,6 +84,7 @@ jest.mock('../../../../app/util/haptics', () => {
       playImpact: jest.fn(),
       playNotification: jest.fn(),
       playSelection: jest.fn(),
+      fireImpact: jest.fn(),
     }),
   };
 });
@@ -266,6 +269,10 @@ function pricesChannel(
       return noopUnsubscribe;
     },
     getSnapshot: () => prices,
+    // The trade sheet header reads the cached price for its symbol while the
+    // live price subscription is still pending.
+    getSnapshotForSymbol: (symbol: string) =>
+      (prices as Record<string, unknown>)[symbol] ?? null,
   };
 }
 
@@ -331,6 +338,7 @@ function createTestStreamManager(
     'getSnapshot' | 'subscribe' | 'getAggregateMetadata'
   >;
   const oiCaps = channelWithInitialValue<string[]>([]);
+  const candleChannel = channelWithInitialValue([]);
   return {
     prices: pricesChannel(prices),
     topOfBook: topOfBookChannel(topOfBook),
@@ -341,7 +349,13 @@ function createTestStreamManager(
     fills: channelWithInitialValue([]),
     marketData: channelWithInitialValue([]),
     oiCaps: { ...oiCaps, subscribeToSymbol: oiCaps.subscribe },
-    candles: channelWithInitialValue([]),
+    // The trade sheet header reads the candle cache for a pre-subscription
+    // price; the harness has no cache, so report none.
+    candles: {
+      ...candleChannel,
+      getCachedData: (): null => null,
+      isChartCacheFresh: (): boolean => false,
+    },
     clearAllChannels: (): void => undefined,
   } as unknown as PerpsStreamManager;
 }
