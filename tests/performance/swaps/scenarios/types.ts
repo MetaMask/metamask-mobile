@@ -10,7 +10,6 @@ export interface ScenarioMetadata {
   slug: string;
   description: string;
   platform: 'ios-simulator';
-  preconditions: string[];
 }
 
 export interface ScenarioPhase {

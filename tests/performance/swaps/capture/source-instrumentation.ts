@@ -6,7 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, posix, resolve } from 'node:path';
 import { getRenderProbeSource } from './render-probe-template';
 
 const INSTRUMENTATION_MARKER = 'SWAPS_PERF_ANALYSIS';
@@ -33,43 +33,69 @@ export interface InstrumentationResult {
 
 const DIAGNOSTICS_SOURCE = getRenderProbeSource();
 
+function renderTarget(
+  component: string,
+  file: string,
+  importAnchor: string,
+  renderStart: string,
+  {
+    nextLine = '',
+    extraImport = '',
+    extraReplacements = [],
+  }: {
+    nextLine?: string;
+    extraImport?: string;
+    extraReplacements?: SourceReplacement[];
+  } = {},
+): InstrumentationTarget {
+  const relativePath = `app/components/UI/Bridge/${file}`;
+  const modulePath = posix.relative(
+    posix.dirname(relativePath),
+    DIAGNOSTICS_RELATIVE_PATH.replace(/\.ts$/u, ''),
+  );
+  const indent = nextLine.match(/^ +/u)?.[0] ?? '  ';
+  return {
+    relativePath,
+    replacements: [
+      {
+        label: `${component} diagnostics import`,
+        before: importAnchor,
+        after: `${importAnchor}import { recordSwapsPerformanceRender${extraImport} } from '${modulePath}'; // ${INSTRUMENTATION_MARKER}\n`,
+      },
+      {
+        label: `${component} render probe`,
+        before: renderStart + nextLine,
+        after: `${renderStart}${indent}// ${INSTRUMENTATION_MARKER}:start ${component}\n${indent}recordSwapsPerformanceRender('${component}');\n${indent}// ${INSTRUMENTATION_MARKER}:end ${component}\n${nextLine}`,
+      },
+      ...extraReplacements,
+    ],
+  };
+}
+
 const TARGETS: InstrumentationTarget[] = [
-  {
-    relativePath: 'app/components/UI/Bridge/Views/BridgeView/index.tsx',
-    replacements: [
-      {
-        label: 'BridgeView diagnostics import',
-        before: `import Engine from '../../../../../core/Engine';\n`,
-        after: `import Engine from '../../../../../core/Engine';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
-      },
-      {
-        label: 'BridgeView render probe',
-        before: 'const BridgeView = () => {\n',
-        after: `const BridgeView = () => {\n  // ${INSTRUMENTATION_MARKER}:start BridgeView\n  recordSwapsPerformanceRender('BridgeView');\n  // ${INSTRUMENTATION_MARKER}:end BridgeView\n`,
-      },
-    ],
-  },
-  {
-    relativePath:
-      'app/components/UI/Bridge/Views/BridgeView/BridgeMarketView/index.tsx',
-    replacements: [
-      {
-        label: 'BridgeMarketViewContent diagnostics import',
-        before: `import { BridgeTabKey } from '../BridgeView.constants';\n`,
-        after: `import { BridgeTabKey } from '../BridgeView.constants';\nimport { recordSwapsPerformanceRender, recordSwapsPerformanceScenarioInput } from '../../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
-      },
-      {
-        label: 'BridgeMarketViewContent render probe',
-        before: `}) => {\n  const [isNearBottom, setIsNearBottom] = useState(false);\n`,
-        after: `}) => {\n  // ${INSTRUMENTATION_MARKER}:start BridgeMarketViewContent\n  recordSwapsPerformanceRender('BridgeMarketViewContent');\n  // ${INSTRUMENTATION_MARKER}:end BridgeMarketViewContent\n  const [isNearBottom, setIsNearBottom] = useState(false);\n`,
-      },
-      {
-        label: 'BridgeMarketViewContent source input probe',
-        before: `    onSourceAmountChange: handleSourceAmountChange,\n  });\n  const { resetToTokenMode, syncFiatAmountToTokenAmount } = sourceAmountInput;\n`,
-        after: `    onSourceAmountChange: handleSourceAmountChange,\n  });\n  // ${INSTRUMENTATION_MARKER}:start scenario input\n  recordSwapsPerformanceScenarioInput(\n    sourceToken,\n    sourceAmountInput.isFiatMode,\n    sourceAmountInput.balanceCheckAmount,\n  );\n  // ${INSTRUMENTATION_MARKER}:end scenario input\n  const { resetToTokenMode, syncFiatAmountToTokenAmount } = sourceAmountInput;\n`,
-      },
-    ],
-  },
+  renderTarget(
+    'BridgeView',
+    'Views/BridgeView/index.tsx',
+    `import Engine from '../../../../../core/Engine';\n`,
+    'const BridgeView = () => {\n',
+  ),
+  renderTarget(
+    'BridgeMarketViewContent',
+    'Views/BridgeView/BridgeMarketView/index.tsx',
+    `import { BridgeTabKey } from '../BridgeView.constants';\n`,
+    '}) => {\n',
+    {
+      nextLine: '  const [isNearBottom, setIsNearBottom] = useState(false);\n',
+      extraImport: ', recordSwapsPerformanceScenarioInput',
+      extraReplacements: [
+        {
+          label: 'BridgeMarketViewContent source input probe',
+          before: `    onSourceAmountChange: handleSourceAmountChange,\n  });\n  const { resetToTokenMode, syncFiatAmountToTokenAmount } = sourceAmountInput;\n`,
+          after: `    onSourceAmountChange: handleSourceAmountChange,\n  });\n  // ${INSTRUMENTATION_MARKER}:start scenario input\n  recordSwapsPerformanceScenarioInput(\n    sourceToken,\n    sourceAmountInput.isFiatMode,\n    sourceAmountInput.balanceCheckAmount,\n  );\n  // ${INSTRUMENTATION_MARKER}:end scenario input\n  const { resetToTokenMode, syncFiatAmountToTokenAmount } = sourceAmountInput;\n`,
+        },
+      ],
+    },
+  ),
   {
     relativePath:
       'app/core/Engine/controllers/bridge-controller/bridge-controller-init.ts',
@@ -91,54 +117,27 @@ const TARGETS: InstrumentationTarget[] = [
       },
     ],
   },
-  {
-    relativePath:
-      'app/components/UI/Bridge/components/QuoteDetailsCard/QuoteDetailsCard.tsx',
-    replacements: [
-      {
-        label: 'QuoteDetailsCard diagnostics import',
-        before: `import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';\n`,
-        after: `import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
-      },
-      {
-        label: 'QuoteDetailsCard render probe',
-        before: `}) => {\n  const tw = useTailwind();\n`,
-        after: `}) => {\n  // ${INSTRUMENTATION_MARKER}:start QuoteDetailsCard\n  recordSwapsPerformanceRender('QuoteDetailsCard');\n  // ${INSTRUMENTATION_MARKER}:end QuoteDetailsCard\n  const tw = useTailwind();\n`,
-      },
-    ],
-  },
-  {
-    relativePath:
-      'app/components/UI/Bridge/components/SwapsMarketOrderConfirmButton/index.tsx',
-    replacements: [
-      {
-        label: 'SwapsMarketOrderConfirmButton diagnostics import',
-        before: `import { useBridgeSession } from '../../hooks/useBridgeSession';\n`,
-        after: `import { useBridgeSession } from '../../hooks/useBridgeSession';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
-      },
-      {
-        label: 'SwapsMarketOrderConfirmButton render probe',
-        before: `}: Props) => {\n  const navigation = useNavigation<AppNavigationProp>();\n`,
-        after: `}: Props) => {\n  // ${INSTRUMENTATION_MARKER}:start SwapsMarketOrderConfirmButton\n  recordSwapsPerformanceRender('SwapsMarketOrderConfirmButton');\n  // ${INSTRUMENTATION_MARKER}:end SwapsMarketOrderConfirmButton\n  const navigation = useNavigation<AppNavigationProp>();\n`,
-      },
-    ],
-  },
-  {
-    relativePath:
-      'app/components/UI/Bridge/components/TokenInputArea/index.tsx',
-    replacements: [
-      {
-        label: 'TokenInputArea diagnostics import',
-        before: `import Engine from '../../../../../core/Engine';\n`,
-        after: `import Engine from '../../../../../core/Engine';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
-      },
-      {
-        label: 'TokenInputArea render probe',
-        before: `  ) => {\n    const featureId = useSwapsFeatureId();\n`,
-        after: `  ) => {\n    // ${INSTRUMENTATION_MARKER}:start TokenInputArea\n    recordSwapsPerformanceRender('TokenInputArea');\n    // ${INSTRUMENTATION_MARKER}:end TokenInputArea\n    const featureId = useSwapsFeatureId();\n`,
-      },
-    ],
-  },
+  renderTarget(
+    'QuoteDetailsCard',
+    'components/QuoteDetailsCard/QuoteDetailsCard.tsx',
+    `import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';\n`,
+    '}) => {\n',
+    { nextLine: '  const tw = useTailwind();\n' },
+  ),
+  renderTarget(
+    'SwapsMarketOrderConfirmButton',
+    'components/SwapsMarketOrderConfirmButton/index.tsx',
+    `import { useBridgeSession } from '../../hooks/useBridgeSession';\n`,
+    '}: Props) => {\n',
+    { nextLine: '  const navigation = useNavigation<AppNavigationProp>();\n' },
+  ),
+  renderTarget(
+    'TokenInputArea',
+    'components/TokenInputArea/index.tsx',
+    `import Engine from '../../../../../core/Engine';\n`,
+    '  ) => {\n',
+    { nextLine: '    const featureId = useSwapsFeatureId();\n' },
+  ),
 ];
 
 /**
@@ -212,23 +211,17 @@ function readTargetSources(
   );
 }
 
-/**
- * Returns whether the repository instrumentation is not installed, prepared,
- * or partially modified.
- *
- * @param repoRoot - Absolute or relative MetaMask Mobile repository root.
- */
-export function getInstrumentationStatus(
-  repoRoot: string,
+function readStatus(
+  sources: Map<InstrumentationTarget, string>,
+  diagnosticsPath: string,
 ): InstrumentationStatus {
-  const sources = readTargetSources(repoRoot);
-  const diagnosticsPath = resolve(repoRoot, DIAGNOSTICS_RELATIVE_PATH);
-  const markerCount = [...sources.values()].filter((source) =>
-    source.includes(INSTRUMENTATION_MARKER),
-  ).length;
   const diagnosticsExists = existsSync(diagnosticsPath);
-
-  if (markerCount === 0 && !diagnosticsExists) {
+  if (
+    !diagnosticsExists &&
+    ![...sources.values()].some((source) =>
+      source.includes(INSTRUMENTATION_MARKER),
+    )
+  ) {
     return 'not-installed';
   }
 
@@ -244,54 +237,63 @@ export function getInstrumentationStatus(
   return targetsPrepared && diagnosticsPrepared ? 'prepared' : 'partial';
 }
 
-/**
- * Inserts temporary, opt-in Swaps diagnostics into development source.
- *
- * @param repoRoot - Absolute or relative MetaMask Mobile repository root.
- */
-export function prepareInstrumentation(
+export function getInstrumentationStatus(
   repoRoot: string,
+): InstrumentationStatus {
+  return readStatus(
+    readTargetSources(repoRoot),
+    resolve(repoRoot, DIAGNOSTICS_RELATIVE_PATH),
+  );
+}
+
+function updateInstrumentation(
+  repoRoot: string,
+  direction: 'prepare' | 'cleanup',
 ): InstrumentationResult {
-  const status = getInstrumentationStatus(repoRoot);
-  if (status === 'prepared') {
+  const preparing = direction === 'prepare';
+  const desiredStatus = preparing ? 'prepared' : 'not-installed';
+  const sources = readTargetSources(repoRoot);
+  const diagnosticsPath = resolve(repoRoot, DIAGNOSTICS_RELATIVE_PATH);
+  const status = readStatus(sources, diagnosticsPath);
+  if (status === desiredStatus) {
     return { status, changedFiles: [] };
   }
   if (status === 'partial') {
+    const detail = preparing
+      ? 'remove it manually before preparing'
+      : 'refusing to overwrite source edits';
     throw new Error(
-      `Found partial ${INSTRUMENTATION_MARKER} instrumentation; remove it manually before preparing`,
+      `Found partial ${INSTRUMENTATION_MARKER} instrumentation; ${detail}`,
     );
   }
 
-  const sources = readTargetSources(repoRoot);
-  const updatedSources = new Map(
-    [...sources.entries()].map(([target, source]) => [
-      target,
-      applyExactReplacements(source, target.replacements, 'prepare'),
-    ]),
-  );
-  const diagnosticsPath = resolve(repoRoot, DIAGNOSTICS_RELATIVE_PATH);
-  const preparedSources = new Map<string, string>([
-    [DIAGNOSTICS_RELATIVE_PATH, DIAGNOSTICS_SOURCE],
-    ...[...updatedSources.entries()].map(
-      ([target, source]): [string, string] => [target.relativePath, source],
-    ),
-  ]);
-
+  // Validate every exact anchor before changing any files.
+  const updates = [...sources].map(([target, source]) => ({
+    path: resolve(repoRoot, target.relativePath),
+    before: source,
+    after: applyExactReplacements(source, target.replacements, direction),
+  }));
+  const attempted: typeof updates = [];
   try {
-    for (const relativePath of getPrepareWriteOrder()) {
-      const source = preparedSources.get(relativePath);
-      if (source === undefined) {
-        throw new Error(`Missing prepared source for ${relativePath}`);
-      }
-      const absolutePath = resolve(repoRoot, relativePath);
-      mkdirSync(dirname(absolutePath), { recursive: true });
-      writeFileSync(absolutePath, source);
+    // Install the helper before its imports and remove it after them.
+    if (preparing) {
+      mkdirSync(dirname(diagnosticsPath), { recursive: true });
+      writeFileSync(diagnosticsPath, DIAGNOSTICS_SOURCE);
     }
+    for (const update of updates) {
+      attempted.push(update);
+      writeFileSync(update.path, update.after);
+    }
+    if (!preparing) rmSync(diagnosticsPath);
   } catch (error) {
-    for (const [target, source] of sources) {
-      writeFileSync(resolve(repoRoot, target.relativePath), source);
+    if (!preparing && !existsSync(diagnosticsPath)) {
+      writeFileSync(diagnosticsPath, DIAGNOSTICS_SOURCE);
+    }
+    for (const { path, before } of attempted) {
+      writeFileSync(path, before);
     }
     if (
+      preparing &&
       existsSync(diagnosticsPath) &&
       readFileSync(diagnosticsPath, 'utf8') === DIAGNOSTICS_SOURCE
     ) {
@@ -301,7 +303,7 @@ export function prepareInstrumentation(
   }
 
   return {
-    status: 'prepared',
+    status: desiredStatus,
     changedFiles: [
       ...TARGETS.map((target) => target.relativePath),
       DIAGNOSTICS_RELATIVE_PATH,
@@ -309,60 +311,14 @@ export function prepareInstrumentation(
   };
 }
 
-/**
- * Removes only the exact temporary Swaps diagnostics inserted by prepare.
- *
- * @param repoRoot - Absolute or relative MetaMask Mobile repository root.
- */
+export function prepareInstrumentation(
+  repoRoot: string,
+): InstrumentationResult {
+  return updateInstrumentation(repoRoot, 'prepare');
+}
+
 export function cleanupInstrumentation(
   repoRoot: string,
 ): InstrumentationResult {
-  const status = getInstrumentationStatus(repoRoot);
-  if (status === 'not-installed') {
-    return { status, changedFiles: [] };
-  }
-  if (status === 'partial') {
-    throw new Error(
-      `Found partial ${INSTRUMENTATION_MARKER} instrumentation; refusing to overwrite source edits`,
-    );
-  }
-
-  const sources = readTargetSources(repoRoot);
-  const updatedSources = new Map(
-    [...sources.entries()].map(([target, source]) => [
-      target,
-      applyExactReplacements(source, target.replacements, 'cleanup'),
-    ]),
-  );
-  const diagnosticsPath = resolve(repoRoot, DIAGNOSTICS_RELATIVE_PATH);
-
-  try {
-    for (const [target, source] of updatedSources) {
-      writeFileSync(resolve(repoRoot, target.relativePath), source);
-    }
-    rmSync(diagnosticsPath);
-  } catch (error) {
-    for (const [target, source] of sources) {
-      writeFileSync(resolve(repoRoot, target.relativePath), source);
-    }
-    if (!existsSync(diagnosticsPath)) {
-      writeFileSync(diagnosticsPath, DIAGNOSTICS_SOURCE);
-    }
-    throw error;
-  }
-
-  return {
-    status: 'not-installed',
-    changedFiles: [
-      ...TARGETS.map((target) => target.relativePath),
-      DIAGNOSTICS_RELATIVE_PATH,
-    ],
-  };
-}
-
-/**
- * Returns the generated diagnostics helper for focused contract tests.
- */
-export function getDiagnosticsSource(): string {
-  return DIAGNOSTICS_SOURCE;
+  return updateInstrumentation(repoRoot, 'cleanup');
 }

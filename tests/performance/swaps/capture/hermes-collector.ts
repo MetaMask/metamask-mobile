@@ -188,12 +188,8 @@ export function buildInstallDiagnosticsExpression(): string {
         .slice(0, 240);
     }
 
-    // Wrap fetch only once. The legacy prototype marker is still recognized so
-    // an app session created by the earlier collector is not wrapped twice.
-    if (
-      !root.fetch.__swapsPerfAnalysisWrapped &&
-      !root.fetch.__swapsPerfPrototypeWrapped
-    ) {
+    // Wrap fetch only once across runs in the same app session.
+    if (!root.fetch.__swapsPerfAnalysisWrapped) {
       var originalFetch = root.fetch;
 
       var wrappedFetch = function() {
@@ -254,7 +250,6 @@ export function buildInstallDiagnosticsExpression(): string {
       };
 
       wrappedFetch.__swapsPerfAnalysisWrapped = true;
-      wrappedFetch.__swapsPerfPrototypeWrapped = true;
       root.fetch = wrappedFetch;
     }
 
@@ -263,10 +258,7 @@ export function buildInstallDiagnosticsExpression(): string {
     ['warn', 'error'].forEach(function(level) {
       var original = root.console[level];
 
-      if (
-        original.__swapsPerfAnalysisWrapped ||
-        original.__swapsPerfPrototypeWrapped
-      ) {
+      if (original.__swapsPerfAnalysisWrapped) {
         return;
       }
 
@@ -294,7 +286,6 @@ export function buildInstallDiagnosticsExpression(): string {
       };
 
       wrapped.__swapsPerfAnalysisWrapped = true;
-      wrapped.__swapsPerfPrototypeWrapped = true;
       root.console[level] = wrapped;
     });
 
