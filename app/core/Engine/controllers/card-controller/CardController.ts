@@ -3431,32 +3431,46 @@ export class CardController extends BaseController<
     target: MoneyAccountApprovalTarget,
     amountHuman: string,
   ): Promise<string> {
-    const transactions = this.#observedApprovalTransactions();
-    const observation = observeApprovalTransaction(transactions, {
-      tokenAddress: target.tokenAddress,
-      spender: target.spender,
-      from: fromAddress,
-    });
+    const requestedAmount = toTokenMinimalUnit(
+      amountHuman,
+      target.decimals,
+    ).toString();
+    const chainNumber = Number(parseCaipChainId(target.caipChainId).reference);
+    const hexChainId = numberToHex(chainNumber);
+    const observation = observeApprovalTransaction(
+      this.#observedApprovalTransactions(),
+      {
+        tokenAddress: target.tokenAddress,
+        spender: target.spender,
+        from: fromAddress,
+        chainId: hexChainId,
+      },
+    );
     if (observation.kind === 'unknown') {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
-        `Money Account approval ${target.tokenAddress} is ${observation.status}`,
+        `Money Account approval ${target.tokenAddress} is unresolved`,
       );
     }
-    if (observation.kind === 'confirmed') {
-      return observation.hash;
+    if (
+      observation.kind === 'pending' &&
+      observation.amount !== requestedAmount
+    ) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        `Money Account approval ${target.tokenAddress} conflicts with pending work`,
+      );
     }
-
-    const chainNumber = Number(parseCaipChainId(target.caipChainId).reference);
-    const hexChainId = numberToHex(chainNumber);
     const networkClientId = this.messenger.call(
       'NetworkController:findNetworkClientIdByChainId',
       hexChainId,
     );
-    const data = encodeErc20ApproveCalldata(
-      target.spender,
-      toTokenMinimalUnit(amountHuman, target.decimals).toString(),
+    const data = this.#requireApprovalHex(
+      encodeErc20ApproveCalldata(target.spender, requestedAmount),
+      'data',
     );
+    const from = this.#requireApprovalHex(fromAddress, 'from');
+    const to = this.#requireApprovalHex(target.tokenAddress, 'to');
     const { transactionMeta } = await awaitTransactionConfirmed({
       messenger: this.messenger,
       submit: async () => {
@@ -3478,7 +3492,7 @@ export class CardController extends BaseController<
         const { batchId } = await this.messenger.call(
           'TransactionController:addTransactionBatch',
           {
-            from: fromAddress,
+            from,
             networkClientId,
             origin: TransactionTypes.MMM_CARD,
             requireApproval: false,
@@ -3488,7 +3502,7 @@ export class CardController extends BaseController<
             transactions: [
               {
                 params: {
-                  to: target.tokenAddress,
+                  to,
                   data,
                   value: '0x0',
                 },
@@ -3506,10 +3520,25 @@ export class CardController extends BaseController<
     return transactionMeta.hash ?? '';
   }
 
+  #isApprovalHex(value: string): value is Hex {
+    return /^0x[0-9a-fA-F]*$/.test(value);
+  }
+
+  #requireApprovalHex(value: string, label: string): Hex {
+    if (!this.#isApprovalHex(value)) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        `Money Account approval ${label} is not hex`,
+      );
+    }
+    return value;
+  }
+
   #observedApprovalTransactions(): {
     id: string;
     status: string;
     hash?: string;
+    chainId?: string;
     to?: string;
     from?: string;
     data?: string;
@@ -3519,6 +3548,7 @@ export class CardController extends BaseController<
         id: string;
         status?: string;
         hash?: string;
+        chainId?: string;
         txParams?: { to?: string; from?: string; data?: string };
       }[];
     };
@@ -3526,6 +3556,7 @@ export class CardController extends BaseController<
       id: transaction.id,
       status: transaction.status ?? '',
       ...(transaction.hash ? { hash: transaction.hash } : {}),
+      ...(transaction.chainId ? { chainId: transaction.chainId } : {}),
       ...(transaction.txParams?.to ? { to: transaction.txParams.to } : {}),
       ...(transaction.txParams?.from
         ? { from: transaction.txParams.from }
