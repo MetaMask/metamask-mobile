@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
-import { PredictMarketChart } from './PredictMarketChart';
+import { formatChartValue, PredictMarketChart } from './PredictMarketChart';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -499,6 +499,36 @@ describe('PredictMarketChart', () => {
       view.getByLabelText(
         /Market probability history at Time 1[34][0-9]\. Vikings 58%/,
       ),
+    ).toBeOnTheScreen();
+  });
+
+  it('formats sub-1% and near-100% chart values as open bounds', () => {
+    expect(formatChartValue(0.003)).toBe('<1%');
+    expect(formatChartValue(0.999)).toBe('>99%');
+  });
+
+  it('labels a near-100% line end as >99%', () => {
+    const view = render(
+      <PredictMarketChart
+        series={[
+          {
+            ...testSeries[0],
+            data: [
+              { time: 100, value: 0.003 },
+              { time: 200, value: 0.004 },
+            ],
+            endValue: 0.999,
+          },
+        ]}
+        testID="market-chart"
+      />,
+    );
+    fireEvent(view.getByTestId('market-chart'), 'layout', {
+      nativeEvent: { layout: { width: 343, height: 240 } },
+    });
+
+    expect(
+      view.getByLabelText('Market probability history. Vikings >99%'),
     ).toBeOnTheScreen();
   });
 

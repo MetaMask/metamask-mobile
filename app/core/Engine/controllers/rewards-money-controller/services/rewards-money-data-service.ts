@@ -2,6 +2,7 @@ import type { Messenger } from '@metamask/messenger';
 import type { AuthenticationController } from '@metamask/profile-sync-controller';
 import { getVersion } from 'react-native-device-info';
 import type {
+  CardEarningsSummaryDto,
   ClaimDto,
   ClaimHistoryPageDto,
   ClaimInitiateDto,
@@ -241,6 +242,11 @@ export interface RewardsMoneyDataServiceGetEarningsSummaryAction {
   handler: RewardsMoneyDataService['getEarningsSummary'];
 }
 
+export interface RewardsMoneyDataServiceGetCardEarningsSummaryAction {
+  type: `${typeof SERVICE_NAME}:getCardEarningsSummary`;
+  handler: RewardsMoneyDataService['getCardEarningsSummary'];
+}
+
 export interface RewardsMoneyDataServiceGetEarningsLedgerAction {
   type: `${typeof SERVICE_NAME}:getEarningsLedger`;
   handler: RewardsMoneyDataService['getEarningsLedger'];
@@ -318,6 +324,7 @@ export type RewardsMoneyDataServiceActions =
   | RewardsMoneyDataServiceValidateReferralCodeAction
   | RewardsMoneyDataServiceRegisterRefereeAction
   | RewardsMoneyDataServiceGetEarningsSummaryAction
+  | RewardsMoneyDataServiceGetCardEarningsSummaryAction
   | RewardsMoneyDataServiceGetEarningsLedgerAction
   | RewardsMoneyDataServiceGetClaimHistoryAction
   | RewardsMoneyDataServiceGetCommissionsAction
@@ -636,6 +643,10 @@ export class RewardsMoneyDataService {
       this.getEarningsSummary.bind(this),
     );
     this.#messenger.registerActionHandler(
+      `${SERVICE_NAME}:getCardEarningsSummary`,
+      this.getCardEarningsSummary.bind(this),
+    );
+    this.#messenger.registerActionHandler(
       `${SERVICE_NAME}:getEarningsLedger`,
       this.getEarningsLedger.bind(this),
     );
@@ -859,6 +870,16 @@ export class RewardsMoneyDataService {
     }
 
     return (await response.json()) as EarningsSummaryDto;
+  }
+
+  async getCardEarningsSummary(): Promise<CardEarningsSummaryDto> {
+    const response = await this.#read('/earnings/card/summary');
+
+    if (!response.ok) {
+      return this.#throwHttp(response, 'Get card earnings summary failed');
+    }
+
+    return (await response.json()) as CardEarningsSummaryDto;
   }
 
   async getEarningsLedger(

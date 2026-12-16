@@ -25,6 +25,7 @@ import {
 } from '../../contracts/v1/marketData';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
 import type {
+  PredictDecimal,
   PredictEntityId,
   PredictEvent,
   PredictTimestamp,
@@ -118,6 +119,25 @@ const renderEvent = (
     { venueId, eventId: event.id, titleSnapshot: '' },
     { remoteFeatureFlags: KALSHI_ENABLED, privacyMode: options.privacyMode },
   );
+
+/**
+ * Triggers pull-to-refresh on the ScrollView: via `accessibilityAction`
+ * (`activate`) when the custom Rive gesture is active, or via the native
+ * `RefreshControl` fallback otherwise.
+ */
+const pullToRefresh = async (view: ReturnType<typeof renderEvent>) => {
+  const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
+  const nativeOnRefresh = scrollView.props.refreshControl?.props?.onRefresh as
+    | (() => void | Promise<void>)
+    | undefined;
+  if (nativeOnRefresh) {
+    await nativeOnRefresh();
+    return;
+  }
+  fireEvent(scrollView, 'accessibilityAction', {
+    nativeEvent: { actionName: 'activate' },
+  });
+};
 
 const upContext = (event: PredictEvent, marketLabels?: string[]) => ({
   eventId: event.id,
@@ -461,6 +481,28 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
     });
 
+    it('disables a side with the empty-book Ask Price of 1', async () => {
+      const emptyBook = withMarket(liveEvent, {
+        outcomes: [
+          liveEvent.markets[0].outcomes[0],
+          {
+            ...liveEvent.markets[0].outcomes[1],
+            askPrice: '1' as PredictDecimal,
+          },
+        ],
+      });
+      serveEvent(emptyBook);
+      const view = renderEvent(emptyBook);
+
+      const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
+
+      expect(down).toHaveTextContent('Down · --');
+      expect(down.props.accessibilityLabel).toContain('price unavailable');
+      expect(down.props.accessibilityState).toEqual(
+        expect.objectContaining({ disabled: true }),
+      );
+    });
+
     it('keeps the Market card with Yes and No on a standard Event', async () => {
       const standardEvent = { ...liveEvent, window: undefined };
       serveEvent(standardEvent);
@@ -783,9 +825,8 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent('--');
 
       currentEvent = settledEvent;
-      const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        await pullToRefresh(view);
       });
 
       expect(messengerCall).toHaveBeenCalledWith(
@@ -834,9 +875,8 @@ describe('PredictEventScreen for an Up/Down window', () => {
         }),
       ];
 
-      const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
       await act(async () => {
-        scrollView.props.refreshControl.props.onRefresh();
+        await pullToRefresh(view);
       });
 
       expect(
@@ -907,9 +947,8 @@ describe('PredictEventScreen for an Up/Down window', () => {
         status: 'determined',
         result: 'no',
       });
-      const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        await pullToRefresh(view);
       });
 
       expect(
@@ -935,14 +974,17 @@ describe('PredictEventScreen for an Up/Down window', () => {
           settledPrice: '60461.27',
         },
       };
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
-
-      await waitFor(() =>
-        expect(
-          view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
-        ).toHaveTextContent('$60,461.27'),
+      // PullToRefresh locks new custom pulls during its ~1.25s outro animation,
+      // so retry the accessibility activate action until the lock clears.
+      const PULL_TO_REFRESH_OUTRO_WAIT_MS = 3000;
+      await waitFor(
+        async () => {
+          await pullToRefresh(view);
+          expect(
+            view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+          ).toHaveTextContent('$60,461.27');
+        },
+        { timeout: PULL_TO_REFRESH_OUTRO_WAIT_MS },
       );
     });
 

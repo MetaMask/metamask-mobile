@@ -68,6 +68,8 @@ describe('TransactionDetailsNetworkFeeRow', () => {
 
   it.each([
     ['moneyAccountWithdraw', TransactionType.moneyAccountWithdraw],
+    ['perpsLighterWithdraw', TransactionType.perpsLighterWithdraw],
+    ['perpsWithdraw', TransactionType.perpsWithdraw],
     ['revoke delegation', TransactionType.revokeDelegation],
   ])('renders calculated network fee for %s fallback', (_label, type) => {
     useTransactionDetailsMock.mockReturnValue({

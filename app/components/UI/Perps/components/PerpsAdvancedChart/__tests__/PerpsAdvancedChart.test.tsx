@@ -327,10 +327,31 @@ describe('PerpsAdvancedChart', () => {
     );
   });
 
-  it('omits market-aware price decimals when szDecimals is not provided', () => {
+  it('uses the default price decimals before szDecimals loads', () => {
     renderChart();
 
-    expect(advancedChartProps().priceDecimals).toBeUndefined();
+    expect(advancedChartProps().priceDecimals).toBe(6);
+  });
+
+  it('passes the real price decimals once szDecimals arrives, never undefined', () => {
+    const { rerender } = renderChart();
+
+    mockAdvancedChart.mockClear();
+    rerender(
+      <PerpsAdvancedChart
+        symbol="BTC"
+        interval={CandlePeriod.OneHour}
+        visibleCandleCount={100}
+        height={240}
+        fallbackCandleData={null}
+        szDecimals={2}
+      />,
+    );
+
+    expect(latestAdvancedChartProps().priceDecimals).toBe(4);
+    mockAdvancedChart.mock.calls.forEach(([props]) =>
+      expect((props as AdvancedChartProps).priceDecimals).toBeDefined(),
+    );
   });
 
   it('passes zero price decimals when szDecimals uses full Hyperliquid precision', () => {
