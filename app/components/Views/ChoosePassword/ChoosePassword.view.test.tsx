@@ -364,6 +364,91 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
     },
   );
 
+  itEach(socialLoginProviders)(
+    'exposes password visibility controls as named buttons and toggles show/hide for $label login',
+    async ({ provider }) => {
+      const { findByTestId, findByRole, findAllByRole, getByTestId } =
+        renderChoosePasswordForSocialLogin({
+          routeParams: {
+            oauthLoginSuccess: true,
+            provider,
+          },
+        });
+
+      const newPasswordToggle = await findByTestId(
+        ChoosePasswordSelectorsIDs.NEW_PASSWORD_SHOW_ICON_ID,
+      );
+      const confirmPasswordToggle = await findByTestId(
+        ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_SHOW_ICON_ID,
+      );
+
+      const showButtons = await findAllByRole('button', {
+        name: strings('choose_password.show'),
+      });
+      expect(showButtons).toHaveLength(2);
+      expect(newPasswordToggle.props.testID).toBe(
+        ChoosePasswordSelectorsIDs.NEW_PASSWORD_SHOW_ICON_ID,
+      );
+      expect(confirmPasswordToggle.props.testID).toBe(
+        ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_SHOW_ICON_ID,
+      );
+      expect(newPasswordToggle).toBeEnabled();
+      expect(newPasswordToggle).toHaveAccessibleName(
+        strings('choose_password.show'),
+      );
+      expect(confirmPasswordToggle).toBeDisabled();
+      expect(confirmPasswordToggle).toHaveAccessibleName(
+        strings('choose_password.show'),
+      );
+
+      fireEvent.press(newPasswordToggle);
+
+      const hideButton = await findByRole('button', {
+        name: strings('choose_password.hide'),
+      });
+      expect(hideButton.props.testID).toBe(
+        ChoosePasswordSelectorsIDs.NEW_PASSWORD_SHOW_ICON_ID,
+      );
+      expect(hideButton).toBeEnabled();
+      expect(hideButton).toHaveAccessibleName(strings('choose_password.hide'));
+      const remainingShowButton = await findByRole('button', {
+        name: strings('choose_password.show'),
+      });
+      expect(remainingShowButton.props.testID).toBe(
+        ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_SHOW_ICON_ID,
+      );
+      expect(remainingShowButton).toBeDisabled();
+
+      fireEvent.changeText(
+        await findByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+        VALID_PASSWORD,
+      );
+
+      const enabledConfirmToggle = await findByTestId(
+        ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_SHOW_ICON_ID,
+      );
+      expect(enabledConfirmToggle).toBeEnabled();
+      fireEvent.press(enabledConfirmToggle);
+
+      const hideButtons = await findAllByRole('button', {
+        name: strings('choose_password.hide'),
+      });
+      expect(hideButtons).toHaveLength(2);
+      expect(hideButtons.map((button) => button.props.testID)).toEqual(
+        expect.arrayContaining([
+          ChoosePasswordSelectorsIDs.NEW_PASSWORD_SHOW_ICON_ID,
+          ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_SHOW_ICON_ID,
+        ]),
+      );
+      expect(
+        getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_SHOW_ICON_ID),
+      ).toBeEnabled();
+      expect(
+        getByTestId(ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_SHOW_ICON_ID),
+      ).toBeEnabled();
+    },
+  );
+
   it('announces confirm-password errors and names why create password stays disabled', async () => {
     const announceSpy = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')

@@ -996,6 +996,7 @@ const ChoosePassword = () => {
                     size={ButtonIconSize.Md}
                     className="-mr-1"
                     onPress={() => toggleShowPassword(0)}
+                    accessibilityRole="button"
                     accessibilityLabel={strings(
                       showPasswordIndex.includes(0)
                         ? 'choose_password.show'
@@ -1054,6 +1055,7 @@ const ChoosePassword = () => {
                     className="-mr-1"
                     isDisabled={password === ''}
                     onPress={() => toggleShowPassword(1)}
+                    accessibilityRole="button"
                     accessibilityLabel={strings(
                       showPasswordIndex.includes(1)
                         ? 'choose_password.show'
