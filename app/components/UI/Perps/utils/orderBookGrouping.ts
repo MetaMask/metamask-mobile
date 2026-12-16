@@ -31,10 +31,11 @@ export const MAX_ORDER_BOOK_LEVELS = 20;
 export const FAST_ORDER_BOOK_LEVELS = 5;
 
 /**
- * Levels requested from (and rendered for) the server-aggregated order-book
- * stream on the dedicated AggregatedOrderBookConnection. The connection always
- * runs Hyperliquid's fast mode (≤5 levels per side); this depth matches the
- * Extension ladder display budget.
+ * Levels requested from the server-aggregated order-book stream on the
+ * dedicated AggregatedOrderBookConnection. The connection always runs
+ * Hyperliquid's fast mode (≤5 levels per side); venues grouped client-side
+ * return this many raw levels, so grouping has enough depth to fill the
+ * Pro ladder, which the panel caps after grouping.
  */
 export const ORDER_BOOK_AGGREGATED_LEVELS = 20;
 
