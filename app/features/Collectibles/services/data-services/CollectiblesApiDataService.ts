@@ -11,7 +11,13 @@ import {
 import type { Messenger } from '@metamask/messenger';
 import { HttpError } from '@metamask/controller-utils';
 import type { Json } from '@metamask/type-utils';
-import { is, literal, number, type as struct } from '@metamask/superstruct';
+import {
+  is,
+  literal,
+  number,
+  type as struct,
+  type Infer,
+} from '@metamask/superstruct';
 import type { StorageService } from '@metamask/storage-service';
 import {
   hashKey,
@@ -672,7 +678,9 @@ export class CollectiblesApiDataService extends BaseDataService<
     });
   }
 
-  async #readSnapshot(storageKey: string) {
+  async #readSnapshot(
+    storageKey: string,
+  ): Promise<Infer<typeof CollectionSnapshotStruct> | undefined> {
     for (const namespace of [this.name, LEGACY_STORAGE_NAMESPACE]) {
       const { result } = await this.#storage.getItem(namespace, storageKey);
       if (

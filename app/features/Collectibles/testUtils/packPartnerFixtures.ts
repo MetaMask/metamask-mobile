@@ -53,7 +53,7 @@ export const createPack = (
 export const createPackTypeItem = (
   pack: Partial<CollectiblesPack> = {},
   stats: Partial<CataloguePackStats> = {},
-) => ({
+): { pack: CollectiblesPack; stats: CataloguePackStats } => ({
   pack: createPack(pack),
   stats: {
     openedCount: 0,

@@ -15,7 +15,7 @@ function compareEpicRatios(
   a: number | null,
   b: number | null,
   direction: number,
-) {
+): number {
   if (a === null || b === null) {
     return Number(a === null) - Number(b === null);
   }
