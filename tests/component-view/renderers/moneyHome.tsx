@@ -9,7 +9,7 @@ import MoneyHomeView from '../../../app/components/UI/Money/Views/MoneyHomeView'
 import Routes from '../../../app/constants/navigation/Routes';
 import VbaOnboardingNavigator from '../../../app/components/UI/Ramp/Views/VirtualBankAccount/VbaOnboardingNavigator';
 import { renderScreenWithRoutes } from '../render';
-import { initialStateVba } from '../presets/vba';
+import { initialStateVba, VBA_TEST_MONEY_ADDRESS } from '../presets/vba';
 import { MoneyModalStack } from '../../../app/components/UI/Money/routes';
 import { IS_MONEY_MFA_ENABLED_FLAG_NAME } from '../../../app/lib/Money/feature-flags';
 import { FeatureFlagNames } from '../../../app/constants/featureFlags';
@@ -24,6 +24,19 @@ export interface RenderMoneyHomeVbaCardOptions {
    * out to start with none loaded, as after an app restart.
    */
   vbaCustomerAbilities?: unknown;
+  /** Resolve the Money balance boundary with a funded balance. */
+  fundedMoneyAccount?: boolean;
+}
+
+export interface RenderMoneyHomeSrpBackupBannerOptions {
+  /** Persisted dismissal value present before the screen mounts. */
+  dismissed?: boolean;
+  /** Primary Money account shape used by real selectors. */
+  accountType?: 'mnemonic' | 'mpc' | 'missing';
+  /** Canonical balance boundary state. */
+  balance?: 'funded' | 'zero' | 'loading';
+  /** Seedless onboarding vault presence. */
+  socialLogin?: boolean;
 }
 
 /**
@@ -106,10 +119,17 @@ const MONEY_HOME_BALANCE = {
   usedFallback: false,
 };
 
+const ZERO_MONEY_HOME_BALANCE = {
+  ...MONEY_HOME_BALANCE,
+  totalBalance: '0',
+  vmusdValueInMusd: '0',
+};
+
 const buildMoneyHomeState = (
   backgroundState: Record<string, unknown> = {},
   remoteFeatureFlags: Record<string, unknown> = {},
-) =>
+  userState: Record<string, unknown> = {},
+): DeepPartial<RootState> =>
   initialStateVba()
     .withRemoteFeatureFlags({
       // Defaults on. Leaving it on subscribes to the accelerometer, which the
@@ -125,6 +145,7 @@ const buildMoneyHomeState = (
       ...remoteFeatureFlags,
     })
     .withOverrides({
+      user: userState,
       engine: {
         backgroundState: {
           ...backgroundState,
@@ -141,6 +162,94 @@ const buildMoneyHomeState = (
       },
     } as unknown as DeepPartial<RootState>)
     .build();
+
+const mockMoneyHomeBalance = (
+  balance: RenderMoneyHomeSrpBackupBannerOptions['balance'] = 'funded',
+): void => {
+  const engineCall = jest.spyOn(
+    Engine.controllerMessenger,
+    'call',
+  ) as unknown as jest.Mock;
+  const baseEngineCall = engineCall.getMockImplementation();
+  restoreMoneyHomeEngineCall?.();
+  restoreMoneyHomeEngineCall = (): void => {
+    if (baseEngineCall) {
+      engineCall.mockImplementation(baseEngineCall);
+    }
+  };
+  engineCall.mockImplementation((action: string, ...args: unknown[]) => {
+    if (
+      action === MoneyAccountBalanceServiceQueryKeys.FETCH_BALANCE_WITH_FALLBACK
+    ) {
+      if (balance === 'loading') {
+        return new Promise(() => undefined);
+      }
+      return Promise.resolve(
+        balance === 'zero' ? ZERO_MONEY_HOME_BALANCE : MONEY_HOME_BALANCE,
+      );
+    }
+    return baseEngineCall?.(action, ...args);
+  });
+};
+
+/** Money home with a funded primary mnemonic account eligible for the SRP backup banner. */
+export function renderMoneyHomeSrpBackupBanner(
+  options: RenderMoneyHomeSrpBackupBannerOptions = {},
+): ReturnType<typeof renderScreenWithRoutes> {
+  const accountType = options.accountType ?? 'mnemonic';
+  const backgroundState = {
+    ...(options.socialLogin
+      ? { SeedlessOnboardingController: { vault: 'test-seedless-vault' } }
+      : {}),
+    ...(accountType === 'mpc'
+      ? {
+          MoneyAccountController: {
+            moneyAccounts: {
+              'money-account-mpc': {
+                id: 'money-account-mpc',
+                address: VBA_TEST_MONEY_ADDRESS,
+                type: 'eip155:eoa',
+                scopes: [],
+                methods: [],
+                options: {
+                  entropy: { type: 'mpc' },
+                  exportable: false,
+                },
+              },
+            },
+            defaultMoneyAccountId: 'money-account-mpc',
+          },
+        }
+      : {}),
+    ...(accountType === 'missing'
+      ? {
+          KeyringController: {
+            isUnlocked: true,
+            keyrings: [],
+          },
+          MoneyAccountController: { defaultMoneyAccountId: null },
+        }
+      : {}),
+  };
+  const state = buildMoneyHomeState(
+    backgroundState,
+    {},
+    {
+      seedphraseBackedUp: false,
+      moneyAccountSrpBackupBannerDismissed: options.dismissed ?? false,
+    },
+  );
+  mockMoneyHomeBalance(options.balance);
+
+  const view = renderScreenWithRoutes(
+    MoneyHomeView,
+    { name: Routes.MONEY.HOME },
+    [{ name: Routes.RAMP.VBA_ONBOARDING, Component: VbaOnboardingNavigator }],
+    { state },
+  );
+  bindMoneyHomeStore(view.store);
+  return view;
+}
 
 /**
  * Money home for an eligible VBA user whose stored KYC session has
@@ -180,6 +289,9 @@ export function renderMoneyHomeVbaCard(
     }
     kycController.state = previousKycState;
   };
+  if (options.fundedMoneyAccount) {
+    mockMoneyHomeBalance();
+  }
 
   const view = renderScreenWithRoutes(
     MoneyHomeView,
@@ -208,25 +320,7 @@ export function renderMoneyHomeMfa(): ReturnType<
       [FeatureFlagNames.mfaUiKit]: ENABLED_FLAG,
     },
   );
-  const engineCall = jest.spyOn(
-    Engine.controllerMessenger,
-    'call',
-  ) as unknown as jest.Mock;
-  const baseEngineCall = engineCall.getMockImplementation();
-  restoreMoneyHomeEngineCall?.();
-  restoreMoneyHomeEngineCall = () => {
-    if (baseEngineCall) {
-      engineCall.mockImplementation(baseEngineCall);
-    }
-  };
-  engineCall.mockImplementation((action: string, ...args: unknown[]) => {
-    if (
-      action === MoneyAccountBalanceServiceQueryKeys.FETCH_BALANCE_WITH_FALLBACK
-    ) {
-      return Promise.resolve(MONEY_HOME_BALANCE);
-    }
-    return baseEngineCall?.(action, ...args);
-  });
+  mockMoneyHomeBalance();
 
   const view = renderScreenWithRoutes(
     MoneyHomeView,
