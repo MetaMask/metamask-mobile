@@ -51,14 +51,17 @@ jest.mock('react-native-reanimated-carousel', () => {
   const MockCarousel = ReactMock.forwardRef(
     (props: {
       data?: unknown[];
-      renderItem?: (info: { item: unknown; index: number }) => React.ReactNode;
+      renderItem?: (info: {
+        item: unknown;
+        index: number;
+      }) => React.ReactElement | null;
       testID?: string;
     }) =>
       ReactMock.createElement(
         View,
         { testID: props.testID },
-        (props.data ?? []).map((item, index) =>
-          props.renderItem?.({ item, index }),
+        (props.data ?? []).map(
+          (item, index) => props.renderItem?.({ item, index }) ?? null,
         ),
       ),
   );
