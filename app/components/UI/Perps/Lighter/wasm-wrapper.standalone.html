@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Yed0BHzHXJQ9cyoxuoR+WSNPskhE8cVak56F74ehLRs=' 'sha256-DJSfSZb5qJaY5LXFht4yJJw7abe6rbZNIgBzzASsuhQ=' 'sha256-OjELVE2HeMvQe5AAMA4NYOccVbKS244KrwHlwPQEYnI=' 'sha256-U1fQcH4rRILW1EoFfkPwCTm7itwk4hzPZRe3JmXd6vo=' 'wasm-unsafe-eval'; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Yed0BHzHXJQ9cyoxuoR+WSNPskhE8cVak56F74ehLRs=' 'sha256-DJSfSZb5qJaY5LXFht4yJJw7abe6rbZNIgBzzASsuhQ=' 'sha256-8NSxxlEZbpbrZQpd996/hUNRG/tc8LNDTzUvD1jUrf4=' 'sha256-ZNOOYOSAJQhwn4Trmar+8QPP5vmsaFegwBFDxZLaB3c=' 'wasm-unsafe-eval'; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <title>Lighter WASM signer</title>
 </head>
@@ -634,13 +634,31 @@
       unsigned,
     ];
     const orderParams = [unsigned, unsigned, decimal, decimal, flag, unsigned, unsigned, flag, decimal, integer];
+    // A fee-bearing order carries an optional trailing integrator fee after
+    // its nonce: the collector account the MetaMask fee accrues to and the
+    // per-side fee ticks. Core appends all three when it attaches the fee
+    // and none otherwise, so a fee-free order signs exactly as before.
+    const integratorIndex = (value) => unsigned(value) && value > 0;
+    const integratorFeeParams = [integratorIndex, unsigned, unsigned];
+    const integratorFeeOperations = new Set(['_signCreateOrder', '_signModifyOrder']);
+    function withOptionalIntegratorFee(validators, params) {
+      if (!Array.isArray(params)) return null;
+      const trailing = params.length - validators.length;
+      if (trailing === 0) return validators;
+      if (trailing === integratorFeeParams.length) return [...validators, ...integratorFeeParams];
+      return null;
+    }
     function groupedOrderValidators(params) {
       if (!Array.isArray(params)) return null;
       const groupingType = params[1];
       const orderCount = params[2];
       if (!((orderCount === 2 && (groupingType === 1 || groupingType === 2)) || (orderCount === 3 && groupingType === 3))) return null;
-      return [unsigned, unsigned, (value) => value === orderCount, ...Array.from({ length: orderCount }, () => orderParams).flat(), unsigned];
+      return withOptionalIntegratorFee([unsigned, unsigned, (value) => value === orderCount, ...Array.from({ length: orderCount }, () => orderParams).flat(), unsigned], params);
     }
+    // ApproveIntegrator (tx type 45) authorizes MetaMask's perps fee collector
+    // on this account. The approval is perps-only, so the spot maximums are zero.
+    const noSpotFee = (value) => value === 0;
+    const approveIntegratorCore = [integratorIndex, unsigned, unsigned, noSpotFee, noSpotFee, unsigned];
     // Transfer (Relay Lighter withdrawal): amount and fee are JS numbers, memo is 32 bytes.
     const transferMemo = (value) => Array.isArray(value) && value.length === 32 && value.every((byte) => unsigned(byte) && byte <= 255);
     const transferParams = [unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, transferMemo];
@@ -656,8 +674,19 @@
       _signWithdraw: [unsigned, unsigned, unsigned, decimal, unsigned],
       _getTransferTransaction: [unsigned, unsigned, keyIndex, ...transferParams],
       _signTransfer: [unsigned, (value) => typeof value === 'string' && /^0x[0-9a-f]{130}$/i.test(value), unsigned, keyIndex, ...transferParams],
+      _getApproveIntegratorTransaction: [unsigned, unsigned, keyIndex, ...approveIntegratorCore],
+      _signApproveIntegrator: [unsigned, (value) => typeof value === 'string' && /^0x[0-9a-f]{130}$/i.test(value), unsigned, keyIndex, ...approveIntegratorCore],
       _createAuthToken: [unsigned, keyIndex],
     });
+    // Resolve a call's validators: grouped orders build theirs per call,
+    // create and modify orders accept the optional integrator fee suffix,
+    // and every other operation validates against its fixed shape.
+    function signerValidators(functionName, params) {
+      if (functionName === '_signCreateGroupedOrders') return groupedOrderValidators(params);
+      const base = signerOperations[functionName];
+      if (!base) return null;
+      return integratorFeeOperations.has(functionName) ? withOptionalIntegratorFee(base, params) : base;
+    }
     let signerFunctions = null;
     let runtimeFailed = false;
     function failRuntime(error) {
@@ -731,9 +760,7 @@
             try {
               if (typeof payload.executeId !== 'string' || !payload.executeId) throw new Error('Invalid execute identifier');
               if (!Object.prototype.hasOwnProperty.call(signerOperations, payload.function)) throw new Error('Unsupported signer operation');
-              const validators = payload.function === '_signCreateGroupedOrders'
-                ? groupedOrderValidators(payload.params)
-                : signerOperations[payload.function];
+              const validators = signerValidators(payload.function, payload.params);
               if (!validators || !Array.isArray(payload.params) || payload.params.length !== validators.length || !validators.every((validate, index) => validate(payload.params[index]))) {
                 throw new Error('Invalid signer parameters');
               }

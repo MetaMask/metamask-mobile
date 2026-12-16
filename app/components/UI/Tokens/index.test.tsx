@@ -44,6 +44,7 @@ jest.mock('../Assets/hooks/useAssetsHaveLoaded', () => ({
 // Mocking versioning for some selectors
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn().mockReturnValue('1.0.0'),
+  getTotalMemorySync: jest.fn().mockReturnValue(4 * 1024 * 1024 * 1024),
 }));
 
 const mockNavigate = jest.fn();

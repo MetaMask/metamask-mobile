@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { RefreshControl, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -40,6 +39,7 @@ import { MetaMetricsEvents } from '../../../core/Analytics';
 import { MONEY_HUB_EVENTS_CONSTANTS } from '../../UI/Money/constants/moneyHubEvents';
 import { CashTokensFullViewTestIds } from './CashTokensFullView.testIds';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
+import { PullToRefreshScrollView } from '../../../component-library/components-temp/PullToRefresh';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import { useScreenTransitionComplete } from '../../hooks/useScreenTransitionComplete';
 
@@ -168,9 +168,8 @@ const CashTokensFullView = () => {
             // entry under the new "Your balance" heading.
             hideSecondaryPriceRow={isMoneyHubEnabled}
             listHeaderComponent={isMoneyHubEnabled ? balanceHeading : undefined}
-            refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-            }
+            refreshing={refreshing}
+            onRefresh={onRefresh}
           />
         ) : (
           <CashTokensFullViewSkeleton
@@ -179,12 +178,13 @@ const CashTokensFullView = () => {
           />
         )
       ) : (
-        <ScrollView
-          style={tw`flex-1`}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
+        <PullToRefreshScrollView
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          scrollViewProps={{
+            style: tw`flex-1`,
+            showsVerticalScrollIndicator: false,
+          }}
         >
           {isMoneyHubEnabled && balanceHeading}
           {/*
@@ -196,7 +196,7 @@ const CashTokensFullView = () => {
             row to keep the empty/funded structures visually consistent.
           */}
           <MoneyMusdEmptyBalanceRow onPress={handleEmptyMusdRowPress} />
-        </ScrollView>
+        </PullToRefreshScrollView>
       )}
       {isMoneyHubEnabled && (
         <Box flexDirection={BoxFlexDirection.Row} className="gap-2 px-4 pt-4">

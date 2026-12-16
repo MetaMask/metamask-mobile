@@ -220,7 +220,7 @@ describe('PerformanceTracker', () => {
       );
       tracker.addTimer(
         makeTimer({
-          id: 'TTC [screen]: in-app',
+          id: 'Onboarding sheet TTC',
           threshold: 15_000,
           duration: 40,
           durationInSeconds: 0.04,

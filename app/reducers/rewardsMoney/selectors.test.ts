@@ -1,5 +1,8 @@
 import type { RootState } from '..';
-import { earnRatesFixture } from '../../../tests/component-view/presets/rewardsMoney';
+import {
+  earnRatesFixture,
+  referralEarningRow,
+} from '../../../tests/component-view/presets/rewardsMoney';
 import type {
   ClaimDto,
   EarningsSummaryDto,
@@ -21,6 +24,7 @@ import {
   refereeMoneySections,
   selectCashbackLedger,
   selectClaimLock,
+  selectReferralEarningsLedger,
   selectClaimWaitingUntil,
   selectCommissionMechanisms,
   selectCommissions,
@@ -521,6 +525,23 @@ describe('rewardsMoney selectors', () => {
     });
   });
 
+  describe('selectReferralEarningsLedger', () => {
+    it('returns the cached first page for the profile', () => {
+      const items = [referralEarningRow(1)];
+      const state = {
+        ...initialRootState,
+        rewardsMoney: {
+          ...initialRootState.rewardsMoney,
+          referralEarningsLedger: { [PROFILE_A]: items },
+        },
+      } as RootState;
+
+      expect(selectReferralEarningsLedger(state, PROFILE_A)).toEqual(items);
+      expect(selectReferralEarningsLedger(state, PROFILE_B)).toBeUndefined();
+      expect(selectReferralEarningsLedger(state, undefined)).toBeUndefined();
+    });
+  });
+
   describe('selectInFlightClaims', () => {
     it('returns the open claims stored for the profile', () => {
       const claims = [{ id: 'claim-open' }] as ClaimDto[];
@@ -547,6 +568,7 @@ describe('rewardsMoney selectors', () => {
       expect(selectCommissions(state, PROFILE_A)).toBeUndefined();
       expect(selectCommissionMechanisms(state, PROFILE_A)).toBeUndefined();
       expect(selectCashbackLedger(state, PROFILE_A)).toBeUndefined();
+      expect(selectReferralEarningsLedger(state, PROFILE_A)).toBeUndefined();
       expect(selectEarningsHistory(state, PROFILE_A)).toBeUndefined();
       expect(selectInFlightClaims(state, PROFILE_A)).toBeUndefined();
       expect(selectClaimWaitingUntil(state, PROFILE_A)).toBeUndefined();
