@@ -200,16 +200,15 @@ const Settings: React.FC = () => {
     isNotificationEnabled,
   ]);
 
-  const targetSectionRef =
-    params?.scrollToSection === 'data-collection'
-      ? dataCollectionSectionRef
-      : metaMetricsSectionRef;
-  const { onSectionLayout: handleTargetSectionLayout } =
-    useDeferredSectionScroll({
-      scrollViewRef,
-      sectionRef: targetSectionRef,
-      enabled: Boolean(params?.scrollToSection),
-    });
+  const target = params?.scrollToSection;
+  const { onSectionLayout } = useDeferredSectionScroll({
+    scrollViewRef,
+    sectionRef:
+      target === 'data-collection'
+        ? dataCollectionSectionRef
+        : metaMetricsSectionRef,
+    enabled: Boolean(target),
+  });
 
   const toggleHint = () => {
     setShowHint(!showHint);
@@ -458,8 +457,12 @@ const Settings: React.FC = () => {
           <MetaMetricsAndDataCollectionSection
             metaMetricsRef={metaMetricsSectionRef}
             dataCollectionRef={dataCollectionSectionRef}
-            onMetaMetricsLayout={handleTargetSectionLayout}
-            onDataCollectionLayout={handleTargetSectionLayout}
+            onMetaMetricsLayout={
+              target === 'metametrics' ? onSectionLayout : undefined
+            }
+            onDataCollectionLayout={
+              target === 'data-collection' ? onSectionLayout : undefined
+            }
           />
           <DeleteMetaMetricsData metricsOptin={analyticsEnabled} />
           <View style={styles.setting}>

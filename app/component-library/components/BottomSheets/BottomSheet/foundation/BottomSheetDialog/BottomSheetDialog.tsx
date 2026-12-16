@@ -185,13 +185,7 @@ const BottomSheetDialog = forwardRef<
         {
           duration: DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION,
         },
-        (finished) => {
-          // Reanimated invokes this callback with the animation result.
-          // onOpen follows a completed open.
-          if (finished) {
-            runOnJS(onOpenCB)();
-          }
-        },
+        () => runOnJS(onOpenCB)(),
       );
     };
 

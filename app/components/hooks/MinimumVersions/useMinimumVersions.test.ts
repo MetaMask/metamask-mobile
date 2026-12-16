@@ -1,130 +1,92 @@
-import { act, renderHook } from '@testing-library/react-hooks';
+import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import { useNavigation } from '@react-navigation/native';
 import { getBuildNumber } from 'react-native-device-info';
-import { createUpdateNeededNavDetails } from '../../UI/UpdateNeeded/UpdateNeeded';
+import Routes from '../../../constants/navigation/Routes';
 import useMinimumVersions from './useMinimumVersions';
 
 jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
   useSelector: jest.fn(),
 }));
 
+const mockNavigation = { navigate: jest.fn() };
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: jest.fn(),
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => mockNavigation,
 }));
 
 jest.mock('react-native-device-info', () => ({
+  ...jest.requireActual('../../../__mocks__/react-native-device-info'),
   getBuildNumber: jest.fn(),
 }));
 
-let mockIsNavigationSettled = true;
-jest.mock('../useScreenTransitionComplete', () => ({
-  __esModule: true,
-  default: () => mockIsNavigationSettled,
-}));
-
-jest.mock('../../UI/UpdateNeeded/UpdateNeeded', () => ({
-  createUpdateNeededNavDetails: jest.fn(),
-}));
-
 describe('useMinimumVersions', () => {
-  let mockIsFocused = true;
-  let focusListener: (() => void) | undefined;
-  const mockNavigation = {
-    navigate: jest.fn(),
-    isFocused: () => mockIsFocused,
-    addListener: (_event: string, listener: () => void) => {
-      focusListener = listener;
-      return jest.fn();
-    },
-  };
-
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
-    mockIsNavigationSettled = true;
-    mockIsFocused = true;
-    focusListener = undefined;
-    jest.mocked(useNavigation).mockReturnValue(mockNavigation);
-    jest
-      .mocked(createUpdateNeededNavDetails)
-      .mockReturnValue(['RootModalFlow', { screen: 'UpdateNeeded' }]);
-  });
-
-  it('requires update only if currentBuildNumber is lower than appMinimumBuild', () => {
     jest.mocked(useSelector).mockReturnValue(100);
-    jest.mocked(getBuildNumber).mockReturnValue('101');
+    jest.mocked(getBuildNumber).mockReturnValue('99');
+  });
 
-    renderHook(() => useMinimumVersions());
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each(['100', '101'])(
+    'keeps supported build %s on the current screen',
+    (build) => {
+      jest.mocked(getBuildNumber).mockReturnValue(build);
+
+      renderHook(useMinimumVersions);
+      jest.runOnlyPendingTimers();
+
+      expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('defers one update prompt for an unsupported build across rerenders', () => {
+    const { rerender } = renderHook(useMinimumVersions);
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+
+    jest.runOnlyPendingTimers();
+    rerender(undefined);
+    jest.runOnlyPendingTimers();
+
+    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      Routes.MODAL.ROOT_MODAL_FLOW,
+      expect.objectContaining({ screen: Routes.MODAL.UPDATE_NEEDED }),
+    );
+  });
+
+  it('cancels the prompt if the minimum changes before navigation', () => {
+    const { rerender } = renderHook(useMinimumVersions);
+
+    jest.mocked(useSelector).mockReturnValue(99);
+    rerender(undefined);
+    jest.runOnlyPendingTimers();
 
     expect(mockNavigation.navigate).not.toHaveBeenCalled();
   });
 
-  it('navigates once after the opening transition when the build is below the minimum', () => {
-    jest.mocked(useSelector).mockReturnValue(200);
-    jest.mocked(getBuildNumber).mockReturnValue('101');
+  it('cancels the pending prompt on unmount', () => {
+    const { unmount } = renderHook(useMinimumVersions);
 
-    renderHook(() => useMinimumVersions());
-
-    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigation.navigate).toHaveBeenCalledWith('RootModalFlow', {
-      screen: 'UpdateNeeded',
-    });
-
-    act(() => {
-      focusListener?.();
-    });
-
-    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not navigate until the opening transition has settled', () => {
-    mockIsNavigationSettled = false;
-    jest.mocked(useSelector).mockReturnValue(200);
-    jest.mocked(getBuildNumber).mockReturnValue('101');
-
-    const { rerender } = renderHook(() => useMinimumVersions());
-
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
-
-    mockIsNavigationSettled = true;
-    rerender();
-
-    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
-  });
-
-  it('waits until the screen is focused, then navigates once', () => {
-    mockIsFocused = false;
-    jest.mocked(useSelector).mockReturnValue(200);
-    jest.mocked(getBuildNumber).mockReturnValue('101');
-
-    renderHook(() => useMinimumVersions());
-
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
-
-    mockIsFocused = true;
-    act(() => {
-      focusListener?.();
-    });
-    act(() => {
-      focusListener?.();
-    });
-
-    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not navigate after unmount', () => {
-    mockIsFocused = false;
-    jest.mocked(useSelector).mockReturnValue(200);
-    jest.mocked(getBuildNumber).mockReturnValue('101');
-
-    const { unmount } = renderHook(() => useMinimumVersions());
-    const listener = focusListener;
     unmount();
-    mockIsFocused = true;
-    act(() => {
-      listener?.();
-    });
+    jest.runOnlyPendingTimers();
 
     expect(mockNavigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a navigation error on the next timer turn', () => {
+    const failure = new Error('Navigation failed');
+    mockNavigation.navigate.mockImplementationOnce(() => {
+      throw failure;
+    });
+
+    renderHook(useMinimumVersions);
+    jest.runOnlyPendingTimers();
+
+    expect(() => jest.runOnlyPendingTimers()).toThrow(failure);
   });
 });

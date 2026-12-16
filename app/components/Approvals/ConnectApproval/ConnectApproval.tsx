@@ -23,36 +23,27 @@ const ConnectApproval = (props: ConnectApprovalProps) => {
     useApprovalRequest();
   const pendingNotificationRef =
     useRef<WalletConnectApprovalNotification | null>(null);
-  const isMountedRef = useRef(true);
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
+  useEffect(
+    () => () => {
       pendingNotificationRef.current = null;
-    };
-  }, []);
+    },
+    [],
+  );
 
   const scheduleWalletConnectNotification = useCallback(
     (notification: WalletConnectApprovalNotification) => {
-      if (!isMountedRef.current) {
-        return;
-      }
       pendingNotificationRef.current = notification;
     },
     [],
   );
 
   const handleApprovalModalHide = useCallback(() => {
-    if (!isMountedRef.current) {
-      return;
-    }
     const notification = pendingNotificationRef.current;
-    pendingNotificationRef.current = null;
-    if (!notification) {
-      return;
+    if (notification) {
+      pendingNotificationRef.current = null;
+      NotificationManager.showSimpleNotification(notification);
     }
-    NotificationManager.showSimpleNotification(notification);
   }, []);
 
   return (

@@ -407,11 +407,6 @@
       "count": 2
     }
   },
-  "app/components/Approvals/ConnectApproval/ConnectApproval.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Approvals/FlowLoaderModal/FlowLoaderModal.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -19336,11 +19331,6 @@
   "app/components/hooks/useNonTokenBalance.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
-    }
-  },
-  "app/components/hooks/useOTAUpdates.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/hooks/useOTAUpdates.ts": {

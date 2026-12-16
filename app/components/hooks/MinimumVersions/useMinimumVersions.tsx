@@ -7,7 +7,6 @@ import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { RootState } from '../../../reducers';
 import { selectAppMinimumBuild } from '../../../selectors/featureFlagController/minimumAppVersion';
 import { navigateWithDetails } from '../../../util/navigation/navUtils';
-import useScreenTransitionComplete from '../useScreenTransitionComplete';
 
 const useMinimumVersions = () => {
   const appMinimumBuild = useSelector((state: RootState) =>
@@ -16,31 +15,31 @@ const useMinimumVersions = () => {
   const currentBuildNumber = Number(getBuildNumber());
   const navigation = useNavigation<AppNavigationProp>();
   const shouldTriggerUpdateFlow = appMinimumBuild > currentBuildNumber;
-  const isNavigationSettled = useScreenTransitionComplete();
 
   useEffect(() => {
-    if (!shouldTriggerUpdateFlow || !isNavigationSettled) {
+    if (!shouldTriggerUpdateFlow) {
       return undefined;
     }
 
-    let cancelled = false;
-    let didNavigate = false;
-    const showUpdateScreen = () => {
-      if (cancelled || didNavigate || !navigation.isFocused()) {
-        return;
+    let pending = true;
+    const promptId = setImmediate(() => {
+      pending = false;
+      try {
+        navigateWithDetails(navigation, createUpdateNeededNavDetails());
+      } catch (error) {
+        // Preserve React Native's separate error turn for deferred navigation.
+        setTimeout(() => {
+          throw error instanceof Error ? error : new Error(String(error));
+        }, 0);
       }
-      didNavigate = true;
-      navigateWithDetails(navigation, createUpdateNeededNavDetails());
-    };
-
-    showUpdateScreen();
-    const unsubscribe = navigation.addListener('focus', showUpdateScreen);
+    });
 
     return () => {
-      cancelled = true;
-      unsubscribe();
+      if (pending) {
+        clearImmediate(promptId);
+      }
     };
-  }, [isNavigationSettled, navigation, shouldTriggerUpdateFlow]);
+  }, [navigation, shouldTriggerUpdateFlow]);
 };
 
 export default useMinimumVersions;

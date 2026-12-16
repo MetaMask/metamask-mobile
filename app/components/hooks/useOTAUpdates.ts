@@ -9,7 +9,6 @@ import { selectOtaUpdatesEnabledFlag } from '../../selectors/featureFlagControll
 import { selectCompletedOnboarding } from '../../selectors/onboarding';
 import { navigateWithDetails } from '../../util/navigation/navUtils';
 import Routes from '../../constants/navigation/Routes';
-import useScreenTransitionComplete from './useScreenTransitionComplete';
 
 interface FocusableNavigationState {
   index?: number;
@@ -36,7 +35,7 @@ const isHomeFocused = (
  * - If the `otaUpdatesEnabled` flag is on and the app is not in development, checks for an OTA update via `checkForUpdateAsync`.
  * - When a new OTA update is downloaded (`fetchUpdateAsync().isNew === true`):
  * - If the user has not completed onboarding (e.g. fresh install, onboarding screen): the update is already fetched and will apply silently on next app launch (no reload, no modal).
- * - If the user has completed onboarding: navigates to the `OTAUpdatesModal` bottom sheet once the shell transition has settled and Home is on the focused route path; the modal calls `reloadAsync` when the user confirms. An in-flight check does not update state after unmount.
+ * - If the user has completed onboarding: navigates to the `OTAUpdatesModal` bottom sheet once Home is on the focused route path; the modal calls `reloadAsync` when the user confirms.
  * - If no update is available or the fetched update is not new, logs and continues with the current version without blocking startup.
  */
 export const useOTAUpdates = () => {
@@ -44,21 +43,21 @@ export const useOTAUpdates = () => {
   const completedOnboarding = useSelector(selectCompletedOnboarding);
   const navigation = useNavigation<AppNavigationProp>();
   const [isUpdateReady, setIsUpdateReady] = useState(false);
-  const isShellTransitionComplete = useScreenTransitionComplete();
 
   // Unlock ends with `navigation.reset` to Home, which drops any modal pushed
   // while Login or the fox loader was focused, so wait for Home to be focused.
-  // The shell transition gate keeps that navigation off the opening frame.
   useEffect(() => {
-    if (!isUpdateReady || !isShellTransitionComplete) {
+    if (!isUpdateReady) {
       return undefined;
     }
 
-    let cancelled = false;
+    let pending = true;
     const showModalWhenHomeIsFocused = () => {
-      if (cancelled || !isHomeFocused(navigation.getState())) {
+      if (!pending || !isHomeFocused(navigation.getState())) {
         return;
       }
+      // Navigation can emit another state event before React commits the reset.
+      pending = false;
       setIsUpdateReady(false);
       navigateWithDetails(navigation, createOTAUpdatesModalNavDetails());
     };
@@ -69,10 +68,10 @@ export const useOTAUpdates = () => {
       showModalWhenHomeIsFocused,
     );
     return () => {
-      cancelled = true;
+      pending = false;
       unsubscribe();
     };
-  }, [isShellTransitionComplete, isUpdateReady, navigation]);
+  }, [isUpdateReady, navigation]);
 
   useEffect(() => {
     const hadCompletedOnboarding = completedOnboarding;

@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   useFocusEffect,
   useNavigation,
@@ -35,11 +35,6 @@ import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView
 import { strings } from '../../../../../locales/i18n';
 import NotifCard from '../../../UI/Notification/NotifCard';
 import Logger from '../../../../util/Logger';
-import {
-  currentFeatureNotificationsGateSheetOpenGeneration,
-  endFeatureNotificationsGateSheetOpen,
-  notifyFeatureNotificationsGateSheetOpened,
-} from './featureNotificationsGateSheetSignal';
 import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
 
 export interface FeatureNotificationsGateSheetParams {
@@ -89,22 +84,10 @@ export const FeatureNotificationsGateSheet = () => {
   const isGateSatisfied = isMasterEnabled && (isPushEnabled || isInAppEnabled);
 
   const sheetRef = useRef<BottomSheetRef>(null);
-  const openGenerationRef = useRef(0);
   const [isEnabling, setIsEnabling] = useState(false);
 
-  useLayoutEffect(() => {
-    const openGeneration = currentFeatureNotificationsGateSheetOpenGeneration();
-    openGenerationRef.current = openGeneration;
-
-    // A navigation pop owns the same cleanup as an animated sheet close.
-    return () => {
-      openGenerationRef.current = 0;
-      endFeatureNotificationsGateSheetOpen(openGeneration);
-    };
-  }, []);
-
-  const handleSheetOpened = useCallback(() => {
-    notifyFeatureNotificationsGateSheetOpened(openGenerationRef.current);
+  useEffect(() => {
+    sheetRef.current?.onOpenBottomSheet();
   }, []);
 
   // Focus-gated on purpose: the gate can become satisfied while another sheet
@@ -125,9 +108,6 @@ export const FeatureNotificationsGateSheet = () => {
   };
 
   const handleSheetClosed = () => {
-    const openGeneration = openGenerationRef.current;
-    openGenerationRef.current = 0;
-    endFeatureNotificationsGateSheetOpen(openGeneration);
     navigation.goBack();
   };
 
@@ -210,7 +190,6 @@ export const FeatureNotificationsGateSheet = () => {
   return (
     <BottomSheet
       ref={sheetRef}
-      onOpen={handleSheetOpened}
       onClose={handleSheetClosed}
       testID={NotificationSettingsViewSelectorsIDs.FEATURE_GATE_SHEET}
     >

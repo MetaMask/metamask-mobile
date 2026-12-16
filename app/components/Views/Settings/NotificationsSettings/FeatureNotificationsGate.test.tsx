@@ -4,6 +4,7 @@ import { toast as designSystemToast } from '@metamask/design-system-react-native
 // eslint-disable-next-line import-x/no-namespace
 import * as NotificationActions from '../../../../actions/notification/helpers';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { flushPromises } from '../../../../util/test/utils';
 import { FeatureNotificationsGate } from './FeatureNotificationsGate';
 import {
   FeatureNotificationsGateSheet,
@@ -27,15 +28,6 @@ import * as OsPushPermission from './promptOsPushPermission';
 // eslint-disable-next-line import-x/no-namespace
 import * as UsePushNotifications from '../../../../util/notifications/hooks/usePushNotifications';
 import { strings } from '../../../../../locales/i18n';
-import {
-  beginFeatureNotificationsGateSheetOpen,
-  currentFeatureNotificationsGateSheetOpenGeneration,
-  endFeatureNotificationsGateSheetOpen,
-  isFeatureNotificationsGateSheetPresented,
-  notifyFeatureNotificationsGateSheetOpened,
-  resetFeatureNotificationsGateSheetSignal,
-  subscribeFeatureNotificationsGateSheetOpened,
-} from './featureNotificationsGateSheetSignal';
 
 jest.mock('./hooks/useNotificationStoragePreferences');
 jest.mock('./MainNotificationToggle.hooks');
@@ -91,22 +83,8 @@ jest.mock(
   }),
 );
 
-const mockBottomSheetHandlers: {
-  onOpen?: (hasPendingAction?: boolean) => void;
-  onClose?: (hasCallback?: boolean) => void;
-} = {};
-
-// Mirrors the shared sheet: the open timing callback runs before close, and
-// onOpen is forwarded only when that animation completed.
-function finishBottomSheetOpen(finished: boolean) {
-  if (finished) {
-    mockBottomSheetHandlers.onOpen?.(false);
-  }
-}
-
 // The real BottomSheet drives open/close through animations. This double keeps
 // the imperative ref contract: closing invokes `onClose` and then the callback.
-// `onOpen` is the finished-open signal and is left for the test to fire.
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
   const { forwardRef, useImperativeHandle } = jest.requireActual('react');
@@ -117,20 +95,16 @@ jest.mock('@metamask/design-system-react-native', () => {
       {
         children,
         onClose,
-        onOpen,
         testID,
       }: {
         children: React.ReactNode;
-        onClose?: (hasCallback?: boolean) => void;
-        onOpen?: (hasPendingAction?: boolean) => void;
+        onClose?: (hasCallback: boolean) => void;
         testID?: string;
       },
       ref: React.Ref<unknown>,
     ) => {
-      mockBottomSheetHandlers.onOpen = onOpen;
-      mockBottomSheetHandlers.onClose = onClose;
       useImperativeHandle(ref, () => ({
-        onOpenBottomSheet: () => undefined,
+        onOpenBottomSheet: (callback?: () => void) => callback?.(),
         onCloseBottomSheet: (callback?: () => void) => {
           onClose?.(Boolean(callback));
           callback?.();
@@ -241,7 +215,6 @@ describe('FeatureNotificationsGate', () => {
     mockIsFocused = true;
     mockSheetParams = { feature: 'priceAlerts' };
     arrangePreferences();
-    resetFeatureNotificationsGateSheetSignal();
 
     jest.mocked(useMainNotificationToggle).mockReturnValue({
       onToggle: jest.fn(),
@@ -405,163 +378,46 @@ describe('FeatureNotificationsGate', () => {
     it('skips the OS prompt when push is off for the feature', async () => {
       renderGate();
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalled();
-      });
+      await act(flushPromises);
+
+      expect(mockNavigate).toHaveBeenCalled();
       expect(isPushPermissionGranted).not.toHaveBeenCalled();
     });
 
-    it('prompts after the sheet opens when push is already enabled', async () => {
-      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
-      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: false });
-
-      renderGate();
-
-      expect(mockNavigate).toHaveBeenCalledWith(...SHEET_ROUTE_ARGS);
-      expect(isPushPermissionGranted).not.toHaveBeenCalled();
-
-      act(() => {
-        notifyFeatureNotificationsGateSheetOpened(
-          currentFeatureNotificationsGateSheetOpenGeneration(),
-        );
-      });
-
-      await waitFor(() => {
-        expect(requestPushPermissions).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('ignores a cancelled open and prompts when the restarted open finishes', async () => {
-      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
-      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: false });
-      renderGate();
-      const firstOpen = currentFeatureNotificationsGateSheetOpenGeneration();
-
-      act(() => {
-        finishBottomSheetOpen(false);
-        endFeatureNotificationsGateSheetOpen(firstOpen);
-        notifyFeatureNotificationsGateSheetOpened(firstOpen);
-        beginFeatureNotificationsGateSheetOpen();
-      });
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(isPushPermissionGranted).not.toHaveBeenCalled();
-
-      act(() => {
-        notifyFeatureNotificationsGateSheetOpened(
-          currentFeatureNotificationsGateSheetOpenGeneration(),
-        );
-      });
-
-      await waitFor(() => {
-        expect(requestPushPermissions).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('prompts immediately when push turns on after the sheet is gone', async () => {
-      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
-      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
-      arrangePreferences({ isPushEnabled: false, isInAppEnabled: false });
-      const { rerender } = renderGate();
-
-      expect(mockNavigate).toHaveBeenCalledWith(...SHEET_ROUTE_ARGS);
-      act(() => {
-        endFeatureNotificationsGateSheetOpen(
-          currentFeatureNotificationsGateSheetOpenGeneration(),
-        );
-      });
-      expect(isPushPermissionGranted).not.toHaveBeenCalled();
-
+    it('cancels the pending permission check on unmount', async () => {
       mockIsMasterEnabled = true;
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
-      rerender(<FeatureNotificationsGate feature="priceAlerts" />);
-
-      expect(mockNavigate).toHaveBeenCalledTimes(1);
-      await waitFor(() => {
-        expect(requestPushPermissions).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('does not prompt after the sheet signal once the gate has unmounted', async () => {
-      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
-      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: false });
+      arrangePreferences({ isPushEnabled: true });
       const { unmount } = renderGate();
 
       unmount();
-      act(() => {
-        notifyFeatureNotificationsGateSheetOpened(
-          currentFeatureNotificationsGateSheetOpenGeneration(),
-        );
-      });
-      await act(async () => {
-        await Promise.resolve();
-      });
+      await act(flushPromises);
 
       expect(isPushPermissionGranted).not.toHaveBeenCalled();
     });
 
-    it('prompts immediately when no sheet is presented and the screen is focused', async () => {
+    it('retries a cancelled prompt once when preferences settle', async () => {
       mockIsMasterEnabled = true;
       jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
       jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
-
-      renderGate();
-
-      expect(mockNavigate).not.toHaveBeenCalled();
-      await waitFor(() => {
-        expect(requestPushPermissions).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('does not prompt when no sheet is presented and the screen is unfocused', async () => {
-      mockIsMasterEnabled = true;
-      mockIsFocused = false;
-      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
-      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
+      arrangePreferences({ isPushEnabled: true });
       const { rerender } = renderGate();
+      const updatePreferences = (change: PreferencesState): void => {
+        arrangePreferences({ isPushEnabled: true, ...change });
+        rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+      };
 
-      await act(async () => {
-        await Promise.resolve();
-      });
+      updatePreferences({ isLoading: true });
+      await act(flushPromises);
       expect(isPushPermissionGranted).not.toHaveBeenCalled();
 
-      mockIsFocused = true;
-      rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+      updatePreferences({ isLoading: false });
+      await act(flushPromises);
+      expect(requestPushPermissions).toHaveBeenCalledTimes(1);
 
-      await waitFor(() => {
-        expect(requestPushPermissions).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('does not prompt when the screen unmounts before the immediate prompt', () => {
-      const queued: (() => void)[] = [];
-      const originalQueueMicrotask = global.queueMicrotask.bind(global);
-      const queueMicrotaskSpy = jest
-        .spyOn(global, 'queueMicrotask')
-        .mockImplementation((callback: () => void) => {
-          if (callback.toString().includes('prompt()')) {
-            queued.push(callback);
-            return;
-          }
-          originalQueueMicrotask(callback);
-        });
-      mockIsMasterEnabled = true;
-      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
-      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
-      const { unmount } = renderGate();
-
-      unmount();
-      queued.forEach((callback) => callback());
-
-      expect(isPushPermissionGranted).not.toHaveBeenCalled();
-      queueMicrotaskSpy.mockRestore();
+      updatePreferences({ isLoading: true, hasPreferences: false });
+      updatePreferences({ isLoading: false });
+      await act(flushPromises);
+      expect(requestPushPermissions).toHaveBeenCalledTimes(1);
     });
 
     it('prompts again after push is turned off and back on', async () => {
@@ -592,7 +448,6 @@ describe('FeatureNotificationsGateSheet', () => {
     mockIsMasterEnabled = false;
     mockSheetParams = { feature: 'priceAlerts' };
     arrangePreferences();
-    resetFeatureNotificationsGateSheetSignal();
     mockEnableNotifications.mockResolvedValue(undefined);
     jest
       .spyOn(OsPushPermission, 'promptOsPushPermissionIfNeeded')
@@ -615,71 +470,6 @@ describe('FeatureNotificationsGateSheet', () => {
         togglePushNotification: mockTogglePushNotification,
       });
     jest.mocked(useAnalytics).mockReturnValue(createMockUseAnalyticsHook());
-  });
-
-  describe('open completion', () => {
-    it('emits the open signal from the finished open callback', () => {
-      const opened = jest.fn();
-      const openGeneration = beginFeatureNotificationsGateSheetOpen();
-      const unsubscribe = subscribeFeatureNotificationsGateSheetOpened(opened);
-      renderSheet();
-
-      expect(opened).not.toHaveBeenCalled();
-      act(() => {
-        finishBottomSheetOpen(true);
-      });
-      expect(opened).toHaveBeenCalledTimes(1);
-
-      act(() => {
-        mockBottomSheetHandlers.onClose?.(false);
-      });
-      act(() => {
-        notifyFeatureNotificationsGateSheetOpened(openGeneration);
-      });
-      expect(opened).toHaveBeenCalledTimes(1);
-      unsubscribe();
-    });
-
-    it('does not emit the open signal when a cancelled open arrives before close', () => {
-      const opened = jest.fn();
-      const openGeneration = beginFeatureNotificationsGateSheetOpen();
-      const unsubscribe = subscribeFeatureNotificationsGateSheetOpened(opened);
-      renderSheet();
-
-      act(() => {
-        finishBottomSheetOpen(false);
-        mockBottomSheetHandlers.onClose?.(false);
-      });
-      act(() => {
-        notifyFeatureNotificationsGateSheetOpened(openGeneration);
-      });
-
-      expect(opened).not.toHaveBeenCalled();
-      unsubscribe();
-    });
-
-    it('retires the presentation when navigation removes the sheet', () => {
-      const openGeneration = beginFeatureNotificationsGateSheetOpen();
-      const { unmount } = renderSheet();
-
-      unmount();
-      notifyFeatureNotificationsGateSheetOpened(openGeneration);
-
-      expect(isFeatureNotificationsGateSheetPresented()).toBe(false);
-    });
-
-    it('keeps a newer presentation when the previous sheet unmounts', () => {
-      beginFeatureNotificationsGateSheetOpen();
-      const { unmount } = renderSheet();
-      const nextGeneration = beginFeatureNotificationsGateSheetOpen();
-
-      unmount();
-
-      expect(currentFeatureNotificationsGateSheetOpenGeneration()).toBe(
-        nextGeneration,
-      );
-      expect(isFeatureNotificationsGateSheetPresented()).toBe(true);
-    });
   });
 
   describe('contents', () => {

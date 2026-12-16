@@ -1,178 +1,119 @@
 import React from 'react';
+import { act } from '@testing-library/react-native';
 import useApprovalRequest from '../../Views/confirmations/hooks/useApprovalRequest';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { ApprovalTypes } from '../../../core/RPCMethods/RPCMethodMiddleware';
-import { ApprovalRequest } from '@metamask/approval-controller';
 import ConnectApproval from './ConnectApproval';
 import NotificationManager from '../../../core/NotificationManager';
 
 jest.mock('../../Views/confirmations/hooks/useApprovalRequest');
 
-const mockAccountApprovalProps: {
-  onScheduleWalletConnectNotification?: (notification: {
-    status: string;
-    duration: number;
-    title: string;
-    description: string;
-  }) => void;
-} = {};
+const notification = {
+  status: 'simple_notification',
+  duration: 5000,
+  title: 'Connected',
+  description: 'Done',
+};
+let mockSchedule: (payload: typeof notification) => void;
+let mockOnModalHide: () => void;
 
-// Mock AccountApproval to avoid deep render tree accessing Engine.context
 jest.mock('../../UI/AccountApproval', () => {
-  const MockReact = jest.requireActual<typeof import('react')>('react');
-  return {
-    __esModule: true,
-    default: (props: {
-      onScheduleWalletConnectNotification?: (notification: {
-        status: string;
-        duration: number;
-        title: string;
-        description: string;
-      }) => void;
-    }) => {
-      mockAccountApprovalProps.onScheduleWalletConnectNotification =
-        props.onScheduleWalletConnectNotification;
-      return MockReact.createElement(MockReact.Fragment, null);
+  const { View } =
+    jest.requireActual<typeof import('react-native')>('react-native');
+  return function MockAccountApproval(props: {
+    onScheduleWalletConnectNotification: typeof mockSchedule;
+  }): React.ReactElement {
+    mockSchedule = props.onScheduleWalletConnectNotification;
+    return <View testID="account-approval" />;
+  };
+});
+
+jest.mock(
+  'react-native-modal',
+  () =>
+    function MockReactNativeModal(props: {
+      children: React.ReactElement;
+      isVisible: boolean;
+      onModalHide: () => void;
+    }): React.ReactElement | null {
+      mockOnModalHide = props.onModalHide;
+      return props.isVisible ? props.children : null;
     },
-  };
-});
-
-const mockApprovalModalHide: { current?: () => void } = {};
-
-jest.mock('react-native-modal', () => {
-  const MockReact = jest.requireActual<typeof import('react')>('react');
-
-  function MockReactNativeModal({
-    children,
-    isVisible,
-    onModalHide,
-  }: {
-    children: React.ReactNode;
-    isVisible: boolean;
-    onModalHide?: () => void;
-  }) {
-    const wasVisibleRef = MockReact.useRef(false);
-    mockApprovalModalHide.current = onModalHide;
-    MockReact.useEffect(() => {
-      if (wasVisibleRef.current && !isVisible) {
-        onModalHide?.();
-      }
-      wasVisibleRef.current = isVisible;
-    }, [isVisible, onModalHide]);
-    return isVisible
-      ? MockReact.createElement(MockReact.Fragment, null, children)
-      : null;
-  }
-
-  return {
-    __esModule: true,
-    default: MockReactNativeModal,
-  };
-});
+);
 
 jest.mock('../../../core/NotificationManager', () => ({
-  __esModule: true,
-  default: {
-    showSimpleNotification: jest.fn(),
-  },
+  showSimpleNotification: jest.fn(),
 }));
 
-// TODO: Replace "any" with type
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mockApprovalRequest = (approvalRequest?: ApprovalRequest<any>) => {
-  (
-    useApprovalRequest as jest.MockedFn<typeof useApprovalRequest>
-  ).mockReturnValue({
-    approvalRequest,
+const mockApprovalRequest = (type?: string): void => {
+  jest.mocked(useApprovalRequest).mockReturnValue({
+    approvalRequest: type
+      ? {
+          type,
+          id: 'request',
+          origin: 'https://example.com',
+          time: 0,
+          requestData: {},
+          requestState: {},
+          expectsResult: false,
+        }
+      : undefined,
     pageMeta: {},
     onConfirm: jest.fn(),
     onReject: jest.fn(),
-    // TODO: Replace "any" with type
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } as any);
+  });
 };
 
 describe('ConnectApproval', () => {
+  const showToast = jest.mocked(NotificationManager.showSimpleNotification);
+  const renderApproval = () =>
+    renderWithProvider(<ConnectApproval navigation={{}} />, {
+      state: { engine: { backgroundState } },
+    });
+
   beforeEach(() => {
     jest.clearAllMocks();
+    mockApprovalRequest(ApprovalTypes.CONNECT_ACCOUNTS);
   });
 
-  it('sets isVisible to false if no approval request', () => {
-    mockApprovalRequest(undefined);
+  it.each([undefined, ApprovalTypes.ADD_ETHEREUM_CHAIN])(
+    'hides account approval for request type %s',
+    (type) => {
+      mockApprovalRequest(type);
 
-    const { toJSON } = renderWithProvider(<ConnectApproval navigation={{}} />, {
-      state: { engine: { backgroundState } },
-    });
-    expect(toJSON()).toBeNull();
-  });
+      expect(renderApproval().queryByTestId('account-approval')).toBeNull();
+    },
+  );
 
-  it('sets isVisible to false if incorrect approval request type', () => {
-    // TODO: Replace "any" with type
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    mockApprovalRequest({ type: ApprovalTypes.ADD_ETHEREUM_CHAIN } as any);
+  it.each(['simple_notification', 'simple_notification_rejected'])(
+    'shows %s once after the native hide callback',
+    (status) => {
+      const { rerender, getByTestId } = renderApproval();
+      expect(getByTestId('account-approval')).toBeOnTheScreen();
 
-    const { toJSON } = renderWithProvider(<ConnectApproval navigation={{}} />, {
-      state: { engine: { backgroundState } },
-    });
-    expect(toJSON()).toBeNull();
-  });
+      const toast = { ...notification, status };
+      act(() => mockSchedule(toast));
+      mockApprovalRequest(undefined);
+      rerender(<ConnectApproval navigation={{}} />);
+      expect(showToast).not.toHaveBeenCalled();
+      act(() => {
+        mockOnModalHide();
+        mockOnModalHide();
+      });
 
-  it('shows the wallet connect notification after the approval modal hides', () => {
-    const notification = {
-      status: 'simple_notification',
-      duration: 5000,
-      title: 'Connected',
-      description: 'Done',
-    };
-    mockApprovalRequest({
-      type: ApprovalTypes.CONNECT_ACCOUNTS,
-    } as never);
-    const { rerender } = renderWithProvider(
-      <ConnectApproval navigation={{}} />,
-      {
-        state: { engine: { backgroundState } },
-      },
-    );
+      expect(showToast).toHaveBeenCalledTimes(1);
+      expect(showToast).toHaveBeenCalledWith(toast);
+    },
+  );
 
-    mockAccountApprovalProps.onScheduleWalletConnectNotification?.(
-      notification,
-    );
-    expect(
-      jest.mocked(NotificationManager.showSimpleNotification),
-    ).not.toHaveBeenCalled();
-
-    mockApprovalRequest(undefined);
-    rerender(<ConnectApproval navigation={{}} />);
-
-    expect(
-      jest.mocked(NotificationManager.showSimpleNotification),
-    ).toHaveBeenCalledWith(notification);
-  });
-
-  it('does not show the wallet connect notification when the screen unmounts first', () => {
-    mockApprovalRequest({
-      type: ApprovalTypes.CONNECT_ACCOUNTS,
-    } as never);
-    const { unmount } = renderWithProvider(
-      <ConnectApproval navigation={{}} />,
-      {
-        state: { engine: { backgroundState } },
-      },
-    );
-    mockAccountApprovalProps.onScheduleWalletConnectNotification?.({
-      status: 'simple_notification',
-      duration: 5000,
-      title: 'Connected',
-      description: 'Done',
-    });
-    const hide = mockApprovalModalHide.current;
+  it('discards the notification on unmount', () => {
+    const { unmount } = renderApproval();
+    act(() => mockSchedule(notification));
 
     unmount();
-    hide?.();
+    act(() => mockOnModalHide());
 
-    expect(
-      jest.mocked(NotificationManager.showSimpleNotification),
-    ).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
   });
 });

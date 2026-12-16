@@ -1,15 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { AppStackNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import type { FeatureNotificationsGateFeature } from './featureNotificationsGateConfig';
-import {
-  beginFeatureNotificationsGateSheetOpen,
-  isFeatureNotificationsGateSheetPresented,
-  subscribeFeatureNotificationsGateSheetOpenEnded,
-  subscribeFeatureNotificationsGateSheetOpened,
-} from './featureNotificationsGateSheetSignal';
 import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
 
 interface FeatureNotificationsGateStatus {
@@ -71,7 +65,6 @@ function useGateSheetPresentation({
     }
 
     wasSheetPresentedRef.current = true;
-    beginFeatureNotificationsGateSheetOpen();
     navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
       screen: Routes.SHEET.FEATURE_NOTIFICATIONS_GATE,
       params: { feature, autoDismiss },
@@ -100,74 +93,33 @@ function useOsPushPermissionPrompt({
   isPushEnabled,
   isPreferencesReady,
 }: FeatureNotificationsGateStatus) {
-  const isFocused = useIsFocused();
   const hasPromptedRef = useRef(false);
-  const isMountedRef = useRef(true);
-  const [sheetSession, setSheetSession] = useState(0);
 
   useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(
-    () =>
-      subscribeFeatureNotificationsGateSheetOpenEnded(() => {
-        setSheetSession((session) => session + 1);
-      }),
-    [],
-  );
-
-  useEffect(() => {
+    // Only a settled preference can start or end a push activation.
+    if (!isPreferencesReady) {
+      return undefined;
+    }
     if (!isPushEnabled) {
       hasPromptedRef.current = false;
       return undefined;
     }
 
-    if (!isPreferencesReady || hasPromptedRef.current) {
+    if (hasPromptedRef.current) {
       return undefined;
     }
 
-    let cancelled = false;
-    const prompt = () => {
-      if (cancelled || !isMountedRef.current || hasPromptedRef.current) {
-        return;
-      }
+    // Give gate navigation the first turn. Count only checks that actually start.
+    const promptId = setImmediate(() => {
       hasPromptedRef.current = true;
       void promptOsPushPermissionIfNeeded();
-    };
-
-    // The presentation effect runs first. While its sheet is opening, the
-    // prompt waits for that generation's finished open. After the sheet is
-    // cancelled or dismissed, a focused host with no sheet prompts on the
-    // next microtask so unmount can still cancel it.
-    if (isFeatureNotificationsGateSheetPresented()) {
-      const unsubscribe = subscribeFeatureNotificationsGateSheetOpened(() => {
-        if (cancelled) {
-          return;
-        }
-        prompt();
-      });
-      return () => {
-        cancelled = true;
-        unsubscribe();
-      };
-    }
-
-    if (!isFocused) {
-      return undefined;
-    }
-
-    queueMicrotask(() => {
-      prompt();
     });
-
-    return () => {
-      cancelled = true;
+    return (): void => {
+      if (!hasPromptedRef.current) {
+        clearImmediate(promptId);
+      }
     };
-  }, [isFocused, isPreferencesReady, isPushEnabled, sheetSession]);
+  }, [isPushEnabled, isPreferencesReady]);
 }
 
 export interface FeatureNotificationsGateProps {
@@ -215,12 +167,7 @@ export const FeatureNotificationsGate = ({
     isPreferencesReady: hasNotificationPreferences && !isPreferencesLoading,
   };
 
-  useGateSheetPresentation({
-    feature,
-    autoDismiss,
-    onDismiss,
-    status,
-  });
+  useGateSheetPresentation({ feature, autoDismiss, onDismiss, status });
   useOsPushPermissionPrompt(status);
 
   return null;

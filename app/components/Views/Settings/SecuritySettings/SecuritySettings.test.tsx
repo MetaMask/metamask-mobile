@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { ScrollView, View, type HostInstance } from 'react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { flushPromises } from '../../../../util/test/utils';
 
 import SecuritySettings from './SecuritySettings';
 import { backgroundState } from '../../../../util/test/initial-root-state';
@@ -45,34 +46,29 @@ const initialState = {
 const mockSetOptions = jest.fn();
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
-const mockTransitionEndListeners = new Set<
-  (event: { data?: { closing?: boolean } }) => void
->();
+type TransitionListener = (event: { data: { closing: boolean } }) => void;
+const mockTransitionEndListeners = new Set<TransitionListener>();
 let mockNavigationIsFocused = true;
+const mockNavigation = {
+  navigate: mockNavigate,
+  setOptions: mockSetOptions,
+  goBack: mockGoBack,
+  isFocused: () => mockNavigationIsFocused,
+  addListener: (event: string, listener: TransitionListener) => {
+    if (event === 'transitionEnd') {
+      mockTransitionEndListeners.add(listener);
+    }
+    return () => {
+      mockTransitionEndListeners.delete(listener);
+    };
+  },
+};
 
 jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
-  const navigation = {
-    navigate: (...args: unknown[]) => mockNavigate(...args),
-    setOptions: (...args: unknown[]) => mockSetOptions(...args),
-    goBack: () => mockGoBack(),
-    isFocused: () => mockNavigationIsFocused,
-    addListener: (
-      event: string,
-      listener: (event: { data?: { closing?: boolean } }) => void,
-    ) => {
-      if (event !== 'transitionEnd') {
-        return () => undefined;
-      }
-      mockTransitionEndListeners.add(listener);
-      return () => {
-        mockTransitionEndListeners.delete(listener);
-      };
-    },
-  };
   return {
     ...actualReactNavigation,
-    useNavigation: () => navigation,
+    useNavigation: () => mockNavigation,
     useFocusEffect: jest.fn((callback: () => void) => callback()),
     useIsFocused: () => mockNavigationIsFocused,
   };
@@ -111,11 +107,12 @@ jest.mock('../../../../core/Authentication/hooks/useAuthCapabilities', () => ({
   }),
 }));
 
-const completeOpeningTransition = () => {
-  act(() => {
+const finishTransition = async (closing = false): Promise<void> => {
+  await act(async () => {
     mockTransitionEndListeners.forEach((listener) => {
-      listener({ data: { closing: false } });
+      listener({ data: { closing } });
     });
+    await flushPromises();
   });
 };
 
@@ -182,7 +179,7 @@ describe('SecuritySettings', () => {
       renderWithProvider(<SecuritySettings />, { state: initialState });
       expect(scrollToSpy).not.toHaveBeenCalled();
 
-      completeOpeningTransition();
+      await finishTransition();
 
       await waitFor(() =>
         expect(scrollToSpy).toHaveBeenCalledWith({
@@ -206,123 +203,68 @@ describe('SecuritySettings', () => {
     renderWithProvider(<SecuritySettings />, { state: initialState });
     expect(mockTransitionEndListeners.size).toBeGreaterThan(0);
 
-    completeOpeningTransition();
+    await finishTransition();
     expect(measureLayoutSpy).not.toHaveBeenCalled();
 
     measureLayoutSpy.mockRestore();
   });
 
-  it('does not scroll when the section layout cannot be measured', async () => {
+  it('retries a failed deep-link measurement only on the target layout', async () => {
     const measureLayoutSpy = jest
       .spyOn(View.prototype, 'measureLayout')
-      .mockImplementationOnce((_node, _onSuccess, onFail) => onFail?.());
-    const scrollToSpy = jest.spyOn(ScrollView.prototype, 'scrollTo');
-
-    mockUseParamsValues = { scrollToSection: 'metametrics' };
-    renderWithProvider(<SecuritySettings />, { state: initialState });
-    completeOpeningTransition();
-
-    await waitFor(() => expect(measureLayoutSpy).toHaveBeenCalled());
-    expect(scrollToSpy).not.toHaveBeenCalled();
-
-    measureLayoutSpy.mockRestore();
-    scrollToSpy.mockRestore();
-  });
-
-  it('retries a failed deep-link measure from the target section layout', () => {
-    let attempts = 0;
-    const measureLayoutSpy = jest
-      .spyOn(View.prototype, 'measureLayout')
-      .mockImplementation((_node, onSuccess, onFail) => {
-        attempts += 1;
-        if (attempts === 1) {
-          onFail?.();
-          return;
-        }
-        onSuccess(0, 42, 0, 0);
-      });
+      .mockImplementationOnce((_node, _onSuccess, onFail) => onFail?.())
+      .mockImplementationOnce((_node, onSuccess) => onSuccess(0, 42, 0, 0));
     const scrollToSpy = jest.spyOn(ScrollView.prototype, 'scrollTo');
 
     mockUseParamsValues = { scrollToSection: 'metametrics' };
     const { getByTestId } = renderWithProvider(<SecuritySettings />, {
       state: initialState,
     });
-    fireEvent(
-      getByTestId(SecurityPrivacyViewSelectorsIDs.SECURITY_SETTINGS_SCROLL),
-      'layout',
-      {
-        nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 100 } },
-      },
-    );
-    completeOpeningTransition();
+    const layout = (id: string) =>
+      fireEvent(getByTestId(id), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 40 } },
+      });
+
+    await finishTransition();
+    layout(SecurityPrivacyViewSelectorsIDs.SECURITY_SETTINGS_SCROLL);
+    layout(META_METRICS_DATA_MARKETING_SECTION);
+    expect(measureLayoutSpy).toHaveBeenCalledTimes(1);
     expect(scrollToSpy).not.toHaveBeenCalled();
 
-    fireEvent(
-      getByTestId(SecurityPrivacyViewSelectorsIDs.SECURITY_SETTINGS_SCROLL),
-      'layout',
-      {
-        nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 100 } },
-      },
-    );
-    expect(scrollToSpy).not.toHaveBeenCalled();
+    layout(META_METRICS_SECTION);
 
-    fireEvent(getByTestId(META_METRICS_SECTION), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 40 } },
-    });
-
+    expect(scrollToSpy).toHaveBeenCalledTimes(1);
     expect(scrollToSpy).toHaveBeenCalledWith({ y: 42, animated: true });
-
-    measureLayoutSpy.mockRestore();
-    scrollToSpy.mockRestore();
   });
 
-  it('does not scroll when focus leaves before measurement completes', () => {
-    let succeed:
-      | ((x: number, y: number, width: number, height: number) => void)
-      | undefined;
+  it('does not scroll when focus leaves before measurement completes', async () => {
     const measureLayoutSpy = jest
       .spyOn(View.prototype, 'measureLayout')
-      .mockImplementation((_node, onSuccess) => {
-        succeed = onSuccess;
-      });
+      .mockImplementation(() => undefined);
     const scrollToSpy = jest.spyOn(ScrollView.prototype, 'scrollTo');
 
     mockUseParamsValues = { scrollToSection: 'metametrics' };
     const { rerender } = renderWithProvider(<SecuritySettings />, {
       state: initialState,
     });
-    completeOpeningTransition();
+    await finishTransition();
+    const [, succeed] = measureLayoutSpy.mock.calls[0];
 
     mockNavigationIsFocused = false;
     rerender(<SecuritySettings />);
-    succeed?.(0, 42, 0, 0);
+    act(() => succeed(0, 42, 0, 0));
 
     expect(scrollToSpy).not.toHaveBeenCalled();
-
-    measureLayoutSpy.mockRestore();
-    scrollToSpy.mockRestore();
   });
 
-  it('does not scroll when the transition is closing', () => {
-    const measureLayoutSpy = jest
-      .spyOn(View.prototype, 'measureLayout')
-      .mockImplementation((_node, onSuccess) => {
-        onSuccess(0, 42, 0, 0);
-      });
-    const scrollToSpy = jest.spyOn(ScrollView.prototype, 'scrollTo');
-
+  it('does not scroll when the transition is closing', async () => {
+    const measureLayoutSpy = jest.spyOn(View.prototype, 'measureLayout');
     mockUseParamsValues = { scrollToSection: 'metametrics' };
     renderWithProvider(<SecuritySettings />, { state: initialState });
-    act(() => {
-      mockTransitionEndListeners.forEach((listener) => {
-        listener({ data: { closing: true } });
-      });
-    });
 
-    expect(scrollToSpy).not.toHaveBeenCalled();
+    await finishTransition(true);
 
-    measureLayoutSpy.mockRestore();
-    scrollToSpy.mockRestore();
+    expect(measureLayoutSpy).not.toHaveBeenCalled();
   });
 
   it('renders inline header with Security and privacy title', () => {
