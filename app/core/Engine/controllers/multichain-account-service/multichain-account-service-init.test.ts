@@ -1,10 +1,10 @@
 import {
-  AccountProviderWrapper,
   MultichainAccountService,
   MultichainAccountServiceMessenger,
   SOL_ACCOUNT_PROVIDER_NAME,
   BTC_ACCOUNT_PROVIDER_NAME,
   TRX_ACCOUNT_PROVIDER_NAME,
+  XLM_ACCOUNT_PROVIDER_NAME,
 } from '@metamask/multichain-account-service';
 import { buildMessengerClientInitRequestMock } from '../../utils/test-utils';
 import { MessengerClientInitRequest } from '../../types';
@@ -78,7 +78,7 @@ describe('MultichainAccountServiceInit', () => {
     ).toBeInstanceOf(MultichainAccountService);
   });
 
-  it('initializes with correct messenger, providers, and providerConfigs', () => {
+  it('uses built-in providers with the controller messenger', () => {
     const initRequestMock = getInitRequestMock();
 
     multichainAccountServiceInit(initRequestMock);
@@ -89,11 +89,11 @@ describe('MultichainAccountServiceInit', () => {
     const callArgs = serviceMock.mock.calls[0][0];
 
     expect(callArgs.messenger).toBe(initRequestMock.controllerMessenger);
-    expect(callArgs.providers).toEqual([expect.any(AccountProviderWrapper)]);
+    expect(callArgs.providers).toBeUndefined();
     expect(callArgs.providerConfigs).toBeDefined();
   });
 
-  it('configures createAccounts with a timeout for bitcoin, tron, and solana', () => {
+  it('configures createAccounts with a timeout for bitcoin, tron, solana, and stellar', () => {
     multichainAccountServiceInit(getInitRequestMock());
 
     const callArgs = jest.mocked(MultichainAccountService).mock.calls[0][0];
@@ -115,7 +115,11 @@ describe('MultichainAccountServiceInit', () => {
     ).toMatchObject({
       timeoutMs: 3000,
     });
-    expect(providerConfigs).not.toHaveProperty('Stellar');
+    expect(
+      providerConfigs?.[XLM_ACCOUNT_PROVIDER_NAME]?.createAccounts,
+    ).toMatchObject({
+      timeoutMs: 3000,
+    });
   });
 
   it('does not call RemoteFeatureFlagController:getState during init', () => {

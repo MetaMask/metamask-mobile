@@ -1,4 +1,3 @@
-import { Env } from '@metamask/shield-controller';
 import { captureException } from '@sentry/react-native';
 import { getShieldApiServiceInstanceOptions } from './shield-api-service';
 
@@ -17,31 +16,35 @@ describe('getShieldApiServiceInstanceOptions', () => {
     }
   });
 
-  it('builds options with fetch, production env, and Sentry capture by default', () => {
+  it('builds options with fetch, the production URL, and Sentry capture by default', () => {
     delete process.env.MM_API_ENV;
 
     const options = getShieldApiServiceInstanceOptions();
 
     expect(options).toEqual({
       fetchFunction: fetch,
-      env: Env.PRD,
+      baseUrl: 'https://ruleset-engine.api.cx.metamask.io',
       captureException,
     });
   });
 
-  it('maps MM_API_ENV=dev to Env.DEV', () => {
+  it('maps MM_API_ENV=dev to the development URL', () => {
     process.env.MM_API_ENV = 'dev';
 
     const options = getShieldApiServiceInstanceOptions();
 
-    expect(options.env).toBe(Env.DEV);
+    expect(options.baseUrl).toBe(
+      'https://ruleset-engine.dev-api.cx.metamask.io',
+    );
   });
 
-  it('maps MM_API_ENV=uat to Env.UAT', () => {
+  it('maps MM_API_ENV=uat to the UAT URL', () => {
     process.env.MM_API_ENV = 'uat';
 
     const options = getShieldApiServiceInstanceOptions();
 
-    expect(options.env).toBe(Env.UAT);
+    expect(options.baseUrl).toBe(
+      'https://ruleset-engine.uat-api.cx.metamask.io',
+    );
   });
 });

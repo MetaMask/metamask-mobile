@@ -137,6 +137,20 @@ describe('useOpenMembershipAddFunds', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
   });
 
+  it('opens the generic sheet when crypto payment details are missing', async () => {
+    const { result } = renderHook(useOpenMembershipAddFunds);
+
+    await act(async () =>
+      result.current.openAddFunds({
+        ...subscription,
+        paymentMethod: { type: PAYMENT_TYPES.byCrypto },
+      }),
+    );
+
+    expect(checkBalance).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+  });
+
   it('stays busy and ignores a second tap until the top-up finishes opening', async () => {
     checkBalance.mockResolvedValue(shortfall);
     let resolveDeposit: () => void = () => undefined;

@@ -1222,7 +1222,6 @@ export type MessengerClientsToInitialize =
   | 'MoneyAccountController'
   | 'MoneyAccountBalanceService'
   | 'MoneyAccountApiDataService'
-  | 'AccountTreeController'
   | 'DeFiPositionsController'
   | 'DeFiPositionsControllerV2'
   | 'MultichainNetworkController'

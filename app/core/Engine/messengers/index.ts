@@ -1,8 +1,4 @@
 import { noop } from 'lodash';
-import {
-  getAccountTreeControllerInitMessenger,
-  getAccountTreeControllerMessenger,
-} from '../../../multichain-accounts/messengers/account-tree-controller-messenger';
 import { getMultichainNetworkControllerMessenger } from './multichain-network-controller-messenger/multichain-network-controller-messenger';
 import { getAppMetadataControllerMessenger } from './app-metadata-controller-messenger';
 import {
@@ -167,10 +163,6 @@ import { getWatchOnlyAccountServiceMessenger } from './watch-only-account-servic
  * The messenger factories for the messenger clients that have been modularized.
  */
 export const MESSENGER_FACTORIES = {
-  AccountTreeController: {
-    getMessenger: getAccountTreeControllerMessenger,
-    getInitMessenger: getAccountTreeControllerInitMessenger,
-  },
   NetworkConnectionBannerController: {
     getMessenger: getNetworkConnectionBannerControllerMessenger,
     getInitMessenger: noop,

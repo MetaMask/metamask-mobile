@@ -119,7 +119,7 @@ jest.mock('../../core/Engine', () => ({
         mockCreateWallet(...args),
       createMultichainAccountGroups: (...args: unknown[]) =>
         mockCreateAccountGroups(...args),
-      init: jest.fn().mockResolvedValue(undefined),
+      ensureReady: jest.fn().mockResolvedValue(undefined),
     },
     KeyringController: {
       isUnlocked: () => mockIsUnlocked(),

@@ -31,6 +31,11 @@ jest.mock('@metamask/wallet', () => ({
     getInstance: mockWalletGetInstance,
   })),
 }));
+jest.mock('./instance-options/account-tree-controller', () => ({
+  getAccountTreeControllerInstanceOptions: jest.fn(
+    () => 'account-tree-options',
+  ),
+}));
 jest.mock('./instance-options/analytics-controller', () => ({
   getAnalyticsControllerInstanceOptions: jest.fn(() => 'analytics-options'),
   withMobileAnalyticsControllerState: jest.fn(
@@ -138,6 +143,7 @@ describe('initializeWallet', () => {
       messenger,
       state: expectedState,
       instanceOptions: {
+        accountTreeController: 'account-tree-options',
         analyticsController: 'analytics-options',
         approvalController: 'approval-options',
         keyringController: 'keyring-options',
