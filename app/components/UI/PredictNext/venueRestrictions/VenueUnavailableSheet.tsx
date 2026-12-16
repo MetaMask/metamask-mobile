@@ -41,6 +41,7 @@ export const VenueUnavailableSheet = ({
   onClose,
 }: VenueUnavailableSheetProps) => {
   const sheetRef = useRef<BottomSheetRef>(null);
+  const isSwitchingRef = useRef(false);
   const close = useCallback(() => sheetRef.current?.onCloseBottomSheet(), []);
   const venue = getVenueCapabilitySource(venueId)?.displayName ?? venueId;
   const categoryLabel = useVenueCategoryLabel(venueId, category);
@@ -75,9 +76,10 @@ export const VenueUnavailableSheet = ({
   }, [termsUrl]);
 
   const handleSwitch = useCallback(() => {
-    if (!switchVenue) {
+    if (!switchVenue || isSwitchingRef.current) {
       return;
     }
+    isSwitchingRef.current = true;
     if (sheetRef.current) {
       sheetRef.current.onCloseBottomSheet(() => selectVenue(switchVenue));
       return;
@@ -97,29 +99,28 @@ export const VenueUnavailableSheet = ({
           {strings('predict_next.venue_unavailable.title')}
         </BottomSheetHeader>
         <Box className="gap-6 px-4 pb-6">
-          <Text
-            variant={bodyVariant}
-            color={TextColor.TextAlternative}
-            testID={VenueUnavailableSheetTestIds.DESCRIPTION}
-          >
-            {description}
+          <Box className="gap-1">
+            <Text
+              variant={bodyVariant}
+              color={TextColor.TextAlternative}
+              testID={VenueUnavailableSheetTestIds.DESCRIPTION}
+            >
+              {description}
+            </Text>
             {termsUrl ? (
-              <>
-                {' '}
-                <Text
-                  variant={bodyVariant}
-                  color={TextColor.PrimaryDefault}
-                  accessibilityRole="link"
-                  onPress={handleTermsPress}
-                  testID={VenueUnavailableSheetTestIds.TERMS_LINK}
-                >
-                  {strings('predict_next.venue_unavailable.terms_link', {
-                    venue,
-                  })}
-                </Text>
-              </>
+              <Text
+                variant={bodyVariant}
+                color={TextColor.PrimaryDefault}
+                accessibilityRole="link"
+                onPress={handleTermsPress}
+                testID={VenueUnavailableSheetTestIds.TERMS_LINK}
+              >
+                {strings('predict_next.venue_unavailable.terms_link', {
+                  venue,
+                })}
+              </Text>
             ) : null}
-          </Text>
+          </Box>
           {offersSwitch && switchVenueName ? (
             <Button
               variant={ButtonVariant.Primary}

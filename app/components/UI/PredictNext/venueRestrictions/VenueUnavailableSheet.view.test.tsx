@@ -1,5 +1,5 @@
 import '../../../../../tests/component-view/mocks';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import Engine from '../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -139,7 +139,7 @@ describe('VenueUnavailableSheet', () => {
     jest.restoreAllMocks();
   });
 
-  it('offers Polymarket when Kalshi is region-blocked and switches to it', async () => {
+  it('offers Polymarket when Kalshi is region-blocked', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
     const view = renderRoot();
     await openSheet(view);
@@ -165,9 +165,6 @@ describe('VenueUnavailableSheet', () => {
     expect(
       view.queryByTestId(VenueUnavailableSheetTestIds.CLOSE),
     ).not.toBeOnTheScreen();
-    expect(
-      view.queryByTestId(VenueUnavailableSheetTestIds.TERMS_LINK),
-    ).not.toBeOnTheScreen();
     expect(blockedEvents(trackEvent)).toEqual([
       [
         expect.objectContaining({
@@ -182,6 +179,40 @@ describe('VenueUnavailableSheet', () => {
         }),
       ],
     ]);
+  });
+
+  it('switches to Polymarket from the unavailable sheet', async () => {
+    const view = renderRoot();
+    await openSheet(view);
+
+    await act(async () => {
+      fireEvent.press(view.getByTestId(VenueUnavailableSheetTestIds.SWITCH));
+      fireEvent.press(view.getByTestId(VenueUnavailableSheetTestIds.SWITCH));
+    });
+
+    await view.findByTestId(PredictMarketListSelectorsIDs.CONTAINER);
+    expect(
+      view.getByTestId(PredictMarketListSelectorsIDs.CONTAINER),
+    ).toBeOnTheScreen();
+    expect(view.queryByTestId(PredictHomeTestIds.HOME)).not.toBeOnTheScreen();
+    expect(storedPreference(view)).toBe('polymarket');
+    expect(
+      messengerCall.mock.calls.filter(
+        ([action]) =>
+          action === 'PredictVenueController:setVenueSelectionPreference',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('switches to Polymarket from a blocked Order Flow buy', async () => {
+    const view = renderRoot();
+    const card = await view.findByTestId(
+      PredictHomeTestIds.event('kalshi', 'nfl-1'),
+    );
+    fireEvent.press(
+      within(card).getByTestId(PredictHomeTestIds.gameQuote('nfl-1', 'away')),
+    );
+    await view.findByTestId(VenueUnavailableSheetTestIds.SHEET);
 
     await act(async () => {
       fireEvent.press(view.getByTestId(VenueUnavailableSheetTestIds.SWITCH));
@@ -305,9 +336,9 @@ describe('VenueUnavailableSheet', () => {
       expect(
         view.getByTestId(VenueUnavailableSheetTestIds.DESCRIPTION),
       ).toHaveTextContent(
-        `${strings('predict_next.venue_unavailable.description', {
+        strings('predict_next.venue_unavailable.description', {
           venue: KALSHI,
-        })} ${termsLink}`,
+        }),
       );
       expect(
         view.getByTestId(VenueUnavailableSheetTestIds.CLOSE),

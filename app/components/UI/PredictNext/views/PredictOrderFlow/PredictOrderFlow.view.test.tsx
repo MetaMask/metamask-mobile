@@ -918,6 +918,39 @@ describe('PredictOrderFlow', () => {
       });
     });
 
+    it('does not offer a switch when the blocked Venue is not the Active Venue', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(BuyProbe, PORTUGAL, {
+        predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+        venueState: predictVenueState('polymarket'),
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(VenueUnavailableSheetTestIds.DESCRIPTION),
+        ).toHaveTextContent(
+          "Kalshi isn't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+        expect(
+          screen.getByTestId(VenueUnavailableSheetTestIds.CLOSE),
+        ).toHaveTextContent(strings('predict_next.venue_unavailable.button'));
+        expect(
+          screen.queryByTestId(VenueUnavailableSheetTestIds.SWITCH),
+        ).not.toBeOnTheScreen();
+      }, SHEET_LOAD);
+      expect(blockedEvents(trackEvent)).toEqual([
+        [
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              block_reason: 'geo_blocked',
+              attempted_action: 'buy',
+              resolution_offered: 'none',
+            }),
+          }),
+        ],
+      ]);
+    });
+
     it('reports switch_venue when another Venue is selectable', async () => {
       const trackEvent = jest.spyOn(analytics, 'trackEvent');
       openIn(BuyProbe, PORTUGAL, {

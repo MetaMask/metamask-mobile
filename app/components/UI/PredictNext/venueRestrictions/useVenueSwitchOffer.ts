@@ -15,15 +15,19 @@ export interface VenueSwitchOffer {
 }
 
 /**
- * Whether a Venue switch is offered, and how to make it. The choice and the
- * switch are the venue picker's own, so both behave the same way.
+ * Whether a Venue switch is offered, and how to make it. Only the Active
+ * Venue is offered a switch away from itself, and the choice and the switch
+ * are the venue picker's own, so both behave the same way.
  */
 export const useVenueSwitchOffer = (
   venueId: PredictVenueId,
 ): VenueSwitchOffer => {
-  const { selectableVenues, selectVenue } = useVenueSelection();
+  const { activeVenue, selectableVenues, selectVenue } = useVenueSelection();
+  const isActiveVenue = activeVenue === (venueId as string);
   return {
-    switchVenue: getSwitchVenue(venueId, selectableVenues),
+    switchVenue: isActiveVenue
+      ? getSwitchVenue(venueId, selectableVenues)
+      : undefined,
     selectVenue,
   };
 };
