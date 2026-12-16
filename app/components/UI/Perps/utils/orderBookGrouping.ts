@@ -31,9 +31,11 @@ export const MAX_ORDER_BOOK_LEVELS = 20;
 export const FAST_ORDER_BOOK_LEVELS = 5;
 
 /**
- * Levels requested for the raw (full-precision) order-book stream that feeds
- * the Pro panel's mid price and spread. The rendered ladder is capped
- * separately, at `FAST_ORDER_BOOK_LEVELS` per side, by the panel itself.
+ * Levels requested from the server-aggregated order-book stream on the
+ * dedicated AggregatedOrderBookConnection. The connection always runs
+ * Hyperliquid's fast mode (≤5 levels per side); venues grouped client-side
+ * return this many raw levels, so grouping has enough depth to fill the
+ * Pro ladder, which the panel caps after grouping.
  */
 export const ORDER_BOOK_AGGREGATED_LEVELS = 20;
 

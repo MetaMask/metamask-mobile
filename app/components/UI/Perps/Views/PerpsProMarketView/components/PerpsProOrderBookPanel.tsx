@@ -78,7 +78,6 @@ import {
   getOrderBookPriceValue,
   getProOrderBookCadence,
   isSameOrderBookLevel,
-  FAST_ORDER_BOOK_LEVELS,
   ORDER_BOOK_AGGREGATED_LEVELS,
   type OrderBookListCurrency,
   type OrderBookListMetric,
@@ -94,14 +93,12 @@ import styles from './PerpsProOrderBookPanel.styles';
 const DEPTH_BAR_OPACITY = 0.15;
 
 /**
- * Rows rendered per side of the ladder, for every venue. Hyperliquid's fast
- * aggregated stream already caps its book at this depth, so the ladder
- * (asks + spread + bids) is about as tall as the order form beside it. Other
- * venues (Lighter) serve whatever `levels` is asked for, so the depth is capped
- * here too; without it their 20-level book stretches the column far past the
- * form and pushes the tabs below it down the page (TAT-4990).
+ * Rows rendered per side of the ladder, for every venue, so the ladder
+ * (asks + spread + bids) is about as tall as the order form beside it. This is
+ * a display cap applied after grouping, not a request depth: venues grouped
+ * client-side need the deeper raw book to fill these rows.
  */
-const PRO_ORDER_BOOK_LADDER_LEVELS = FAST_ORDER_BOOK_LEVELS;
+const PRO_ORDER_BOOK_LADDER_LEVELS = 5;
 
 type OrderBookViewMode = 'default' | 'buy' | 'sell';
 
@@ -399,12 +396,13 @@ const OrderBookViewIcon = ({
 
 /**
  * Skeleton ladder matching loaded layout: 5 ask rows + spread + 5 bid rows +
- * depth-ratio footer (Hyperliquid fast book ≤5 levels/side). Keeps header /
- * column chrome mounted so height stays stable while data loads.
+ * depth-ratio footer. Keeps header / column chrome mounted so height stays
+ * stable while data loads.
  */
 const OrderBookLadderSkeleton = ({ testID }: { testID: string }) => {
   const rowIndexes = useMemo(
-    () => Array.from({ length: FAST_ORDER_BOOK_LEVELS }, (_, index) => index),
+    () =>
+      Array.from({ length: PRO_ORDER_BOOK_LADDER_LEVELS }, (_, index) => index),
     [],
   );
 
@@ -689,7 +687,7 @@ const PerpsProOrderBookPanel = ({
     channel: 'orderBookAggregated',
     enabled: Boolean(symbol) && isMarketContextReady,
     resetKey: marketContextKey,
-    levels: PRO_ORDER_BOOK_LADDER_LEVELS,
+    levels: ORDER_BOOK_AGGREGATED_LEVELS,
     nSigFigs: aggregationParams.nSigFigs,
     mantissa: aggregationParams.mantissa,
     throttleMs: bookCadence.throttleMs,
