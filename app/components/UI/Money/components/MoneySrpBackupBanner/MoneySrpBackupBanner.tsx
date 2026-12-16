@@ -2,12 +2,7 @@ import React, { useCallback } from 'react';
 import { useDispatch } from 'react-redux';
 import {
   BannerBase,
-  Box,
   BoxBackgroundColor,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   TextColor,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
@@ -45,7 +40,7 @@ const MoneySrpBackupBanner = ({
       button_type: MONEY_BUTTON_TYPES.TEXT,
       button_intent: MONEY_BUTTON_INTENTS.BACK_UP_MONEY_ACCOUNT_SRP,
       label_key: 'money.srp_backup_banner.cta',
-      // TODO: Reminder to add redirect_target and redirect_target_name when implementing the redirect logic
+      // TODO: Reminder to add redirect_target when implementing the redirect logic
     });
   }, [trackButtonClicked]);
 
@@ -62,15 +57,6 @@ const MoneySrpBackupBanner = ({
       testID={MoneySrpBackupBannerTestIds.CONTAINER}
       backgroundColor={BoxBackgroundColor.BackgroundMuted}
       className="rounded-2xl"
-      startAccessory={
-        <Box className="size-9 shrink-0 items-center justify-center rounded-full bg-muted">
-          <Icon
-            name={IconName.Lock}
-            size={IconSize.Md}
-            color={IconColor.IconDefault}
-          />
-        </Box>
-      }
       title={strings('money.srp_backup_banner.title')}
       titleProps={{
         testID: MoneySrpBackupBannerTestIds.TITLE,

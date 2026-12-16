@@ -10803,7 +10803,7 @@
     "balance_show_hint": "Shows your balance",
     "srp_backup_banner": {
       "title": "Back up your Secret Recovery Phrase",
-      "description": "You need it to restore MetaMask Money.",
+      "description": "You’ll need it to access MetaMask Money on new devices.",
       "cta": "Back up now"
     },
     "onboarding": {
