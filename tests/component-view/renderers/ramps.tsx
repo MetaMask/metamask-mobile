@@ -178,6 +178,7 @@ export function wireRampsControllerForStore(store: Store) {
       paymentMethod?: { id: string } | string | null,
     ) => void;
     setSelectedToken: (assetId: string) => void;
+    getCanonicalAssetId: (assetId?: string) => string | undefined;
   };
 
   const updateRampsSlice = (
@@ -282,6 +283,60 @@ export function wireRampsControllerForStore(store: Store) {
         ) ?? null
       );
     });
+  };
+
+  // Pure read mirroring the real controller's `getCanonicalAssetId`, resolved
+  // against the SAME Redux catalog `useRampsTokens` reads so the unified buy
+  // gate stays consistent: exact CAIP-19 match, then case-insensitive `eip155`
+  // ERC-20, then the chain's native `slip44` token by prefix. Returns the
+  // catalog token's own `assetId` (canonical spelling), or `undefined` when the
+  // id is unlisted or the catalog has not loaded.
+  rampsController.getCanonicalAssetId = (assetId) => {
+    if (!assetId) {
+      return undefined;
+    }
+    const backgroundState = store.getState().engine.backgroundState as Record<
+      string,
+      unknown
+    >;
+    const data = (
+      backgroundState.RampsController as {
+        tokens?: {
+          data?: {
+            allTokens?: { assetId: string }[];
+            topTokens?: { assetId: string }[];
+          } | null;
+        };
+      }
+    ).tokens?.data;
+    if (!data) {
+      return undefined;
+    }
+    const catalog = [...(data.allTokens ?? []), ...(data.topTokens ?? [])];
+
+    const exact = catalog.find((token) => token.assetId === assetId);
+    if (exact) {
+      return exact.assetId;
+    }
+
+    const isEip155Erc20 = (id: string) => /^eip155:\d+\/erc20:/i.test(id);
+    if (isEip155Erc20(assetId)) {
+      const target = assetId.toLowerCase();
+      return catalog.find(
+        (token) =>
+          isEip155Erc20(token.assetId) &&
+          token.assetId.toLowerCase() === target,
+      )?.assetId;
+    }
+
+    const slip44Index = assetId.indexOf('/slip44:');
+    if (slip44Index !== -1) {
+      const nativePrefix = assetId.slice(0, slip44Index + '/slip44:'.length);
+      return catalog.find((token) => token.assetId.startsWith(nativePrefix))
+        ?.assetId;
+    }
+
+    return undefined;
   };
 }
 
