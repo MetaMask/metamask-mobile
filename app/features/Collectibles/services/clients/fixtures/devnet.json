@@ -1460,7 +1460,7 @@
     "rarity": "epic",
     "pokedexEntryId": null,
     "acquiredAt": null,
-    "externalCategory": null,
+    "externalCategoryId": null,
     "nftStandard": null,
     "backImageUrl": null,
     "backThumbnailUrl": null,

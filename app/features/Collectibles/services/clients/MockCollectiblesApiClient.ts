@@ -106,7 +106,7 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
       ...opening.card,
       rarity: opening.card.rarity as ApiCard['rarity'],
       acquiredAt: null,
-      externalCategory: null,
+      externalCategoryId: null,
       nftStandard: null,
     };
   }
