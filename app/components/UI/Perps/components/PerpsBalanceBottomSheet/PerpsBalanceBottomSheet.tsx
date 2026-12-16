@@ -95,8 +95,8 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
         }),
     [defaultProvider, venues],
   );
-  // With two or more venues reporting, the sheet is the per-exchange breakdown
-  // (TAT-4911): each exchange card carries its own figures, and the cross
+  // With two or more venues reporting, the sheet is the per-exchange breakdown:
+  // each exchange card carries its own figures, and the cross
   // margin metrics are shown per exchange, never summed. One venue, or Lighter
   // off, keeps the full single-pool sheet below, where the cross margin
   // summary follows `providerId` (else the order venue).
@@ -121,7 +121,10 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     accountLeverage,
     crossMarginUsage,
     tone,
-  } = usePerpsCrossMarginSummary({ enabled: isVisible, providerId });
+  } = usePerpsCrossMarginSummary({
+    enabled: isVisible && !showVenueBreakdown,
+    providerId,
+  });
   const [activeTooltip, setActiveTooltip] =
     useState<PerpsCrossMarginSummaryTooltipKey | null>(null);
   const closeTooltip = useCallback(() => setActiveTooltip(null), []);

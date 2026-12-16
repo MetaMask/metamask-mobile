@@ -16,6 +16,7 @@ import {
   type AccountState,
 } from '@metamask/perps-controller';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
+import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
 import type { PerpsVenueBalance } from '../../hooks/stream';
 
@@ -438,10 +439,27 @@ describe('PerpsBalanceBottomSheet', () => {
     ).toBeOnTheScreen();
   });
 
+  it('subscribes to the cross margin summary on the single-pool sheet', () => {
+    renderSheet();
+
+    expect(jest.mocked(usePerpsCrossMarginSummary)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
+  });
+
   describe('per-exchange breakdown (Lighter flag on, two exchanges reporting)', () => {
     beforeEach(() => {
       mockIsMultiProviderEnabled = true;
       mockIsCrossMarginEnabled = true;
+    });
+
+    it('does not subscribe to the single-pool cross margin summary', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      renderSheet();
+
+      expect(jest.mocked(usePerpsCrossMarginSummary)).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
     });
 
     it('titles the sheet Your perps account and shows the total with its P&L', () => {
