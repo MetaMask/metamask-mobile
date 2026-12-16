@@ -35,6 +35,8 @@ export const MembershipMemberBadge: React.FC<{ testID?: string }> = ({
   testID = MembershipVipBadgeSelectorsIDs.MEMBER_BADGE,
 }) => (
   <Image
+    accessible
+    accessibilityRole="image"
     accessibilityLabel="Orange"
     resizeMode="contain"
     source={orangeBadge}

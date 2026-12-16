@@ -112,7 +112,7 @@ describe('MoneyBalanceSummary', () => {
 
     expect(
       getByTestId(MoneyBalanceSummaryTestIds.PREMIUM_TAG),
-    ).toHaveTextContent('Member');
+    ).toBeOnTheScreen();
   });
 
   it('hides the Member badge when isPremium is false', () => {

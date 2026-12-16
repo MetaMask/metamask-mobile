@@ -38,10 +38,10 @@ describe('MembershipVipBadge', () => {
       <MembershipVipBadge hasProEntitlement />,
     );
 
-    expect(getByTestId('rewards-member-badge')).toHaveProp(
-      'accessibilityLabel',
-      'Orange',
-    );
+    const badge = getByTestId('rewards-member-badge');
+    expect(badge).toHaveProp('accessible', true);
+    expect(badge).toHaveProp('accessibilityRole', 'image');
+    expect(badge).toHaveProp('accessibilityLabel', 'Orange');
     expect(queryByTestId('rewards-vip-badge')).toBeNull();
   });
 
@@ -52,10 +52,10 @@ describe('MembershipVipBadge', () => {
       <MembershipVipBadge hasProEntitlement />,
     );
 
-    expect(getByTestId('rewards-member-badge')).toHaveProp(
-      'accessibilityLabel',
-      'Orange',
-    );
+    const badge = getByTestId('rewards-member-badge');
+    expect(badge).toHaveProp('accessible', true);
+    expect(badge).toHaveProp('accessibilityRole', 'image');
+    expect(badge).toHaveProp('accessibilityLabel', 'Orange');
     expect(queryByTestId('rewards-vip-badge')).toBeNull();
   });
 
@@ -93,10 +93,10 @@ describe('MembershipVipBadge', () => {
       <MembershipMemberBadge testID="custom-member-badge" />,
     );
 
-    expect(getByTestId('custom-member-badge')).toHaveProp(
-      'accessibilityLabel',
-      'Orange',
-    );
+    const badge = getByTestId('custom-member-badge');
+    expect(badge).toHaveProp('accessible', true);
+    expect(badge).toHaveProp('accessibilityRole', 'image');
+    expect(badge).toHaveProp('accessibilityLabel', 'Orange');
     expect(mockUseVipTier).not.toHaveBeenCalled();
   });
 });
