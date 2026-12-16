@@ -36,6 +36,7 @@ module.exports = {
     (pattern) => !pattern.includes('view'),
   ),
   testMatch: ['**/*.view.test.ts?(x)'],
+  testSequencer: '<rootDir>/scripts/jest-duration-sequencer.js',
   testTimeout: 30000,
   forceExit: true,
   maxWorkers: 1,
