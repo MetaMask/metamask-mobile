@@ -897,7 +897,7 @@ describe('PerformanceSentryPublisher', () => {
       });
     });
 
-    it('caps the number of host spans', async () => {
+    it('emits every host span without truncating at 20', async () => {
       const byHost = Object.fromEntries(
         Array.from({ length: 30 }, (_, index) => [
           `host-${index}.test`,
@@ -910,12 +910,73 @@ describe('PerformanceSentryPublisher', () => {
       const hostSpans = payload.spans.filter(
         (span: { op: string }) => span.op === 'e2e.performance.network.host',
       );
-      expect(hostSpans).toHaveLength(20);
+      expect(hostSpans).toHaveLength(30);
       expect(hostSpans[0].data['api.host']).toBe('host-0.test');
       const networkSpan = payload.spans.find(
         (span: { op: string }) => span.op === 'e2e.performance.network',
       );
       expect(networkSpan.data['api.hosts.count']).toBe(30);
+    });
+
+    it('batches large span sets across transactions without duplicating totals', async () => {
+      const manySteps = Array.from({ length: 45 }, (_, stepIndex) => ({
+        step: `step-${stepIndex}`,
+        source: 'timed' as const,
+        phase: 'during' as const,
+        total: 20,
+        appTotal: 20,
+        failed: 0,
+        topEndpoints: Array.from({ length: 20 }, (_item, epIndex) => ({
+          method: 'GET',
+          kind: 'app' as const,
+          url: `price.api.cx.metamask.io/step-${stepIndex}/ep-${epIndex}`,
+          count: 1,
+          failed: 0,
+        })),
+      }));
+
+      const sent = await publishApiCallsSummaryToSentry({
+        ...baseOptions,
+        summary: { ...capturedSummary, steps: manySteps },
+      });
+
+      expect(sent).toBe(true);
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+
+      const payloads = fetchMock.mock.calls.map(([, init]) => {
+        const [, , payloadLine] = ((init?.body as string) ?? '').split('\n');
+        return JSON.parse(payloadLine);
+      });
+
+      // Every batch stays under Sentry's span cap.
+      for (const batchPayload of payloads) {
+        expect(batchPayload.spans.length).toBeLessThanOrEqual(800);
+      }
+
+      // Summary span and measurements appear ONLY on the first batch.
+      const summarySpans = payloads.flatMap((p) =>
+        p.spans.filter(
+          (s: { op: string }) => s.op === 'e2e.performance.network',
+        ),
+      );
+      expect(summarySpans).toHaveLength(1);
+      expect(Object.keys(payloads[0].measurements).length).toBeGreaterThan(0);
+      expect(payloads[1].measurements).toEqual({});
+
+      // All 45 steps and all 900 step endpoints were delivered across batches.
+      const allStepSpans = payloads.flatMap((p) =>
+        p.spans.filter(
+          (s: { op: string }) => s.op === 'e2e.performance.network.step',
+        ),
+      );
+      const allStepEndpointSpans = payloads.flatMap((p) =>
+        p.spans.filter(
+          (s: { op: string }) =>
+            s.op === 'e2e.performance.network.step_endpoint',
+        ),
+      );
+      expect(allStepSpans).toHaveLength(45);
+      expect(allStepEndpointSpans).toHaveLength(900);
     });
 
     describe('unitless counts', () => {
@@ -1179,7 +1240,7 @@ describe('PerformanceSentryPublisher', () => {
           ...stepSummary,
           steps: [
             {
-              step: 'type amount → quote shown',
+              step: 'Type amount → Quote shown',
               source: 'network_only',
               phase: 'during',
               total: 2,
@@ -1216,7 +1277,7 @@ describe('PerformanceSentryPublisher', () => {
               [span.data['api.step'], span.data['api.step.source']] as const,
           ),
         ).toEqual([
-          ['type amount → quote shown', 'network_only'],
+          ['Type amount → Quote shown', 'network_only'],
           ['phase:login_wallet_home', 'phase'],
         ]);
         const endpointSpan = payload.spans.find(
@@ -1225,7 +1286,7 @@ describe('PerformanceSentryPublisher', () => {
         );
         expect(endpointSpan.data['api.step.source']).toBe('network_only');
         expect(endpointSpan.data['api.step_endpoint']).toBe(
-          'type amount → quote shown | GET api.example.com/getQuoteStream',
+          'Type amount → Quote shown | GET api.example.com/getQuoteStream',
         );
       });
 

@@ -42,6 +42,7 @@ appiumTest.describe(
           await beginPerpsSmokeTestPlaywright();
           await navigateToPerpsOrderEntry(PERPS_SMOKE_MARKET_SYMBOL, 'long');
           await PerpsOrderView.waitForAmountSlider();
+          await PerpsOrderView.waitForFeesReady();
           await steps();
         },
       );

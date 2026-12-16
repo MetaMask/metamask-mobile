@@ -21,7 +21,10 @@ import {
   TextField,
   TextVariant,
   TitleStandard,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
+import Engine from '../../../core/Engine';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { connect } from 'react-redux';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
@@ -66,6 +69,11 @@ const ManualBackupStep2 = ({
   const backupFlow = route?.params?.backupFlow;
   const settingsBackup = route?.params?.settingsBackup;
   const isNewWallet = route?.params?.isNewWallet;
+  // Settings- and wallet-details-started backups also pass `isNewWallet`, so
+  // only the post-onboarding create flow is tagged as `create_wallet`.
+  const isCreateWalletFlow = Boolean(
+    isNewWallet && !backupFlow && !settingsBackup,
+  );
   const keyringId = route?.params?.keyringId;
 
   const tw = useTailwind();
@@ -115,13 +123,33 @@ const ManualBackupStep2 = ({
             ),
           );
         }
-        trackOnboarding(
-          AnalyticsEventBuilder.createEventBuilder(
-            MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
-          ).build(),
-          saveOnboardingEvent,
+        const confirmedEventBuilder = AnalyticsEventBuilder.createEventBuilder(
+          MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
         );
-        navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
+        if (isCreateWalletFlow) {
+          confirmedEventBuilder.addProperties({ source: 'create_wallet' });
+        }
+        trackOnboarding(confirmedEventBuilder.build(), saveOnboardingEvent);
+        navigation.dispatch(
+          StackActions.popTo(
+            settingsBackup ? 'SecuritySettings' : Routes.ONBOARDING.HOME_NAV,
+          ),
+        );
+        if (!backupFlow && !settingsBackup) {
+          const walletName = keyringId
+            ? Engine.context.AccountTreeController?.state?.accountTree
+                ?.wallets?.[`entropy:${keyringId}`]?.metadata?.name
+            : undefined;
+          toast({
+            severity: ToastSeverity.Success,
+            title: walletName
+              ? strings('multichain_accounts.wallet_created_toast', {
+                  walletName,
+                })
+              : strings('multichain_accounts.wallet_created_toast_fallback'),
+            showCloseButton: false,
+          });
+        }
         return;
       }
 
@@ -180,6 +208,7 @@ const ManualBackupStep2 = ({
     }
   }, [
     backupFlow,
+    isCreateWalletFlow,
     isMetricsEnabled,
     isNewWallet,
     keyringId,
@@ -406,18 +435,19 @@ const ManualBackupStep2 = ({
   const validateSeedPhrase = useCallback(() => {
     const isSuccess = validateWords();
     if (isSuccess) {
-      trackOnboarding(
-        AnalyticsEventBuilder.createEventBuilder(
-          MetaMetricsEvents.WALLET_SECURITY_COMPLETED,
-        ).build(),
-        saveOnboardingEvent,
+      const completedEventBuilder = AnalyticsEventBuilder.createEventBuilder(
+        MetaMetricsEvents.WALLET_SECURITY_COMPLETED,
       );
+      if (isCreateWalletFlow) {
+        completedEventBuilder.addProperties({ source: 'create_wallet' });
+      }
+      trackOnboarding(completedEventBuilder.build(), saveOnboardingEvent);
       goNext();
       return;
     }
 
     setIsErrorSheetVisible(true);
-  }, [goNext, saveOnboardingEvent, validateWords]);
+  }, [goNext, isCreateWalletFlow, saveOnboardingEvent, validateWords]);
 
   useEffect(() => {
     if (!areAllWordsPlaced || hasTriggeredValidationRef.current) {

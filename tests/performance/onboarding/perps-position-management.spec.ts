@@ -30,29 +30,29 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
       test.setTimeout(timeoutMinutes * 60 * 1000);
 
       const selectPerpsMainScreenTimer = new TimerHelper(
-        'Perps tutorial screen visible',
+        'Perps tap → Perps tutorial',
         { ios: 2000, android: 2000 },
         currentDeviceDetails.platform,
       );
 
       const selectMarketTimer = new TimerHelper(
-        'Market list screen visible',
+        'Perps open → Market list',
         { ios: 7500, android: 2400 },
         currentDeviceDetails.platform,
       );
       const openOrderScreenTimer = new TimerHelper(
-        'Open Order Screen',
+        'Long tap → Order screen',
         { ios: 3000, android: 5000 },
         currentDeviceDetails.platform,
       );
       const openPositionTimer = new TimerHelper(
-        'Position opened',
+        'Place order tap → Position opened',
         { ios: 10500, android: 14000 },
         currentDeviceDetails.platform,
       );
 
       const MarketDetailsScreenTimer = new TimerHelper(
-        'Market Details Screen',
+        'Market tap → Market details',
         { ios: 10000, android: 3000 },
         currentDeviceDetails.platform,
       );
