@@ -646,6 +646,86 @@ describe('moneyAccountTransactions', () => {
       });
     });
 
+    it('forwards premiumVaultConfig and maps two withdraw legs plus transfer to nested indexes 0, 1, and 2', async () => {
+      const premiumTeller = '0x7777777777777777777777777777777777777777' as Hex;
+      const premiumVaultConfig = {
+        ...MOCK_VAULT_CONFIG,
+        tellerAddress: premiumTeller,
+      };
+      jest
+        .mocked(selectMoneyAccountPremiumVaultConfig)
+        .mockReturnValue(premiumVaultConfig);
+      mockBuildMultiVaultWithdrawBatch.mockResolvedValueOnce({
+        withdrawTxs: [
+          MOCK_MULTI_VAULT_WITHDRAW_BATCH.withdrawTxs[0],
+          {
+            params: {
+              to: premiumTeller,
+              data: '0xpremiumwithdraw',
+              value: '0x0',
+            },
+            type: TransactionType.moneyAccountWithdraw,
+          },
+        ],
+        transferTx: MOCK_MULTI_VAULT_WITHDRAW_BATCH.transferTx,
+      });
+
+      const result = await updateMoneyAccountWithdrawTokenAmount(
+        MOCK_TX_META,
+        '1',
+      );
+
+      expect(mockBuildMultiVaultWithdrawBatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          baseVaultConfig: MOCK_VAULT_CONFIG,
+          premiumVaultConfig,
+        }),
+      );
+      expect(result).toEqual([
+        {
+          nestedTransactionIndex: 0,
+          type: TransactionType.moneyAccountWithdraw,
+          to: MOCK_TELLER,
+          transactionData: '0xwithdraw',
+          value: '0x0',
+        },
+        {
+          nestedTransactionIndex: 1,
+          type: TransactionType.moneyAccountWithdraw,
+          to: premiumTeller,
+          transactionData: '0xpremiumwithdraw',
+          value: '0x0',
+        },
+        {
+          nestedTransactionIndex: 2,
+          type: TransactionType.tokenMethodTransfer,
+          to: MOCK_MUSD_ADDRESS,
+          transactionData: encodeTransfer(MOCK_RECIPIENT, 1_000_000n),
+          value: '0x0',
+        },
+      ]);
+    });
+
+    it('returns empty array for a negative amount without calling Core builder', async () => {
+      const result = await updateMoneyAccountWithdrawTokenAmount(
+        MOCK_TX_META,
+        '-1',
+      );
+
+      expect(result).toEqual([]);
+      expect(mockBuildMultiVaultWithdrawBatch).not.toHaveBeenCalled();
+    });
+
+    it('propagates errors from Core buildMoneyAccountMultiVaultWithdrawBatch', async () => {
+      mockBuildMultiVaultWithdrawBatch.mockRejectedValueOnce(
+        new Error('Insufficient vault shares'),
+      );
+
+      await expect(
+        updateMoneyAccountWithdrawTokenAmount(MOCK_TX_META, '1'),
+      ).rejects.toThrow('Insufficient vault shares');
+    });
+
     it('returns two UpdateTransactionPayAmountCall entries with nestedTransactionIndex 0 and 1', async () => {
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
