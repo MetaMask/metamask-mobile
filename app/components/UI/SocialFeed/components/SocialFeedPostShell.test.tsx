@@ -1724,7 +1724,7 @@ describe('SocialFeedPostShell', () => {
       });
       expect(screen.getByText('See original')).toBeOnTheScreen();
       expect(announce).toHaveBeenCalledWith(
-        'This content is in Korean. Translated to English',
+        'This content is in Korean. Translated',
       );
       announce.mockRestore();
       expect(screen.queryByText('이 내용은 한국어입니다.')).toBeNull();

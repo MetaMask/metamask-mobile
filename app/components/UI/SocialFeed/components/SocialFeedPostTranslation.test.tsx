@@ -237,9 +237,7 @@ describe('SocialFeedPostTranslation', () => {
       expect(screen.getByText('Translated comment')).toBeOnTheScreen();
     });
     expect(screen.getByText('See original')).toBeOnTheScreen();
-    expect(announce).toHaveBeenCalledWith(
-      'Translated comment Translated to English',
-    );
+    expect(announce).toHaveBeenCalledWith('Translated comment Translated');
 
     fireEvent.press(
       screen.getByTestId(
@@ -434,7 +432,7 @@ describe('SocialFeedPostTranslation', () => {
     });
   });
 
-  it('handles error / 429 failure gracefully and allows retry', async () => {
+  it('keeps the original caption and shows retry when translation fails', async () => {
     mockTranslateComment.mockResolvedValueOnce({ state: 'translationFailed' });
     renderTranslation(createPost({ sourceLanguage: 'ko' }), {
       currentLocale: 'en_US',
@@ -452,12 +450,30 @@ describe('SocialFeedPostTranslation', () => {
       ).toBeOnTheScreen();
     });
     expect(screen.getByText('Original comment')).toBeOnTheScreen();
+  });
 
-    mockTranslateComment.mockResolvedValueOnce({
-      state: 'translated',
-      sourceLanguage: 'ko',
-      translations: { en: 'Retried translation' },
+  it('replaces the caption after a failed translation is retried successfully', async () => {
+    mockTranslateComment
+      .mockResolvedValueOnce({ state: 'translationFailed' })
+      .mockResolvedValueOnce({
+        state: 'translated',
+        sourceLanguage: 'ko',
+        translations: { en: 'Retried translation' },
+      });
+    renderTranslation(createPost({ sourceLanguage: 'ko' }), {
+      currentLocale: 'en_US',
     });
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRANSLATION_RETRY}-post-1`,
+        ),
+      ).toBeOnTheScreen();
+    });
+
     fireEvent.press(
       screen.getByTestId(
         `${SocialFeedPostShellSelectorsIDs.TRANSLATION_RETRY}-post-1`,
@@ -535,7 +551,7 @@ describe('SocialFeedPostTranslation', () => {
       ).toBeOnTheScreen();
     });
     expect(screen.getByText('Original comment')).toBeOnTheScreen();
-    expect(screen.queryByText('Translated to English')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Translated')).not.toBeOnTheScreen();
     expect(announce).toHaveBeenLastCalledWith("Couldn't translate.");
     announce.mockRestore();
   });

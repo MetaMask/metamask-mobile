@@ -20,9 +20,9 @@ const getI18nLocaleSnapshot = (): string => I18n?.locale ?? DEFAULT_LANGUAGE;
 /**
  * Returns the user's normalized ISO 639-1 language code.
  *
- * Reads from `PreferencesController` via `selectUserLanguage` and also
- * subscribes to `I18nEvents` (`localeChanged`) so changing the app language
- * in Settings immediately updates the feed without a restart.
+ * Prefers `PreferencesController.currentLocale` when set, otherwise the live
+ * `I18n.locale` snapshot. Subscribes to `I18nEvents` (`localeChanged`) so
+ * changing the app language in Settings updates the feed without a restart.
  */
 export const useUserLanguage = (): string => {
   // Subscribing triggers a re-render when `setLocale()` updates `I18n.locale`.

@@ -357,7 +357,7 @@ describe('SocialFeed', () => {
     expect(mockUseSocialFeed).not.toHaveBeenCalled();
   });
 
-  it('reads and normalizes user language from PreferencesController and passes it down', () => {
+  it('passes normalized PreferencesController locale to content-mode posts', () => {
     mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
 
     renderWithProvider(
@@ -380,7 +380,9 @@ describe('SocialFeed', () => {
         userLanguage: 'pt',
       }),
     );
+  });
 
+  it('passes normalized PreferencesController locale to the virtualized feed', () => {
     renderWithProvider(
       <SocialFeed
         {...query}

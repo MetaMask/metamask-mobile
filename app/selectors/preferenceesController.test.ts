@@ -18,6 +18,7 @@ import {
   selectIsTokenNetworkFilterEqualCurrentNetwork,
   normalizeLanguageCode,
   selectCurrentLocale,
+  selectPreferencesLocale,
   selectUserLanguage,
 } from './preferencesController';
 
@@ -187,8 +188,8 @@ describe('Preferences Selectors', () => {
     );
   });
 
-  describe('selectCurrentLocale and selectUserLanguage', () => {
-    it('reads and normalizes currentLocale from PreferencesController', () => {
+  describe('selectPreferencesLocale, selectCurrentLocale and selectUserLanguage', () => {
+    it('reads currentLocale from PreferencesController', () => {
       const state = {
         engine: {
           backgroundState: {
@@ -200,11 +201,12 @@ describe('Preferences Selectors', () => {
         },
       } as unknown as RootState;
 
+      expect(selectPreferencesLocale(state)).toBe('pt-BR');
       expect(selectCurrentLocale(state)).toBe('pt-BR');
       expect(selectUserLanguage(state)).toBe('pt');
     });
 
-    it('reads and normalizes preferences.currentLocale when nested', () => {
+    it('reads nested preferences.currentLocale when the top-level locale is unset', () => {
       const state = {
         engine: {
           backgroundState: {
@@ -216,8 +218,13 @@ describe('Preferences Selectors', () => {
         },
       } as unknown as RootState;
 
+      expect(selectPreferencesLocale(state)).toBe('en_US');
       expect(selectCurrentLocale(state)).toBe('en_US');
       expect(selectUserLanguage(state)).toBe('en');
+    });
+
+    it('returns undefined from selectPreferencesLocale when no locale is stored', () => {
+      expect(selectPreferencesLocale(mockRootState)).toBeUndefined();
     });
 
     it('falls back to en when PreferencesController has no valid locale', () => {
@@ -232,6 +239,7 @@ describe('Preferences Selectors', () => {
         },
       } as unknown as RootState;
 
+      expect(selectPreferencesLocale(state)).toBe('invalid-locale');
       expect(selectUserLanguage(state)).toBe('en');
     });
   });

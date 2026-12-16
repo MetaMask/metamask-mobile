@@ -231,7 +231,17 @@ const TranslationStatus = ({
   }
 
   if (phase === 'translated') {
-    return null;
+    return (
+      <Text
+        variant={TextVariant.BodySm}
+        fontWeight={FontWeight.Medium}
+        color={TextColor.TextAlternative}
+        accessibilityLiveRegion="polite"
+        testID={`${SocialFeedPostShellSelectorsIDs.TRANSLATED}-${postId}`}
+      >
+        {strings('social_leaderboard.translation.translated')}
+      </Text>
+    );
   }
 
   return (
@@ -246,8 +256,8 @@ const TranslationStatus = ({
 export interface SocialFeedPostTranslationProps {
   post: SocialV1FeedPost;
   /**
-   * User's normalized ISO 639-1 language code. When omitted, reads from
-   * `PreferencesController` via `selectUserLanguage`.
+   * User's normalized ISO 639-1 language code. When omitted, reads live
+   * locale from `useUserLanguage`.
    */
   userLanguage?: string;
 }
@@ -297,13 +307,11 @@ const SocialFeedPostTranslation = ({
           ? strings('social_leaderboard.translation.failed')
           : showsOriginal
             ? visibleComment
-            : targetLanguage === DEFAULT_LANGUAGE
-              ? `${visibleComment} ${strings(
-                  'social_leaderboard.translation.translated_to_english',
-                )}`
-              : visibleComment;
+            : `${visibleComment} ${strings(
+                'social_leaderboard.translation.translated',
+              )}`;
     AccessibilityInfo.announceForAccessibility(announcement);
-  }, [phase, showsOriginal, targetLanguage, visibleComment]);
+  }, [phase, showsOriginal, visibleComment]);
 
   const onTranslate = () => {
     const { commentId } = post;
