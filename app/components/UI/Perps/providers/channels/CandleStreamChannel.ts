@@ -529,6 +529,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     const hasCachedData = this.cache.has(cacheKey);
     const duration = hasCachedData ? TimeDuration.OneDay : TimeDuration.OneWeek;
     let deliveryCount = 0;
+    // The controller reports every failed retry; subscribers hear one error
+    // per outage, and the next delivery ends it.
+    let hasReportedError = false;
     const subscribedNetwork = Engine.context.PerpsController.state?.isTestnet
       ? 'testnet'
       : 'mainnet';
@@ -549,6 +552,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
         ) {
           return;
         }
+        hasReportedError = false;
 
         if (__DEV__) {
           deliveryCount += 1;
@@ -591,6 +595,11 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
             error: error.message,
           },
         );
+
+        if (hasReportedError) {
+          return;
+        }
+        hasReportedError = true;
 
         // Notify all subscribers for this cacheKey of the error
         const matchingSubscribers = Array.from(

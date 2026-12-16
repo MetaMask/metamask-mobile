@@ -2183,6 +2183,35 @@ describe('CandleStreamChannel', () => {
       expect(callback).toHaveBeenCalledWith(mockCandleData);
     });
 
+    it('reports one error per outage while the controller retries', () => {
+      let controllerParams: ControllerCandleParams | undefined;
+      mockSubscribeToCandles.mockImplementation(
+        (params: ControllerCandleParams) => {
+          controllerParams = params;
+          return jest.fn();
+        },
+      );
+      const onError = jest.fn();
+      channel.subscribe({
+        symbol: 'BTC',
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+        callback: jest.fn(),
+        onError,
+      });
+      flushConnectDebounce();
+
+      controllerParams?.onError(new Error('first attempt'));
+      controllerParams?.onError(new Error('retry attempt'));
+      controllerParams?.callback(mockCandleData);
+      controllerParams?.onError(new Error('next outage'));
+
+      expect(onError.mock.calls).toEqual([
+        [new Error('first attempt')],
+        [new Error('next outage')],
+      ]);
+    });
+
     it('keeps the controller subscription when the error is reported while subscribing', () => {
       let controllerParams: ControllerCandleParams | undefined;
       const mockUnsubscribe = jest.fn();
