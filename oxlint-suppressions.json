@@ -24863,11 +24863,6 @@
       "count": 4
     }
   },
-  "tests/llm-workflow/__tests__/state-snapshot.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 4
-    }
-  },
   "tests/llm-workflow/utils.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
