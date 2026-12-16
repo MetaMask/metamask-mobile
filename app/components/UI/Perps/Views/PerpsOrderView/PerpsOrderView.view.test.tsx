@@ -41,6 +41,8 @@ import {
 import ExtendedKeyringTypes from '../../../../../constants/keyringTypes';
 import Engine from '../../../../../core/Engine';
 import EngineService from '../../../../../core/EngineService';
+import { perpsLeverageExchangePromptDismissedKey } from '../../../../../constants/storage';
+import StorageWrapper from '../../../../../store/storage-wrapper';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
@@ -2390,8 +2392,11 @@ describe('leverage exchange prompt', () => {
     };
   };
 
-  afterEach(() => {
+  afterEach(async () => {
     restoreGetMarkets();
+    await StorageWrapper.removeItem(
+      perpsLeverageExchangePromptDismissedKey('ETH'),
+    );
   });
 
   const openLeverageAtMax = async (
