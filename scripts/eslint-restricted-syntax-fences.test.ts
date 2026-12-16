@@ -319,6 +319,15 @@ describe('restricted RefreshControl imports', () => {
     ).toHaveLength(1);
   });
 
+  it('bans a direct react-native-gesture-handler RefreshControl import', () => {
+    expect(
+      lintImport(
+        SPACING_FILE,
+        'import { RefreshControl } from "react-native-gesture-handler";\n',
+      ),
+    ).toHaveLength(1);
+  });
+
   it('allows type-only RefreshControl imports', () => {
     expect(
       lintImport(

@@ -429,7 +429,14 @@ export default [
               importNames: ['RefreshControl'],
               allowTypeImports: true,
               message:
-                'Import PullToRefresh or PullToRefreshScrollView from app/component-library/components-temp/PullToRefresh instead of react-native RefreshControl. Direct native controls skip the Fox pull-to-refresh experience and its device-capability fallback.',
+                'Import PullToRefresh or PullToRefreshScrollView from app/component-library/components-temp/PullToRefresh instead of react-native RefreshControl. Direct native controls skip the Fox pull-to-refresh experience and its device-capability fallback. If native RefreshControl is genuinely required, suppress with `// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- <reason>`.',
+            },
+            {
+              name: 'react-native-gesture-handler',
+              importNames: ['RefreshControl'],
+              allowTypeImports: true,
+              message:
+                'Import PullToRefresh or PullToRefreshScrollView from app/component-library/components-temp/PullToRefresh instead of react-native-gesture-handler RefreshControl. Direct native controls skip the Fox pull-to-refresh experience and its device-capability fallback. If native RefreshControl is genuinely required, suppress with `// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- <reason>`.',
             },
           ],
         },

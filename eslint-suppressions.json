@@ -104,11 +104,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Bridge/Views/BridgeView/BridgeLimitOrderView/index.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/UI/Bridge/Views/BridgeView/BridgeRecurringBuyView/index.tsx": {
     "@typescript-eslint/no-restricted-imports": {
       "count": 1
@@ -172,11 +167,6 @@
   "app/components/UI/BrowserUrlBar/BrowserUrlBar.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
-    }
-  },
-  "app/components/UI/Card/Views/CardTransactionHistory/CardTransactionHistory.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
     }
   },
   "app/components/UI/Card/Views/CardWelcome/CardWelcome.tsx": {
@@ -279,11 +269,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Money/Views/MoneyAccountStatusView/MoneyAccountStatusView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/UI/Money/components/MoneySheetOptionsList/MoneySheetOptionsList.styles.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1
@@ -361,11 +346,6 @@
   },
   "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
   },
@@ -597,11 +577,6 @@
       "count": 1
     }
   },
-  "app/components/UI/PredictNext/views/PredictEvent/internal/upDown/UpDownEventBody.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/UI/PredictNext/views/PredictOrderFlow/PredictOrderFlow.view.test.tsx": {
     "component-view/no-restricted-syntax": {
       "count": 2
@@ -687,11 +662,6 @@
       "count": 15
     }
   },
-  "app/components/UI/Ramp/Views/NativeFlow/BankDetails.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/UI/Ramp/Views/NativeFlow/EnterAddress.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1
@@ -704,11 +674,6 @@
   },
   "app/components/UI/Ramp/Views/NativeFlow/StateSelector.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Ramp/Views/OrderDetails/OrderDetails.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
   },
@@ -735,26 +700,6 @@
   "app/components/UI/ReviewModal/styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 3
-    }
-  },
-  "app/components/UI/Rewards/Views/BenefitsFullView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Rewards/Views/OndoCampaignPortfolioView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Rewards/Views/RewardsVipTransactionsView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Rewards/components/Money/TradingActivityListView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
     }
   },
   "app/components/UI/Rewards/components/RewardPointsAnimation/index.styles.tsx": {
@@ -940,11 +885,6 @@
       "count": 8
     }
   },
-  "app/components/Views/CashTokensFullView/CashTokensFullView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/Views/ConnectQRHardware/Instruction/styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1
@@ -1088,11 +1028,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/ProHub.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/Views/Quiz/QuizContent/styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 4
@@ -1143,11 +1078,6 @@
       "count": 1
     }
   },
-  "app/components/Views/SitesFullView/SitesFullView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/Views/Snaps/KeyringSnapRemovalWarning/KeyringSnapRemovalWarning.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
@@ -1163,11 +1093,6 @@
       "count": 2
     }
   },
-  "app/components/Views/SocialLeaderboard/FeedView/FeedView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/MyProfileView/components/MyProfileHeader.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1
@@ -1178,17 +1103,7 @@
       "count": 1
     }
   },
-  "app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/TraderPositionView/TraderPositionView.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/TraderProfileView.tsx": {
     "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
