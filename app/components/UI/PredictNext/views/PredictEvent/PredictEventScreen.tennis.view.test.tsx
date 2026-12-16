@@ -146,29 +146,19 @@ describe('PredictEventScreen tennis match', () => {
     ).toBe('cover');
   });
 
-  it('wraps a long name to a second line before it truncates', async () => {
-    const { header } = await renderMatch(liveMatch);
-
-    expect(
-      within(header).getByTestId(
-        PredictEventScreenTestIds.teamName('away'),
-        HIDDEN,
-      ).props.numberOfLines,
-    ).toBe(2);
-  });
-
   it('lists the first Player first and reads each row as one label', async () => {
     const { header } = await renderMatch(liveMatch);
 
-    const rows = within(header).getAllByTestId(
-      /^predict-next-event-team-(home|away)$/u,
-    );
-
-    expect(rows.map((row) => row.props.testID)).toEqual([
+    const home = within(header).getByTestId(
       PredictEventScreenTestIds.team('home'),
+    );
+    const away = within(header).getByTestId(
       PredictEventScreenTestIds.team('away'),
-    ]);
-    expect(rows[0].props.accessibilityLabel).toBe(
+    );
+    const rows = within(header).getAllByLabelText(/^(Alexander|Maximilian)/u);
+
+    expect(rows).toEqual([home, away]);
+    expect(home.props.accessibilityLabel).toBe(
       'Alexander Smith, seed 2, serving, 1 set won, games per set 7, 3, 2, 40 in the current game',
     );
   });

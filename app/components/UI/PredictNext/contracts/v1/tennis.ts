@@ -4,7 +4,6 @@ import {
   enums,
   integer,
   mask,
-  number,
   object,
   optional,
   refine,
@@ -15,22 +14,18 @@ import {
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import type { PredictTennis } from '../../types';
 
-/**
- * A non-negative whole number. Also read from a digit string, since the
- * backend contract (PRED-1773) does not pin numbers vs strings for counts.
- */
-const count = coerce(
-  refine(integer(), 'PredictTennisCount', (value) => value >= 0),
-  string(),
-  (value) => (/^\d+$/.test(value) ? Number(value) : value),
+/** Games or tiebreak points: a whole number, zero included. */
+const count = refine(integer(), 'PredictTennisCount', (value) => value >= 0);
+
+/** Best of, or a seed: a whole number above zero. An unseeded Player has none. */
+const positiveCount = refine(
+  integer(),
+  'PredictTennisPositiveCount',
+  (value) => value > 0,
 );
 
-/** Current game points as shown (`0`, `15`, `40`, `AD`). Numbers read as text. */
-const points = coerce(
-  refine(string(), 'PredictTennisPoints', (value) => value.trim().length > 0),
-  number(),
-  (value) => String(value),
-);
+/** Points of the game in play as shown (`0`, `15`, `40`, `AD`). */
+const points = string();
 
 const side = enums(['home', 'away'] as const);
 
@@ -45,11 +40,13 @@ const tennisStruct = object({
   tour: optional(string()),
   tournamentName: optional(string()),
   round: optional(string()),
-  bestOf: optional(count),
+  bestOf: optional(positiveCount),
   sets: array(tennisSet),
   currentGame: optional(object({ home: points, away: points })),
   server: optional(side),
-  seed: optional(object({ home: optional(count), away: optional(count) })),
+  seed: optional(
+    object({ home: optional(positiveCount), away: optional(positiveCount) }),
+  ),
 }) as unknown as Struct<PredictTennis, unknown>;
 
 /**

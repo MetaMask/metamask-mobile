@@ -235,24 +235,39 @@ describe('game frames with a tennis block', () => {
     expect(parsePredictLiveDataServerFrame(tennisFrame)).toEqual(tennisFrame);
   });
 
-  it('reads numeric strings and numbers for counts and points', () => {
+  it.each([
+    ['a count sent as a string', { sets: [{ home: '6', away: 4 }] }],
+    [
+      'points sent as numbers',
+      { sets: [], currentGame: { home: 15, away: 0 } },
+    ],
+    ['a negative count', { sets: [{ home: -1, away: 4 }] }],
+    ['a fractional count', { sets: [{ home: 6.5, away: 4 }] }],
+    ['a best-of of zero', { bestOf: 0, sets: [] }],
+    ['a seed of zero', { sets: [], seed: { home: 0 } }],
+  ])('drops a tennis block with %s', (_case, tennis) => {
     const frame = parsePredictLiveDataServerFrame({
       ...tennisFrame,
-      game: {
-        ...tennisFrame.game,
-        tennis: {
-          bestOf: '5',
-          sets: [{ home: '6', away: '4' }],
-          currentGame: { home: 15, away: 0 },
-        },
-      },
+      game: { ...tennisFrame.game, tennis },
     });
 
-    expect(frame?.type === 'game' && frame.game.tennis).toEqual({
-      bestOf: 5,
-      sets: [{ home: 6, away: 4 }],
-      currentGame: { home: '15', away: '0' },
+    expect(frame).toMatchObject({
+      type: 'game',
+      game: { status: 'in_progress' },
     });
+    expect(frame?.type === 'game' && frame.game.tennis).toBeUndefined();
+  });
+
+  it('accepts zero games and tiebreak points', () => {
+    const tennis = {
+      sets: [{ home: 7, away: 6, homeTiebreak: 7, awayTiebreak: 0 }],
+    };
+    const frame = parsePredictLiveDataServerFrame({
+      ...tennisFrame,
+      game: { ...tennisFrame.game, tennis },
+    });
+
+    expect(frame?.type === 'game' && frame.game.tennis).toEqual(tennis);
   });
 
   it('strips unknown fields inside the tennis block', () => {

@@ -70,6 +70,7 @@ describe('getTennisSetCells', () => {
 
   it('shows both tiebreak scores while a tiebreak is in play', () => {
     const game = withGame({
+      score: { home: '0', away: '0' },
       tennis: {
         sets: [{ home: 6, away: 6, homeTiebreak: 5, awayTiebreak: 4 }],
       },
@@ -85,6 +86,7 @@ describe('getTennisSetCells', () => {
 
   it('shows a tiebreak of 0 on the side that lost it', () => {
     const game = withGame({
+      score: { home: '1', away: '0' },
       tennis: {
         sets: [{ home: 7, away: 6, homeTiebreak: 7, awayTiebreak: 0 }],
       },
@@ -98,6 +100,7 @@ describe('getTennisSetCells', () => {
   it('shows every set of a five-set match', () => {
     const game = withGame({
       status: 'completed',
+      score: { home: '3', away: '2' },
       tennis: {
         sets: [
           { home: 6, away: 4 },
@@ -118,27 +121,71 @@ describe('getTennisSetCells', () => {
     ]);
   });
 
-  it('marks a finished last set won', () => {
-    const game = withGame({ tennis: { sets: [{ home: 6, away: 3 }] } });
+  it('marks a finished last set won from the sets won', () => {
+    const game = withGame({
+      score: { home: '1', away: '0' },
+      tennis: { sets: [{ home: 6, away: 3 }] },
+    });
 
     expect(getTennisSetCells(game, 'home')).toEqual([{ games: 6, won: true }]);
   });
 
-  it('marks the last set won when the match is over, even if retired', () => {
+  it('leaves the unfinished last set unwon after a retirement', () => {
+    // The API's retirement example: play stopped at 6-4, 2-1 with 1-0 in sets.
     const game = withGame({
       status: 'completed',
+      score: { home: '1', away: '0' },
       tennis: {
         sets: [
           { home: 6, away: 4 },
-          { home: 3, away: 1 },
+          { home: 2, away: 1 },
         ],
       },
     });
 
     expect(getTennisSetCells(game, 'home').map(({ won }) => won)).toEqual([
       true,
-      true,
+      false,
     ]);
+  });
+
+  it('marks a short set won without assuming six games', () => {
+    const game = withGame({
+      score: { home: '1', away: '0' },
+      tennis: { sets: [{ home: 4, away: 2 }] },
+    });
+
+    expect(getTennisSetCells(game, 'home')).toEqual([{ games: 4, won: true }]);
+  });
+
+  describe('without sets won', () => {
+    it('reads a finished six-game last set from its games', () => {
+      const game = withGame({
+        score: undefined,
+        tennis: { sets: [{ home: 6, away: 3 }] },
+      });
+
+      expect(getTennisSetCells(game, 'home')).toEqual([
+        { games: 6, won: true },
+      ]);
+    });
+
+    it('leaves a last set in play unwon', () => {
+      const game = withGame({
+        score: undefined,
+        tennis: {
+          sets: [
+            { home: 6, away: 4 },
+            { home: 3, away: 1 },
+          ],
+        },
+      });
+
+      expect(getTennisSetCells(game, 'home').map(({ won }) => won)).toEqual([
+        true,
+        false,
+      ]);
+    });
   });
 
   it('has no cells before the first set', () => {

@@ -41,18 +41,36 @@ const tiebreakOf = (
 ): number | undefined =>
   side === 'home' ? set.homeTiebreak : set.awayTiebreak;
 
+const parseSetsWon = (value: string | undefined): number | undefined =>
+  value !== undefined && /^\d+$/u.test(value) ? Number(value) : undefined;
+
 /**
- * Whether a set is over. Every set but the last is over; the last is over
- * when the match is over or the games show a finished set (6 with a 2-game
- * lead, or 7 after 5 or 6), as the legacy tennis parser read them.
+ * How many sets are finished: the sets won by both Players, from `score`.
+ * Undefined when `score` is missing or not two whole numbers.
+ */
+const getFinishedSetCount = (game: PredictGame): number | undefined => {
+  const home = parseSetsWon(game.score?.home);
+  const away = parseSetsWon(game.score?.away);
+  return home === undefined || away === undefined ? undefined : home + away;
+};
+
+/**
+ * Whether a set is over. With `score`, the first sets-won-by-both sets are
+ * over and the rest are not. This holds for a retirement, where the match ends
+ * with the last set unfinished, and for short sets. Without `score`, every
+ * set but the last is over, and the last is over when the games show a
+ * finished six-game set (6 with a 2-game lead, or 7 after 5 or 6).
  */
 const isSetOver = (
   set: PredictTennisSet,
   index: number,
   count: number,
-  matchOver: boolean,
+  finishedSets: number | undefined,
 ): boolean => {
-  if (index < count - 1 || matchOver) {
+  if (finishedSets !== undefined) {
+    return index < finishedSets;
+  }
+  if (index < count - 1) {
     return true;
   }
   const high = Math.max(set.home, set.away);
@@ -70,11 +88,11 @@ export const getTennisSetCells = (
   side: PredictTennisSide,
 ): TennisSetCell[] => {
   const sets = game.tennis?.sets ?? [];
-  const matchOver = game.status === 'completed';
+  const finishedSets = getFinishedSetCount(game);
   return sets.map((set, index) => {
     const games = set[side];
     const opponentGames = set[opposite(side)];
-    const over = isSetOver(set, index, sets.length, matchOver);
+    const over = isSetOver(set, index, sets.length, finishedSets);
     const won = over && games > opponentGames;
     const tiebreak = tiebreakOf(set, side);
     const showTiebreak = tiebreak !== undefined && games <= opponentGames;

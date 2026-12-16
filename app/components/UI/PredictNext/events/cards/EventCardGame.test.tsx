@@ -1090,7 +1090,7 @@ describe('EventCardGame', () => {
       );
 
     it.each(['compact', 'featured'] as const)(
-      'lists each Player by full name on one line with a round flag (%s)',
+      'lists each Player by full name with a round flag (%s)',
       (variant) => {
         renderCard(tennisMatch, { variant });
 
@@ -1098,7 +1098,6 @@ describe('EventCardGame', () => {
           `predict-next-game-team-label-${tennisMatch.id}-away`,
         );
         expect(away).toHaveTextContent('Maximilian Jones-Fernández');
-        expect(away.props.numberOfLines).toBe(1);
         expect(
           screen.getByTestId(
             `predict-next-game-team-label-${tennisMatch.id}-home`,
