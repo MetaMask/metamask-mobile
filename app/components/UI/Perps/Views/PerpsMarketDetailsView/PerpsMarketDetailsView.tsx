@@ -229,7 +229,7 @@ import { selectMarketInsightsPerpsEnabled } from '../../../../../selectors/featu
 import {
   selectPerpsDefaultProvider,
   selectPerpsEligibility,
-  selectPerpsProvider,
+  selectPerpsOrderProvider,
 } from '../../selectors/perpsController';
 import { useComplianceGate } from '../../../Compliance';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
@@ -382,7 +382,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     analyticsContext,
   } = route.params || {};
   const { track } = usePerpsEventTracking();
-  const activeProvider = useSelector(selectPerpsProvider);
   // The saved default drives the sheet's Default tag and per-order resolution.
   const defaultProvider =
     useSelector(selectPerpsDefaultProvider) ?? PROVIDER_CONFIG.DefaultProvider;
@@ -395,11 +394,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Get full market data from stream to ensure all fields (including maxLeverage) are available
   // This handles cases where navigation passes minimal market data (e.g., from Recent Activity)
   // Skip fetching if routeMarket has a formatted maxLeverage, unless it is HIP-3 without marketType.
+  // Same default Pro uses: the live order venue, which is the saved default
+  // in aggregated mode.
   const defaultCandidateProvider =
-    activeProvider !== undefined &&
-    activeProvider !== PROVIDER_CONFIG.AggregatedProvider
-      ? activeProvider
-      : PROVIDER_CONFIG.DefaultProvider;
+    useSelector(selectPerpsOrderProvider) ?? PROVIDER_CONFIG.DefaultProvider;
   const needsEnrichment = needsPerpsMarketCatalog({
     routeMarket,
     routeProviderId,

@@ -44,7 +44,7 @@ import {
   PERPS_EVENT_VALUE,
   TimeDuration,
   type Order,
-  type PerpsActiveProviderMode,
+  type PerpsProviderType,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
 import {
@@ -59,7 +59,7 @@ const mockPerpsAdvancedChartRender = jest.fn();
 let mockMarketContextKey = 'testnet|hyperliquid|1';
 let mockMarketContextReady = true;
 let mockConnectionInitialized = true;
-let mockActiveProvider: PerpsActiveProviderMode | undefined;
+let mockOrderProvider: PerpsProviderType | null = null;
 
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 jest.mock('../../../../../util/haptics');
@@ -379,7 +379,7 @@ jest.mock('../../hooks/stream/usePerpsLiveAccount', () => ({
 // Mock the selector module first
 jest.mock('../../selectors/perpsController', () => ({
   selectPerpsEligibility: jest.fn(),
-  selectPerpsProvider: jest.fn(),
+  selectPerpsOrderProvider: jest.fn(),
   createSelectIsWatchlistMarket: jest.fn(() => jest.fn(() => false)),
 }));
 
@@ -1068,9 +1068,9 @@ describe('PerpsMarketDetailsView', () => {
     const mockSelectPerpsEligibility = jest.requireMock(
       '../../selectors/perpsController',
     ).selectPerpsEligibility;
-    const mockSelectPerpsProvider = jest.requireMock(
+    const mockSelectPerpsOrderProvider = jest.requireMock(
       '../../selectors/perpsController',
-    ).selectPerpsProvider;
+    ).selectPerpsOrderProvider;
     const mockSelectPerpsChartPreferredCandlePeriod = jest.requireMock(
       '../../selectors/chartPreferences',
     ).selectPerpsChartPreferredCandlePeriod;
@@ -1078,8 +1078,8 @@ describe('PerpsMarketDetailsView', () => {
       if (selector === mockSelectPerpsEligibility) {
         return true;
       }
-      if (selector === mockSelectPerpsProvider) {
-        return mockActiveProvider;
+      if (selector === mockSelectPerpsOrderProvider) {
+        return mockOrderProvider;
       }
       if (selector === selectPerpsRelatedMarketsEnabledFlag) {
         return false;
@@ -1092,7 +1092,7 @@ describe('PerpsMarketDetailsView', () => {
       }
       return undefined;
     });
-    mockActiveProvider = undefined;
+    mockOrderProvider = null;
 
     // Reset notification feature flag to default
     mockIsNotificationsFeatureEnabled.mockReturnValue(true);
@@ -5681,26 +5681,26 @@ describe('PerpsMarketDetailsView', () => {
     it.each([
       {
         name: 'explicit route provider',
-        activeProvider: 'hyperliquid' as const,
+        orderProvider: 'hyperliquid' as const,
         routeProvider: 'lighter' as const,
         expectedProvider: 'lighter' as const,
       },
       {
-        name: 'concrete active provider',
-        activeProvider: 'lighter' as const,
+        name: 'order provider when the route has none',
+        orderProvider: 'lighter' as const,
         routeProvider: undefined,
         expectedProvider: 'lighter' as const,
       },
       {
-        name: 'default provider in aggregated mode',
-        activeProvider: 'aggregated' as const,
+        name: 'built-in default when no order provider is resolved',
+        orderProvider: null,
         routeProvider: undefined,
         expectedProvider: 'hyperliquid' as const,
       },
     ])(
       'selects the $name from duplicate symbols',
-      async ({ activeProvider, routeProvider, expectedProvider }) => {
-        mockActiveProvider = activeProvider;
+      async ({ orderProvider, routeProvider, expectedProvider }) => {
+        mockOrderProvider = orderProvider;
         mockRouteParams.market = {
           symbol: 'BTC',
           name: 'Bitcoin',
@@ -5755,9 +5755,9 @@ describe('PerpsMarketDetailsView', () => {
     );
 
     it(
-      'uses a providerless candidate as the concrete active provider',
+      'uses a providerless candidate as the order provider',
       async () => {
-        mockActiveProvider = 'lighter';
+        mockOrderProvider = 'lighter';
         mockRouteParams.market = {
           symbol: 'BTC',
           name: 'Bitcoin',
