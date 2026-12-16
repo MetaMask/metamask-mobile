@@ -30,7 +30,7 @@ describe('getMoneyHomeCard', () => {
       vbaCard: card('finish_verification'),
     });
 
-    expect(result).toEqual({ type: 'srp_backup' });
+    expect(result).toEqual({ type: 'money_account_srp_backup' });
   });
 
   it('returns the SRP backup banner before onboarding', () => {
@@ -40,7 +40,7 @@ describe('getMoneyHomeCard', () => {
       isVbaEligible: false,
     });
 
-    expect(result).toEqual({ type: 'srp_backup' });
+    expect(result).toEqual({ type: 'money_account_srp_backup' });
   });
 
   it('returns none while VBA eligibility is loading', () => {

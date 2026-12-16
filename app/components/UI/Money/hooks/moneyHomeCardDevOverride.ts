@@ -81,9 +81,9 @@ export const MONEY_HOME_CARD_DEV_OVERRIDES: readonly MoneyHomeCardDevOverride[] 
       card: { type: 'none' },
     },
     {
-      id: 'srp_backup',
+      id: 'money_account_srp_backup',
       label: '12. Funded SRP account: Back up Secret Recovery Phrase',
-      card: { type: 'srp_backup' },
+      card: { type: 'money_account_srp_backup' },
     },
   ];
 

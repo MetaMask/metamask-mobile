@@ -673,7 +673,7 @@ const MoneyHomeView = () => {
   const isEmptyState = layout.isEmptyState;
 
   const runtimeHomeCard: MoneyHomeCard =
-    liveHomeCard.type === 'srp_backup'
+    liveHomeCard.type === 'money_account_srp_backup'
       ? liveHomeCard
       : (routingVbaCard ?? layout.homeCard);
 
@@ -1652,7 +1652,7 @@ const MoneyHomeView = () => {
         {mfaStatus === 'not_set_up' ? (
           <MoneyMfaSetupCard onSetUp={handleMfaSetUpPress} isGlass={isGlass} />
         ) : null}
-        {moneyHomeCard.type === 'srp_backup' && (
+        {moneyHomeCard.type === 'money_account_srp_backup' && (
           <Box className="mt-2 px-4">
             <MoneySrpBackupBanner
               analyticsContext={{ screenName: SCREEN_NAMES.MONEY_HOME }}

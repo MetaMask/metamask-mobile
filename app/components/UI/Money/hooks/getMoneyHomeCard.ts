@@ -6,13 +6,13 @@ export type MoneyHomeVbaVariant = Exclude<VbaHomeCard['type'], 'none'>;
 /**
  * The one card Money home renders.
  *
- * `srp_backup` is the funded Money account SRP backup reminder. `vba` is an
- * identity-status card. `onboarding` is the existing Add funds / Get card
- * stepper, which picks its own step. `none` leaves the slot empty.
+ * `money_account_srp_backup` is the funded Money account SRP backup reminder.
+ * `vba` is an identity-status card. `onboarding` is the existing Add funds /
+ * Get card stepper, which picks its own step. `none` leaves the slot empty.
  */
 export type MoneyHomeCard =
   | { type: 'none' }
-  | { type: 'srp_backup' }
+  | { type: 'money_account_srp_backup' }
   | { type: 'vba'; variant: MoneyHomeVbaVariant }
   | { type: 'onboarding' };
 
@@ -69,7 +69,7 @@ export interface MoneyHomeCardInputs {
  */
 export function getMoneyHomeCard(inputs: MoneyHomeCardInputs): MoneyHomeCard {
   if (inputs.showSrpBackupBanner) {
-    return { type: 'srp_backup' };
+    return { type: 'money_account_srp_backup' };
   }
 
   if (inputs.isEligibilityLoading) {

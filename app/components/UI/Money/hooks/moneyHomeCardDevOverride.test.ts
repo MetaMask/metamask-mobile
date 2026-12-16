@@ -25,9 +25,11 @@ describe('moneyHomeCardDevOverride', () => {
   });
 
   it('provides an SRP backup banner override', () => {
-    const override = getMoneyHomeCardDevOverrideById('srp_backup');
+    const override = getMoneyHomeCardDevOverrideById(
+      'money_account_srp_backup',
+    );
 
-    expect(override?.card).toEqual({ type: 'srp_backup' });
+    expect(override?.card).toEqual({ type: 'money_account_srp_backup' });
   });
 
   it('stores a VBA-region Get started override and notifies subscribers', () => {
