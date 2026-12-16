@@ -284,6 +284,17 @@ export function selectCashbackLedger(
   return state.rewardsMoney.cashbackLedger?.[profileId];
 }
 
+/** First page of referral earnings for one Hydra profile. */
+export function selectReferralEarningsLedger(
+  state: RootState,
+  profileId: string | undefined,
+): LedgerEarningEntryDto[] | undefined {
+  if (!profileId) {
+    return undefined;
+  }
+  return state.rewardsMoney.referralEarningsLedger?.[profileId];
+}
+
 /** First page of the unified earnings ledger for one Hydra profile. */
 export function selectEarningsHistory(
   state: RootState,

@@ -8,21 +8,23 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import type { CollectiblesCard } from '../types/collectibles';
-import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import type { CollectiblesInventoryCard } from '../types/collectibles';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { Image } from '../../primitives/Image';
 import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { slabAspectRatio } from '../Collectibles.constants';
 import { ArtworkFallback } from './ArtworkFallback';
 import { CardRarityGlow } from './CardRarityGlow';
 
 interface Props {
-  card: CollectiblesCard;
+  card: CollectiblesInventoryCard;
   buybackLabel?: string;
+  onPress?: () => void;
 }
 
-export function CardTile({ card, buybackLabel }: Props) {
+export function CardTile({ card, buybackLabel, onPress }: Readonly<Props>) {
   const { formatCurrency } = useFormatters();
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
@@ -39,6 +41,7 @@ export function CardTile({ card, buybackLabel }: Props) {
 
   return (
     <Pressable
+      onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={strings('collectibles.collection.card_label', {
         name,
@@ -50,18 +53,21 @@ export function CardTile({ card, buybackLabel }: Props) {
     >
       <View className="overflow-hidden rounded-xl border border-muted bg-default">
         {card.rarity ? <CardRarityGlow rarity={card.rarity} /> : null}
-        <View className="p-2">
+        <View className="p-3">
           {imageUrl && failedImageUrl !== imageUrl ? (
             <Image
               source={{ uri: imageUrl }}
+              recyclingKey={card.cardId}
               contentFit="contain"
-              className="h-56 w-full rounded-lg"
+              className="w-full rounded-lg"
+              style={{ aspectRatio: slabAspectRatio }}
               onError={() => setFailedImageUrl(imageUrl)}
               testID={collectiblesTestIds.collectionTileArt(card.cardId)}
             />
           ) : (
             <ArtworkFallback
-              className="h-56 w-full rounded-lg"
+              className="w-full rounded-lg"
+              style={{ aspectRatio: slabAspectRatio }}
               testID={collectiblesTestIds.collectionTileArtFallback(
                 card.cardId,
               )}
@@ -101,11 +107,7 @@ export function CardTile({ card, buybackLabel }: Props) {
             {subtitle}
           </Text>
         ) : null}
-        <Text
-          variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Bold}
-          numberOfLines={1}
-        >
+        <Text variant={TextVariant.BodyXs} numberOfLines={1}>
           {valueLine}
         </Text>
       </View>

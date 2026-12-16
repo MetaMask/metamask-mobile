@@ -123,6 +123,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signOperation: async () => SIGNED_OPERATION,
@@ -138,6 +139,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken,
       });
@@ -157,6 +159,7 @@ describe('PredictApiReadClient', () => {
             'x-metamask-clientproduct': 'metamask-mobile',
             'x-metamask-clientversion': '7.0.0',
             'x-metamask-clientplatform': 'ios',
+            'x-metamask-analyticsenabled': 'false',
           },
           signal,
         },
@@ -248,6 +251,7 @@ describe('PredictApiReadClient', () => {
     client = new PredictApiReadClient({
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
     });
@@ -263,6 +267,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'not a URL',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
     });
@@ -280,6 +285,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken,
     });
@@ -296,6 +302,7 @@ describe('PredictApiReadClient', () => {
           'x-metamask-clientproduct': 'metamask-mobile',
           'x-metamask-clientversion': '7.0.0',
           'x-metamask-clientplatform': 'ios',
+          'x-metamask-analyticsenabled': 'false',
           Authorization: 'Bearer secret-token',
         },
         signal: undefined,
@@ -304,11 +311,12 @@ describe('PredictApiReadClient', () => {
   });
 
   describe('client context headers', () => {
-    const makeClient = () =>
+    const makeClient = (getAnalyticsEnabled: () => boolean = () => false) =>
       new PredictApiReadClient({
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'android',
+        getAnalyticsEnabled,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation: async () => SIGNED_OPERATION,
@@ -325,6 +333,61 @@ describe('PredictApiReadClient', () => {
       await makeClient().fetchVenueStatus(venueId);
 
       expect(sentHeaders()['x-metamask-clientplatform']).toBe('android');
+    });
+
+    it('sends true when analytics is enabled', async () => {
+      fetchMock.mockResolvedValue(createResponse({ json: {} }));
+
+      await makeClient(() => true).fetchVenueStatus(venueId);
+
+      expect(sentHeaders()['x-metamask-analyticsenabled']).toBe('true');
+    });
+
+    it('sends false when analytics is disabled', async () => {
+      fetchMock.mockResolvedValue(createResponse({ json: {} }));
+
+      await makeClient(() => false).fetchVenueStatus(venueId);
+
+      expect(sentHeaders()['x-metamask-analyticsenabled']).toBe('false');
+    });
+
+    it('sends false when reading the analytics setting throws', async () => {
+      fetchMock.mockResolvedValue(createResponse({ json: {} }));
+
+      await makeClient(() => {
+        throw new Error('analytics state unavailable');
+      }).fetchVenueStatus(venueId);
+
+      expect(sentHeaders()['x-metamask-analyticsenabled']).toBe('false');
+    });
+
+    it('reads the analytics setting for each request', async () => {
+      let enabled = false;
+      const getAnalyticsEnabled = jest.fn(() => enabled);
+      const requestClient = makeClient(getAnalyticsEnabled);
+      fetchMock.mockResolvedValue(createResponse({ json: {} }));
+
+      await requestClient.fetchVenueStatus(venueId);
+      enabled = true;
+      await requestClient.fetchVenueStatus(venueId);
+
+      const firstHeaders = (fetchMock.mock.calls[0][1] as RequestInit)
+        .headers as Record<string, string>;
+      const secondHeaders = (fetchMock.mock.calls[1][1] as RequestInit)
+        .headers as Record<string, string>;
+      expect(firstHeaders['x-metamask-analyticsenabled']).toBe('false');
+      expect(secondHeaders['x-metamask-analyticsenabled']).toBe('true');
+      expect(getAnalyticsEnabled).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends the analytics header on POST requests', async () => {
+      fetchMock.mockResolvedValue(createResponse({ json: { ok: true } }));
+
+      await makeClient(() => true).fetchWithdrawPreview(venueId, {
+        sweepAll: true,
+      });
+
+      expect(sentHeaders()['x-metamask-analyticsenabled']).toBe('true');
     });
   });
 
@@ -352,6 +415,7 @@ describe('PredictApiReadClient', () => {
           'x-metamask-clientproduct': 'metamask-mobile',
           'x-metamask-clientversion': '7.0.0',
           'x-metamask-clientplatform': 'ios',
+          'x-metamask-analyticsenabled': 'false',
           Authorization: 'Bearer secret-token',
         },
         signal,
@@ -372,6 +436,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signRead,
@@ -412,6 +477,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => undefined,
     });
@@ -430,6 +496,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => {
         throw new Error('wallet is locked');
@@ -449,6 +516,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: jest.fn().mockRejectedValue(providerError),
     });
@@ -475,6 +543,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signRead,
@@ -506,6 +575,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signRead,
@@ -539,6 +609,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signRead,
@@ -675,6 +746,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signRead,
@@ -708,6 +780,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
       });
@@ -788,6 +861,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signRead,
@@ -842,6 +916,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signOperation,
@@ -864,6 +939,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signRead,
@@ -888,6 +964,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signRead,
@@ -922,6 +999,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signRead,
@@ -1003,6 +1081,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signRead,
@@ -1048,6 +1127,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
       });
@@ -1072,6 +1152,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation,
@@ -1093,51 +1174,61 @@ describe('PredictApiReadClient', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('sends the signed body bytes verbatim with the envelope header', async () => {
-      const signOperation = jest.fn().mockResolvedValue(SIGNED_OPERATION);
-      client = new PredictApiReadClient({
-        baseUrl: 'https://predict.example/api/',
-        clientVersion: '7.0.0',
-        clientPlatform: 'ios',
-        fetch: fetchMock,
-        getBearerToken: async () => 'secret-token',
-        signOperation,
-      });
-      fetchMock.mockResolvedValueOnce(
-        createResponse({ json: { ok: true, orderId: 'o-1' } }),
-      );
+    it.each([
+      { enabled: false, analyticsHeader: 'false' },
+      { enabled: true, analyticsHeader: 'true' },
+    ])(
+      'sends the signed body bytes verbatim with analytics header $analyticsHeader',
+      async ({ enabled, analyticsHeader }) => {
+        const signOperation = jest.fn().mockResolvedValue(SIGNED_OPERATION);
+        client = new PredictApiReadClient({
+          baseUrl: 'https://predict.example/api/',
+          clientVersion: '7.0.0',
+          clientPlatform: 'ios',
+          getAnalyticsEnabled: () => enabled,
+          fetch: fetchMock,
+          getBearerToken: async () => 'secret-token',
+          signOperation,
+        });
+        fetchMock.mockResolvedValueOnce(
+          createResponse({ json: { ok: true, orderId: 'o-1' } }),
+        );
 
-      await expect(
-        client.commitOrder(venueId, { previewId }, undefined, signing),
-      ).resolves.toEqual({ ok: true, orderId: 'o-1' });
+        await expect(
+          client.commitOrder(venueId, { previewId }, undefined, signing),
+        ).resolves.toEqual({ ok: true, orderId: 'o-1' });
 
-      expect(signOperation).toHaveBeenCalledTimes(1);
-      expect(signOperation).toHaveBeenCalledWith('order.place', signing);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      // The Preview reference rides in the path; the body is the signed
-      // create_order bytes alone.
-      expect(fetchMock).toHaveBeenCalledWith(
-        `https://predict.example/api/v1/venues/kalshi/orders/${previewId}/commit`,
-        expect.objectContaining({
-          method: 'POST',
-          // The envelope's content-digest pins these bytes: never re-stringified.
-          body: SIGNED_OPERATION.body,
-        }),
-      );
-      const headers = (fetchMock.mock.calls[0][1] as RequestInit)
-        .headers as Record<string, string>;
-      expect(headers['Venue-Authorization']).toBe(
-        SIGNED_OPERATION.header.value,
-      );
-      // The API records the platform on the commit's Trade record.
-      expect(headers['x-metamask-clientplatform']).toBe('ios');
-    });
+        expect(signOperation).toHaveBeenCalledTimes(1);
+        expect(signOperation).toHaveBeenCalledWith('order.place', signing);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        // The Preview reference rides in the path; the body is the signed
+        // create_order bytes alone.
+        expect(fetchMock).toHaveBeenCalledWith(
+          `https://predict.example/api/v1/venues/kalshi/orders/${previewId}/commit`,
+          expect.objectContaining({
+            method: 'POST',
+            // The envelope's content-digest pins these bytes: never re-stringified.
+            body: SIGNED_OPERATION.body,
+          }),
+        );
+        const headers = (fetchMock.mock.calls[0][1] as RequestInit)
+          .headers as Record<string, string>;
+        expect(headers['Venue-Authorization']).toBe(
+          SIGNED_OPERATION.header.value,
+        );
+        // The API records the platform on the commit's Trade record.
+        expect(headers['x-metamask-clientplatform']).toBe('ios');
+        // The analytics header travels beside the signature, never inside it.
+        expect(headers['x-metamask-analyticsenabled']).toBe(analyticsHeader);
+      },
+    );
 
     it('fails before HTTP when no bearer token is available', async () => {
       client = new PredictApiReadClient({
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => undefined,
         signOperation: async () => SIGNED_OPERATION,
@@ -1155,6 +1246,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation,
@@ -1178,6 +1270,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation,
@@ -1208,6 +1301,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation,
@@ -1251,6 +1345,7 @@ describe('PredictApiReadClient', () => {
           baseUrl: 'https://predict.example/api/',
           clientVersion: '7.0.0',
           clientPlatform: 'ios',
+          getAnalyticsEnabled: () => false,
           fetch: fetchMock,
           getBearerToken: async () => 'secret-token',
           signOperation,
@@ -1299,6 +1394,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation,
@@ -1333,6 +1429,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation,
@@ -1360,6 +1457,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation,
@@ -1382,6 +1480,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signOperation: jest.fn().mockRejectedValue(new TemplateError('intent')),
@@ -1405,6 +1504,7 @@ describe('PredictApiReadClient', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signRead,
@@ -1451,6 +1551,7 @@ describe('PredictApiReadClient', () => {
         baseUrl: 'https://predict.example/api/',
         clientVersion: '7.0.0',
         clientPlatform: 'ios',
+        getAnalyticsEnabled: () => false,
         fetch: fetchMock,
         getBearerToken: async () => 'secret-token',
         signRead,

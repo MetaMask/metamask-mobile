@@ -378,8 +378,8 @@ jest.mock('@react-navigation/native-stack', () => ({
   }),
 }));
 
-// trackOnboarding still defers through InteractionManager, and testSetup mocks
-// it as a no-op, so it has to run synchronously here for analytics assertions.
+// testSetup's InteractionManager mock does not invoke callbacks. Run them so
+// screens in this tree can finish work they still schedule that way.
 const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
   cb();
   return {
