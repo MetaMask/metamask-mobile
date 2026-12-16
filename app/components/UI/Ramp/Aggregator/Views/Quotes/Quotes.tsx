@@ -17,8 +17,9 @@ import {
   ProviderBuyFeatureBrowserEnum,
   QuoteResponse,
   SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
-import { PaymentCustomAction, Provider } from '@consensys/on-ramp-sdk/dist/API';
+  PaymentCustomAction,
+  Provider,
+} from '@metamask/money-mvmt-sdk';
 import styleSheet from './Quotes.styles';
 import LoadingQuotes from './LoadingQuotes';
 import Timer from './Timer';

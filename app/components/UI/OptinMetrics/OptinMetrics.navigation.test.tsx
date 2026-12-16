@@ -186,6 +186,19 @@ jest.mock('@react-navigation/native', () => {
 
 const mockAnalytics = analytics as jest.Mocked<typeof analytics>;
 
+const waitForNotificationPermissionOnComplete = async () => {
+  await waitFor(() => {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ONBOARDING.NOTIFICATION_PERMISSION,
+      expect.objectContaining({ onComplete: expect.any(Function) }),
+    );
+  });
+  const navCall = mockNavigate.mock.calls.find(
+    (call) => call[0] === Routes.ONBOARDING.NOTIFICATION_PERMISSION,
+  );
+  return navCall?.[1]?.onComplete;
+};
+
 describe('OptinMetrics — interest questionnaire navigation branching', () => {
   beforeEach(() => {
     mockOptinMetricsTestOnboardingSlice.events = [];
@@ -239,9 +252,11 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
       );
 
       await waitFor(() => {
-        expect(mockNavigate).not.toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.anything(),
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.ONBOARDING.NOTIFICATION_PERMISSION,
+          expect.objectContaining({
+            shouldShowQuestionnaire: false,
+          }),
         );
       });
     });
@@ -259,7 +274,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
+          Routes.ONBOARDING.NOTIFICATION_PERMISSION,
           expect.objectContaining({
             onComplete: expect.any(Function),
           }),
@@ -283,9 +298,11 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
       );
 
       await waitFor(() => {
-        expect(mockNavigate).not.toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.anything(),
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.ONBOARDING.NOTIFICATION_PERMISSION,
+          expect.objectContaining({
+            shouldShowQuestionnaire: false,
+          }),
         );
       });
     });
@@ -303,7 +320,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
+          Routes.ONBOARDING.NOTIFICATION_PERMISSION,
           expect.objectContaining({
             onComplete: expect.any(Function),
           }),
@@ -324,7 +341,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
+          Routes.ONBOARDING.NOTIFICATION_PERMISSION,
           expect.objectContaining({
             onComplete: expect.any(Function),
             accountType: 'imported',
@@ -342,19 +359,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
         }),
       );
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.objectContaining({
-            onComplete: expect.any(Function),
-          }),
-        );
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) => call[0] === Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-      );
-      const onComplete = navCall?.[1]?.onComplete;
+      const onComplete = await waitForNotificationPermissionOnComplete();
 
       mockReset.mockClear();
       await onComplete();
@@ -389,17 +394,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
         }),
       );
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.objectContaining({ onComplete: expect.any(Function) }),
-        );
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) => call[0] === Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-      );
-      const onComplete = navCall?.[1]?.onComplete;
+      const onComplete = await waitForNotificationPermissionOnComplete();
 
       await onComplete();
 
@@ -419,17 +414,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
         }),
       );
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.objectContaining({ onComplete: expect.any(Function) }),
-        );
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) => call[0] === Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-      );
-      const onComplete = navCall?.[1]?.onComplete;
+      const onComplete = await waitForNotificationPermissionOnComplete();
 
       await onComplete();
 
@@ -450,17 +435,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
         }),
       );
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.objectContaining({ onComplete: expect.any(Function) }),
-        );
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) => call[0] === Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-      );
-      const onComplete = navCall?.[1]?.onComplete;
+      const onComplete = await waitForNotificationPermissionOnComplete();
 
       await onComplete();
 
@@ -484,17 +459,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
         }),
       );
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.objectContaining({ onComplete: expect.any(Function) }),
-        );
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) => call[0] === Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-      );
-      const onComplete = navCall?.[1]?.onComplete;
+      const onComplete = await waitForNotificationPermissionOnComplete();
 
       await onComplete();
 
@@ -527,17 +492,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
         }),
       );
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.objectContaining({ onComplete: expect.any(Function) }),
-        );
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) => call[0] === Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-      );
-      const onComplete = navCall?.[1]?.onComplete;
+      const onComplete = await waitForNotificationPermissionOnComplete();
 
       await onComplete();
 
@@ -557,17 +512,7 @@ describe('OptinMetrics — interest questionnaire navigation branching', () => {
         }),
       );
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-          expect.objectContaining({ onComplete: expect.any(Function) }),
-        );
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) => call[0] === Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
-      );
-      const onComplete = navCall?.[1]?.onComplete;
+      const onComplete = await waitForNotificationPermissionOnComplete();
 
       await onComplete();
 

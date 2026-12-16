@@ -1,109 +1,39 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import render from '#app/util/test/renderWithProvider';
+import { usdcSolanaAsset } from '#app/components/UI/PayWith/constants';
+import type { SheetRef } from '#app/components/UI/Collectibles/components/Sheet';
+import { strings } from '../../../../locales/i18n';
 import { PayWithSheet } from './PayWithSheet';
-import type { BridgeToken } from '#app/components/UI/Bridge/types';
 
-const mockToken: BridgeToken = {
-  symbol: 'USDC',
-  name: 'USD Coin',
-  address: '0xusdc',
-  chainId: '0x1',
-  decimals: 6,
-  balance: '100',
-  tokenFiatAmount: 100,
-};
+const mockToken = usdcSolanaAsset;
 
-jest.mock('#app/components/UI/PayWith/TokenPickerList', () => ({
-  TokenPickerList: ({ onSelect }: { onSelect: (t: BridgeToken) => void }) => {
-    const { TouchableOpacity, Text } = jest.requireActual('react-native');
-    return (
-      <TouchableOpacity testID="pick-token" onPress={() => onSelect(mockToken)}>
-        <Text>USDC</Text>
-      </TouchableOpacity>
-    );
-  },
+jest.mock('#app/components/UI/Collectibles/components/Sheet', () => ({
+  Sheet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-jest.mock(
-  '#app/component-library/components-temp/ModalSafeAreaProvider',
-  () => {
-    const { View } = jest.requireActual('react-native');
-    return {
-      __esModule: true,
-      default: ({ children }: { children: React.ReactNode }) => (
-        <View>{children}</View>
-      ),
-    };
-  },
-);
-
-jest.mock('react-native-gesture-handler', () => {
-  const { View } = jest.requireActual('react-native');
-  return {
-    GestureHandlerRootView: ({ children }: { children: React.ReactNode }) => (
-      <View>{children}</View>
-    ),
-  };
+const createRef = () => ({
+  current: { present: jest.fn(), dismiss: jest.fn() } as SheetRef,
 });
-
-jest.mock('@metamask/design-system-twrnc-preset', () => ({
-  useTailwind: () => ({ style: () => ({}) }),
-}));
-
-jest.mock('@metamask/design-system-react-native', () => {
-  const { View, Text, TouchableOpacity } = jest.requireActual('react-native');
-  return {
-    BottomSheet: ({ children }: { children: React.ReactNode }) => (
-      <View>{children}</View>
-    ),
-    BottomSheetHeader: ({
-      children,
-      onClose,
-    }: {
-      children: React.ReactNode;
-      onClose: () => void;
-    }) => (
-      <View>
-        <Text>{children}</Text>
-        <TouchableOpacity testID="close-btn" onPress={onClose} />
-      </View>
-    ),
-  };
-});
-
-jest.mock('../../../../locales/i18n', () => ({
-  strings: (key: string) => key,
-}));
 
 describe('PayWithSheet', () => {
   it('renders the sheet title', () => {
-    render(
-      <PayWithSheet
-        selectedToken={null}
-        onSelect={jest.fn()}
-        onClose={jest.fn()}
-      />,
-    );
+    render(<PayWithSheet ref={createRef()} tokens={[]} onSelect={jest.fn()} />);
 
     expect(
-      screen.getByText('collectibles.buy_sheet.pay_with'),
+      screen.getByText(strings('collectibles.buy_sheet.pay_with')),
     ).toBeOnTheScreen();
   });
 
-  it('calls onSelect and onClose when a token is chosen', () => {
+  it('calls onSelect and dismisses the sheet when a token is chosen', () => {
+    const ref = createRef();
     const onSelect = jest.fn();
-    const onClose = jest.fn();
 
-    render(
-      <PayWithSheet
-        selectedToken={null}
-        onSelect={onSelect}
-        onClose={onClose}
-      />,
-    );
+    render(<PayWithSheet ref={ref} tokens={[mockToken]} onSelect={onSelect} />);
 
-    fireEvent.press(screen.getByTestId('pick-token'));
+    fireEvent.press(screen.getByText(mockToken.metadata.name));
 
     expect(onSelect).toHaveBeenCalledWith(mockToken);
+    expect(ref.current.dismiss).toHaveBeenCalled();
   });
 });

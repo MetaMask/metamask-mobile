@@ -1,7 +1,9 @@
-import { ethers } from 'ethers';
 import { OperationType, type SafeTransaction } from '../safe/types';
 import { encodeApprove, encodeErc1155Approve } from '../utils';
-import type { V2AllowanceRequirement } from './v2AllowanceRequirements';
+import {
+  REQUIRED_ERC20_ALLOWANCE,
+  type V2AllowanceRequirement,
+} from './v2AllowanceRequirements';
 
 export function compileRequirementTransactions(
   requirements: V2AllowanceRequirement[],
@@ -12,7 +14,7 @@ export function compileRequirementTransactions(
         to: requirement.tokenAddress,
         data: encodeApprove({
           spender: requirement.spender,
-          amount: ethers.constants.MaxUint256.toBigInt(),
+          amount: REQUIRED_ERC20_ALLOWANCE,
         }),
         operation: OperationType.Call,
         value: '0',

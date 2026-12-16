@@ -149,8 +149,23 @@ describe('KalshiRemoteAdapter', () => {
     await expect(adapter.marketData.fetchVenueCatalog()).resolves.toEqual({
       ...catalog,
       screens: [],
+      restrictions: [],
     });
     expect(client.fetchVenueCatalog).toHaveBeenCalledWith('kalshi', undefined);
+  });
+
+  it('serves the location rules the API catalog lists', async () => {
+    client.fetchVenueCatalog.mockResolvedValue({
+      venueId: 'kalshi',
+      actions: ['buy'],
+      feeds: {},
+      searchSupported: true,
+      restrictions: [{ effect: 'allow', country: 'US' }],
+    });
+
+    await expect(adapter.marketData.fetchVenueCatalog()).resolves.toMatchObject(
+      { restrictions: [{ effect: 'allow', country: 'US' }] },
+    );
   });
 
   it('keeps withdraw when the deployment advertises it', async () => {
@@ -910,7 +925,7 @@ describe('KalshiRemoteAdapter', () => {
     });
     afterEach(() => jest.restoreAllMocks());
 
-    it('sends the sell intent through the transport unchanged', async () => {
+    it('sends the sell intent without the fractional buy opt-in', async () => {
       adapter.trading.invalidatePreviews();
       client.fetchOrderPreview.mockResolvedValue(sellPreviewPayload);
 
@@ -968,7 +983,7 @@ describe('KalshiRemoteAdapter', () => {
       expect(result).toMatchObject({ requestedAmount: '20.00' });
     });
 
-    it('sends the buy wire shape without an action key, asking for whole contracts when the Market flag is absent', async () => {
+    it('opts in to fractional buys without sending an action key', async () => {
       client.fetchOrderPreview.mockResolvedValue(previewPayload);
 
       await adapter.trading.previewOrder(previewParams);
@@ -976,50 +991,6 @@ describe('KalshiRemoteAdapter', () => {
       expect(client.fetchOrderPreview).toHaveBeenCalledWith(
         adapter.venueId,
         // Version tolerance: no `action` key reaches the wire for a buy.
-        {
-          marketId,
-          side: 'yes',
-          amount: '20',
-          allowFractionalContracts: false,
-          idempotencyKey: previewParams.idempotencyKey,
-        },
-        undefined,
-      );
-    });
-
-    it('asks for whole contracts when the Market takes no fractions', async () => {
-      adapter.trading.invalidatePreviews();
-      client.fetchOrderPreview.mockResolvedValue(previewPayload);
-
-      await adapter.trading.previewOrder({
-        ...previewParams,
-        fractionalTradingEnabled: false,
-      });
-
-      expect(client.fetchOrderPreview).toHaveBeenCalledWith(
-        adapter.venueId,
-        {
-          marketId,
-          side: 'yes',
-          amount: '20',
-          allowFractionalContracts: false,
-          idempotencyKey: previewParams.idempotencyKey,
-        },
-        undefined,
-      );
-    });
-
-    it('asks for fractional contracts when the Market takes them, keeping the Market flag off the wire', async () => {
-      adapter.trading.invalidatePreviews();
-      client.fetchOrderPreview.mockResolvedValue(previewPayload);
-
-      await adapter.trading.previewOrder({
-        ...previewParams,
-        fractionalTradingEnabled: true,
-      });
-
-      expect(client.fetchOrderPreview).toHaveBeenCalledWith(
-        adapter.venueId,
         {
           marketId,
           side: 'yes',
@@ -1226,7 +1197,7 @@ describe('KalshiRemoteAdapter', () => {
           inputs: expect.objectContaining({
             idempotencyKey: previewParams.idempotencyKey,
           }),
-          values: { count: '40.00', price: '0.4700' },
+          values: { count: '40.81', price: '0.4700' },
           confirmed: true,
         }),
       );
@@ -1275,7 +1246,7 @@ describe('KalshiRemoteAdapter', () => {
             outcome: 'yes',
             amountCents: 2000,
           },
-          values: { count: '40.00', price: '0.4700' },
+          values: { count: '40.81', price: '0.4700' },
           approvalGeneration: 0,
           profile: REVIEW_PROFILE,
           confirmed: true,
@@ -1371,7 +1342,7 @@ describe('KalshiRemoteAdapter', () => {
       await adapter.trading.commitOrder(preview.previewId, USER_APPROVAL);
 
       expect(client.commitOrder.mock.calls[0][3]).toMatchObject({
-        values: { count: '40.00', price: '0.4700' },
+        values: { count: '40.81', price: '0.4700' },
         profile: REVIEW_PROFILE,
       });
     });
@@ -1589,7 +1560,7 @@ describe('KalshiRemoteAdapter', () => {
         undefined,
         expect.objectContaining({
           inputs: expect.objectContaining({ marketId, amountCents: 2000 }),
-          values: { count: '40.00', price: '0.4700' },
+          values: { count: '40.81', price: '0.4700' },
           confirmed: true,
         }),
       );

@@ -47,7 +47,6 @@ const TabsBar: React.FC<TabsBarProps> = ({
   onTabPress,
   testID,
   className,
-  twClassName,
   ...boxProps
 }) => {
   const tw = useTailwind();
@@ -318,7 +317,7 @@ const TabsBar: React.FC<TabsBarProps> = ({
 
   return (
     <Box
-      className={['relative overflow-hidden', twClassName, className]
+      className={['relative overflow-hidden', className]
         .filter(Boolean)
         .join(' ')}
       testID={testID}

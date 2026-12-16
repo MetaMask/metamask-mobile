@@ -3,6 +3,7 @@ export {
   formatGameStartShort,
   getEventGame,
   getGameTeamOrder,
+  getGameTeamPresentation,
   getTeamAbbreviation,
 } from './createGamePresentation';
 export {
@@ -29,3 +30,10 @@ export {
   type MatchupSlot,
 } from './shouldMirrorTeamLogo';
 export { getReadableQuoteColors, useGameTeamColors } from './useGameTeamColors';
+export {
+  getEventTeamLogoVariant,
+  getTennisSetCells,
+  getTennisTournamentLabel,
+  isTennisEvent,
+  type TennisSetCell,
+} from './tennis';

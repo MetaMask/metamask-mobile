@@ -4,9 +4,6 @@ import { USDC_DECIMALS } from '../constants/packPartner';
 const USDC_UNIT = 10n ** BigInt(USDC_DECIMALS);
 const MIN_DISPLAYED_DECIMALS = 2;
 const INTEGER_PATTERN = /^-?\d+$/u;
-const USD_VALUE_PATTERN =
-  /^\$?\s*((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\.\d+)$/u;
-
 /**
  * Parses a base-unit decimal string, returning 0 for anything malformed.
  *
@@ -15,6 +12,9 @@ const USD_VALUE_PATTERN =
  */
 export const parseBaseUnits = (value: string | undefined): bigint =>
   value && INTEGER_PATTERN.test(value.trim()) ? BigInt(value.trim()) : 0n;
+
+export const usdFromBaseUnits = (baseUnits: string) =>
+  Number(baseUnits) / 10 ** USDC_DECIMALS;
 
 /** Human-readable USDC to base units; extra decimals are truncated. */
 export const parseUsdcAmount = (
@@ -49,26 +49,4 @@ export const formatUsdcAmount = (baseUnits: string | bigint): string => {
     .replace(/0+$/u, '')
     .padEnd(MIN_DISPLAYED_DECIMALS, '0');
   return `${sign}${whole}.${fraction}`;
-};
-
-/** Insured value in PackPartner metadata ("37", "$45.00", "1,200"). */
-export const parseInsuredValue = (raw: unknown): number | undefined => {
-  if (typeof raw === 'number') {
-    return Number.isFinite(raw) && raw >= 0 ? raw : undefined;
-  }
-  if (typeof raw !== 'string') {
-    return undefined;
-  }
-  const match = USD_VALUE_PATTERN.exec(raw.trim());
-  if (!match) {
-    return undefined;
-  }
-  const value = Number(match[1].replace(/,/gu, ''));
-  return Number.isFinite(value) ? value : undefined;
-};
-
-/** ISO timestamp to epoch ms, undefined when absent or malformed. */
-export const parseTimestamp = (value: unknown): number | undefined => {
-  const time = typeof value === 'string' ? Date.parse(value) : Number.NaN;
-  return Number.isFinite(time) ? time : undefined;
 };

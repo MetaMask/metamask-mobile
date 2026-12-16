@@ -29,7 +29,10 @@ import {
   usePredictOrderFlow,
 } from '../views/PredictOrderFlow';
 import { PredictOrderFlowTestIds } from '../views/PredictOrderFlow/internal/PredictOrderFlow.testIds';
+import { analytics } from '../../../../util/analytics/analytics';
 import { usePredictOrderToastRegistrations } from '.';
+import { usePredictOrderAnalyticsRegistrations } from '../views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
+import { resetOrderResultReporterForTesting } from '../views/PredictOrderFlow/analytics/orderResultReporter';
 
 /**
  * Notification continuity across Active Venue changes. The toast bridge and
@@ -148,7 +151,9 @@ const OrderProbe = () => {
   return (
     <Button
       testID={PROBE_BUTTON}
-      onPress={() => openBuyOrder(probeEvent, market, outcome)}
+      onPress={() =>
+        openBuyOrder(probeEvent, market, outcome, 'event_market_card')
+      }
     >
       <Text>Open order flow</Text>
     </Button>
@@ -158,7 +163,11 @@ const OrderProbe = () => {
 const useRegistrations = () => {
   const legacy = usePredictToastRegistrations();
   const next = usePredictOrderToastRegistrations();
-  return useMemo(() => [...legacy, ...next], [legacy, next]);
+  const orderAnalytics = usePredictOrderAnalyticsRegistrations();
+  return useMemo(
+    () => [...legacy, ...next, ...orderAnalytics],
+    [legacy, next, orderAnalytics],
+  );
 };
 
 const renderApp = (venue: PredictConfiguredVenue) => {
@@ -204,6 +213,7 @@ describe('Predict order notifications across Active Venue changes', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     resetPredictNextCatalog();
+    resetOrderResultReporterForTesting();
     mockPredictNextMessenger(() => Promise.resolve(undefined));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     rootMessenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
@@ -278,19 +288,60 @@ describe('Predict order notifications across Active Venue changes', () => {
       await waitFor(() => expect(view.showToast).toHaveBeenCalledTimes(1));
       expect(view.toastTitles()).toEqual([title]);
       if (status === 'needs_manual_review') {
-        expect(view.showToast.mock.calls[0][0].labelOptions).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              label:
-                'Order outcome could not be confirmed. Check your activity or contact support.',
-            }),
-          ]),
+        expect(view.showToast.mock.calls[0][0].description).toBe(
+          'Order outcome could not be confirmed. Check your activity or contact support.',
         );
         expect(view.toastTitles()).not.toContain('Order not filled');
       }
       expect(routes.commitCount()).toBe(1);
     },
   );
+  /** The Predict Order statuses sent so far, in order. */
+  const orderStatuses = (trackEvent: jest.SpyInstance) =>
+    trackEvent.mock.calls
+      .map(
+        ([event]) =>
+          event as { name: string; properties: Record<string, unknown> },
+      )
+      .filter((event) => event.name === 'Predict Order')
+      .map((event) => event.properties);
+
+  it('reports the result of an order whose sheet closed with a Venue switch, once, as the sheet opened it', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const routes = stubOrderRoutes();
+    const view = renderApp('kalshi');
+    await submitOrder();
+    view.selectVenue('polymarket');
+    expect(await screen.findByTestId(LEGACY_HOME)).toBeOnTheScreen();
+
+    await act(async () => {
+      routes.answerCommit(filledReceipt);
+    });
+
+    await waitFor(() =>
+      expect(orderStatuses(trackEvent).map((event) => event.status)).toContain(
+        'filled',
+      ),
+    );
+    const sent = orderStatuses(trackEvent);
+    const submitted = sent.find((event) => event.status === 'submitted');
+    const filled = sent.filter((event) => event.status === 'filled');
+    expect(filled).toHaveLength(1);
+    expect(filled[0]).toMatchObject({
+      venue: 'kalshi',
+      order_action: 'buy',
+      order_attempt_id: submitted?.order_attempt_id,
+      client_order_id: submitted?.client_order_id,
+      preview_id: PREVIEW_ID,
+      operation_id: filledReceipt.operationId,
+      predict_component: 'event_market_card',
+      share_count: submitted?.share_count,
+      share_price: submitted?.share_price,
+      is_observed_in_sheet: false,
+    });
+    expect(filled[0]).not.toHaveProperty('quoted_metamask_fee_usd');
+  });
+
   it('does not repeat a completion the open Order sheet already shows', async () => {
     const routes = stubOrderRoutes();
     const view = renderApp('kalshi');

@@ -570,6 +570,48 @@ describe('HotTokensCarousel', () => {
     expect(mockTimingStart).toHaveBeenCalled();
   });
 
+  it('does not crawl on mid-tier hardware', () => {
+    mockGetHardwareTier.mockReturnValue('MID');
+    arrange([mockHotToken(), NVIDIA]);
+
+    renderWithProvider(<HotTokensCarousel />);
+    layOutOverflowingRail();
+
+    expect(timingSpy).not.toHaveBeenCalled();
+  });
+
+  it('crawls on high-end hardware', () => {
+    mockGetHardwareTier.mockReturnValue('HIGH');
+    arrange([mockHotToken(), NVIDIA]);
+
+    renderWithProvider(<HotTokensCarousel />);
+    layOutOverflowingRail();
+
+    expect(mockTimingStart).toHaveBeenCalled();
+  });
+
+  it('does not crawl under Reduce Motion', () => {
+    mockReducedMotion = true;
+    arrange([mockHotToken(), NVIDIA]);
+
+    renderWithProvider(<HotTokensCarousel />);
+    layOutOverflowingRail();
+
+    expect(timingSpy).not.toHaveBeenCalled();
+  });
+
+  it('stops crawling when the strip empties', () => {
+    arrange([mockHotToken(), NVIDIA]);
+    const { rerender } = renderWithProvider(<HotTokensCarousel />);
+    layOutOverflowingRail();
+    timingSpy.mockClear();
+
+    arrange([]);
+    rerender(<HotTokensCarousel />);
+
+    expect(timingSpy).not.toHaveBeenCalled();
+  });
+
   describe('selection motion', () => {
     const OFF_SCREEN = mockHotToken({
       id: 'hot-eth',

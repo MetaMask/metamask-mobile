@@ -65,7 +65,7 @@ const CampaignHowItWorks: React.FC<CampaignHowItWorksProps> = ({
           key={`step-${stepIndex}`}
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Start}
-          twClassName={`gap-3 ${showStepDividers ? 'py-4' : ''} ${
+          className={`gap-3 ${showStepDividers ? 'py-4' : ''} ${
             showStepDividers && stepIndex < howItWorks.steps.length - 1
               ? 'border-b border-border-muted'
               : ''

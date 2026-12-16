@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "Aún no estás siguiendo a ningún trader.",
       "error_loading_followed": "No se pudieron cargar los traders que sigues."
     },
-    "settings": {
-      "section_title": "Traders principales",
-      "show_account_on_leaderboard": "Mostrar cuenta en la clasificación",
-      "show_account_on_leaderboard_description": "Aparece en la clasificación de los mejores traders cuando tus ganancias semanales sean suficientes."
-    },
     "follow": "Seguir",
     "following": "Siguiendo",
     "share_link": {
@@ -4059,7 +4054,7 @@
         "no_transactions": "Aún no hay transacciones de {{type}}. Tu historial de transacciones aparecerá aquí"
       }
     },
-    "risk_disclaimer": "Los contratos perpetuos son muy riesgosos y podrías perder repentinamente y sin previo aviso toda tu inversión. Operas completamente bajo tu propio riesgo. Desarrollado por Hyperliquid. Gráfico de precios proporcionado por",
+    "risk_disclaimer": "Los contratos perpetuos son muy riesgosos y podrías perder repentinamente y sin previo aviso toda tu inversión. Operas completamente bajo tu propio riesgo. Gráfico de precios proporcionado por",
     "order_book": {
       "title": "Libro de órdenes",
       "bids": "Compras",
@@ -10597,7 +10592,6 @@
     "your_balance": "Su saldo",
     "apy_label": "{{percentage}} % de APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Actualizando al APY Premium",
     "apy_downgrading_pill": "Cambiando al APY estándar",
     "balance_unavailable": "Saldo no disponible",

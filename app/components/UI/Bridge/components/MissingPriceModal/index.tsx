@@ -6,6 +6,7 @@ import { strings } from '../../../../../../locales/i18n';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { useBridgeConfirm } from '../../hooks/useBridgeConfirm';
 import { useBridgeQuoteDataContext } from '../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
+import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -27,6 +28,7 @@ import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagC
 
 export interface MissingPriceModalParams {
   location: MetaMetricsSwapsEventSource;
+  transactionActiveAbTests?: TransactionActiveAbTestEntry[];
 }
 
 export const MissingPriceModal = () => {
@@ -34,13 +36,16 @@ export const MissingPriceModal = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const sheetRef = useRef<BottomSheetRef>(null);
   const [loading, setLoading] = useState(false);
-  const { location } = useParams<MissingPriceModalParams>();
-  const { activeQuote } = useBridgeQuoteDataContext();
+  const { location, transactionActiveAbTests } =
+    useParams<MissingPriceModalParams>();
+  const { activeQuote, needsNewQuote } = useBridgeQuoteDataContext();
 
   const confirmBridge = useBridgeConfirm({
     activeQuote,
     location,
+    transactionActiveAbTests,
   });
+  const isProceedDisabled = needsNewQuote || !activeQuote;
 
   const handleClose = useCallback(() => {
     sheetRef.current?.onCloseBottomSheet();
@@ -89,7 +94,7 @@ export const MissingPriceModal = () => {
         secondaryButtonProps={{
           children: strings('bridge.proceed'),
           onPress: handleProceed,
-          isDisabled: loading,
+          isDisabled: loading || isProceedDisabled,
           isLoading: loading,
           testID: 'footer-secondary-button',
         }}

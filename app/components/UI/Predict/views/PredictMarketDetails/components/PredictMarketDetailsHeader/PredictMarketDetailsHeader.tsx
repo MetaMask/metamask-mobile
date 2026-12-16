@@ -49,7 +49,7 @@ const PredictMarketDetailsHeader = memo(
       <HeaderSubpageGlass
         isGlass={isBrandRefresh}
         isFloating={false}
-        twClassName="min-h-14 h-auto bg-default justify-center"
+        className="h-auto min-h-14 justify-center bg-default"
         style={{ marginTop: insets.top }}
         startAccessory={
           <ButtonIconGlass

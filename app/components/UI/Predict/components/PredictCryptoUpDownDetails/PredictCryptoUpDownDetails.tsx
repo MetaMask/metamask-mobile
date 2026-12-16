@@ -6,11 +6,12 @@ import React, {
   useState,
 } from 'react';
 import {
+  Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { Image } from 'expo-image';
 import { useSelector } from 'react-redux';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,7 +30,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useTheme } from '../../../../../util/theme';
+import { useBottomSafeAreaInset } from '../../../../hooks/useBottomSafeAreaInset';
 import HeaderCompactStandard from '../../../../../component-library/components-temp/HeaderCompactStandard';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
@@ -80,6 +81,8 @@ const CHART_HEIGHT_RATIO_NO_POSITIONS = 0.55;
 const MARKET_ROLLOVER_TIMEOUT_MAX_MS = 2_147_483_647;
 const METAL_PRE_OPEN_BUFFER_MS = 60_000;
 const NOOP = () => undefined;
+const ACTIONS_BOTTOM_PADDING_IOS = 32;
+const ACTIONS_BOTTOM_PADDING_ANDROID = 24;
 const DEFAULT_CRYPTO_ACCENT_COLOR = 'rgb(245, 158, 11)';
 const CRYPTO_SYMBOL_TO_ACCENT_COLOR: Record<string, string> = {
   BTC: 'rgb(247, 147, 26)',
@@ -119,6 +122,7 @@ export interface PredictCryptoUpDownDetailsProps {
   onBack: () => void;
   onRefresh?: () => Promise<void>;
   refreshing?: boolean;
+  updatedAnnouncement?: string;
   onBetPress?: (
     token: PredictOutcomeToken,
     market?: PredictMarket & { series: PredictSeries },
@@ -137,15 +141,22 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
   onClaimPress,
   onRefresh,
   refreshing = false,
+  updatedAnnouncement,
   isClaimablePositionsLoading = false,
   hasPositivePnl = false,
   isMarketLoading = false,
   isClaimPending = false,
 }) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   const { height: windowHeight } = useWindowDimensions();
+  // The root SafeAreaView has no bottom edge, and on Android `useSafeAreaInsets`
+  // can report 0 under edge-to-edge, so reserve the navigation bar explicitly.
+  const bottomInset = useBottomSafeAreaInset();
+  const actionsBottomPadding =
+    Platform.OS === 'android'
+      ? ACTIONS_BOTTOM_PADDING_ANDROID + bottomInset
+      : ACTIONS_BOTTOM_PADDING_IOS;
   const [selectedMarket, setSelectedMarket] =
     useState<PredictMarketWithSeries>(market);
   const previousMarketIdRef = useRef(market.id);
@@ -606,6 +617,180 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
     testID: PredictCryptoUpDownDetailsSelectorsIDs.HEADER,
   };
 
+  const scrollViewProps = {
+    testID: PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
+    style: tw.style('flex-1'),
+    contentContainerStyle: tw.style('pb-4'),
+    showsVerticalScrollIndicator: false,
+  };
+  const scrollContent = (
+    <>
+      <Box testID={PredictCryptoUpDownDetailsSelectorsIDs.TITLE_SECTION}>
+        <TitleSubpage
+          startAccessory={
+            <Box className="size-10 overflow-hidden rounded-lg bg-muted">
+              {selectedMarket.image ? (
+                <Image
+                  source={{ uri: selectedMarket.image }}
+                  style={tw.style('w-full h-full')}
+                  contentFit="cover"
+                />
+              ) : (
+                <Box className="size-full bg-muted" />
+              )}
+            </Box>
+          }
+          title={title}
+          bottomLabel={twapWindowSeconds ? undefined : subtitle}
+          bottomAccessory={bottomAccessory}
+          className="px-4 pb-3 pt-1"
+        />
+      </Box>
+
+      <TimeSlotPicker
+        markets={visibleSlotMarkets}
+        selectedMarketId={selectedMarket.id}
+        onMarketSelected={handleMarketSelected}
+        hideLiveIndicator={isMetalOnBreak}
+      />
+
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        className="gap-4 px-4 pt-3"
+        testID={PredictCryptoUpDownDetailsSelectorsIDs.PRICE_SUMMARY}
+      >
+        <Box className="flex-1">
+          <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
+            Price to beat
+          </Text>
+          {typeof validatedTargetPrice === 'number' ? (
+            <Text
+              variant={TextVariant.DisplayMd}
+              color={TextColor.TextAlternative}
+            >
+              {targetPriceParts.whole}
+              {targetPriceParts.fraction ? (
+                <Text
+                  variant={TextVariant.HeadingMd}
+                  color={TextColor.TextAlternative}
+                >
+                  {targetPriceParts.fraction}
+                </Text>
+              ) : null}
+            </Text>
+          ) : isSelectedMarketLive && isTargetPriceFetching ? (
+            <Skeleton
+              width="70%"
+              height={32}
+              style={tw.style('rounded-md mt-1')}
+            />
+          ) : (
+            <Text
+              variant={TextVariant.DisplayMd}
+              color={TextColor.TextAlternative}
+            >
+              {targetPriceParts.whole}
+            </Text>
+          )}
+        </Box>
+        <Box className="flex-1">
+          <Box flexDirection={BoxFlexDirection.Row} className="gap-1">
+            <Text
+              variant={TextVariant.BodySm}
+              fontWeight={FontWeight.Medium}
+              style={tw.style({ color: currentPriceAccentColor })}
+            >
+              Current price
+            </Text>
+            {currentPriceDelta !== undefined && (
+              <Text
+                variant={TextVariant.BodySm}
+                fontWeight={FontWeight.Medium}
+                color={currentPriceDeltaColor}
+              >
+                {formatCurrencyValue(currentPriceDelta, { showSign: true })}
+              </Text>
+            )}
+          </Box>
+          {typeof displayedCurrentPrice === 'number' ? (
+            <Text
+              variant={TextVariant.DisplayMd}
+              style={tw.style({ color: currentPriceAccentColor })}
+            >
+              {currentPriceParts.whole}
+              {currentPriceParts.fraction ? (
+                <Text
+                  variant={TextVariant.HeadingMd}
+                  style={tw.style({ color: currentPriceAccentColor })}
+                >
+                  {currentPriceParts.fraction}
+                </Text>
+              ) : null}
+            </Text>
+          ) : isMetalOnBreak ? (
+            <Text
+              variant={TextVariant.DisplayMd}
+              color={TextColor.TextAlternative}
+            >
+              {currentPriceParts.whole}
+            </Text>
+          ) : (
+            <Skeleton
+              width="70%"
+              height={32}
+              style={tw.style('rounded-md mt-1')}
+            />
+          )}
+        </Box>
+      </Box>
+
+      {shouldRenderChart ? (
+        <Box className="px-4 pt-1">
+          <PredictCryptoUpDownChart
+            market={liveMarketForChart}
+            targetPrice={chartTargetPrice}
+            onCurrentPriceChange={handleCurrentPriceChange}
+            color={currentPriceAccentColor}
+            height={chartAreaHeight}
+          />
+        </Box>
+      ) : isMetalOnBreak ? (
+        <Box className="px-4 pt-1">
+          <Box
+            style={{ height: chartAreaHeight }}
+            className="gap-2 px-8"
+            alignItems={BoxAlignItems.Center}
+            justifyContent={BoxJustifyContent.Center}
+            testID={PredictCryptoUpDownDetailsSelectorsIDs.MARKET_BREAK}
+          >
+            <Icon
+              name={IconName.Clock}
+              size={IconSize.Xl}
+              color={IconColor.IconMuted}
+            />
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.TextAlternative}
+              className="text-center"
+            >
+              {metalReopenTime
+                ? strings('predict.crypto_up_down.market_break.reopens_at', {
+                    time: metalReopenTime,
+                  })
+                : strings('predict.crypto_up_down.market_break.closed')}
+            </Text>
+          </Box>
+        </Box>
+      ) : null}
+
+      {hasPositions && (
+        <Box className="pt-2">
+          <PredictCryptoUpDownPositions rows={seriesPositionRows} />
+        </Box>
+      )}
+    </>
+  );
+
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-default')}
@@ -618,190 +803,25 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
         <HeaderCompactStandard {...headerProps} />
       )}
 
-      <ScrollView
-        testID={PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW}
-        style={tw.style('flex-1')}
-        contentContainerStyle={tw.style('pb-4')}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary.default}
-            colors={[colors.primary.default]}
-          />
-        }
-      >
-        <Box testID={PredictCryptoUpDownDetailsSelectorsIDs.TITLE_SECTION}>
-          <TitleSubpage
-            startAccessory={
-              <Box className="size-10 overflow-hidden rounded-lg bg-muted">
-                {selectedMarket.image ? (
-                  <Image
-                    source={{ uri: selectedMarket.image }}
-                    style={tw.style('w-full h-full')}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <Box className="size-full bg-muted" />
-                )}
-              </Box>
-            }
-            title={title}
-            bottomLabel={twapWindowSeconds ? undefined : subtitle}
-            bottomAccessory={bottomAccessory}
-            twClassName="px-4 pt-1 pb-3"
-          />
-        </Box>
-
-        <TimeSlotPicker
-          markets={visibleSlotMarkets}
-          selectedMarketId={selectedMarket.id}
-          onMarketSelected={handleMarketSelected}
-          hideLiveIndicator={isMetalOnBreak}
-        />
-
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          className="gap-4 px-4 pt-3"
-          testID={PredictCryptoUpDownDetailsSelectorsIDs.PRICE_SUMMARY}
+      {onRefresh ? (
+        <PullToRefreshScrollView
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          updatedAnnouncement={updatedAnnouncement}
+          scrollViewProps={scrollViewProps}
         >
-          <Box className="flex-1">
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.TextAlternative}
-            >
-              Price to beat
-            </Text>
-            {typeof validatedTargetPrice === 'number' ? (
-              <Text
-                variant={TextVariant.DisplayMd}
-                color={TextColor.TextAlternative}
-              >
-                {targetPriceParts.whole}
-                {targetPriceParts.fraction ? (
-                  <Text
-                    variant={TextVariant.HeadingMd}
-                    color={TextColor.TextAlternative}
-                  >
-                    {targetPriceParts.fraction}
-                  </Text>
-                ) : null}
-              </Text>
-            ) : isSelectedMarketLive && isTargetPriceFetching ? (
-              <Skeleton
-                width="70%"
-                height={32}
-                style={tw.style('rounded-md mt-1')}
-              />
-            ) : (
-              <Text
-                variant={TextVariant.DisplayMd}
-                color={TextColor.TextAlternative}
-              >
-                {targetPriceParts.whole}
-              </Text>
-            )}
-          </Box>
-          <Box className="flex-1">
-            <Box flexDirection={BoxFlexDirection.Row} className="gap-1">
-              <Text
-                variant={TextVariant.BodySm}
-                fontWeight={FontWeight.Medium}
-                style={tw.style({ color: currentPriceAccentColor })}
-              >
-                Current price
-              </Text>
-              {currentPriceDelta !== undefined && (
-                <Text
-                  variant={TextVariant.BodySm}
-                  fontWeight={FontWeight.Medium}
-                  color={currentPriceDeltaColor}
-                >
-                  {formatCurrencyValue(currentPriceDelta, { showSign: true })}
-                </Text>
-              )}
-            </Box>
-            {typeof displayedCurrentPrice === 'number' ? (
-              <Text
-                variant={TextVariant.DisplayMd}
-                style={tw.style({ color: currentPriceAccentColor })}
-              >
-                {currentPriceParts.whole}
-                {currentPriceParts.fraction ? (
-                  <Text
-                    variant={TextVariant.HeadingMd}
-                    style={tw.style({ color: currentPriceAccentColor })}
-                  >
-                    {currentPriceParts.fraction}
-                  </Text>
-                ) : null}
-              </Text>
-            ) : isMetalOnBreak ? (
-              <Text
-                variant={TextVariant.DisplayMd}
-                color={TextColor.TextAlternative}
-              >
-                {currentPriceParts.whole}
-              </Text>
-            ) : (
-              <Skeleton
-                width="70%"
-                height={32}
-                style={tw.style('rounded-md mt-1')}
-              />
-            )}
-          </Box>
-        </Box>
-
-        {shouldRenderChart ? (
-          <Box className="px-4 pt-1">
-            <PredictCryptoUpDownChart
-              market={liveMarketForChart}
-              targetPrice={chartTargetPrice}
-              onCurrentPriceChange={handleCurrentPriceChange}
-              color={currentPriceAccentColor}
-              height={chartAreaHeight}
-            />
-          </Box>
-        ) : isMetalOnBreak ? (
-          <Box className="px-4 pt-1">
-            <Box
-              style={{ height: chartAreaHeight }}
-              className="gap-2 px-8"
-              alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.Center}
-              testID={PredictCryptoUpDownDetailsSelectorsIDs.MARKET_BREAK}
-            >
-              <Icon
-                name={IconName.Clock}
-                size={IconSize.Xl}
-                color={IconColor.IconMuted}
-              />
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-                className="text-center"
-              >
-                {metalReopenTime
-                  ? strings('predict.crypto_up_down.market_break.reopens_at', {
-                      time: metalReopenTime,
-                    })
-                  : strings('predict.crypto_up_down.market_break.closed')}
-              </Text>
-            </Box>
-          </Box>
-        ) : null}
-
-        {hasPositions && (
-          <Box className="pt-2">
-            <PredictCryptoUpDownPositions rows={seriesPositionRows} />
-          </Box>
-        )}
-      </ScrollView>
+          {scrollContent}
+        </PullToRefreshScrollView>
+      ) : (
+        <ScrollView {...scrollViewProps}>{scrollContent}</ScrollView>
+      )}
 
       {shouldRenderActions && (
-        <Box className="px-4 pb-8">
+        <Box
+          className="px-4"
+          style={{ paddingBottom: actionsBottomPadding }}
+          testID={PredictCryptoUpDownDetailsSelectorsIDs.ACTIONS_CONTAINER}
+        >
           <PredictMarketDetailsActions
             isClaimablePositionsLoading={isClaimablePositionsLoading}
             hasPositivePnl={canClaim}

@@ -70,7 +70,7 @@ const PredictMarketDetailsTabBar = memo(
           activeIndex={activeIndex}
           onTabPress={onTabPress}
           testID={PredictMarketDetailsSelectorsIDs.TAB_BAR}
-          twClassName="!px-3"
+          className="!px-3"
         />
       </Box>
     );

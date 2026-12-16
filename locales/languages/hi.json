@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "आप अभी तक किसी भी ट्रेडर को फ़ॉलो नहीं कर रहे हैं।",
       "error_loading_followed": "जिन ट्रेडर्स को आप फ़ॉलो करते हैं उन्हें लोड नहीं किया जा सका।"
     },
-    "settings": {
-      "section_title": "टॉप ट्रेडर्स",
-      "show_account_on_leaderboard": "लीडरबोर्ड पर अकाउंट दिखाएं",
-      "show_account_on_leaderboard_description": "जब आपकी साप्ताहिक कमाई रैंक करेगी, तो शीर्ष ट्रेडर्स लीडरबोर्ड में दिखाई दें।"
-    },
     "follow": "फ़ॉलो करें",
     "following": "फ़ॉलो कर रहे हैं",
     "share_link": {
@@ -4059,7 +4054,7 @@
         "no_transactions": "अभी तक कोई {{type}} ट्रांज़ैक्शन नहीं हुआ है। आपकी ट्रेडिंग हिस्ट्री यहाँ दिखाई देगी"
       }
     },
-    "risk_disclaimer": "परपेचुअल कॉन्ट्रैक्ट्स बहुत जोखिम भरे होते हैं, और आप अचानक और बिना किसी चेतावनी के अपनी पूरी निवेश राशि खो सकते हैं। आप पूरी तरह से अपने जोखिम पर ट्रेड करते हैं। {{source}} द्वारा संचालित। प्राइस चार्ट इसके द्वारा संचालित है",
+    "risk_disclaimer": "परपेचुअल कॉन्ट्रैक्ट्स बहुत जोखिम भरे होते हैं, और आप अचानक और बिना किसी चेतावनी के अपनी पूरी निवेश राशि खो सकते हैं। आप पूरी तरह से अपने जोखिम पर ट्रेड करते हैं। प्राइस चार्ट इसके द्वारा संचालित है",
     "order_book": {
       "title": "ऑर्डर बुक",
       "bids": "बिड",
@@ -5970,9 +5965,14 @@
       },
       "add_funds": "फंड जोड़ें",
       "add_funds_shortfall": "इस खरीदारी को पूरा करने के लिए {{amount}} जोड़ें।",
+      "insufficient_funds": "अपर्याप्त फंड",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "खरीदारी करने के लिए आपकी उम्र 18 वर्ष या उससे अधिक होनी चाहिए",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
       "price_details_title": "प्राइस विवरण",
       "price_details_cta": "समझ आ गया!",
       "price_details_packs": "पैक्स",
@@ -10592,7 +10592,6 @@
     "your_balance": "आपका बैलेंस",
     "apy_label": "{{percentage}}% APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "प्रीमियम",
     "apy_upgrading_pill": "प्रीमियम APY पर अपग्रेड हो रहा है",
     "apy_downgrading_pill": "स्टैंडर्ड APY पर स्विच हो रहा है",
     "balance_unavailable": "बैलेंस अनुपलब्ध है",

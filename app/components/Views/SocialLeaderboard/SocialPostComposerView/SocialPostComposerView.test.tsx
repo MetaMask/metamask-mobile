@@ -1,4 +1,8 @@
-import { Icon, IconSize } from '@metamask/design-system-react-native';
+import {
+  Icon,
+  IconSize,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import React from 'react';
 import {
   AccessibilityInfo,
@@ -17,7 +21,6 @@ import {
 import { StackActions } from '@react-navigation/native';
 import type { Position } from '@metamask/social-controllers';
 import Routes from '../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../component-library/components/Toast';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import SocialPostComposerView from './SocialPostComposerView';
 import { SocialPostComposerViewSelectorsIDs } from './SocialPostComposerView.testIds';
@@ -111,6 +114,9 @@ jest.mock('../../../UI/SocialFeed/utils/perp', () => ({
     position.chain === 'hyperliquid',
   isClosedPosition: () => false,
   getPerpPositionDirection: () => null,
+  getSupportedXyzPerpMarketSymbol: (symbol: string) => ({
+    targetSymbol: symbol === 'NVDA' ? 'xyz:NVDA' : symbol,
+  }),
 }));
 
 jest.mock('../../../UI/SocialFeed/utils/formatters', () => ({
@@ -144,10 +150,6 @@ let mockNavigationState: unknown;
 const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockCreateSwapComment = jest.fn();
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
-const mockShowToast = jest.fn();
-const mockToastRef = {
-  current: { showToast: mockShowToast, closeToast: jest.fn() },
-};
 const mockUseMyProfile = jest.fn();
 const linkedProfile = {
   profileId: 'current-user',
@@ -823,6 +825,7 @@ describe('SocialPostComposerView', () => {
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_submitted',
       expect.objectContaining({
+        asset: 'ETH',
         post_id: 'comment-1',
         author_trader_id: 'current-user',
         has_thesis: true,
@@ -962,11 +965,7 @@ describe('SocialPostComposerView', () => {
       Object.assign(new Error('forbidden'), { httpStatus: 403 }),
     );
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       'this is alpha',
@@ -982,18 +981,14 @@ describe('SocialPostComposerView', () => {
     await waitFor(() => {
       expect(mockInvalidateModerationStatus).toHaveBeenCalled();
     });
-    expect(mockShowToast).toHaveBeenCalled();
+    expect(mockDsToast).toHaveBeenCalled();
   });
 
   it('stays on the composer and shows a toast when createSwapComment fails', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockCreateSwapComment.mockRejectedValue(new Error('409'));
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
@@ -1008,7 +1003,7 @@ describe('SocialPostComposerView', () => {
     );
 
     await waitFor(() => {
-      expect(mockShowToast).toHaveBeenCalled();
+      expect(mockDsToast).toHaveBeenCalled();
     });
 
     expect(announce).toHaveBeenCalledWith(
@@ -1019,7 +1014,7 @@ describe('SocialPostComposerView', () => {
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_failed',
-      expect.objectContaining({ failure_reason: 'unknown' }),
+      expect.objectContaining({ asset: 'ETH', failure_reason: 'unknown' }),
     );
     expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
       expect.any(Error),
@@ -1038,11 +1033,7 @@ describe('SocialPostComposerView', () => {
       () => new Promise(() => undefined),
     );
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       'this is alpha',
@@ -1058,16 +1049,17 @@ describe('SocialPostComposerView', () => {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(6999);
     });
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockDsToast).not.toHaveBeenCalled();
     expect(mockReportSocialServiceFailure).not.toHaveBeenCalled();
 
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1);
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockDsToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'social_leaderboard.composer.post_failed' }],
+        severity: ToastSeverity.Danger,
+        title: 'social_leaderboard.composer.post_failed',
       }),
     );
     expect(announce).toHaveBeenCalledWith(
@@ -1621,11 +1613,7 @@ describe('SocialPostComposerView', () => {
       },
     };
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
@@ -1671,7 +1659,7 @@ describe('SocialPostComposerView', () => {
         item: expect.objectContaining({ variant: 'spotShare' }),
       }),
     });
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockDsToast).not.toHaveBeenCalled();
   });
 
   it('posts a Hyperliquid order id without a transaction hash', async () => {
@@ -1691,11 +1679,7 @@ describe('SocialPostComposerView', () => {
       },
     };
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
@@ -1715,6 +1699,82 @@ describe('SocialPostComposerView', () => {
         },
         source: 'metamask-mobile',
       });
+    });
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'post_submitted',
+      expect.objectContaining({
+        trade_type: 'perps',
+        asset: 'ETH',
+      }),
+    );
+  });
+
+  it('sends the remapped HIP-3 perp symbol as asset when posting a selected perps position', async () => {
+    mockRouteParams = {
+      position: {
+        ...openSpot,
+        positionId: 'nvda-perp',
+        chain: 'hyperliquid',
+        tokenSymbol: 'NVDA',
+      },
+    };
+
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'long nvda',
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+        'post_submitted',
+        expect.objectContaining({
+          trade_type: 'perps',
+          asset: 'xyz:NVDA',
+        }),
+      );
+    });
+  });
+
+  it('sends tradeSymbol as asset when posting a HIP-3 perps trade in flight', async () => {
+    mockRouteParams = {
+      tradeInFlight: {
+        orderId: '99',
+        chain: 'hyperliquid',
+        tokenAddress: 'xyz:NVDA',
+      },
+      preview: {
+        product: 'perps',
+        tokenSymbol: 'NVDA',
+        tradeSymbol: 'xyz:NVDA',
+        tokenAddress: 'xyz:NVDA',
+        direction: 'long',
+        leverageLabel: '10x',
+      },
+    };
+
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'in flight nvda',
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+        'post_submitted',
+        expect.objectContaining({
+          trade_type: 'perps',
+          asset: 'xyz:NVDA',
+        }),
+      );
     });
   });
 

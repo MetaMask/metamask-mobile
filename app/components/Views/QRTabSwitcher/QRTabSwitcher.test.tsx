@@ -46,6 +46,13 @@ jest.mock('../../../util/trace', () => ({
     QRTabSwitcher: 'QRTabSwitcher',
   },
 }));
+const mockResetState = jest.fn();
+const mockCancelSession = jest.fn();
+const mockHandleScannedQrPayload = jest.fn(async () => undefined);
+const mockImportRemainingSecrets = jest.fn(async () => undefined);
+const mockGetAccounts = jest.fn<Promise<string[]>, []>(async () => []);
+const mockHasPendingSecretImports = jest.fn().mockResolvedValue(false);
+
 jest.mock('../../../core/Engine', () => {
   const { defaultQrSyncControllerState: mockDefaultQrSyncControllerState } =
     jest.requireActual('../../../core/QrSync/QrSyncController');
@@ -54,6 +61,11 @@ jest.mock('../../../core/Engine', () => {
     context: {
       QrSyncController: {
         state: { ...mockDefaultQrSyncControllerState },
+        resetState: () => mockResetState(),
+        importRemainingSecrets: async () => mockImportRemainingSecrets(),
+      },
+      KeyringController: {
+        getAccounts: async () => mockGetAccounts(),
       },
     },
   };
@@ -72,16 +84,6 @@ import { startExistingUserQrMetadataProvisioning } from '../../../core/QrSync/st
 const mockStartExistingUserQrMetadataProvisioning = jest.mocked(
   startExistingUserQrMetadataProvisioning,
 );
-
-const mockResetState = jest.fn();
-const mockCancelSession = jest.fn();
-const mockHandleScannedQrPayload = jest.fn(() => Promise.resolve());
-const mockImportRemainingSecrets = jest.fn(() => Promise.resolve());
-const mockGetAccounts = jest.fn<Promise<string[]>, []>(() =>
-  Promise.resolve([]),
-);
-const mockHasPendingSecretImports = jest.fn().mockResolvedValue(false);
-const mockProvisionFromMetadata = jest.fn(() => Promise.resolve());
 
 jest.mock('../../../core/QrSync/qrSyncTelemetry', () => ({
   ...jest.requireActual('../../../core/QrSync/qrSyncTelemetry'),
@@ -127,9 +129,16 @@ jest.mock('../QRScanner', () => jest.fn(() => null));
 const MockQRScanner = jest.requireMock('../QRScanner') as jest.Mock;
 jest.mock('../AddDeviceToWallet/DeviceAdded', () => {
   const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return () =>
-    ReactActual.createElement(View, { testID: 'device-added-loader-screen' });
+  const { View, TouchableOpacity } = jest.requireActual('react-native');
+  return ({ onCancel }: { onCancel?: () => void }) =>
+    ReactActual.createElement(
+      View,
+      { testID: 'device-added-loader-screen' },
+      ReactActual.createElement(TouchableOpacity, {
+        testID: 'device-added-cancel',
+        onPress: onCancel,
+      }),
+    );
 });
 
 jest.mock('../AddDeviceToWallet/SyncFailure', () => {
@@ -265,6 +274,26 @@ describe('QRTabSwitcher', () => {
     consoleWarnSpy.mockRestore();
   });
 
+  it('passes the origin and requester name to the scanner', () => {
+    (useRoute as jest.Mock).mockReturnValue({
+      params: {
+        onScanError: jest.fn(),
+        onScanSuccess: jest.fn(),
+        origin: 'dapp-request',
+        requesterName: 'example.com',
+      },
+    });
+
+    renderWithQrSyncState({});
+
+    expect(MockQRScanner.mock.calls.at(-1)?.[0]).toStrictEqual(
+      expect.objectContaining({
+        origin: 'dapp-request',
+        requesterName: 'example.com',
+      }),
+    );
+  });
+
   it('renders scanner interface without tab controls', () => {
     (useRoute as jest.Mock).mockReturnValue({
       params: {
@@ -344,6 +373,21 @@ describe('QRTabSwitcher', () => {
     });
 
     fireEvent.press(UNSAFE_getByType(ButtonIcon));
+
+    await waitFor(() => {
+      expect(mockCancelSession).toHaveBeenCalledTimes(1);
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('cancels and navigates back on one press from the waiting screen', async () => {
+    const { getByTestId } = renderAddDeviceFlow({
+      phase: QrSyncPhases.AWAITING_SYNC_READY,
+    });
+
+    expect(getByTestId('device-added-loader-screen')).toBeOnTheScreen();
+
+    fireEvent.press(getByTestId('device-added-cancel'));
 
     await waitFor(() => {
       expect(mockCancelSession).toHaveBeenCalledTimes(1);
@@ -433,7 +477,11 @@ describe('QRTabSwitcher', () => {
       expect(mockStartExistingUserQrMetadataProvisioning).toHaveBeenCalledTimes(
         1,
       );
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
     });
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalledWith(

@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "まだトレーダーをフォローしていません。",
       "error_loading_followed": "フォローしているトレーダーを読み込めません。"
     },
-    "settings": {
-      "section_title": "トップトレーダー",
-      "show_account_on_leaderboard": "リーダーボードにアカウントを表示する",
-      "show_account_on_leaderboard_description": "1週間の利益額がランクインすると、トップトレーダーのリーダーボードに表示されます。"
-    },
     "follow": "フォロー",
     "following": "フォロー中",
     "share_link": {
@@ -4059,7 +4054,7 @@
         "no_transactions": "まだ{{type}}のトランザクションがありません。ここに取引履歴が表示されます。"
       }
     },
-    "risk_disclaimer": "パーペチュアルコントラクトは大きなリスクを伴い、予告なく突然、投資額全額を失う可能性があります。取引はすべてお客様の責任で行ってください。サービス提供元: {{source}}。価格チャート提供元: ",
+    "risk_disclaimer": "パーペチュアルコントラクトは大きなリスクを伴い、予告なく突然、投資額全額を失う可能性があります。取引はすべてお客様の責任で行ってください。価格チャート提供元: ",
     "order_book": {
       "title": "オーダーブック",
       "bids": "Bid",
@@ -10597,7 +10592,6 @@
     "your_balance": "残高",
     "apy_label": "年換算利率 (APY) {{percentage}}%",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "プレミアム",
     "apy_upgrading_pill": "プレミアムAPYにアップグレード",
     "apy_downgrading_pill": "標準APYへの移行",
     "balance_unavailable": "残高が利用できません",

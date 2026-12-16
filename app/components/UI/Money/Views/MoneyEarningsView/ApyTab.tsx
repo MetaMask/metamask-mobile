@@ -12,6 +12,11 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import type {
+  ApyDirection,
+  ApyHistoryPeriod,
+  ApyHistoryPeriods,
+} from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
@@ -23,11 +28,6 @@ import {
   MONEY_BUTTON_TYPES,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
-import type {
-  VaultApyHistoryDirection,
-  VaultApyHistoryPeriod,
-  VaultApyHistoryPeriods,
-} from '../../types/moneyHistoricalVaultApys';
 import EarningsApyHero from './EarningsApyHero';
 import MoneyVaultApysChart, {
   MoneyVaultApysChartEmptyState,
@@ -58,7 +58,7 @@ const RANGE_LABEL_KEYS: Record<MoneyVaultApysChartRange, string> = {
 };
 
 const AVERAGE_APY_PERIODS: {
-  key: keyof VaultApyHistoryPeriods;
+  key: keyof ApyHistoryPeriods;
   labelKey:
     | 'money.earnings.apy_period_7d'
     | 'money.earnings.apy_period_30d'
@@ -71,14 +71,12 @@ const AVERAGE_APY_PERIODS: {
   { key: '180d', labelKey: 'money.earnings.apy_period_180d' },
 ];
 
-const getApyValueColor = (period: VaultApyHistoryPeriod): TextColor =>
+const getApyValueColor = (period: ApyHistoryPeriod): TextColor =>
   period.status === 'available'
     ? TextColor.SuccessDefault
     : TextColor.TextAlternative;
 
-const getApyChangeColor = (
-  direction: VaultApyHistoryDirection | null,
-): TextColor => {
+const getApyChangeColor = (direction: ApyDirection | null): TextColor => {
   if (direction === 'increase') {
     return TextColor.SuccessDefault;
   }
@@ -91,7 +89,7 @@ const getApyChangeColor = (
 };
 
 interface AverageApySectionProps {
-  periods?: VaultApyHistoryPeriods;
+  periods?: ApyHistoryPeriods;
   isLoading?: boolean;
   animationsEnabled?: boolean;
 }
@@ -101,10 +99,7 @@ const AverageApySection = ({
   isLoading = false,
   animationsEnabled = true,
 }: AverageApySectionProps): React.ReactElement => (
-  <Box
-    testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION}
-    twClassName="gap-2"
-  >
+  <Box testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION} className="gap-2">
     <Text
       testID={MoneyEarningsViewTestIds.AVERAGE_APY_HEADER}
       variant={TextVariant.HeadingMd}
@@ -156,14 +151,14 @@ const AverageApySection = ({
             );
           }
 
-          return <Box twClassName="h-4" />;
+          return <Box className="h-4" />;
         };
 
         return (
           <Box
             key={key}
             testID={MoneyEarningsViewTestIds.AVERAGE_APY_ROW(key)}
-            twClassName="flex-row items-center py-3"
+            className="flex-row items-center py-3"
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -173,7 +168,7 @@ const AverageApySection = ({
             >
               {strings(labelKey)}
             </Text>
-            <Box twClassName="min-h-5 items-end gap-1">
+            <Box className="min-h-5 items-end gap-1">
               {isLoading ? (
                 <Skeleton
                   testID={MoneyEarningsViewTestIds.AVERAGE_APY_VALUE_LOADING(

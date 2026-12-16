@@ -4,11 +4,12 @@ import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../../reducers';
 import {
-  isCopyTradingOnly,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
+  usesCopyTradingEmptyActivity,
 } from '../../../../reducers/rewardsMoney/selectors';
+import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { useOpenSocialPostComposer } from '../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import { selectSessionProfileId } from '../../../../selectors/identity';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -39,7 +40,8 @@ const RewardsEarningsHistoryView: React.FC = () => {
   const roles = useSelector(
     (state: RootState) => selectReferralMeEntry(state, profileId)?.data?.roles,
   );
-  const copyTradingOnly = isCopyTradingOnly(roles);
+  const socialEnabled = useSelector(selectIsSocialV1Enabled);
+  const copyTradingOnly = usesCopyTradingEmptyActivity(roles, socialEnabled);
   useEarningsSummary(profileId);
   const list = useEarningsHistory(profileId);
   const openTradeActions = useCallback(() => {
@@ -72,7 +74,7 @@ const RewardsEarningsHistoryView: React.FC = () => {
         <RewardsEarningsBanners
           summary={bannerSummary}
           localizedText={localizedText}
-          twClassName="px-4 pb-4"
+          className="px-4 pb-4"
         />
       ) : null}
     </Box>

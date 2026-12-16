@@ -60,7 +60,8 @@ export const PredictAmountDisplay = ({
       <Text
         variant={TextVariant.DisplayMd}
         color={amount ? TextColor.TextDefault : TextColor.TextAlternative}
-        twClassName={`text-[${fontSize}px] leading-[${fontSize + 10}px] tracking-tight px-1`}
+        // eslint-disable-next-line tailwindcss/no-custom-classname
+        className={`text-[${fontSize}px] leading-[${fontSize + 10}px] tracking-tight px-1`}
       >
         {label}
       </Text>

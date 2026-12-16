@@ -29,7 +29,7 @@ const PreviousSeasonLevel: React.FC = () => {
 
   return (
     <PreviousSeasonSummaryTile
-      twClassName="flex-col gap-3 flex-grow"
+      className="flex-grow flex-col gap-3"
       isLoading={seasonLoading && !seasonId}
       loadingHeight={106}
       testID={REWARDS_VIEW_SELECTORS.PREVIOUS_SEASON_LEVEL}
@@ -39,7 +39,7 @@ const PreviousSeasonLevel: React.FC = () => {
         <Icon
           name={IconName.Rocket}
           size={IconSize.Lg}
-          twClassName="text-accent02-normal"
+          className="text-accent02-normal"
         />
       </Box>
 

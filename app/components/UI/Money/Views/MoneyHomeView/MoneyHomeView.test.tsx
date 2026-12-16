@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import {
   Linking,
   Text as MockText,
@@ -13,6 +13,7 @@ import renderWithProvider, {
 } from '../../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../../reducers';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -179,6 +180,8 @@ const mockMoneyFormatUsd = moneyFormatUsd as jest.MockedFunction<
 let mockRouteParams: object | undefined;
 
 jest.mock('@react-navigation/native', () => ({
+  NavigationContext: jest.requireActual('@react-navigation/native')
+    .NavigationContext,
   NavigationContainer: (props: { children: unknown }) => props.children,
   useNavigation: () => ({
     goBack: mockGoBack,
@@ -366,7 +369,6 @@ jest.mock('../../selectors/entry', () => ({
 }));
 
 const mockMfaRetry = jest.fn();
-const mockMfaDismissBanner = jest.fn();
 const mockMfaRefreshCredentials = jest.fn();
 const mockShowEnabledConfirmation = jest.fn(() => false);
 const mockMfaSignIn = jest.fn().mockResolvedValue(undefined);
@@ -380,7 +382,6 @@ const mockMfaStatus = (
       status,
       retry: mockMfaRetry,
       signIn: mockMfaSignIn,
-      dismissSettingUpBanner: mockMfaDismissBanner,
       refreshCredentials: mockMfaRefreshCredentials,
       hasUnseenEnabledConfirmation,
       showEnabledConfirmation: mockShowEnabledConfirmation,
@@ -1656,6 +1657,24 @@ describe('MoneyHomeView', () => {
       expect(loadMore).not.toHaveBeenCalled();
     });
 
+    it('keeps auto-filling while the preview is empty with historical valuations enabled', () => {
+      const loadMore = jest.fn();
+      mockSelectHistoricalValuationsEnabled.mockReturnValue(true);
+      mockUseMoneyAccountApiActivity.mockReturnValue(
+        apiActivityResult({
+          activity: [],
+          hasMore: true,
+          isComplete: false,
+          pageCount: 1,
+          loadMore,
+        }),
+      );
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(loadMore).toHaveBeenCalled();
+    });
+
     it('keeps the existing auto-fill when historical valuations are disabled', () => {
       const loadMore = jest.fn();
       mockSelectHistoricalValuationsEnabled.mockReturnValue(false);
@@ -1929,17 +1948,47 @@ describe('MoneyHomeView', () => {
   });
 
   describe('pull to refresh', () => {
+    const triggerNativeRefresh = async (scrollView: ReactTestInstance) => {
+      const { refreshControl } = scrollView.props;
+      expect(refreshControl && refreshControl.props.enabled !== false).toBe(
+        true,
+      );
+      await act(async () => {
+        refreshControl.props.onRefresh();
+      });
+    };
+
     it('refreshes balance, interest, and card home data when refresh control onRefresh runs', async () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
       expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
       expect(mockRefetchInterest).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('allows pull-to-refresh only while the Money tab is selected', async () => {
+      const { getByTestId, rerender } = renderWithProvider(
+        <TabSelectionContext.Provider value={false}>
+          <MoneyHomeView />
+        </TabSelectionContext.Provider>,
+      );
+
+      expect(
+        getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW).props.refreshControl.props
+          .enabled,
+      ).toBe(false);
+
+      rerender(
+        <TabSelectionContext.Provider value>
+          <MoneyHomeView />
+        </TabSelectionContext.Provider>,
+      );
+      await triggerNativeRefresh(getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW));
+
+      expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
     });
 
     it('skips card home data when a logged-out cardholder pulls to refresh', async () => {
@@ -1947,9 +1996,7 @@ describe('MoneyHomeView', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
       expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).not.toHaveBeenCalled();
@@ -1961,13 +2008,13 @@ describe('MoneyHomeView', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
-      expect(mockLoggerError).toHaveBeenCalledWith(
-        expect.any(Error),
-        '[MoneyHomeView] Pull-to-refresh failed',
+      await waitFor(() =>
+        expect(mockLoggerError).toHaveBeenCalledWith(
+          expect.any(Error),
+          '[MoneyHomeView] Pull-to-refresh failed',
+        ),
       );
     });
   });
@@ -2834,19 +2881,6 @@ describe('MoneyHomeView', () => {
       });
     });
 
-    it('tracks closing the setting-up banner', () => {
-      mockMfaStatus('setting_up');
-      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
-
-      fireEvent.press(getByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE));
-
-      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
-        button_type: MONEY_BUTTON_TYPES.ICON,
-        button_intent: MONEY_BUTTON_INTENTS.DISMISS,
-        component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
-      });
-    });
-
     it('tracks Transfer as redirecting to the setting up sheet while the Money account is set up', () => {
       mockMfaStatus('setting_up');
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
@@ -3468,7 +3502,7 @@ describe('MoneyHomeView', () => {
   });
 
   describe('vault status on Money home', () => {
-    it('shows neither the Premium tag nor a pending pill in the base state', () => {
+    it('shows neither the Member badge nor a pending pill in the base state', () => {
       mockUseMoneyVaultState.mockReturnValue({
         ...defaultMoneyVaultState,
         status: 'base',
@@ -3484,7 +3518,7 @@ describe('MoneyHomeView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows the Premium tag when vault status is premium', () => {
+    it('shows the Member badge when vault status is premium', () => {
       mockUseMoneyVaultState.mockReturnValue({
         ...defaultMoneyVaultState,
         status: 'premium',
@@ -3708,12 +3742,9 @@ describe('MoneyHomeView', () => {
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: AppConstants.URLS.MONEY_LANDING,
-        timestamp: expect.any(Number),
-        fromMoney: true,
-      },
+      newTabUrl: AppConstants.URLS.MONEY_LANDING,
+      timestamp: expect.any(Number),
+      fromMoney: true,
     });
     mockOpenURL.mockRestore();
   });
@@ -4017,12 +4048,9 @@ describe('MoneyHomeView', () => {
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockTrackSurfaceClicked).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MUSD_PRICE,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MUSD_PRICE,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       expect(mockTrackSurfaceClicked).toHaveBeenCalledWith({
         component_name: COMPONENT_NAMES.MONEY_CONDENSED_INFO_CARDS_MUSD,
@@ -4052,12 +4080,9 @@ describe('MoneyHomeView', () => {
         redirect_target: MONEY_URLS.MONEY_LANDING,
       });
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MONEY_LANDING,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MONEY_LANDING,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       mockOpenURL.mockRestore();
     });
@@ -4327,12 +4352,9 @@ describe('MoneyHomeView', () => {
       expect(mockOpenURL).not.toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MONEY_LANDING,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MONEY_LANDING,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       mockOpenURL.mockRestore();
     });

@@ -114,30 +114,30 @@ jest.mock('@metamask/design-system-react-native', () => {
     Box: ({
       children,
       testID,
-      twClassName,
+      className,
       ...props
     }: {
       children: React.ReactNode;
       testID?: string;
-      twClassName?: string;
+      className?: string;
       [key: string]: unknown;
     }) =>
       React.createElement(
         View,
-        { testID: testID || 'box', 'data-tw-class': twClassName, ...props },
+        { testID: testID || 'box', 'data-class-name': className, ...props },
         children,
       ),
     Text: ({
       children,
       testID,
       variant,
-      twClassName,
+      className,
       ...props
     }: {
       children: React.ReactNode;
       testID?: string;
       variant?: string;
-      twClassName?: string;
+      className?: string;
       [key: string]: unknown;
     }) =>
       React.createElement(
@@ -145,7 +145,7 @@ jest.mock('@metamask/design-system-react-native', () => {
         {
           testID: testID || 'text',
           'data-variant': variant,
-          'data-tw-class': twClassName,
+          'data-class-name': className,
           ...props,
         },
         children,
@@ -399,22 +399,6 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
     createEventBuilder: mockCreateEventBuilder,
   }),
 }));
-
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const React = jest.requireActual('react');
-  return {
-    ToastContext: React.createContext({
-      toastRef: {
-        current: {
-          showToast: jest.fn(),
-        },
-      },
-    }),
-    ToastVariants: {
-      Icon: 'icon',
-    },
-  };
-});
 
 // Mock i18n strings
 jest.mock('../../../../../../locales/i18n', () => ({

@@ -47,7 +47,10 @@ interface PerpsFeeCaptionProps {
   feeDiscountPercentage?: number;
   feeDiscountKind?: PerpsFeeDiscountKind;
   testID: string;
-  twClassName?: string;
+  /** Additional Tailwind classes for the caption row. */
+  className?: string;
+  /** Text size of the caption. Defaults to `BodyXs`. */
+  textVariant?: TextVariant;
 }
 
 const promoSentenceKey = (
@@ -73,7 +76,8 @@ const promoSentenceKey = (
 const promoSentenceNodes = (
   template: string,
   feePercentage: string,
-  originalFeePercentage?: string,
+  originalFeePercentage: string | undefined,
+  textVariant: TextVariant,
 ): React.ReactNode[] => {
   const copyOccurrence = new Map<string, number>();
   const templateWithStyledDiscountedPercent = template
@@ -94,7 +98,7 @@ const promoSentenceNodes = (
         return (
           <Text
             key={ORIGINAL_RATE_KEY}
-            variant={TextVariant.BodyXs}
+            variant={textVariant}
             color={TextColor.TextAlternative}
             className="line-through"
           >
@@ -116,7 +120,7 @@ const promoSentenceNodes = (
         return (
           <Text
             key={DISCOUNTED_RATE_KEY}
-            variant={TextVariant.BodyXs}
+            variant={textVariant}
             color={TextColor.SuccessDefault}
           >
             {displayedRate}
@@ -128,7 +132,7 @@ const promoSentenceNodes = (
       return (
         <Text
           key={promoCopyKey(segment, occurrence)}
-          variant={TextVariant.BodyXs}
+          variant={textVariant}
           color={TextColor.TextAlternative}
         >
           {segment}
@@ -144,7 +148,8 @@ const PerpsFeeCaption = ({
   feeDiscountPercentage,
   feeDiscountKind,
   testID,
-  twClassName,
+  className,
+  textVariant = TextVariant.BodyXs,
 }: PerpsFeeCaptionProps) => {
   const isPromotionalDiscount =
     feeDiscountKind === 'promotional' &&
@@ -192,7 +197,7 @@ const PerpsFeeCaption = ({
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
       gap={2}
-      className={twClassName}
+      className={className}
     >
       <PerpsFeeDiscountLabel
         feeDiscountPercentage={feeDiscountPercentage}
@@ -201,17 +206,22 @@ const PerpsFeeCaption = ({
       />
       {isPromotionalDiscount ? (
         <Text
-          variant={TextVariant.BodyXs}
+          variant={textVariant}
           color={TextColor.TextAlternative}
           accessibilityLabel={promoAccessibilityLabel}
           testID={testID}
           className="tabular-nums"
         >
-          {promoSentenceNodes(promoCopy, feePercentage, originalFeePercentage)}
+          {promoSentenceNodes(
+            promoCopy,
+            feePercentage,
+            originalFeePercentage,
+            textVariant,
+          )}
         </Text>
       ) : (
         <Text
-          variant={TextVariant.BodyXs}
+          variant={textVariant}
           color={TextColor.TextAlternative}
           testID={testID}
           className="tabular-nums"

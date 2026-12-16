@@ -5,18 +5,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Linking,
-  ScrollView,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Linking, ScrollView } from 'react-native';
 import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  BoxJustifyContent,
   ButtonSize,
   Checkbox,
   ContentVariant,
@@ -27,6 +21,7 @@ import {
   IconSize,
   ListItem,
   Text,
+  TextButton,
   TextColor,
   TextVariant,
   TitleStandard,
@@ -43,13 +38,12 @@ import {
 import { KycPartnerTermsV2SelectorsIDs } from './VerifyIdentityV2.testIds';
 import type { KycCatalogDisclaimerLink } from '../../hooks/useKycSessionDisclaimers';
 import type { KycIdentityTermsStatus } from '../../utils/identityTermsAnalytics';
+import { useConsentScrollGate } from '../../hooks/useConsentScrollGate';
 import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
 import {
   KYC_SCREEN_ID,
   KYC_SCREEN_PERFORMANCE_CONFIG,
 } from '../../kycScreenPerformance';
-import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
-import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import { selectGeolocationLocation } from '../../../../../selectors/geolocationController';
 import CrossfadeButton from './CrossfadeButton';
@@ -61,22 +55,6 @@ import {
   groupDisclaimers,
   isListedIdosDocument,
 } from './partnerDisclaimers';
-
-/** This page's place in the identity-verification terms ("2 of 2"). */
-const PAGE_NUMBER = 2;
-
-/**
- * Pages the identity-verification terms are split across. A flow that adds
- * its own terms page after them passes a larger total.
- */
-const DEFAULT_TOTAL_PAGES = 2;
-
-/**
- * How much of the consent row must be on screen to count as seen: the
- * checkbox itself plus a little room, so the footer switches once the tick
- * target is visible rather than only when the whole sentence is.
- */
-const CHECKBOX_VISIBLE_HEIGHT = 24;
 
 const isUnitedStatesLocation = (location: string | undefined) =>
   location?.toUpperCase().split('-')[0] === 'US';
@@ -113,19 +91,25 @@ const GroupTitle = ({ title }: { title: string }) => (
   <Text
     variant={TextVariant.BodyMd}
     fontWeight={FontWeight.Bold}
-    twClassName="px-4 pb-1 pt-3"
+    className="px-4 pb-1 pt-3"
   >
     {title}
   </Text>
 );
 
 interface KycPartnerTermsV2Props {
-  /** idOS and SumSub documents loaded on page 1. */
-  disclaimers: KycCatalogDisclaimerLink[];
+  /** idOS and SumSub documents. Undefined while they load. */
+  disclaimers?: KycCatalogDisclaimerLink[];
+  /** The documents failed to load. Shows a retry in the footer. */
+  hasLoadError?: boolean;
+  /** Loads the documents again after a failure. */
+  onRetry?: () => void;
   onAgree: () => void | Promise<void>;
-  onBack: () => void;
-  /** The step indicator's total ("2 of 2"). Kalshi passes 3. */
-  totalSteps?: number;
+  /**
+   * Who else MetaMask passes the user's details to, besides idOS. Omitted:
+   * idOS only (VBA). 'kalshi' names Kalshi too.
+   */
+  dataRecipient?: 'kalshi';
   /**
    * Reports terms progress. Nothing is reported without it, so each product
    * passes its own reporter (VBA passes `trackIdentityTerms`).
@@ -145,29 +129,28 @@ interface KycPartnerTermsV2Props {
  */
 const KycPartnerTermsV2 = ({
   disclaimers,
+  hasLoadError = false,
+  onRetry,
   onAgree,
-  onBack,
-  totalSteps = DEFAULT_TOTAL_PAGES,
+  dataRecipient,
   onTermsProgress,
 }: KycPartnerTermsV2Props) => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const isUsResident = isUnitedStatesLocation(
     useSelector(selectGeolocationLocation),
   );
   const tw = useTailwind();
   const [hasBiometricConsent, setHasBiometricConsent] = useState(false);
   const checkboxRef = useRef<{ toggle: () => void }>(null);
-  const [consentRowY, setConsentRowY] = useState<number>();
-  const [viewportHeight, setViewportHeight] = useState(0);
-  const [scrollOffset, setScrollOffset] = useState(0);
+  const { ctaLabel, scrollViewProps, consentRowProps } =
+    useConsentScrollGate(hasBiometricConsent);
 
   useScreenPerformance({
     config: KYC_SCREEN_PERFORMANCE_CONFIG,
     screenId: KYC_SCREEN_ID.PROVIDER_TERMS_MODAL,
-    contentReady: true,
-    // That trace is the VBA funnel's. A longer flow does not report it
+    contentReady: disclaimers !== undefined,
+    // That trace is the VBA funnel's. Another recipient does not report it
     // until that flow has its own trace config.
-    enabled: totalSteps === DEFAULT_TOTAL_PAGES,
+    enabled: dataRecipient === undefined,
   });
 
   useEffect(() => {
@@ -175,7 +158,7 @@ const KycPartnerTermsV2 = ({
   }, [onTermsProgress]);
 
   const { idos, kycProvider } = useMemo(
-    () => groupDisclaimers(disclaimers),
+    () => groupDisclaimers(disclaimers ?? []),
     [disclaimers],
   );
   const listedIdosDocuments = useMemo(
@@ -233,214 +216,173 @@ const KycPartnerTermsV2 = ({
     await onAgree();
   }, [onAgree, onTermsProgress]);
 
-  const handleViewportLayout = useCallback(
-    (event: LayoutChangeEvent) =>
-      setViewportHeight(event.nativeEvent.layout.height),
-    [],
-  );
-  const handleConsentRowLayout = useCallback(
-    (event: LayoutChangeEvent) => setConsentRowY(event.nativeEvent.layout.y),
-    [],
-  );
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-      setScrollOffset(event.nativeEvent.contentOffset.y),
-    [],
-  );
-
-  const isConsentRowInView =
-    consentRowY !== undefined &&
-    viewportHeight > 0 &&
-    consentRowY + CHECKBOX_VISIBLE_HEIGHT <= scrollOffset + viewportHeight;
-
-  let ctaLabel = strings('kyc.partner_terms.scroll_to_continue_button');
-  if (hasBiometricConsent) {
-    ctaLabel = strings('kyc.partner_terms.button');
-  } else if (isConsentRowInView) {
-    ctaLabel = strings('kyc.partner_terms.agree_to_consent_above_button');
-  }
-
-  const stepIndicator = (
-    <Text
-      variant={TextVariant.BodySm}
-      fontWeight={FontWeight.Medium}
-      color={TextColor.TextAlternative}
-      accessibilityLabel={strings(
-        'wallet.home_onboarding_steps.progress_a11y',
-        {
-          current: PAGE_NUMBER,
-          total: totalSteps,
-        },
-      )}
-      testID={KycPartnerTermsV2SelectorsIDs.STEP_INDICATOR}
-    >
-      {strings('kyc.verify_identity.step_indicator', {
-        current: PAGE_NUMBER,
-        total: totalSteps,
-      })}
-    </Text>
-  );
-
   return (
-    <Box twClassName="flex-1 bg-default">
-      <SafeAreaView
-        edges={['right', 'bottom', 'left']}
-        style={tw.style('flex-1')}
+    <>
+      <ScrollView
+        contentContainerStyle={tw.style('flex-grow pb-4')}
+        {...scrollViewProps}
+        testID={KycPartnerTermsV2SelectorsIDs.CONTAINER}
       >
-        <HeaderStandardGlass
-          isGlass={isGlassHeader}
-          isFloating={false}
-          onBack={onBack}
-          title={stepIndicator}
-          backButtonProps={{
-            testID: KycPartnerTermsV2SelectorsIDs.BACK_BUTTON,
-          }}
-          includesTopInset
+        <TitleStandard
+          title={strings('kyc.partner_terms.title')}
+          bottomLabel={strings('kyc.partner_terms.description')}
+          className="px-4 pb-4 pt-2"
         />
-        <ScrollView
-          contentContainerStyle={tw.style('flex-grow pb-4')}
-          scrollEventThrottle={16}
-          onScroll={handleScroll}
-          onLayout={handleViewportLayout}
-          testID={KycPartnerTermsV2SelectorsIDs.CONTAINER}
+
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Bold}
+          className="px-4 py-2"
         >
-          <TitleStandard
-            title={strings('kyc.partner_terms.title')}
-            bottomLabel={strings('kyc.partner_terms.description')}
-            twClassName="px-4 pt-2 pb-4"
-          />
+          {strings('kyc.partner_terms.section_title')}
+        </Text>
 
-          <Text
-            variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Bold}
-            twClassName="px-4 pb-2 pt-2"
-          >
-            {strings('kyc.partner_terms.section_title')}
-          </Text>
+        <Box className="mx-4 overflow-hidden rounded-xl bg-muted">
+          <GroupTitle title={strings('kyc.partner_terms.idos_group_title')} />
+          {listedIdosDocuments.map((disclaimer) => (
+            <DisclaimerRow key={disclaimer.id} disclaimer={disclaimer} />
+          ))}
 
-          <Box twClassName="mx-4 overflow-hidden rounded-xl bg-muted">
-            <GroupTitle title={strings('kyc.partner_terms.idos_group_title')} />
-            {listedIdosDocuments.map((disclaimer) => (
-              <DisclaimerRow key={disclaimer.id} disclaimer={disclaimer} />
-            ))}
+          <Box className="h-px bg-muted" />
 
-            <Box twClassName="h-px bg-muted" />
-
-            <GroupTitle
-              title={strings('kyc.partner_terms.sumsub_group_title')}
-            />
-            <Box twClassName="px-4 pb-4">
-              <Text
+          <GroupTitle title={strings('kyc.partner_terms.sumsub_group_title')} />
+          <Box className="px-4 pb-4">
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+              testID={KycPartnerTermsV2SelectorsIDs.SUMSUB_ACKNOWLEDGEMENT}
+            >
+              <SentenceWithLinks
+                i18nKey="kyc.partner_terms.sumsub_acknowledgement"
                 variant={TextVariant.BodySm}
                 color={TextColor.TextAlternative}
-                testID={KycPartnerTermsV2SelectorsIDs.SUMSUB_ACKNOWLEDGEMENT}
-              >
-                <SentenceWithLinks
-                  i18nKey="kyc.partner_terms.sumsub_acknowledgement"
-                  variant={TextVariant.BodySm}
-                  color={TextColor.TextAlternative}
-                  links={{
-                    notice: toSentenceLink(
-                      strings('kyc.partner_terms.sumsub_notice'),
-                      sumsubNotice,
-                      KycPartnerTermsV2SelectorsIDs.SUMSUB_NOTICE_LINK,
-                      SUMSUB_PERSONAL_DATA_PROCESSING_URL,
-                    ),
-                  }}
-                />
-                {isUsResident ? (
-                  <SentenceWithLinks
-                    i18nKey="kyc.partner_terms.sumsub_acknowledgement_us_residents"
-                    variant={TextVariant.BodySm}
-                    color={TextColor.TextAlternative}
-                    links={{
-                      privacyNotice: toSentenceLink(
-                        strings('kyc.partner_terms.sumsub_privacy_notice'),
-                        sumsubPrivacy,
-                        KycPartnerTermsV2SelectorsIDs.SUMSUB_PRIVACY_NOTICE_LINK,
-                        SUMSUB_PRIVACY_NOTICE_URL,
-                      ),
-                      biometricsConsent: toSentenceLink(
-                        strings('kyc.partner_terms.sumsub_biometrics_consent'),
-                        sumsubBiometrics,
-                        KycPartnerTermsV2SelectorsIDs.SUMSUB_BIOMETRICS_LINK,
-                        SUMSUB_BIOMETRICS_CONSENT_URL,
-                      ),
-                    }}
-                  />
-                ) : null}
-              </Text>
-            </Box>
-            {extraProviderDocuments.map((disclaimer) => (
-              <DisclaimerRow key={disclaimer.id} disclaimer={disclaimer} />
-            ))}
-          </Box>
-
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Start}
-            twClassName="mx-4 mt-4 gap-3"
-            onLayout={handleConsentRowLayout}
-            testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_ROW}
-          >
-            <Checkbox
-              ref={checkboxRef}
-              isSelected={hasBiometricConsent}
-              onChange={setHasBiometricConsent}
-              testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_CHECKBOX}
-            />
-            <Box twClassName="flex-1">
-              <SentenceWithLinks
-                i18nKey="kyc.partner_terms.biometric_consent"
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextDefault}
-                onPress={toggleBiometricConsent}
-                suppressHighlighting
-                testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT}
                 links={{
-                  privacyNotice: toSentenceLink(
-                    strings(
-                      'kyc.partner_terms.biometric_consent_privacy_notice',
-                    ),
-                    findDisclaimerByKeyword(idos, 'privacy-notice'),
-                    KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_LINK,
+                  notice: toSentenceLink(
+                    strings('kyc.partner_terms.sumsub_notice'),
+                    sumsubNotice,
+                    KycPartnerTermsV2SelectorsIDs.SUMSUB_NOTICE_LINK,
+                    SUMSUB_PERSONAL_DATA_PROCESSING_URL,
                   ),
                 }}
               />
-            </Box>
+              {isUsResident ? (
+                <SentenceWithLinks
+                  i18nKey="kyc.partner_terms.sumsub_acknowledgement_us_residents"
+                  variant={TextVariant.BodySm}
+                  color={TextColor.TextAlternative}
+                  links={{
+                    privacyNotice: toSentenceLink(
+                      strings('kyc.partner_terms.sumsub_privacy_notice'),
+                      sumsubPrivacy,
+                      KycPartnerTermsV2SelectorsIDs.SUMSUB_PRIVACY_NOTICE_LINK,
+                      SUMSUB_PRIVACY_NOTICE_URL,
+                    ),
+                    biometricsConsent: toSentenceLink(
+                      strings('kyc.partner_terms.sumsub_biometrics_consent'),
+                      sumsubBiometrics,
+                      KycPartnerTermsV2SelectorsIDs.SUMSUB_BIOMETRICS_LINK,
+                      SUMSUB_BIOMETRICS_CONSENT_URL,
+                    ),
+                  }}
+                />
+              ) : null}
+            </Text>
           </Box>
-        </ScrollView>
-
-        <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
-          <SentenceWithLinks
-            i18nKey="kyc.partner_terms.agreement"
-            twClassName="text-center"
-            testID={KycPartnerTermsV2SelectorsIDs.AGREEMENT}
-            links={{
-              termsAndConditions: {
-                ...toSentenceLink(
-                  strings('kyc.partner_terms.agreement_terms'),
-                  findDisclaimerByKeyword(idos, 'terms'),
-                  KycPartnerTermsV2SelectorsIDs.AGREEMENT_TERMS_LINK,
-                  IDOS_TERMS_AND_CONDITIONS_URL,
-                ),
-                color: TextColor.PrimaryDefault,
-              },
-            }}
-          />
-          <CrossfadeButton
-            size={ButtonSize.Lg}
-            isFullWidth
-            isDisabled={!hasBiometricConsent}
-            onPress={() => {
-              void handleAgree();
-            }}
-            label={ctaLabel}
-            testID={KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON}
-          />
+          {extraProviderDocuments.map((disclaimer) => (
+            <DisclaimerRow key={disclaimer.id} disclaimer={disclaimer} />
+          ))}
         </Box>
-      </SafeAreaView>
-    </Box>
+
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Start}
+          className="mx-4 mt-4 gap-3"
+          {...consentRowProps}
+          testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_ROW}
+        >
+          <Checkbox
+            ref={checkboxRef}
+            isSelected={hasBiometricConsent}
+            onChange={setHasBiometricConsent}
+            testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_CHECKBOX}
+          />
+          <Box className="flex-1">
+            <SentenceWithLinks
+              i18nKey="kyc.partner_terms.biometric_consent"
+              variant={TextVariant.BodyMd}
+              color={TextColor.TextDefault}
+              onPress={toggleBiometricConsent}
+              suppressHighlighting
+              testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT}
+              links={{
+                privacyNotice: toSentenceLink(
+                  strings('kyc.partner_terms.biometric_consent_privacy_notice'),
+                  findDisclaimerByKeyword(idos, 'privacy-notice'),
+                  KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_LINK,
+                ),
+              }}
+            />
+          </Box>
+        </Box>
+      </ScrollView>
+
+      <Box className="gap-4 border-t border-muted px-4 pb-2 pt-4">
+        {hasLoadError ? (
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Start}
+            justifyContent={BoxJustifyContent.Center}
+            className="gap-2"
+            testID={KycPartnerTermsV2SelectorsIDs.DISCLAIMERS_ERROR}
+          >
+            <Box className="shrink-0 pt-0.5">
+              <Icon
+                name={IconName.Danger}
+                size={IconSize.Sm}
+                color={IconColor.ErrorDefault}
+              />
+            </Box>
+            <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
+              {strings('kyc.verify_identity.disclaimers_error')}{' '}
+              <TextButton
+                variant={TextVariant.BodySm}
+                onPress={onRetry}
+                testID={KycPartnerTermsV2SelectorsIDs.DISCLAIMERS_RETRY}
+              >
+                {strings('kyc.verify_identity.disclaimers_retry')}
+              </TextButton>
+            </Text>
+          </Box>
+        ) : null}
+        <SentenceWithLinks
+          i18nKey="kyc.partner_terms.agreement"
+          className="text-center"
+          testID={KycPartnerTermsV2SelectorsIDs.AGREEMENT}
+          links={{
+            termsAndConditions: {
+              ...toSentenceLink(
+                strings('kyc.partner_terms.agreement_terms'),
+                findDisclaimerByKeyword(idos, 'terms'),
+                KycPartnerTermsV2SelectorsIDs.AGREEMENT_TERMS_LINK,
+                IDOS_TERMS_AND_CONDITIONS_URL,
+              ),
+              color: TextColor.PrimaryDefault,
+            },
+          }}
+        />
+        <CrossfadeButton
+          size={ButtonSize.Lg}
+          isFullWidth
+          isDisabled={!hasBiometricConsent || disclaimers === undefined}
+          isLoading={disclaimers === undefined && !hasLoadError}
+          onPress={() => {
+            void handleAgree();
+          }}
+          label={ctaLabel}
+          testID={KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON}
+        />
+      </Box>
+    </>
   );
 };
 

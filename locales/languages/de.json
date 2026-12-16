@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "Sie folgen noch keinem Trader.",
       "error_loading_followed": "Die von Ihnen gefolgten Trader können nicht geladen werden."
     },
-    "settings": {
-      "section_title": "Top-Trader",
-      "show_account_on_leaderboard": "Konto in der Rangliste anzeigen",
-      "show_account_on_leaderboard_description": "Erscheinen Sie auf der Rangliste der besten Trader, wenn Ihre wöchentlichen Gewinne einen bestimmten Rang erreichen."
-    },
     "follow": "Folgen",
     "following": "Verfolgen",
     "share_link": {
@@ -4059,7 +4054,7 @@
         "no_transactions": "Bisher noch keine {{type}}-Transaktionen. Ihre Handelshistorie wird hier angezeigt"
       }
     },
-    "risk_disclaimer": "Perp-Kontrakte bergen erhebliche Risiken, und es besteht die Möglichkeit, dass Sie plötzlich und ohne Vorwarnung Ihre gesamte Investition verlieren. Der Handel erfolgt vollständig auf Ihr eigenes Risiko. Bereitgestellt von {{source}}. Kurschart bereitgestellt von",
+    "risk_disclaimer": "Perp-Kontrakte bergen erhebliche Risiken, und es besteht die Möglichkeit, dass Sie plötzlich und ohne Vorwarnung Ihre gesamte Investition verlieren. Der Handel erfolgt vollständig auf Ihr eigenes Risiko. Kurschart bereitgestellt von",
     "order_book": {
       "title": "Order-Buch",
       "bids": "Geldkurse",
@@ -10597,7 +10592,6 @@
     "your_balance": "Ihr Kontostand",
     "apy_label": "APY von {{percentage}} %",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Upgrade auf Premium-APY",
     "apy_downgrading_pill": "Umstellung auf den Standard-APY",
     "balance_unavailable": "Kontostand nicht verfügbar",

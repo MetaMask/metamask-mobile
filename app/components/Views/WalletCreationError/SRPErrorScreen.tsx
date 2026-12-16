@@ -244,7 +244,7 @@ const SRPErrorScreen = ({
         </Box>
       </ScrollView>
       <FooterGlass
-        twClassName="py-2"
+        className="py-2"
         primaryButtonProps={{
           children: strings('wallet_creation_error.send_error_report'),
           size: ButtonSize.Lg,

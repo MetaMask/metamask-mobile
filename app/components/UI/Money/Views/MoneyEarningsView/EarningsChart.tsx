@@ -11,8 +11,8 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import type { InterestHistoryResponse } from '@metamask/money-account-api-data-service';
 import I18n, { strings } from '../../../../../../locales/i18n';
-import type { InterestHistoryResponse } from '../../types/moneyInterestHistory';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import {
   getSelectedRange,

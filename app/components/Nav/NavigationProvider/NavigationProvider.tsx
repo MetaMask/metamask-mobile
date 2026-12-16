@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   DarkTheme,
   DefaultTheme,
@@ -11,6 +11,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { onNavigationReady } from '../../../actions/navigation';
 import { useDispatch } from 'react-redux';
 import NavigationService from '../../../core/NavigationService';
+import {
+  markStartup,
+  noteStartupRouteChange,
+} from '../../../core/Performance/startupStageSpans';
 import { clearNativeStackNavigatorOptions } from '../../../constants/navigation/clearStackNavigatorOptions';
 import { NAVIGATION_CHILDREN_ROUTE } from './constants';
 import { NavigationProviderProps } from './types';
@@ -58,10 +62,19 @@ const NavigationProvider: React.FC<NavigationProviderProps> = ({
   const navigationTheme =
     themeAppearance === AppThemeKey.dark ? DarkTheme : DefaultTheme;
 
+  // Record the mark exactly once, on first render. A lazy useState
+  // initializer runs a single time and—unlike reading/writing a ref during
+  // render—is compatible with the React Compiler.
+  useState(() => {
+    markStartup('navInitStart');
+    return true;
+  });
+
   /**
    * Triggers when the navigation is ready
    */
   const onReady = () => {
+    markStartup('navReady');
     // Trim standalone App Start to this point via the Navigation
     // Initialization child started in setupSentry after Sentry.init.
     endNavigationInitializationAppStart();
@@ -95,6 +108,7 @@ const NavigationProvider: React.FC<NavigationProviderProps> = ({
     handleHomepageReadyNavigationStateChange({
       focusedRouteNames,
     });
+    noteStartupRouteChange(focusedRouteNames);
   };
 
   /**

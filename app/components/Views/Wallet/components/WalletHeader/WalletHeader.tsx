@@ -225,7 +225,7 @@ const WalletHeader = ({
   const socialAccountPicker = (
     <View style={accountPickerContainerStyle}>
       <CapsuleGlass
-        twClassName="mr-4 max-w-full self-start"
+        className="mr-4 max-w-full self-start"
         nonGlassClassName="px-1"
         testID={WalletViewSelectorsIDs.WALLET_HEADER_ACCOUNT_PICKER_CAPSULE}
       >
@@ -265,7 +265,7 @@ const WalletHeader = ({
   if (isInterimLayout && isSocialLayout && !useSearchHeaderLayout) {
     const socialActions = (
       <CapsuleGlass
-        twClassName="shrink-0 px-2"
+        className="shrink-0 px-2"
         testID={WalletViewSelectorsIDs.WALLET_HEADER_ACTIONS_CAPSULE}
       >
         <WalletHeaderInterimActions
@@ -310,7 +310,7 @@ const WalletHeader = ({
         testID={WalletViewSelectorsIDs.WALLET_HEADER_ROOT}
         endAccessory={
           <CapsuleGlass
-            twClassName="px-2"
+            className="px-2"
             nonGlassClassName="px-3"
             testID={WalletViewSelectorsIDs.WALLET_HEADER_ACTIONS_CAPSULE}
           >
@@ -321,7 +321,7 @@ const WalletHeader = ({
       >
         <View style={accountPickerContainerStyle}>
           <CapsuleGlass
-            twClassName="mr-4 max-w-full self-start"
+            className="mr-4 max-w-full self-start"
             nonGlassClassName="px-1"
             testID={WalletViewSelectorsIDs.WALLET_HEADER_ACCOUNT_PICKER_CAPSULE}
           >

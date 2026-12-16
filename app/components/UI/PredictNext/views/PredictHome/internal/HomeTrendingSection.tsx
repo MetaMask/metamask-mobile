@@ -23,7 +23,7 @@ const SKELETON_HEIGHT = 268;
 const CARD_GAP = 12;
 
 /** The English title the server serves for Live now. */
-const LIVE_NOW_TITLE = 'Live now';
+export const LIVE_NOW_TITLE = 'Live now';
 
 /**
  * The carousel's header: "Trending" without a server title, the app's Live
@@ -53,13 +53,15 @@ interface HomeTrendingSectionProps {
   ) => void;
   /** Reports the section's frame within the scroll content. */
   onLayout?: (event: LayoutChangeEvent) => void;
+  /** Called when the user pages the carousel to another card. */
+  onPageChange?: (page: number) => void;
 }
 
 const TrendingCardSkeleton = () => (
   <Skeleton
     width={CARD_WIDTH}
     height={SKELETON_HEIGHT}
-    twClassName="rounded-[20px]"
+    className="rounded-[20px]"
     testID={PredictHomeTestIds.HOME_TRENDING_SKELETON}
   />
 );
@@ -81,6 +83,7 @@ const HomeTrendingSectionComponent = ({
   onOpenEvent,
   onOrder,
   onLayout,
+  onPageChange,
 }: HomeTrendingSectionProps) => {
   // The carousel takes a mutable array.
   const data = useMemo(() => [...events], [events]);
@@ -144,6 +147,7 @@ const HomeTrendingSectionComponent = ({
         cardWidth={CARD_WIDTH}
         gap={CARD_GAP}
         renderFooter={renderFooter}
+        onPageChange={onPageChange}
         testID={PredictHomeTestIds.HOME_TRENDING_CAROUSEL}
       />
     </Box>

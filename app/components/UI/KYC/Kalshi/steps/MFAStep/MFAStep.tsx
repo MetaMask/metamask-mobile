@@ -77,14 +77,18 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
       if (!mountedRef.current) {
         return;
       }
-      if (next === 'mfa') {
-        next = await VendorOnboardingController.startSession({
-          vendor: KALSHI_VENDOR,
-        });
+      if (next.id !== 'mfa') {
+        return;
       }
-      if (next === 'mfa') {
+      next = await VendorOnboardingController.startSession({
+        vendor: KALSHI_VENDOR,
+      });
+      if (next.id === 'mfa') {
         throw new Error(strings('kyc.kalshi_onboarding.mfa_step_stuck'));
       }
+      // The session already exists. The email page takes a held token to mean
+      // its start creates the session and sends the code, which a resume does not.
+      mfaSession.setToken(undefined);
     });
   }, [mfaSession, onBack, run, verify]);
 
@@ -107,7 +111,7 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
       )}
       error={error}
       busy={busy}
-      loading={!mfaCompleted && !error}
+      loading={(busy || !mfaCompleted) && !error}
       primary={{
         label: strings(
           mfaCompleted

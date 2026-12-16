@@ -11,9 +11,12 @@ export const PERPS_REBATE_BANNER_CONTAINER_TEST_ID =
   'perps-rebate-banner-container';
 
 type PerpsRebateBannerProps = Omit<UsePerpsRebateQuoteParams, 'enabled'> & {
-  containerTwClassName?: string;
-  textTwClassName?: string;
-  twClassName?: string;
+  /** Classes for the wrapper drawn around the banner, e.g. sheet padding. */
+  containerClassName?: string;
+  /** Classes for the banner text. */
+  textClassName?: string;
+  /** Additional Tailwind classes for the shared banner. */
+  className?: string;
 };
 
 /**
@@ -22,11 +25,11 @@ type PerpsRebateBannerProps = Omit<UsePerpsRebateQuoteParams, 'enabled'> & {
  */
 const PerpsRebateBanner: React.FC<PerpsRebateBannerProps> = ({
   coin,
-  containerTwClassName,
+  containerClassName,
   direction,
   notionalUsd,
-  textTwClassName,
-  twClassName,
+  textClassName,
+  className,
 }) => {
   const { data } = usePerpsRebateQuote({
     coin,
@@ -46,15 +49,15 @@ const PerpsRebateBanner: React.FC<PerpsRebateBannerProps> = ({
     <RebateBanner
       rebatePercent={rebatePercent}
       testID={PERPS_REBATE_BANNER_TEST_ID}
-      textTwClassName={textTwClassName}
-      twClassName={twClassName}
+      textClassName={textClassName}
+      className={className}
     />
   );
 
-  return containerTwClassName ? (
+  return containerClassName ? (
     <Box
       testID={PERPS_REBATE_BANNER_CONTAINER_TEST_ID}
-      className={containerTwClassName}
+      className={containerClassName}
     >
       {banner}
     </Box>

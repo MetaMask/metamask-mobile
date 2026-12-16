@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "아직 팔로우 중인 트레이더가 없습니다.",
       "error_loading_followed": "팔로우 중인 트레이더를 불러올 수 없습니다."
     },
-    "settings": {
-      "section_title": "상위 트레이더",
-      "show_account_on_leaderboard": "리더보드에 계정 표시",
-      "show_account_on_leaderboard_description": "주간 수익이 순위권에 들면 상위 트레이더 리더보드에 표시됩니다."
-    },
     "follow": "팔로우",
     "following": "팔로우 중",
     "share_link": {
@@ -4059,7 +4054,7 @@
         "no_transactions": "{{type}} 거래가 아직 없습니다. 거래 기록은 여기에 표시됩니다"
       }
     },
-    "risk_disclaimer": "무기한 선물 계약은 매우 위험하며, 예고 없이 투자금 전액을 갑자기 잃을 수 있습니다. 모든 거래는 전적으로 본인의 책임입니다. {{source}} 제공. 가격 차트 제공:",
+    "risk_disclaimer": "무기한 선물 계약은 매우 위험하며, 예고 없이 투자금 전액을 갑자기 잃을 수 있습니다. 모든 거래는 전적으로 본인의 책임입니다. 가격 차트 제공:",
     "order_book": {
       "title": "오더북",
       "bids": "매수호가",
@@ -10597,7 +10592,6 @@
     "your_balance": "내 잔액",
     "apy_label": "{{percentage}}% APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "프리미엄",
     "apy_upgrading_pill": "프리미엄 APY로 업그레이드 중",
     "apy_downgrading_pill": "기본 APY로 전환 중",
     "balance_unavailable": "잔액을 확인할 수 없음",

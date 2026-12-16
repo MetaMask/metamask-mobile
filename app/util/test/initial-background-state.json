@@ -471,9 +471,11 @@
     "activeProvider": "hyperliquid",
     "defaultProvider": "hyperliquid",
     "effectiveProvider": null,
+    "exchangeAccountStatuses": {},
     "hasExplicitDefaultProviderSelection": false,
     "hasExplicitProviderSelection": false,
     "hasMigratedToMultiProvider": false,
+    "perpsAccess": null,
     "isTestnet": false,
     "initializationState": "uninitialized",
     "initializationError": null,
@@ -953,7 +955,12 @@
     "selectedPaymentToken": null,
     "accountMeta": {}
   },
-  "CollectiblesController": {},
+  "CollectiblesController": {
+    "packPartner": {
+      "operations": {},
+      "sales": {}
+    }
+  },
   "QrSyncController": {
     "phase": "idle",
     "connectionStatus": "disconnected",

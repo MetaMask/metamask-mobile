@@ -86,7 +86,7 @@ const QrSyncImportSummary = ({
 
   return (
     <Box
-      twClassName="min-h-0 flex-1 gap-6 pt-3"
+      className="min-h-0 flex-1 gap-6 pt-3"
       testID={ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ID}
     >
       <TitleStandard
@@ -121,7 +121,7 @@ const QrSyncImportSummary = ({
                   >
                     <Box
                       backgroundColor={BoxBackgroundColor.BackgroundMuted}
-                      twClassName="h-px"
+                      className="h-px"
                     />
                   </Box>
                 ) : null}
@@ -130,17 +130,17 @@ const QrSyncImportSummary = ({
                   <ButtonBase
                     accessibilityLabel={walletTitle}
                     accessibilityState={{ expanded: isExpanded }}
-                    contentWrapperProps={{ twClassName: 'w-full' }}
+                    contentWrapperProps={{ className: 'w-full' }}
                     isFullWidth
                     onPress={() => toggleWallet(wallet.id)}
                     testID={`${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_WALLET_ID}-${walletIndex}`}
-                    twClassName="h-auto rounded-none bg-transparent p-0"
+                    className="h-auto rounded-none bg-transparent p-0"
                   >
                     <Box
                       flexDirection={BoxFlexDirection.Row}
                       alignItems={BoxAlignItems.Center}
                       justifyContent={BoxJustifyContent.Between}
-                      twClassName="w-full py-2"
+                      className="w-full py-2"
                     >
                       <Text
                         variant={TextVariant.HeadingSm}
@@ -166,14 +166,14 @@ const QrSyncImportSummary = ({
                           flexDirection={BoxFlexDirection.Row}
                           alignItems={BoxAlignItems.Center}
                           justifyContent={BoxJustifyContent.Between}
-                          twClassName="py-4"
+                          className="py-4"
                           testID={`${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ACCOUNT_ID}-${walletIndex}-${accountIndex}`}
                         >
                           <Box
                             flexDirection={BoxFlexDirection.Row}
                             alignItems={BoxAlignItems.Center}
                             gap={4}
-                            twClassName="min-w-0 flex-1"
+                            className="min-w-0 flex-1"
                           >
                             <AvatarAccount
                               address={account.id}
@@ -185,7 +185,7 @@ const QrSyncImportSummary = ({
                               fontWeight={FontWeight.Medium}
                               color={TextColor.TextDefault}
                               numberOfLines={1}
-                              twClassName="min-w-0 flex-1"
+                              className="min-w-0 flex-1"
                             >
                               {account.name ??
                                 strings(

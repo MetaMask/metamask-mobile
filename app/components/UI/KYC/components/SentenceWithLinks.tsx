@@ -41,7 +41,8 @@ interface SentenceWithLinksProps {
   links: Record<string, SentenceLink>;
   variant?: TextVariant;
   color?: TextColor;
-  twClassName?: string;
+  /** Additional Tailwind classes for the sentence. */
+  className?: string;
   testID?: string;
   /** Press on the sentence itself. A link's own press does not call this. */
   onPress?: (event: GestureResponderEvent) => void;
@@ -68,7 +69,7 @@ const SentenceWithLinks = ({
   links,
   variant = TextVariant.BodyXs,
   color = TextColor.TextAlternative,
-  twClassName,
+  className,
   testID,
   onPress,
   suppressHighlighting,
@@ -86,7 +87,7 @@ const SentenceWithLinks = ({
     <Text
       variant={variant}
       color={color}
-      className={twClassName}
+      className={className}
       testID={testID}
       onPress={onPress}
       suppressHighlighting={suppressHighlighting}

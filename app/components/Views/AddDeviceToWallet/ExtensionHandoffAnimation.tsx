@@ -1,4 +1,5 @@
 import React, {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -27,15 +28,10 @@ const styles = StyleSheet.create({
   },
 });
 
-const ExtensionHandoffAnimation = (): ReactElement => {
+const ExtensionHandoffFox = memo((): ReactElement => {
   // Waiting screen: no fetch here. LOW hardware skips Rive; null ≠ LOW.
-  const networkTier = useNetworkTier();
   const hardwareTier = useMemo(() => getHardwareTier(), []);
   const canPlayRive = hardwareTier !== 'LOW';
-  const accessibilityLabel =
-    networkTier === 'NONE'
-      ? strings('app_settings.add_device.waiting_for_extension')
-      : strings('app_settings.add_device.waiting_for_extension_description');
 
   const { riveFile, error: riveFileError } = useRiveFile(
     LoadingMetaMaskFoxRive,
@@ -96,6 +92,33 @@ const ExtensionHandoffAnimation = (): ReactElement => {
     );
   }, []);
 
+  return canPlayRive && riveFile ? (
+    <RiveView
+      hybridRef={setHybridRef}
+      file={riveFile}
+      artboardName="Loading"
+      stateMachineName="State Machine 1"
+      autoPlay
+      fit={Fit.Contain}
+      alignment={Alignment.Center}
+      style={styles.animation}
+      onError={handleRiveError}
+      testID="extension-handoff-fox"
+    />
+  ) : (
+    <ActivityIndicator size="large" testID="extension-handoff-static-loader" />
+  );
+});
+
+ExtensionHandoffFox.displayName = 'ExtensionHandoffFox';
+
+const ExtensionHandoffAnimation = memo((): ReactElement => {
+  const networkTier = useNetworkTier();
+  const accessibilityLabel =
+    networkTier === 'NONE'
+      ? strings('app_settings.add_device.waiting_for_extension')
+      : strings('app_settings.add_device.waiting_for_extension_description');
+
   return (
     <Box
       className="h-48 w-full items-center justify-center"
@@ -104,27 +127,11 @@ const ExtensionHandoffAnimation = (): ReactElement => {
       accessibilityLabel={accessibilityLabel}
       testID="extension-handoff-animation"
     >
-      {canPlayRive && riveFile ? (
-        <RiveView
-          hybridRef={setHybridRef}
-          file={riveFile}
-          artboardName="Loading"
-          stateMachineName="State Machine 1"
-          autoPlay
-          fit={Fit.Contain}
-          alignment={Alignment.Center}
-          style={styles.animation}
-          onError={handleRiveError}
-          testID="extension-handoff-fox"
-        />
-      ) : (
-        <ActivityIndicator
-          size="large"
-          testID="extension-handoff-static-loader"
-        />
-      )}
+      <ExtensionHandoffFox />
     </Box>
   );
-};
+});
+
+ExtensionHandoffAnimation.displayName = 'ExtensionHandoffAnimation';
 
 export default ExtensionHandoffAnimation;

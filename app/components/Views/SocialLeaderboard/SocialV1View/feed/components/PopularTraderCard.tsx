@@ -68,7 +68,7 @@ const PopularTraderCard: React.FC<PopularTraderCardProps> = ({
 
   return (
     <Card
-      twClassName={`${POPULAR_TRADER_CARD_SURFACE} items-center gap-3`}
+      className={`${POPULAR_TRADER_CARD_SURFACE} items-center gap-3`}
       testID={testID ?? getPopularTraderCardTestId(trader.id)}
     >
       <Pressable

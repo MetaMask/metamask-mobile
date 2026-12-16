@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "Vous ne suivez pas encore de traders.",
       "error_loading_followed": "Impossible de charger la liste des traders que vous suivez."
     },
-    "settings": {
-      "section_title": "Meilleurs traders",
-      "show_account_on_leaderboard": "Afficher le compte dans le classement",
-      "show_account_on_leaderboard_description": "Figurez dans le classement des meilleurs traders lorsque vos gains hebdomadaires vous classent parmi les meilleurs."
-    },
     "follow": "Suivre",
     "following": "Vous suivez",
     "share_link": {
@@ -4059,7 +4054,7 @@
         "no_transactions": "Aucune transaction {{type}} pour le moment. Votre historique de trading apparaîtra ici"
       }
     },
-    "risk_disclaimer": "Le trading de contrats à terme perpétuels est risqué et vous pourriez perdre soudainement et sans préavis la totalité de votre investissement. Vous tradez entièrement à vos propres risques. Données de marché fournies par {{source}}. Graphique des prix généré par",
+    "risk_disclaimer": "Le trading de contrats à terme perpétuels est risqué et vous pourriez perdre soudainement et sans préavis la totalité de votre investissement. Vous tradez entièrement à vos propres risques. Graphique des prix généré par",
     "order_book": {
       "title": "Carnet d’ordres",
       "bids": "Cours acheteur",
@@ -10597,7 +10592,6 @@
     "your_balance": "Votre solde",
     "apy_label": "APY {{percentage}} %",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Passer au TRA Premium",
     "apy_downgrading_pill": "Passer au TRA standard",
     "balance_unavailable": "Solde non disponible",

@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { usePredictPositions } from '../../hooks/usePredictPositions';
-import type { PredictPosition } from '../../types';
+import { PredictPositionStatus, type PredictPosition } from '../../types';
 
 export interface UsePredictPositionsForHomepageResult {
   positions: PredictPosition[];
+  /** Unsliced list, for aggregates that must cover every position. */
+  allPositions: PredictPosition[];
   isLoading: boolean;
   error: string | null;
   refetch: () => Promise<unknown>;
@@ -32,7 +34,15 @@ export const usePredictPositionsForHomepage = (
     livePriceUpdates: true,
   });
 
-  const allPositions = useMemo(() => data ?? [], [data]);
+  // Open positions only, matching usePredictPortfolio, so the rows, the
+  // header P&L and the Balance Breakdown all read the same set.
+  const allPositions = useMemo(
+    () =>
+      (data ?? []).filter(
+        (position) => position.status === PredictPositionStatus.OPEN,
+      ),
+    [data],
+  );
 
   const positions = useMemo(
     () =>
@@ -44,6 +54,7 @@ export const usePredictPositionsForHomepage = (
 
   return {
     positions,
+    allPositions,
     isLoading,
     error: error
       ? error instanceof Error

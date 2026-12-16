@@ -99,6 +99,18 @@ describe('usePaySectionRecipientMetrics', () => {
       expect(result.current.selected).toBe('predict');
     });
 
+    it('returns predict for predictKalshiDeposit', () => {
+      const { result } = runHook({
+        type: TransactionType.predictKalshiDeposit,
+      });
+
+      expect(result.current).toEqual({
+        presented: 'predict',
+        selected: 'predict',
+        switchCount: 0,
+      });
+    });
+
     it.each([
       TransactionType.moneyAccountDeposit,
       TransactionType.membershipSubscription,
@@ -370,6 +382,7 @@ describe('usePaySectionRecipientMetrics', () => {
   describe('sub-account recipient picker tracking', () => {
     it.each([
       [TransactionType.predictDeposit, 'predict'],
+      [TransactionType.predictKalshiDeposit, 'predict'],
       [TransactionType.perpsDeposit, 'perps'],
       [TransactionType.perpsLighterDeposit, 'perps'],
     ] as const)(
@@ -414,6 +427,7 @@ describe('usePaySectionRecipientMetrics', () => {
 
     it.each([
       TransactionType.predictDeposit,
+      TransactionType.predictKalshiDeposit,
       TransactionType.perpsDeposit,
       TransactionType.perpsLighterDeposit,
     ] as const)(

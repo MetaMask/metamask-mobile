@@ -94,7 +94,7 @@ const TrendingListHeader: React.FC<TrendingListHeaderProps> = ({
           testID: testID ? `${testID}-search-close` : undefined,
           className: 'self-center',
           textProps: {
-            twClassName: 'text-default',
+            className: 'text-default',
           },
         }}
         className="mb-2 mr-0"

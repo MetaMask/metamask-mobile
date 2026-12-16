@@ -8,7 +8,6 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  BoxFlexWrap,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -99,7 +98,7 @@ const PotentialEarningsTokenRow = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          className="flex-1 gap-4"
+          className="min-w-0 flex-1 gap-4"
         >
           <BadgeWrapper
             position={BadgeWrapperPosition.BottomRight}
@@ -124,19 +123,23 @@ const PotentialEarningsTokenRow = ({
             />
           </BadgeWrapper>
 
-          <Box className="flex-1">
+          <Box className="min-w-0 flex-1">
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              flexWrap={BoxFlexWrap.Wrap}
-              className="gap-1"
-              testID={PotentialEarningsTokenRowTestIds.NAME_ROW}
+              className="min-w-0 gap-1"
             >
-              <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
+              <Text
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                className="min-w-0 shrink"
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {token.name || token.symbol}
               </Text>
               {hasSubsidizedFee && (
-                <Box className="rounded bg-primary-muted px-1.5">
+                <Box className="shrink-0 rounded bg-primary-muted px-1.5">
                   <Text
                     variant={TextVariant.BodyXs}
                     fontWeight={FontWeight.Medium}

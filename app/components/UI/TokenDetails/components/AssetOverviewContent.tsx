@@ -243,7 +243,6 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   } = usePerpsActions({
     symbol: token.symbol,
     token,
-    fromTokenDetails: true,
     transactionActiveAbTests: token.transactionActiveAbTests,
   });
 
@@ -273,10 +272,13 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
         params: {
           market: marketData,
           source: PERPS_EVENT_VALUE.SOURCE.ASSET_DETAIL_SCREEN,
+          ...(perpsPosition?.providerId && {
+            providerId: perpsPosition.providerId,
+          }),
         },
       });
     }
-  }, [marketData, navigation]);
+  }, [marketData, navigation, perpsPosition?.providerId]);
 
   const handleRecurringOrderPress = useCallback(
     (order: RecurringOrder) => {

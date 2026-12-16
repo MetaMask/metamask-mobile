@@ -282,12 +282,12 @@ const KycIdentityLayout = ({
           title={title}
           bottomLabel={description}
           titleProps={{
-            twClassName: 'text-center',
+            className: 'text-center',
             testID: 'onboarding-title',
           }}
           titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
           bottomLabelProps={{
-            twClassName: 'text-center',
+            className: 'text-center',
             testID: descriptionTestID,
           }}
           bottomLabelWrapperProps={{
@@ -999,7 +999,7 @@ const ImmersveKYCProcessing = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
     );

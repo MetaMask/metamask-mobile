@@ -14,10 +14,12 @@
  * mutation, not when a higher registry profile is downloaded or selected.
  */
 
+import { Platform } from 'react-native';
 import { sha256 } from '@noble/hashes/sha2';
 
 import packageJSON from '../../../../../package.json';
 import Logger from '../../../../util/Logger';
+import { analytics } from '../../../../util/analytics/analytics';
 import { applyVenueProfileCeiling } from './venueProfileCeiling';
 import { VENUE_PROFILE_ID } from './venueProfileContract';
 import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
@@ -995,31 +997,29 @@ const getDefaultResolver = (): VenueProfileResolver => {
       apiEnv: getApiEnv(),
       isDevelopment: __DEV__,
     });
-    // A local API override uses its own registry target and must not raise the
-    // persisted official floor, so keep its cache in memory only.
-    const storageEnvironment =
-      environment !== undefined && !process.env.MM_PREDICT_API_URL
-        ? environment
-        : undefined;
+    // A local API override does not change the registry target, but it must not
+    // raise the persisted official floor, so keep its cache in memory only.
+    const storageEnvironment = process.env.MM_PREDICT_API_URL
+      ? undefined
+      : environment;
     defaultResolver = new VenueProfileResolver({
-      getSigningProfile: registryUrl
-        ? async (options) =>
-            new PredictApiReadClient({
-              baseUrl: getPredictApiUrl(),
-              clientVersion: packageJSON.version,
-              getBearerToken: async () => undefined,
-              fetch: globalThis.fetch.bind(globalThis),
-            }).getSigningProfile('kalshi' as PredictVenueId, {
-              signal: options?.signal,
-            })
-        : undefined,
-      client: registryUrl
-        ? new RemoteVenueProfileClient({
-            baseUrl: registryUrl,
-            clientVersion: packageJSON.version,
-            fetch: globalThis.fetch.bind(globalThis),
-          })
-        : undefined,
+      getSigningProfile: async (options) =>
+        new PredictApiReadClient({
+          baseUrl: getPredictApiUrl(),
+          clientVersion: packageJSON.version,
+          clientPlatform: Platform.OS,
+          getAnalyticsEnabled: () => analytics.isEnabled(),
+          getBearerToken: async () => undefined,
+          fetch: globalThis.fetch.bind(globalThis),
+        }).getSigningProfile('kalshi' as PredictVenueId, {
+          signal: options?.signal,
+        }),
+      client: new RemoteVenueProfileClient({
+        baseUrl: registryUrl,
+        clientVersion: packageJSON.version,
+        clientPlatform: Platform.OS,
+        fetch: globalThis.fetch.bind(globalThis),
+      }),
       store: storageEnvironment
         ? new VenueProfileStore({
             environment: storageEnvironment,

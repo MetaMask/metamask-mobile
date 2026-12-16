@@ -1,7 +1,12 @@
 import '../../../../../../tests/component-view/mocks';
 import React from 'react';
 import { useStore } from 'react-redux';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react-native';
 import {
   CHAIN_IDS,
   TransactionStatus,
@@ -834,6 +839,7 @@ function renderPredictBuyScenario({
 
 describe('PredictBuyWithAnyToken — Money Account selection and confirmation', () => {
   afterEach(() => {
+    cleanup();
     engine.state = originalEngineState;
     engine.context.PredictController = { ...originalPredictController };
     engine.context.TransactionController = { ...originalTransactionController };

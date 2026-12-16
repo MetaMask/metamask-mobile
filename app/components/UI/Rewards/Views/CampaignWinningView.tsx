@@ -166,7 +166,8 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
                 accessibilityLabel={strings(
                   'rewards.campaign_winning.close_a11y',
                 )}
-                twClassName="bg-default-muted rounded-full"
+                // eslint-disable-next-line tailwindcss/no-custom-classname
+                className="bg-default-muted rounded-full"
               />
             </Box>
           </Box>

@@ -49,6 +49,7 @@ import { usePerpsTradingCampaignParticipantOutcome } from '../hooks/usePerpsTrad
 import { useRewardCampaigns } from '../hooks/useRewardCampaigns';
 import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
+import { formatNumber } from '../utils/formatUtils';
 import Routes from '../../../../constants/navigation/Routes';
 import {
   CampaignType,
@@ -417,7 +418,7 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
                         >
                           {strings(
                             'rewards.perps_trading_campaign.leaderboard_total_participants',
-                            { count: totalParticipants.toLocaleString() },
+                            { count: formatNumber(totalParticipants) },
                           )}
                         </Text>
                       )}

@@ -56,11 +56,4 @@ export interface TitleStandardProps {
    * Optional Tailwind class name to apply to the container.
    */
   className?: string;
-  /**
-   * Optional Tailwind class name to apply to the container.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
 }

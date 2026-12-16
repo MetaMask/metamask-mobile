@@ -222,6 +222,7 @@ let mockActionButtonsGridVariantName = 'control';
 let mockBalanceBreakdownVariantName = 'unresolved';
 let mockHeaderNavBarVariantName = 'control';
 let mockSocialV1VariantName = 'control';
+let mockHomeFundingListVariantName = 'control';
 jest.mock('../../../hooks', () => ({
   ...jest.requireActual('../../../hooks'),
   useABTest: jest.fn((flagKey: string) => {
@@ -240,6 +241,16 @@ jest.mock('../../../hooks', () => ({
         variantName: mockHeaderNavBarVariantName,
         variant: {
           isCompactHeaderEnabled: mockHeaderNavBarVariantName !== 'control',
+        },
+        isActive: true,
+      };
+    }
+
+    if (flagKey === 'homeTMCU1950AbtestHomeFundingList') {
+      return {
+        variantName: mockHomeFundingListVariantName,
+        variant: {
+          showFundingList: mockHomeFundingListVariantName === 'treatment',
         },
         isActive: true,
       };
@@ -332,9 +343,14 @@ let mockCarouselBannersEnabled = false;
 const mockBrazeBannerHomeEnabled = false;
 let mockIsAccountGroupFunded = false;
 let mockAssetsHaveLoaded = true;
+let mockAccountGroupBalanceForEmptyState: {
+  totalBalanceInUserCurrency: number;
+} | null = { totalBalanceInUserCurrency: 0 };
 jest.mock('../../../selectors/assets/balances', () => ({
   ...jest.requireActual('../../../selectors/assets/balances'),
   selectIsAccountGroupFunded: () => mockIsAccountGroupFunded,
+  selectAccountGroupBalanceForEmptyState: () =>
+    mockAccountGroupBalanceForEmptyState,
 }));
 jest.mock('../../UI/Assets/hooks/useAssetsHaveLoaded', () => ({
   useAssetsHaveLoaded: () => mockAssetsHaveLoaded,
@@ -1594,6 +1610,12 @@ describe('Wallet post-onboarding checklist coordination', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockHomeFundingListVariantName = 'control';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
     accountGroupBalanceMock.mockImplementation(
       RealAccountGroupBalance as (...args: unknown[]) => unknown,
     );
@@ -1606,6 +1628,8 @@ describe('Wallet post-onboarding checklist coordination', () => {
 
   afterEach(() => {
     accountGroupBalanceMock.mockImplementation(() => null);
+    mockHomeFundingListVariantName = 'control';
+    mockAssetsHaveLoaded = true;
   });
 
   it('does not mount main action buttons while wallet-home post-onboarding is active', () => {
@@ -1613,6 +1637,45 @@ describe('Wallet post-onboarding checklist coordination', () => {
     jest.mocked(useSelector).mockImplementation((callback) => callback(state));
     renderWalletWithRootState(state);
     expect(mockAssetDetailsActions).not.toHaveBeenCalled();
+  });
+
+  it('hides main action buttons for zero-balance funding-list treatment when breakdown is off', () => {
+    mockHomeFundingListVariantName = 'treatment';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
+
+    render(Wallet);
+
+    expect(mockAssetDetailsActions).not.toHaveBeenCalled();
+  });
+
+  it('keeps main action buttons until the zero balance load has latched', () => {
+    mockHomeFundingListVariantName = 'treatment';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = false;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
+
+    render(Wallet);
+
+    expect(mockAssetDetailsActions).toHaveBeenCalled();
+  });
+
+  it('keeps main action buttons for zero-balance funding-list control when breakdown is off', () => {
+    mockHomeFundingListVariantName = 'control';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
+
+    render(Wallet);
+
+    expect(mockAssetDetailsActions).toHaveBeenCalled();
   });
 
   it('dispatches flow_completed when coordinated exit completes', async () => {
@@ -1728,6 +1791,7 @@ describe('HomepageScrollContext callbacks', () => {
 
 describe('Homepage deep links', () => {
   let mockNavigation: NavigationProp<ParamListBase>;
+  const mockSetParams = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -1735,6 +1799,7 @@ describe('Homepage deep links', () => {
 
     mockNavigation = {
       navigate: mockNavigate,
+      setParams: mockSetParams,
       setOptions: mockSetOptions,
       addListener: jest.fn(() => jest.fn()),
       isFocused: jest.fn(() => false),
@@ -1784,6 +1849,7 @@ describe('Homepage deep links', () => {
       screen: Routes.PERPS.PERPS_HOME,
       params: { source: 'deeplink' },
     });
+    expect(mockSetParams).toHaveBeenCalledWith({ initialTab: null });
   });
 
   it('navigates to network selector from deeplink params', () => {
@@ -1808,6 +1874,7 @@ describe('Homepage deep links', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.MODAL.ROOT_MODAL_FLOW, {
       screen: Routes.SHEET.NETWORK_SELECTOR,
     });
+    expect(mockSetParams).toHaveBeenCalledWith({ openNetworkSelector: null });
   });
 });
 
@@ -1978,13 +2045,8 @@ describe('useHomeDeepLinkEffects', () => {
     jest.useRealTimers();
   });
 
-  const arrangeMocks = (
-    parentRouteName:
-      | typeof Routes.WALLET.HOME
-      | typeof Routes.MODAL.TRADE_WALLET_ACTIONS = Routes.WALLET.HOME,
-  ) => {
+  const arrangeMocks = () => {
     const mockSetParams = jest.fn();
-    const mockReplaceParentParams = jest.fn();
     const mockOnPerpsTabsSelected = jest.fn();
     const mockOnNetworkSelectorSelected = jest.fn();
     const mockUseRoute = jest
@@ -1993,16 +2055,8 @@ describe('useHomeDeepLinkEffects', () => {
     return {
       mockNavigate,
       mockSetParams,
-      mockReplaceParentParams,
       navigation: {
         setParams: mockSetParams,
-        getParent: () => ({
-          getState: () => ({
-            index: 0,
-            routes: [{ name: parentRouteName }],
-          }),
-          replaceParams: mockReplaceParentParams,
-        }),
       } as unknown as NavigationProp<ParamListBase>,
       mockUseRoute,
       mockOnPerpsTabsSelected,
@@ -2014,7 +2068,7 @@ describe('useHomeDeepLinkEffects', () => {
     testName: string;
     params: Record<string, unknown>;
     isPerpsEnabled: boolean;
-    trade?: boolean;
+    routeName?: string;
     assertCase: (mocks: ReturnType<typeof arrangeMocks>) => void;
   }
 
@@ -2031,13 +2085,24 @@ describe('useHomeDeepLinkEffects', () => {
       },
     },
     {
-      testName: 'clears perps params without replacing the Trade parent',
+      testName: 'clears perps params on the direct Trade route',
       params: { initialTab: 'perps' },
       isPerpsEnabled: true,
-      trade: true,
+      routeName: Routes.MODAL.TRADE_WALLET_ACTIONS,
       assertCase: (mocks) => {
         expect(mocks.mockOnPerpsTabsSelected).toHaveBeenCalled();
         expect(mocks.mockSetParams).toHaveBeenCalledWith({ initialTab: null });
+      },
+    },
+    {
+      testName: 'preserves unrelated params when clearing a deeplink',
+      params: { openNetworkSelector: true, source: 'test' },
+      isPerpsEnabled: false,
+      assertCase: (mocks) => {
+        expect(mocks.mockOnNetworkSelectorSelected).toHaveBeenCalledTimes(1);
+        expect(mocks.mockSetParams).toHaveBeenCalledWith({
+          openNetworkSelector: null,
+        });
       },
     },
     {
@@ -2066,15 +2131,13 @@ describe('useHomeDeepLinkEffects', () => {
   ];
 
   it.each(testCases)('$testName', (testCase) => {
-    const { params, isPerpsEnabled, trade, assertCase } = testCase;
-    const mocks = arrangeMocks(
-      trade ? Routes.MODAL.TRADE_WALLET_ACTIONS : undefined,
-    );
+    const { params, isPerpsEnabled, routeName, assertCase } = testCase;
+    const mocks = arrangeMocks();
 
     // Setup the mocked useRoute to return the provided params.
     mocks.mockUseRoute.mockReturnValue({
       key: 'route',
-      name: 'route',
+      name: routeName ?? Routes.WALLET.HOME,
       params,
     });
     const mockUseFocusEffect = jest.mocked(useFocusEffect);
@@ -2093,14 +2156,6 @@ describe('useHomeDeepLinkEffects', () => {
 
     jest.advanceTimersByTime(PERFORMANCE_CONFIG.NavigationParamsDelayMs);
     assertCase(mocks);
-    if (trade) {
-      expect(mocks.mockReplaceParentParams).not.toHaveBeenCalled();
-    } else if (Object.keys(params).length > 0) {
-      expect(mocks.mockReplaceParentParams).toHaveBeenCalledWith({
-        screen: Routes.WALLET_VIEW,
-        pop: true,
-      });
-    }
   });
 });
 
@@ -2108,6 +2163,10 @@ describe('MoneyBalanceCard slot', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockBalanceBreakdownVariantName = 'unresolved';
+    mockHomeFundingListVariantName = 'control';
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
     jest
       .mocked(useSelector)
       .mockImplementation((callback: (state: unknown) => unknown) =>
@@ -2118,6 +2177,7 @@ describe('MoneyBalanceCard slot', () => {
   afterEach(() => {
     mockMoneyAccountEnabled = false;
     mockBalanceBreakdownVariantName = 'unresolved';
+    mockHomeFundingListVariantName = 'control';
   });
 
   it('shows the standalone MoneyBalanceCard when breakdown is disabled', () => {
@@ -2131,6 +2191,16 @@ describe('MoneyBalanceCard slot', () => {
     expect(
       getByTestId('money-deposit-braze-campaign-observer-mock'),
     ).toBeOnTheScreen();
+  });
+
+  it('hides the standalone MoneyBalanceCard for zero-balance funding-list treatment when breakdown is off', () => {
+    mockMoneyAccountEnabled = true;
+    mockMoneyAccountVisible = true;
+    mockHomeFundingListVariantName = 'treatment';
+
+    const { queryByTestId } = render(Wallet);
+
+    expect(queryByTestId('money-balance-card-mock')).not.toBeOnTheScreen();
   });
 
   it('does not mount the campaign observer when its feature flag is disabled', () => {

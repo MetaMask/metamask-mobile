@@ -1,54 +1,43 @@
-import React, { useRef } from 'react';
-import { Modal } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import {
-  BottomSheet,
-  BottomSheetHeader,
-  type BottomSheetRef,
-} from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import ModalSafeAreaProvider from '../../../component-library/components-temp/ModalSafeAreaProvider';
+import React, { type RefObject } from 'react';
+import { BottomSheetHeader } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
-import type { BridgeToken } from '../Bridge/types';
+import type { Asset } from '@metamask/assets-controller';
+import type { CaipAssetType } from '@metamask/utils';
+import type { WalletPayToken } from '../../../selectors/payTokens';
+import { Sheet, type SheetRef } from '../Collectibles/components/Sheet';
 import { TokenPickerList } from './TokenPickerList';
 
 interface Props {
-  selectedToken: BridgeToken | null;
-  onSelect: (token: BridgeToken) => void;
-  onClose: () => void;
+  ref: RefObject<SheetRef | null>;
+  tokens?: readonly WalletPayToken[];
+  selectedAssetId?: CaipAssetType;
+  onSelect: (token: Asset) => void;
 }
 
-export function PayWithSheet({ selectedToken, onSelect, onClose }: Props) {
-  const { style } = useTailwind();
-  const sheetRef = useRef<BottomSheetRef>(null);
+export function PayWithSheet({
+  ref,
+  tokens,
+  selectedAssetId,
+  onSelect,
+}: Props) {
+  const close = () => ref.current?.dismiss();
 
-  const close = () => sheetRef.current?.onCloseBottomSheet();
-
-  const handleSelect = (token: BridgeToken) => {
+  const handleSelect = (token: Asset) => {
     onSelect(token);
     close();
   };
 
   return (
-    <Modal transparent statusBarTranslucent onRequestClose={close}>
-      <ModalSafeAreaProvider>
-        <GestureHandlerRootView style={style('flex-1')}>
-          <BottomSheet
-            ref={sheetRef}
-            goBack={onClose}
-            keyboardAvoidingViewEnabled={false}
-          >
-            <BottomSheetHeader onClose={close}>
-              {strings('collectibles.buy_sheet.pay_with')}
-            </BottomSheetHeader>
+    <Sheet ref={ref}>
+      <BottomSheetHeader onClose={close}>
+        {strings('collectibles.buy_sheet.pay_with')}
+      </BottomSheetHeader>
 
-            <TokenPickerList
-              selectedToken={selectedToken}
-              onSelect={handleSelect}
-            />
-          </BottomSheet>
-        </GestureHandlerRootView>
-      </ModalSafeAreaProvider>
-    </Modal>
+      <TokenPickerList
+        tokens={tokens}
+        selectedAssetId={selectedAssetId}
+        onSelect={handleSelect}
+      />
+    </Sheet>
   );
 }

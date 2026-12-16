@@ -8,7 +8,8 @@ import {
   KycPartnerTermsV2SelectorsIDs,
   KycVerifyIdentityV2SelectorsIDs,
 } from '../../../Views/SumSub/VerifyIdentityV2.testIds';
-import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
+import { KalshiTermsSelectorsIDs } from './KalshiTerms.testIds';
+import { TermsStepSelectorsIDs } from './TermsStep.testIds';
 import TermsStep from './TermsStep';
 
 jest.mock('../../../../../../util/Logger', () => ({
@@ -30,7 +31,6 @@ jest.mock('../../../../../../core/Engine', () => ({
       },
       KycService: {
         getGeoCountry: jest.fn(),
-        fetchVendorDisclaimers: jest.fn(),
       },
       KycController: {
         state: { geoCountry: 'USA' },
@@ -54,13 +54,43 @@ const kycController = Engine.context.KycController as unknown as {
 };
 
 const KALSHI_TERMS = [
-  { id: 'tos-v1', url: 'https://kalshi.example/tos', display_name: 'Terms' },
   {
-    id: 'privacy-v1',
-    url: 'https://kalshi.example/p',
-    display_name: 'Privacy',
+    key: 'kalshi_exchange_rulebook',
+    version: 'current',
+    title: 'Rulebook',
+    url: 'https://kalshi.example/rulebook',
+  },
+  {
+    key: 'kalshi_privacy_policy',
+    version: 'current',
+    title: 'Privacy',
+    url: 'https://kalshi.example/privacy',
   },
 ];
+
+const PARTNER_TERMS = {
+  idOS: [
+    {
+      key: 'idos',
+      version: '1',
+      title: 'idOS Terms of Use',
+      url: 'https://idos.example/t',
+    },
+  ],
+  kycProvider: [
+    {
+      key: 'sumsub',
+      version: '2',
+      title: 'SumSub Terms of Use',
+      url: 'https://sumsub.example/t',
+    },
+  ],
+};
+
+const catalog = (kycConsumer: unknown[] = KALSHI_TERMS) => ({
+  ...PARTNER_TERMS,
+  kycConsumer,
+});
 
 const mockOnBack = jest.fn();
 
@@ -88,6 +118,12 @@ async function agreeToPartnerTerms(screen: Screen) {
     'change',
     true,
   );
+  // Agree waits on the partner documents, so wait for them before pressing it.
+  await waitFor(() =>
+    expect(
+      screen.getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
+    ).toBeEnabled(),
+  );
   fireEvent.press(
     screen.getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
   );
@@ -99,32 +135,33 @@ async function reachKalshiTerms(screen: Screen) {
   expect(await screen.findByText('Kalshi terms')).toBeOnTheScreen();
 }
 
+/** Ticks the Socure consent on the Kalshi page, which enables its button. */
+function tickSocureConsent(screen: Screen) {
+  fireEvent(
+    screen.getByTestId(KalshiTermsSelectorsIDs.SOCURE_CONSENT_CHECKBOX),
+    'change',
+    true,
+  );
+}
+
+async function acceptKalshiTerms(screen: Screen) {
+  tickSocureConsent(screen);
+  await waitFor(() =>
+    expect(
+      screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON),
+    ).toBeEnabled(),
+  );
+  fireEvent.press(screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON));
+}
+
 describe('TermsStep', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    flow.submitTerms.mockResolvedValue('kalshi_email_link');
+    flow.submitTerms.mockResolvedValue({ id: 'kalshi_email_link' });
     kycController.state = { geoCountry: 'USA' };
     service.getGeoCountry.mockResolvedValue('USA');
-    service.fetchVendorDisclaimers.mockResolvedValue(KALSHI_TERMS);
-    kycController.fetchSessionDisclaimers.mockResolvedValue({
-      idOS: [
-        {
-          key: 'idos',
-          version: '1',
-          title: 'idOS Terms of Use',
-          url: 'https://idos.example/t',
-        },
-      ],
-      kycProvider: [
-        {
-          key: 'sumsub',
-          version: '2',
-          title: 'SumSub Terms of Use',
-          url: 'https://sumsub.example/t',
-        },
-      ],
-    });
+    kycController.fetchSessionDisclaimers.mockResolvedValue(catalog());
   });
 
   it('shows MetaMask, partner, and Kalshi terms as three pages', async () => {
@@ -141,62 +178,112 @@ describe('TermsStep', () => {
     expect(screen.getByText('Step 3 of 3')).toBeOnTheScreen();
   });
 
-  it('shows the loader on the Kalshi page until its terms load', async () => {
-    let resolveTerms: (value: unknown) => void = () => undefined;
-    service.fetchVendorDisclaimers.mockReturnValue(
-      new Promise((resolve) => {
-        resolveTerms = resolve;
-      }),
+  it('continues from the MetaMask page without waiting for the partner documents', async () => {
+    kycController.fetchSessionDisclaimers.mockReturnValueOnce(
+      new Promise(() => undefined),
     );
     const screen = render();
 
     await agreeToMetaMaskTerms(screen);
-    await agreeToPartnerTerms(screen);
+
     expect(
-      await screen.findByTestId(KalshiOnboardingTestIds.LOADER),
+      await screen.findByText('Our verification partners'),
     ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
+    ).toBeDisabled();
+  });
+
+  it('offers a retry on the partners page when the documents fail to load', async () => {
+    kycController.fetchSessionDisclaimers.mockRejectedValueOnce(
+      new Error('network down'),
+    );
+    const screen = render();
+    await agreeToMetaMaskTerms(screen);
+
+    fireEvent.press(
+      await screen.findByTestId(
+        KycPartnerTermsV2SelectorsIDs.DISCLAIMERS_RETRY,
+      ),
+    );
+
+    await agreeToPartnerTerms(screen);
+    expect(await screen.findByText('Kalshi terms')).toBeOnTheScreen();
+    expect(kycController.fetchSessionDisclaimers).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the Kalshi agree button off until its terms load', async () => {
+    let resolveTerms: (value: unknown) => void = () => undefined;
+    kycController.fetchSessionDisclaimers
+      .mockResolvedValueOnce(catalog())
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveTerms = resolve;
+        }),
+      );
+    const screen = render();
+
+    await agreeToMetaMaskTerms(screen);
+    await agreeToPartnerTerms(screen);
+    expect(await screen.findByText('Kalshi terms')).toBeOnTheScreen();
+    tickSocureConsent(screen);
+    expect(
+      screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON),
+    ).toBeDisabled();
 
     await act(async () => {
-      resolveTerms(KALSHI_TERMS);
+      resolveTerms(catalog());
     });
 
-    expect(await screen.findByText('Kalshi terms')).toBeOnTheScreen();
-    expect(screen.queryByTestId(KalshiOnboardingTestIds.LOADER)).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON),
+      ).toBeEnabled(),
+    );
+    expect(screen.getByText('Rulebook')).toBeOnTheScreen();
   });
 
   it('offers a retry when the Kalshi terms fail to load', async () => {
-    service.fetchVendorDisclaimers
+    kycController.fetchSessionDisclaimers
+      .mockResolvedValueOnce(catalog())
       .mockRejectedValueOnce(new Error('network down'))
-      .mockResolvedValueOnce(KALSHI_TERMS);
+      .mockResolvedValueOnce(catalog());
     const screen = render();
     await agreeToMetaMaskTerms(screen);
     await agreeToPartnerTerms(screen);
 
     expect(
-      await screen.findByTestId(KalshiOnboardingTestIds.ERROR),
+      await screen.findByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_ERROR),
     ).toBeOnTheScreen();
     expect(flow.submitTerms).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByText('Try again'));
+    fireEvent.press(
+      screen.getByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_RETRY),
+    );
 
-    expect(await screen.findByText('Terms')).toBeOnTheScreen();
-    expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
-    expect(service.fetchVendorDisclaimers).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('Rulebook')).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_ERROR),
+    ).toBeNull();
+    expect(kycController.fetchSessionDisclaimers).toHaveBeenCalledTimes(3);
   });
 
-  it('loads the Kalshi terms for the country stored on the KYC controller', async () => {
+  it('loads and submits the Kalshi terms for the country stored on the KYC controller', async () => {
     kycController.state = { geoCountry: 'CAN' };
     const screen = render();
 
     await reachKalshiTerms(screen);
+    await acceptKalshiTerms(screen);
 
-    expect(service.fetchVendorDisclaimers).toHaveBeenCalledWith({
-      vendor: 'kalshi',
-      country: 'CAN',
-    });
-    expect(kycController.fetchSessionDisclaimers).toHaveBeenCalledWith({
-      country: 'CAN',
-    });
+    expect(kycController.fetchSessionDisclaimers.mock.calls).toStrictEqual([
+      [{ country: 'CAN' }],
+      [{ country: 'CAN' }],
+    ]);
+    await waitFor(() =>
+      expect(flow.submitTerms).toHaveBeenCalledWith(
+        expect.objectContaining({ country: 'CAN' }),
+      ),
+    );
   });
 
   it('falls back to the detected country when none is stored', async () => {
@@ -206,39 +293,48 @@ describe('TermsStep', () => {
 
     await reachKalshiTerms(screen);
 
-    expect(service.fetchVendorDisclaimers).toHaveBeenCalledWith({
-      vendor: 'kalshi',
-      country: 'FRA',
-    });
+    expect(kycController.fetchSessionDisclaimers.mock.calls).toStrictEqual([
+      [{ country: 'FRA' }],
+      [{ country: 'FRA' }],
+    ]);
   });
 
   it('links to the Kalshi documents on the last page', async () => {
     const screen = render();
     await reachKalshiTerms(screen);
 
-    fireEvent.press(screen.getByText('Terms'));
+    fireEvent.press(screen.getByText('Rulebook'));
 
-    expect(Linking.openURL).toHaveBeenCalledWith('https://kalshi.example/tos');
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      'https://kalshi.example/rulebook',
+    );
   });
 
   it('sends every acceptance in one call after the last page', async () => {
     const screen = render();
     await reachKalshiTerms(screen);
 
-    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+    await acceptKalshiTerms(screen);
 
     await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
     expect(flow.submitTerms.mock.calls[0][0]).toMatchInlineSnapshot(`
       {
+        "country": "USA",
         "credentialReusabilityConsentGiven": false,
-        "disclaimerIds": [
-          "tos-v1",
-          "privacy-v1",
-        ],
         "idOS": [
           {
             "key": "idos",
             "version": "1",
+          },
+        ],
+        "kycConsumer": [
+          {
+            "key": "kalshi_exchange_rulebook",
+            "version": "current",
+          },
+          {
+            "key": "kalshi_privacy_policy",
+            "version": "current",
           },
         ],
         "kycProvider": [
@@ -252,11 +348,62 @@ describe('TermsStep', () => {
     `);
   });
 
+  it('lists no Kalshi documents and still submits when kycConsumer is empty', async () => {
+    kycController.fetchSessionDisclaimers.mockResolvedValue(catalog([]));
+    const screen = render();
+    await reachKalshiTerms(screen);
+
+    expect(
+      screen.queryByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_ERROR),
+    ).toBeNull();
+    await acceptKalshiTerms(screen);
+
+    await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
+    expect(flow.submitTerms.mock.calls[0][0]).toMatchInlineSnapshot(`
+      {
+        "country": "USA",
+        "credentialReusabilityConsentGiven": false,
+        "idOS": [
+          {
+            "key": "idos",
+            "version": "1",
+          },
+        ],
+        "kycConsumer": [],
+        "kycProvider": [
+          {
+            "key": "sumsub",
+            "version": "2",
+          },
+        ],
+        "vendor": "kalshi",
+      }
+    `);
+  });
+
+  it('accepts a Kalshi document it cannot link to without listing it', async () => {
+    kycController.fetchSessionDisclaimers.mockResolvedValue(
+      catalog([KALSHI_TERMS[0], { key: 'kalshi_untitled', version: '3' }]),
+    );
+    const screen = render();
+    await reachKalshiTerms(screen);
+
+    expect(screen.getByText('Rulebook')).toBeOnTheScreen();
+    expect(screen.queryByText('kalshi_untitled')).toBeNull();
+    await acceptKalshiTerms(screen);
+
+    await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
+    expect(flow.submitTerms.mock.calls[0][0].kycConsumer).toStrictEqual([
+      { key: 'kalshi_exchange_rulebook', version: 'current' },
+      { key: 'kalshi_untitled', version: '3' },
+    ]);
+  });
+
   it('keeps the VBA identity-terms event off the Kalshi consent pages', async () => {
     const screen = render();
     await reachKalshiTerms(screen);
 
-    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+    await acceptKalshiTerms(screen);
 
     await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
     expect(trackKycEvent).not.toHaveBeenCalled();
@@ -267,14 +414,12 @@ describe('TermsStep', () => {
     await agreeToMetaMaskTerms(screen);
     await screen.findByText('Our verification partners');
 
-    fireEvent.press(
-      screen.getByTestId(KycPartnerTermsV2SelectorsIDs.BACK_BUTTON),
-    );
+    fireEvent.press(screen.getByTestId(TermsStepSelectorsIDs.BACK_BUTTON));
 
     expect(await screen.findByText('Verify your identity')).toBeOnTheScreen();
     await reachKalshiTerms(screen);
 
-    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.SECONDARY));
+    fireEvent.press(screen.getByTestId(TermsStepSelectorsIDs.BACK_BUTTON));
 
     expect(
       await screen.findByText('Our verification partners'),
@@ -286,9 +431,7 @@ describe('TermsStep', () => {
     const screen = render();
     await screen.findByText('Verify your identity');
 
-    fireEvent.press(
-      screen.getByTestId(KycVerifyIdentityV2SelectorsIDs.BACK_BUTTON),
-    );
+    fireEvent.press(screen.getByTestId(TermsStepSelectorsIDs.BACK_BUTTON));
 
     expect(mockOnBack).toHaveBeenCalled();
     expect(flow.submitTerms).not.toHaveBeenCalled();

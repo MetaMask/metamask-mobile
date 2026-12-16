@@ -7,6 +7,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   calculateFundingCountdown,
   PERPS_CONSTANTS,
@@ -14,9 +15,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { useStyles } from '../../../../../component-library/hooks';
 import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
-import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
 import { usePerpsLivePrices } from '../../hooks/stream';
 import { usePerpsMarketStats } from '../../hooks/usePerpsMarketStats';
 import {
@@ -24,7 +23,6 @@ import {
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
-import { createStyles } from './PerpsProMarketStatsBar.styles';
 import type { PerpsProMarketStatsBarProps } from './PerpsProMarketStatsBar.types';
 
 interface StatItemProps {
@@ -40,7 +38,7 @@ interface StatItemProps {
  *
  * MMDS KeyValueRow forces full-width padding and a fixed height, which is wrong
  * for this dense horizontal stats strip — so we compose Text directly with the
- * Figma typography (BodyMd Regular label / BodyMd Medium value) and gap-2.
+ * Figma typography (BodyMd Regular label / BodyMd Regular value) and gap-2.
  */
 const StatItem: React.FC<StatItemProps> = ({
   label,
@@ -65,7 +63,7 @@ const StatItem: React.FC<StatItemProps> = ({
     </Text>
     <Text
       variant={TextVariant.BodyMd}
-      fontWeight={FontWeight.Medium}
+      fontWeight={FontWeight.Regular}
       color={valueColor ?? TextColor.TextDefault}
       numberOfLines={1}
       testID={valueTestID}
@@ -105,8 +103,8 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   testID = PerpsProMarketViewSelectorsIDs.STATS_BAR,
   onResolvedStateChange,
 }) => {
-  const { styles } = useStyles(createStyles, {});
-  const marketStats = usePerpsMarketStats(symbol);
+  const tw = useTailwind();
+  const marketStats = usePerpsMarketStats(symbol, providerId);
 
   useEffect(() => {
     if (marketStats.hasError) {
@@ -138,23 +136,14 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   const livePriceUpdate = symbol ? livePrices[symbol] : undefined;
   const liveFunding = livePriceUpdate?.funding;
 
-  // Prefer the live WebSocket funding value, then a saved rate, then the
-  // missing or zero display. Same precedence as PerpsMarketStatisticsCard.
+  // Prefer the live WebSocket funding value, fall back to the stats hook, then
+  // to the unknown-rate placeholder — identical precedence to
+  // PerpsMarketStatisticsCard. An unknown rate is never shown as zero.
   const fundingRateDisplay = useMemo(() => {
     if (liveFunding !== undefined) {
       return formatFundingRate(liveFunding);
     }
-    if (
-      marketStats.fundingRate &&
-      marketStats.fundingRate !== FUNDING_RATE_CONFIG.ZeroDisplay &&
-      marketStats.fundingRate !== PERPS_CONSTANTS.FallbackPercentageDisplay
-    ) {
-      return marketStats.fundingRate;
-    }
-    if (marketStats.fundingRate === PERPS_CONSTANTS.FallbackPercentageDisplay) {
-      return PERPS_CONSTANTS.FallbackPercentageDisplay;
-    }
-    return FUNDING_RATE_CONFIG.ZeroDisplay;
+    return marketStats.fundingRate || formatFundingRate(undefined);
   }, [liveFunding, marketStats.fundingRate]);
 
   // Funding countdown — same calculator as FundingCountdown, formatted as
@@ -184,9 +173,10 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
         : TextColor.ErrorDefault;
     }
 
+    // The unknown-rate placeholder starts with '-' but is not a negative rate.
     if (
       !marketStats.fundingRate ||
-      marketStats.fundingRate === FUNDING_RATE_CONFIG.ZeroDisplay ||
+      marketStats.fundingRate === formatFundingRate(0) ||
       marketStats.fundingRate === PERPS_CONSTANTS.FallbackPercentageDisplay
     ) {
       return TextColor.TextDefault;
@@ -209,7 +199,7 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={tw.style('items-center')}
         keyboardShouldPersistTaps="handled"
         testID={PerpsProMarketViewSelectorsIDs.STATS_BAR_SCROLL}
       >

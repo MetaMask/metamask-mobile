@@ -29,7 +29,6 @@ import {
 import { useSelector } from 'react-redux';
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -53,11 +52,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import { IconName as ComponentLibraryIconName } from '../../../../component-library/components/Icons/Icon';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -81,7 +75,10 @@ import { useMyProfile } from '../MyProfileView/hooks';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
 import { PositionCardBody } from '../../../UI/SocialFeed/components/SocialFeedPositionCard';
 import SocialLivePricesProvider from '../../../UI/SocialFeed/live/SocialLivePricesProvider';
-import { isPerpPosition } from '../../../UI/SocialFeed/utils/perp';
+import {
+  getSupportedXyzPerpMarketSymbol,
+  isPerpPosition,
+} from '../../../UI/SocialFeed/utils/perp';
 import { SocialFeedSurfaceProvider } from '../../../UI/SocialFeed/SocialFeedSurface';
 import SocialFeedGif from '../../../UI/SocialFeed/components/SocialFeedGif';
 import { invalidateModerationStatus } from '../../../UI/SocialFeed/moderationApi';
@@ -461,7 +458,6 @@ const ComposerPreview = ({
 const SocialPostComposerEditor: React.FC = () => {
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
@@ -469,7 +465,6 @@ const SocialPostComposerEditor: React.FC = () => {
   const tradeInFlightParams = routeParams?.tradeInFlight;
   const tradeInFlightPreview = routeParams?.preview;
   const routedPosition = routeParams?.position;
-  const { toastRef } = useContext(ToastContext);
   const isScreenTransitionComplete = useScreenTransitionComplete();
   const { profile } = useMyProfile();
   const linkedAccountAddress = profile?.linkedAccountAddress?.trim() ?? '';
@@ -547,6 +542,17 @@ const SocialPostComposerEditor: React.FC = () => {
       ? isPerpPosition(selectedPosition.position)
         ? Trade.PERPS
         : Trade.SPOT
+      : undefined;
+
+  const analyticsAsset = tradeInFlightPreview
+    ? 'product' in tradeInFlightPreview
+      ? tradeInFlightPreview.tradeSymbol
+      : tradeInFlightPreview.tokenSymbol
+    : selectedPosition
+      ? isPerpPosition(selectedPosition.position)
+        ? getSupportedXyzPerpMarketSymbol(selectedPosition.position.tokenSymbol)
+            .targetSymbol
+        : selectedPosition.position.tokenSymbol
       : undefined;
 
   const isTradeInFlightLocked = tradeInFlightParams != null;
@@ -752,16 +758,10 @@ const SocialPostComposerEditor: React.FC = () => {
           post: pendingPost,
         });
       } else if (tradeInFlightParams) {
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          iconName: ComponentLibraryIconName.Confirmation,
-          iconColor: colors.success.default,
-          labelOptions: [
-            {
-              label: strings('social_leaderboard.composer.post_pending_index'),
-            },
-          ],
-          hasNoTimeout: false,
+        toast({
+          severity: ToastSeverity.Success,
+          title: strings('social_leaderboard.composer.post_pending_index'),
+          showCloseButton: false,
         });
       }
       await Promise.all([
@@ -775,6 +775,7 @@ const SocialPostComposerEditor: React.FC = () => {
       trackInteraction(Interaction.POST_SUBMITTED, {
         outcome: Outcome.SUCCESS,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
+        ...(analyticsAsset ? { asset: analyticsAsset } : {}),
         ...postContent,
         post_id: comment.uid,
         ...(comment.author.id ? { author_trader_id: comment.author.id } : {}),
@@ -797,6 +798,7 @@ const SocialPostComposerEditor: React.FC = () => {
       trackInteraction(Interaction.POST_FAILED, {
         outcome: Outcome.FAILED,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
+        ...(analyticsAsset ? { asset: analyticsAsset } : {}),
         ...postContent,
         failure_reason: resolvePostFailureReason(error),
         ...tradeCorrelation,
@@ -816,23 +818,18 @@ const SocialPostComposerEditor: React.FC = () => {
       AccessibilityInfo.announceForAccessibility(
         strings('social_leaderboard.composer.post_failed_announcement'),
       );
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        iconName: ComponentLibraryIconName.Danger,
-        iconColor: colors.error.default,
-        labelOptions: [
-          { label: strings('social_leaderboard.composer.post_failed') },
-        ],
-        hasNoTimeout: false,
+      toast({
+        severity: ToastSeverity.Danger,
+        title: strings('social_leaderboard.composer.post_failed'),
+        showCloseButton: false,
       });
     } finally {
       setIsSubmitting(false);
     }
   }, [
     authorName,
+    analyticsAsset,
     analyticsTradeType,
-    colors.error.default,
-    colors.success.default,
     gifUri,
     isSubmitting,
     navigation,
@@ -842,7 +839,6 @@ const SocialPostComposerEditor: React.FC = () => {
     selectedPosition,
     textStore,
     trackInteraction,
-    toastRef,
     tradeCorrelation,
     tradeInFlightParams,
     tradeInFlightPreview,
@@ -861,7 +857,7 @@ const SocialPostComposerEditor: React.FC = () => {
           includesTopInset
           className="px-4"
           startAccessory={
-            <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+            <SocialHeaderGlassSurface className="w-10 justify-center">
               <ButtonIcon
                 iconName={IconName.Close}
                 size={ButtonIconSize.Md}

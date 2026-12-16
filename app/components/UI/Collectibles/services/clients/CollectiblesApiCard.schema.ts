@@ -1,6 +1,7 @@
 import {
   array,
   enums,
+  literal,
   nullable,
   number,
   optional,
@@ -54,14 +55,27 @@ const walletCardBalanceStruct = struct({
   totalInsuredValue: nullable(baseUnits),
   asOf: string(),
 });
+/** MetaMask catalogue categories are ranked by ascending sortOrder. */
+const catalogueCategoryStruct = struct({
+  id: string(),
+  name: string(),
+  sortOrder: number(),
+  // Older API responses and saved snapshots can omit the icon.
+  iconUrl: optional(nullable(string())),
+});
+export type CatalogueCategory = Infer<typeof catalogueCategoryStruct>;
+
 // Persist the API response unchanged; incompatible POC snapshots are discarded.
 export const walletCardSnapshotStruct = struct({
   ...walletCardBalanceStruct.schema,
   items: array(storedCardStruct),
-  nextCursor: nullable(string()),
+  // Snapshots written before wallet categories were introduced omit this list.
+  categories: optional(array(catalogueCategoryStruct)),
+  nextCursor: literal(null),
 });
 export type WalletCardBalance = Infer<typeof walletCardBalanceStruct>;
 export type WalletCards = WalletCardBalance & {
   items: ApiCard[];
+  categories: CatalogueCategory[];
   nextCursor: string | null;
 };

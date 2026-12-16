@@ -13,8 +13,6 @@ import {
 } from '@react-navigation/native-stack';
 import {
   getFocusedRouteNameFromRoute,
-  NavigationRouteContext,
-  type NavigationProp,
   type ParamListBase,
   type RouteProp,
 } from '@react-navigation/native';
@@ -127,14 +125,15 @@ import TabBarFloating, {
 import { TAB_BAR_FLOATING_HEIGHT } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.constants';
 import { getTabBarFloatingBottomPadding } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.utils';
 import { useHomeNavBarConfig } from '../../Views/Homepage/hooks/useHomeNavBarConfig';
-import { selectHasSocialV1Access } from '../../../selectors/featureFlagController/socialV1';
 import { useHomeTabDefinitions } from './HomeTabs/useHomeTabDefinitions';
 import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
-import { useCanOpenSocialTabDirectly } from './HomeTabs/useCanOpenSocialTabDirectly';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
-import { useHomeTabFlatParamsBridge } from './homeTabFlatParamsBridge';
+import {
+  TabSelectionContext,
+  useIsTabRouteSelected,
+} from '../../../contexts/TabSelectionContext';
 import {
   TAB_BAR_VISIBLE_STYLE,
   toJsTabOptions,
@@ -208,7 +207,6 @@ import {
 import { PredictRoot, selectPredictAvailability } from '../../UI/PredictNext';
 import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
 import { CollectiblesLayout } from '../../UI/Collectibles/routes/CollectiblesLayout';
-import { BuySheet as CollectiblesBuySheet } from '../../UI/Collectibles/routes/BuySheet';
 import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
 import { TrendingQuickBuySheetProvider } from '../../UI/Trending/contexts';
 import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
@@ -218,9 +216,9 @@ import {
 } from '../../UI/MarketInsights';
 import { selectMarketInsightsPerpsEnabled } from '../../../selectors/featureFlagController/marketInsights';
 import {
-  SocialV0View,
   SocialV1View,
   SocialPostComposerView,
+  SocialPostPage,
   SocialPostDecisionView,
   SocialPostAppealView,
   MyProfileView,
@@ -232,10 +230,8 @@ import {
   ManageProfileTradingActivityView,
   ManageProfileLinkedAccountView,
   EditProfileAvatarView,
-  TraderProfileView,
   TraderPositionView,
   PositionDetailsSheet,
-  SocialLeaderboardOnboarding,
   SocialProfileOnboardingView,
   TradingSignalsSetupBottomSheet,
   TraderPreviewSheet,
@@ -286,8 +282,6 @@ import MoneyDepositDeeplinkBridge from '../../UI/Money/components/MoneyDepositDe
 const NativeStack = createNativeStackNavigator();
 const JsTab = createBottomTabNavigator();
 const NativeTab = createNativeBottomTabNavigator();
-const EMPTY_HOME_TAB_COMPAT_PARAMS = Object.freeze({});
-
 const WalletWithMessenger = withRouteMessenger(Wallet, {
   capabilities: WALLET_ROUTE_ALLOWED_CAPABILITIES,
 });
@@ -317,10 +311,6 @@ const useDefaultStackScreenOptions = (): NativeStackNavigationOptions => {
  */
 interface ForwardedParamsHostProps {
   route: RouteProp<ParamListBase, string>;
-}
-
-interface HomeTabHostProps extends ForwardedParamsHostProps {
-  navigation: NavigationProp<ParamListBase>;
 }
 
 /** `Routes.CARD.ROOT` takes an animation override beside its nested params. */
@@ -370,33 +360,27 @@ const AssetStackFlow = (props: ForwardedParamsHostProps) => (
   </NativeStack.Navigator>
 );
 
-const WalletTabStackFlow = () => {
-  const defaultScreenOptions = useDefaultStackScreenOptions();
+const WalletTabScreen = (
+  props: React.ComponentProps<typeof WalletWithMessenger>,
+): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(props.route.key);
   return (
-    <NativeStack.Navigator
-      initialRouteName={'WalletView'}
-      screenOptions={defaultScreenOptions}
-    >
-      <NativeStack.Screen
-        name="WalletView"
-        component={WalletWithMessenger}
-        options={{ animation: 'none' }}
-      />
-    </NativeStack.Navigator>
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <WalletWithMessenger {...props} />
+    </TabSelectionContext.Provider>
   );
 };
 
-const WalletTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
-  const { normalizedRoute } = useHomeTabFlatParamsBridge({
-    route,
-    navigation,
-    targetChild: Routes.WALLET_VIEW,
-  });
-
+const MoneyTabHomeHost = ({
+  route,
+}: {
+  route: { key: string };
+}): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(route.key);
   return (
-    <NavigationRouteContext.Provider value={normalizedRoute}>
-      <WalletTabStackFlow />
-    </NavigationRouteContext.Provider>
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <MoneyTabScreenStack />
+    </TabSelectionContext.Provider>
   );
 };
 
@@ -466,17 +450,16 @@ const RewardsHome = () => {
   // have not joined, so fetching at this shared entry point keeps the tab from
   // waiting forever.
   useCandidateSubscriptionId();
-  // Same altitude, same reason: the Money referral persona decides which of the
-  // two homes this stack opens on, so it is resolved once here rather than by
-  // whichever screen happened to mount.
-  const { moneyEnabled, moneyReferralResolved, moneyPersona, navigatorKey } =
+  // Same altitude, same reason: with the Money flag on, the stack opens the
+  // Money dashboard once referral-me settles, whatever the persona, so it is
+  // resolved once here rather than by whichever screen happened to mount.
+  const { moneyEnabled, moneyReferralResolved, navigatorKey } =
     useRewardsMoneyTabRouting();
   // Tab time-to-content: tap Rewards → the points dashboard or the Money dashboard.
   useRewardsTabPerformance({
     isVersionBlocked,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
 
   // Shared with the time-to-content trace above, so the screen the tab opens on
@@ -487,10 +470,9 @@ const RewardsHome = () => {
     candidateSubscriptionId,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
-  // Both homes share this. A money persona never mounts RewardsDashboard, so a
-  // deeplink read only there would stay on the money home.
+  // Both homes share this. A deeplink read on only one of them would be lost
+  // when the stack opens the other, so the hook runs for either variant.
   useRewardsPendingDeeplink({
     enabled:
       tabContent.status === 'ready' &&
@@ -534,53 +516,6 @@ const RewardsHome = () => {
         options={slideFromRightNativeOptions}
       />
     </NativeStack.Navigator>
-  );
-};
-
-const BrowserFlow = (props: ForwardedParamsHostProps) => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      initialRouteName={Routes.BROWSER.VIEW}
-      screenOptions={{
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-    >
-      <NativeStack.Screen
-        name={Routes.BROWSER.VIEW}
-        component={Browser}
-        options={{ headerShown: false }}
-      />
-      <NativeStack.Screen
-        name={Routes.BROWSER.ASSET_LOADER}
-        component={AssetLoader as ScreenComponent}
-        options={{
-          headerShown: false,
-          animation: 'none',
-          presentation: 'modal',
-        }}
-      />
-      <NativeStack.Screen
-        name={Routes.BROWSER.ASSET_VIEW}
-        component={TokenDetails}
-        initialParams={props.route.params}
-        options={{ presentation: 'modal' }}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
-const BrowserRootHomeHost = ({ route, navigation }: HomeTabHostProps) => {
-  const { normalizedRoute, sourceRoute } = useHomeTabFlatParamsBridge({
-    route,
-    navigation,
-    targetChild: Routes.BROWSER_VIEW,
-  });
-
-  return (
-    <NavigationRouteContext.Provider value={normalizedRoute}>
-      <BrowserFlow route={sourceRoute} />
-    </NavigationRouteContext.Provider>
   );
 };
 
@@ -740,31 +675,17 @@ const SettingsFlow = () => {
 };
 
 // Replaces `unmountOnBlur` (removed in React Navigation v7).
-const BrowserFlowUnmountOnTabBlur = withUnmountOnTabBlur(BrowserFlow);
+const BrowserUnmountOnTabBlur = withUnmountOnTabBlur(Browser);
 const TransactionsHomeUnmountOnTabBlur = withUnmountOnTabBlur(TransactionsHome);
-
-const BrowserTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
-  const { normalizedRoute, sourceRoute } = useHomeTabFlatParamsBridge({
-    route,
-    navigation,
-    targetChild: Routes.BROWSER_VIEW,
-  });
-
-  return (
-    <NavigationRouteContext.Provider value={normalizedRoute}>
-      <BrowserFlowUnmountOnTabBlur route={sourceRoute} />
-    </NavigationRouteContext.Provider>
-  );
-};
 
 // `satisfies` keeps each component's own type for `JsTab.Screen` while still
 // requiring an entry for every static tab. Social is chosen at runtime.
 const HOME_TAB_COMPONENTS = {
-  home: WalletTabHomeHost,
+  home: WalletTabScreen,
   explore: ExploreFeed,
-  browser: BrowserTabHomeHost,
+  browser: BrowserUnmountOnTabBlur,
   activity: TransactionsHomeUnmountOnTabBlur,
-  money: MoneyTabScreenStack,
+  money: MoneyTabHomeHost,
   // Rewards stays mounted. Leaving the tab used to throw the tree away, so
   // every return rebuilt the screen. Data refreshes on focus instead.
   rewards: RewardsHome,
@@ -811,15 +732,6 @@ const HomeTabs = () => {
     (homeNavBarConfig.isSocialTabAllowed && isSocialTabEnabled);
   const isSocialV1Enabled = homeNavBarConfig.isSocialHeader;
   const { showSocialTabNewBadge } = useSocialTabNewBadge(isSocialV1Enabled);
-  const canOpenSocialTabDirectly =
-    useCanOpenSocialTabDirectly(isSocialV1Enabled);
-  // Same TSA-1122 destination as the homepage Top Traders carousel: V1 for
-  // treatment, legacy V0 for control. Exposure is recorded when the surface
-  // itself mounts, not when the tab slot is registered.
-  const socialTabComponent = homeNavBarConfig.isSocialHeader
-    ? SocialV1View
-    : SocialV0View;
-
   const trackMoneyTabPressRef = useRef<(() => void) | null>(null);
 
   const registerMoneyTabPressTracker = useCallback(
@@ -837,7 +749,6 @@ const HomeTabs = () => {
       isMoneyAccountVisible,
       showSocialTab,
       isSocialV1Enabled,
-      canOpenSocialTabDirectly,
       showSocialTabNewBadge,
       trackMoneyTabPress,
     });
@@ -849,6 +760,7 @@ const HomeTabs = () => {
   const tradeOptions: ExtendedBottomTabNavigationOptions = {
     tabBarIconKey: TabBarIconKey.Trade,
     rootScreenName: Routes.MODAL.TRADE_WALLET_ACTIONS,
+    sceneStyle: { backgroundColor: colors.background.default },
   };
 
   useEffect(() => {
@@ -921,7 +833,7 @@ const HomeTabs = () => {
   };
 
   const tabComponentFor = (tab: HomeTabDefinition) =>
-    tab.key === 'social' ? socialTabComponent : HOME_TAB_COMPONENTS[tab.key];
+    tab.key === 'social' ? SocialV1View : HOME_TAB_COMPONENTS[tab.key];
   const nativeTabs = tabs.filter((tab) => !tab.isHidden);
   const nativeSocialTabIndex = nativeTabs.findIndex(
     (tab) => tab.key === 'social',
@@ -931,17 +843,18 @@ const HomeTabs = () => {
     <JsTab.Screen
       key={tab.name}
       name={tab.name}
-      options={toJsTabOptions(
-        tab,
-        // `TabBar` fires the Navigation Drawer event itself.
-        isFloatingTabBar ? { trackBottomNavPress } : undefined,
-      )}
+      options={{
+        ...toJsTabOptions(
+          tab,
+          // `TabBar` fires the Navigation Drawer event itself.
+          isFloatingTabBar ? { trackBottomNavPress } : undefined,
+        ),
+        ...((tab.key === 'home' || tab.key === 'browser') && {
+          sceneStyle: { backgroundColor: colors.background.default },
+        }),
+      }}
       component={tabComponentFor(tab)}
-      initialParams={
-        tab.key === 'home' || tab.key === 'browser'
-          ? EMPTY_HOME_TAB_COMPAT_PARAMS
-          : tab.initialParams
-      }
+      initialParams={tab.initialParams}
     />
   );
 
@@ -956,9 +869,7 @@ const HomeTabs = () => {
           : toNativeTabOptions(tab)
       }
       listeners={getNativeTabListeners(tab)}
-      initialParams={
-        tab.key === 'home' ? EMPTY_HOME_TAB_COMPAT_PARAMS : tab.initialParams
-      }
+      initialParams={tab.initialParams}
       component={tabComponentFor(tab)}
     />
   );
@@ -1029,7 +940,7 @@ const HomeTabs = () => {
             <JsTab.Screen
               name={Routes.MODAL.TRADE_WALLET_ACTIONS}
               options={tradeOptions}
-              component={WalletTabStackFlow}
+              component={WalletTabScreen}
             />
           )}
 
@@ -1143,13 +1054,7 @@ const MainNavigator = () => {
     selectMarketInsightsPerpsEnabled,
   );
   const defaultScreenOptions = useDefaultStackScreenOptions();
-  const isSocialLeaderboardEnabled = useSelector(
-    selectSocialLeaderboardEnabled,
-  );
-  const isSocialV1Enabled = useSelector(selectHasSocialV1Access);
   const isSocialPostAppealEnabled = useSelector(selectSocialPostAppealEnabled);
-  const isSocialExperienceEnabled =
-    isSocialV1Enabled || isSocialLeaderboardEnabled;
   const isChartSocialMarkersAvailable = useSelector(
     selectIsChartSocialMarkersAvailable,
   );
@@ -1600,13 +1505,6 @@ const MainNavigator = () => {
           options={slideFromRightNativeOptions}
         />
       )}
-      {isCollectiblesEnabled && (
-        <NativeStack.Screen
-          name={collectiblesRoutes.buySheet}
-          component={CollectiblesBuySheet}
-          options={transparentModalStackOptions}
-        />
-      )}
       {(isMarketInsightsEnabled || isMarketInsightsPerpsEnabled) && (
         <NativeStack.Screen
           name={Routes.MARKET_INSIGHTS.VIEW}
@@ -1614,137 +1512,120 @@ const MainNavigator = () => {
           options={slideFromRightNativeOptions}
         />
       )}
-      {isSocialV1Enabled && (
+      <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
+        <NativeStack.Screen
+          name={Routes.SOCIAL.V1}
+          component={SocialV1View}
+          options={{
+            // `enableFreeze(true)` is global (index.js). The feed must keep
+            // reacting to the composed-post store while the composer sits on
+            // top, otherwise the posting banner and the committed post are
+            // both swallowed by the frozen subtree.
+            freezeOnBlur: false,
+          }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POST_COMPOSER}
+          component={SocialPostComposerView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POST_PAGE}
+          component={SocialPostPage}
+        />
+        {isSocialPostAppealEnabled && (
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_DECISION}
+            component={SocialPostDecisionView}
+          />
+        )}
+        {isSocialPostAppealEnabled && (
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_APPEAL}
+            component={SocialPostAppealView}
+          />
+        )}
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MY_PROFILE}
+          component={MyProfileView}
+          options={{
+            // A push replace would bring this screen in from the right. Pop
+            // uses the screen being replaced, so onboarding can leave to the left.
+            animationTypeForReplace: 'pop',
+          }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.V1_PROFILE}
+          component={MyProfileView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.FOLLOW_CONNECTIONS}
+          component={FollowConnectionsView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
+          component={ProfilesToFollowView}
+          options={{ headerShown: false, ...slideFromRightNativeOptions }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADER_SEARCH}
+          component={TraderSearchView}
+          options={{ headerShown: false, ...slideFromRightNativeOptions }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE}
+          component={ManageProfileView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR}
+          component={ManageProfileTextEditorView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY}
+          component={ManageProfileTradingActivityView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT}
+          component={ManageProfileLinkedAccountView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.EDIT_AVATAR}
+          component={EditProfileAvatarView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILE_ONBOARDING}
+          component={SocialProfileOnboardingView}
+        />
+      </NativeStack.Group>
+      <>
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
+          component={TraderPreviewSheet}
+          options={transparentModalStackOptions}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILE_GATE_SHEET}
+          component={ProfileGateSheet}
+          options={transparentModalStackOptions}
+        />
+      </>
+      <>
         <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
           <NativeStack.Screen
-            name={Routes.SOCIAL.V1}
-            component={SocialV1View}
-            options={{
-              // `enableFreeze(true)` is global (index.js). The feed must keep
-              // reacting to the composed-post store while the composer sits on
-              // top, otherwise the posting banner and the committed post are
-              // both swallowed by the frozen subtree.
-              freezeOnBlur: false,
-            }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POST_COMPOSER}
-            component={SocialPostComposerView}
-          />
-          {isSocialPostAppealEnabled && (
-            <NativeStack.Screen
-              name={Routes.SOCIAL.POST_DECISION}
-              component={SocialPostDecisionView}
-            />
-          )}
-          {isSocialPostAppealEnabled && (
-            <NativeStack.Screen
-              name={Routes.SOCIAL.POST_APPEAL}
-              component={SocialPostAppealView}
-            />
-          )}
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MY_PROFILE}
-            component={MyProfileView}
-            options={{
-              // A push replace would bring this screen in from the right. Pop
-              // uses the screen being replaced, so onboarding can leave to the left.
-              animationTypeForReplace: 'pop',
-            }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.V1_PROFILE}
-            component={MyProfileView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.FOLLOW_CONNECTIONS}
-            component={FollowConnectionsView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
-            component={ProfilesToFollowView}
-            options={{ headerShown: false, ...slideFromRightNativeOptions }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.TRADER_SEARCH}
-            component={TraderSearchView}
-            options={{ headerShown: false, ...slideFromRightNativeOptions }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE}
-            component={ManageProfileView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR}
-            component={ManageProfileTextEditorView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY}
-            component={ManageProfileTradingActivityView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT}
-            component={ManageProfileLinkedAccountView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.EDIT_AVATAR}
-            component={EditProfileAvatarView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.PROFILE_ONBOARDING}
-            component={SocialProfileOnboardingView}
+            name={Routes.SOCIAL.POSITION}
+            component={TraderPositionView}
           />
         </NativeStack.Group>
-      )}
-      {isSocialV1Enabled && (
-        <>
-          <NativeStack.Screen
-            name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
-            component={TraderPreviewSheet}
-            options={transparentModalStackOptions}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.PROFILE_GATE_SHEET}
-            component={ProfileGateSheet}
-            options={transparentModalStackOptions}
-          />
-        </>
-      )}
-      {isSocialExperienceEnabled && (
-        <>
-          {isSocialLeaderboardEnabled && (
-            <NativeStack.Screen
-              name={Routes.SOCIAL.V0}
-              component={SocialV0View}
-              options={slideFromRightNativeOptions}
-            />
-          )}
-          <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
-            <NativeStack.Screen
-              name={Routes.SOCIAL.PROFILE}
-              component={TraderProfileView}
-            />
-            <NativeStack.Screen
-              name={Routes.SOCIAL.POSITION}
-              component={TraderPositionView}
-            />
-            <NativeStack.Screen
-              name={Routes.SOCIAL.ONBOARDING}
-              component={SocialLeaderboardOnboarding}
-            />
-          </NativeStack.Group>
-          <NativeStack.Screen
-            name={Routes.SOCIAL.TRADING_SIGNALS_SETUP}
-            component={TradingSignalsSetupBottomSheet}
-            options={transparentModalStackOptions}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POSITION_SHEET}
-            component={PositionDetailsSheet}
-            options={transparentModalStackOptions}
-          />
-        </>
-      )}
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADING_SIGNALS_SETUP}
+          component={TradingSignalsSetupBottomSheet}
+          options={transparentModalStackOptions}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POSITION_SHEET}
+          component={PositionDetailsSheet}
+          options={transparentModalStackOptions}
+        />
+      </>
       {isChartSocialMarkersAvailable && (
         <NativeStack.Screen
           name={Routes.SOCIAL.CHART_MARKERS_SHEET}
@@ -1776,9 +1657,22 @@ const MainNavigator = () => {
       </NativeStack.Group>
       <NativeStack.Screen
         name={Routes.BROWSER.HOME}
-        component={BrowserRootHomeHost}
-        initialParams={EMPTY_HOME_TAB_COMPAT_PARAMS}
-        options={slideFromRightNativeOptions}
+        component={Browser}
+        options={{ ...slideFromRightNativeOptions, headerShown: false }}
+      />
+      <NativeStack.Screen
+        name={Routes.BROWSER.ASSET_LOADER}
+        component={AssetLoader as ScreenComponent}
+        options={{
+          headerShown: false,
+          animation: 'none',
+          presentation: 'modal',
+        }}
+      />
+      <NativeStack.Screen
+        name={Routes.BROWSER.ASSET_VIEW}
+        component={TokenDetails}
+        options={{ headerShown: true, presentation: 'modal' }}
       />
       <NativeStack.Screen name="SetPasswordFlow" component={SetPasswordFlow} />
       {/* TODO: This is added to support slide 4 in the carousel - once changed this can be safely removed*/}

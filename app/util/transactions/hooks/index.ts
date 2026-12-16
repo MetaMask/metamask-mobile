@@ -23,9 +23,11 @@ import {
   selectShouldUseSmartTransaction,
 } from '../../../selectors/smartTransactionsController';
 import {
+  hasMatchingNoOpQuote,
   isNoOpQuote,
   isPayingWithRequiredToken,
   isPayTokenSubmitReady,
+  requiresExecutableQuote,
 } from '../../../selectors/transactionPayController';
 import {
   selectMetaMaskPayFlags,
@@ -49,6 +51,7 @@ import {
 } from '../../../components/Views/confirmations/constants/confirmations';
 import { getPostQuoteTransactionType } from '../../../components/Views/confirmations/utils/transaction';
 import { isBridgeDepositTx } from '../../bridge/money-operations';
+import { getAccountHardwareType } from '../../hardware-wallets/account-hardware-type';
 
 const STX_GET_FEES_ERROR_METRIC_NAME = 'stx_get_fees_error';
 
@@ -204,6 +207,8 @@ function publishHook({
         controllerMessenger:
           initMessenger as unknown as SubmitSmartTransactionRequest['controllerMessenger'],
         featureFlags,
+        getAccountHardwareType: (address) =>
+          getAccountHardwareType(initMessenger, address),
         shouldUseSmartTransaction,
         signedTransactionInHex,
         smartTransactionsController:
@@ -308,16 +313,18 @@ function validateRequiredQuote(
     throw new Error('MetaMask Pay: Cannot submit without quote');
   }
 
-  // Allow empty quotes on a post-quote direct route only when pay config is
-  // set, no conversion is pending, and paymentToken is unset or matches the
-  // required token.
+  // Allow empty executable quotes on a post-quote direct route only when pay
+  // config is set, no conversion, override, or fiat selection is active, and
+  // paymentToken is unset or matches the required token with a matching no-op
+  // quote.
   const isDirectPaymentToken =
-    !data?.paymentToken || isPayingWithRequiredToken(data);
+    !data?.paymentToken ||
+    (isPayingWithRequiredToken(data) && hasMatchingNoOpQuote(data));
 
   const isValidatedDirectRoute =
     !isQuoteRequiredType &&
     Boolean(data?.isPostQuote) &&
-    !data?.sourceAmounts?.length &&
+    !requiresExecutableQuote(data) &&
     isDirectPaymentToken;
 
   if (isValidatedDirectRoute) {
@@ -375,6 +382,8 @@ function publishBatchHook({
       controllerMessenger:
         initMessenger as unknown as SubmitSmartTransactionRequest['controllerMessenger'],
       featureFlags,
+      getAccountHardwareType: (address) =>
+        getAccountHardwareType(initMessenger, address),
       shouldUseSmartTransaction,
       smartTransactionsController:
         getSmartTransactionsController(initMessenger),

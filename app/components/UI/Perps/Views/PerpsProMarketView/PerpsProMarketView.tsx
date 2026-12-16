@@ -74,17 +74,14 @@ import {
   usePerpsOrderContext,
 } from '../../contexts/PerpsOrderContext';
 import { selectPerpsChartPreferredCandlePeriod } from '../../selectors/chartPreferences';
-import {
-  selectPerpsAdvancedChartEnabledFlag,
-  selectPerpsServiceInterruptionBannerEnabledFlag,
-} from '../../selectors/featureFlags';
+import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../selectors/featureFlags';
 import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccountAddress';
-import { selectPerpsProvider } from '../../selectors/perpsController';
+import { selectPerpsOrderProvider } from '../../selectors/perpsController';
 import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
 import type { PerpsStackParamList } from '../../types/navigation';
 import {
   getPerpsChartAnalyticsProperties,
-  getPerpsChartLibrary,
+  PERPS_CONFIGURED_CHART_LIBRARY,
 } from '../../utils/chartAnalytics';
 import PerpsProChartPanel from './components/PerpsProChartPanel';
 import PerpsMarketHeader, {
@@ -146,7 +143,10 @@ const PerpsProOrderBookColumn = ({
   // Drives the ladder's price precision and base-size decimals — without it
   // every price falls back to magnitude-based formatting.
   const { marketData } = usePerpsMarketData({ asset: symbol, providerId });
-  const { minimumOrderAmount } = useMinimumOrderAmount({ asset: symbol });
+  const { minimumOrderAmount } = useMinimumOrderAmount({
+    asset: symbol,
+    providerId,
+  });
 
   const handleSelectPrice = useCallback(
     (price: string, size?: string) => {
@@ -194,7 +194,11 @@ const PerpsProOrderBookColumn = ({
         if (new BigNumber(rowAmount).gt(0)) {
           // Compare the unrounded notional: cents rounding can lift a row just
           // under the minimum onto it, and the exact size would then be refused.
-          if (new BigNumber(size).times(selectedPrice).lt(minimumOrderAmount)) {
+          // An unknown minimum fills the row as is.
+          if (
+            minimumOrderAmount !== undefined &&
+            new BigNumber(size).times(selectedPrice).lt(minimumOrderAmount)
+          ) {
             setAmount(String(minimumOrderAmount));
           } else {
             fillOrderBookSize({
@@ -290,12 +294,11 @@ const PerpsProMarketView = ({
   const route =
     useRoute<RouteProp<PerpsStackParamList, 'PerpsMarketDetails'>>();
   const routeMarket = route.params?.market;
-  const activeProvider = useSelector(selectPerpsProvider);
-  const routeProviderId =
-    routeMarket?.providerId ??
-    (activeProvider === 'aggregated'
-      ? PROVIDER_CONFIG.DefaultProvider
-      : activeProvider);
+  const defaultProviderId = useSelector(selectPerpsOrderProvider) ?? undefined;
+  const routeMarketProviderId = routeMarket?.providerId ?? defaultProviderId;
+  // An entry point that holds a specific exchange (e.g. a position card)
+  // passes it explicitly; it wins over the row's own exchange.
+  const routeProviderId = route.params?.providerId ?? routeMarketProviderId;
   const source = route.params?.source;
   const sourceSection = route.params?.source_section;
   const buttonLocation = route.params?.button_location;
@@ -307,9 +310,12 @@ const PerpsProMarketView = ({
   // market data without `maxLeverage` — fetch the full markets list to
   // enrich it, same as PerpsMarketDetailsView (Lite). Skipped entirely once
   // the route already has a properly formatted value (e.g. "40x").
+  // When the entry point asks for another exchange than the routed row, the
+  // row is not the one to show, so the markets list is needed to find it.
   const hasFormattedMaxLeverage =
     typeof routeMarket?.maxLeverage === 'string' &&
-    routeMarket.maxLeverage.endsWith('x');
+    routeMarket.maxLeverage.endsWith('x') &&
+    routeProviderId === routeMarketProviderId;
   const {
     markets,
     isLoading: areMarketsLoading,
@@ -324,12 +330,9 @@ const PerpsProMarketView = ({
       markets.find(
         (item) =>
           item.symbol === routeMarket?.symbol &&
-          (item.providerId ??
-            (activeProvider === 'aggregated'
-              ? PROVIDER_CONFIG.DefaultProvider
-              : activeProvider)) === routeProviderId,
+          (item.providerId ?? defaultProviderId) === routeProviderId,
       ),
-    [activeProvider, markets, routeMarket?.symbol, routeProviderId],
+    [defaultProviderId, markets, routeMarket?.symbol, routeProviderId],
   );
   const market = useMemo(() => {
     const resolvedMarket = hasFormattedMaxLeverage
@@ -356,11 +359,7 @@ const PerpsProMarketView = ({
         | typeof PERPS_EVENT_VALUE.SOURCE_SECTION.POSITIONS
         | typeof PERPS_EVENT_VALUE.SOURCE_SECTION.ORDERS,
     ) => {
-      const nextProviderId =
-        nextMarket.providerId ??
-        (activeProvider === 'aggregated'
-          ? PROVIDER_CONFIG.DefaultProvider
-          : activeProvider);
+      const nextProviderId = nextMarket.providerId ?? defaultProviderId;
       if (
         !nextMarket.symbol ||
         (nextMarket.symbol === routeMarket?.symbol &&
@@ -381,10 +380,13 @@ const PerpsProMarketView = ({
         source: PERPS_EVENT_VALUE.SOURCE.POSITION_TAB,
         source_section: panelSourceSection,
         direction: undefined,
+        // Same reason as `direction`: an entry-point exchange must not pin
+        // the next row to the wrong exchange.
+        providerId: nextMarket.providerId,
       });
     },
     [
-      activeProvider,
+      defaultProviderId,
       navigation,
       playSelection,
       routeMarket?.symbol,
@@ -435,9 +437,6 @@ const PerpsProMarketView = ({
   const selectedCandlePeriod = useSelector(
     selectPerpsChartPreferredCandlePeriod,
   );
-  const isAdvancedChartEnabled = useSelector(
-    selectPerpsAdvancedChartEnabledFlag,
-  );
   const isServiceInterruptionBannerEnabled = useSelector(
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
@@ -445,7 +444,7 @@ const PerpsProMarketView = ({
     edgeInsets,
     isServiceInterruptionBannerEnabled,
   );
-  const configuredChartLibrary = getPerpsChartLibrary(isAdvancedChartEnabled);
+  const configuredChartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
   const [effectiveChartLibrary, setEffectiveChartLibrary] = useState(
     configuredChartLibrary,
   );
@@ -455,11 +454,7 @@ const PerpsProMarketView = ({
   const [isBalanceSheetVisible, setIsBalanceSheetVisible] = useState(false);
   const [chartDeliveryRevision, setChartDeliveryRevision] = useState(0);
   const currentSymbol = market?.symbol;
-  const currentProviderId =
-    market?.providerId ??
-    (activeProvider === 'aggregated'
-      ? PROVIDER_CONFIG.DefaultProvider
-      : activeProvider);
+  const currentProviderId = market?.providerId ?? defaultProviderId;
   const currentMarketIdentityKey = `${currentSymbol ?? ''}|${currentProviderId}`;
   const selectedAddress = useSelector(selectPerpsSelectedAccountAddress);
   const {
@@ -479,9 +474,9 @@ const PerpsProMarketView = ({
   } = usePerpsSyncedChartPrice({
     symbol: market?.symbol || '',
     interval: selectedCandlePeriod,
-    isAdvancedChartEnabled,
-    marketContextKey,
+    marketContextKey: marketSectionContextKey,
     isMarketContextReady,
+    providerId: market?.providerId,
   });
   const {
     account,
@@ -492,7 +487,7 @@ const PerpsProMarketView = ({
     tone: crossMarginTone,
     accountRatio: crossMarginRatio,
     accountLeverage: crossAccountLeverage,
-  } = usePerpsCrossMarginSummary();
+  } = usePerpsCrossMarginSummary({ providerId: market?.providerId });
   // The header badges the wallet button only for an alert tier.
   const healthChipTier = getCrossMarginRatioAlert(crossMarginTone);
   const healthChipProperties = useMemo(
@@ -588,7 +583,6 @@ const PerpsProMarketView = ({
       asset: market?.symbol,
       chartAnalyticsProperties,
       chartErrorMessage: 'Chart rendering error in Pro market view',
-      isAdvancedChartEnabled,
       onAdvancedChartError: handleAdvancedChartError,
     });
 
@@ -609,10 +603,8 @@ const PerpsProMarketView = ({
       currentSymbol &&
         (hasFormattedMaxLeverage ||
           (enrichedMarket?.symbol === currentSymbol &&
-            (enrichedMarket.providerId ??
-              (activeProvider === 'aggregated'
-                ? PROVIDER_CONFIG.DefaultProvider
-                : activeProvider)) === currentProviderId)),
+            (enrichedMarket.providerId ?? defaultProviderId) ===
+              currentProviderId)),
     ),
     Boolean(marketsError),
     areMarketsLoading || !haveMarketsResolved,
@@ -768,11 +760,11 @@ const PerpsProMarketView = ({
           )}
           <PerpsProChartPanel
             symbol={market.symbol}
+            providerId={market.providerId}
             selectedCandlePeriod={selectedCandlePeriod}
-            isAdvancedChartEnabled={isAdvancedChartEnabled}
-            configuredChartLibrary={configuredChartLibrary}
             effectiveChartLibrary={effectiveChartLibrary}
             marketContextKey={marketContextKey}
+            chartContextKey={chartContextKey}
             isMarketContextReady={isMarketContextReady}
             onCandlePeriodChange={handleProCandlePeriodChange}
             onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
@@ -804,8 +796,8 @@ const PerpsProMarketView = ({
                 context (TAT-3643). Keyed by symbol so form state resets when the
                 market changes. */}
             <PerpsOrderProvider
-              providerId={market.providerId}
               key={currentMarketIdentityKey}
+              providerId={market.providerId}
               initialAsset={market.symbol}
               initialDirection={initialDirection}
               fallbackAmount=""
@@ -832,7 +824,7 @@ const PerpsProMarketView = ({
                 orderBook={
                   <PerpsProOrderBookColumn
                     symbol={market.symbol}
-                    providerId={market.providerId}
+                    providerId={currentProviderId}
                     marketPrice={marketPrice}
                     isMarketContextReady={isMarketContextReady}
                     marketContextKey={marketSectionContextKey}
@@ -884,6 +876,7 @@ const PerpsProMarketView = ({
         isVisible={isBalanceSheetVisible}
         onClose={handleBalanceSheetClose}
         buttonLocation={PERPS_EVENT_VALUE.BUTTON_LOCATION.PERP_MARKET_DETAILS}
+        providerId={market?.providerId}
       />
     </View>
   );

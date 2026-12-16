@@ -682,7 +682,8 @@ const MarketInsightsView: React.FC = () => {
       className="flex-1 bg-default"
       testID={MarketInsightsSelectorsIDs.VIEW_CONTAINER}
     >
-      <Box twClassName={`pt-[${insets.top}px]`}>
+      {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+      <Box className={`pt-[${insets.top}px]`}>
         <MarketInsightsViewHeader onBackPress={handleBackPress} />
       </Box>
 
@@ -867,13 +868,14 @@ const MarketInsightsView: React.FC = () => {
           // when the market is at its open interest cap.
           isAtOICap ? null : (
             <Box
-              twClassName={`border-t border-muted bg-default px-4 pt-4 pb-[${insets.bottom + 8}px]`}
+              // eslint-disable-next-line tailwindcss/classnames-order, tailwindcss/no-custom-classname
+              className={`border-t border-muted bg-default px-4 pt-4 pb-[${insets.bottom + 8}px]`}
             >
               <Box flexDirection={BoxFlexDirection.Row} gap={3}>
                 <PerpsDirectionButton
                   direction="long"
                   size={ButtonSize.Lg}
-                  twClassName="flex-1"
+                  className="flex-1"
                   onPress={() => handlePerpsDirectionPress('long')}
                   testID={MarketInsightsSelectorsIDs.LONG_BUTTON}
                 >
@@ -882,7 +884,7 @@ const MarketInsightsView: React.FC = () => {
                 <PerpsDirectionButton
                   direction="short"
                   size={ButtonSize.Lg}
-                  twClassName="flex-1"
+                  className="flex-1"
                   onPress={() => handlePerpsDirectionPress('short')}
                   testID={MarketInsightsSelectorsIDs.SHORT_BUTTON}
                 >

@@ -132,7 +132,7 @@ const MicaKycFormLayout = ({
                   severity={BannerAlertSeverity.Danger}
                   title={strings('deposit.mica.errorTitle')}
                   description={error}
-                  twClassName="mb-4"
+                  className="mb-4"
                   actionButtonLabel={errorRetry.label}
                   actionButtonOnPress={errorRetry.onRetry}
                   actionButtonProps={{ isDisabled: loading }}
@@ -142,7 +142,7 @@ const MicaKycFormLayout = ({
                   severity={BannerAlertSeverity.Danger}
                   title={strings('deposit.mica.errorTitle')}
                   description={error}
-                  twClassName="mb-4"
+                  className="mb-4"
                 />
               ))}
 
@@ -156,7 +156,7 @@ const MicaKycFormLayout = ({
                   void missingFields.onRetry();
                 }}
                 actionButtonProps={{ isDisabled: missingFields.retrying }}
-                twClassName="mb-4"
+                className="mb-4"
               />
             )}
 

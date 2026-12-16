@@ -3,7 +3,6 @@ import { ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TextColor } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
@@ -27,12 +26,16 @@ import { CardDeveloperOptionsSection } from '../../../UI/Card/components/CardDev
 import { selectMoneyEnableMoneyAccountFlag } from '../../../UI/Money/selectors/featureFlags';
 import { MoneyUiDeveloperOptionsSection } from '../../../UI/Money/components/MoneyUiDeveloperOptionsSection';
 import { MpcMoneyDeveloperOptionsSection } from '../../../UI/Money/components/MpcMoneyDeveloperOptionsSection';
-import { isRealMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
+import {
+  isMpcMoneyKeyringBuildEnabled,
+  isWatchOnlyAccountsBuildEnabled,
+} from '../../../../constants/featureFlags';
 import NotificationsDeveloperOptionsSection from '../../../UI/Notification/DeveloperOptionsSection/NotificationsDeveloperOptionsSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import SocialLeaderboardDeveloperOptionsSection from '../../SocialLeaderboard/components/SocialLeaderboardDeveloperOptionsSection/SocialLeaderboardDeveloperOptionsSection';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import NewWalletDeveloperOptionsSection from './NewWalletDeveloperOptionsSection';
+import WatchOnlyDeveloperOptionsSection from './WatchOnlyDeveloperOptionsSection';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
@@ -84,7 +87,6 @@ const DeveloperOptions = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         title={strings('app_settings.developer_options.title')}
-        titleProps={{ color: TextColor.PrimaryDefault }}
         onBack={isFullScreenModal ? undefined : handleBack}
         onClose={isFullScreenModal ? handleClose : undefined}
         includesTopInset
@@ -108,9 +110,7 @@ const DeveloperOptions = () => {
         <ConfirmationsDeveloperOptions />
         {isMusdConversionEnabled && <MusdDeveloperOptionsSection />}
         {isMoneyAccountEnabled && <MoneyUiDeveloperOptionsSection />}
-        {isRealMpcMoneyKeyringBuildEnabled() && (
-          <MpcMoneyDeveloperOptionsSection />
-        )}
+        {isMpcMoneyKeyringBuildEnabled() && <MpcMoneyDeveloperOptionsSection />}
         <CardDeveloperOptionsSection />
         <IdentityDeveloperOptionsSection />
         <ProfileMetricsDeveloperOptionsSection />
@@ -118,6 +118,9 @@ const DeveloperOptions = () => {
         <NotificationsDeveloperOptionsSection />
         {isSocialLeaderboardEnabled && (
           <SocialLeaderboardDeveloperOptionsSection />
+        )}
+        {isWatchOnlyAccountsBuildEnabled() && (
+          <WatchOnlyDeveloperOptionsSection />
         )}
         <HapticsDeveloperOptionsSection />
         <NewWalletDeveloperOptionsSection />

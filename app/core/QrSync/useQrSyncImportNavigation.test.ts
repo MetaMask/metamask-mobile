@@ -1,4 +1,5 @@
 import { AccountWalletPayloadType } from '@metamask/account-tree-controller';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import React from 'react';
 
@@ -17,6 +18,7 @@ const mockProvisionFromMetadata = jest.fn();
 const mockNavigateToQrSyncImport = jest.fn();
 const mockShowAlreadySyncedSheet = jest.fn();
 const mockShowImportFailedSheet = jest.fn();
+const mockToast = jest.mocked(toast);
 const mockLoggerLog = jest.fn();
 
 let mockCompletedOnboarding = false;
@@ -43,9 +45,11 @@ const mockPendingSecretImportsPayload = {
 
 const mockQrSyncControllerState: {
   pendingSecretImports: typeof mockPendingSecretImportsPayload | null;
+  provisioningMetadata: typeof mockPendingSecretImportsPayload | null;
   provisioningStatus: string;
 } = {
   pendingSecretImports: null,
+  provisioningMetadata: null,
   provisioningStatus: QrSyncProvisioningStatuses.SECRETS_IMPORTED,
 };
 
@@ -82,6 +86,11 @@ jest.mock('../Engine', () => ({
         return mockQrSyncControllerState;
       },
       resetState: () => mockResetState(),
+      importRemainingSecrets: async (...args: unknown[]) =>
+        mockImportRemainingSecrets(...args),
+    },
+    KeyringController: {
+      getAccounts: async () => mockGetAccounts(),
     },
     QrSyncProvisioningService: {
       provisionFromMetadata: (...args: unknown[]) =>
@@ -164,6 +173,7 @@ describe('useQrSyncImportNavigation', () => {
     mockCompletedOnboarding = false;
     mockShouldNavigateToImport = false;
     mockQrSyncControllerState.pendingSecretImports = null;
+    mockQrSyncControllerState.provisioningMetadata = null;
     mockQrSyncControllerState.provisioningStatus =
       QrSyncProvisioningStatuses.SECRETS_IMPORTED;
     mockGetAccounts.mockResolvedValue([]);
@@ -204,11 +214,16 @@ describe('useQrSyncImportNavigation', () => {
     await waitFor(() => {
       expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
       expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
     });
 
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalled();
   });
 
   it('runs Phase C and shows already-synced sheet when existing-user sync adds no accounts', async () => {
@@ -232,8 +247,13 @@ describe('useQrSyncImportNavigation', () => {
     expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
     expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
     expect(mockResetState).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ONBOARDING.HOME_NAV,
+      undefined,
+      { pop: true },
+    );
     expect(mockShowImportFailedSheet).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('shows import-failed sheet when existing-user sync throws and adds no accounts', async () => {
@@ -255,7 +275,98 @@ describe('useQrSyncImportNavigation', () => {
 
     expect(mockProvisionFromMetadata).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ONBOARDING.HOME_NAV,
+      undefined,
+      { pop: true },
+    );
+  });
+
+  it('keeps the waiting screen until Phase B import finishes', async () => {
+    mockCompletedOnboarding = true;
+    mockShouldNavigateToImport = true;
+    mockQrSyncControllerState.pendingSecretImports =
+      mockPendingSecretImportsPayload;
+    mockHasPendingSecretImports.mockResolvedValue(true);
+    mockGetAccounts.mockResolvedValue(['0xold']);
+
+    let resolveImport: () => void = () => undefined;
+    mockImportRemainingSecrets.mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        resolveImport = resolve;
+      });
+    });
+
+    renderUseQrSyncImportNavigation(() =>
+      useQrSyncImportNavigation({ enabled: true }),
+    );
+
+    await waitFor(() => {
+      expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    resolveImport();
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
+    });
+  });
+
+  it('toasts the extension account-group count, not keyring address delta', async () => {
+    mockCompletedOnboarding = true;
+    mockShouldNavigateToImport = true;
+    mockQrSyncControllerState.pendingSecretImports = {
+      ...mockPendingSecretImportsPayload,
+      wallets: [
+        {
+          ...mockPendingSecretImportsPayload.wallets[0],
+          groups: [
+            mockPendingSecretImportsPayload.wallets[0].groups[0],
+            {
+              ...mockPendingSecretImportsPayload.wallets[0].groups[0],
+              id: 'wallet:test/1',
+              groupIndex: 1,
+            },
+            {
+              ...mockPendingSecretImportsPayload.wallets[0].groups[0],
+              id: 'wallet:test/2',
+              groupIndex: 2,
+            },
+          ],
+        },
+      ],
+    };
+    mockHasPendingSecretImports.mockResolvedValue(true);
+    mockGetAccounts
+      .mockResolvedValueOnce(['0xexisting'])
+      .mockResolvedValueOnce([
+        '0xexisting',
+        '0x1',
+        '0x2',
+        '0x3',
+        '0x4',
+        '0x5',
+        '0x6',
+        '0x7',
+      ]);
+
+    renderUseQrSyncImportNavigation(() =>
+      useQrSyncImportNavigation({ enabled: true }),
+    );
+
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith({
+        title: '3 accounts imported',
+        severity: ToastSeverity.Success,
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
+    });
   });
 
   it('navigates home and starts Phase C without resetting when sync adds accounts', async () => {
@@ -275,12 +386,17 @@ describe('useQrSyncImportNavigation', () => {
     await waitFor(() => {
       expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
       expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
     });
 
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
     expect(mockShowImportFailedSheet).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalled();
   });
 
   it('resets QR sync and goes home when existing user has no pending secrets', async () => {
@@ -295,7 +411,11 @@ describe('useQrSyncImportNavigation', () => {
 
     await waitFor(() => {
       expect(mockResetState).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
     });
 
     expect(mockLoggerLog).toHaveBeenCalled();

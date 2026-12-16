@@ -50,16 +50,6 @@ interface MockLivePriceHeaderProps {
   testIDChange?: string;
 }
 
-interface MockTradingViewChartProps {
-  candleData?: CandleData | null;
-  visibleCandleCount?: number;
-  tpslLines?: {
-    currentPrice?: string;
-  };
-  onOhlcDataChange?: (data: OhlcData | null) => void;
-  testID?: string;
-}
-
 const MOCK_CANDLE_DATA: CandleData = {
   symbol: 'BTC',
   interval: CandlePeriod.FifteenMinutes,
@@ -100,13 +90,8 @@ const mockOnChartError = jest.fn();
 const mockFetchMoreHistory = jest.fn();
 const mockAdvancedChartMounted = jest.fn();
 const mockAdvancedChartUnmounted = jest.fn();
-const mockLightweightChartMounted = jest.fn();
-const mockLightweightChartUnmounted = jest.fn();
 const mockPerpsAdvancedChart = jest.fn((_props: PerpsAdvancedChartProps) => (
   <Box testID="mock-perps-advanced-chart" />
-));
-const mockTradingViewChart = jest.fn((props: MockTradingViewChartProps) => (
-  <Box testID={props.testID ?? 'mock-trading-view-chart'} />
 ));
 const mockLivePriceHeader = jest.fn(
   ({ currentPrice, testIDPrice, testIDChange }: MockLivePriceHeaderProps) => (
@@ -187,18 +172,6 @@ jest.mock('../../../components/PerpsAdvancedChart/PerpsAdvancedChart', () => ({
   },
 }));
 
-jest.mock('../../../components/TradingViewChart', () => ({
-  __esModule: true,
-  default: (props: MockTradingViewChartProps) => {
-    const ReactActual = jest.requireActual('react');
-    ReactActual.useEffect(() => {
-      mockLightweightChartMounted();
-      return mockLightweightChartUnmounted;
-    }, []);
-    return mockTradingViewChart(props);
-  },
-}));
-
 jest.mock('../../../components/LivePriceDisplay/LivePriceHeader', () => ({
   __esModule: true,
   default: (props: MockLivePriceHeaderProps) => mockLivePriceHeader(props),
@@ -232,14 +205,6 @@ const getLastAdvancedChartProps = () => {
   return lastCall[0];
 };
 
-const getLastLightweightChartProps = () => {
-  const lastCall = mockTradingViewChart.mock.calls.at(-1);
-  if (!lastCall) {
-    throw new Error('TradingViewChart was not rendered');
-  }
-  return lastCall[0];
-};
-
 const getLastFullscreenModalProps = () => {
   const lastCall = mockFullscreenModal.mock.calls.at(-1);
   if (!lastCall) {
@@ -255,10 +220,9 @@ const renderChartPanel = (overrides: Partial<PerpsProChartPanelProps> = {}) =>
     <PerpsProChartPanel
       symbol="BTC"
       selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-      isAdvancedChartEnabled
-      configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
       effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
       marketContextKey="testnet|hyperliquid|1"
+      chartContextKey="chart-key"
       isMarketContextReady
       onCandlePeriodChange={mockOnCandlePeriodChange}
       onMorePress={mockOnMorePress}
@@ -288,7 +252,7 @@ describe('PerpsProChartPanel', () => {
       existingPosition: null,
     });
     mockUsePerpsMarketData.mockReturnValue({
-      marketData: { szDecimals: 2 },
+      marketData: { name: 'BTC', szDecimals: 2 },
     });
     mockUsePriceDeviation.mockReturnValue({
       isDeviatedAboveThreshold: false,
@@ -303,8 +267,6 @@ describe('PerpsProChartPanel', () => {
   it('forwards fresh Lightweight delivery revisions', () => {
     const onFreshDelivery = jest.fn();
     const props = {
-      isAdvancedChartEnabled: false,
-      configuredChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
       effectiveChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
       onFreshDelivery,
     };
@@ -322,6 +284,7 @@ describe('PerpsProChartPanel', () => {
         symbol="BTC"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -365,6 +328,60 @@ describe('PerpsProChartPanel', () => {
         }),
       }),
     );
+  });
+
+  it('scopes the position, orders and fullscreen chart to the market exchange', () => {
+    mockUsePerpsLiveOrders.mockReturnValue({
+      orders: [
+        {
+          orderId: 'hl-limit',
+          symbol: 'BTC',
+          providerId: 'hyperliquid',
+          side: 'buy',
+          orderType: 'limit',
+          size: '0.001',
+          originalSize: '0.001',
+          price: '50000',
+          filledSize: '0',
+          remainingSize: '0.001',
+          status: 'open',
+          timestamp: 1,
+          reduceOnly: false,
+          isTrigger: false,
+        },
+        {
+          orderId: 'lighter-limit',
+          symbol: 'BTC',
+          providerId: 'lighter',
+          side: 'sell',
+          orderType: 'limit',
+          size: '0.001',
+          originalSize: '0.001',
+          price: '60000',
+          filledSize: '0',
+          remainingSize: '0.001',
+          status: 'open',
+          timestamp: 2,
+          reduceOnly: false,
+          isTrigger: false,
+        },
+      ],
+      isInitialLoading: false,
+    });
+
+    renderChartPanel({ providerId: 'lighter' });
+
+    expect(mockUseHasExistingPosition).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asset: 'BTC', providerId: 'lighter' }),
+    );
+    expect(mockPerpsAdvancedChart).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tpslLines: expect.objectContaining({
+          limitOrders: [{ id: 'lighter-limit', price: '60000', side: 'sell' }],
+        }),
+      }),
+    );
+    expect(getLastFullscreenModalProps().providerId).toBe('lighter');
   });
 
   it('asks the Advanced Chart to render the indicator bar', () => {
@@ -411,10 +428,9 @@ describe('PerpsProChartPanel', () => {
       <PerpsProChartPanel
         symbol="BTC"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        isAdvancedChartEnabled
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -428,7 +444,7 @@ describe('PerpsProChartPanel', () => {
     );
   });
 
-  it('renders the Advanced Chart path when its feature flag is enabled', () => {
+  it('renders the Advanced Chart', () => {
     renderChartPanel();
 
     expect(screen.getByTestId('mock-perps-advanced-chart')).toBeOnTheScreen();
@@ -471,38 +487,6 @@ describe('PerpsProChartPanel', () => {
     );
   });
 
-  it('renders the Lightweight Chart path when its feature flag is disabled', () => {
-    renderChartPanel({ isAdvancedChartEnabled: false });
-
-    expect(
-      screen.getByTestId(PerpsProMarketViewSelectorsIDs.CHART_LIGHTWEIGHT),
-    ).toBeOnTheScreen();
-  });
-
-  it('renders a skeleton while Lightweight candle history is unavailable', () => {
-    mockUsePerpsLiveCandles.mockReturnValue({
-      candleData: null,
-      isLoading: true,
-      hasHistoricalData: false,
-      fetchMoreHistory: mockFetchMoreHistory,
-    });
-
-    renderChartPanel({ isAdvancedChartEnabled: false });
-
-    const skeleton = screen.getByTestId(
-      PerpsProMarketViewSelectorsIDs.CHART_SKELETON,
-    );
-
-    expect(skeleton).toBeOnTheScreen();
-    expect(skeleton.props.width).toBeUndefined();
-    expect(StyleSheet.flatten(skeleton.props.style).height).toBe(288);
-    expect(
-      screen.getByTestId(
-        `${PerpsProMarketViewSelectorsIDs.CHART_SKELETON}-candle-0`,
-      ),
-    ).toBeOnTheScreen();
-  });
-
   it('renders the configured Pro candle periods', () => {
     renderChartPanel();
 
@@ -519,7 +503,7 @@ describe('PerpsProChartPanel', () => {
     const selector = screen.UNSAFE_getByType(PerpsCandlePeriodSelector);
 
     expect(selector.props.fillWidth).toBe(true);
-    expect(selector.props.groupTwClassName).toBe('gap-2');
+    expect(selector.props.groupClassName).toBe('gap-2');
   });
 
   it('separates the candle periods from the fullscreen button by 24px', () => {
@@ -549,8 +533,8 @@ describe('PerpsProChartPanel', () => {
       );
 
     expect(selector.props.filterVariant).toBe(FilterButtonVariant.Secondary);
-    expect(selector.props.periodButtonTwClassName).toBe('h-8 rounded-lg px-1');
-    expect(selector.props.moreButtonTwClassName).toBe('h-8 rounded-lg px-1');
+    expect(selector.props.periodButtonClassName).toBe('h-8 rounded-lg px-1');
+    expect(selector.props.moreButtonClassName).toBe('h-8 rounded-lg px-1');
     expect(selector.props.textVariant).toBe(TextVariant.BodySm);
     expect(fullscreenButton?.props.size).toBe(ButtonIconSize.Sm);
   });
@@ -605,6 +589,22 @@ describe('PerpsProChartPanel', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('passes szDecimals to the Advanced Chart when market data matches the symbol', () => {
+    renderChartPanel();
+
+    expect(getLastAdvancedChartProps().szDecimals).toBe(2);
+  });
+
+  it('omits szDecimals when market data belongs to a different symbol', () => {
+    mockUsePerpsMarketData.mockReturnValue({
+      marketData: { name: 'ETH', szDecimals: 4 },
+    });
+
+    renderChartPanel();
+
+    expect(getLastAdvancedChartProps().szDecimals).toBeUndefined();
+  });
+
   it('remounts the inline Advanced Chart with the fullscreen viewport on close', () => {
     renderChartPanel();
     expect(mockAdvancedChartMounted).toHaveBeenCalledTimes(1);
@@ -624,29 +624,6 @@ describe('PerpsProChartPanel', () => {
     expect(getLastAdvancedChartProps().visibleCandleCount).toBe(80);
   });
 
-  it('remounts the inline Lightweight Chart with the fullscreen viewport on close', () => {
-    renderChartPanel({
-      isAdvancedChartEnabled: false,
-      configuredChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
-      effectiveChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
-    });
-    expect(mockLightweightChartMounted).toHaveBeenCalledTimes(1);
-
-    fireEvent.press(
-      screen.getByTestId(
-        PerpsProMarketViewSelectorsIDs.CHART_FULLSCREEN_BUTTON,
-      ),
-    );
-    act(() => {
-      getLastFullscreenModalProps().onVisibleCandleCountChange?.(80);
-      getLastFullscreenModalProps().onClose();
-    });
-
-    expect(mockLightweightChartUnmounted).toHaveBeenCalledTimes(1);
-    expect(mockLightweightChartMounted).toHaveBeenCalledTimes(2);
-    expect(getLastLightweightChartProps().visibleCandleCount).toBe(80);
-  });
-
   it('renders the provided currentPrice in the market summary', () => {
     renderChartPanel({ currentPrice: 50500 });
 
@@ -662,10 +639,9 @@ describe('PerpsProChartPanel', () => {
       <PerpsProChartPanel
         symbol="BTC"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        isAdvancedChartEnabled
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -694,38 +670,43 @@ describe('PerpsProChartPanel', () => {
     expect(onResolvedStateChange).toHaveBeenCalledWith(
       'BTC',
       'empty',
-      `BTC|testnet|hyperliquid|1|${CandlePeriod.FifteenMinutes}|${PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}`,
+      'chart-key',
     );
   });
 
-  it('renders and resolves an empty Lightweight chart', () => {
-    mockUsePerpsLiveCandles.mockReturnValue({
-      candleData: {
-        symbol: 'BTC',
-        interval: CandlePeriod.FifteenMinutes,
-        candles: [],
-      },
-      isLoading: false,
-      hasHistoricalData: false,
-      fetchMoreHistory: mockFetchMoreHistory,
-    });
-    const onResolvedStateChange = jest.fn();
+  it('streams candles and the chart for the market exchange', () => {
+    renderChartPanel({ providerId: 'lighter' });
 
-    renderChartPanel({
-      isAdvancedChartEnabled: false,
-      configuredChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
-      effectiveChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
-      onResolvedStateChange,
-    });
-
-    expect(
-      screen.getByTestId(PerpsProMarketViewSelectorsIDs.CHART_LIGHTWEIGHT),
-    ).toBeOnTheScreen();
-    expect(onResolvedStateChange).toHaveBeenCalledWith(
-      'BTC',
-      'empty',
-      `BTC|testnet|hyperliquid|1|${CandlePeriod.FifteenMinutes}|${PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}`,
+    expect(mockUsePerpsLiveCandles).toHaveBeenLastCalledWith(
+      expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
     );
+    expect(mockPerpsAdvancedChart).toHaveBeenLastCalledWith(
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
+  });
+
+  it('remounts the Advanced Chart when the exchange changes', () => {
+    const view = renderChartPanel({ providerId: 'hyperliquid' });
+    expect(mockAdvancedChartMounted).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <PerpsProChartPanel
+        symbol="BTC"
+        providerId="lighter"
+        selectedCandlePeriod={CandlePeriod.FifteenMinutes}
+        effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
+        marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
+        isMarketContextReady
+        onCandlePeriodChange={mockOnCandlePeriodChange}
+        onMorePress={mockOnMorePress}
+        onChartError={mockOnChartError}
+        currentPrice={50500}
+      />,
+    );
+
+    expect(mockAdvancedChartUnmounted).toHaveBeenCalledTimes(1);
+    expect(mockAdvancedChartMounted).toHaveBeenCalledTimes(2);
   });
 
   it('mounts Advanced Chart only after the market context is ready', () => {
@@ -740,10 +721,9 @@ describe('PerpsProChartPanel', () => {
       <PerpsProChartPanel
         symbol="BTC"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        isAdvancedChartEnabled
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -758,86 +738,23 @@ describe('PerpsProChartPanel', () => {
     expect(mockPerpsAdvancedChart).toHaveBeenCalledTimes(1);
   });
 
-  it('hides prior Lightweight candles and OHLC while context reconnects', () => {
-    const view = renderChartPanel({
-      isAdvancedChartEnabled: false,
-      configuredChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
-      effectiveChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
-    });
-    const tradingViewProps = mockTradingViewChart.mock.calls.at(-1)?.[0];
-
-    act(() => {
-      tradingViewProps?.onOhlcDataChange?.({
-        open: '1',
-        high: '2',
-        low: '0.5',
-        close: '1.5',
-        volume: '10',
-        time: 1,
-      });
-    });
-    expect(
-      screen.getByTestId(PerpsProMarketViewSelectorsIDs.CHART_OHLCV),
-    ).toBeOnTheScreen();
-    fireEvent.press(
-      screen.getByTestId(
-        PerpsProMarketViewSelectorsIDs.CHART_FULLSCREEN_BUTTON,
-      ),
-    );
-    expect(screen.getByTestId('mock-perps-fullscreen-chart')).toBeOnTheScreen();
-
-    view.rerender(
-      <PerpsProChartPanel
-        symbol="BTC"
-        selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        isAdvancedChartEnabled={false}
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}
-        effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}
-        marketContextKey="mainnet|hyperliquid|1"
-        isMarketContextReady={false}
-        onCandlePeriodChange={mockOnCandlePeriodChange}
-        onMorePress={mockOnMorePress}
-        onChartError={mockOnChartError}
-        currentPrice={50500}
-      />,
-    );
-
-    expect(
-      screen.queryByTestId(PerpsProMarketViewSelectorsIDs.CHART_LIGHTWEIGHT),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(PerpsProMarketViewSelectorsIDs.CHART_OHLCV),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.getByTestId(
-        `${PerpsProMarketViewSelectorsIDs.CHART_SKELETON}-candle-0`,
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId('mock-perps-fullscreen-chart'),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('resets chart readiness when the configured strategy changes', () => {
+  it('reports loading again under the new key when the parent key changes', () => {
     const onResolvedStateChange = jest.fn();
-    const view = renderChartPanel({ onResolvedStateChange });
-
-    act(() => {
-      getLastAdvancedChartProps().onResolved?.(
-        `BTC|${CandlePeriod.FifteenMinutes}`,
-        'content',
-      );
+    const view = renderChartPanel({
+      onResolvedStateChange,
+      providerId: 'hyperliquid',
+      chartContextKey: 'BTC|hyperliquid',
     });
     onResolvedStateChange.mockClear();
 
     view.rerender(
       <PerpsProChartPanel
         symbol="BTC"
+        providerId="lighter"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        isAdvancedChartEnabled={false}
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}
-        effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}
+        effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="BTC|lighter"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -850,7 +767,7 @@ describe('PerpsProChartPanel', () => {
     expect(onResolvedStateChange).toHaveBeenCalledWith(
       'BTC',
       'loading',
-      `BTC|testnet|hyperliquid|1|${CandlePeriod.FifteenMinutes}|${PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}`,
+      'BTC|lighter',
     );
   });
 
@@ -970,14 +887,6 @@ describe('PerpsProChartPanel', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('unmounts the Lightweight chart WebView while collapsed', () => {
-      renderCollapsed({ isAdvancedChartEnabled: false });
-
-      expect(
-        screen.queryByTestId(PerpsProMarketViewSelectorsIDs.CHART_LIGHTWEIGHT),
-      ).not.toBeOnTheScreen();
-    });
-
     it('shows the toggle action in the collapsed state', () => {
       renderCollapsed();
 
@@ -1064,10 +973,9 @@ describe('PerpsProChartPanel', () => {
         <PerpsProChartPanel
           symbol="BTC"
           selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-          isAdvancedChartEnabled
-          configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
           effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
           marketContextKey="testnet|hyperliquid|1"
+          chartContextKey="chart-key"
           isMarketContextReady
           onCandlePeriodChange={mockOnCandlePeriodChange}
           onMorePress={mockOnMorePress}
