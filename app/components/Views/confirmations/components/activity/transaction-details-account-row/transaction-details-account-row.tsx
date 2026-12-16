@@ -24,6 +24,10 @@ import { selectPrimaryMoneyAccount } from '../../../../../../selectors/moneyAcco
 import { useTransactionDetails } from '../../../hooks/activity/useTransactionDetails';
 import { useIsMoneyAccountContext } from '../../../hooks/activity/useIsMoneyAccountContext';
 import { TransactionDetailsRow } from '../transaction-details-row/transaction-details-row';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
 import useNetworkInfo from '../../../hooks/useNetworkInfo';
 import MoneyIcon from '../../../../../../images/money.png';
 
@@ -40,7 +44,7 @@ const iconStyles = StyleSheet.create({
 });
 
 const ACCOUNT_TYPES = [
-  TransactionType.perpsWithdraw,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
 ];
@@ -49,13 +53,13 @@ const WITHDRAW_TYPES = [TransactionType.moneyAccountWithdraw];
 
 // Money flowing FROM perps/predict INTO money account (inflow)
 const PERPS_PREDICT_INFLOW_TYPES = [
-  TransactionType.perpsWithdraw,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictWithdraw,
 ];
 
 // Money flowing FROM money account TO perps/predict (outflow)
 const PERPS_PREDICT_OUTFLOW_TYPES = [
-  TransactionType.perpsDeposit,
+  ...PERPS_DEPOSIT_TYPES,
   TransactionType.predictDeposit,
 ];
 
@@ -99,11 +103,12 @@ export function TransactionDetailsAccountRow() {
 
   if (isInflowFromService || isOutflowToService) {
     const address = isInflowFromService ? from : (moneyAddress ?? from);
-    const label = isInflowFromService
-      ? hasTransactionType(transactionMeta, [TransactionType.perpsWithdraw])
+    let label = strings('transaction_details.label.money_account');
+    if (isInflowFromService) {
+      label = hasTransactionType(transactionMeta, PERPS_WITHDRAW_TYPES)
         ? strings('transaction_details.label.perps_account')
-        : strings('transaction_details.label.predictions_account')
-      : strings('transaction_details.label.money_account');
+        : strings('transaction_details.label.predictions_account');
+    }
 
     const icon = isOutflowToService ? (
       <View style={iconStyles.moneyIconWrapper}>

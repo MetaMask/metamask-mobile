@@ -147,6 +147,62 @@ describe('AdvancedChart', () => {
     expect(webView.props.source.html).toMatch(/priceDecimals:\s*4/);
   });
 
+  describe('price decimals', () => {
+    const priceDecimalsMessages = () =>
+      mockPostMessage.mock.calls.filter(([raw]) =>
+        String(raw).includes('"SET_PRICE_DECIMALS"'),
+      );
+
+    it('keeps the WebView document and posts the new decimals when the value changes', () => {
+      const { getByTestId, rerender } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={1} />,
+      );
+      const htmlBefore = getByTestId('mock-webview').props.source.html;
+      act(() => {
+        getByTestId('mock-webview').props.onLoadEnd();
+      });
+      mockPostMessage.mockClear();
+
+      rerender(<AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={4} />);
+
+      expect(getByTestId('mock-webview').props.source.html).toBe(htmlBefore);
+      expect(priceDecimalsMessages()).toEqual([
+        [
+          JSON.stringify({
+            type: 'SET_PRICE_DECIMALS',
+            payload: { priceDecimals: 4 },
+          }),
+        ],
+      ]);
+    });
+
+    it('posts the current decimals once the WebView has loaded', () => {
+      const { getByTestId } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={4} />,
+      );
+      expect(priceDecimalsMessages()).toHaveLength(0);
+
+      act(() => {
+        getByTestId('mock-webview').props.onLoadEnd();
+      });
+
+      expect(priceDecimalsMessages()).toHaveLength(1);
+    });
+
+    it('rebuilds the template when market-aware precision turns on', () => {
+      const { getByTestId, rerender } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} />,
+      );
+      const htmlBefore = getByTestId('mock-webview').props.source.html;
+
+      rerender(<AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={2} />);
+
+      expect(getByTestId('mock-webview').props.source.html).not.toBe(
+        htmlBefore,
+      );
+    });
+  });
+
   it('keeps loading overlay while isLoading until parent clears it', () => {
     const { getByTestId, queryByTestId, rerender } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} isLoading />,
@@ -1742,7 +1798,7 @@ describe('AdvancedChart', () => {
     );
   });
 
-  it('does not re-send an unchanged chartType after CHART_READY', () => {
+  it('re-sends chartType after CHART_READY so a missed load-time message is recovered', () => {
     const { getByTestId } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} chartType={ChartType.Candles} />,
     );
@@ -1760,10 +1816,44 @@ describe('AdvancedChart', () => {
       });
     });
 
-    const chartTypeMessages = mockPostMessage.mock.calls.filter(([raw]) =>
-      String(raw).includes('"SET_CHART_TYPE"'),
+    expect(mockPostMessage).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: 'SET_CHART_TYPE',
+        payload: { type: ChartType.Candles },
+      }),
     );
-    expect(chartTypeMessages).toHaveLength(0);
+  });
+
+  it('sends SET_CHART_TYPE before ADD_INDICATOR when CHART_READY and CHART_LAYOUT_SETTLED commit together', () => {
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        chartType={ChartType.Candles}
+        indicators={['MA50']}
+      />,
+    );
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    mockPostMessage.mockClear();
+
+    act(() => {
+      ['CHART_READY', 'CHART_LAYOUT_SETTLED'].forEach((type) =>
+        webView.props.onMessage({
+          nativeEvent: { data: JSON.stringify({ type, payload: {} }) },
+        }),
+      );
+    });
+
+    const types = mockPostMessage.mock.calls.map(
+      (call) => JSON.parse(call[0] as string).type,
+    );
+    expect(types).toContain('ADD_INDICATOR');
+    expect(types.indexOf('SET_CHART_TYPE')).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf('SET_CHART_TYPE')).toBeLessThan(
+      types.indexOf('ADD_INDICATOR'),
+    );
   });
 
   it('includes current price and volume colors in SET_THEME_COLORS updates', async () => {

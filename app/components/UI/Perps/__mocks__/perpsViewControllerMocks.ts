@@ -1,0 +1,46 @@
+import type {
+  AssetRoute,
+  PerpsOrderCapabilities,
+} from '@metamask/perps-controller';
+import Engine from '../../../../core/Engine';
+import { resetMarginModeControllerMocks as resetSharedMarginModeControllerMocks } from '../../../../../tests/component-view/helpers/perpsMarginModeTestHelpers';
+
+/** Venue capabilities that allow a Cross order on the margin-mode markets. */
+export const crossMarginCapabilities = {
+  status: 'ready',
+  providerId: 'hyperliquid',
+  supportedStrategies: [],
+  supportedMarginModes: ['isolated', 'cross'],
+} as const satisfies PerpsOrderCapabilities;
+
+/** A complete Arbitrum USDC withdrawal route, chain included. */
+export const arbitrumWithdrawalRoute: AssetRoute = {
+  assetId:
+    'eip155:42161/erc20:0xaf88d065e77c8cC2239327C5EDb3A432268e5831/default',
+  chainId: 'eip155:42161',
+  contractAddress: '0x2df1c51e09aecf9cacb7bc98cb1742757f163df7',
+  constraints: { minAmount: '10' },
+};
+
+/**
+ * Withdrawal routes with a chain, which the shared component-view Engine mock
+ * leaves out. Call from `beforeEach` so each test starts from these defaults.
+ */
+export function installPerpsViewControllerMocks(): void {
+  jest
+    .mocked(Engine.context.PerpsController)
+    .getWithdrawalRoutes.mockReturnValue([arbitrumWithdrawalRoute]);
+}
+
+/**
+ * Shared margin-mode reset, plus the venue capabilities the order form reads
+ * before it offers Cross.
+ */
+export function resetMarginModeControllerMocks(): void {
+  resetSharedMarginModeControllerMocks();
+  installPerpsViewControllerMocks();
+  jest
+    .mocked(Engine.context.PerpsController)
+    .getOrderCapabilities.mockReset()
+    .mockResolvedValue(crossMarginCapabilities);
+}
