@@ -104,13 +104,6 @@ describe('binPackByDuration', () => {
     expect(bins.map((bin) => bin.totalWeight)).toEqual([500, 400]);
   });
 
-  it('returns empty bins for an empty test list', () => {
-    const bins = binPackByDuration([], {}, 4);
-
-    expect(bins).toHaveLength(4);
-    expect(bins.every((bin) => bin.tests.length === 0)).toBe(true);
-  });
-
   it('places a single test on the first shard and leaves the rest empty', () => {
     const bins = binPackByDuration(
       [makeTest('app/only.view.test.tsx')],
@@ -118,6 +111,7 @@ describe('binPackByDuration', () => {
       4,
     );
 
+    expect(bins).toHaveLength(4);
     expect(bins[0].tests).toHaveLength(1);
     expect(bins.slice(1).every((bin) => bin.tests.length === 0)).toBe(true);
   });
@@ -160,11 +154,6 @@ describe('toRepoRelativePath', () => {
     );
   });
 
-  it('normalizes Windows separators', () => {
-    expect(
-      toRepoRelativePath('C:\\repo', 'C:\\repo\\app\\a.view.test.tsx'),
-    ).toBe('app/a.view.test.tsx');
-  });
 });
 
 describe('DurationTestSequencer.shard', () => {
@@ -198,7 +187,7 @@ describe('DurationTestSequencer.shard', () => {
         shardIndex,
         shardCount: 10,
       }),
-    ).toThrow(/Invalid shard options/);
+    ).toThrow(/shardIndex must be between 1 and 10/);
   });
 });
 

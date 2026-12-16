@@ -1,16 +1,11 @@
 #!/usr/bin/env node
 
 /**
- * Refreshes `tests/component-view/shard-timings.json` from the per-shard
- * `coverage-cv-*` Jest results of recent successful `main` runs of ci.yml.
- *
- * Per file, the median across runs is kept. Cold-cache runs (the default) are
- * corrected for the first file of each shard, which pays a one-time Babel
- * transform cost: its load time is replaced with the shard's median warm load.
- * Pass `--warm-cache` when the runs restored a warm Jest transform cache, so
- * the measured time is kept as-is.
- *
- * Usage: yarn test:view:update-timings [--runs 5] [--output path] [--warm-cache]
+ * Refreshes `tests/component-view/shard-timings.json` from the `coverage-cv-*`
+ * Jest results of recent successful `main` runs of ci.yml, keeping the per-file
+ * median. Cold-cache runs (default) replace the first file's load time, which
+ * pays a one-time Babel transform cost, with the shard's median warm load.
+ * Pass `--warm-cache` when the runs restored a warm Jest transform cache.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -36,11 +31,7 @@ export function normalizeTestPath(rawPath) {
 }
 
 /**
- * @typedef {{ name: string, startTime?: number, endTime?: number, assertionResults?: { duration?: number | null }[] }} JestFileResult
- */
-
-/**
- * @param {{ testResults?: JestFileResult[] }} jestResults one shard's Jest JSON output
+ * @param {{ testResults?: { name: string, startTime?: number, endTime?: number, assertionResults?: { duration?: number | null }[] }[] }} jestResults one shard's Jest JSON output
  * @param {{ coldCache?: boolean }} [options] pass `coldCache: false` for warm-cache runs
  * @returns {Map<string, number>} warm duration in ms per repo-relative path
  */
