@@ -4544,12 +4544,16 @@ describe('CardController — data pass-throughs', () => {
 
       it('keeps a revoke on the single-token path', async () => {
         const premium = '0x0000000000000000000000000000000000000333';
+        const readMoneyAccountApprovalAllowances = jest
+          .fn()
+          .mockResolvedValue(zeroAllowances(premium));
         const provider = buildMockProvider({
           prepareMoneyAccountLink: jest.fn().mockResolvedValue({
             ...defaultLinkPreparation,
             approvals: bothApprovals(premium),
           }),
           completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances,
         });
         const handle = buildLinkMessenger();
         const controller = buildLinkController({
@@ -4567,7 +4571,18 @@ describe('CardController — data pass-throughs', () => {
         await linkPromise;
 
         expect(handle.addTransactionBatchCalls).toHaveLength(1);
-        expect(provider.readMoneyAccountApprovalAllowances).toBeUndefined();
+        expect(readMoneyAccountApprovalAllowances).not.toHaveBeenCalled();
+        expect(handle.addTransactionBatchCalls[0]?.[0]).toEqual(
+          expect.objectContaining({
+            transactions: [
+              expect.objectContaining({
+                params: expect.objectContaining({
+                  to: defaultLinkPreparation.tokenAddress,
+                }),
+              }),
+            ],
+          }),
+        );
       });
 
       it('submits the approve on the prepared chain when that chain is sponsored', async () => {
