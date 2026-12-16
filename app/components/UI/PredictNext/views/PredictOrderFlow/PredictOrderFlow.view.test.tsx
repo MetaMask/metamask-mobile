@@ -11,9 +11,15 @@ import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import NetInfo from '@react-native-community/netinfo';
 import { Text, Button } from '@metamask/design-system-react-native';
+import {
+  Messenger,
+  MOCK_ANY_NAMESPACE,
+  type MockAnyNamespace,
+} from '@metamask/messenger';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 
 import { strings } from '../../../../../../locales/i18n';
+import { DesignSystemBottomSheetMockSelectorsIDs } from '../../../../../../tests/component-view/designSystemBottomSheetMock.testIds';
 import {
   createComponentViewQueryClient,
   getRouteParamsProbeTestId,
@@ -65,7 +71,10 @@ const makeUnresolvedSellReceipt = (status: string) =>
   });
 import Engine from '../../../../../core/Engine';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
-import type { PredictOrderService } from '../../services/PredictOrderService';
+import type {
+  PredictOrderService,
+  PredictOrderServiceOrderResolvedEvent,
+} from '../../services/PredictOrderService';
 import { PredictOrderFlowTestIds } from './internal/PredictOrderFlow.testIds';
 import { usePredictOrderFlow } from './PredictOrderFlowProvider';
 import type {
@@ -3023,6 +3032,326 @@ describe('PredictOrderFlow', () => {
     expect(commitCalls()).toHaveLength(1);
     expect(observeCalls().length).toBeGreaterThan(0);
   }, 30000);
+
+  describe('an Order still in progress after the Commit (PRED-1707)', () => {
+    const stubInProgressCommit = (): { next: FetchReply } => {
+      const reads: { next: FetchReply } = {
+        next: { body: makeUnresolvedReceipt('pending') },
+      };
+      let commits = 0;
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => {
+          commits += 1;
+          return commits === 1
+            ? { body: makeUnresolvedReceipt('reconciliation_required') }
+            : reads.next;
+        },
+      });
+      return reads;
+    };
+
+    const pressBackdrop = (): void => {
+      fireEvent.press(
+        within(screen.getByTestId(PredictOrderFlowTestIds.SHEET)).getByTestId(
+          DesignSystemBottomSheetMockSelectorsIDs.CLOSE,
+        ),
+      );
+    };
+
+    type ResolutionEvent = PredictOrderServiceOrderResolvedEvent['payload'][0];
+
+    const composeObservedOrderService = (): ResolutionEvent[] => {
+      Engine.context.PredictOrderService.destroy();
+      const root = new Messenger<MockAnyNamespace, never, never>({
+        namespace: MOCK_ANY_NAMESPACE,
+      });
+      const resolved: ResolutionEvent[] = [];
+      const subscriber = root as unknown as Pick<
+        Messenger<
+          MockAnyNamespace,
+          never,
+          PredictOrderServiceOrderResolvedEvent
+        >,
+        'subscribe'
+      >;
+      subscriber.subscribe('PredictOrderService:orderResolved', (payload) =>
+        resolved.push(payload),
+      );
+      (Engine.context as Record<string, unknown>).PredictOrderService =
+        composeOrderService(root, { backgroundObservationDelaysMs: [1000] });
+      return resolved;
+    };
+
+    it('says the check happened when Keep checking finds the Order still in progress', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      stubInProgressCommit();
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.CHECK_UNCHANGED),
+        ).toHaveTextContent(
+          strings('predict_next.order_receipt.check_unchanged_just_now'),
+        ),
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
+      ).toBeOnTheScreen();
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.check_unchanged_just_now'),
+      );
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('replaces the no-update line with the failure when the next check gets no answer', async () => {
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_UNCHANGED,
+        {},
+        SHEET_LOAD,
+      );
+
+      reads.next = { status: 500, body: {} };
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+        ).toHaveTextContent(strings('predict_next.order_receipt.check_failed')),
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.CHECK_UNCHANGED),
+      ).toBeNull();
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('announces the outcome once when Keep checking itself finds the Order not filled', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const resolved = composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      const keepChecking = await screen.findByTestId(
+        PredictOrderFlowTestIds.KEEP_CHECKING,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+      fireEvent.press(keepChecking);
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_NOT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      await waitFor(() =>
+        expect(announce).toHaveBeenCalledWith(
+          strings('predict_next.order_receipt.not_filled_title'),
+        ),
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(resolved).toEqual([expect.objectContaining({ presented: true })]);
+    }, 30000);
+
+    it('announces only the result of a retry after a failed check', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const reads = stubInProgressCommit();
+      reads.next = { status: 500, body: {} };
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_FAILED,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      reads.next = { body: makeUnresolvedReceipt('pending') };
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_UNCHANGED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.check_unchanged_just_now'),
+      );
+    }, 30000);
+
+    it('announces the failure once when a retry after a failed check fails again', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const reads = stubInProgressCommit();
+      reads.next = { status: 500, body: {} };
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_FAILED,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+        ).toBeEnabled(),
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.check_failed'),
+      );
+    }, 30000);
+
+    it('shows a not-filled outcome the background observation finds in the open sheet, not as a toast', async () => {
+      const resolved = composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_NOT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(resolved).toEqual([
+        expect.objectContaining({
+          presented: true,
+          outcome: expect.objectContaining({ status: 'settled' }),
+        }),
+      ]);
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('stays open on a tap outside the sheet while the Order is unresolved', async () => {
+      composeObservedOrderService();
+      stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      pressBackdrop();
+
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
+      ).toBeOnTheScreen();
+    }, 30000);
+
+    it('hands an unresolved Order to the completion notification when Done closes the sheet', async () => {
+      const resolved = composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.DONE));
+      await waitFor(() =>
+        expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull(),
+      );
+
+      // Leaving hands the outcome to the completion notification.
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+      await waitFor(
+        () =>
+          expect(resolved).toEqual([
+            expect.objectContaining({ presented: false }),
+          ]),
+        SHEET_LOAD,
+      );
+    }, 30000);
+
+    it('closes on a tap outside the sheet again once the outcome is known', async () => {
+      composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_NOT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+
+      pressBackdrop();
+
+      await waitFor(() =>
+        expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull(),
+      );
+    }, 30000);
+  });
 
   describe('a Buy whose Commit answer is lost', () => {
     const UNKNOWN_OUTCOME_COPY =
