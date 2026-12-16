@@ -177,10 +177,7 @@ import {
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsRecordMarketViewed } from '../../hooks/usePerpsRecordMarketViewed';
 import { usePerpsChartInteractions } from '../../hooks/usePerpsChartInteractions';
-import {
-  usePerpsMarkets,
-  type PerpsMarketRow,
-} from '../../hooks/usePerpsMarkets';
+import { type PerpsMarketRow } from '../../hooks/usePerpsMarkets';
 import { usePerpsMarketStats } from '../../hooks/usePerpsMarketStats';
 import { usePerpsMarketContext } from '../../hooks/usePerpsMarketContext';
 import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
@@ -407,7 +404,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     tradeVenueId,
     selectedVenueMarket,
     isSelectorVisible,
-    selectVenue,
     orderProviderId,
   } = usePerpsTradeVenue({ routeMarket, routeProviderId });
 
@@ -449,9 +445,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   }, [rowMarket?.symbol, routeMarket?.symbol, track, tradeVenueId]);
   const handleTradeOnSelect = useCallback(
     (providerId: PerpsProviderType) => {
-      selectVenue(providerId);
-      // Keep the pick in the route so it survives a Lite/Pro switch, which
-      // remounts this screen and drops the hook's local selection.
+      // The route holds the pick, so it survives a Lite/Pro switch, which
+      // remounts this screen.
       navigation.setParams({ providerId });
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
@@ -460,7 +455,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol,
       });
     },
-    [navigation, rowMarket?.symbol, selectVenue, track],
+    [navigation, rowMarket?.symbol, track],
   );
 
   // About section: fires displayed (on render) + viewed (on scroll into view)
