@@ -34,8 +34,7 @@
     "app/util/test/testSetup.js",
     "tests/scripts/ai-e2e-tags-selector.ts",
     "app/**/*-method-action-types.ts",
-    "app/util/termsOfUse/termsOfUseContent.ts",
-    "app/declarations/**"
+    "app/util/termsOfUse/termsOfUseContent.ts"
   ],
   "rules": {
     "typescript/no-array-delete": "error",
