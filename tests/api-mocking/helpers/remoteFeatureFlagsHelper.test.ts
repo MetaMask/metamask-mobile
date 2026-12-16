@@ -130,6 +130,19 @@ describe('Remote Feature Flags Helper', () => {
       });
     });
 
+    it('keeps the TSA-1122 A/B arm pinned to control alongside the kill switch', () => {
+      const defaultResponse = createRemoteFeatureFlagsMock().response as Record<
+        string,
+        unknown
+      >[];
+      const flagByName = (response: Record<string, unknown>[], name: string) =>
+        response.find((obj) => name in obj)?.[name];
+
+      expect(
+        flagByName(defaultResponse, 'socialAiTSA1122AbtestSocialBundleV1'),
+      ).toBe('control');
+    });
+
     it('pins homeInterimHeaderNavBar off so floating tab bar does not hide trade-tab-bar-item-icon-container', () => {
       const flagByName = (response: Record<string, unknown>[], name: string) =>
         response.find((obj) => name in obj)?.[name];
