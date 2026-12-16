@@ -1,6 +1,6 @@
+import { LIGHTER_USDC_ASSET_ID } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   HYPERLIQUID_USDC_ASSET_ID,
-  LIGHTER_USDC_ASSET_ID,
   getPerpsBalanceAssetId,
   getPerpsBalanceProvider,
 } from './perps-balance-asset';

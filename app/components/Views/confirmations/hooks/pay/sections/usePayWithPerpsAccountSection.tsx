@@ -7,6 +7,7 @@ import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { strings } from '../../../../../../../locales/i18n';
 import { RootState } from '../../../../../../reducers';
 import { selectPaymentOverrideByTransactionId } from '../../../../../../selectors/transactionPayController';
+import { selectPerpsBalances } from '../../../../../UI/Perps/selectors/perpsController';
 import { PerpsBalanceAvatar } from '../../../components/perps-confirmations/perps-balance-avatar';
 import {
   PayWithRowConfig,
@@ -42,6 +43,9 @@ export function usePayWithPerpsAccountSection(): PayWithSectionConfig | null {
   const depositSource = usePerpsTransferSource();
   const target = withdrawTarget ?? depositSource;
   const balance = usePerpsTransferBalance(target);
+  const { lighter } = useSelector(selectPerpsBalances);
+  const isDepositSourceUnavailable =
+    depositSource === 'lighter' && lighter?.withdrawableBalance === undefined;
   const { payToken, setPayToken } = useTransactionPayToken();
   const clearPaymentOverride = useClearPaymentOverride();
   const paymentOverride = useSelector((state: RootState) =>
@@ -67,7 +71,7 @@ export function usePayWithPerpsAccountSection(): PayWithSectionConfig | null {
   }, [assetId, clearPaymentOverride, navigation, setPayToken]);
 
   return useMemo(() => {
-    if (!target) {
+    if (!target || isDepositSourceUnavailable) {
       return null;
     }
 
@@ -97,5 +101,5 @@ export function usePayWithPerpsAccountSection(): PayWithSectionConfig | null {
       testID: PAY_WITH_PERPS_ACCOUNT_SECTION_TEST_ID,
       rows: [row],
     };
-  }, [balance, handleSelect, isSelected, target]);
+  }, [balance, handleSelect, isDepositSourceUnavailable, isSelected, target]);
 }

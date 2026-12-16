@@ -1,3 +1,4 @@
+import { LIGHTER_USDC_DECIMALS } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   TransactionMeta,
   TransactionType,
@@ -27,7 +28,6 @@ import { usePayTokenAccountBalance } from './usePayTokenAccountBalance';
 import { useTransactionPayToken } from './useTransactionPayToken';
 
 const PERPS_TOKEN_DECIMALS = 8;
-const LIGHTER_TOKEN_DECIMALS = 6;
 
 const ZERO: TransactionPayBalance = {
   balanceRaw: '0',
@@ -177,7 +177,7 @@ function useLighterBalance(address: string | undefined): TransactionPayBalance {
 
   // Lighter balance is USDC, so USD equals the human balance 1:1.
   return {
-    balanceRaw: toRaw(withdrawableBalance, LIGHTER_TOKEN_DECIMALS),
+    balanceRaw: toRaw(withdrawableBalance, LIGHTER_USDC_DECIMALS),
     balanceUsd: new BigNumber(withdrawableBalance).toNumber(),
   };
 }

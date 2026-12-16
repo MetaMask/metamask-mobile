@@ -1,7 +1,6 @@
 import { strings } from '../../../../../locales/i18n';
 import { BigNumber } from 'bignumber.js';
 import { TransactionType } from '@metamask/transaction-controller';
-import { encodeFunctionData, parseAbi, type Hex } from 'viem';
 import {
   buildFillSizeByOrderKey,
   getProviderOrderKey,
@@ -17,10 +16,7 @@ import {
 } from './transactionTransforms';
 import { getTokenTransferData } from '../../../Views/confirmations/utils/transaction-pay';
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
-import {
-  LIGHTER_L1_USDC_ASSET_INDEX,
-  LIGHTER_PERPS_ROUTE_TYPE,
-} from '@metamask/perps-controller/constants/lighterConfig';
+import { buildLighterUsdcDepositTransaction } from '../../../Views/confirmations/temp-lighter/lighter-usdc-deposit';
 import {
   OrderFill,
   type OrdinaryOrderType,
@@ -38,22 +34,6 @@ jest.mock('../../../../util/transactions', () => ({
   ...jest.requireActual('../../../../util/transactions'),
   calcTokenAmount: jest.fn((value: string) => (Number(value) / 1e6).toString()),
 }));
-
-const LIGHTER_DEPOSIT_ABI = parseAbi([
-  'function deposit(address _to, uint16 _assetIndex, uint8 _routeType, uint256 _amount)',
-]);
-
-const encodeLighterDepositData = (amount: bigint): Hex =>
-  encodeFunctionData({
-    abi: LIGHTER_DEPOSIT_ABI,
-    args: [
-      '0x1111111111111111111111111111111111111111',
-      LIGHTER_L1_USDC_ASSET_INDEX,
-      LIGHTER_PERPS_ROUTE_TYPE,
-      amount,
-    ],
-    functionName: 'deposit',
-  });
 
 const mockGetTokenTransferData = getTokenTransferData as jest.MockedFunction<
   typeof getTokenTransferData
@@ -3298,12 +3278,15 @@ describe('transactionTransforms', () => {
 
     it('prefers Lighter deposit calldata over stale requiredAssets when both are present', () => {
       mockGetTokenTransferData.mockReturnValue(undefined);
-      const depositData = encodeLighterDepositData(50_000_000n);
+      const built = buildLighterUsdcDepositTransaction(
+        '0x1111111111111111111111111111111111111111',
+        50_000_000n,
+      );
 
       const result = transformWalletPerpsDepositsToTransactions([
         createMockTx({
           chainId: '0x1',
-          nestedTransactions: [{ data: depositData }],
+          nestedTransactions: [built.approve, built.deposit],
           requiredAssets: [
             {
               address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
@@ -3323,42 +3306,6 @@ describe('transactionTransforms', () => {
           amountNumber: 50,
         },
       });
-    });
-
-    it('extracts Lighter deposit calldata from txParams.data', () => {
-      mockGetTokenTransferData.mockReturnValue(undefined);
-      const depositData = encodeLighterDepositData(12_000_000n);
-
-      const result = transformWalletPerpsDepositsToTransactions([
-        createMockTx({
-          chainId: '0x1',
-          txParams: { data: depositData, from: '0x123' },
-          type: TransactionType.perpsLighterDeposit,
-        }),
-      ] as never);
-
-      expect(result[0]).toMatchObject({
-        chainId: 'eip155:1',
-        title: 'Deposited 12.00 USDC',
-        depositWithdrawal: {
-          amount: '+$12.00',
-          amountNumber: 12,
-        },
-      });
-    });
-
-    it('ignores non-deposit calldata when resolving Lighter deposit amount', () => {
-      mockGetTokenTransferData.mockReturnValue(undefined);
-
-      const result = transformWalletPerpsDepositsToTransactions([
-        createMockTx({
-          chainId: '0x1',
-          txParams: { data: '0xa9059cbb', from: '0x123' },
-          type: TransactionType.perpsLighterDeposit,
-        }),
-      ] as never);
-
-      expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
     });
 
     it('falls back to requiredAssets when Lighter deposit calldata is malformed', () => {

@@ -3009,6 +3009,7 @@ describe('CustomAmountInfo', () => {
 
     it.each([
       [TransactionType.perpsDeposit, 'confirm.custom_amount.buy_perps'],
+      [TransactionType.perpsLighterDeposit, 'confirm.custom_amount.buy_perps'],
       [TransactionType.predictDeposit, 'confirm.custom_amount.buy_predict'],
     ] as const)('offers Buy crypto for %s', (transactionType, messageKey) => {
       const { getByText } = renderWithSkippedPrefill(transactionType);
@@ -3030,7 +3031,11 @@ describe('CustomAmountInfo', () => {
     });
   });
 
-  it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+  it.each([
+    TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.predictDeposit,
+  ])(
     'keeps the keypad and hides Buy crypto for a %s with a skipped prefill and a payment option',
     (transactionType) => {
       useTransactionMetadataRequestMock.mockReturnValue({
@@ -3053,7 +3058,11 @@ describe('CustomAmountInfo', () => {
     },
   );
 
-  it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+  it.each([
+    TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.predictDeposit,
+  ])(
     'keeps Buy crypto hidden for a %s while its prefill loads',
     (transactionType) => {
       useTransactionMetadataRequestMock.mockReturnValue({

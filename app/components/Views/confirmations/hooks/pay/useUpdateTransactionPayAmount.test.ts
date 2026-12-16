@@ -6,9 +6,11 @@ import {
   PERPS_ERROR_CODES,
   type ExchangeAccountStatusState,
 } from '@metamask/perps-controller';
+import { LIGHTER_USDC_ASSET_ID } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   generateEIP7702BatchTransaction,
   type TransactionMeta,
+  TransactionType,
   updateEIP7702BatchData,
 } from '@metamask/transaction-controller';
 import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
@@ -32,10 +34,7 @@ import {
   useConfirmationContext,
 } from '../../context/confirmation-context';
 import { getTransactionPayAmountCalls } from '../../external/types/transaction-pay-amount';
-import {
-  HYPERLIQUID_USDC_ASSET_ID,
-  LIGHTER_USDC_ASSET_ID,
-} from '../../utils/perps-balance-asset';
+import { HYPERLIQUID_USDC_ASSET_ID } from '../../utils/perps-balance-asset';
 import { memoizedGetTokenStandardAndDetails } from '../../utils/token';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
@@ -53,10 +52,12 @@ jest.mock('@metamask/transaction-controller', () => ({
     failed: 'failed',
   },
   TransactionType: {
+    moneyAccountWithdraw: 'moneyAccountWithdraw',
     perpsDeposit: 'perpsDeposit',
     perpsLighterDeposit: 'perpsLighterDeposit',
     perpsLighterDepositAndOrder: 'perpsLighterDepositAndOrder',
     perpsLighterWithdraw: 'perpsLighterWithdraw',
+    tokenMethodTransfer: 'tokenMethodTransfer',
   },
   generateEIP7702BatchTransaction: jest.fn(),
   hasTransactionType: (
@@ -677,6 +678,47 @@ describe('useUpdateTransactionPayAmount', () => {
         OVERRIDE_ADDRESS_MOCK,
       );
     });
+
+    it.each([true, false])(
+      'preserves call roles when changing to a split batch: %s',
+      async (split) => {
+        const withdraw = {
+          to: OVERRIDE_ADDRESS_MOCK,
+          type: TransactionType.moneyAccountWithdraw,
+          data: '0xaaaa' as Hex,
+        };
+        const transfer = {
+          to: OVERRIDE_ADDRESS_MOCK,
+          type: TransactionType.tokenMethodTransfer,
+          data: '0xbbbb' as Hex,
+        };
+        const single = [withdraw, transfer];
+        const mixed = [
+          withdraw,
+          { ...withdraw, data: '0xcccc' as Hex },
+          transfer,
+        ];
+        const next = split ? mixed : single;
+        getTransactionPayAmountCallsMock.mockResolvedValue(
+          next.map(({ to, type, data }, index) => ({
+            to,
+            type,
+            transactionData: data,
+            nestedTransactionIndex: index,
+          })),
+        );
+        const { result } = runHook();
+        await act(async () => {
+          await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
+        });
+
+        const meta = applyMetadataCallback({
+          txParams: { from: OVERRIDE_ADDRESS_MOCK },
+          nestedTransactions: split ? single : mixed,
+        });
+        expect(meta.nestedTransactions).toMatchObject(next);
+      },
+    );
 
     it('commits calldata and required assets in a single state update', async () => {
       const { result } = runHook({

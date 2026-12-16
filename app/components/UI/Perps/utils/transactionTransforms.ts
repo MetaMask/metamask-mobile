@@ -5,7 +5,6 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import type { CaipChainId } from '@metamask/utils';
-import { decodeFunctionData, isHex, parseAbi } from 'viem';
 import { strings } from '../../../../../locales/i18n';
 import {
   Funding,
@@ -24,10 +23,6 @@ import {
   type OrderType,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
-import {
-  LIGHTER_L1_DEPOSIT_SELECTOR,
-  LIGHTER_USDC_DECIMALS,
-} from '@metamask/perps-controller/constants/lighterConfig';
 import {
   FillType,
   PerpsOrderTransactionStatus,
@@ -54,10 +49,10 @@ import {
   PERPS_LIGHTER_WITHDRAW_TYPES,
 } from '../../../../util/transactions/perps';
 import { ARBITRUM_USDC } from '../../../Views/confirmations/constants/perps';
-
-const LIGHTER_DEPOSIT_ABI = parseAbi([
-  'function deposit(address _to, uint16 _assetIndex, uint8 _routeType, uint256 _amount)',
-]);
+import {
+  LIGHTER_USDC_DECIMALS,
+  getLighterUsdcDepositCalldataAmount,
+} from '../../../Views/confirmations/temp-lighter/lighter-usdc-deposit';
 
 interface FillSeed {
   /** `${symbol}-${direction}` - the partition every grouping rule is scoped to. */
@@ -1094,37 +1089,6 @@ function getErc20TransferAmount(tx: TransactionMeta): BigNumber {
   return new BigNumber(
     calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
   );
-}
-
-function getLighterUsdcDepositCalldataAmount(
-  transactionMeta: TransactionMeta,
-): string | undefined {
-  const candidates = [
-    ...(transactionMeta.nestedTransactions?.map((nested) => nested.data) ?? []),
-    transactionMeta.txParams?.data,
-  ];
-
-  for (const data of candidates) {
-    if (
-      !isHex(data) ||
-      !data.toLowerCase().startsWith(LIGHTER_L1_DEPOSIT_SELECTOR)
-    ) {
-      continue;
-    }
-
-    try {
-      const decoded = decodeFunctionData({
-        abi: LIGHTER_DEPOSIT_ABI,
-        data,
-      });
-      const amount = decoded.args[3];
-      return amount.toString();
-    } catch {
-      continue;
-    }
-  }
-
-  return undefined;
 }
 
 function resolveLighterDepositAmount(tx: TransactionMeta): BigNumber {

@@ -1,12 +1,11 @@
+import { LIGHTER_USDC_ASSET_ID } from '@metamask/perps-controller/constants/lighterConfig';
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 
-import {
-  HYPERLIQUID_USDC_ASSET_ID,
-  LIGHTER_USDC_ASSET_ID,
-} from '../../../utils/perps-balance-asset';
+import { selectPerpsBalances } from '../../../../../UI/Perps/selectors/perpsController';
+import { HYPERLIQUID_USDC_ASSET_ID } from '../../../utils/perps-balance-asset';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 import {
   usePerpsTransferBalance,
@@ -44,11 +43,13 @@ describe('usePayWithPerpsAccountSection', () => {
   const clearPaymentOverrideMock = jest.fn();
   let paymentOverride: PaymentOverride | undefined;
   let payTokenAssetId: string | undefined;
+  let perpsBalances: ReturnType<typeof selectPerpsBalances>;
 
   beforeEach(() => {
     jest.resetAllMocks();
     paymentOverride = undefined;
     payTokenAssetId = undefined;
+    perpsBalances = {};
     jest.mocked(useNavigation).mockReturnValue({ goBack: goBackMock });
     jest
       .mocked(useTransactionMetadataRequest)
@@ -68,7 +69,9 @@ describe('usePayWithPerpsAccountSection', () => {
           setPayToken: setPayTokenMock,
         }) as never,
     );
-    useSelectorMock.mockImplementation(() => paymentOverride);
+    useSelectorMock.mockImplementation((selector) =>
+      selector === selectPerpsBalances ? perpsBalances : paymentOverride,
+    );
   });
 
   it('returns null without a transfer target or source', () => {
@@ -93,6 +96,30 @@ describe('usePayWithPerpsAccountSection', () => {
     expect(setPayTokenMock).toHaveBeenCalledWith({
       assetId: HYPERLIQUID_USDC_ASSET_ID,
     });
+  });
+
+  it('omits Lighter as a deposit source without a confirmed withdrawable balance', () => {
+    jest.mocked(usePerpsTransferTarget).mockReturnValue(undefined);
+    jest.mocked(usePerpsTransferSource).mockReturnValue('lighter');
+    perpsBalances = { lighter: { totalBalance: '5' } };
+
+    const { result } = renderHook(() => usePayWithPerpsAccountSection());
+
+    expect(result.current).toBeNull();
+  });
+
+  it('offers Lighter as a deposit source when the confirmed withdrawable balance is zero', () => {
+    jest.mocked(usePerpsTransferTarget).mockReturnValue(undefined);
+    jest.mocked(usePerpsTransferSource).mockReturnValue('lighter');
+    perpsBalances = {
+      lighter: { totalBalance: '5', withdrawableBalance: '0' },
+    };
+
+    const { result } = renderHook(() => usePayWithPerpsAccountSection());
+
+    expect(result.current?.rows[0].title).toBe(
+      'confirm.perps_withdraw_from.lighter',
+    );
   });
 
   it('returns a section with the other Perps account', () => {

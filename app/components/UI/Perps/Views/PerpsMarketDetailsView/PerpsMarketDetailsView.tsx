@@ -32,12 +32,12 @@ import React, {
 import {
   Linking,
   Platform,
-  RefreshControl,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
+  type ScrollView,
 } from 'react-native';
-import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
+import { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import {
   type PerpsProviderType,
@@ -57,6 +57,7 @@ import {
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { useStyles } from '../../../../../component-library/hooks';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
 import { ImpactMoment, playImpact } from '../../../../../util/haptics';
@@ -523,7 +524,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Initialized to null, will be updated via useEffect when existingPosition is available
   const currentPositionRef = useRef<Position | null>(null);
   const depositPrepSessionRef = useRef<DepositPrepSession | null>(null);
-  const scrollViewRef = useRef<Animated.ScrollView>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
   const feedPageRef = useRef<SocialFeedPageHandle>(null);
 
   const isEligible = useSelector(selectPerpsEligibility);
@@ -2073,7 +2074,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
         tpslLines={tpslLines}
         positionSize={existingPosition?.size}
-        szDecimals={marketData?.szDecimals}
+        // marketData still holds the previous market until the new fetch lands.
+        szDecimals={
+          marketData?.name === market.symbol ? marketData.szDecimals : undefined
+        }
         onCrosshairDataChange={setOhlcData}
         onLatestPriceChange={setAdvancedChartCurrentPrice}
         onResolved={handleAdvancedChartResolved}
@@ -2388,25 +2392,25 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             {isFeedTabActive ? bottomInsetSpacer : null}
           </View>
         ) : (
-          <Animated.ScrollView
+          <PullToRefreshScrollView
             ref={scrollViewRef}
-            style={styles.mainContentScrollView}
-            contentContainerStyle={styles.scrollViewContent}
-            showsVerticalScrollIndicator={false}
-            onScroll={scrollHandler}
-            scrollEventThrottle={16}
-            testID={PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW}
-            onLayout={handleScrollLayout}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-                progressViewOffset={isScrollLaidOut ? headerInset : 0}
-              />
-            }
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            scrollY={scrollYShared}
+            indicatorTopInset={isScrollLaidOut ? headerInset : 0}
+            refreshControlTopInset={isScrollLaidOut ? headerInset : 0}
+            scrollViewProps={{
+              style: styles.mainContentScrollView,
+              contentContainerStyle: styles.scrollViewContent,
+              showsVerticalScrollIndicator: false,
+              onScroll: scrollHandler,
+              scrollEventThrottle: 16,
+              testID: PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
+              onLayout: handleScrollLayout,
+            }}
           >
             {screenContent}
-          </Animated.ScrollView>
+          </PullToRefreshScrollView>
         )}
       </View>
 
@@ -2588,7 +2592,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           providerId={market?.providerId}
           symbol={market?.symbol}
           positionSize={existingPosition?.size}
-          szDecimals={marketData?.szDecimals}
+          szDecimals={
+            marketData?.name === market?.symbol
+              ? marketData.szDecimals
+              : undefined
+          }
           fallbackFetchMoreHistory={fetchMoreHistory}
         />
       )}
