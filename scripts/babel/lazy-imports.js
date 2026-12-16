@@ -40,12 +40,10 @@ const eagerOverridePaths = [
   'app/util/support',
   'app/components/UI/Ramp/Aggregator/hooks',
   'app/lib/ppom/ppom-util',
-];
-
-// `.ts`/`.tsx` basenames of files directly under `app/core/` that keep eager
-// imports.
-const eagerAppCoreFiles = [
-  'RPCMethods/networkChecker.util',
+  'app/core/RPCMethods/networkChecker.util',
+  // `jest.isolateModules` captures this dir; its lazy `networkTierSnapshot`
+  // require then hits a different registry (latencyStore "WIFI vs null").
+  'app/util/deviceCapability',
 ];
 
 // Test trees whose files keep eager imports.
@@ -67,13 +65,6 @@ const hasPathSegment = (value, path) =>
 const containsPath = (filename, path) =>
   filename.includes(`/${path}/`) || filename.includes(`/${path}.`);
 
-const hasEagerAppCoreFile = (filename) =>
-  eagerAppCoreFiles.some((name) =>
-    ['.ts', '.tsx'].some((extension) =>
-      filename.endsWith(`/app/core/${name}${extension}`),
-    ),
-  );
-
 /**
  * The `lazyImports` predicate for `babel-preset-expo`: keeps the harness
  * directories and isolateModules-sensitive modules listed above eager, and
@@ -90,8 +81,8 @@ const lazyImports = (specifier) =>
   );
 
 /**
- * True for files that keep eager imports entirely: the integration-point
- * paths listed above, the eager `app/core/` files, and the test trees.
+ * True for files that keep eager imports entirely: the paths listed above
+ * and the test trees.
  *
  * @param {string} filename - Absolute path of the file being transformed.
  * @returns {boolean} True when `babel-preset-expo` must run without
@@ -104,14 +95,13 @@ const keepsEagerImports = (filename) => {
   }
   return (
     eagerOverridePaths.some((path) => containsPath(posix, path)) ||
-    hasEagerAppCoreFile(posix) ||
     eagerTestDirectories.some((directory) => posix.includes(`/${directory}/`))
   );
 };
 
 /**
- * True for files Jest treats as test sources: `*.test.*`/`*.spec.*` files,
- * the test harness, and the device-capability snapshots.
+ * True for files Jest treats as test sources: `*.test.*`/`*.spec.*` files and
+ * the test harness.
  *
  * @param {string} filename - Absolute path of the file being transformed.
  * @returns {boolean} True when this file is a test source.
@@ -122,9 +112,7 @@ const isTestFile = (filename) => {
     return false;
   }
   return (
-    /\.(test|spec)\.[jt]sx?$/.test(posix) ||
-    posix.includes('app/util/test/') ||
-    posix.includes('app/util/deviceCapability/')
+    /\.(test|spec)\.[jt]sx?$/.test(posix) || posix.includes('app/util/test/')
   );
 };
 

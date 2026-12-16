@@ -5,6 +5,8 @@ import mockClipboard from '@react-native-clipboard/clipboard/jest/clipboard-mock
 import { mockTheme } from '../theme';
 import base64js from 'base64-js';
 
+// Lazy imports can load tslib 1 on first access, so keep the tslib 2 helpers
+// pinned; configurable so tests can still redefine the helpers.
 jest.mock('../../core/pinTslibHelpers', () => {
   const actual = jest.requireActual('../../core/pinTslibHelpers');
   const tslibHelpers = require('tslib');

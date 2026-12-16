@@ -1,6 +1,8 @@
 /* eslint-disable import-x/no-commonjs */
 
 const baseConfig = require('./babel.config');
+// Transform cache keys on this file, not files it requires: run
+// `yarn jest --clearCache` after editing scripts/babel/lazy-imports.js.
 const {
   getExpoPresetOptions,
   isTestFile,
