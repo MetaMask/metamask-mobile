@@ -7,6 +7,7 @@ import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
 import { useLiquidGlass } from '../../../../../component-library/hooks/useLiquidGlass';
 import Routes from '../../../../../constants/navigation/Routes';
+import { strings } from '../../../../../../locales/i18n';
 
 jest.mock('../../../../UI/AddressCopy', () => {
   const { View } = jest.requireActual('react-native');
@@ -111,15 +112,50 @@ describe('WalletHeader', () => {
   });
 
   it('calls handleHamburgerPress when the menu button is pressed', () => {
-    const { getByTestId } = renderWithProvider(
+    const { getByRole, getByTestId } = renderWithProvider(
       <WalletHeader {...defaultProps} />,
     );
 
-    fireEvent.press(
-      getByTestId(WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON),
+    const menuButton = getByTestId(
+      WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON,
     );
+    expect(
+      getByRole('button', {
+        name: strings('wallet.menu_accessibility_label'),
+      }),
+    ).toBe(menuButton);
+
+    fireEvent.press(menuButton);
 
     expect(defaultProps.handleHamburgerPress).toHaveBeenCalledTimes(1);
+  });
+
+  describe('header icon accessibility', () => {
+    it('exposes the standard header controls as named buttons', () => {
+      const { getByRole, getByTestId } = renderWithProvider(
+        <WalletHeader
+          {...defaultProps}
+          useSearchHeaderLayout={false}
+          isMoneyAccountVisible
+        />,
+      );
+
+      expect(
+        getByRole('button', {
+          name: strings('wallet.search_accessibility_label'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON));
+      expect(
+        getByRole('button', {
+          name: strings('activity_view.title'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_ACTIVITY_BUTTON));
+      expect(
+        getByRole('button', {
+          name: strings('wallet.menu_accessibility_label'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON));
+    });
   });
 
   describe('when the Money account is visible', () => {
@@ -205,7 +241,7 @@ describe('WalletHeader', () => {
       isInterimLayout: true,
     };
     it('shows Activity, Search and Menu without Copy Address when Money is available', () => {
-      const { getByTestId, queryByTestId } = renderWithProvider(
+      const { getByRole, getByTestId, queryByTestId } = renderWithProvider(
         <WalletHeader {...interimProps} isMoneyAccountVisible />,
       );
 
@@ -221,6 +257,21 @@ describe('WalletHeader', () => {
       expect(
         queryByTestId(WalletViewSelectorsIDs.NAVBAR_ADDRESS_COPY_BUTTON),
       ).not.toBeOnTheScreen();
+      expect(
+        getByRole('button', {
+          name: strings('wallet.search_accessibility_label'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON));
+      expect(
+        getByRole('button', {
+          name: strings('activity_view.title'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_ACTIVITY_BUTTON));
+      expect(
+        getByRole('button', {
+          name: strings('wallet.menu_accessibility_label'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON));
     });
 
     it('drops Activity and shows no Card button when Money is geo-fenced', () => {
@@ -340,7 +391,7 @@ describe('WalletHeader', () => {
     });
 
     it('uses the Social glass header with account, Rewards and Menu actions', () => {
-      const { getByTestId, queryByTestId } = renderWithProvider(
+      const { getByRole, getByTestId, queryByTestId } = renderWithProvider(
         <WalletHeader
           {...interimProps}
           isSocialLayout
@@ -374,6 +425,21 @@ describe('WalletHeader', () => {
           WalletViewSelectorsIDs.WALLET_HEADER_ACCOUNT_PICKER_CAPSULE,
         ),
       ).toBeOnTheScreen();
+      expect(
+        getByRole('button', {
+          name: strings('wallet.rewards_accessibility_label'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON));
+      expect(
+        getByRole('button', {
+          name: strings('wallet.search_accessibility_label'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON));
+      expect(
+        getByRole('button', {
+          name: strings('wallet.menu_accessibility_label'),
+        }),
+      ).toBe(getByTestId(WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON));
     });
 
     it('calls handleHamburgerPress from the Social glass header menu', () => {

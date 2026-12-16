@@ -354,6 +354,7 @@ const WalletHeader = ({
               iconName={MMDSIconName.Search}
               size={ButtonIconSize.Md}
               testID={WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON}
+              accessibilityRole="button"
               accessibilityLabel={strings('wallet.search_accessibility_label')}
               hitSlop={touchAreaSlop}
             />
@@ -364,6 +365,8 @@ const WalletHeader = ({
                 iconName={MMDSIconName.Clock}
                 size={ButtonIconSize.Md}
                 testID={WalletViewSelectorsIDs.WALLET_ACTIVITY_BUTTON}
+                accessibilityRole="button"
+                accessibilityLabel={strings('activity_view.title')}
                 hitSlop={touchAreaSlop}
               />
             )}
@@ -395,6 +398,8 @@ const WalletHeader = ({
                 iconName={MMDSIconName.Menu}
                 size={ButtonIconSize.Md}
                 testID={WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON}
+                accessibilityRole="button"
+                accessibilityLabel={strings('wallet.menu_accessibility_label')}
                 hitSlop={touchAreaSlop}
               />
             </BadgeWrapper>
@@ -424,6 +429,8 @@ const WalletHeader = ({
               iconName={MMDSIconName.Clock}
               size={ButtonIconSize.Md}
               testID={WalletViewSelectorsIDs.WALLET_ACTIVITY_BUTTON}
+              accessibilityRole="button"
+              accessibilityLabel={strings('activity_view.title')}
               hitSlop={touchAreaSlop}
             />
           ) : (

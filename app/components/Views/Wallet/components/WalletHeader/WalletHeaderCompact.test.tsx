@@ -8,6 +8,7 @@ import WalletHeaderCompact, {
 import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
 import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
+import { strings } from '../../../../../../locales/i18n';
 
 jest.mock('../../../../hooks/useAccountsMenuAttention', () => ({
   useAccountsMenuAttention: jest.fn(() => false),
@@ -67,13 +68,19 @@ describe('WalletHeaderCompact', () => {
   });
 
   it('renders the rewards button without a search button by default', () => {
-    const { getByTestId, queryByTestId } = renderWithProvider(
+    const { getByRole, getByTestId, queryByTestId } = renderWithProvider(
       <WalletHeaderCompact {...defaultProps} />,
     );
 
+    const rewardsButton = getByTestId(
+      WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON,
+    );
+    expect(rewardsButton).toBeOnTheScreen();
     expect(
-      getByTestId(WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON),
-    ).toBeOnTheScreen();
+      getByRole('button', {
+        name: strings('wallet.rewards_accessibility_label'),
+      }),
+    ).toBe(rewardsButton);
     expect(
       queryByTestId(WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON),
     ).not.toBeOnTheScreen();
@@ -82,14 +89,23 @@ describe('WalletHeaderCompact', () => {
   it('renders a search button when a search handler is provided', () => {
     const handleSearchPress = jest.fn();
 
-    const { getByTestId } = renderWithProvider(
+    const { getByRole, getByTestId } = renderWithProvider(
       <WalletHeaderCompact
         {...defaultProps}
         handleSearchPress={handleSearchPress}
       />,
     );
 
-    fireEvent.press(getByTestId(WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON));
+    const searchButton = getByTestId(
+      WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON,
+    );
+    expect(
+      getByRole('button', {
+        name: strings('wallet.search_accessibility_label'),
+      }),
+    ).toBe(searchButton);
+
+    fireEvent.press(searchButton);
 
     expect(handleSearchPress).toHaveBeenCalledTimes(1);
   });

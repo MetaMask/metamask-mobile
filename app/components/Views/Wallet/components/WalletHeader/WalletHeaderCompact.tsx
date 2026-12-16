@@ -177,6 +177,7 @@ const WalletHeaderCompact = ({
               iconName={MMDSIconName.Search}
               size={ButtonIconSize.Md}
               testID={WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON}
+              accessibilityRole="button"
               accessibilityLabel={strings('wallet.search_accessibility_label')}
               hitSlop={touchAreaSlop}
             />

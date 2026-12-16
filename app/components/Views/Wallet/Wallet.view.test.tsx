@@ -136,7 +136,7 @@ describeForPlatforms('Wallet', () => {
   });
 
   it('renders wallet home with minimal state and shows key UI elements', () => {
-    const { getByTestId } = renderWalletView({
+    const { getByRole, getByTestId } = renderWalletView({
       overrides: {
         settings: {
           basicFunctionalityEnabled: true,
@@ -180,45 +180,70 @@ describeForPlatforms('Wallet', () => {
     expect(
       getByTestId(WalletViewSelectorsIDs.WALLET_SEND_BUTTON),
     ).toBeOnTheScreen();
+
+    const primaryActions = [
+      ['asset_overview.buy_button', WalletViewSelectorsIDs.WALLET_BUY_BUTTON],
+      ['asset_overview.swap', WalletViewSelectorsIDs.WALLET_SWAP_BUTTON],
+      ['asset_overview.send_button', WalletViewSelectorsIDs.WALLET_SEND_BUTTON],
+      [
+        'asset_overview.receive_button',
+        WalletViewSelectorsIDs.WALLET_RECEIVE_BUTTON,
+      ],
+    ] as const;
+    for (const [labelKey, testID] of primaryActions) {
+      const button = getByRole('button', { name: strings(labelKey) });
+      expect(button).toBe(getByTestId(testID));
+      expect(button).toBeEnabled();
+      expect(button).toBeVisible();
+    }
   });
 
   it('navigates to Settings when hamburger menu button is pressed', async () => {
-    const { getByTestId, findByTestId } = renderWalletViewWithRoutes({
-      extraRoutes: [
-        { name: Routes.QR_TAB_SWITCHER },
-        { name: Routes.SETTINGS_VIEW },
-      ],
-      overrides: {
-        settings: {
-          basicFunctionalityEnabled: true,
-        },
-        engine: {
-          backgroundState: {
-            MultichainNetworkController: {
-              isEvmSelected: true,
-            },
-            EarnController: {
-              pooled_staking: { isEligible: false },
-              lending: { positions: [], markets: [] },
-            },
-            RewardsController: {
-              activeAccount: null,
-            },
-            PreferencesController: {
-              tokenSortConfig: {
-                key: 'tokenFiatAmount',
-                order: 'dsc',
-                sortCallback: 'stringNumeric',
+    const { getByRole, getByTestId, findByTestId } = renderWalletViewWithRoutes(
+      {
+        extraRoutes: [
+          { name: Routes.QR_TAB_SWITCHER },
+          { name: Routes.SETTINGS_VIEW },
+        ],
+        overrides: {
+          settings: {
+            basicFunctionalityEnabled: true,
+          },
+          engine: {
+            backgroundState: {
+              MultichainNetworkController: {
+                isEvmSelected: true,
+              },
+              EarnController: {
+                pooled_staking: { isEligible: false },
+                lending: { positions: [], markets: [] },
+              },
+              RewardsController: {
+                activeAccount: null,
+              },
+              PreferencesController: {
+                tokenSortConfig: {
+                  key: 'tokenFiatAmount',
+                  order: 'dsc',
+                  sortCallback: 'stringNumeric',
+                },
               },
             },
           },
-        },
-      } as unknown as Record<string, unknown>,
-    });
-
-    fireEvent.press(
-      getByTestId(WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON),
+        } as unknown as Record<string, unknown>,
+      },
     );
+
+    const menuButton = getByTestId(
+      WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON,
+    );
+    expect(
+      getByRole('button', {
+        name: strings('wallet.menu_accessibility_label'),
+      }),
+    ).toBe(menuButton);
+
+    fireEvent.press(menuButton);
 
     expect(
       await findByTestId(`route-${Routes.SETTINGS_VIEW}`),
@@ -291,7 +316,7 @@ describeForPlatforms('Wallet', () => {
   it('opens Explore search from the control header without a paste action', async () => {
     jest.mocked(Clipboard.hasString).mockResolvedValue(true);
 
-    const { getByTestId, findByTestId, queryByTestId } =
+    const { getByRole, getByTestId, findByTestId, queryByTestId } =
       renderWalletViewWithRoutes({
         extraRoutes: [{ name: Routes.EXPLORE_SEARCH }],
         ...walletHomeOverrides('control'),
@@ -304,6 +329,11 @@ describeForPlatforms('Wallet', () => {
     expect(searchButton).toHaveAccessibleName(
       strings('wallet.search_accessibility_label'),
     );
+    expect(
+      getByRole('button', {
+        name: strings('wallet.search_accessibility_label'),
+      }),
+    ).toBe(searchButton);
     expect(
       queryByTestId(WalletViewSelectorsIDs.HOMEPAGE_SEARCH_BUTTON),
     ).not.toBeOnTheScreen();
@@ -490,31 +520,39 @@ describeForPlatforms('Wallet', () => {
 
   describe('card header button', () => {
     it('hides the card button when the Money account is visible', () => {
-      const { queryByTestId } = renderWalletWithState((builder) =>
-        builder
-          .withRemoteFeatureFlags({
-            moneyEnableMoneyAccount: {
-              enabled: true,
-              minimumVersion: '0.0.0',
-            },
-            moneyAccountGeoBlockedCountries: { blockedRegions: ['GB'] },
-          })
-          .withOverrides({
-            ...walletStateOverrides,
-            engine: {
-              backgroundState: {
-                ...walletStateOverrides.engine.backgroundState,
-                GeolocationController: {
-                  location: 'US',
+      const { getByRole, getByTestId, queryByTestId } = renderWalletWithState(
+        (builder) =>
+          builder
+            .withRemoteFeatureFlags({
+              moneyEnableMoneyAccount: {
+                enabled: true,
+                minimumVersion: '0.0.0',
+              },
+              moneyAccountGeoBlockedCountries: { blockedRegions: ['GB'] },
+            })
+            .withOverrides({
+              ...walletStateOverrides,
+              engine: {
+                backgroundState: {
+                  ...walletStateOverrides.engine.backgroundState,
+                  GeolocationController: {
+                    location: 'US',
+                  },
                 },
               },
-            },
-          } as unknown as Record<string, unknown>),
+            } as unknown as Record<string, unknown>),
       );
 
       expect(
         queryByTestId(WalletViewSelectorsIDs.CARD_BUTTON),
       ).not.toBeOnTheScreen();
+      const activityButton = getByTestId(
+        WalletViewSelectorsIDs.WALLET_ACTIVITY_BUTTON,
+      );
+      expect(
+        getByRole('button', { name: strings('activity_view.title') }),
+      ).toBe(activityButton);
+      expect(activityButton).toBeEnabled();
     });
 
     it('shows the card button when Money account is disabled', () => {

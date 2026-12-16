@@ -65,6 +65,7 @@ const WalletHeaderRewardsButton = ({
         iconName={MMDSIconName.Gift}
         size={ButtonIconSize.Md}
         testID={WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON}
+        accessibilityRole="button"
         accessibilityLabel={strings(
           showClaimIndicator
             ? 'wallet.rewards_claimable_accessibility_label'
