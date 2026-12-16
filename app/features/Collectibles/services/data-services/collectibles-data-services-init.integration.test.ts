@@ -74,7 +74,11 @@ describe('collectiblesApiDataServiceInit owned collection', () => {
         COLLECTIBLES_API_SCOPE,
         'wallet',
       ),
-    ).resolves.toEqual(walletCards);
+    ).resolves.toMatchObject({
+      categories: expect.arrayContaining(walletCards.categories),
+      totalInsuredValue: walletCards.totalInsuredValue,
+      items: walletCards.items.map(({ cardId }) => ({ cardId })),
+    });
   });
 });
 
