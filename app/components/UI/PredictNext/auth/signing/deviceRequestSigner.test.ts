@@ -1,4 +1,4 @@
-import { p256 } from '@noble/curves/nist';
+import { p256 } from '@noble/curves/nist.js';
 
 import { TEST_VENUE_PROFILE_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
 import {

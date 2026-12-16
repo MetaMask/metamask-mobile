@@ -1,4 +1,4 @@
-import { sha256 } from '@noble/hashes/sha2';
+import { sha256 } from '@noble/hashes/sha2.js';
 
 /**
  * Direct signer for the Kalshi onboarding routes (no request templates).

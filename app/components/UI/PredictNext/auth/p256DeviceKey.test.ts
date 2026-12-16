@@ -2,7 +2,7 @@
 // eslint-disable-next-line import-x/no-nodejs-modules
 import { createHash, createPublicKey, verify } from 'crypto';
 
-import { p256 } from '@noble/curves/nist';
+import { p256 } from '@noble/curves/nist.js';
 import QuickCrypto from 'react-native-quick-crypto';
 
 import SecureKeychain from '../../../../core/SecureKeychain';

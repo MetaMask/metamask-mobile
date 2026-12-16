@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { bytesToHex, stringToBytes } from '@metamask/utils';
-import { sha256 } from '@noble/hashes/sha2';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { AuthConnection } from '../../../../OAuthService/OAuthInterface';
 import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
 import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers';
