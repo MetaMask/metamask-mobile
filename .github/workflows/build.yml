@@ -860,10 +860,7 @@ jobs:
             security delete-keychain "$KEYCHAIN_PATH" || true
           fi
 
-      # Inline signing setup (rather than `uses: ./.github/actions/configure-signing`)
-      # so no local action from the checked-out workspace executes with signing credentials.
-      # Credentials go to step outputs, not the job environment, so later steps cannot
-      # re-read the signer secret from Secrets Manager.
+      # Configures AWS credentials for signing.
       - name: Configure AWS credentials (signing)
         id: signing-aws
         uses: aws-actions/configure-aws-credentials@v4
@@ -873,6 +870,7 @@ jobs:
           output-credentials: true
           output-env-credentials: false
 
+      # Fetches and installs the signing certificates.
       - name: Configure signing certificates
         id: signing
         shell: bash
