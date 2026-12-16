@@ -3,6 +3,8 @@ import type { TokenDetailsV1TabKey } from './constants/constants';
 const TAB_CONTENT = 'token-details-v1-tab-content';
 
 export const TokenDetailsIds = {
+  followedHoldersLine: 'token-details-followed-holders-line',
+  followingFilterChip: 'token-details-following-filter-chip',
   header: {
     subtitle: 'token-details-subtitle',
     ticker: 'token-details-ticker',
