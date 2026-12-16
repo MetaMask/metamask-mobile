@@ -211,6 +211,25 @@ describe('MoneylineMarketGroupCard', () => {
     expect(screen.queryByTestId(TestIds.line(GROUP, away.id))).toBeNull();
   });
 
+  it('shows a dash and disables the empty-book Ask Price of 1', () => {
+    const emptyBook = createMarket({
+      id: 'Q1-CAR',
+      label: 'Carolina',
+      askPrice: '1',
+      gameSelection: 'away',
+      displayOrder: 0,
+    });
+    renderCard([emptyBook, home]);
+
+    expect(
+      screen.getByTestId(TestIds.price(GROUP, emptyBook.id)),
+    ).toHaveTextContent('—');
+    expect(
+      screen.getByLabelText('Carolina Panthers, price unavailable'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.line(GROUP, emptyBook.id))).toBeNull();
+  });
+
   it('renders nothing without an option', () => {
     renderCard([]);
 

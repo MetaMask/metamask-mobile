@@ -62,4 +62,33 @@ describe('ActivityDetailsPerpsStepTimeline', () => {
 
     expect(queryByTestId(getActivityDetailsStepIconTestId(0))).toBeNull();
   });
+
+  it('renders destination network in bridged deposit steps and omits bridge step for approve deposits', () => {
+    const { getByText, queryByText, rerender } = renderWithProvider(
+      <ActivityDetailsPerpsStepTimeline
+        depositRoute="bridged"
+        destinationNetwork="Ethereum"
+        status="completed"
+        timestamp={1_765_361_640_000}
+        type="deposit"
+      />,
+    );
+
+    expect(getByText('Receive USDC on Ethereum')).toBeOnTheScreen();
+    expect(queryByText('Receive USDC on Arbitrum')).toBeNull();
+
+    rerender(
+      <ActivityDetailsPerpsStepTimeline
+        depositRoute="approve"
+        destinationNetwork="Ethereum"
+        status="completed"
+        timestamp={1_765_361_640_000}
+        type="deposit"
+      />,
+    );
+
+    expect(getByText('Approve funds')).toBeOnTheScreen();
+    expect(getByText('Add funds')).toBeOnTheScreen();
+    expect(queryByText('Bridge funds')).toBeNull();
+  });
 });

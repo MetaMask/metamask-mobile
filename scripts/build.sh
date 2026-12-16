@@ -392,6 +392,13 @@ generateIosBinary() {
 			echo "Overriding signing: using provisioning profile $IOS_PROVISIONING_PROFILE_UUID"
 		fi
 
+		# MetaMask Internal shows its environment on the icon (AppIcon-Internal-<environment>).
+		# The suffix is a custom setting so Pods resource bundles don't look for the icon set.
+		if [ "$scheme" = "MetaMask-Internal" ] && [ -d "MetaMask/Images.xcassets/AppIcon-Internal-$METAMASK_ENVIRONMENT.appiconset" ]; then
+			archiveOverrides+=("MM_INTERNAL_APP_ICON_SUFFIX=-$METAMASK_ENVIRONMENT")
+			echo "Using app icon AppIcon-Internal-$METAMASK_ENVIRONMENT"
+		fi
+
 		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}"
 		echo "Generating ipa for $scheme"
 		xcodebuild -exportArchive -archivePath build/$scheme.xcarchive -exportPath build/output -exportOptionsPlist $exportOptionsPlist
@@ -626,6 +633,11 @@ buildExpoUpdate() {
 	# Run platforms based on OTA_PUSH_PLATFORM environment variable (default: all)
 	# Run sequentially to avoid LavaMoat lockdown serializer conflicts
 	# when bundling multiple platforms simultaneously
+	#
+	# --clear-cache is required: Babel inlines process.env (secrets included) at
+	# transform time, and Expo CLI disables Metro's resetCache unless --clear is
+	# passed. The transform cache is not keyed on env, so a cache written by any
+	# earlier bundle without the secrets would otherwise ship them as undefined.
 	OTA_PUSH_PLATFORM="${OTA_PUSH_PLATFORM:-all}"
 	
 	# Track exit codes to ensure failures propagate
@@ -640,6 +652,7 @@ buildExpoUpdate() {
 			--private-key-path "./keys/private-key.pem" \
 			--message "${UPDATE_MESSAGE}" \
 			--non-interactive \
+			--clear-cache \
 			--emit-metadata
 		ios_exit_code=$?
 		
@@ -656,6 +669,7 @@ buildExpoUpdate() {
 			--private-key-path "./keys/private-key.pem" \
 			--message "${UPDATE_MESSAGE}" \
 			--non-interactive \
+			--clear-cache \
 			--emit-metadata
 		android_exit_code=$?
 		

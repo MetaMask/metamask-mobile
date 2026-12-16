@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import usePrevious from '../../../hooks/usePrevious';
 import {
   TransactionMeta,
-  TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { type OrderFill } from '@metamask/perps-controller';
@@ -13,6 +12,10 @@ import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import type { CaipAccountId } from '@metamask/utils';
 import { settleHistoryLegs } from '../utils/settleHistoryLegs';
 import { areAddressesEqual } from '../../../../util/address';
+import {
+  PERPS_ALL_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../util/transactions/perps';
 import { selectNonReplacedTransactions } from '../../../../selectors/transactionController';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
@@ -130,14 +133,9 @@ export const usePerpsTransactionHistory = ({
         if (!areAddressesEqual(tx.txParams?.from ?? '', selectedAddress)) {
           continue;
         }
-        if (
-          hasTransactionType(tx, [
-            TransactionType.perpsDeposit,
-            TransactionType.perpsDepositAndOrder,
-          ])
-        ) {
+        if (hasTransactionType(tx, PERPS_ALL_DEPOSIT_TYPES)) {
           deposits.push(tx);
-        } else if (hasTransactionType(tx, [TransactionType.perpsWithdraw])) {
+        } else if (hasTransactionType(tx, PERPS_WITHDRAW_TYPES)) {
           withdrawals.push(tx);
         }
       }
