@@ -8,7 +8,8 @@ import {
   getDefaultMultichainNetworkControllerState,
 } from '@metamask/multichain-network-controller';
 import { toHex } from '@metamask/controller-utils';
-import { CaipChainId, Json } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import {
   BtcScope,
   SolScope,

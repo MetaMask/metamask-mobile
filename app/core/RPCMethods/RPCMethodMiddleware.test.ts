@@ -1,14 +1,14 @@
 import { JsonRpcEngine, JsonRpcMiddleware } from '@metamask/json-rpc-engine';
 import type {
   CaipAccountId,
-  Hex,
-  Json,
   JsonRpcFailure,
   JsonRpcParams,
   JsonRpcRequest,
   JsonRpcResponse,
   JsonRpcSuccess,
 } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
+import type { Json } from '@metamask/type-utils';
 import {
   type JsonRpcError,
   providerErrors,

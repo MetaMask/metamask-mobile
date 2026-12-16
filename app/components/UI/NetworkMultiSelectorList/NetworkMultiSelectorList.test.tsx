@@ -115,6 +115,10 @@ jest.mock('@metamask/utils', () => ({
   KnownCaipNamespace: { Eip155: 'eip155' },
   parseCaipChainId: jest.fn(),
   CaipChainId: jest.fn(),
+}));
+
+jest.mock('@metamask/type-utils', () => ({
+  ...jest.requireActual('@metamask/type-utils'),
   hasProperty: jest.fn(),
 }));
 

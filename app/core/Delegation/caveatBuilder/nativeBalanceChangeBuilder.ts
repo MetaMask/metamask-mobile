@@ -1,4 +1,4 @@
-import { Hex, bytesToHex } from '@metamask/utils';
+import { Hex, bytesToHex } from '@metamask/byte-utils';
 import { encodePacked } from '@metamask/abi-utils';
 import { DeleGatorEnvironment } from '../environment';
 import { Caveat } from '../caveat';

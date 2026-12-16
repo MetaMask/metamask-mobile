@@ -43,7 +43,7 @@ import { getTraceTags } from './tags';
 import { AvatarAccountType } from '../../component-library/components/Avatars/Avatar';
 import { OTA_VERSION } from '../../constants/ota';
 import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { getInvalidMockedFeatureFlag } from '../../selectors/featureFlagController/mocks';
 const mockedCaptureFeedback = jest.mocked(captureFeedback);
 const mockedGetClient = jest.mocked(getClient);

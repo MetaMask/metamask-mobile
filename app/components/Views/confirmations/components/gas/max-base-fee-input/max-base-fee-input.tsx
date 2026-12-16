@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { GasFeeEstimates } from '@metamask/gas-fee-controller';
 
 import { useStyles } from '../../../../../../component-library/hooks';

@@ -1,7 +1,7 @@
 import type { Messenger } from '@metamask/messenger';
 import type { DataServiceInvalidateQueriesAction } from '@metamask/base-data-service';
 import type { TransactionMeta } from '@metamask/transaction-controller';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import Logger from '../../../../util/Logger';
 import type { NetworkTier } from '../../../../util/deviceCapability/types';
 import { ensureError } from '../../../../util/errorUtils';

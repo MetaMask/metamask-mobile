@@ -3,7 +3,8 @@ import {
   hasTransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { numberToHex, type CaipChainId } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import { numberToHex } from '@metamask/byte-utils';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useFloatingTabBarInset } from '../../../component-library/components/Navigation/TabBarFloating';
 import { useNavigation } from '@react-navigation/native';

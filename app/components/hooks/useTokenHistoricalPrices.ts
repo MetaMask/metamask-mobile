@@ -5,7 +5,8 @@ import {
 } from '@tanstack/react-query';
 import { getAssetId } from '@metamask/assets-controllers';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import { parseCaipAssetType, type Hex } from '@metamask/utils';
+import { parseCaipAssetType } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { TokenI } from '../UI/Tokens/types';
 import { getDecimalChainId } from '../../util/networks';
 import { TraceName, endTrace, trace } from '../../util/trace';

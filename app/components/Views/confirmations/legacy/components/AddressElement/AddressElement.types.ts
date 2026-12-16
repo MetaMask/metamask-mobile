@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { TouchableOpacityProps } from 'react-native';
 
 export interface AddressElementProps extends TouchableOpacityProps {

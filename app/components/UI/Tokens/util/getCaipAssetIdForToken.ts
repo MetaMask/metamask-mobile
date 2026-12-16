@@ -5,13 +5,9 @@ import {
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
 import { SPOT_PRICES_SUPPORT_INFO } from '@metamask/assets-controllers';
 import { Slip44Service } from '@metamask/network-enablement-controller';
-import {
-  hasProperty,
-  isCaipAssetType,
-  isStrictHexString,
-  type CaipAssetType,
-  type Hex,
-} from '@metamask/utils';
+import { isCaipAssetType, type CaipAssetType } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
+import { isStrictHexString, type Hex } from '@metamask/byte-utils';
 
 import type { TokenI } from '../types';
 

@@ -16,7 +16,8 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { parseCaipAccountId, Hex, type CaipChainId } from '@metamask/utils';
+import { parseCaipAccountId, type CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import type { AccountGroupObject } from '@metamask/account-tree-controller';
 import { BigNumber } from 'bignumber.js';
 import { strings } from '../../../../../../locales/i18n';

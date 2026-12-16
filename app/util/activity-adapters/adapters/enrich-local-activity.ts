@@ -6,7 +6,8 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { KnownCaipNamespace, toCaipChainId, type Hex } from '@metamask/utils';
+import { KnownCaipNamespace, toCaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { PREDICT_DEPOSIT_TYPES } from '../../../constants/predict-transactions';
 import { getClaimPayoutFromReceipt } from '../../../components/UI/Earn/utils/musd';
 import {

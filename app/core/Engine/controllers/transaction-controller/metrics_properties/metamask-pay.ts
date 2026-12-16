@@ -22,7 +22,7 @@ import { RootState } from '../../../../../reducers';
 import { isNoOpQuote } from '../../../../../selectors/transactionPayController';
 import { selectRampsOrders } from '../../../../../selectors/rampsController';
 import { selectSingleTokenByAddressAndChainId } from '../../../../../selectors/tokensController';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { TRANSACTION_EVENTS } from '../../../../Analytics/events/confirmations';
 import { getMoneyAccountDepositIntent } from '../../../../../components/UI/Money/utils/moneyAccountDepositIntent';
 import { BigNumber } from 'bignumber.js';

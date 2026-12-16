@@ -3,7 +3,7 @@ import {
   parsePositionOverrides,
   selectChainValueOrderOverride,
 } from '.';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import type { StateWithPartialEngine } from '../types';
 
 function createState(flagValue?: Json): StateWithPartialEngine {

@@ -1,4 +1,4 @@
-import { stringToBytes } from '@metamask/utils';
+import { stringToBytes } from '@metamask/byte-utils';
 import { pbkdf2 } from './pbkdf2';
 import { NativeModules } from 'react-native';
 

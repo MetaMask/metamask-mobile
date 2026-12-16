@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleProp, StyleSheet, TextStyle, View } from 'react-native';
 import { hexToText } from '@metamask/controller-utils';
-import { numberToHex } from '@metamask/utils';
+import { numberToHex } from '@metamask/byte-utils';
 
 import { strings } from '../../../../../../../locales/i18n';
 import { Theme } from '../../../../../../util/theme/models';

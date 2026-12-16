@@ -18,7 +18,7 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import { useParams } from '../../../../../util/navigation/navUtils';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { usePredictBalance } from '../../../../UI/Predict/hooks/usePredictBalance';
 import useMoneyAccountBalance from '../../../../UI/Money/hooks/useMoneyAccountBalance';
 import {

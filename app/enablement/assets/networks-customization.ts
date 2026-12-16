@@ -3,7 +3,7 @@ import {
   TokenBalancesControllerState,
 } from '@metamask/assets-controllers';
 import { NETWORKS_CHAIN_ID } from '../../constants/network';
-import { Hex, isStrictHexString } from '@metamask/utils';
+import { Hex, isStrictHexString } from '@metamask/byte-utils';
 import { ImportAsset } from '../../components/Views/AddAsset/utils/utils';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 

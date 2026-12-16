@@ -1,5 +1,6 @@
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
-import { isCaipAssetType, type Hex } from '@metamask/utils';
+import { isCaipAssetType } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { normalizeTokenAddress } from '../../Bridge/utils/tokenUtils';
 
 export interface OhlcvChartAssetIdParams {

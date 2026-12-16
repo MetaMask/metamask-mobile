@@ -27,7 +27,8 @@ import {
   transactionIdMock,
 } from '../../__mocks__/controllers/transaction-controller-mock';
 import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';
-import { Hex, Json } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import { Json } from '@metamask/type-utils';
 import {
   ConfirmationContextParams,
   useConfirmationContext,

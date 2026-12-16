@@ -3,7 +3,7 @@ import { fireEvent } from '@testing-library/react-native';
 import NetworkListBottomSheet, {
   NETWORK_LIST_BOTTOM_SHEET,
 } from './NetworkListBottomSheet';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { strings } from '../../../../../../locales/i18n';

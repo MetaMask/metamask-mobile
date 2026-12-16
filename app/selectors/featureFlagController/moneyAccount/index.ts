@@ -17,7 +17,7 @@ import type {
   VbaMarket,
   VbaSourceCurrency,
 } from '../../../util/region/getVbaSourceCurrency';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 interface MoneyAccountFeatureFlag {
   moneyAccountDepositEnabled?: boolean;

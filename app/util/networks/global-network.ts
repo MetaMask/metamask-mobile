@@ -3,7 +3,7 @@ import {
   NetworkClientId,
   NetworkController,
 } from '@metamask/network-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import Engine from '../../core/Engine';
 
 export function getGlobalEthQuery(

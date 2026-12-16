@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
 import { useDispatch } from 'react-redux';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   calcTokenValue,
   generateTransferData,

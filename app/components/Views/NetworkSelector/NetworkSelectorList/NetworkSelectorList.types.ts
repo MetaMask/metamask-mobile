@@ -2,7 +2,8 @@ import type { ImageSourcePropType } from 'react-native';
 import type { InfuraNetworkType } from '@metamask/controller-utils';
 import type { NetworkConfiguration } from '@metamask/network-controller';
 import type { MultichainNetworkConfiguration } from '@metamask/multichain-network-controller';
-import type { CaipChainId, Hex } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { AvatarSize } from '../../../../component-library/components/Avatars/Avatar';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import type { ExtendedNetwork } from '../../Settings/NetworksSettings/NetworkSettings/CustomNetworkView/CustomNetwork.types';

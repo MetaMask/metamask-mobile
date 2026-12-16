@@ -14,9 +14,9 @@ import {
   parseCaipChainId,
   CaipAssetType,
   CaipChainId,
-  Hex,
   parseCaipAssetType,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import SearchTokenResults from '../SearchTokenResults/SearchTokenResults';
 import {

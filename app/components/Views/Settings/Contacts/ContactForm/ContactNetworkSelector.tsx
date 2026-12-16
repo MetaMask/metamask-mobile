@@ -11,7 +11,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { getNetworkImageSource } from '../../../../../util/networks';
 import { AddContactViewSelectorsIDs } from '../AddContactView.testIds';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 interface ContactNetworkSelectorProps {
   chainId: Hex;

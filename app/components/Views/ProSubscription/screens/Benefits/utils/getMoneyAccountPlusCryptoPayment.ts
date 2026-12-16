@@ -5,7 +5,7 @@ import {
   type PricingCryptoPaymentMethod,
   type PricingResponse,
 } from '@metamask/subscription-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 export interface MoneyAccountPlusCryptoPayment {
   chainId: Hex;

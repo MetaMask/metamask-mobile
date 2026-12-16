@@ -1,5 +1,5 @@
 import { Asset } from '@metamask/assets-controllers';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
 import { useTokenBalance } from './useTokenBalance';
 import { TokenI } from '../../Tokens/types';

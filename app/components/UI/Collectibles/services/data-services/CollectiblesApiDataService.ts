@@ -10,7 +10,7 @@ import {
 } from '@metamask/base-data-service';
 import type { Messenger } from '@metamask/messenger';
 import { HttpError } from '@metamask/controller-utils';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { is, literal, number, type as struct } from '@metamask/superstruct';
 import type { StorageService } from '@metamask/storage-service';
 import {

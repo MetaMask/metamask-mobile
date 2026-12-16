@@ -5,7 +5,7 @@ import {
   getGlobalEthQuery,
   getGlobalNetworkClientId,
 } from './global-network';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import EthQuery from '@metamask/eth-query';
 
 jest.mock('../../core/Engine');

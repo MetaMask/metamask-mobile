@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { RootState } from '../index';
 import { selectSelectedInternalAccountAddress } from '../../selectors/accountsController';
 import { selectAllNfts } from '../../selectors/nftController';

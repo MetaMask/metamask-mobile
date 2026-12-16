@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import BigNumber from 'bignumber.js';
 
 import { selectContractExchangeRatesByChainId } from '../../../../../selectors/tokenRatesController';

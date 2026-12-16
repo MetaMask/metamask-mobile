@@ -3,7 +3,7 @@ import NavigationService from '../../../../NavigationService';
 import Routes from '../../../../../constants/navigation/Routes';
 // eslint-disable-next-line import-x/no-namespace
 import * as UseAssetMetadataModule from '../../../../../components/UI/Bridge/hooks/useAssetMetadata/utils';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { PriceAlertAnalytics } from '../../../../../components/UI/Assets/PriceAlerts/constants';
 import { EVENT_NAME } from '../../../../Analytics';

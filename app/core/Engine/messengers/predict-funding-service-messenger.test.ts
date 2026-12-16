@@ -1,5 +1,5 @@
 import type { AuthenticationController } from '@metamask/profile-sync-controller';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import {
   Messenger,
   MOCK_ANY_NAMESPACE,
