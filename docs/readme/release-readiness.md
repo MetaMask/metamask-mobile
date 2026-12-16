@@ -21,7 +21,7 @@ When they disagree, this file wins.
 
 ## TL;DR
 
-- [ ] Part 1.1: no Fail in the code audit (performance, network, security and privacy, code quality, kill switch)
+- [ ] Part 1.1: no Fail in the code audit (performance, network, security and privacy, kill switch, rollout and rollback, in-flight migrations, code quality and UI)
 - [ ] Part 1.2: the feature has its `trace()` spans, its Reassure test, and its performance spec
 - [ ] Part 2.1: Reassure, the CI performance run and, for a live feature, production data are checked
 - [ ] Part 2.2: the feature was measured on a release build on a low- or mid-range Android phone, with its flag off and on
@@ -62,15 +62,16 @@ signature, or a purchase: money flows stop at the confirmation screen.
 
 ### What you need
 
-| For                                     | You need                                                                                                                                                                      |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Part 2.2 (required)                     | A low- or mid-range Android phone with 4–6 GB of RAM and Android 10 or later, a USB cable, and USB debugging on. A phone with more than 6 GB is a **Warn**: it hides problems |
-| Part 2.2 (required)                     | `adb` and `ffmpeg` on your computer: `brew install --cask android-platform-tools` and `brew install ffmpeg`                                                                   |
-| Part 2.2 (required)                     | The release build, and a power-user wallet on the phone. See [Get the build](#get-the-build) and [Set up the phone](#set-up-the-phone)                                        |
-| Part 2.1                                | `gh` signed in, to read CI results                                                                                                                                            |
-| Request detail and the span cross-check | The Sentry connector for your agent, with access to the `metamask` organization. Without it, those two items are **Not checked**                                              |
-| The slow-connection run                 | A way to shape the phone's connection, such as Network Link Conditioner on a Mac that shares its connection. Without it, that row is **Not checked**                          |
-| The no-internet run                     | Android 14 or later on the phone, for the per-app network block. On older phones, that row is **Not checked**                                                                 |
+| For                                     | You need                                                                                                                                                                                                                |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Part 2.2 (required)                     | A low- or mid-range Android phone with 4–6 GB of RAM and Android 10 or later, a USB cable, and USB debugging on. A phone with more than 6 GB is a **Warn**: it hides problems                                           |
+| Part 2.2 (required)                     | `adb` and `ffmpeg` on your computer: `brew install --cask android-platform-tools` and `brew install ffmpeg`                                                                                                             |
+| Part 2.2 (required)                     | The release build, and a power-user wallet on the phone. See [Get the build](#get-the-build) and [Set up the phone](#set-up-the-phone)                                                                                  |
+| Part 2.1                                | `gh` signed in, to read CI results                                                                                                                                                                                      |
+| Request detail and the span cross-check | The Sentry connector for your agent, with access to the `metamask` organization, and MetaMetrics on in the test wallet: the app sends nothing to Sentry without it. Without either, those two items are **Not checked** |
+| The slow-connection run                 | A way to shape the phone's connection, such as Network Link Conditioner on a Mac that shares its connection. Without it, that row is **Not checked**                                                                    |
+| The no-internet run                     | Android 14 or later on the phone, for the per-app network block. On older phones, that row is **Not checked**                                                                                                           |
+| The iPhone quick pass (optional)        | An iPhone with last night's `exp` build from TestFlight, and MetaMetrics on in its wallet. The developer decides whether to run it                                                                                      |
 
 ### By hand
 
@@ -104,6 +105,8 @@ These are always a **Fail**:
 - With Basic functionality off, a request from the feature to any external service other than the user's network RPC
 - A remote flag that does not switch the feature off cleanly (see [Kill switch](#kill-switch))
 - Any Fail in [security and privacy](#security-and-privacy)
+- The feature's main action cannot be reached with a screen reader, or cannot be read or used at the largest font size
+- A new deeplink without a matching handler in the extension ([In-flight migrations](#in-flight-migrations))
 
 Any other missed target is a **Warn**. Its evidence names the target and its
 basis.
@@ -153,17 +156,17 @@ feature is a check on nothing.
 
 Run these against the feature's paths. All must pass.
 
-| Check                 | Command                                         | Pass when                                                  |
-| --------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| Lint                  | `yarn oxlint <paths>` and `yarn eslint <paths>` | No errors                                                  |
-| Types                 | `yarn lint:tsc`                                 | No errors                                                  |
-| Unit tests            | `yarn jest <paths>`                             | All pass                                                   |
-| Component-view tests  | `yarn test:view:coverage:folder <path>`         | All pass; coverage recorded in the report                  |
-| Integration tests     | `yarn test:integration:coverage:folder <path>`  | All pass; coverage recorded in the report                  |
-| Circular dependencies | `yarn circular:deps`                            | No cycle includes a feature path                           |
-| Unused code           | `yarn knip:check`                               | No new unused file or export in the feature                |
-| Flag coverage         | `yarn test:e2e:feature-flag:coverage`           | The feature's flags are registered                         |
-| Dependencies          | `yarn audit:ci`                                 | No moderate or higher issue in a package the feature added |
+| Check                 | Command                                         | Pass when                                                                                                                                                                                           |
+| --------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lint                  | `yarn oxlint <paths>` and `yarn eslint <paths>` | No errors. Warnings are counted in the report: each `no-deprecated` warning on a design-system component, and each `react-compiler/react-compiler` warning, in code the feature added is a **Warn** |
+| Types                 | `yarn lint:tsc`                                 | No errors                                                                                                                                                                                           |
+| Unit tests            | `yarn jest <paths>`                             | All pass                                                                                                                                                                                            |
+| Component-view tests  | `yarn test:view:coverage:folder <path>`         | All pass; coverage recorded in the report                                                                                                                                                           |
+| Integration tests     | `yarn test:integration:coverage:folder <path>`  | All pass; coverage recorded in the report                                                                                                                                                           |
+| Circular dependencies | `yarn circular:deps`                            | No cycle includes a feature path                                                                                                                                                                    |
+| Unused code           | `yarn knip:check`                               | No new unused file or export in the feature                                                                                                                                                         |
+| Flag coverage         | `yarn test:e2e:feature-flag:coverage`           | The feature's flags are registered                                                                                                                                                                  |
+| Dependencies          | `yarn audit:ci`                                 | No moderate or higher issue in a package the feature added                                                                                                                                          |
 
 `yarn lint:tsc`, `yarn circular:deps`, `yarn knip:check`, and `yarn audit:ci`
 run on the whole app. Only results on feature paths, or on packages the feature
@@ -237,6 +240,7 @@ code owners of the affected paths (`.github/CODEOWNERS`) accept it in writing.
 - [ ] Nothing sensitive goes to `Logger`, `console`, or `DevLogger`: no Secret Recovery Phrase, private key, password, auth token, or raw request body containing one
 - [ ] New controller state sets `includeInDebugSnapshot` and `includeInStateLogs` to `false` for anything identifying, such as addresses, balances, or names
 - [ ] Nothing identifying is added to `sentryStateMask` in `app/util/sentry/utils.ts`
+- [ ] Errors go to Sentry once per real failure, not once per retry or poll attempt. Expected conditions (offline, a 4xx answer, the user cancelling) are not reported as errors, no `catch` swallows an error silently, messages are stable, and every event carries the feature's tags but no addresses, URLs, or keys in any field (the `mms-error-reporting` skill's review checklist)
 - [ ] Analytics events carry no addresses, balances, or other personal data, and new tracking does not use `addSensitiveProperties`
 
 **Storage**
@@ -257,15 +261,41 @@ code owners of the affected paths (`.github/CODEOWNERS`) accept it in writing.
 
 - [ ] The user sees and confirms everything that is signed or sent. Nothing is signed automatically
 - [ ] Amounts, recipients, and chain IDs come from verified state, not from display strings or unvalidated input
+- [ ] Signing and account flows work, or are hidden, for hardware (Ledger, QR), Snap, and non-EVM accounts. Nothing assumes a software wallet that can sign silently
 
 **Dependencies**
 
 - [ ] Each new package is justified as the [coding guidelines](../../.github/guidelines/CODING_GUIDELINES.md) require
 - [ ] Any new install script is reviewed and listed under `lavamoat.allowScripts` in `package.json`
+- [ ] New or upgraded packages pass the `supply-chain-audit` skill, when it is installed
 
 #### Kill switch
 
 - [ ] The feature's remote flag turns it off without an app release, and the app stays usable when it is off. A flag that does not is a **Fail**. A feature with no flag is a **Warn**, unless it is already released
+
+#### Rollout and rollback
+
+The `mms-feature-flags` skill's Rollout and kill switch section has the detail
+for the first two items and for the kill switch above.
+
+- [ ] The feature's remote flag has a `minimumVersion`, so older app versions never turn it on
+- [ ] When remote flags cannot load (first launch offline, Basic functionality off), the feature falls back to a safe default: off, or the documented default. A selector whose fallback turns the feature on is a **Warn**
+- [ ] Saved data survives a downgrade and the flag turning off after the feature wrote it: an older version or a disabled feature reads it, ignores it, or migrates it, and never crashes
+- [ ] The report says whether a fix could ship over the air (JavaScript only, Expo fingerprint unchanged; see [nightly OTA updates](../nightly-ota-updates.md)) or needs a native release
+
+#### In-flight migrations
+
+New code uses the target of each migration in progress. Code the feature did
+not change may stay as it is. A miss is a **Warn**, except a missing deeplink
+twin, which is a **Fail**. The `mms-performance` skill's In-flight migrations
+section has the checks for the first three, and the `mms-deeplink-handler`
+skill has the parity rule. Keep this list current: add a migration when it
+starts, and remove it when it ends.
+
+- [ ] **React Compiler:** it compiles every app file, and silently skips a component that breaks the Rules of React. No `react-compiler/react-compiler` warning on the feature's paths. A build with `REACT_COMPILER_LOG_FAILURES=true` writes skipped components to `react-compiler.log`; none should be the feature's
+- [ ] **BN.js to BigInt:** no new import of `app/util/number` (the BN.js module, fenced by lint); amounts use `app/util/number/bigint`, and tests cover 18 decimals and very large values ([migration guide](../bigint-migration-guide.md))
+- [ ] **Rive:** only the Nitro runtime `@rive-app/react-native`, never the legacy `rive-react-native` ([animations](./animations.md))
+- [ ] **Deeplinks:** every new deeplink has a matching link in the extension and an entry in the Branch LinkHub ([deeplinking](./deeplinking.md))
 
 #### Code quality
 
@@ -274,9 +304,11 @@ code owners of the affected paths (`.github/CODEOWNERS`) accept it in writing.
 - [ ] No `TODO` or `FIXME` without a linked ticket
 - [ ] No dead code behind a flag that will never turn on again
 - [ ] Remote flags are read through a selector that uses `validatedVersionGatedFeatureFlag` ([version-gated feature flags](./version-gated-feature-flags.md))
-- [ ] User-facing strings live in `locales/languages/en.json` and follow the content guidelines
+- [ ] User-facing strings live in `locales/languages/en.json` and pass the `mms-content-guidelines` review
 - [ ] Analytics events follow [`app/core/Analytics/README.md`](../../app/core/Analytics/README.md)
-- [ ] UI uses `@metamask/design-system-react-native` first, styled through `useTailwind()`
+- [ ] UI passes the review checklists of `mms-ui-development` and `mms-accessibility`: design system first, no deprecated components, tokens only, design-system typography, the accessibility floor, and Design Brain (or "Design Brain not checked")
+- [ ] No race on account or network switch: a response for the previous account or network is dropped, and callbacks, timers, and subscriptions stop after unmount (the `race-condition` and `memory-leak` skills, when installed)
+- [ ] Text fits long translations (German, for example) and the largest font size. Numbers, currency, and dates use the shared formatters (`useFormatters()`), and `Intl` formatters are created once, not on every call (`mms-ui-development` and `mms-performance`)
 
 ### 1.2 Measurements the feature must have
 
@@ -370,10 +402,13 @@ ones. To go from a nightly to a branch build, uninstall the app first
    phrases are test-only: never use them for real funds. When the feature grows
    along another axis, load that instead: markets for Perps, transactions for
    activity, notifications for notifications.
-4. Agree to share metrics when onboarding asks. Readings from Sentry need it.
+4. Turn on MetaMetrics: agree when onboarding asks, or later in **Settings →
+   Security and privacy → Participate in MetaMetrics**. The app enables Sentry
+   only with that consent, so without it every Sentry reading is
+   **Not checked**.
 5. Set **Settings → Security and privacy → Auto-lock** to **Never**, and turn
-   on fingerprint unlock. The app locks on every restart, and the agent asks
-   you to unlock it.
+   on fingerprint unlock. The app locks on every restart, and each time it
+   comes back from the background, and the agent asks you to unlock it.
 6. Close other apps, turn battery saver off, and let a hot phone cool down.
 7. Confirm or correct the agent's flow list, and tell it the phone is ready.
 
@@ -414,9 +449,10 @@ Runs, in this order:
 
 - **Timed runs:** the open, shared, and action flows, 5 with the flag off and 5 with it on, alternating in pairs (off, on, on, off, off, on, on, off, off, on). Each run is screen-recorded.
 - **Frame runs:** the scripted interaction (a scroll, an account switch, and a network switch), 5 each way, alternating the same way. They are not recorded, because recording loads the phone.
-- **Counter checks:** memory loops, hidden screen, background, and Basic functionality off, once with the flag off and once with it on.
-- **Bad-network runs:** each open flow offline, with no internet behind working Wi-Fi, and on a slow connection, with the flag on. Shared flows run both ways: the screen must work as well with the flag on as with it off.
+- **Counter checks:** memory loops, hidden screen, background, idle, and Basic functionality off, once with the flag off and once with it on. Basic functionality off stops remote flags from loading, so the flag is switched while it is on.
+- **Bad-network runs:** each open flow offline, with no internet behind working Wi-Fi, and on a slow connection, with the flag on. Each screen is opened once with the network already broken, and once broken while it is open: some faults show only one way. Shared flows run both ways: the screen must work as well with the flag on as with it off.
 - **Profiled runs:** 2 with the flag off and 2 with it on, with the release profiler.
+- **Visual pass:** each of the feature's screens in light and dark mode, at the default and the largest font size, with the flag on. The screenshots go in the report for design sign-off.
 - **Cold starts:** 10 with the flag off and 10 with it on, last, because they need no unlock.
 
 The flag is switched in **Settings → Feature flag override**, and the app
@@ -432,28 +468,31 @@ Counter checks run once each way, so "no more than flag off" has a
 **tolerance**: it allows 10%, and ignores differences under 50 KB of traffic
 or 100 ms of CPU time (judgement).
 
-| Measure                                  | How                                                                                                                      | Pass when                                                                                                                                           | Basis                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Screen open, the feature's own screens   | Screen recording, from the tap to the frame where the content is shown                                                   | Median 500 ms or less for a critical screen, 1 s or less for others                                                                                 | Published practice (Shopify, 500 ms); 1 s is judgement                        |
-| Screen open, screens the feature changes | Same                                                                                                                     | Not slower than flag off                                                                                                                            | Judgement                                                                     |
-| Main action, first visible response      | Screen recording, from the tap to the first changed frame                                                                | Median 100 ms or less                                                                                                                               | Standard (Apple)                                                              |
-| Main action, result shown                | Screen recording, from the tap to the result. Actions that wait on the network or a chain are reported only              | Median 200 ms or less, and no run over 500 ms                                                                                                       | Standard, borrowed from the web (INP)                                         |
-| Frames                                   | `dumpsys gfxinfo` over the frame runs                                                                                    | Zero frozen frames (over 700 ms) on the feature's screens. Janky frames 5% or less, and no more than with the flag off                              | Standard (700 ms); 5% is judgement                                            |
-| JS stalls                                | Release profiler: the longest stretch the JS thread stays busy                                                           | On the feature's screens, none of 100 ms or more. On shared interactions, the longest is no longer than with the flag off                           | Vendor default (Sentry's stall definition)                                    |
-| JS work                                  | Release profiler: JS CPU time for the flow, and the functions the feature added                                          | Within noise of flag off on shared flows. The report names the feature's heaviest functions                                                         | Judgement                                                                     |
-| Memory across loops                      | `dumpsys meminfo` (TOTAL PSS) after each of 5 loops of the feature's flow                                                | Under 5% growth from loop 2 to loop 5, and back within 10% of the starting level after leaving the feature                                          | Judgement                                                                     |
-| Memory in the background                 | Resident memory after 30 s in the background: `TOTAL RSS` from `dumpsys meminfo`, or `VmRSS` from `/proc/<pid>/status`   | Under 1.0 GB                                                                                                                                        | Standard (Google Play's line for 4 GB phones, enforced from 15 February 2027) |
-| Requests to open a screen                | Sentry request spans in the screen's transaction, and bytes from `dumpsys netstats`                                      | No duplicate, no chain of more than 2 before the content shows, no failed request. Count and bytes no more than flag off on shared screens          | Standard guidance (Google, batch and coalesce); numbers are judgement         |
-| Polling on the screen                    | Bytes sampled every 5 s for 60 s on the screen                                                                           | Bursts 15 s or more apart, unless the code gives a realtime reason                                                                                  | Standard guidance (Google, 15 s)                                              |
-| Hidden screen                            | Navigate on from the feature, then 60 s of bytes and CPU                                                                 | No more traffic or CPU than flag off                                                                                                                | Judgement                                                                     |
-| Background                               | 60 s in the background: bytes, CPU, and `dumpsys batterystats` (wake locks, alarms, jobs, radio)                         | No more than flag off, and no wake lock held by the app                                                                                             | Standard (Google Play wake-lock vital)                                        |
-| Basic functionality off                  | Turn it off, then open the feature with the flag on and with it off: the hosts in Sentry request spans, and bytes        | No host that the flag-off run did not contact, other than the user's network RPC. Without Sentry, bytes no more than flag off                       | MetaMask privacy setting                                                      |
-| Offline                                  | Airplane mode on, then open each of the feature's screens. Then airplane mode off, and wait                              | An offline or error state within 10 s, with cached data where the feature keeps any. Content returns within 10 s of reconnecting, without a restart | Judgement                                                                     |
-| No internet behind Wi-Fi                 | Block only the app's traffic (see Tools), then open each of the feature's screens                                        | An error state with a retry within 10 s, and no request storm when the block lifts                                                                  | Judgement                                                                     |
-| Slow connection                          | Shape the connection to 3G, then to a lossy, high-latency profile like a bad VPN, and open each of the feature's screens | A skeleton at once, then the content or a slow-connection message within 10 s. Bytes no more than on a normal connection                            | Judgement                                                                     |
-| Cold start to the unlock screen          | 10 cold starts each way: screen recording from launch to the unlock screen, and `am start -W`                            | Flag-on median no more than 2% slower than flag off. More than that needs owner sign-off                                                            | Published practice (Mozilla, 2%)                                              |
-| Errors                                   | `logcat` crash and event buffers, and new Sentry errors if available                                                     | No crash, ANR, or new error                                                                                                                         | —                                                                             |
-| Span cross-check                         | Each span's duration in Sentry, against tap-to-content in the recording of the same run, matched by the phone's clock    | Within 100 ms, and the profile shows no work the screen needs after the span ends                                                                   | Judgement                                                                     |
+| Measure                                  | How                                                                                                                                                                                                                                 | Pass when                                                                                                                                                 | Basis                                                                         |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Screen open, the feature's own screens   | Screen recording, from the tap to the frame where the content is shown                                                                                                                                                              | Median 500 ms or less for a critical screen, 1 s or less for others                                                                                       | Published practice (Shopify, 500 ms); 1 s is judgement                        |
+| Screen open, screens the feature changes | Same                                                                                                                                                                                                                                | Not slower than flag off                                                                                                                                  | Judgement                                                                     |
+| Main action, first visible response      | Screen recording, from the tap to the first changed frame                                                                                                                                                                           | Median 100 ms or less                                                                                                                                     | Standard (Apple)                                                              |
+| Main action, result shown                | Screen recording, from the tap to the result. Actions that wait on the network or a chain are reported only                                                                                                                         | Median 200 ms or less, and no run over 500 ms                                                                                                             | Standard, borrowed from the web (INP)                                         |
+| Frames                                   | `dumpsys gfxinfo` over the frame runs                                                                                                                                                                                               | Zero frozen frames (over 700 ms) on the feature's screens. Janky frames 5% or less, and no more than with the flag off                                    | Standard (700 ms); 5% is judgement                                            |
+| JS stalls                                | Release profiler: the longest stretch the JS thread stays busy                                                                                                                                                                      | On the feature's screens, none of 100 ms or more. On shared interactions, the longest is no longer than with the flag off                                 | Vendor default (Sentry's stall definition)                                    |
+| JS work                                  | Release profiler: JS CPU time for the flow, and the functions the feature added                                                                                                                                                     | Within noise of flag off on shared flows. The report names the feature's heaviest functions                                                               | Judgement                                                                     |
+| Memory across loops                      | `dumpsys meminfo` (TOTAL PSS) after each of 5 loops of the feature's flow                                                                                                                                                           | Under 5% growth from loop 2 to loop 5, and back within 10% of the starting level after leaving the feature                                                | Judgement                                                                     |
+| Memory in the background                 | Resident memory after 30 s in the background: `TOTAL RSS` from `dumpsys meminfo`, or `VmRSS` from `/proc/<pid>/status`                                                                                                              | Under 1.0 GB                                                                                                                                              | Standard (Google Play's line for 4 GB phones, enforced from 15 February 2027) |
+| Requests to open a screen                | Sentry request spans in the screen's transaction, and bytes from `dumpsys netstats`                                                                                                                                                 | No duplicate, no chain of more than 2 before the content shows, no failed request. Count and bytes no more than flag off on shared screens                | Standard guidance (Google, batch and coalesce); numbers are judgement         |
+| Polling on the screen                    | Bytes sampled every 5 s for 60 s on the screen                                                                                                                                                                                      | Bursts 15 s or more apart, unless the code gives a realtime reason                                                                                        | Standard guidance (Google, 15 s)                                              |
+| Hidden screen                            | Navigate on from the feature, then 60 s of bytes and CPU                                                                                                                                                                            | No more traffic or CPU than flag off                                                                                                                      | Judgement                                                                     |
+| Background                               | 60 s in the background: bytes, CPU, and `dumpsys batterystats` (wake locks, alarms, jobs, radio)                                                                                                                                    | No more than flag off, and no wake lock held by the app                                                                                                   | Standard (Google Play wake-lock vital)                                        |
+| Idle                                     | On a settled wallet home with the screen on: bytes and CPU in the first minute after unlock, and over 10 minutes or more                                                                                                            | No more than flag off                                                                                                                                     | Judgement                                                                     |
+| Basic functionality off                  | Turn it off, then open the feature with the flag on and with it off: the hosts in Sentry request spans, and bytes. Remote flags do not load while it is off, so switch the flag with it on                                          | No host that the flag-off run did not contact, other than the user's network RPC. Without Sentry, bytes no more than flag off                             | MetaMask privacy setting                                                      |
+| Offline                                  | Airplane mode on, then open each of the feature's screens. Then airplane mode off, and wait. MetaMask covers every screen with its own offline screen, so this checks the app; the feature's own states show in the no-internet run | An offline or error state within 10 s, with cached data where the feature keeps any. Content returns within 10 s of reconnecting, without a restart       | Judgement                                                                     |
+| No internet behind Wi-Fi                 | Block only the app's traffic (see Tools), then open each of the feature's screens. Also start the block with each screen already open                                                                                               | An error state with a retry within 10 s, and no request storm when the block lifts. Live values (prices, balances) update again within 10 s of it lifting | Judgement                                                                     |
+| Slow connection                          | Shape the connection to 3G, then to a lossy, high-latency profile like a bad VPN, and open each of the feature's screens                                                                                                            | A skeleton at once, then the content or a slow-connection message within 10 s. Bytes no more than on a normal connection                                  | Judgement                                                                     |
+| Cold start to the unlock screen          | 10 cold starts each way: screen recording from launch to the unlock screen, and `am start -W`. The fingerprint prompt records as black: the unlock screen is ready on the first frame that turns black and stays black              | Flag-on median no more than 2% slower than flag off. More than that needs owner sign-off                                                                  | Published practice (Mozilla, 2%)                                              |
+| Errors                                   | `logcat` crash and event buffers, and new Sentry errors if available                                                                                                                                                                | No crash, ANR, or new error                                                                                                                               | —                                                                             |
+| Span cross-check                         | Each span's duration in Sentry, against tap-to-content in the recording of the same run, matched by the phone's clock                                                                                                               | Within 100 ms, and the profile shows no work the screen needs after the span ends                                                                         | Judgement                                                                     |
+| Visual pass                              | Screenshots of each feature screen in light and dark mode, at the default and the largest font size                                                                                                                                 | No clipped or overlapping text, readable contrast, no input hidden by the keyboard, nothing under the status bar or the home indicator                    | Judgement                                                                     |
+| Bundle share                             | The build's sourcemap: bytes of source under the feature's paths against the whole, and any `export *` barrel the startup path imports. Barrel rules: `mms-performance`'s `bundle-barrel-exports.md`                                | Reported. No barrel that re-exports a whole package or feature folder on the startup path                                                                 | Judgement                                                                     |
 
 A new host while Basic functionality is off is a **Fail**. Extra bytes without
 Sentry data are a **Warn**: check the code for the request.
@@ -463,23 +502,23 @@ In the bad-network runs, a screen that stays blank or spins without end is a
 
 #### Tools for Part 2.2
 
-| Reading                  | Tool                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Times                    | `adb shell settings put system pointer_location 1`, which marks scripted taps (`show_touches` only shows physical ones), then `adb shell screenrecord`. `ffmpeg` finds the tap frame, the first changed frame, and the frame matching the loaded screen                                                                                                               |
-| Frames                   | `adb shell dumpsys gfxinfo io.metamask reset`, the gesture, then `adb shell dumpsys gfxinfo io.metamask` (frozen frames from its histogram)                                                                                                                                                                                                                           |
-| JS stalls and JS work    | Shake → Start, shake again to hide the panel, run the flow, shake → Stop. `adb pull` the newest `sampling-profiler-trace*.cpuprofile` from `/sdcard/Download/`, then, from the repo root, `yarn react-native-release-profiler --local <file> --sourcemap-path <map>`                                                                                                  |
-| Memory                   | `adb shell dumpsys meminfo io.metamask`, and `adb shell grep VmRSS /proc/<pid>/status`                                                                                                                                                                                                                                                                                |
-| Bytes                    | `adb shell dumpsys netstats --poll`, then `adb shell dumpsys netstats detail`, for the app's uid                                                                                                                                                                                                                                                                      |
-| CPU                      | `utime` and `stime` from `adb shell cat /proc/<pid>/stat`, before and after                                                                                                                                                                                                                                                                                           |
-| Background activity      | `adb shell dumpsys battery unplug`, `adb shell dumpsys batterystats --reset`, wait, `adb shell dumpsys batterystats io.metamask`, then `adb shell dumpsys battery reset`                                                                                                                                                                                              |
-| Offline                  | `adb shell cmd connectivity airplane-mode enable`, then `disable`                                                                                                                                                                                                                                                                                                     |
-| No internet behind Wi-Fi | Android 14 and later: `adb shell cmd connectivity set-chain3-enabled true`, then `adb shell cmd connectivity set-package-networking-enabled false io.metamask`. Undo with `set-package-networking-enabled true io.metamask` and `set-chain3-enabled false`. The phone stays on Wi-Fi while the app's requests fail, like a VPN or a captive portal that drops traffic |
-| Slow connection          | A shaped connection: Network Link Conditioner (Xcode's additional tools) on a Mac that shares its connection with the phone, or a router or hotspot that shapes traffic. Use its 3G profile, then Very Bad Network for a poor VPN. Without one, the slow-connection row is **Not checked**                                                                            |
-| Cold start               | `adb shell am force-stop io.metamask`, then `adb shell am start -W -n io.metamask/.MainActivity` while recording                                                                                                                                                                                                                                                      |
-| Errors                   | `adb logcat -G 16M` before starting, then after each block `adb logcat -b crash -d`, and `am_crash` and `am_anr` in `adb logcat -b events -d`                                                                                                                                                                                                                         |
-| Phone condition          | `adb shell dumpsys thermalservice` (Thermal Status 0 before each run)                                                                                                                                                                                                                                                                                                 |
-| Requests and spans       | The Sentry connector, environment `main-exp`, filtered by phone model, release, and the phone's time at each run                                                                                                                                                                                                                                                      |
-| Why frames were janky    | Optional: a Perfetto trace (`adb shell perfetto`), read with `trace_processor`                                                                                                                                                                                                                                                                                        |
+| Reading                  | Tool                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Times                    | `adb shell settings put system pointer_location 1`, which marks scripted taps (`show_touches` only shows physical ones), then `adb shell screenrecord`. `ffmpeg` finds the tap frame, the first changed frame, and the frame matching the loaded screen                                                                                                                     |
+| Frames                   | `adb shell dumpsys gfxinfo io.metamask reset`, the gesture, then `adb shell dumpsys gfxinfo io.metamask` (frozen frames from its histogram)                                                                                                                                                                                                                                 |
+| JS stalls and JS work    | Shake → Start, shake again to hide the panel, run the flow, shake → Stop. `adb pull` the newest `sampling-profiler-trace*.cpuprofile` from `/sdcard/Download/` (skip a file of a few samples: Stop can save one). Function names are already in the file; for file and line, from the repo root, `yarn react-native-release-profiler --local <file> --sourcemap-path <map>` |
+| Memory                   | `adb shell dumpsys meminfo io.metamask`, and `adb shell grep VmRSS /proc/<pid>/status`                                                                                                                                                                                                                                                                                      |
+| Bytes                    | `adb shell dumpsys netstats --poll`, then `adb shell dumpsys netstats detail`, for the app's uid                                                                                                                                                                                                                                                                            |
+| CPU                      | `utime` and `stime` from `adb shell cat /proc/<pid>/stat`, before and after                                                                                                                                                                                                                                                                                                 |
+| Background activity      | `adb shell dumpsys battery unplug`, `adb shell dumpsys batterystats --reset`, wait, `adb shell dumpsys batterystats io.metamask`, then `adb shell dumpsys battery reset`                                                                                                                                                                                                    |
+| Offline                  | `adb shell cmd connectivity airplane-mode enable`, then `disable`                                                                                                                                                                                                                                                                                                           |
+| No internet behind Wi-Fi | Android 14 and later: `adb shell cmd connectivity set-chain3-enabled true`, then `adb shell cmd connectivity set-package-networking-enabled false io.metamask`. Undo with `set-package-networking-enabled true io.metamask` and `set-chain3-enabled false`. The phone stays on Wi-Fi while the app's requests fail, like a VPN or a captive portal that drops traffic       |
+| Slow connection          | A shaped connection: Network Link Conditioner (Xcode's additional tools) on a Mac that shares its connection with the phone, or a router or hotspot that shapes traffic. Use its 3G profile, then Very Bad Network for a poor VPN. Without one, the slow-connection row is **Not checked**                                                                                  |
+| Cold start               | `adb shell am force-stop io.metamask`, then `adb shell am start -W -n io.metamask/.MainActivity` while recording                                                                                                                                                                                                                                                            |
+| Errors                   | `adb logcat -G 16M` before starting, then after each block `adb logcat -b crash -d`, and `am_crash` and `am_anr` in `adb logcat -b events -d`                                                                                                                                                                                                                               |
+| Phone condition          | `adb shell dumpsys thermalservice` (Thermal Status 0 before each run)                                                                                                                                                                                                                                                                                                       |
+| Requests and spans       | The Sentry connector, environment `main-exp`, filtered by phone model, release, and the phone's time at each run. MetaMetrics must be on in the test wallet                                                                                                                                                                                                                 |
+| Why frames were janky    | Optional: a Perfetto trace (`adb shell perfetto`), read with `trace_processor`                                                                                                                                                                                                                                                                                              |
 
 Release builds cannot be attached to by heap profilers, Android Studio's
 profilers, or `simpleperf`, because they are not `profileable`. A proxy cannot
@@ -487,13 +526,27 @@ read their HTTPS traffic, because they do not trust user-installed
 certificates. React Native DevTools and the Perf Monitor work only in debug
 builds.
 
-#### iPhone (optional)
+#### iPhone quick pass (optional)
 
-Install last night's `exp` build from TestFlight and run the same flows. With
-the Sentry connector, the agent reads the screen and action times and the frame
-and stall data from Sentry. `adb` readings have no iPhone equivalent here. The
-iPhone has its own Network Link Conditioner in Settings → Developer, which is
-the easiest way to run the slow-connection row.
+About 20 minutes, after the Android session. The developer decides whether to
+run it. The agent cannot drive an iPhone, so the developer taps, and the agent
+reads Sentry (MetaMetrics must be on) and the screenshots the developer sends.
+
+1. Install last night's `exp` build from TestFlight, with the flag on.
+2. Open each of the feature's screens, and run the main action up to its
+   confirmation screen. The agent reads time to display, slow and frozen
+   frames, and JS stalls from Sentry, next to the Android numbers.
+3. Screenshot each screen in light and dark mode, and at the largest Dynamic
+   Type size. Look for iOS-only problems: safe areas, the keyboard covering an
+   input, and glass on iOS 26 and later.
+4. Turn on VoiceOver and reach the main action.
+5. Run the slow-connection row with Settings → Developer → Network Link
+   Conditioner: 3G, then Very Bad Network, and 100% Loss for no internet behind
+   a working connection.
+
+A crash, a screen that never loads, or a main action that cannot be reached is
+a **Fail**. Anything else iOS-specific is a **Warn**. Skipped, the pass is
+**Not checked** and does not change the verdict.
 
 ## After release
 
@@ -512,6 +565,8 @@ daily. Compare real-user P75 and P90 per device class with the targets.
 - A proxy cannot fail one request at a time on a release build, because the build does not trust user certificates. The bad-network runs cut or slow all of the app's traffic instead.
 - Measured latency (`useNetworkLatency()`) samples `fetch` only, not WebSocket or XHR traffic.
 - `trace_processor` is not pinned in the repo, so Perfetto analysis is optional.
+- `exp` builds can turn on code that production builds don't: `builds.yml` sets `MM_*` values for `main-exp` only (for example a second Perps provider). Readings on an `exp` build include that code, and the report says so.
+- Leaving the app with the Back button from wallet home, then reopening it, leaves MetaMask on the fox screen until it is force-stopped. Scripts and testers leave the app with Home instead.
 
 ## Report template
 
@@ -529,6 +584,7 @@ fills in the same template.
 - Checked by: <person or agent> on <date>
 - Verdict: Ready | Ready with warnings | Not ready
 - Owner sign-off: <name>
+- Design sign-off: <name, after the visual pass screenshots>
 
 ## Surface map
 
@@ -563,6 +619,16 @@ fills in the same template.
 
 | Screen | Offline | No internet behind Wi-Fi | Slow connection | Result |
 | ------ | ------- | ------------------------ | --------------- | ------ |
+
+### Visual pass
+
+| Screen | Light | Dark | Largest font | Result |
+| ------ | ----- | ---- | ------------ | ------ |
+
+### iPhone quick pass (optional)
+
+<Run or skipped. When run: the screens and main action, Sentry times next to
+Android, VoiceOver, the slow-connection row, and iOS-only findings.>
 
 Session notes: repeated runs and why, masks used on recordings, cooling pauses,
 and where the recordings and profiles are kept.
