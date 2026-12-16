@@ -16,11 +16,17 @@ import { getMoneyAccountDepositAtomic } from '../utils/moneyAccountDepositAtomic
  * Keeps `TransactionPayController`'s `atomic` hint in sync for Money Account
  * deposits and returns an updater for `setIsMax` so `isMaxAmount` and `atomic`
  * land in the same config write without touching non-deposit flows.
+ *
+ * A non-EVM source, such as SOL, is always non-atomic: Core cannot embed the
+ * vault calls in its quote, so it runs them as a second leg once the funds
+ * settle.
  */
 export function useMoneyAccountDepositAtomic({
+  isNonEvmSource = false,
   payTokenAsset,
   transactionMeta,
 }: {
+  isNonEvmSource?: boolean;
   payTokenAsset?: { chainId: string; address: string };
   transactionMeta: TransactionMeta | undefined;
 }): (config: { atomic?: boolean }, isMaxAmount: boolean) => void {
@@ -49,7 +55,11 @@ export function useMoneyAccountDepositAtomic({
     }),
   );
 
-  const atomic = isMaxAmount ? maxAtomic : nonMaxAtomic;
+  const atomic = isNonEvmSource
+    ? false
+    : isMaxAmount
+      ? maxAtomic
+      : nonMaxAtomic;
   const currentAtomic = useSelector((state: RootState) =>
     ownsAtomic && transactionId
       ? selectTransactionDataByTransactionId(state, transactionId)?.atomic
@@ -74,8 +84,12 @@ export function useMoneyAccountDepositAtomic({
       if (!ownsAtomic) {
         return;
       }
+      if (isNonEvmSource) {
+        config.atomic = false;
+        return;
+      }
       config.atomic = nextIsMaxAmount ? maxAtomic : nonMaxAtomic;
     },
-    [ownsAtomic, maxAtomic, nonMaxAtomic],
+    [isNonEvmSource, ownsAtomic, maxAtomic, nonMaxAtomic],
   );
 }

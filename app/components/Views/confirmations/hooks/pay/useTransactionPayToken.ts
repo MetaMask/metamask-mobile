@@ -26,6 +26,33 @@ export interface PayTokenSelection {
   assetId: CaipAssetType;
 }
 
+/**
+ * Makes a Money Account deposit non-atomic for a non-EVM source, or restores
+ * its atomic hint when switching back to an EVM token.
+ *
+ * Core cannot embed the vault calls in a quote from a non-EVM source. A
+ * non-atomic request leaves them out of the quote, funds the deposit account
+ * and runs them as a second leg once the funds settle. It must be set before
+ * the non-EVM token is selected so the first quote is non-atomic. An armed Max
+ * deposit keeps its own atomic hint (see `useMoneyAccountDepositAtomic`).
+ *
+ * @param transactionId - ID of the Money Account deposit.
+ * @param isNonEvmSource - Whether the newly selected payment token is non-EVM.
+ */
+function setMoneyAccountDepositNonEvmSource(
+  transactionId: string,
+  isNonEvmSource: boolean,
+): void {
+  Engine.context.TransactionPayController.setTransactionConfig(
+    transactionId,
+    (config) => {
+      if (isNonEvmSource || !config.isMaxAmount) {
+        config.atomic = isNonEvmSource ? false : undefined;
+      }
+    },
+  );
+}
+
 export function useTransactionPayToken(): {
   isNative?: boolean;
   payToken: TransactionPaymentToken | undefined;
@@ -52,6 +79,13 @@ export function useTransactionPayToken(): {
     payTokenAsset &&
     payTokenAsset.address === getNativeTokenAddress(payTokenAsset.chainId);
 
+  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.moneyAccountDeposit,
+  ]);
+
+  // The current token is non-EVM when it is selected but has no EVM chain.
+  const isNonEvmPayTokenSelected = Boolean(payToken) && !payTokenAsset;
+
   const setPayToken = useCallback(
     ({ assetId }: PayTokenSelection) => {
       // A Perps balance has no gas or EVM token to sync.
@@ -69,31 +103,42 @@ export function useTransactionPayToken(): {
         return;
       }
 
-      // Every other payment token is an EVM token.
+      // Every other payment token is an EVM token or a Snap (non-EVM) source.
       const newPayToken = decodeEvmAssetId(assetId);
+      const isNonEvmSource = !newPayToken;
 
-      if (!newPayToken) {
-        throw new Error(`Unsupported payment token: ${assetId}`);
+      // Switching to or from a non-EVM source on a Money Account deposit
+      // reconfigures its vault second leg.
+      if (
+        isMoneyAccountDeposit &&
+        (isNonEvmSource || isNonEvmPayTokenSelected)
+      ) {
+        setMoneyAccountDepositNonEvmSource(transactionId, isNonEvmSource);
       }
 
-      const { GasFeeController, NetworkController, TransactionPayController } =
-        Engine.context;
+      // Gas fee estimates and the predict gas fee token only apply to EVM
+      // sources. Core resolves a non-EVM source from the account in the
+      // transaction account group that supports its chain.
+      if (newPayToken) {
+        const networkClientId =
+          Engine.context.NetworkController.findNetworkClientIdByChainId(
+            newPayToken.chainId,
+          );
 
-      const networkClientId = NetworkController.findNetworkClientIdByChainId(
-        newPayToken.chainId,
-      );
-
-      GasFeeController.fetchGasFeeEstimates({
-        networkClientId,
-      }).catch(noop);
+        Engine.context.GasFeeController.fetchGasFeeEstimates({
+          networkClientId,
+        }).catch(noop);
+      }
 
       try {
-        TransactionPayController.updatePaymentToken({
+        Engine.context.TransactionPayController.updatePaymentToken({
           transactionId: transactionId as string,
           assetId,
         });
 
-        syncMoneyAccountWithdrawTransfer(transactionMeta, newPayToken);
+        if (newPayToken) {
+          syncMoneyAccountWithdrawTransfer(transactionMeta, newPayToken);
+        }
       } catch (error) {
         Logger.error(error as Error, 'Error updating payment token');
       }
@@ -104,7 +149,7 @@ export function useTransactionPayToken(): {
         TransactionType.predictDepositAndOrder,
       ]);
 
-      if (isPredictDepositTransaction && transactionMeta) {
+      if (newPayToken && isPredictDepositTransaction && transactionMeta) {
         const isNewPayTokenRequiredToken =
           newPayToken.chainId === primaryRequiredToken?.chainId &&
           newPayToken.address.toLowerCase() ===
@@ -126,6 +171,8 @@ export function useTransactionPayToken(): {
       EngineService.flushState();
     },
     [
+      isMoneyAccountDeposit,
+      isNonEvmPayTokenSelected,
       primaryRequiredToken?.address,
       primaryRequiredToken?.chainId,
       transactionId,

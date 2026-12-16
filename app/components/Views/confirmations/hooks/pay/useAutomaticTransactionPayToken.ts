@@ -23,7 +23,10 @@ import {
   getPostQuoteTransactionType,
   isTransactionPayWithdraw,
 } from '../../utils/transaction';
-import { isEvmRequiredToken } from '../../utils/transaction-pay';
+import {
+  isEvmRequiredToken,
+  isSolanaPayAsset,
+} from '../../utils/transaction-pay';
 import { useSelector } from 'react-redux';
 import {
   selectMetaMaskPayTokensFlags,
@@ -135,7 +138,8 @@ export function useAutomaticTransactionPayToken({
     () =>
       isWithdraw
         ? withdrawTokenFilter(availableTokens)
-        : availableTokens.filter((t) => !t.disabled),
+        : // Solana sources are only ever selected explicitly by the user.
+          availableTokens.filter((t) => !t.disabled && !isSolanaPayAsset(t)),
     [availableTokens, isWithdraw, withdrawTokenFilter],
   );
 
