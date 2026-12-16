@@ -78,6 +78,7 @@ describe('selectTopChartMarkets', () => {
           createMarket('missing'),
           createMarket('negative', '-0.1'),
           createMarket('zero', '0'),
+          createMarket('empty-book', '1'),
           createMarket('open', '0.3'),
         ]),
       ),

@@ -1508,8 +1508,8 @@
       "check_again": "Check again",
       "try_again": "Try again",
       "generic_error": "Something went wrong.",
-      "error_title": "Can’t finish setup",
-      "error_body": "Something went wrong with this step. Try again in a moment.",
+      "error_title": "Something went wrong",
+      "error_body": "Try again in a moment",
       "continue": "Continue",
       "confirm_with_metamask": "Confirm with MetaMask",
       "confirm_body": "MetaMask confirms it’s you. Then you choose the email for Kalshi.",
@@ -2675,6 +2675,7 @@
       "review": "Review withdrawal",
       "withdraw": "Withdraw",
       "withdraw_usdc": "Withdraw USDC",
+      "route_unavailable": "Withdrawals aren't available on this exchange. Select another exchange to continue.",
       "minimum_amount_error": "Minimum withdrawal amount is ${{amount}}",
       "amount_too_low": "Amount must be greater than ${{minAmount}} to cover fees",
       "confirm": "Confirm withdrawal",
@@ -2789,13 +2790,7 @@
         "duration_range": "Running time must be between {{minDurationMinutes}} minutes and {{maxDurationHours}} hours.",
         "summary_runtime": "Runtime",
         "summary_size_per_suborder": "Size per suborder",
-        "runtime_info": "About TWAP runtime",
-        "duration_day": "1 day",
-        "duration_days": "{{count}} days",
-        "duration_hour": "1 hr",
-        "duration_hours": "{{count}} hrs",
-        "duration_minute": "1 min",
-        "duration_minutes": "{{count}} mins"
+        "runtime_info": "About TWAP runtime"
       }
     },
     "pro_positions_panel": {
@@ -3356,12 +3351,8 @@
       "take_profit_short": "Take profit",
       "stop_loss_long": "Stop loss",
       "stop_loss_short": "Stop loss",
-      "trigger_price_placeholder": "Trigger price",
       "profit_percent_placeholder": "Profit",
       "loss_percent_placeholder": "Loss",
-      "profit_roe_placeholder": "% Profit",
-      "loss_roe_placeholder": "% Loss",
-      "gain_roe_placeholder": "% Gain",
       "toggle_take_profit_sign": "Toggle take profit return sign",
       "toggle_stop_loss_sign": "Toggle stop loss return sign",
       "usd_label": "$",
@@ -3375,8 +3366,6 @@
       "above": "above",
       "below": "below",
       "done": "Done",
-      "cancel": "Cancel",
-      "set": "Set",
       "clear": "Clear",
       "expected_profit": "Expected profit: {{amount}}",
       "expected_loss": "Expected loss: {{amount}}"
@@ -3461,6 +3450,7 @@
         "chaseIntervalInvalid": "Chase interval is invalid",
         "chaseDurationInvalid": "Chase duration is invalid",
         "chaseLimitReached": "Too many chase orders are already running",
+        "chaseStoppedCheckOpenOrders": "Chase order stopped. Check whether the last order is still open.",
         "chaseAbandoned": "Chase order was cancelled because the connection dropped",
         "chaseTouchUnavailable": "No market price is available to place this chase order",
         "chaseMaxDistanceInvalid": "Max chase distance is outside the allowed range",
@@ -3471,6 +3461,7 @@
       },
       "networkToggleFailed": "Failed to toggle network: {{error}}",
       "accountBalanceFailed": "Failed to get account balance: {{error}}",
+      "tpslProtectionLost": "We couldn't confirm that your previous take profit or stop loss was restored. Check your open orders.",
       "positionsFailed": "Failed to get positions",
       "accountStateFailed": "Failed to get account state",
       "marketsFailed": "Failed to get markets",
@@ -4161,7 +4152,10 @@
         "title_failed": "Steps ({{completed}} completed, {{failed}} failed)",
         "approve_funds": "Approve funds",
         "bridge_funds": "Bridge funds",
+        "initiate_deposit": "Initiate deposit",
         "receive_usdc": "Receive USDC on Arbitrum",
+        "receive_usdc_generic": "Receive USDC",
+        "receive_usdc_on_network": "Receive USDC on {{network}}",
         "add_funds": "Add funds",
         "initiate_withdrawal": "Initiate withdrawal",
         "process_withdrawal": "Process withdrawal",
@@ -4180,7 +4174,7 @@
         "no_transactions": "No {{type}} transactions yet. Your trading history will appear here"
       }
     },
-    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Powered by {{source}}. Price chart powered by",
+    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Price chart powered by",
     "order_book": {
       "title": "Order Book",
       "bids": "Bids",
@@ -4342,8 +4336,8 @@
     "wallet_activation": {
       "card": {
         "title": "Set up withdrawals",
-        "description": "Add a wallet to receive your Kalshi payouts.",
-        "action": "Set up"
+        "description": "Your account is now verified. Select your withdrawal wallet to complete setup and start trading.",
+        "action": "Select"
       },
       "sheet": {
         "title": "Withdrawal wallet",
@@ -4499,8 +4493,8 @@
         "description": "We’re reviewing your details. We’ll let you know when the check is complete."
       },
       "cant_verify": {
-        "title": "We can’t verify you",
-        "description": "You can’t use this feature right now."
+        "title": "Kalshi couldn’t verify your identity",
+        "description": "You can’t trade prediction markets right now. Contact Kalshi support for help."
       },
       "verified": {
         "title": "Identity verified",
@@ -4694,6 +4688,7 @@
       "proceeds_if_fully_filled": "Proceeds if fully filled (signed)",
       "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
       "to_win": "To win {{amount}}",
+      "sign_in_for_quote": "Sign in to get a quote.",
       "outcome_at_odds": "{{outcome}} at {{odds}}",
       "pay_with": "Pay with",
       "predictions_balance": "Predictions balance",
@@ -6404,6 +6399,8 @@
     "notifications": "Notifications",
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "Join MetaMask Orange",
+    "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
+    "priority": "Priority",
     "buy": "Buy",
     "scan": "Scan"
   },
@@ -7078,6 +7075,8 @@
         "expired_qr_description": "Generate a new QR code on your extension and scan it again within 60 seconds.",
         "connection_failed_title": "Connection failed",
         "connection_failed_description": "We couldn't connect to your extension. Try scanning again.",
+        "camera_error_title": "Couldn't start camera",
+        "camera_error_description": "We couldn't start your camera. Try scanning again.",
         "try_again": "Try again",
         "permission_title": "Turn on camera access",
         "permission_description": "To scan a QR code, you'll need to give MetaMask camera access from your device's settings menu.",
@@ -7098,7 +7097,9 @@
       "import_failed_description": "Something went wrong while adding the account from your extension. Try again.",
       "import_failed_button": "Close",
       "verification_code_expires_in": "Expires in {{time}}",
-      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "verification_code_expired_title": "This code expired",
+      "verification_code_expired": "Get a new QR code to try again.",
+      "verification_code_expired_button": "Get new code",
       "import_summary": {
         "one_account_title": "1 account imported",
         "accounts_title": "{{count}} accounts imported",
@@ -7918,6 +7919,9 @@
     "url_redirection_alert_title": "You are about to visit an external link",
     "url_redirection_alert_desc": "Links can be used to try to defraud or phish people, so make sure to only visit websites that you trust.",
     "label": "Scan a QR code",
+    "requested_by": "Requested by",
+    "sensitive_content_title": "This QR code can't be shared",
+    "sensitive_content_desc": "It looks like a Secret Recovery Phrase or private key. MetaMask never shares these with websites.",
     "open_settings": "Settings",
     "camera_not_available": "Camera not available",
     "tron_address_not_supported": "Tron addresses are not currently supported"
@@ -9563,6 +9567,7 @@
       "failed": "Order failed",
       "cancelled": "Order canceled",
       "pending": "Order pending",
+      "provider_removed": "Order status unavailable",
       "failed_description": "Something went wrong, and {{provider}} was unable to complete your order. Try again or use another provider.",
       "continue_order_description": "To continue your order, you'll need to select the button at the bottom of this page.",
       "the_provider": "the provider",

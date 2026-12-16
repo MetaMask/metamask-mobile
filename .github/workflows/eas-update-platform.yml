@@ -68,7 +68,7 @@ jobs:
           vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current'
         }}
       # OTA-specific vars only. Build config comes from builds.yml via the steps below;
-      # secrets are mapped only on the two bundling steps.
+      # secrets are mapped only on the bundling step.
       TARGET_COMMIT_HASH: ${{ inputs.commit_sha }}
       ARTIFACT_NAME: ${{ inputs.artifact_name }}
       EXPO_CHANNEL: ${{ vars.EXPO_CHANNEL }}
@@ -76,8 +76,7 @@ jobs:
       TARGET_CHANNEL: ${{ inputs.channel }}
       OTA_PUSH_PLATFORM: ${{ inputs.platform }}
       GIT_BRANCH: ${{ github.ref_name }}
-      # Job-level so both bundling steps (the isolated expo export diagnostic and the
-      # build.sh push) inline the same value. Deliberately absent from builds.yml, so the
+      # Inlined into the bundle by build.sh. Deliberately absent from builds.yml, so the
       # "Apply build config" step cannot overwrite it via GITHUB_ENV.
       METAMASK_BUILD_ATTRIBUTION: ${{ inputs.build_attribution }}
     steps:
@@ -217,23 +216,10 @@ jobs:
           echo "  Message: ${UPDATE_MESSAGE:-<not set>}"
           echo "  Runtime Version (target): ${TARGET_RUNTIME_VERSION}"
 
-      # Bundles to a throwaway directory, so it runs without the app secrets.
-      - name: Diagnose - expo export in isolation
-        env:
-          NODE_OPTIONS: '--max_old_space_size=8192'
-          EXPO_DEBUG: '1'
-        run: |
-          echo "🔬 Running expo export in isolation (platform: ${OTA_PUSH_PLATFORM}) ..."
-          echo "   METAMASK_ENVIRONMENT=${METAMASK_ENVIRONMENT:-<not set>}"
-          echo "   METAMASK_BUILD_TYPE=${METAMASK_BUILD_TYPE:-<not set>}"
-          echo "   METAMASK_BUILD_ATTRIBUTION=${METAMASK_BUILD_ATTRIBUTION:-<not set>}"
-          yarn expo export \
-            --platform "${OTA_PUSH_PLATFORM}" \
-            --dump-sourcemap \
-            --dump-assetmap \
-            --output-dir /tmp/expo-export-diag 2>&1
-          echo "✅ expo export exit code: $?"
-
+      # This must stay the only step that bundles the app. Babel inlines process.env
+      # values at transform time and Metro's transform cache (shared through /tmp for
+      # the whole job) is not keyed on env, so an earlier bundle without the app
+      # secrets would be reused here and ship an OTA with every secret undefined.
       - name: Build & Push EAS Update via build.sh
         env:
           NODE_OPTIONS: '--max_old_space_size=8192'

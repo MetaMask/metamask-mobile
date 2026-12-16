@@ -1,3 +1,7 @@
+import {
+  setPolymarketUnavailable,
+  resetPolymarketEdgeBlockedForTesting,
+} from './edgeBlock';
 import { AppState, AppStateStatus } from 'react-native';
 import Logger from '../../../../../util/Logger';
 import { GameCache } from './GameCache';
@@ -97,6 +101,7 @@ describe('WebSocketManager', () => {
     (global as unknown as { WebSocket: typeof MockWebSocket }).WebSocket =
       MockWebSocket;
     WebSocketManager.resetInstance();
+    AppState.currentState = 'active';
     mockWebSocketInstances = [];
     appStateCallback = null;
     mockRemoveListener.mockClear();
@@ -115,6 +120,7 @@ describe('WebSocketManager', () => {
   });
 
   afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
     jest.useRealTimers();
     (global as unknown as { WebSocket: typeof MockWebSocket }).WebSocket =
       OriginalWebSocket;
@@ -1736,6 +1742,14 @@ describe('WebSocketManager', () => {
   });
 
   describe('AppState handling', () => {
+    it('does not open or reconnect a socket during an outage', () => {
+      setPolymarketUnavailable(true);
+      WebSocketManager.getInstance().subscribeToGame('game', jest.fn());
+      appStateCallback?.('active');
+      expect(mockWebSocketInstances).toHaveLength(0);
+      setPolymarketUnavailable(false);
+      expect(mockWebSocketInstances).toHaveLength(1);
+    });
     it('disconnects on app background when connected', () => {
       const manager = WebSocketManager.getInstance();
       const callback = jest.fn();
@@ -3114,6 +3128,20 @@ describe('WebSocketManager', () => {
   });
 
   describe('PolyBolt crypto prices', () => {
+    it('defers PolyBolt subscriptions until the outage clears', () => {
+      const manager = WebSocketManager.getInstance();
+      setPolymarketUnavailable(true);
+      manager.useCryptoFeed({
+        mode: 'polybolt',
+        credentials: { apiKey: 'key', secret: 'secret', passphrase: 'pass' },
+      });
+      manager.subscribeToCryptoPrices(['btc/usd'], jest.fn());
+      expect(mockWebSocketInstances).toHaveLength(0);
+      setPolymarketUnavailable(false);
+      expect(mockWebSocketInstances.map((socket) => socket.url)).toEqual([
+        'wss://ws-live-v2.polymarket.com/ws',
+      ]);
+    });
     it('subscribes with btcusd and reports the caller symbol', () => {
       const manager = WebSocketManager.getInstance();
       const callback = jest.fn();
