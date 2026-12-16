@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useABTest } from '../../../../hooks';
 import { selectInterimHeaderNavBarEnabled } from '../../../../selectors/featureFlagController/interimHeaderNavBar';
-import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { HEADER_NAV_BAR_VARIANTS, HeaderNavBarVariant } from '../abTestConfig';
 import { useHomeNavBarConfig } from './useHomeNavBarConfig';
 
@@ -30,7 +30,7 @@ describe('useHomeNavBarConfig', () => {
         if (selector === selectInterimHeaderNavBarEnabled) {
           return mockInterimEnabled;
         }
-        if (selector === selectHasSocialV1Access) {
+        if (selector === selectSocialLeaderboardEnabled) {
           return mockHasSocialV1Access;
         }
         throw new Error('Unexpected selector');

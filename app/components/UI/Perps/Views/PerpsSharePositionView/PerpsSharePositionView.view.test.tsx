@@ -67,10 +67,6 @@ const profileOverrides: DeepPartial<RootState> = {
             enabled: true,
             minimumVersion: '0.0.0',
           },
-          aiSocialLeaderboardEnabled: {
-            enabled: true,
-            minimumVersion: '0.0.0',
-          },
         },
       },
       ProfileController: {

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useABTest } from '../../../../hooks';
 import { selectInterimHeaderNavBarEnabled } from '../../../../selectors/featureFlagController/interimHeaderNavBar';
-import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import {
   HEADER_NAV_BAR_AB_KEY,
   HEADER_NAV_BAR_AB_TEST_EXPOSURE_OPTIONS,
@@ -52,7 +52,7 @@ export const useHomeNavBarConfig = ({
   trackExposure = false,
 }: { trackExposure?: boolean } = {}): HomeNavBarConfig => {
   const isInterim = useSelector(selectInterimHeaderNavBarEnabled);
-  const isSocialV1Enabled = useSelector(selectHasSocialV1Access);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const { variant } = useABTest(
     HEADER_NAV_BAR_AB_KEY,
     HEADER_NAV_BAR_VARIANTS,

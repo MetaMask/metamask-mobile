@@ -303,10 +303,12 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => 'WIFI',
 }));
 
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: () => true,
-  selectHasSocialV1Access: () => true,
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: () => true,
+  }),
+);
 
 let mockIsTraderSearchEnabled = true;
 let mockShowRewardsClaimIndicator = false;

@@ -69,7 +69,9 @@ const [alpha, beta, gamma] = mockLeaderboardTraders;
 
 const cardId = getTopTraderCardTestId;
 
-const abTestOverrides = (flags: Record<string, unknown>) => ({
+const abTestOverrides = (
+  flags: Record<string, { enabled: boolean; minimumVersion: string }>,
+) => ({
   engine: {
     backgroundState: {
       RemoteFeatureFlagController: { remoteFeatureFlags: flags },

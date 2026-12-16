@@ -44,7 +44,6 @@ import {
 } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { PRICE_API_BASE_URL } from '../../../../constants/urls';
 import { usePriceApiHost } from '../context/PriceApiHostContext';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { TokenDetailsIds } from '../testIds';
 import type { TokenDetailsV1TabKey } from '../constants/constants';
@@ -1944,7 +1943,7 @@ describe('TokenDetails', () => {
       socialEnabled = true,
     }: { socialEnabled?: boolean } = {}) => {
       mockUseSelector.mockImplementation((selector) => {
-        if (selector === selectIsSocialV1Enabled) return socialEnabled;
+        if (selector === selectSocialLeaderboardEnabled) return socialEnabled;
         if (selector === selectSocialLeaderboardEnabled) return socialEnabled;
         if (selector === selectMemecoinTdpV1TabConfigOrder)
           return FULL_TAB_ORDER;

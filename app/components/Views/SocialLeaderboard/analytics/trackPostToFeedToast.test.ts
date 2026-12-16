@@ -11,9 +11,12 @@ jest.mock('../../../../constants/ota', () => ({
 jest.mock('../../../../store', () => ({
   store: { getState: () => ({}) },
 }));
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: () => mockIsSocialV1Enabled(),
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: () => mockIsSocialV1Enabled(),
+  }),
+);
 jest.mock('../../../../util/analytics/analytics', () => ({
   analytics: { trackEvent: (...args: unknown[]) => mockTrackEvent(...args) },
 }));

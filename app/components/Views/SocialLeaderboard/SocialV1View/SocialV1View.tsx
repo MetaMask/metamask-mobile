@@ -120,7 +120,7 @@ import {
   usePostTradeShareReopen,
 } from '../PostTradeShareBottomSheet';
 import { useQuoteTokensQuery } from '../PostTradeShareBottomSheet/useQuoteTokensQuery';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectSocialTraderSearchEnabled } from '../../../../selectors/featureFlagController/socialTraderSearch';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
@@ -250,7 +250,7 @@ const SocialV1ViewContent: React.FC = () => {
   const { openComposer } = useOpenSocialPostComposer();
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
-  const isSocialV1Treatment = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Treatment = useSelector(selectSocialLeaderboardEnabled);
   const isTraderSearchEnabled = useSelector(selectSocialTraderSearchEnabled);
   useQuoteTokensQuery(isSocialV1Treatment);
   const isFocused = useIsFocused();
