@@ -60,6 +60,9 @@ on:
 permissions:
   contents: read
 
+# Builds from this workflow are signed with the UAT signers, so they must not restore caches.
+cache-mode: none
+
 jobs:
   compute-version:
     runs-on: ubuntu-latest
