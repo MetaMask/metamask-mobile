@@ -78,6 +78,9 @@ export const perpsOtherExchangePositionBannerDismissedKey = (
 ) =>
   `${prefix}perpsOtherExchangePositionBannerDismissed:${providerId}:${marketKey}`;
 
+export const perpsLeverageExchangePromptDismissedKey = (marketKey: string) =>
+  `${prefix}perpsLeverageExchangePromptDismissed:${marketKey}`;
+
 export const PERPS_LAST_ACTION_AT = `${prefix}perpsLastActionAt`;
 
 export const SOCIAL_LAST_TRADE_AT = `${prefix}socialLastTradeAt`;
