@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import I18n, { I18nEvents } from '../../../../../locales/i18n';
 import {
   normalizeLanguageCode,
-  selectUserLanguage,
+  selectPreferencesLocale,
 } from '../../../../selectors/preferencesController';
 
 const DEFAULT_LANGUAGE = 'en';
@@ -31,10 +31,10 @@ export const useUserLanguage = (): string => {
     getI18nLocaleSnapshot,
     getI18nLocaleSnapshot,
   );
-  const selectedLanguage = useSelector(selectUserLanguage);
+  const preferencesLocale = useSelector(selectPreferencesLocale);
 
   return (
-    normalizeLanguageCode(selectedLanguage) ??
+    normalizeLanguageCode(preferencesLocale) ??
     normalizeLanguageCode(i18nLocale) ??
     DEFAULT_LANGUAGE
   );

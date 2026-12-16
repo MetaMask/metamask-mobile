@@ -1,7 +1,6 @@
 import { createSelector } from 'reselect';
 import { PreferencesState } from '@metamask/preferences-controller';
 import { Hex } from '@metamask/utils';
-import I18n from '../../locales/i18n';
 import { RootState } from '../reducers';
 import { selectEvmChainId } from './networkController';
 import { createDeepEqualSelector } from './util';
@@ -35,25 +34,30 @@ const selectPreferencesControllerState = (state: RootState) =>
   state.engine?.backgroundState?.PreferencesController;
 
 /**
- * Selects the user's active locale from `PreferencesController`
- * (`currentLocale` or `preferences.currentLocale`), falling back to the app's
- * active i18n locale and finally `'en'`.
+ * Selects the raw locale stored in `PreferencesController`
+ * (`currentLocale` or `preferences.currentLocale`), or `undefined` if unset.
  */
-export const selectCurrentLocale = createSelector(
+export const selectPreferencesLocale = createSelector(
   selectPreferencesControllerState,
-  (): string | undefined => I18n?.locale,
   (
     preferencesControllerState: PreferencesStateWithLocale | undefined,
-    i18nLocale: string | undefined,
-  ): string => {
+  ): string | undefined => {
     const locale =
       preferencesControllerState?.currentLocale ??
-      preferencesControllerState?.preferences?.currentLocale ??
-      i18nLocale;
+      preferencesControllerState?.preferences?.currentLocale;
     return typeof locale === 'string' && locale.trim().length > 0
       ? locale.trim()
-      : DEFAULT_LANGUAGE_CODE;
+      : undefined;
   },
+);
+
+/**
+ * Selects the user's active locale from `PreferencesController`
+ * (`currentLocale` or `preferences.currentLocale`), falling back to `'en'`.
+ */
+export const selectCurrentLocale = createSelector(
+  selectPreferencesLocale,
+  (locale: string | undefined): string => locale ?? DEFAULT_LANGUAGE_CODE,
 );
 
 /**

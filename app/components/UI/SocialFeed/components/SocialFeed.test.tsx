@@ -368,7 +368,7 @@ describe('SocialFeed', () => {
             backgroundState: {
               PreferencesController: {
                 currentLocale: 'pt-BR',
-              },
+              } as Record<string, unknown>,
             },
           },
         },
@@ -394,7 +394,7 @@ describe('SocialFeed', () => {
             backgroundState: {
               PreferencesController: {
                 currentLocale: 'fr_FR',
-              },
+              } as Record<string, unknown>,
             },
           },
         },

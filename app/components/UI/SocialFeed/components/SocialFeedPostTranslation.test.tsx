@@ -50,9 +50,9 @@ const renderTranslation = (
       state: {
         engine: {
           backgroundState: {
-            PreferencesController: options.currentLocale
+            PreferencesController: (options.currentLocale
               ? { currentLocale: options.currentLocale }
-              : {},
+              : {}) as Record<string, unknown>,
             RemoteFeatureFlagController: {
               remoteFeatureFlags: {
                 aiSocialCommentTranslation: {
