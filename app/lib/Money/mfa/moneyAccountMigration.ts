@@ -1,3 +1,7 @@
+import {
+  BindingMigrationRefusedError,
+  moneyAccountLifecycleControllerSelectors,
+} from '@metamask/money-account-lifecycle-controller';
 import Engine from '../../../core/Engine';
 import StorageWrapper from '../../../store/storage-wrapper';
 import Logger from '../../../util/Logger';
@@ -57,15 +61,24 @@ const hasMigratedMoneyAccount = () =>
     Engine.context.MoneyAccountLifecycleController.state.moneyAccounts,
   ).some((lifecycle) => lifecycle.type === 'mfa');
 
+const hasUnfinishedBindingMigrations = (): boolean =>
+  moneyAccountLifecycleControllerSelectors.selectHasUnfinishedBindingMigrations(
+    Engine.context.MoneyAccountLifecycleController.state,
+  );
+
 /**
  * Refreshes lifecycle state and starts migration only when needed. Same for
  * `turn_on`, `retry`, and `resume`. Skips when an MFA account already exists,
- * or when CHOMP is already `migrating` — `startMigration` is not idempotent
- * while a migration is in flight, so we poll instead of calling it again.
+ * or when CHOMP is already `migrating`, unless the lifecycle controller still
+ * has binding migrations to run or a funds transfer to start: then
+ * `startMigration` resumes the migration.
  */
 const startMigrationUnlessDone = async (): Promise<void> => {
   await Engine.context.MoneyAccountLifecycleController.refresh();
-  if (hasMigratedMoneyAccount() || isAnyMoneyAccountMigrating()) {
+  if (
+    (hasMigratedMoneyAccount() || isAnyMoneyAccountMigrating()) &&
+    !hasUnfinishedBindingMigrations()
+  ) {
     return;
   }
   await Engine.context.MoneyAccountLifecycleController.startMigration();
@@ -134,6 +147,19 @@ const waitForMigrationToFinish = async (startedIn: number): Promise<void> => {
   }
 };
 
+const getFailedStep = (
+  error: unknown,
+  phase: MoneyMfaSetupFailedStep,
+): MoneyMfaSetupFailedStep => {
+  if (error instanceof MigrationTimeoutError) {
+    return 'funds_transfer_timeout';
+  }
+  if (error instanceof BindingMigrationRefusedError) {
+    return 'binding_migration_refused';
+  }
+  return phase;
+};
+
 const setStatus = (next: MoneyAccountMigrationStatus) => {
   status = next;
   StorageWrapper.setItem(MONEY_ACCOUNT_MIGRATION_STORAGE_KEY, next).catch(
@@ -192,11 +218,7 @@ export const moneyAccountMigration = {
     } catch (error) {
       if (startedIn === generation) {
         const upgradeFailure = getMoneyUpgradeStepFailure(error);
-        const failedStep =
-          upgradeFailure?.step ??
-          (error instanceof MigrationTimeoutError
-            ? 'funds_transfer_timeout'
-            : phase);
+        const failedStep = upgradeFailure?.step ?? getFailedStep(error, phase);
         const errorName = getErrorName(upgradeFailure?.cause ?? error);
         const isTerminal = upgradeFailure?.isTerminal ?? false;
         const durationMs = Date.now() - startedAt;

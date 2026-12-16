@@ -1,3 +1,8 @@
+import {
+  BindingMigrationIncompleteError,
+  BindingMigrationRefusedError,
+  moneyAccountLifecycleControllerSelectors,
+} from '@metamask/money-account-lifecycle-controller';
 import Engine from '../../../core/Engine';
 import StorageWrapper from '../../../store/storage-wrapper';
 import {
@@ -17,6 +22,13 @@ jest.mock('../../../store/storage-wrapper', () => ({
     getItem: jest.fn(async () => Promise.resolve(null)),
     getItemSync: jest.fn(() => null),
     setItem: jest.fn(async () => Promise.resolve()),
+  },
+}));
+
+jest.mock('@metamask/money-account-lifecycle-controller', () => ({
+  ...jest.requireActual('@metamask/money-account-lifecycle-controller'),
+  moneyAccountLifecycleControllerSelectors: {
+    selectHasUnfinishedBindingMigrations: jest.fn(),
   },
 }));
 
@@ -73,6 +85,9 @@ const mockRefresh = jest.mocked(
   Engine.context.MoneyAccountLifecycleController.refresh,
 );
 const mockIsUnlocked = jest.mocked(Engine.context.KeyringController.isUnlocked);
+const mockHasUnfinishedBindingMigrations = jest.mocked(
+  moneyAccountLifecycleControllerSelectors.selectHasUnfinishedBindingMigrations,
+);
 const lifecycleState = Engine.context.MoneyAccountLifecycleController.state as {
   moneyAccounts: Record<string, { type: string }>;
 };
@@ -92,6 +107,7 @@ describe('moneyAccountMigration', () => {
     mockRefresh.mockReset();
     mockRefresh.mockResolvedValue(undefined);
     mockIsUnlocked.mockReturnValue(true);
+    mockHasUnfinishedBindingMigrations.mockReturnValue(false);
   });
 
   afterEach(() => {
@@ -166,6 +182,29 @@ describe('moneyAccountMigration', () => {
     expect(mockStartMigration).not.toHaveBeenCalled();
     expect(moneyAccountMigration.getStatus()).toBe('done');
     jest.useRealTimers();
+  });
+
+  it('resumes a migrating run whose binding migrations have not finished', async () => {
+    setMoneyAccountType('migrating');
+    mockHasUnfinishedBindingMigrations.mockReturnValue(true);
+
+    await moneyAccountMigration.start('resume');
+
+    expect(mockHasUnfinishedBindingMigrations).toHaveBeenCalledWith(
+      Engine.context.MoneyAccountLifecycleController.state,
+    );
+    expect(mockStartMigration).toHaveBeenCalledTimes(1);
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+  });
+
+  it('runs the unfinished binding migrations of a migrated Money account', async () => {
+    setMoneyAccountType('mfa');
+    mockHasUnfinishedBindingMigrations.mockReturnValue(true);
+
+    await moneyAccountMigration.start('resume');
+
+    expect(mockStartMigration).toHaveBeenCalledTimes(1);
+    expect(moneyAccountMigration.getStatus()).toBe('done');
   });
 
   it('starts a resumed run that CHOMP has not started', async () => {
@@ -598,6 +637,46 @@ describe('moneyAccountMigration', () => {
           error_name: 'Error',
         }),
       );
+    });
+
+    it('tracks start_migration when binding migrations did not complete', async () => {
+      mockStartMigration.mockReset();
+      mockStartMigration.mockRejectedValueOnce(
+        new BindingMigrationIncompleteError('afterLink', []),
+      );
+
+      await moneyAccountMigration.start().catch(() => undefined);
+
+      expect(mockTrackStatus).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          status: 'failed',
+          failed_step: 'start_migration',
+          error_name: 'BindingMigrationIncompleteError',
+          is_terminal: false,
+        }),
+      );
+      expect(moneyAccountMigration.getStatus()).toBe('failed');
+    });
+
+    it('tracks binding_migration_refused when a binding migrator refuses the migration', async () => {
+      mockStartMigration.mockReset();
+      mockStartMigration.mockRejectedValueOnce(
+        new BindingMigrationRefusedError([
+          { migratorId: 'money-account-plus-payer', reason: 'no price' },
+        ]),
+      );
+
+      await moneyAccountMigration.start().catch(() => undefined);
+
+      expect(mockTrackStatus).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          status: 'failed',
+          failed_step: 'binding_migration_refused',
+          error_name: 'BindingMigrationRefusedError',
+          is_terminal: false,
+        }),
+      );
+      expect(moneyAccountMigration.getStatus()).toBe('failed');
     });
 
     it('tracks funds_transfer_status when refreshing keeps failing until the timeout', async () => {

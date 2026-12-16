@@ -28,6 +28,12 @@ describe('readVaultAddress', () => {
     expect(result).toBeUndefined();
   });
 
+  it('returns undefined when the crypto payment has no details', () => {
+    const result = readVaultAddress({ type: 'crypto' });
+
+    expect(result).toBeUndefined();
+  });
+
   it('returns undefined for a card payment method', () => {
     const result = readVaultAddress(cardPaymentMethod);
 

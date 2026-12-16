@@ -81,6 +81,8 @@ describe('upgradeMoneyAccount', () => {
     Engine.context.MoneyAccountLifecycleController.state = {
       moneyAccounts: {},
       addressRegistrations: {},
+      addressRetirements: {},
+      bindingMigrations: null,
     };
     Engine.context.MoneyAccountUpgradeController.state = {
       upgradedAccounts: {},
