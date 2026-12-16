@@ -4710,7 +4710,18 @@
       "retry": "Try again",
       "cash_out": "Cash out",
       "buy": "Buy",
-      "venue_changed": "Your prediction market changed. Close this order to continue."
+      "venue_changed": "Your prediction market changed. Close this order to continue.",
+      "opposite_position": {
+        "reduces_other": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_held_one": "This will sell {{sold}} of your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_remaining_one": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} share.",
+        "closes_other": "This will sell all {{held}} of your {{heldSide}} shares. You won't hold any shares in this market.",
+        "closes_one": "This will sell your {{held}} {{heldSide}} share. You won't hold any shares in this market.",
+        "flips_other": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_held_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_remaining_one": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} share.",
+        "flips_both_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} share."
+      }
     },
     "order_receipt": {
       "filled_title": "Order filled",

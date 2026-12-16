@@ -169,18 +169,27 @@ const createBuyOrderIntent = (
   event: PredictEvent,
   market: PredictMarket,
   outcome: PredictOutcome,
-): PredictOrderFlowIntent => ({
-  action: 'buy',
-  eventId: event.id,
-  venueId: event.venueId,
-  marketId: market.id,
-  side: outcome.side,
-  outcomeLabel: orderOutcomeLabel(market, outcome),
-  eventTitle: event.title,
-  eventImageUrl: event.imageUrl,
-  ...(event.category === undefined ? {} : { category: event.category }),
-  askPrice: outcome.askPrice,
-});
+): PredictOrderFlowIntent => {
+  const oppositeOutcome = market.outcomes.find(
+    (candidate) => candidate.side !== outcome.side,
+  );
+  return {
+    action: 'buy',
+    eventId: event.id,
+    venueId: event.venueId,
+    marketId: market.id,
+    side: outcome.side,
+    outcomeLabel: orderOutcomeLabel(market, outcome),
+    outcomeSideLabel: outcome.label,
+    ...(oppositeOutcome === undefined
+      ? {}
+      : { oppositeOutcomeSideLabel: oppositeOutcome.label }),
+    eventTitle: event.title,
+    eventImageUrl: event.imageUrl,
+    ...(event.category === undefined ? {} : { category: event.category }),
+    askPrice: outcome.askPrice,
+  };
+};
 
 const createCashOutIntent = (
   position: PredictPosition,

@@ -9,7 +9,9 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
+import NetInfo from '@react-native-community/netinfo';
 import { Text, Button } from '@metamask/design-system-react-native';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -94,6 +96,7 @@ const PROBE_BUTTON = 'order-flow-probe-open';
 const SHEET_LOAD = { timeout: 10000 };
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
 /** How many preview requests have reached the stub. */
 let quotesRequested = 0;
@@ -289,14 +292,22 @@ const previewCalls = (): { url: string; body: unknown }[] =>
 const stubBalance = (
   venueStatus?: { termsUrl?: string },
   available = '123.12',
+  positions?: (cursor?: string) => unknown,
 ) =>
-  mockPredictNextMessenger(async (action: string) => {
+  mockPredictNextMessenger(async (action: string, ...params: unknown[]) => {
     if (action === 'PredictPortfolioService:getBalance') {
       return Promise.resolve({
         venueId: 'kalshi',
         currency: 'USD',
         available,
       });
+    }
+    if (action === 'PredictPortfolioService:getPositions') {
+      return Promise.resolve(
+        positions
+          ? positions(params[2] as string | undefined)
+          : { venueId: KALSHI_VENUE_ID, positions: [] },
+      );
     }
     if (action === 'PredictMarketDataService:getVenueStatus') {
       return Promise.resolve({
@@ -3585,6 +3596,263 @@ describe('PredictOrderFlow', () => {
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
     ).toBeOnTheScreen();
+  });
+
+  describe('buying the opposite side of a held Position', () => {
+    const [windowEvent] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+    const windowMarket = windowEvent.markets[0];
+    const [upOutcome] = windowMarket.outcomes;
+    const downPosition = makePredictNextPosition({
+      venueId: KALSHI_VENUE_ID,
+      marketId: windowMarket.id,
+      side: 'no',
+      shares: '5.00',
+      context: {
+        eventId: windowEvent.id,
+        eventTitle: windowEvent.title,
+        marketQuestion: windowMarket.question,
+        outcomeLabel: 'Down',
+      },
+    });
+    const UpDownBuyProbe = () => (
+      <BuyOrderProbe
+        event={windowEvent}
+        market={windowMarket}
+        outcome={upOutcome}
+      />
+    );
+
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({
+        type: 'wifi',
+        isInternetReachable: true,
+      });
+    });
+
+    afterEach(() => {
+      netInfoMock.__resetMockNetInfo();
+    });
+
+    const stubPositions = (positions: readonly unknown[]) =>
+      stubBalance(undefined, '123.12', () => ({
+        venueId: KALSHI_VENUE_ID,
+        positions: [...positions],
+      }));
+
+    /** Flat 90¢ quotes: $2, $5 and $8 buy 2, 5 and 8 shares. */
+    const stubUpDownQuotes = () => {
+      let quoteNumber = 0;
+      stubFetch((_url, init) => {
+        const body = JSON.parse(init?.body as string) as {
+          amount: string;
+          marketId: string;
+          side: string;
+        };
+        quoteNumber += 1;
+        const reply = quoteFlatBook(body.amount, {
+          priceCents: 90,
+          balance: '123.12',
+        });
+        return {
+          ...reply,
+          body: {
+            ...(reply.body as Record<string, unknown>),
+            previewId: `${String(quoteNumber).padStart(8, '0')}-1111-4222-8333-444455556666`,
+            marketId: body.marketId,
+            side: body.side,
+          },
+        };
+      });
+    };
+
+    it('shows the effect on the held opposite side and updates with the entered amount', async () => {
+      stubPositions([downPosition]);
+      stubUpDownQuotes();
+
+      await openSheet(UpDownBuyProbe);
+      await typeAndQuote('2');
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+
+      replaceAmount('2', '5');
+      await awaitQuote();
+      await expectQuoteEnabled();
+
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+      ).toHaveTextContent(
+        "This will sell all 5 of your Down shares. You won't hold any shares in this market.",
+        { exact: true },
+      );
+
+      replaceAmount('5', '8');
+      await awaitQuote();
+      await expectQuoteEnabled();
+
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+      ).toHaveTextContent(
+        "This will sell your 5 Down shares. You'll hold 3 Up shares.",
+        { exact: true },
+      );
+    }, 30000);
+
+    it.each([
+      ['no Position', []],
+      [
+        'a Position on the same side',
+        [makePredictNextPosition({ ...downPosition, side: 'yes' })],
+      ],
+      [
+        'a Position in another Market',
+        [
+          makePredictNextPosition({
+            ...downPosition,
+            marketId: 'KXBTC15M-26NOV261830-15',
+          }),
+        ],
+      ],
+      [
+        'a resolved opposite Position',
+        [makePredictNextPosition({ ...downPosition, status: 'settled' })],
+      ],
+    ] as const)(
+      'shows no note with %s',
+      async (_name, positions) => {
+        stubPositions(positions);
+        stubUpDownQuotes();
+
+        await openSheet(UpDownBuyProbe);
+        await typeAndQuote('2');
+
+        await waitFor(() =>
+          expect(messengerCall).toHaveBeenCalledWith(
+            'PredictPortfolioService:getPositions',
+            KALSHI_VENUE_ID,
+            { limit: 20 },
+          ),
+        );
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+        ).not.toBeOnTheScreen();
+      },
+      30000,
+    );
+
+    it('finds the held opposite Position on a later Positions page', async () => {
+      stubBalance(undefined, '123.12', (cursor) => {
+        if (cursor === undefined) {
+          return {
+            venueId: KALSHI_VENUE_ID,
+            positions: [],
+            nextCursor: 'page-2',
+          };
+        }
+        if (cursor === 'page-2') {
+          return { venueId: KALSHI_VENUE_ID, positions: [downPosition] };
+        }
+        throw new Error(`Unexpected Positions cursor: ${String(cursor)}`);
+      });
+      stubUpDownQuotes();
+
+      await openSheet(UpDownBuyProbe);
+      await typeAndQuote('2');
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+      expect(messengerCall).toHaveBeenCalledWith(
+        'PredictPortfolioService:getPositions',
+        KALSHI_VENUE_ID,
+        { limit: 20 },
+        'page-2',
+      );
+    }, 30000);
+
+    it('places the order directly from the Buy tap while the note is shown', async () => {
+      const previewId = 'b3c2a1d0-1111-4222-8333-444455556666';
+      stubPositions([downPosition]);
+      stubFetch(
+        (_url, init) => {
+          const body = JSON.parse(init?.body as string) as {
+            amount: string;
+            marketId: string;
+            side: string;
+          };
+          const reply = quoteFlatBook(body.amount, {
+            priceCents: 90,
+            balance: '123.12',
+          });
+          return {
+            ...reply,
+            body: {
+              ...(reply.body as Record<string, unknown>),
+              previewId,
+              marketId: body.marketId,
+              side: body.side,
+            },
+          };
+        },
+        {
+          commit: () => ({
+            body: makeReceipt({
+              previewId,
+              marketId: windowMarket.id,
+              side: 'yes',
+              requestedMaxSpend: '2.00',
+              quotedContracts: 2,
+              filledContracts: '2.00',
+              actualSpend: '1.80',
+              averageFillPrice: '0.9000',
+              fee: '0.04',
+              payoutExposure: '2.00',
+            }),
+          }),
+        },
+      );
+
+      await openSheet(UpDownBuyProbe);
+      await typeAndQuote('2');
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+      const buy = screen.getByTestId(PredictOrderFlowTestIds.REVIEW);
+      expect(buy).toHaveTextContent('Buy', { exact: true });
+      fireEvent.press(buy);
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
   });
 
   describe('sell mode (Cash Out)', () => {
