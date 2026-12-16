@@ -85,11 +85,14 @@ jobs:
     permissions:
       contents: read
       id-token: write # AWS OIDC for code signing in build.yml
-    uses: ./.github/workflows/build.yml
+    # build.yml reads ~50 app and signing secrets without declaring them, so it cannot take an explicit list.
+    uses: ./.github/workflows/build.yml # zizmor: ignore[secrets-inherit]
     with:
       build_name: main-exp
       platform: ios
-      source_branch: main
+      # The pushed commit, not the moving main tip, so both apps build the same code under
+      # one version and build number.
+      source_branch: ${{ github.sha }}
       version: ${{ needs.compute-version.outputs.next-version }}
       build_number: ${{ needs.generate-build-version.outputs.build-version }}
     secrets: inherit
@@ -109,7 +112,8 @@ jobs:
       build_version: ${{ needs.build.outputs.semantic_version }}
       build_number: ${{ needs.build.outputs.ios_version_code }}
       distribute_external: true
-    secrets: inherit
+    secrets:
+      AWS_ROLE_APPLE_TESTFLIGHT: ${{ secrets.AWS_ROLE_APPLE_TESTFLIGHT }}
 
   build-internal:
     name: Build iOS MetaMask Internal (exp)
@@ -117,11 +121,12 @@ jobs:
     permissions:
       contents: read
       id-token: write # AWS OIDC for code signing in build.yml
-    uses: ./.github/workflows/build.yml
+    # build.yml reads ~50 app and signing secrets without declaring them, so it cannot take an explicit list.
+    uses: ./.github/workflows/build.yml # zizmor: ignore[secrets-inherit]
     with:
       build_name: main-exp-internal
       platform: ios
-      source_branch: main
+      source_branch: ${{ github.sha }}
       version: ${{ needs.compute-version.outputs.next-version }}
       build_number: ${{ needs.generate-build-version.outputs.build-version }}
     secrets: inherit
@@ -141,4 +146,5 @@ jobs:
       build_version: ${{ needs.build-internal.outputs.semantic_version }}
       build_number: ${{ needs.build-internal.outputs.ios_version_code }}
       distribute_external: true
-    secrets: inherit
+    secrets:
+      AWS_ROLE_APPLE_TESTFLIGHT: ${{ secrets.AWS_ROLE_APPLE_TESTFLIGHT }}
