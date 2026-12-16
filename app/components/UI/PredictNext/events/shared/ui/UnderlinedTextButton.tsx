@@ -23,7 +23,9 @@ interface UnderlinedTextButtonProps {
 /**
  * One line of text with a dotted underline that is a button, such as a
  * Market title or an Outcome label that opens the Market's rules. The
- * button hugs the text and stays within the available width.
+ * underline hugs the text; the button is at least 44pt wide, so a short
+ * word such as "Tie" still has a full-width tap target, and stays within
+ * the available width.
  */
 export const UnderlinedTextButton = ({
   children,
@@ -47,7 +49,7 @@ export const UnderlinedTextButton = ({
       onPress={onPress}
       style={({ pressed }) =>
         tw.style(
-          'self-start max-w-full',
+          'self-start items-start min-w-[44px] max-w-full',
           pressed ? 'opacity-70' : 'opacity-100',
         )
       }

@@ -105,34 +105,46 @@ describe('ChoiceMarketGroupCard', () => {
     ).toBeOnTheScreen();
   });
 
-  it('keeps the rules label and order button as separate actions', () => {
-    const onRulesPress = jest.fn();
-    const onOrder = jest.fn();
+  describe('with market rules', () => {
     const withRules = [sixty, forty].map((market) => ({
       ...market,
       rules: `${market.id} rules`,
     }));
-    render(
-      <ChoiceMarketGroupCard
-        groupKey={GROUP}
-        markets={withRules}
-        describeRow={describeRow}
-        onRulesPress={onRulesPress}
-        onOrder={onOrder}
-      />,
-    );
 
-    fireEvent.press(screen.getByTestId(TestIds.label(GROUP, 'henry-40')));
+    const renderWithRules = () => {
+      const onRulesPress = jest.fn();
+      const onOrder = jest.fn();
+      render(
+        <ChoiceMarketGroupCard
+          groupKey={GROUP}
+          markets={withRules}
+          describeRow={describeRow}
+          onRulesPress={onRulesPress}
+          onOrder={onOrder}
+        />,
+      );
+      return { onRulesPress, onOrder };
+    };
 
-    expect(onRulesPress).toHaveBeenCalledTimes(1);
-    expect(onRulesPress).toHaveBeenCalledWith(withRules[1]);
-    expect(onOrder).not.toHaveBeenCalled();
+    it('opens the row market rules from its label, not an order', () => {
+      const { onRulesPress, onOrder } = renderWithRules();
 
-    fireEvent.press(screen.getByTestId(TestIds.price(GROUP, 'henry-40')));
+      fireEvent.press(screen.getByTestId(TestIds.label(GROUP, 'henry-40')));
 
-    expect(onOrder).toHaveBeenCalledTimes(1);
-    expect(onOrder).toHaveBeenCalledWith(withRules[1], forty.outcomes[0]);
-    expect(onRulesPress).toHaveBeenCalledTimes(1);
+      expect(onRulesPress).toHaveBeenCalledTimes(1);
+      expect(onRulesPress).toHaveBeenCalledWith(withRules[1]);
+      expect(onOrder).not.toHaveBeenCalled();
+    });
+
+    it('opens an order from the price, not the rules', () => {
+      const { onRulesPress, onOrder } = renderWithRules();
+
+      fireEvent.press(screen.getByTestId(TestIds.price(GROUP, 'henry-40')));
+
+      expect(onOrder).toHaveBeenCalledTimes(1);
+      expect(onOrder).toHaveBeenCalledWith(withRules[1], forty.outcomes[0]);
+      expect(onRulesPress).not.toHaveBeenCalled();
+    });
   });
 
   it.each([undefined, '   '])('keeps a label plain with rules %p', (rules) => {
@@ -152,7 +164,9 @@ describe('ChoiceMarketGroupCard', () => {
     fireEvent.press(screen.getByTestId(TestIds.label(GROUP, sixty.id)));
 
     expect(onRulesPress).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: '60+ yards' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: '60+ yards' }),
+    ).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: '40+ yards' })).toBeOnTheScreen();
   });
 

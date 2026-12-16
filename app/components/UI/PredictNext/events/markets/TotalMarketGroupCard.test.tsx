@@ -82,8 +82,12 @@ describe('TotalMarketGroupCard', () => {
   });
 
   it('keeps the Outcome labels plain when the line has no rules', () => {
-    expect(screen.queryByRole('button', { name: 'Over' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Under' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Over' }),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: 'Under' }),
+    ).not.toBeOnTheScreen();
     expect(
       screen.queryByHintText(
         strings('predict.rules.market_accessibility_label'),

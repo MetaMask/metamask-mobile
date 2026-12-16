@@ -88,7 +88,7 @@ describe('OutcomeRow', () => {
       render(<OutcomeRow.Label label="Over" color={TEAM_COLOR} />);
 
       expect(screen.getByText('Over')).toBeOnTheScreen();
-      expect(screen.queryByRole('button')).toBeNull();
+      expect(screen.queryByRole('button')).not.toBeOnTheScreen();
     });
 
     it('makes the label a button with its hint when onLabelPress is given', () => {
@@ -115,6 +115,22 @@ describe('OutcomeRow', () => {
         'accessibilityHint',
         'Opens the rules',
       );
+    });
+
+    it('gives a short label a 44pt tap target that stops short of the price', () => {
+      render(
+        <OutcomeRow.Label
+          label="Tie"
+          color={TEAM_COLOR}
+          onLabelPress={jest.fn()}
+          labelTestID="label"
+        />,
+      );
+
+      const label = screen.getByTestId('label');
+      expect(label).toHaveStyle({ minWidth: 44 });
+      // 12 + 24pt line height + 8 = 44pt tall, with no slop toward the price.
+      expect(label).toHaveProp('hitSlop', { top: 12, bottom: 8, left: 8 });
     });
   });
 

@@ -30,8 +30,10 @@ const Root = ({
   </Box>
 );
 
-// No right slop toward the price pill. Bottom slop stops before the chance line.
-const LABEL_HIT_SLOP = { top: 12, bottom: 4, left: 8 };
+// With the 24pt label this makes a 44pt tall target that ends where the chance
+// line starts (gap-2). No right slop toward the price pill; the button's 44pt
+// minimum width covers short labels such as "Tie".
+const LABEL_HIT_SLOP = { top: 12, bottom: 8, left: 8 };
 
 /**
  * The Outcome label with its chance drawn as a line underneath. With

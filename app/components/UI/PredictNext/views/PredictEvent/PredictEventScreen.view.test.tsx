@@ -1993,56 +1993,63 @@ describe('PredictEventScreen', () => {
     );
   });
 
-  it('opens the full-game Team and first-half tie rules from moneyline labels', async () => {
-    const game = makePredictNextLaidOutGameEvent();
-    resolveEventForRoute({
-      ...game,
-      rules: undefined,
-      markets: game.markets.map((market) => ({
-        ...market,
-        rules: `Rules for ${market.id}.`,
-      })),
-    });
-    const view = renderPredictEventScreen(routeParams);
+  describe('moneyline labels', () => {
     const awayLabel = MoneylineMarketGroupCardTestIds.label(
       'nfl-composite:moneyline',
       'nfl-composite-away-market',
     );
-    await view.findByTestId(awayLabel);
-
-    fireEvent.press(view.getByTestId(awayLabel));
-
-    await waitFor(() =>
-      expect(
-        view.getByText('Rules for nfl-composite-away-market.'),
-      ).toBeOnTheScreen(),
-    );
-
-    fireEvent.press(view.getByTestId(RulesBottomSheetTestIds.CLOSE_BUTTON));
-    await waitFor(() =>
-      expect(
-        view.queryByTestId(RulesBottomSheetTestIds.SHEET),
-      ).not.toBeOnTheScreen(),
-    );
-    fireEvent.press(
-      within(
-        view.getByTestId(EventMarketLayoutSectionTestIds.section('moneyline')),
-      ).getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
-    );
-
     const tieLabel = MoneylineMarketGroupCardTestIds.label(
       'nfl-composite-1h:moneyline',
       'nfl-composite-1h-tie',
     );
-    await view.findByTestId(tieLabel);
-    expect(view.queryByTestId(awayLabel)).not.toBeOnTheScreen();
-    fireEvent.press(view.getByTestId(tieLabel));
 
-    await waitFor(() =>
-      expect(
-        view.getByText('Rules for nfl-composite-1h-tie.'),
-      ).toBeOnTheScreen(),
-    );
+    const renderGameWithMarketRules = () => {
+      const game = makePredictNextLaidOutGameEvent();
+      resolveEventForRoute({
+        ...game,
+        rules: undefined,
+        markets: game.markets.map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      return renderPredictEventScreen(routeParams);
+    };
+
+    it('opens the full-game Team rules from its label', async () => {
+      const view = renderGameWithMarketRules();
+      await view.findByTestId(awayLabel);
+
+      fireEvent.press(view.getByTestId(awayLabel));
+
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-away-market.'),
+        ).toBeOnTheScreen(),
+      );
+    });
+
+    it('opens the first-half tie rules from its label', async () => {
+      const view = renderGameWithMarketRules();
+      await view.findByTestId(awayLabel);
+      fireEvent.press(
+        within(
+          view.getByTestId(
+            EventMarketLayoutSectionTestIds.section('moneyline'),
+          ),
+        ).getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
+      );
+      await view.findByTestId(tieLabel);
+
+      fireEvent.press(view.getByTestId(tieLabel));
+
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-1h-tie.'),
+        ).toBeOnTheScreen(),
+      );
+      expect(view.queryByTestId(awayLabel)).not.toBeOnTheScreen();
+    });
   });
 
   it.each(['first_half', 'second_half'])(
