@@ -1,8 +1,4 @@
-import {
-  AppState,
-  type AppStateStatus,
-  type NativeEventSubscription,
-} from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import Logger from '../../util/Logger';
 import { ensureError } from '../../util/errorUtils';
 import type {
@@ -18,14 +14,6 @@ type NormalizableAppState =
   | null
   | undefined;
 
-let state: AppLifecycleState = normalizeAppLifecycleState(
-  AppState.currentState,
-);
-// True once the app has entered background; cold start is only delivered before then.
-let hasEnteredBackground = state === 'background';
-// Set by the test helpers so RN's currentState cannot overwrite an injected state.
-let isUsingTestState = false;
-let nativeSubscription: NativeEventSubscription | null = null;
 const listeners = new Set<AppLifecycleListener>();
 
 function normalizeAppLifecycleState(
@@ -41,21 +29,19 @@ function normalizeAppLifecycleState(
   return 'active';
 }
 
-function notifyListener(
-  listener: AppLifecycleListener,
-  change: AppLifecycleChange,
-): void {
-  try {
-    listener(change);
-  } catch (error) {
-    Logger.error(ensureError(error), 'app lifecycle: listener threw');
-  }
-}
+let state: AppLifecycleState = normalizeAppLifecycleState(
+  AppState.currentState,
+);
 
 function notifyListeners(change: AppLifecycleChange): void {
   for (const listener of [...listeners]) {
-    if (listeners.has(listener)) {
-      notifyListener(listener, change);
+    if (!listeners.has(listener)) {
+      continue;
+    }
+    try {
+      listener(change);
+    } catch (error) {
+      Logger.error(ensureError(error), 'app lifecycle: listener threw');
     }
   }
 }
@@ -66,108 +52,43 @@ function applyState(nextState: AppLifecycleState): void {
     return;
   }
   state = nextState;
-  if (nextState === 'background') {
-    hasEnteredBackground = true;
-  }
-  if (previous === 'background' && nextState === 'active') {
-    notifyListeners({ previous, current: nextState, reason: 'resume' });
-    return;
-  }
   notifyListeners({ previous, current: nextState });
 }
 
-function handleNativeStateChange(rawState: AppStateStatus): void {
-  applyState(normalizeAppLifecycleState(rawState));
-}
-
-function detachNativeListener(): void {
-  nativeSubscription?.remove();
-  nativeSubscription = null;
-}
-
-function ensureNativeListener(): void {
-  if (nativeSubscription) {
-    return;
-  }
-  if (!isUsingTestState) {
-    state = normalizeAppLifecycleState(AppState.currentState);
-    if (state === 'background') {
-      hasEnteredBackground = true;
-    }
-  }
-  nativeSubscription = AppState.addEventListener(
-    'change',
-    handleNativeStateChange,
-  );
-}
+// Attached once for the process lifetime so state never depends on who is subscribed.
+AppState.addEventListener('change', (rawState: AppStateStatus) =>
+  applyState(normalizeAppLifecycleState(rawState)),
+);
 
 /**
  * Returns the current normalized app lifecycle state.
  */
 export function getAppLifecycleState(): AppLifecycleState {
-  if (!isUsingTestState && !nativeSubscription) {
-    state = normalizeAppLifecycleState(AppState.currentState);
-    if (state === 'background') {
-      hasEnteredBackground = true;
-    }
-  }
   return state;
 }
 
 /**
- * Subscribes to normalized lifecycle transitions with one shared React Native
- * AppState listener. A subscriber created before the app first enters
- * background also receives a `cold-start` event.
+ * Subscribes to normalized lifecycle transitions. Listeners are isolated: a
+ * throwing listener is logged and does not stop the others.
  */
 export function subscribeAppLifecycle(
   listener: AppLifecycleListener,
 ): () => void {
   listeners.add(listener);
-  ensureNativeListener();
-  if (!hasEnteredBackground && state === 'active') {
-    notifyListener(listener, {
-      previous: 'active',
-      current: 'active',
-      reason: 'cold-start',
-    });
-  }
   return () => {
-    if (!listeners.delete(listener)) {
-      return;
-    }
-    if (listeners.size === 0) {
-      detachNativeListener();
-    }
+    listeners.delete(listener);
   };
 }
 
 /**
- * State-only subscription for `useSyncExternalStore`. Skips the synthetic
- * cold-start event because the snapshot is already available on mount.
- */
-export function subscribeAppLifecycleState(
-  onStoreChange: () => void,
-): () => void {
-  return subscribeAppLifecycle((change) => {
-    if (change.reason === 'cold-start') {
-      return;
-    }
-    onStoreChange();
-  });
-}
-
-/**
- * Removes the shared listener and clears state for tests. Pass a state to
- * emulate a specific starting point without touching React Native's mock.
+ * Clears subscribers and sets the state for tests. Pass a state to emulate a
+ * specific starting point without touching React Native's mock.
  */
 export function resetAppLifecycleForTests(
-  initialState?: AppLifecycleState,
+  initialState: AppLifecycleState = 'active',
 ): void {
   listeners.clear();
-  detachNativeListener();
-  state = initialState ?? normalizeAppLifecycleState(AppState.currentState);
-  hasEnteredBackground = state === 'background';
-  isUsingTestState = true;
+  state = initialState;
 }
 
 /**
@@ -176,6 +97,5 @@ export function resetAppLifecycleForTests(
 export function emitAppLifecycleStateForTests(
   rawState: NormalizableAppState,
 ): void {
-  isUsingTestState = true;
   applyState(normalizeAppLifecycleState(rawState));
 }

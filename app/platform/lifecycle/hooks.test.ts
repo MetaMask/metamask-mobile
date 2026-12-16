@@ -1,5 +1,4 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { AppState } from 'react-native';
 import {
   useAppLifecycleState,
   useOnAppBackground,
@@ -11,9 +10,6 @@ describe('app lifecycle hooks', () => {
   const lifecycle = createFakeAppLifecycle();
 
   beforeEach(() => {
-    (AppState.addEventListener as jest.Mock).mockImplementation(() => ({
-      remove: jest.fn(),
-    }));
     lifecycle.reset('active');
   });
 
@@ -40,7 +36,7 @@ describe('app lifecycle hooks', () => {
   });
 
   describe('useOnAppForeground', () => {
-    it('ignores cold start by default and runs on resume', () => {
+    it('does not run on mount and runs on resume', () => {
       const handler = jest.fn();
       renderHook(() => useOnAppForeground(handler));
 
@@ -52,23 +48,6 @@ describe('app lifecycle hooks', () => {
       });
 
       expect(handler).toHaveBeenCalledTimes(1);
-      expect(handler).toHaveBeenCalledWith('resume');
-    });
-
-    it('runs on cold start when includeColdStart is true', () => {
-      const handler = jest.fn();
-      renderHook(() => useOnAppForeground(handler, { includeColdStart: true }));
-
-      expect(handler).toHaveBeenCalledTimes(1);
-      expect(handler).toHaveBeenCalledWith('cold-start');
-
-      act(() => {
-        lifecycle.background();
-        lifecycle.foreground();
-      });
-
-      expect(handler).toHaveBeenCalledTimes(2);
-      expect(handler).toHaveBeenLastCalledWith('resume');
     });
 
     it('does not treat inactive -> active as a foreground event', () => {
@@ -79,18 +58,6 @@ describe('app lifecycle hooks', () => {
         lifecycle.inactive();
         lifecycle.foreground();
       });
-
-      expect(handler).not.toHaveBeenCalled();
-    });
-
-    it('does not deliver cold start to a subscriber mounted after background', () => {
-      act(() => {
-        lifecycle.background();
-        lifecycle.foreground();
-      });
-
-      const handler = jest.fn();
-      renderHook(() => useOnAppForeground(handler, { includeColdStart: true }));
 
       expect(handler).not.toHaveBeenCalled();
     });
@@ -111,7 +78,7 @@ describe('app lifecycle hooks', () => {
       });
 
       expect(first).not.toHaveBeenCalled();
-      expect(second).toHaveBeenCalledWith('resume');
+      expect(second).toHaveBeenCalledTimes(1);
     });
 
     it('stops handling after unmount', () => {

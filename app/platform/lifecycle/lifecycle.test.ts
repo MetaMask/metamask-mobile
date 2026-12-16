@@ -1,49 +1,44 @@
 import { AppState, type AppStateStatus } from 'react-native';
 import Logger from '../../util/Logger';
+import { getAppLifecycleState, subscribeAppLifecycle } from '.';
 import {
-  getAppLifecycleState,
+  emitAppLifecycleStateForTests,
   resetAppLifecycleForTests,
-  subscribeAppLifecycle,
-} from '.';
-import { emitAppLifecycleStateForTests } from './lifecycle';
+} from './lifecycle';
 import { createFakeAppLifecycle } from './testUtils';
 
 jest.mock('../../util/Logger');
 
 type NativeAppStateListener = (state: AppStateStatus) => void;
 
-const COLD_START = {
-  previous: 'active',
-  current: 'active',
-  reason: 'cold-start',
-};
+// The module attaches its native listener once at import time; grab it before any mock reset.
+const [, emitNative] = jest.mocked(AppState.addEventListener).mock
+  .calls[0] as unknown as ['change', NativeAppStateListener];
 
 describe('app lifecycle capability', () => {
-  let emitNative: NativeAppStateListener;
-  let removeNativeListener: jest.Mock;
   const lifecycle = createFakeAppLifecycle();
 
   beforeEach(() => {
     resetAppLifecycleForTests('active');
-    jest.resetAllMocks();
-    removeNativeListener = jest.fn();
-    jest
-      .mocked(AppState.addEventListener)
-      .mockImplementation((_event, listener) => {
-        emitNative = listener;
-        return { remove: removeNativeListener };
-      });
-    Object.defineProperty(AppState, 'currentState', {
-      configurable: true,
-      value: 'active',
-    });
+    jest.mocked(Logger.error).mockClear();
+  });
+
+  it('attaches a single native listener at import and none per subscriber', () => {
+    const unsubscribeFirst = subscribeAppLifecycle(jest.fn());
+    const unsubscribeSecond = subscribeAppLifecycle(jest.fn());
+
+    expect(AppState.addEventListener).toHaveBeenCalledTimes(1);
+    expect(AppState.addEventListener).toHaveBeenCalledWith(
+      'change',
+      expect.any(Function),
+    );
+    unsubscribeFirst();
+    unsubscribeSecond();
   });
 
   it('handles iOS active -> inactive -> background -> active', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);
-    expect(listener).toHaveBeenCalledWith(COLD_START);
-    listener.mockClear();
 
     emitNative('inactive');
     emitNative('background');
@@ -52,143 +47,76 @@ describe('app lifecycle capability', () => {
     expect(listener.mock.calls).toEqual([
       [{ previous: 'active', current: 'inactive' }],
       [{ previous: 'inactive', current: 'background' }],
-      [
-        {
-          previous: 'background',
-          current: 'active',
-          reason: 'resume',
-        },
-      ],
+      [{ previous: 'background', current: 'active' }],
     ]);
     expect(getAppLifecycleState()).toBe('active');
-    expect(AppState.addEventListener).toHaveBeenCalledTimes(1);
-    expect(AppState.addEventListener).toHaveBeenCalledWith(
-      'change',
-      expect.any(Function),
-    );
     unsubscribe();
   });
 
   it('handles Android active -> background -> active', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);
-    listener.mockClear();
 
     emitNative('background');
     emitNative('active');
 
     expect(listener.mock.calls).toEqual([
       [{ previous: 'active', current: 'background' }],
-      [
-        {
-          previous: 'background',
-          current: 'active',
-          reason: 'resume',
-        },
-      ],
+      [{ previous: 'background', current: 'active' }],
     ]);
     unsubscribe();
   });
 
-  it('treats inactive -> active as a state change only, not a resume', () => {
+  it('ignores repeated state reports', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);
-    listener.mockClear();
 
-    emitNative('inactive');
-    emitNative('active');
+    emitNative('background');
+    emitNative('background');
 
-    const changes = listener.mock.calls.map(([change]) => change);
-    expect(changes).toEqual([
-      { previous: 'active', current: 'inactive' },
-      { previous: 'inactive', current: 'active' },
-    ]);
-    expect(changes[1].reason).toBeUndefined();
+    expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
 
-  it('reports entering background from inactive and ignores repeated background', () => {
+  it('tracks state transitions that happen while nobody is subscribed', () => {
+    emitNative('background');
+    emitNative('active');
+
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);
-    listener.mockClear();
-
-    emitNative('inactive');
     emitNative('background');
-    emitNative('background');
-    emitNative('active');
 
-    expect(listener.mock.calls).toEqual([
-      [{ previous: 'active', current: 'inactive' }],
-      [{ previous: 'inactive', current: 'background' }],
-      [
-        {
-          previous: 'background',
-          current: 'active',
-          reason: 'resume',
-        },
-      ],
-    ]);
+    expect(listener).toHaveBeenCalledWith({
+      previous: 'active',
+      current: 'background',
+    });
     unsubscribe();
   });
 
-  it('delivers cold start only while the app has not entered background', () => {
-    const first = jest.fn();
-    const unsubscribeFirst = subscribeAppLifecycle(first);
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(first).toHaveBeenCalledWith(COLD_START);
+  it.each([null, 'unknown', 'extension'] as const)(
+    'normalizes native state %p to active',
+    (rawState) => {
+      resetAppLifecycleForTests('background');
 
-    emitNative('background');
-    const second = jest.fn();
-    const unsubscribeSecond = subscribeAppLifecycle(second);
-    expect(second).not.toHaveBeenCalled();
+      emitNative(rawState as unknown as AppStateStatus);
 
-    emitNative('active');
-    expect(first).toHaveBeenLastCalledWith({
-      previous: 'background',
-      current: 'active',
-      reason: 'resume',
-    });
-    expect(second).toHaveBeenCalledWith({
-      previous: 'background',
-      current: 'active',
-      reason: 'resume',
-    });
-
-    const third = jest.fn();
-    const unsubscribeThird = subscribeAppLifecycle(third);
-    expect(third).not.toHaveBeenCalled();
-
-    unsubscribeFirst();
-    unsubscribeSecond();
-    unsubscribeThird();
-  });
-
-  it.each([null, 'unknown'])(
-    'normalizes initial React Native state %p to active',
-    (currentState) => {
-      Object.defineProperty(AppState, 'currentState', {
-        configurable: true,
-        value: currentState,
-      });
-
-      let unsubscribe: (() => void) | undefined;
-
-      jest.isolateModules(() => {
-        const isolated =
-          jest.requireActual<typeof import('./lifecycle')>('./lifecycle');
-        const listener = jest.fn();
-
-        expect(isolated.getAppLifecycleState()).toBe('active');
-        unsubscribe = isolated.subscribeAppLifecycle(listener);
-        expect(listener).toHaveBeenCalledWith(COLD_START);
-      });
-
-      unsubscribe?.();
+      expect(getAppLifecycleState()).toBe('active');
     },
   );
 
+  it('does not call a listener that unsubscribes during a notification', () => {
+    const second = jest.fn();
+    let unsubscribeSecond: () => void = () => undefined;
+    const unsubscribeFirst = subscribeAppLifecycle(() => unsubscribeSecond());
+    unsubscribeSecond = subscribeAppLifecycle(second);
+
+    emitNative('background');
+
+    expect(second).not.toHaveBeenCalled();
+    unsubscribeFirst();
+  });
+
   it('isolates a throwing listener and still notifies the others', () => {
-    resetAppLifecycleForTests('background');
     const failure = new Error('listener failed');
     const throwing = jest.fn(() => {
       throw failure;
@@ -197,93 +125,46 @@ describe('app lifecycle capability', () => {
     const unsubscribeThrowing = subscribeAppLifecycle(throwing);
     const unsubscribeHealthy = subscribeAppLifecycle(healthy);
 
-    expect(() => emitNative('active')).not.toThrow();
+    expect(() => emitNative('background')).not.toThrow();
 
     expect(healthy).toHaveBeenCalledWith({
-      previous: 'background',
-      current: 'active',
-      reason: 'resume',
+      previous: 'active',
+      current: 'background',
     });
     expect(Logger.error).toHaveBeenCalledWith(
       failure,
       'app lifecycle: listener threw',
     );
-
     unsubscribeThrowing();
     unsubscribeHealthy();
   });
 
-  it('isolates a listener that throws during cold start', () => {
-    const failure = new Error('cold start failed');
-    const throwing = jest.fn(() => {
-      throw failure;
-    });
-    const healthy = jest.fn();
-
-    expect(() => {
-      subscribeAppLifecycle(throwing);
-      subscribeAppLifecycle(healthy);
-    }).not.toThrow();
-
-    expect(healthy).toHaveBeenCalledWith(COLD_START);
-    expect(Logger.error).toHaveBeenCalledWith(
-      failure,
-      'app lifecycle: listener threw',
-    );
-  });
-
-  it('unsubscribes listeners and removes the shared listener with the last consumer', () => {
-    const first = jest.fn();
-    const second = jest.fn();
-    const unsubscribeFirst = subscribeAppLifecycle(first);
-    const unsubscribeSecond = subscribeAppLifecycle(second);
-    first.mockClear();
-    second.mockClear();
-
-    expect(AppState.addEventListener).toHaveBeenCalledTimes(1);
-
-    unsubscribeFirst();
-    unsubscribeFirst();
-    expect(removeNativeListener).not.toHaveBeenCalled();
-    emitNative('background');
-    expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledWith({
-      previous: 'active',
-      current: 'background',
-    });
-
-    unsubscribeSecond();
-    expect(removeNativeListener).toHaveBeenCalledTimes(1);
-
-    const unsubscribeThird = subscribeAppLifecycle(jest.fn());
-    expect(AppState.addEventListener).toHaveBeenCalledTimes(2);
-    unsubscribeThird();
-    expect(removeNativeListener).toHaveBeenCalledTimes(2);
-  });
-
-  it('resets state, listeners, and the shared subscription for tests', () => {
+  it('stops notifying a listener after it unsubscribes', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);
-    emitNative('background');
-    expect(listener).toHaveBeenCalledTimes(2);
 
-    resetAppLifecycleForTests('active');
-
-    expect(getAppLifecycleState()).toBe('active');
-    expect(removeNativeListener).toHaveBeenCalledTimes(1);
-
-    emitAppLifecycleStateForTests('inactive');
-    expect(getAppLifecycleState()).toBe('inactive');
-    expect(listener).toHaveBeenCalledTimes(2);
     unsubscribe();
+    unsubscribe();
+    emitNative('background');
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('resets state and listeners for tests', () => {
+    const listener = jest.fn();
+    subscribeAppLifecycle(listener);
+
+    resetAppLifecycleForTests('inactive');
+
+    expect(getAppLifecycleState()).toBe('inactive');
+    emitAppLifecycleStateForTests('background');
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it('exposes a fake lifecycle driver for feature tests', () => {
     lifecycle.reset('active');
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);
-    expect(listener).toHaveBeenCalledWith(COLD_START);
-    listener.mockClear();
 
     lifecycle.background();
     lifecycle.foreground();
@@ -292,13 +173,7 @@ describe('app lifecycle capability', () => {
     expect(lifecycle.getState()).toBe('inactive');
     expect(listener.mock.calls).toEqual([
       [{ previous: 'active', current: 'background' }],
-      [
-        {
-          previous: 'background',
-          current: 'active',
-          reason: 'resume',
-        },
-      ],
+      [{ previous: 'background', current: 'active' }],
       [{ previous: 'active', current: 'inactive' }],
     ]);
     unsubscribe();
