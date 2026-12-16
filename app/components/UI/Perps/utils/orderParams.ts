@@ -42,9 +42,8 @@ export interface BuildPerpsOrderTrackingDataInput {
      * is omitted from the event rather than tracked as $0. A confirmed zero
      * is a real rate and still tracks.
      */
-    totalFee?: number;
-    totalFeeRate?: number;
-    metamaskFee?: number;
+    totalFee: number | undefined;
+    metamaskFee: number | undefined;
     metamaskFeeRate: number | undefined;
     feeDiscountPercentage?: number;
     estimatedPoints?: number;
@@ -69,6 +68,37 @@ export interface BuildPerpsOrderTrackingDataInput {
   maxSlippageSource?: MaxSlippageSource;
   estimatedSlippageBps?: number;
 }
+
+type CoreTrackingData = NonNullable<OrderTrackingData>;
+
+/** Tracking fields as Mobile knows them: fee and price may still be unknown. */
+export type TrackingDataInput = Omit<
+  CoreTrackingData,
+  'totalFee' | 'marketPrice'
+> & {
+  totalFee: number | null | undefined;
+  marketPrice: number | null | undefined;
+};
+
+/** Cancelling or editing an order charges no fee. */
+export const NO_ORDER_ACTION_FEE_USD = 0;
+
+/**
+ * The Core tracking payload. An unknown fee or price is left out, never sent
+ * as 0.
+ *
+ * @param input - Tracking fields with a possibly unknown fee or price.
+ * @returns The Core tracking payload.
+ */
+export const toCoreTrackingData = ({
+  totalFee,
+  marketPrice,
+  ...rest
+}: TrackingDataInput): CoreTrackingData => ({
+  ...rest,
+  ...(typeof totalFee === 'number' ? { totalFee } : {}),
+  ...(typeof marketPrice === 'number' ? { marketPrice } : {}),
+});
 
 /**
  * Pure assembly of the Perps order `trackingData` MetaMetrics payload shared by
@@ -98,10 +128,7 @@ export const buildPerpsOrderTrackingData = ({
   estimatedSlippageBps,
 }: BuildPerpsOrderTrackingDataInput): OrderTrackingData => ({
   marginUsed: Number(marginRequired),
-  ...(feeResults.totalFeeRate !== undefined
-    ? { totalFee: feeResults.totalFee }
-    : {}),
-  marketPrice,
+  ...toCoreTrackingData({ totalFee: feeResults.totalFee, marketPrice }),
   ...(feeResults.metamaskFeeRate !== undefined
     ? { metamaskFee: feeResults.metamaskFee }
     : {}),
@@ -315,6 +342,8 @@ export const buildEditOrderParamsFromOrder = ({
     ...(order.stopLossPrice?.trim()
       ? { stopLossPrice: order.stopLossPrice }
       : {}),
+    // Edit on the order's venue, or Core falls back to the default one.
+    ...(order.providerId !== undefined ? { providerId: order.providerId } : {}),
     trackingData,
   };
 };

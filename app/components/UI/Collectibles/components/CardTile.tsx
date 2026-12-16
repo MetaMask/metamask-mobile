@@ -21,9 +21,10 @@ import { CardRarityGlow } from './CardRarityGlow';
 interface Props {
   card: CollectiblesInventoryCard;
   buybackLabel?: string;
+  onPress?: () => void;
 }
 
-export function CardTile({ card, buybackLabel }: Props) {
+export function CardTile({ card, buybackLabel, onPress }: Readonly<Props>) {
   const { formatCurrency } = useFormatters();
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
@@ -40,6 +41,7 @@ export function CardTile({ card, buybackLabel }: Props) {
 
   return (
     <Pressable
+      onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={strings('collectibles.collection.card_label', {
         name,

@@ -11,6 +11,7 @@ import {
   ORDER_SLIPPAGE_CONFIG,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
+  calculateCloseSize,
   calculateSignedRoEForPrice,
   estimateCloseReceive,
   type InputMethod,
@@ -61,7 +62,6 @@ import { matchesPerpsProvider } from '../utils/marketUtils';
 import { resolveOracleReferencePrice } from '../utils/orderUtils';
 import { toPerpsEntryAttribution } from '../utils/perpsAnalyticsAttribution';
 import {
-  calculateCloseAmountFromPercentage,
   calculatePercentageFromTokenAmount,
   formatCloseAmountUSD,
   validateCloseAmountLimits,
@@ -137,6 +137,9 @@ function readAssetKeypadCommit(params: {
       : typedClose.amount,
   };
 }
+
+/** Nothing to close yet: validation blocks a zero amount. */
+const EMPTY_CLOSE_AMOUNT = { closeAmount: '0', calculatedUSDString: '0.00' };
 
 export interface UsePerpsClosePositionFormOptions {
   /** Overrides `navigation.goBack()` so a sheet can animate closed first. */
@@ -332,6 +335,8 @@ export function usePerpsClosePositionForm(
   const effectiveOrderType: OrdinaryOrderType = isClosePositionLimitOrderEnabled
     ? orderType
     : 'market';
+  // Market closes keep Core's 300 bps default: the close sheet does not show
+  // the saved max slippage, so a tight saved value must not fail closes.
   const effectiveMaxSlippageBps =
     effectiveOrderType === 'limit'
       ? ORDER_SLIPPAGE_CONFIG.DefaultLimitSlippageBps
@@ -486,10 +491,7 @@ export function usePerpsClosePositionForm(
   const resolveDisplayedCloseAmount = useCallback(
     (percentage: number) => {
       if (isLoadingMarketData) {
-        return {
-          closeAmount: '0',
-          calculatedUSDString: '0.00',
-        };
+        return EMPTY_CLOSE_AMOUNT;
       }
 
       if (exactCloseTokenAmount !== null && percentage === closePercentage) {
@@ -508,16 +510,21 @@ export function usePerpsClosePositionForm(
       const szDecimals =
         marketData?.szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals;
 
-      const { tokenAmount, usdValue } = calculateCloseAmountFromPercentage({
-        percentage,
+      const closeSize = calculateCloseSize({
         positionSize: absSize,
-        currentPrice: effectivePrice,
-        szDecimals,
+        price: effectivePrice,
+        sizeDecimals: szDecimals,
+        percent: percentage,
       });
 
+      // An unusable price sizes nothing, as while market data loads.
+      if (closeSize === undefined) {
+        return EMPTY_CLOSE_AMOUNT;
+      }
+
       return {
-        closeAmount: tokenAmount.toString(),
-        calculatedUSDString: formatCloseAmountUSD(usdValue),
+        closeAmount: closeSize.size.toString(),
+        calculatedUSDString: formatCloseAmountUSD(closeSize.usdValue),
       };
     },
     [
@@ -657,9 +664,12 @@ export function usePerpsClosePositionForm(
   const receiveAmount = closeEstimate.receive;
 
   // Get minimum order amount for this asset
-  const { minimumOrderAmount } = useMinimumOrderAmount({
-    asset: position.symbol,
-  });
+  const { minimumOrderAmount, maxOraclePriceDeviation } = useMinimumOrderAmount(
+    {
+      asset: position.symbol,
+      providerId: livePosition.providerId,
+    },
+  );
 
   // Calculate remaining position value after partial close
   const remainingPositionValue = positionValue * (1 - closePercentage / 100);
@@ -678,6 +688,7 @@ export function usePerpsClosePositionForm(
     // closingValue below.
     currentPrice,
     referencePrice,
+    maxOraclePriceDeviation,
     positionSize: absSize,
     positionValue,
     minimumOrderAmount,

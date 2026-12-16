@@ -1,11 +1,10 @@
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags, selectFeatureFlagThresholdGroups } from '..';
 import { selectSocialLeaderboardEnabled } from '../socialLeaderboard';
-import { selectHasSocialEarlyAccess } from '../../../core/redux/slices/socialEarlyAccess';
 import { SOCIAL_V1_AB_KEY, SocialV1Variant } from '../../../constants/socialV1';
 import { resolveABTestAssignment } from '../../../util/abTest';
 
-/** The user's TSA-1122 bucket alone, without early access. */
+/** The user's TSA-1122 bucket. Removed together with the A/B flag. */
 export const selectIsSocialV1Treatment = createSelector(
   selectRemoteFeatureFlags,
   selectFeatureFlagThresholdGroups,
@@ -18,21 +17,16 @@ export const selectIsSocialV1Treatment = createSelector(
     ).variantName === SocialV1Variant.Treatment,
 );
 
-/** Social V1 bundle access: the treatment bucket, or early access whatever the bucket. */
-export const selectHasSocialV1Access = createSelector(
-  selectIsSocialV1Treatment,
-  selectHasSocialEarlyAccess,
-  (isTreatment, hasEarlyAccess) => isTreatment || hasEarlyAccess,
-);
+/** Social V1 bundle access: the treatment bucket. */
+export const selectHasSocialV1Access = selectIsSocialV1Treatment;
 
 /**
- * Social V1 surfaces that also require the leaderboard flag. Early access
- * skips that flag too.
+ * Social V1 surfaces that also respect the leaderboard kill switch
+ * (`aiSocialLeaderboardEnabled`).
  */
 export const selectIsSocialV1Enabled = createSelector(
   selectSocialLeaderboardEnabled,
   selectIsSocialV1Treatment,
-  selectHasSocialEarlyAccess,
-  (isSocialLeaderboardEnabled, isTreatment, hasEarlyAccess) =>
-    hasEarlyAccess || (isSocialLeaderboardEnabled && isTreatment),
+  (isSocialLeaderboardEnabled, isTreatment) =>
+    isSocialLeaderboardEnabled && isTreatment,
 );

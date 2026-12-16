@@ -19,11 +19,13 @@ import {
 import {
   PerpsMeasurementName,
   PERFORMANCE_CONFIG,
+  PERPS_DISPLAY_PRECISION,
   formatAccountToCaipAccountId,
   type OrderType,
   type PerpsFeeSource,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
+import { formatPercentage } from '../utils/formatUtils';
 import { determineMakerStatus } from '../utils/orderUtils';
 import { getStreamManagerInstance } from '../providers/PerpsStreamManager';
 
@@ -40,8 +42,8 @@ let pointsCalculationCache: {
  * Fee calculation result with loading states
  */
 export interface OrderFeesResult {
-  /** Total fee in USD (protocol + MetaMask) */
-  totalFee: number;
+  /** Total fee in USD (protocol + MetaMask); undefined while the rate is unknown */
+  totalFee: number | undefined;
   /** Total fee rate as decimal (protocol + MetaMask) - undefined means unavailable/error state */
   totalFeeRate: number | undefined;
   /**
@@ -49,11 +51,11 @@ export interface OrderFeesResult {
    * Equals `totalFee` when no discount is in effect. Consumers use this to
    * display a struck-through "original" fee alongside the discounted one.
    */
-  undiscountedTotalFee: number;
-  /** Protocol trading fee in USD */
-  protocolFee: number;
-  /** MetaMask service fee in USD */
-  metamaskFee: number;
+  undiscountedTotalFee: number | undefined;
+  /** Protocol trading fee in USD; undefined while the rate is unknown */
+  protocolFee: number | undefined;
+  /** MetaMask service fee in USD; undefined while the rate is unknown */
+  metamaskFee: number | undefined;
   /** Protocol fee rate as decimal (e.g., 0.00045 for 0.045%) - undefined means unavailable/error state */
   protocolFeeRate: number | undefined;
   /** MetaMask fee rate as decimal (e.g., 0.01 for 1%) - undefined means unavailable/error state */
@@ -191,7 +193,7 @@ export function usePerpsOrderFees({
       tradeAmount: string,
       tradeCoin: string,
       isClose: boolean,
-      actualFeeUSD?: number,
+      actualFeeUSD: number,
     ): Promise<EstimatedPointsDto | null> => {
       try {
         const amountNum = Number.parseFloat(tradeAmount || '0');
@@ -207,16 +209,13 @@ export function usePerpsOrderFees({
           return null;
         }
 
-        // Use provided actual fee or calculate with base rate as fallback
-        const estimatedFeeUSD = actualFeeUSD ?? amountNum * 0.001; // 0.1% = 10bps default
-
         const estimatePointsDto: EstimatePointsDto = {
           activityType: 'PERPS',
           account: caipAccountId,
           activityContext: {
             perpsContext: {
               type: isClose ? 'CLOSE_POSITION' : 'OPEN_POSITION',
-              usdFeeValue: estimatedFeeUSD.toString(),
+              usdFeeValue: actualFeeUSD.toString(),
               coin: tradeCoin, // EstimatePerpsContextDto uses 'coin' field
             },
           },
@@ -291,9 +290,6 @@ export function usePerpsOrderFees({
   // Drives the error handling: a failed read with no rates settles into the
   // unavailable state, one with rates keeps them current (core's contract).
   const hasQuotedRatesRef = useRef(false);
-  // The venue|market|side identity the current rates were quoted for. An
-  // amount change keeps it; anything else re-arms the quote from loading.
-  const quoteContextRef = useRef<string | undefined>(undefined);
 
   // State for rewards data
   const [feeSource, setFeeSource] = useState<PerpsFeeSource>();
@@ -461,27 +457,32 @@ export function usePerpsOrderFees({
     setMakerFeeRate(undefined);
   }, []);
 
-  // Main effect: stream the market's post-discount fee rates for this order.
-  // Core re-reads on the account's own fills, an account switch, a Rewards
-  // change or a trading-fee-grant expiry, and keeps the last rates current
-  // while a re-read is in flight — so this order's amount changes re-price
-  // the quote without restarting from loading, and a failing read never
-  // loops the quoted rate away.
+  // Core re-reads the fee rates on the account's own fills, an account
+  // switch, a Rewards change or a trading-fee-grant expiry, and keeps the
+  // last rates current while a re-read is in flight — so this order's amount
+  // changes re-price the quote without restarting from loading, and a
+  // failing read never loops the quoted rate away.
+
+  // A quote for another order type, maker side, venue or market is not this
+  // one's: drop it before it renders, so the max size never reserves it.
+  // Amount changes keep the rate while the new quote loads.
+  const pricingContextKey = JSON.stringify([
+    orderType,
+    isMaker,
+    providerId,
+    symbol,
+  ]);
+  const [quotedPricingContextKey, setQuotedPricingContextKey] =
+    useState(pricingContextKey);
+  if (quotedPricingContextKey !== pricingContextKey) {
+    setQuotedPricingContextKey(pricingContextKey);
+    clearFeeState();
+    hasQuotedRatesRef.current = false;
+    setIsLoadingFees(true);
+  }
+
   useEffect(() => {
     let isComponentMounted = true;
-
-    // A new venue, market or side prices a different quote: the previous
-    // context's rates must not survive it. An amount-only change keeps them —
-    // the same identity's rates stay current while the re-read lands.
-    const quoteContextKey = `${providerId ?? 'default'}|${symbol}|${
-      isMaker ? 'maker' : 'taker'
-    }`;
-    if (quoteContextRef.current !== quoteContextKey) {
-      quoteContextRef.current = quoteContextKey;
-      clearFeeState();
-      hasQuotedRatesRef.current = false;
-      setIsLoadingFees(true);
-    }
 
     // Both sides arrive as one resolved pair, so the taker/maker breakdown
     // needs no second request: each side's combined rate is its protocol fee
@@ -665,13 +666,13 @@ export function usePerpsOrderFees({
   return useMemo(() => {
     const amountNum = Number.parseFloat(amount || '0');
 
-    // Calculate fee amounts based on rates
-    // If rates are undefined (unavailable/error state), fees are 0
+    // An unknown rate (loading or failed quote) leaves its fee unknown.
     const protocolFee =
-      protocolFeeRate !== undefined ? amountNum * protocolFeeRate : 0;
+      protocolFeeRate !== undefined ? amountNum * protocolFeeRate : undefined;
     const metamaskFee =
-      metamaskFeeRate !== undefined ? amountNum * metamaskFeeRate : 0;
-    const totalFee = totalFeeRate !== undefined ? amountNum * totalFeeRate : 0;
+      metamaskFeeRate !== undefined ? amountNum * metamaskFeeRate : undefined;
+    const totalFee =
+      totalFeeRate !== undefined ? amountNum * totalFeeRate : undefined;
 
     const undiscountedTotalFee =
       protocolFeeRate !== undefined && originalMetamaskFeeRate !== undefined
@@ -722,11 +723,12 @@ export function usePerpsOrderFees({
 /**
  * Format fee rate as percentage
  * @param rate Fee rate as decimal (e.g., 0.00045)
- * @returns Formatted percentage string (e.g., "0.045%") or "N/A" if invalid
+ * @returns Formatted percentage string (e.g., "0.045%"), or the shared `--%`
+ * placeholder when the rate is unknown
  */
 export function formatFeeRate(rate: number | undefined | null): string {
-  if (rate === undefined || rate === null || Number.isNaN(rate)) {
-    return 'N/A';
-  }
-  return `${(rate * 100).toFixed(3)}%`;
+  return formatPercentage(
+    rate === undefined || rate === null ? rate : rate * 100,
+    { decimals: PERPS_DISPLAY_PRECISION.FeeRatePercent, sign: 'never' },
+  );
 }
