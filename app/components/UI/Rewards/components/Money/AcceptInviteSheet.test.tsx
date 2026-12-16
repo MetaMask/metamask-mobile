@@ -295,17 +295,35 @@ describe('AcceptInviteSheet', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps a newer link that arrived while the sheet was open pending when it closes', async () => {
-    const { store, unmount } = await renderSheet('KOL1');
+  it('does not mark the code answered on programmatic unmount when a newer link arrives', async () => {
+    const { getByTestId, store, unmount } = await renderSheet('KOL1');
     act(() => {
       store.dispatch(setPendingReferralCode('KOL1'));
       store.dispatch(setPendingReferralCode('KOL2'));
     });
 
+    expect(getByTestId(TEST_IDS.CODE_INPUT).props.value).toBe('KOL2');
+
     unmount();
 
     expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL2');
-    expect(store.getState().rewardsMoney.answeredReferralCode).toBe('KOL1');
+    expect(store.getState().rewardsMoney.answeredReferralCode).toBeUndefined();
+  });
+
+  it('updates the offered code on a newer link and marks it answered when dismissed by the user', async () => {
+    const { getByTestId, store, unmount } = await renderSheet('KOL1');
+    act(() => {
+      store.dispatch(setPendingReferralCode('KOL1'));
+      store.dispatch(setPendingReferralCode('KOL2'));
+    });
+
+    expect(getByTestId(TEST_IDS.CODE_INPUT).props.value).toBe('KOL2');
+
+    fireEvent.press(getByTestId(TEST_IDS.CLOSE));
+    unmount();
+
+    expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
+    expect(store.getState().rewardsMoney.answeredReferralCode).toBe('KOL2');
   });
 
   it('leaves a pending deeplink code untouched when a sheet opened without a code closes', async () => {

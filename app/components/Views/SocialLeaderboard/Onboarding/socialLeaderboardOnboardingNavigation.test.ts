@@ -1,7 +1,9 @@
+import { TabActions } from '@react-navigation/native';
 import Routes from '../../../../constants/navigation/Routes';
 import {
   finishProfileOnboardingToSocialTab,
   navigateToSocialLeaderboard,
+  navigateToSocialLeaderboardFromDeeplink,
   navigateToSocialTab,
   popToSocialTab,
 } from './socialLeaderboardOnboardingNavigation';
@@ -47,6 +49,129 @@ describe('socialLeaderboardOnboardingNavigation', () => {
           screen: Routes.SOCIAL.TAB,
           params: { source: 'perps_home', initialTab: 'leaderboard' },
         },
+        { pop: true },
+      );
+    });
+  });
+
+  describe('navigateToSocialLeaderboardFromDeeplink', () => {
+    it('jumps to the Social tab in place when HomeTabs is active', () => {
+      const navigate = jest.fn();
+      const dispatch = jest.fn();
+      const getRootState = jest.fn().mockReturnValue({
+        index: 0,
+        routes: [
+          {
+            name: Routes.HOME_TABS,
+            state: {
+              key: 'tab-key',
+              routes: [{ name: Routes.SOCIAL.TAB }],
+            },
+          },
+        ],
+      });
+
+      navigateToSocialLeaderboardFromDeeplink(
+        { navigate, dispatch, getRootState },
+        { source: 'deep_link', initialTab: 'following' },
+      );
+
+      expect(dispatch).toHaveBeenCalledTimes(1);
+      expect(dispatch).toHaveBeenCalledWith({
+        ...TabActions.jumpTo(Routes.SOCIAL.TAB, {
+          source: 'deep_link',
+          initialTab: 'following',
+        }),
+        target: 'tab-key',
+      });
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('jumps to the Social tab in place when the invite sheet is open over HomeTabs', () => {
+      const navigate = jest.fn();
+      const dispatch = jest.fn();
+      const getRootState = jest.fn().mockReturnValue({
+        index: 1,
+        routes: [
+          {
+            name: Routes.HOME_TABS,
+            state: {
+              key: 'tab-key',
+              routes: [{ name: Routes.SOCIAL.TAB }],
+            },
+          },
+          { name: Routes.MODAL.REWARDS_MONEY_INVITE_SHEET },
+        ],
+      });
+
+      navigateToSocialLeaderboardFromDeeplink(
+        { navigate, dispatch, getRootState },
+        { source: 'deep_link' },
+      );
+
+      expect(dispatch).toHaveBeenCalledTimes(1);
+      expect(dispatch).toHaveBeenCalledWith({
+        ...TabActions.jumpTo(Routes.SOCIAL.TAB, { source: 'deep_link' }),
+        target: 'tab-key',
+      });
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('falls back to navigateToSocialLeaderboard when another screen is active', () => {
+      const navigate = jest.fn();
+      const dispatch = jest.fn();
+      const getRootState = jest.fn().mockReturnValue({
+        index: 1,
+        routes: [
+          {
+            name: Routes.HOME_TABS,
+            state: {
+              key: 'tab-key',
+              routes: [{ name: Routes.SOCIAL.TAB }],
+            },
+          },
+          { name: Routes.SETTINGS_VIEW },
+        ],
+      });
+
+      navigateToSocialLeaderboardFromDeeplink(
+        { navigate, dispatch, getRootState },
+        { source: 'deep_link' },
+      );
+
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(
+        Routes.HOME_TABS,
+        { screen: Routes.SOCIAL.TAB, params: { source: 'deep_link' } },
+        { pop: true },
+      );
+    });
+
+    it('falls back to navigateToSocialLeaderboard when HomeTabs does not mount Social', () => {
+      const navigate = jest.fn();
+      const dispatch = jest.fn();
+      const getRootState = jest.fn().mockReturnValue({
+        index: 0,
+        routes: [
+          {
+            name: Routes.HOME_TABS,
+            state: {
+              key: 'tab-key',
+              routes: [{ name: Routes.WALLET.HOME }],
+            },
+          },
+        ],
+      });
+
+      navigateToSocialLeaderboardFromDeeplink(
+        { navigate, dispatch, getRootState },
+        { source: 'deep_link' },
+      );
+
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(
+        Routes.HOME_TABS,
+        { screen: Routes.SOCIAL.TAB, params: { source: 'deep_link' } },
         { pop: true },
       );
     });
