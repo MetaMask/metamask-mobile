@@ -192,6 +192,12 @@
       "prettier --write"
     ]
   },
+  "previewBuilds": {
+    "@metamask/perps-controller": {
+      "type": "non-breaking",
+      "previewVersion": "30.0.0-preview-4488ed7a8"
+    }
+  },
   "resolutions": {
     "@metamask/seedless-onboarding-controller": "13.0.0",
     "uniffi-bindgen-react-native": "0.31.0-2",

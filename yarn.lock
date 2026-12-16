@@ -11340,6 +11340,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@metamask/perps-controller@npm:@metamask-previews/perps-controller@30.0.0-preview-4488ed7a8":
+  version: 30.0.0-preview-4488ed7a8
+  resolution: "@metamask-previews/perps-controller@npm:30.0.0-preview-4488ed7a8"
+  dependencies:
+    "@metamask/abi-utils": "npm:^3.0.0"
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.1.0"
+    "@nktkas/hyperliquid": "npm:^0.33.3"
+    bignumber.js: "npm:^9.1.2"
+    reselect: "npm:^5.3.0"
+    uuid: "npm:^14.0.3"
+  checksum: 10/f23ce6b01f909d71e3712037a1231bf3eb1e8679e15ec11c62189a1eacc04b930005fac5f83bd9b879d6d27e719a7e37d7f241b2c26441baf238ae150fdb7ff7
+  languageName: node
+  linkType: hard
+
 "@metamask/perps-controller@npm:^28.0.0":
   version: 28.0.0
   resolution: "@metamask/perps-controller@npm:28.0.0"
@@ -11355,24 +11373,6 @@ __metadata:
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
   checksum: 10/014f9817ec1af2a37c02483af73f4752b2ebc848dd60d92032bfa5382c789e5b5f5fb8c1bd0b17a283090661cee505068933a58f27504f16d00111500bee6507
-  languageName: node
-  linkType: hard
-
-"@metamask/perps-controller@npm:^29.1.1":
-  version: 29.1.1
-  resolution: "@metamask/perps-controller@npm:29.1.1"
-  dependencies:
-    "@metamask/abi-utils": "npm:^3.0.0"
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/controller-utils": "npm:^13.1.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.1.0"
-    "@nktkas/hyperliquid": "npm:^0.33.3"
-    bignumber.js: "npm:^9.1.2"
-    reselect: "npm:^5.3.0"
-    uuid: "npm:^14.0.3"
-  checksum: 10/7ca3ded0d5244573185f8ae6134fbc9859179c606af4ec3b4da886c485318c47c94f837389572475468b7a9bbef417e9f595a2be4ed3c3fea727177baca32abb
   languageName: node
   linkType: hard
 
