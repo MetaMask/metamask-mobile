@@ -267,6 +267,17 @@ jest.mock('../../UI/Money/selectors/visibility', () => ({
 }));
 
 describe('MainNavigator', () => {
+  const rootStackScreenNames = (container: {
+    root: ReactTestInstance;
+  }): string[] =>
+    container.root
+      .findAll(
+        (child: ReactTestInstance) =>
+          child.type?.toString?.() === 'Screen' &&
+          typeof child.props?.name === 'string',
+      )
+      .map((child) => child.props.name);
+
   const originalEnv = process.env.METAMASK_ENVIRONMENT;
 
   beforeEach(() => {
@@ -2133,8 +2144,27 @@ describe('MainNavigator', () => {
     );
   });
 
-  it('registers Social V1 screens for the control variant when the leaderboard flag is on', () => {
-    const stateWithSocialV1Control = {
+  describe('Social V1 screen registration', () => {
+    const socialV1Screens = [
+      Routes.SOCIAL.V1,
+      Routes.SOCIAL.POST_COMPOSER,
+      Routes.SOCIAL.POST_PAGE,
+      Routes.SOCIAL.MY_PROFILE,
+      Routes.SOCIAL.V1_PROFILE,
+      Routes.SOCIAL.FOLLOW_CONNECTIONS,
+      Routes.SOCIAL.PROFILES_TO_FOLLOW,
+      Routes.SOCIAL.TRADER_SEARCH,
+      Routes.SOCIAL.MANAGE_PROFILE,
+      Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR,
+      Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
+      Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT,
+      Routes.SOCIAL.EDIT_AVATAR,
+      Routes.SOCIAL.PROFILE_ONBOARDING,
+      Routes.SOCIAL.TRADER_PREVIEW_SHEET,
+      Routes.SOCIAL.POSITION,
+    ];
+
+    const stateWithKillSwitch = (enabled: boolean) => ({
       ...initialRootState,
       engine: {
         ...initialRootState.engine,
@@ -2146,45 +2176,26 @@ describe('MainNavigator', () => {
             remoteFeatureFlags: {
               ...initialRootState.engine.backgroundState
                 .RemoteFeatureFlagController.remoteFeatureFlags,
-              aiSocialLeaderboardEnabled: {
-                enabled: true,
-                minimumVersion: '0.0.1',
-              },
+              aiSocialLeaderboardEnabled: { enabled, minimumVersion: '0.0.1' },
               socialAiTSA1122AbtestSocialBundleV1: 'control',
             },
           },
         },
       },
-    };
-
-    const { root } = renderWithProvider(<MainNavigator />, {
-      state: stateWithSocialV1Control,
     });
 
-    const screenNames = root
-      .findAll(
-        (child: ReactTestInstance) =>
-          child.type?.toString?.() === 'Screen' &&
-          typeof child.props?.name === 'string',
-      )
-      .map((child) => child.props.name);
+    it.each([true, false])(
+      'registers the full Social V1 screen list when the leaderboard kill switch is %s',
+      (killSwitchEnabled) => {
+        const container = renderWithProvider(<MainNavigator />, {
+          state: stateWithKillSwitch(killSwitchEnabled),
+        });
 
-    expect(screenNames).toContain(Routes.SOCIAL.V1);
-    expect(screenNames).toContain(Routes.SOCIAL.POST_COMPOSER);
-    expect(screenNames).toContain(Routes.SOCIAL.POST_PAGE);
-    expect(screenNames).toContain(Routes.SOCIAL.MY_PROFILE);
-    expect(screenNames).toContain(Routes.SOCIAL.V1_PROFILE);
-    expect(screenNames).toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
-    expect(screenNames).toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
-    expect(screenNames).toContain(Routes.SOCIAL.TRADER_SEARCH);
-    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE);
-    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
-    expect(screenNames).toContain(
-      Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
+        expect(rootStackScreenNames(container)).toEqual(
+          expect.arrayContaining(socialV1Screens),
+        );
+      },
     );
-    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT);
-    expect(screenNames).toContain(Routes.SOCIAL.EDIT_AVATAR);
-    expect(screenNames).toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
   });
 
   describe('Rewards route placement across the Header & NavBar arms', () => {
@@ -2218,17 +2229,6 @@ describe('MainNavigator', () => {
         },
       },
     });
-
-    const rootStackScreenNames = (container: {
-      root: ReactTestInstance;
-    }): string[] =>
-      container.root
-        .findAll(
-          (child: ReactTestInstance) =>
-            child.type?.toString?.() === 'Screen' &&
-            typeof child.props?.name === 'string',
-        )
-        .map((child) => child.props.name);
 
     const renderHomeTabs = (
       container: { root: ReactTestInstance },

@@ -753,6 +753,23 @@ export class CardController extends BaseController<
     }
   }
 
+  /**
+   * Reference card-api issues for a new Baanx registration, sent as
+   * `userExternalId` at email verification. Undefined on any failure: the
+   * caller then sends no `userExternalId`.
+   */
+  async getBaanxRegistrationReference(): Promise<string | undefined> {
+    if (!this.#isCardLinkApiEnabled()) return undefined;
+    try {
+      return await this.#withCardLinkBearer(async (token) =>
+        this.cardService.postBaanxRegistration(token),
+      );
+    } catch (error) {
+      this.#handleCardLinkError(error, 'getBaanxRegistrationReference');
+      return undefined;
+    }
+  }
+
   async fetchCardLinks({
     force = false,
   }: { force?: boolean } = {}): Promise<void> {

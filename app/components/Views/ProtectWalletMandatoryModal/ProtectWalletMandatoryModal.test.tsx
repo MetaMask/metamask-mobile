@@ -2,20 +2,16 @@ import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { InteractionManager } from 'react-native';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../util/test/analyticsMock';
-
-type RunAfterInteractionsTask = NonNullable<
-  Parameters<typeof InteractionManager.runAfterInteractions>[0]
->;
 import ProtectWalletMandatoryModal from './ProtectWalletMandatoryModal';
 import { ThemeContext, mockTheme } from '../../../util/theme';
 
 const mockNavigate = jest.fn();
 
 interface MockNavigationState {
-  routes: { name: string }[];
+  index?: number;
+  routes: { name: string; state?: MockNavigationState }[];
 }
 
 const mockGetState = jest.fn((): MockNavigationState | undefined => ({
@@ -71,6 +67,7 @@ const createMockStore = (
   passwordSet = false,
   seedphraseBackedUp = false,
   isSeedlessOnboarding = false,
+  selectedAddress = '0x123',
 ) =>
   configureStore({
     reducer: {
@@ -91,8 +88,8 @@ const createMockStore = (
           },
           AccountsController: {
             internalAccounts: {
-              accounts: {},
-              selectedAccount: '0x123',
+              accounts: { selected: { address: selectedAddress } },
+              selectedAccount: 'selected',
             },
           },
           SeedlessOnboardingController: {
@@ -244,22 +241,7 @@ describe('ProtectWalletMandatoryModal', () => {
     expect(mockNavigate).toHaveBeenCalledWith('SetPasswordFlow', undefined);
   });
 
-  it('tracks WALLET_SECURITY_PROTECT_ENGAGED after interactions when Secure Wallet is pressed', async () => {
-    const runAfterSpy = jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task?: RunAfterInteractionsTask) => {
-        if (typeof task === 'function') {
-          task();
-        } else if (task !== undefined) {
-          Promise.resolve(task.gen()).catch(() => undefined);
-        }
-        return {
-          then: (onfulfilled?: () => unknown, onrejected?: () => unknown) =>
-            Promise.resolve(undefined).then(onfulfilled, onrejected),
-          done: jest.fn(),
-          cancel: jest.fn(),
-        };
-      });
+  it('tracks WALLET_SECURITY_PROTECT_ENGAGED after navigation when Secure Wallet is pressed', async () => {
     const store = createMockStore(false, false);
 
     const { getByText } = renderWithTheme(
@@ -272,15 +254,18 @@ describe('ProtectWalletMandatoryModal', () => {
     });
 
     await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('SetPasswordFlow', undefined);
       expect(mockCreateEventBuilder).toHaveBeenCalledWith(
         expect.objectContaining({
           category: 'Wallet Security Reminder Engaged',
         }),
       );
-      expect(mockTrackEvent).toHaveBeenCalled();
     });
 
-    runAfterSpy.mockRestore();
+    const navigateOrder = mockNavigate.mock.invocationCallOrder[0];
+    const engagedOrder = mockTrackEvent.mock.invocationCallOrder.at(-1);
+    expect(engagedOrder).toBeGreaterThan(navigateOrder ?? 0);
+    expect(mockTrackEvent).toHaveBeenCalledTimes(2);
   });
 
   it('navigates to AccountBackupStep1 when password is already set', async () => {
@@ -382,22 +367,40 @@ describe('ProtectWalletMandatoryModal', () => {
     });
   });
 
-  it('does not show modal when on Webview route', async () => {
-    mockGetState.mockReturnValue({
-      routes: [{ name: 'Webview' }],
-    });
-
-    const store = createMockStore(true, false);
-
-    const { queryByTestId } = renderWithTheme(
-      <ProtectWalletMandatoryModal />,
-      store,
-    );
-
-    await waitFor(() => {
+  it.each([
+    {
+      entry: 'nested',
+      state: { index: 0, routes: [{ name: 'SimpleWebview' }] },
+    },
+    { entry: 'direct', state: undefined },
+  ])(
+    'checks funds on account changes in $entry Webview and after Back',
+    ({ state }) => {
+      const home = { name: 'Home' };
+      mockGetState.mockReturnValue({
+        routes: [home, { name: 'Webview', state }],
+      });
+      const wallet = (address: string) => (
+        <ThemeContext.Provider value={mockTheme}>
+          <Provider store={createMockStore(true, false, false, address)}>
+            <ProtectWalletMandatoryModal />
+          </Provider>
+        </ThemeContext.Provider>
+      );
+      mockHasFunds.mockReturnValue(false);
+      const { queryByTestId, rerender } = render(wallet('0x123'));
       expect(queryByTestId('modal-container')).toBeNull();
-    });
-  });
+
+      mockHasFunds.mockReturnValue(true);
+      rerender(wallet('0x456'));
+      expect(queryByTestId('modal-container')).toBeOnTheScreen();
+
+      mockGetState.mockReturnValue({ routes: [home] });
+      mockHasFunds.mockReturnValue(false);
+      rerender(wallet('0x123'));
+      expect(queryByTestId('modal-container')).toBeNull();
+    },
+  );
 
   it('does not show modal when user has no funds and password is set', async () => {
     mockHasFunds.mockReturnValue(false);

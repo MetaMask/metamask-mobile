@@ -16,9 +16,11 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../../component-library/hooks';
+import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import Routes from '../../../../../constants/navigation/Routes';
 import ScreenView from '../../../../Base/ScreenView';
 import PerpsTransactionDetailAssetHero from '../../components/PerpsTransactionDetailAssetHero';
+import { usePerpsBlockExplorerUrl } from '../../hooks';
 import {
   PERPS_EVENT_VALUE,
   type PerpsMarketData,
@@ -29,22 +31,27 @@ import {
 } from '../../types/transactionHistory';
 import {
   formatPerpsFiat,
-  formatPositiveFiat,
   formatTransactionDate,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
 import { styleSheet } from './PerpsPositionTransactionView.styles';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 import { PerpsTransactionSelectorsIDs } from '../../Perps.testIds';
-import { usePerpsTransactionExplorer } from './usePerpsTransactionExplorer';
 
 const PerpsPositionTransactionView: React.FC = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
   const navigation = useNavigation<AppNavigationProp>();
-  const handleViewOnBlockExplorer = usePerpsTransactionExplorer(navigation);
+  const { trackEvent, createEventBuilder } = useAnalytics();
   const route = useRoute<PerpsPositionTransactionRouteProp>();
+  const selectedInternalAccount = useSelector(
+    selectSelectedInternalAccountByScope,
+  )('eip155:1');
+  const { getExplorerUrl } = usePerpsBlockExplorerUrl();
 
   // Get transaction from route params
   const transaction = route.params?.transaction as PerpsTransaction;
@@ -76,6 +83,22 @@ const PerpsPositionTransactionView: React.FC = () => {
     );
   }
 
+  const handleViewOnBlockExplorer = () => {
+    if (!selectedInternalAccount) {
+      return;
+    }
+    const explorerUrl = getExplorerUrl(selectedInternalAccount.address);
+    if (!explorerUrl) {
+      return;
+    }
+    trackBlockExplorerLinkClicked(trackEvent, createEventBuilder, {
+      location: 'perps_transaction_details',
+      text: strings('perps.transactions.view_on_explorer'),
+      url: explorerUrl,
+    });
+    navigation.navigate(...createWebviewNavDetails({ url: explorerUrl }));
+  };
+
   const handleTradeAgain = () => {
     if (!market) {
       return;
@@ -97,7 +120,7 @@ const PerpsPositionTransactionView: React.FC = () => {
     },
     transaction.fill?.amount && {
       label: strings('perps.transactions.position.size'),
-      value: `${formatPositiveFiat(
+      value: `${formatPerpsFiat(
         Math.abs(
           BigNumber(transaction.fill?.size || '0')
             .times(transaction.fill?.entryPrice || '0')
@@ -129,7 +152,7 @@ const PerpsPositionTransactionView: React.FC = () => {
   if (transaction.fill?.fee) {
     secondaryDetailRows.push({
       label: strings('perps.transactions.position.fees'),
-      value: formatPositiveFiat(transaction.fill.fee),
+      value: formatPerpsFiat(transaction.fill.fee),
       textColor: TextColor.TextDefault,
     });
   }

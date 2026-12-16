@@ -166,6 +166,15 @@ describe('PerpsOrderView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Hyperliquid reports its $10 order minimum through order capabilities.
+    jest
+      .mocked(Engine.context.PerpsController.getOrderCapabilities)
+      .mockResolvedValue({
+        status: 'ready',
+        providerId: 'hyperliquid',
+        supportedStrategies: ['twap', 'scale', 'chase'],
+        orderLimits: { sizeDecimals: 5, minOrderNotionalUsd: 10 },
+      });
     jest
       .mocked(Engine.context.PerpsController.calculateLiquidationPrice)
       .mockReset()
@@ -947,8 +956,13 @@ describe('PerpsOrderView', () => {
       expect(placeOrder).not.toHaveBeenCalled();
     });
 
-    it('shows the cached asset-screen chart price before a new price tick', async () => {
-      renderTradeSheet({ streamOverrides: headerCache });
+    it('shows the cached asset-screen chart price (lightweight fallback) before a new price tick', async () => {
+      renderTradeSheet({
+        initialParams: {
+          chartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
+        },
+        streamOverrides: headerCache,
+      });
 
       expect(
         await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
@@ -1029,7 +1043,12 @@ describe('PerpsOrderView', () => {
     });
 
     it('follows the live mid once the sheet subscription delivers', async () => {
-      const { stream } = renderTradeSheet({ streamOverrides: headerCache });
+      const { stream } = renderTradeSheet({
+        initialParams: {
+          chartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
+        },
+        streamOverrides: headerCache,
+      });
 
       expect(
         await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
@@ -1055,6 +1074,19 @@ describe('PerpsOrderView', () => {
   describe('amount keypad commit', () => {
     const SHORT_BALANCE = '13.67';
     const SHORT_PRICE = '941.95';
+
+    beforeEach(() => {
+      // Margin-based max waits on a resolved fee quote before the slider has a
+      // non-zero range.
+      (
+        Engine.context.PerpsController.calculateFees as jest.Mock
+      ).mockResolvedValue({
+        feeRate: 0.0005,
+        feeAmount: 0,
+        protocolFeeRate: 0.00045,
+        metamaskFeeRate: 0.00005,
+      });
+    });
 
     const readDisplayedAmount = (): number =>
       Number(

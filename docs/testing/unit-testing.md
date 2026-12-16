@@ -2,6 +2,8 @@ Reference: [MetaMask Unit Testing Guidelines](https://github.com/MetaMask/contri
 
 # Unit Testing Guidelines
 
+> Bugbot reviews with a condensed copy of these rules in [`.cursor/BUGBOT.md`](../../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 ## Test Naming Rules
 
 - **NEVER use "should" in test names** - this is a hard rule with zero exceptions
@@ -367,7 +369,7 @@ const mockApi: any = jest.fn(); // ❌ no any type
 - **Reset all mocks between tests**
 - **Tests MUST run in any order**
 - **Avoid duplicated or polluted tests**
-- **Screen / view UI behavior:** if `ComponentName.view.test.tsx` exists (or should exist), put user-visible screen scenarios there — do **not** add overlapping shallow unit tests that mock hooks/selectors/children. Keep unit tests for pure functions, selectors, and utils. Overlap reduction playbook: [unit-vs-component-view-overlap.md](./unit-vs-component-view-overlap.md).
+- **Screen / view UI behavior:** if `ComponentName.view.test.tsx` exists (or should exist), put user-visible screen scenarios there — do **not** add overlapping shallow unit tests that mock hooks/selectors/children. Keep unit tests for pure functions, selectors, reducers, utils, and hooks (`renderHook`). Overlap reduction playbook: [unit-vs-component-view-overlap.md](./unit-vs-component-view-overlap.md).
 - **Use mocks for all external dependencies**
 
 ```ts

@@ -875,6 +875,7 @@ export const composePredictNextOrderService = (
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
       signRead,
@@ -911,6 +912,7 @@ export const composePredictNextPortfolioTrading = () => {
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
       signRead,
@@ -966,6 +968,7 @@ export const composePredictNextFundingService = (
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
     }),

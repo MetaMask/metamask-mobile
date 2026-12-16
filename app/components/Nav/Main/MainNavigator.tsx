@@ -125,7 +125,6 @@ import TabBarFloating, {
 import { TAB_BAR_FLOATING_HEIGHT } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.constants';
 import { getTabBarFloatingBottomPadding } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.utils';
 import { useHomeNavBarConfig } from '../../Views/Homepage/hooks/useHomeNavBarConfig';
-import { selectHasSocialV1Access } from '../../../selectors/featureFlagController/socialV1';
 import { useHomeTabDefinitions } from './HomeTabs/useHomeTabDefinitions';
 import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
@@ -1049,13 +1048,7 @@ const MainNavigator = () => {
     selectMarketInsightsPerpsEnabled,
   );
   const defaultScreenOptions = useDefaultStackScreenOptions();
-  const isSocialLeaderboardEnabled = useSelector(
-    selectSocialLeaderboardEnabled,
-  );
-  const isSocialV1Enabled = useSelector(selectHasSocialV1Access);
   const isSocialPostAppealEnabled = useSelector(selectSocialPostAppealEnabled);
-  const isSocialExperienceEnabled =
-    isSocialV1Enabled || isSocialLeaderboardEnabled;
   const isChartSocialMarkersAvailable = useSelector(
     selectIsChartSocialMarkersAvailable,
   );
@@ -1516,126 +1509,120 @@ const MainNavigator = () => {
           options={slideFromRightNativeOptions}
         />
       )}
-      {isSocialExperienceEnabled && (
+      <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
+        <NativeStack.Screen
+          name={Routes.SOCIAL.V1}
+          component={SocialV1View}
+          options={{
+            // `enableFreeze(true)` is global (index.js). The feed must keep
+            // reacting to the composed-post store while the composer sits on
+            // top, otherwise the posting banner and the committed post are
+            // both swallowed by the frozen subtree.
+            freezeOnBlur: false,
+          }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POST_COMPOSER}
+          component={SocialPostComposerView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POST_PAGE}
+          component={SocialPostPage}
+        />
+        {isSocialPostAppealEnabled && (
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_DECISION}
+            component={SocialPostDecisionView}
+          />
+        )}
+        {isSocialPostAppealEnabled && (
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_APPEAL}
+            component={SocialPostAppealView}
+          />
+        )}
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MY_PROFILE}
+          component={MyProfileView}
+          options={{
+            // A push replace would bring this screen in from the right. Pop
+            // uses the screen being replaced, so onboarding can leave to the left.
+            animationTypeForReplace: 'pop',
+          }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.V1_PROFILE}
+          component={MyProfileView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.FOLLOW_CONNECTIONS}
+          component={FollowConnectionsView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
+          component={ProfilesToFollowView}
+          options={{ headerShown: false, ...slideFromRightNativeOptions }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADER_SEARCH}
+          component={TraderSearchView}
+          options={{ headerShown: false, ...slideFromRightNativeOptions }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE}
+          component={ManageProfileView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR}
+          component={ManageProfileTextEditorView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY}
+          component={ManageProfileTradingActivityView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT}
+          component={ManageProfileLinkedAccountView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.EDIT_AVATAR}
+          component={EditProfileAvatarView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILE_ONBOARDING}
+          component={SocialProfileOnboardingView}
+        />
+      </NativeStack.Group>
+      <>
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
+          component={TraderPreviewSheet}
+          options={transparentModalStackOptions}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILE_GATE_SHEET}
+          component={ProfileGateSheet}
+          options={transparentModalStackOptions}
+        />
+      </>
+      <>
         <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
           <NativeStack.Screen
-            name={Routes.SOCIAL.V1}
-            component={SocialV1View}
-            options={{
-              // `enableFreeze(true)` is global (index.js). The feed must keep
-              // reacting to the composed-post store while the composer sits on
-              // top, otherwise the posting banner and the committed post are
-              // both swallowed by the frozen subtree.
-              freezeOnBlur: false,
-            }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POST_COMPOSER}
-            component={SocialPostComposerView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POST_PAGE}
-            component={SocialPostPage}
-          />
-          {isSocialPostAppealEnabled && (
-            <NativeStack.Screen
-              name={Routes.SOCIAL.POST_DECISION}
-              component={SocialPostDecisionView}
-            />
-          )}
-          {isSocialPostAppealEnabled && (
-            <NativeStack.Screen
-              name={Routes.SOCIAL.POST_APPEAL}
-              component={SocialPostAppealView}
-            />
-          )}
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MY_PROFILE}
-            component={MyProfileView}
-            options={{
-              // A push replace would bring this screen in from the right. Pop
-              // uses the screen being replaced, so onboarding can leave to the left.
-              animationTypeForReplace: 'pop',
-            }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.V1_PROFILE}
-            component={MyProfileView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.FOLLOW_CONNECTIONS}
-            component={FollowConnectionsView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
-            component={ProfilesToFollowView}
-            options={{ headerShown: false, ...slideFromRightNativeOptions }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.TRADER_SEARCH}
-            component={TraderSearchView}
-            options={{ headerShown: false, ...slideFromRightNativeOptions }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE}
-            component={ManageProfileView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR}
-            component={ManageProfileTextEditorView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY}
-            component={ManageProfileTradingActivityView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT}
-            component={ManageProfileLinkedAccountView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.EDIT_AVATAR}
-            component={EditProfileAvatarView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.PROFILE_ONBOARDING}
-            component={SocialProfileOnboardingView}
+            name={Routes.SOCIAL.POSITION}
+            component={TraderPositionView}
           />
         </NativeStack.Group>
-      )}
-      {isSocialExperienceEnabled && (
-        <>
-          <NativeStack.Screen
-            name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
-            component={TraderPreviewSheet}
-            options={transparentModalStackOptions}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.PROFILE_GATE_SHEET}
-            component={ProfileGateSheet}
-            options={transparentModalStackOptions}
-          />
-        </>
-      )}
-      {isSocialExperienceEnabled && (
-        <>
-          <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
-            <NativeStack.Screen
-              name={Routes.SOCIAL.POSITION}
-              component={TraderPositionView}
-            />
-          </NativeStack.Group>
-          <NativeStack.Screen
-            name={Routes.SOCIAL.TRADING_SIGNALS_SETUP}
-            component={TradingSignalsSetupBottomSheet}
-            options={transparentModalStackOptions}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POSITION_SHEET}
-            component={PositionDetailsSheet}
-            options={transparentModalStackOptions}
-          />
-        </>
-      )}
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADING_SIGNALS_SETUP}
+          component={TradingSignalsSetupBottomSheet}
+          options={transparentModalStackOptions}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POSITION_SHEET}
+          component={PositionDetailsSheet}
+          options={transparentModalStackOptions}
+        />
+      </>
       {isChartSocialMarkersAvailable && (
         <NativeStack.Screen
           name={Routes.SOCIAL.CHART_MARKERS_SHEET}

@@ -7,14 +7,12 @@ import { useSelector } from 'react-redux';
 import NftOptions from './NftOptions';
 import Engine from '../../../core/Engine';
 import Routes from '../../../constants/navigation/Routes';
-import { removeFavoriteCollectible } from '../../../actions/collectibles';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { Collectible } from '../../UI/CollectibleMedia/CollectibleMedia.types';
 import {
   selectChainId,
   selectEvmNetworkConfigurationsByChainId,
 } from '../../../selectors/networkController';
-import { selectSelectedInternalAccountFormattedAddress } from '../../../selectors/accountsController';
 
 const mockDismissModal = jest.fn((callback?: () => void) => {
   if (callback) callback();
@@ -75,17 +73,9 @@ jest.mock('../../../core/Engine', () => ({
   },
 }));
 
-jest.mock('../../../actions/collectibles', () => ({
-  removeFavoriteCollectible: jest.fn(),
-}));
-
 jest.mock('../../../selectors/networkController', () => ({
   selectChainId: jest.fn(),
   selectEvmNetworkConfigurationsByChainId: jest.fn(),
-}));
-
-jest.mock('../../../selectors/accountsController', () => ({
-  selectSelectedInternalAccountFormattedAddress: jest.fn(),
 }));
 
 const networkConfigurations = {
@@ -98,8 +88,6 @@ const networkConfigurations = {
 const setupSelectorMock = (chainId: string) => {
   (useSelector as jest.Mock).mockImplementation((selector) => {
     if (selector === selectChainId) return chainId;
-    if (selector === selectSelectedInternalAccountFormattedAddress)
-      return '0xUserAddress';
     if (selector === selectEvmNetworkConfigurationsByChainId)
       return networkConfigurations;
     return undefined;
@@ -195,11 +183,6 @@ describe('NftOptions', () => {
     const { getByText } = render(<NftOptions />);
     fireEvent.press(getByText('Remove NFT'));
 
-    expect(removeFavoriteCollectible).toHaveBeenCalledWith(
-      '0xUserAddress',
-      CHAIN_IDS.MAINNET,
-      mockCollectible,
-    );
     expect(
       Engine.context.NftController.removeAndIgnoreNft,
     ).toHaveBeenCalledWith(

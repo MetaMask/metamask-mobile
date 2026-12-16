@@ -13,6 +13,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Routes from '../../../constants/navigation/Routes';
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import initialRootState from '../../../util/test/initial-root-state';
 import { createMockUIMessenger } from '../../../util/test/mock-ui-messenger';
 import renderWithProvider from '../../../util/test/renderWithProvider';
@@ -166,6 +167,45 @@ const loaderParams = { chainId: '0x1', address: '0x123' };
 describe('flat home navigation', () => {
   beforeEach(() => jest.clearAllMocks());
   afterEach(() => jest.useRealTimers());
+
+  describe('signed-in Webview', () => {
+    const params = {
+      url: 'https://example.com/help',
+      title: 'Help',
+      hideShareButton: true,
+    };
+    const openWebview = async () => {
+      const { ref, mainState, pushMain, goBack, findByTestId } =
+        renderNavigation();
+      await findByTestId(Routes.WALLET.HOME);
+      const walletKey = ref.getCurrentRoute()?.key;
+
+      await pushMain(...createWebviewNavDetails(params));
+      return { ref, mainState, goBack, walletKey };
+    };
+
+    it('pushes the direct route with the supplied params and stack defaults', async () => {
+      const { ref, mainState } = await openWebview();
+
+      expect(focusedPath(ref.getRootState())).toEqual([
+        NAVIGATION_CHILDREN_ROUTE,
+        Routes.ONBOARDING.HOME_NAV,
+        'Webview',
+      ]);
+      expect(ref.getCurrentRoute()?.params).toStrictEqual(params);
+      expect(ref.getCurrentRoute()?.key).toBe(mainState()?.routes[1].key);
+      expect(ref.getCurrentOptions()).not.toHaveProperty('presentation');
+    });
+
+    it('returns to the same Wallet on Back', async () => {
+      const { ref, goBack, walletKey } = await openWebview();
+      expect(ref.getCurrentRoute()?.name).toBe('Webview');
+
+      await goBack();
+
+      expect(ref.getCurrentRoute()?.key).toBe(walletKey);
+    });
+  });
 
   it('reports the selected Wallet or Trade slot even under a parent modal', async () => {
     const { getByTestId, selectTab, pushMain } = renderNavigation();

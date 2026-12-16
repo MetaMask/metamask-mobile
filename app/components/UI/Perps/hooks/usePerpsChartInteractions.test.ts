@@ -8,7 +8,7 @@ import { setPerpsChartPreferredCandlePeriod } from '../../../../actions/settings
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import {
   getPerpsChartAnalyticsProperties,
-  getPerpsChartLibrary,
+  PERPS_CONFIGURED_CHART_LIBRARY,
 } from '../utils/chartAnalytics';
 import { usePerpsChartInteractions } from './usePerpsChartInteractions';
 
@@ -33,16 +33,15 @@ jest.mock('../../../../util/Logger', () => ({
 }));
 
 const chartAnalyticsProperties = getPerpsChartAnalyticsProperties(
-  getPerpsChartLibrary(true),
+  PERPS_CONFIGURED_CHART_LIBRARY,
 );
 
-const renderInteractions = (isAdvancedChartEnabled = true) =>
+const renderInteractions = () =>
   renderHook(() =>
     usePerpsChartInteractions({
       asset: 'BTC',
       chartAnalyticsProperties,
       chartErrorMessage: 'Chart failed',
-      isAdvancedChartEnabled,
       onAdvancedChartError: mockOnAdvancedChartError,
     }),
   );
@@ -119,15 +118,5 @@ describe('usePerpsChartInteractions', () => {
     });
 
     expect(mockOnAdvancedChartError).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not request fallback after a Lightweight Chart error', () => {
-    const { result } = renderInteractions(false);
-
-    act(() => {
-      result.current.handleChartError('WebView failed');
-    });
-
-    expect(mockOnAdvancedChartError).not.toHaveBeenCalled();
   });
 });

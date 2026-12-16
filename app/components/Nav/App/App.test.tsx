@@ -11,6 +11,7 @@ import {
   EXISTING_USER,
 } from '../../../constants/storage';
 import {
+  CommonActions,
   createNavigationContainerRef,
   NavigationContainer,
   NavigationState,
@@ -222,9 +223,6 @@ jest.mock(
 jest.mock('../../UI/DeleteWalletModal', () => () => (
   <MockView testID="mock-delete-wallet" />
 ));
-jest.mock('../../UI/TurnOffRememberMeModal', () => ({
-  TurnOffRememberMeModal: () => <MockView testID="mock-turn-off-remember-me" />,
-}));
 jest.mock('../../Views/AccountActions', () => () => (
   <MockView testID="mock-account-actions" />
 ));
@@ -2109,52 +2107,63 @@ describe('App', () => {
       });
     });
 
-    it.each(['AppFlow', 'onboarding'] as const)(
-      'opens Webview directly over %s and returns to the previous route',
-      async (entry) => {
-        const url = 'https://example.com';
-        const webview = { name: 'Webview', params: { url } };
-        const previousRoute =
-          entry === 'AppFlow' ? Routes.FOX_LOADER : 'Onboarding';
-        const routeState = {
-          index: entry === 'AppFlow' ? 1 : 0,
-          routes:
-            entry === 'AppFlow'
-              ? [{ name: previousRoute }, webview]
-              : [
-                  {
-                    name: 'OnboardingRootNav',
-                    state: {
-                      index: 1,
-                      routes: [
-                        {
-                          name: 'OnboardingNav',
-                          state: { routes: [{ name: previousRoute }] },
-                        },
-                        webview,
-                      ],
-                    },
-                  },
-                ],
-        };
+    describe.each([
+      {
+        owner: 'AppFlow',
+        routes: [{ name: Routes.FOX_LOADER }],
+        caller: Routes.FOX_LOADER,
+        rootSize: 2,
+      },
+      {
+        owner: 'OnboardingRootNav',
+        routes: [{ name: 'OnboardingRootNav' }],
+        caller: 'Onboarding',
+        rootSize: 1,
+      },
+    ])('Webview on $owner', ({ routes, caller, rootSize }) => {
+      const url = 'https://example.com/help';
+      const openWebview = async () => {
+        const { getByTestId, navigationRef } = renderAppAtRoute({ routes });
+        const previous = navigationRef.getCurrentRoute();
+        const root = navigationRef.getRootState();
+        const owner = root.routes[root.index].state ?? root;
 
-        const { getByTestId, navigationRef } = renderAppAtRoute(routeState);
-
-        await waitFor(() => {
-          expect(getByTestId('mock-webview')).toBeOnTheScreen();
+        await act(async () => {
+          navigationRef.dispatch({
+            ...CommonActions.navigate(Routes.WEBVIEW.MAIN, { url }),
+            target: owner.key,
+          });
         });
-        expect(navigationRef.getCurrentRoute()).toEqual(
-          expect.objectContaining({
-            name: 'Webview',
-            params: { url, isModal: true },
-          }),
-        );
+        return { getByTestId, navigationRef, previous };
+      };
+
+      it('presents the direct Webview as a modal', async () => {
+        const { getByTestId, navigationRef } = await openWebview();
+
+        expect(getByTestId('mock-webview')).toBeOnTheScreen();
+        expect(navigationRef.getRootState().routes).toHaveLength(rootSize);
+        expect(navigationRef.getCurrentRoute()?.name).toBe('Webview');
+        expect(navigationRef.getCurrentRoute()?.params).toEqual({
+          url,
+          isModal: true,
+        });
+        expect(navigationRef.getCurrentOptions()).toMatchObject({
+          presentation: 'modal',
+        });
+      });
+
+      it('returns to the same caller on Back', async () => {
+        const { navigationRef, previous } = await openWebview();
+        expect(navigationRef.getCurrentRoute()?.name).toBe('Webview');
 
         act(() => navigationRef.goBack());
 
-        expect(navigationRef.getCurrentRoute()?.name).toBe(previousRoute);
-      },
-    );
+        expect(navigationRef.getCurrentRoute()).toMatchObject({
+          name: caller,
+          key: previous?.key,
+        });
+      });
+    });
 
     it('registers the QR tab switcher on AppFlow', async () => {
       const routeState = {

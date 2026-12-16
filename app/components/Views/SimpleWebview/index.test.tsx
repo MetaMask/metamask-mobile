@@ -77,6 +77,17 @@ describe('SimpleWebview', () => {
     expect(getByTestId('simple-webview-share-button')).toBeOnTheScreen();
   });
 
+  it.each(['', 'https://example.com/help?tab=wallet#details'])(
+    'passes the supplied URL %p unchanged to WebView',
+    (url) => {
+      mockRouteParams({ url });
+
+      const { getByTestId } = render(<SimpleWebview />);
+
+      expect(getByTestId('simple-webview')).toHaveProp('source', { uri: url });
+    },
+  );
+
   it.each([undefined, {}])(
     'leaves the WebView source unset when route params are %p',
     (params) => {
