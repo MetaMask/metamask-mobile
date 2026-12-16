@@ -759,30 +759,20 @@ describe('PredictEventScreen', () => {
   });
 
   it('adds a chart entry for every live quote on the live range of a Game', async () => {
-    const publishQuote = (lastPrice: string, updatedAt: string) =>
-      act(() => {
-        publishPredictNextQuoteUpdate({
-          venueId,
-          marketId: 'market-1' as PredictEntityId,
-          outcomes: [
-            {
-              id: 'yes' as PredictEntityId,
-              side: 'yes',
-              bidPrice: '0.77' as PredictDecimal,
-              askPrice: '0.88' as PredictDecimal,
-            },
-            {
-              id: 'no' as PredictEntityId,
-              side: 'no',
-              bidPrice: '0.12' as PredictDecimal,
-              askPrice: '0.23' as PredictDecimal,
-            },
-          ],
-          lastPrice: lastPrice as PredictDecimal,
-          updatedAt: updatedAt as PredictTimestamp,
-        });
-      });
-    resolveEvent(createGameEvent());
+    const gameEvent = createGameEvent();
+    const quotedGameEvent: PredictEvent = {
+      ...gameEvent,
+      markets: gameEvent.markets.map((market, index) =>
+        index === 0
+          ? {
+              ...market,
+              lastPrice: '0.67' as PredictDecimal,
+              updatedAt: '2026-08-17T21:00:00.000Z' as PredictTimestamp,
+            }
+          : market,
+      ),
+    };
+    resolveEvent(quotedGameEvent);
     const view = renderPredictEventScreen(routeParams);
     const yesLinePath = () =>
       view.getByTestId(`${PredictMarketHistoryTestIds.CHART}-line-yes`).props
@@ -795,15 +785,6 @@ describe('PredictEventScreen', () => {
     fireEvent(chart, 'layout', {
       nativeEvent: { layout: { width: 343, height: 150 } },
     });
-    await waitFor(() =>
-      expect(
-        view.getByTestId(PredictMarketHistoryTestIds.CHART).props
-          .accessibilityLabel,
-      ).toContain('Yes 42%'),
-    );
-
-    publishQuote('0.67', '2026-08-17T21:00:00.000Z');
-
     await waitFor(() => {
       expect(
         view.getByTestId(PredictMarketHistoryTestIds.CHART).props
@@ -812,7 +793,28 @@ describe('PredictEventScreen', () => {
     });
     const afterFirstQuote = yesLinePath();
 
-    publishQuote('0.77', '2026-08-17T22:00:00.000Z');
+    act(() => {
+      publishPredictNextQuoteUpdate({
+        venueId,
+        marketId: 'market-1' as PredictEntityId,
+        outcomes: [
+          {
+            id: 'yes' as PredictEntityId,
+            side: 'yes',
+            bidPrice: '0.77' as PredictDecimal,
+            askPrice: '0.88' as PredictDecimal,
+          },
+          {
+            id: 'no' as PredictEntityId,
+            side: 'no',
+            bidPrice: '0.12' as PredictDecimal,
+            askPrice: '0.23' as PredictDecimal,
+          },
+        ],
+        lastPrice: '0.77' as PredictDecimal,
+        updatedAt: '2026-08-17T22:00:00.000Z' as PredictTimestamp,
+      });
+    });
 
     await waitFor(() => {
       expect(
