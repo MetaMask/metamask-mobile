@@ -45,7 +45,7 @@ const buildState = (
     engine: {
       backgroundState: {
         MoneyAccountLifecycleController: moneyAccounts
-          ? { moneyAccounts }
+          ? { moneyAccountLifecycles: moneyAccounts }
           : undefined,
       },
     },

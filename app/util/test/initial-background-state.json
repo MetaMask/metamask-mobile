@@ -1051,7 +1051,7 @@
     "upgradedAccounts": {}
   },
   "MoneyAccountLifecycleController": {
-    "moneyAccounts": {},
+    "moneyAccountLifecycles": {},
     "addressRegistrations": {},
     "addressRetirements": {},
     "bindingMigrations": null

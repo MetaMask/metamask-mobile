@@ -241,7 +241,7 @@
           "addressRegistrations": {},
           "addressRetirements": {},
           "bindingMigrations": null,
-          "moneyAccounts": {}
+          "moneyAccountLifecycles": {}
         },
         "MoneyAccountUpgradeController": {
           "upgradedAccounts": {}

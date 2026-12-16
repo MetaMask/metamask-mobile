@@ -226,7 +226,7 @@ export function getMobileFixtureIgnoredKeys(): string[] {
     'engine.backgroundState.AccountTreeController.accountWalletsMetadata',
     'engine.backgroundState.MoneyAccountController.moneyAccounts',
     'engine.backgroundState.MoneyAccountController.defaultMoneyAccountId',
-    'engine.backgroundState.MoneyAccountLifecycleController.moneyAccounts',
+    'engine.backgroundState.MoneyAccountLifecycleController.moneyAccountLifecycles',
     'engine.backgroundState.MoneyAccountLifecycleController.addressRegistrations',
     'engine.backgroundState.MoneyAccountLifecycleController.addressRetirements',
     'engine.backgroundState.TokenBalancesController.tokenBalances',

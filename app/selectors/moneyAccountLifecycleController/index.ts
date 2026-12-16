@@ -7,7 +7,8 @@ import { isMoneyMfaEnabled } from '../../lib/Money/feature-flags';
 import { areAddressesEqual } from '../../util/address';
 
 const selectMoneyAccountLifecycles = (state: RootState) =>
-  state.engine.backgroundState.MoneyAccountLifecycleController?.moneyAccounts;
+  state.engine.backgroundState.MoneyAccountLifecycleController
+    ?.moneyAccountLifecycles;
 
 const selectIsMoneyMfaEnabled = createSelector(
   selectRemoteFeatureFlags,

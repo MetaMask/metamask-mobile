@@ -18,7 +18,7 @@ jest.mock('../../core/Engine', () => ({
     context: {
       MoneyAccountLifecycleController: {
         upgradeMoneyAccount: jest.fn(),
-        state: { moneyAccounts: {}, addressRegistrations: {} },
+        state: { moneyAccountLifecycles: {}, addressRegistrations: {} },
       },
       MoneyAccountUpgradeController: {
         state: { upgradedAccounts: {} },
@@ -79,7 +79,7 @@ describe('upgradeMoneyAccount', () => {
     getState = jest.fn().mockReturnValue({} as RootState);
     mockUpgradeAccount.mockResolvedValue(undefined);
     Engine.context.MoneyAccountLifecycleController.state = {
-      moneyAccounts: {},
+      moneyAccountLifecycles: {},
       addressRegistrations: {},
       addressRetirements: {},
       bindingMigrations: null,
@@ -100,7 +100,7 @@ describe('upgradeMoneyAccount', () => {
 
   it('logs the start of an upgrade with the recorded lifecycle and upgrade', async () => {
     mockSelectPrimaryMoneyAccount.mockReturnValue({ address: ADDRESS });
-    Engine.context.MoneyAccountLifecycleController.state.moneyAccounts[
+    Engine.context.MoneyAccountLifecycleController.state.moneyAccountLifecycles[
       ADDRESS
     ] = { type: 'notInIdentity' };
 
@@ -120,7 +120,7 @@ describe('upgradeMoneyAccount', () => {
     mockSelectPrimaryMoneyAccount.mockReturnValue({
       address: checksummedAddress,
     });
-    Engine.context.MoneyAccountLifecycleController.state.moneyAccounts[
+    Engine.context.MoneyAccountLifecycleController.state.moneyAccountLifecycles[
       accountKey
     ] = { type: 'notInIdentity' };
     Engine.context.MoneyAccountUpgradeController.state = {
@@ -145,7 +145,7 @@ describe('upgradeMoneyAccount', () => {
 
   it('logs the settled upgrade with the duration and the recorded upgrade', async () => {
     mockSelectPrimaryMoneyAccount.mockReturnValue({ address: ADDRESS });
-    Engine.context.MoneyAccountLifecycleController.state.moneyAccounts[
+    Engine.context.MoneyAccountLifecycleController.state.moneyAccountLifecycles[
       ADDRESS
     ] = { type: 'notInIdentity' };
     mockUpgradeAccount.mockImplementationOnce(async () => {
