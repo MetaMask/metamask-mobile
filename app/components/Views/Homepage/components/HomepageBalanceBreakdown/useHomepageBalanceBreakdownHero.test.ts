@@ -191,7 +191,7 @@ describe('useHomepageBalanceBreakdownHero', () => {
       }),
     );
 
-    expect(result.current.displayBalance).toBe('$4.98');
+    expect(result.current.displayBalance).toBe('USD 4.98');
     expect(result.current.shouldShowEmptyState).toBe(false);
   });
 });
