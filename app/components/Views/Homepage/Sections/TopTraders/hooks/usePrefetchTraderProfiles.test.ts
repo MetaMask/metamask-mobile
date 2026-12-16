@@ -90,6 +90,9 @@ describe('usePrefetchTraderProfiles', () => {
 
   const flushDeferredPrefetch = async () => {
     await act(async () => {
+      // A fired debounce schedules its prefetch on a fresh immediate, so run
+      // a second pass to drain what the first pass scheduled.
+      jest.runOnlyPendingTimers();
       jest.runOnlyPendingTimers();
       await Promise.resolve();
     });
@@ -218,6 +221,9 @@ describe('usePrefetchTraderProfiles', () => {
     );
 
     await flushDeferredPrefetch();
+    // Drop the mount-time interval and any leftover deferred callback so only
+    // the rerender's debounce is scheduled from here on.
+    jest.clearAllTimers();
     mockPrefetchTraderProfileData.mockClear();
 
     rerender({ visibleIds: ['trader-1', 'trader-2'] });
@@ -230,6 +236,8 @@ describe('usePrefetchTraderProfiles', () => {
 
     await act(async () => {
       jest.advanceTimersByTime(1);
+      // The debounce hands off to a fresh immediate; run it before asserting.
+      jest.runOnlyPendingTimers();
       await Promise.resolve();
     });
 
