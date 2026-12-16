@@ -547,6 +547,11 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
           this.activeSubscriptionGenerations.get(cacheKey) !==
           subscriptionGeneration
         ) {
+          if (!this.activeSubscriptionGenerations.has(cacheKey)) {
+            Logger.log(
+              `[TAT-4897] BUG_MARKER: candle delivery dropped after subscription error ${cacheKey}`,
+            );
+          }
           return;
         }
 
@@ -600,6 +605,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
           subscriber.onError?.(error);
         });
 
+        Logger.log(
+          `[TAT-4897] BUG_MARKER: candle subscription error dropped local subscription ${cacheKey}: ${error.message}`,
+        );
         // Clean up failed subscription
         this.activeSubscriptionGenerations.delete(cacheKey);
         this.wsSubscriptions.delete(cacheKey);
