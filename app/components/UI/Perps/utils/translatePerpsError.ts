@@ -137,15 +137,13 @@ const getErrorInterpolationData = (
   return interpolationData;
 };
 
-// Mobile-specific copy overrides for codes where Core has no or different copy.
+// Core maps these internal scale failures to the generic unknown error; Mobile
+// has its own copy for them.
 const MOBILE_ERROR_COPY: Partial<Record<PerpsErrorCode, string>> = {
   [PERPS_ERROR_CODES.ORDER_SCALE_SIZE_CONSERVATION_FAILED]:
     'perps.errors.orderValidation.scaleSizeConservationFailed',
   [PERPS_ERROR_CODES.ORDER_SCALE_EXPOSURE_EXCEEDS_INTENT]:
     'perps.errors.orderValidation.scaleExposureExceedsIntent',
-  // Core uses `depositValidation.invalidConfirmation`; Mobile ships its own copy.
-  [PERPS_ERROR_CODES.DEPOSIT_INVALID_CALLDATA]:
-    'perps.errors.depositValidation.invalidCalldata',
 };
 
 const getErrorI18nKey = (

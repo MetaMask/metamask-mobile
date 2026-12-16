@@ -3404,7 +3404,7 @@
         "amountInvalid": "Enter a valid deposit amount of at least 1 USDC",
         "amountRequired": "Amount is required and must be greater than 0",
         "amountPositive": "Amount must be a positive number",
-        "invalidCalldata": "Unable to update deposit transaction. Try again."
+        "invalidConfirmation": "Start a new deposit to continue."
       },
       "withdrawValidation": {
         "missingParams": "Missing required parameters for withdrawal",
