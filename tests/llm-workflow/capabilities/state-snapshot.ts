@@ -115,7 +115,7 @@ export class MetaMaskMobileStateSnapshotCapability
    * screen from the test IDs, marked as a stub with a hint.
    */
   async getState(
-    _page: Page | undefined,
+    page: Page | undefined,
     options: StateOptions,
   ): Promise<MobileStateSnapshot> {
     const platformDriver = this.getPlatformDriver();
@@ -126,7 +126,7 @@ export class MetaMaskMobileStateSnapshotCapability
     const read = await readApp(platformDriver);
     if ('error' in read) {
       const appState = await platformDriver.getAppState();
-      const currentScreen = await this.detectCurrentScreen(_page);
+      const currentScreen = await this.detectCurrentScreen(page);
       return {
         ...appState,
         ...(currentScreen !== 'unknown' && { currentScreen }),
