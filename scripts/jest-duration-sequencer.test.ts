@@ -204,11 +204,12 @@ describe('DurationTestSequencer.sort', () => {
     const previous = process.env.JEST_SHARD_TIMINGS_PATH;
     process.env.JEST_SHARD_TIMINGS_PATH = file;
     try {
-      const first = new DurationTestSequencer().sort([
+      const sorted = new DurationTestSequencer().sort([
         makeTest('app/fast.view.test.tsx'),
         makeTest('app/slow.view.test.tsx'),
         makeTest('app/mid.view.test.tsx'),
-      ])[0];
+      ]) as Test[];
+      const first = sorted[0];
 
       expect(toRepoRelativePath(REPO_ROOT, first.path)).toBe(
         'app/slow.view.test.tsx',
