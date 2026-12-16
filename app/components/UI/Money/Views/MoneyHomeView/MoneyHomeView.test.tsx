@@ -21,6 +21,7 @@ import { MoneyBalanceSummaryTestIds } from '../../components/MoneyBalanceSummary
 import { MoneyActionButtonRowTestIds } from '../../components/MoneyActionButtonRow/MoneyActionButtonRow.testIds';
 import { MoneyEarningsTestIds } from '../../components/MoneyEarnings/MoneyEarnings.testIds';
 import { MoneyOnboardingCardTestIds } from '../../components/MoneyOnboardingCard/MoneyOnboardingCard.testIds';
+import { MoneySrpBackupBannerTestIds } from '../../components/MoneySrpBackupBanner/MoneySrpBackupBanner.testIds';
 import { MONEY_VBA_HOME_CARD_TEST_IDS } from '../../components/MoneyVbaHomeCard/MoneyVbaHomeCard.testIds';
 import { MoneyHowItWorksTestIds } from '../../components/MoneyHowItWorks/MoneyHowItWorks.testIds';
 import { MoneyPotentialEarningsTestIds } from '../../components/MoneyPotentialEarnings/MoneyPotentialEarnings.testIds';
@@ -943,6 +944,19 @@ describe('MoneyHomeView', () => {
           getByTestId(MoneyActionButtonRowTestIds.CONTAINER),
         ).getAllByTestId(GLASS_SURFACE_SHEEN_TEST_ID),
       ).toHaveLength(3);
+    });
+
+    it('draws the SRP backup card and CTA on glass', () => {
+      mockIsMoneyGlass = true;
+      jest.mocked(useMoneySrpBackupBannerEligibility).mockReturnValue(true);
+
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      expect(
+        within(
+          getByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+        ).getAllByTestId(GLASS_SURFACE_SHEEN_TEST_ID),
+      ).toHaveLength(2);
     });
   });
 

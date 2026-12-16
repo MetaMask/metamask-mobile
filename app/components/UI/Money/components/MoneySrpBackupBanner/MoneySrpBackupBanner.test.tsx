@@ -10,6 +10,7 @@ import {
 import { UserActionType } from '../../../../../actions/user';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
+import { GLASS_SURFACE_SHEEN_TEST_ID } from '../../../../../component-library/components-temp/BoxGlass';
 import MoneySrpBackupBanner from './MoneySrpBackupBanner';
 import { MoneySrpBackupBannerTestIds } from './MoneySrpBackupBanner.testIds';
 
@@ -17,6 +18,7 @@ const mockDispatch = jest.fn();
 const mockNavigate = jest.fn();
 const mockTrackButtonClicked = jest.fn();
 const mockTrackComponentViewed = jest.fn();
+let mockIsGlassEnabled = false;
 
 jest.mock('react-redux', (): { useDispatch: () => typeof mockDispatch } => ({
   useDispatch: () => mockDispatch,
@@ -31,14 +33,34 @@ jest.mock(
 
 jest.mock('../../hooks/useMoneyAnalytics');
 
+jest.mock('../../../../../component-library/hooks/useLiquidGlass', () => {
+  const actual = jest.requireActual(
+    '../../../../../component-library/hooks/useLiquidGlass',
+  );
+  return {
+    ...actual,
+    useLiquidGlass: () => ({
+      ...actual.useLiquidGlass(),
+      isGlassEnabled: mockIsGlassEnabled,
+    }),
+  };
+});
+
 const renderBanner = (
   screenName: SCREEN_NAMES = SCREEN_NAMES.MONEY_HOME,
+  isGlass = false,
 ): ReturnType<typeof render> =>
-  render(<MoneySrpBackupBanner analyticsContext={{ screenName }} />);
+  render(
+    <MoneySrpBackupBanner
+      analyticsContext={{ screenName }}
+      isGlass={isGlass}
+    />,
+  );
 
 describe('MoneySrpBackupBanner', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsGlassEnabled = false;
     jest.mocked(useMoneyAnalytics).mockReturnValue({
       trackButtonClicked: mockTrackButtonClicked,
       trackComponentViewed: mockTrackComponentViewed,
@@ -62,6 +84,24 @@ describe('MoneySrpBackupBanner', () => {
     expect(
       screen.getByTestId(MoneySrpBackupBannerTestIds.CTA_BUTTON),
     ).toHaveTextContent('Back up now');
+  });
+
+  it('draws the card and CTA on glass when enabled', () => {
+    mockIsGlassEnabled = true;
+
+    renderBanner(SCREEN_NAMES.MONEY_HOME, true);
+
+    expect(screen.getAllByTestId(GLASS_SURFACE_SHEEN_TEST_ID)).toHaveLength(2);
+  });
+
+  it('keeps the card and CTA opaque by default when glass is available', () => {
+    mockIsGlassEnabled = true;
+
+    renderBanner();
+
+    expect(screen.queryAllByTestId(GLASS_SURFACE_SHEEN_TEST_ID)).toHaveLength(
+      0,
+    );
   });
 
   it('names the dismiss button for assistive technology', () => {

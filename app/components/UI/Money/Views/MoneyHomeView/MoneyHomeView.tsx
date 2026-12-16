@@ -1656,6 +1656,7 @@ const MoneyHomeView = () => {
           <Box className="mt-2 px-4">
             <MoneySrpBackupBanner
               analyticsContext={{ screenName: SCREEN_NAMES.MONEY_HOME }}
+              isGlass={isGlass}
             />
           </Box>
         )}

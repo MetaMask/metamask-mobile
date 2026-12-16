@@ -2,12 +2,22 @@ import React, { useCallback } from 'react';
 import { useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import {
-  BannerBase,
-  BoxBackgroundColor,
+  Box,
+  ButtonIcon,
+  ButtonIconSize,
+  ButtonSize,
+  ButtonVariant,
+  FontWeight,
+  IconName,
+  Text,
   TextColor,
+  TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import { setMoneyAccountSrpBackupBannerDismissed } from '../../../../../actions/user';
+import BoxGlass from '../../../../../component-library/components-temp/BoxGlass';
+import ButtonGlass from '../../../../../component-library/components-temp/ButtonGlass';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
@@ -26,10 +36,74 @@ interface MoneySrpBackupBannerProps {
   analyticsContext: {
     screenName: SCREEN_NAMES;
   };
+  isGlass?: boolean;
 }
+
+interface MoneySrpBackupBannerContentProps {
+  isGlass: boolean;
+  onBackUpNowPress: () => void;
+  onDismissPress: () => void;
+}
+
+const MoneySrpBackupBannerContent = ({
+  isGlass,
+  onBackUpNowPress,
+  onDismissPress,
+}: MoneySrpBackupBannerContentProps): React.ReactElement => {
+  const tw = useTailwind();
+
+  return (
+    <BoxGlass
+      isGlass={isGlass}
+      radiusClassName="rounded-2xl"
+      hasSheen
+      style={tw.style('flex-row items-start gap-4 pb-4 pl-4 pr-2 pt-3')}
+      testID={MoneySrpBackupBannerTestIds.CONTAINER}
+    >
+      <Box className="flex-1">
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          testID={MoneySrpBackupBannerTestIds.TITLE}
+        >
+          {strings('money.srp_backup_banner.title')}
+        </Text>
+        <Box className="mt-0.5">
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.TextAlternative}
+            testID={MoneySrpBackupBannerTestIds.DESCRIPTION}
+          >
+            {strings('money.srp_backup_banner.description')}
+          </Text>
+        </Box>
+        <Box className="mt-4 items-start">
+          <ButtonGlass
+            isGlass={isGlass}
+            size={ButtonSize.Md}
+            variant={ButtonVariant.Primary}
+            onPress={onBackUpNowPress}
+            testID={MoneySrpBackupBannerTestIds.CTA_BUTTON}
+          >
+            {strings('money.srp_backup_banner.cta')}
+          </ButtonGlass>
+        </Box>
+      </Box>
+      <ButtonIcon
+        className="-mt-1"
+        iconName={IconName.Close}
+        size={ButtonIconSize.Md}
+        accessibilityLabel={strings('navigation.close')}
+        onPress={onDismissPress}
+        testID={MoneySrpBackupBannerTestIds.DISMISS_BUTTON}
+      />
+    </BoxGlass>
+  );
+};
 
 const MoneySrpBackupBanner = ({
   analyticsContext,
+  isGlass = false,
 }: MoneySrpBackupBannerProps): React.ReactElement => {
   const dispatch = useDispatch();
   const navigation = useNavigation<AppNavigationProp>();
@@ -81,30 +155,10 @@ const MoneySrpBackupBanner = ({
   }, [dispatch, trackButtonClicked]);
 
   return (
-    <BannerBase
-      testID={MoneySrpBackupBannerTestIds.CONTAINER}
-      backgroundColor={BoxBackgroundColor.BackgroundMuted}
-      className="rounded-2xl"
-      title={strings('money.srp_backup_banner.title')}
-      titleProps={{
-        testID: MoneySrpBackupBannerTestIds.TITLE,
-      }}
-      description={strings('money.srp_backup_banner.description')}
-      descriptionProps={{
-        color: TextColor.TextAlternative,
-        testID: MoneySrpBackupBannerTestIds.DESCRIPTION,
-      }}
-      actionButtonLabel={strings('money.srp_backup_banner.cta')}
-      actionButtonOnPress={handleBackUpNowPress}
-      actionButtonProps={{
-        testID: MoneySrpBackupBannerTestIds.CTA_BUTTON,
-        className: 'mt-2',
-      }}
-      onClose={handleDismissPress}
-      closeButtonProps={{
-        accessibilityLabel: strings('navigation.close'),
-        testID: MoneySrpBackupBannerTestIds.DISMISS_BUTTON,
-      }}
+    <MoneySrpBackupBannerContent
+      isGlass={isGlass}
+      onBackUpNowPress={handleBackUpNowPress}
+      onDismissPress={handleDismissPress}
     />
   );
 };
