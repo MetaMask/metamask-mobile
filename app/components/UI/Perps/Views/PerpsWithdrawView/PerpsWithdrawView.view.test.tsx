@@ -63,6 +63,11 @@ describe('PerpsWithdrawView', () => {
     expect(
       await screen.findByTestId(PerpsWithdrawViewSelectorsIDs.CONTINUE_BUTTON),
     ).not.toBeDisabled();
+    expect(
+      await screen.findByRole('button', {
+        name: strings('perps.withdrawal.withdraw'),
+      }),
+    ).toBeEnabled();
     fireEvent.press(
       screen.getByTestId(PerpsWithdrawViewSelectorsIDs.CONTINUE_BUTTON),
     );
