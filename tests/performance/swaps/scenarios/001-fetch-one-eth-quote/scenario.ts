@@ -82,11 +82,11 @@ async function runScenario001(
     await context.measurePhase('select-destination', async () => {
       context.clickTestId(SCENARIO_001_LOCATORS.destinationTokenSelector);
       await context.waitForVisibleTestId(
-        [SCENARIO_001_LOCATORS.tokenSelectorBack],
+        [SCENARIO_001_LOCATORS.tokenSearch],
         15_000,
       );
       await context.clickNetworkPillIfPresent(
-        SCENARIO_001_LOCATORS.allNetworks,
+        SCENARIO_001_LOCATORS.allNetworksLabel,
       );
       context.typeTestId(
         SCENARIO_001_LOCATORS.tokenSearch,
@@ -129,22 +129,29 @@ async function runScenario001(
 async function restoreScenario001AppState(
   context: ScenarioContext,
 ): Promise<void> {
-  const swapsControl = context.findVisibleTestId([
-    SCENARIO_001_LOCATORS.tokenSelectorBack,
+  const screen = context.findVisibleTestId([
+    SCENARIO_001_LOCATORS.tokenSearch,
     SCENARIO_001_LOCATORS.swapsBack,
+    ...SCENARIO_001_LOCATORS.openSwaps,
   ]);
-  if (swapsControl === SCENARIO_001_LOCATORS.tokenSelectorBack) {
+  if (screen === SCENARIO_001_LOCATORS.tokenSearch) {
     context.log('leaving the destination token selector after measurement');
-    context.clickTestId(swapsControl);
+    // The stock header icon shares its ID with controls in the token list.
+    context.clickTestIdAbove(
+      SCENARIO_001_LOCATORS.tokenSelectorHeaderIcon,
+      SCENARIO_001_LOCATORS.tokenSearch,
+    );
     await context.waitForVisibleTestId(
       [SCENARIO_001_LOCATORS.swapsBack],
       10_000,
     );
-  } else if (swapsControl === null) {
-    if (context.findVisibleTestId(SCENARIO_001_LOCATORS.openSwaps)) return;
-    throw new Error(
-      'Could not identify the Swaps or Wallet screen while restoring app state.',
-    );
+  } else if (screen !== SCENARIO_001_LOCATORS.swapsBack) {
+    if (screen === null) {
+      throw new Error(
+        'Could not identify the Swaps or Wallet screen while restoring app state.',
+      );
+    }
+    return;
   }
 
   context.log('returning to Wallet after performance measurement');

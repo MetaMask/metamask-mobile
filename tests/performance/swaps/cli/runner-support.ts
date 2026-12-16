@@ -140,32 +140,56 @@ export function findVisibleTestId(
   );
 }
 
-export function findVisibleButtonRef(
+function findUniqueElement(
+  output: unknown,
+  matches: (node: Record<string, unknown>, bounds: ScreenBounds) => boolean,
+): { ref: string; bounds: ScreenBounds } | null {
+  let match: { ref: string; bounds: ScreenBounds } | null = null;
+  for (const node of getA11yNodes(output)) {
+    if (!isRecord(node) || typeof node.ref !== 'string' || !node.ref) continue;
+    const bounds = readBounds(node.bounds);
+    if (bounds && matches(node, bounds)) {
+      if (match !== null) return null;
+      match = { ref: node.ref, bounds };
+    }
+  }
+  return match;
+}
+
+export function findVisibleRefAbove(
+  output: unknown,
+  testId: string,
+  anchorTestId: string,
+): string | null {
+  const viewport = getScreenBounds(output);
+  const anchor = getScreenBounds(output, anchorTestId);
+  if (!viewport || !anchor || !isCenterInside(anchor, viewport)) return null;
+
+  const match = findUniqueElement(
+    output,
+    (node, bounds) =>
+      node.testId === testId &&
+      bounds.y + bounds.height <= anchor.y &&
+      isCenterInside(bounds, viewport),
+  );
+  return match?.ref ?? null;
+}
+
+export function findButtonByLabel(
   output: unknown,
   label: string,
-): string | null {
+  { includeOffscreen = false } = {},
+): { ref: string; bounds: ScreenBounds } | null {
   const viewport = getScreenBounds(output);
   if (!viewport) return null;
 
-  let ref: string | null = null;
-  for (const node of getA11yNodes(output)) {
-    if (
-      !isRecord(node) ||
-      node.role !== 'Button' ||
-      node.name !== label ||
-      typeof node.ref !== 'string' ||
-      !node.ref
-    ) {
-      continue;
-    }
-
-    const bounds = readBounds(node.bounds);
-    if (bounds && isCenterInside(bounds, viewport)) {
-      if (ref !== null) return null;
-      ref = node.ref;
-    }
-  }
-  return ref;
+  return findUniqueElement(
+    output,
+    (node, bounds) =>
+      node.role === 'Button' &&
+      node.name === label &&
+      (includeOffscreen || isCenterInside(bounds, viewport)),
+  );
 }
 
 export interface PostMeasurementCleanupResult<T> {

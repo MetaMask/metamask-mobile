@@ -14,6 +14,7 @@ function createContext(): {
   const context: ScenarioContext = {
     log: jest.fn(),
     clickTestId: (testId) => clicks.push(testId),
+    clickTestIdAbove: jest.fn(),
     clickButtonByLabel: jest.fn(async () => undefined),
     clickNetworkPillIfPresent: async () => undefined,
     typeTestId: jest.fn(),
@@ -127,7 +128,7 @@ describe('Scenario 001', () => {
 
   it('closes the token selector before returning to Wallet', async () => {
     const { context } = createContext();
-    let visibleTestId: string = SCENARIO_001_LOCATORS.tokenSelectorBack;
+    let visibleTestId: string = SCENARIO_001_LOCATORS.tokenSearch;
     context.findVisibleTestId = (testIds) =>
       testIds.includes(visibleTestId) ? visibleTestId : null;
     context.waitForVisibleTestId = async (testIds) => {
@@ -138,11 +139,19 @@ describe('Scenario 001', () => {
       return found;
     };
     context.clickTestId = (testId) => {
-      if (testId === visibleTestId) {
-        visibleTestId =
-          testId === SCENARIO_001_LOCATORS.tokenSelectorBack
-            ? SCENARIO_001_LOCATORS.swapsBack
-            : gridSwap;
+      if (
+        testId === SCENARIO_001_LOCATORS.swapsBack &&
+        testId === visibleTestId
+      ) {
+        visibleTestId = gridSwap;
+      }
+    };
+    context.clickTestIdAbove = (testId, anchorTestId) => {
+      if (
+        testId === SCENARIO_001_LOCATORS.tokenSelectorHeaderIcon &&
+        anchorTestId === visibleTestId
+      ) {
+        visibleTestId = SCENARIO_001_LOCATORS.swapsBack;
       }
     };
 

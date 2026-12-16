@@ -15,7 +15,7 @@ The scenario uses the project-local `mm` CLI, real app state, and the real netwo
 
 ## Prerequisites
 
-- A booted iOS Simulator with a development build of MetaMask installed.
+- A booted iOS Simulator with a development build of MetaMask in English (the runner uses the stock **All** button label).
 - Mobile's built-in dev auto-unlock is configured for a disposable simulator wallet on Ethereum Mainnet.
 - Metro is already running on port `8081` with the app attached.
 - The client and companion from the official [idb 1.8.0 release](https://github.com/meta/idb/releases/tag/v1.8.0) pass `yarn mm:doctor`. The older `fb-idb` 1.1.7 client from PyPI rejects the `--command` flag used by `mm type`, so it cannot drive token search even if the wallet is already unlocked.

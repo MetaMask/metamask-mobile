@@ -2,7 +2,8 @@ import { BridgeViewSelectorsIDs } from '../../../../app/components/UI/Bridge/Vie
 import {
   appendAppStateRestorationFailure,
   extractInteractionText,
-  findVisibleButtonRef,
+  findButtonByLabel,
+  findVisibleRefAbove,
   findVisibleTestId,
   parseMetroPort,
   stopDiagnosticsThenRestoreAppState,
@@ -71,11 +72,56 @@ describe('Swaps performance runner support', () => {
       digit,
     ];
 
-    expect(findVisibleButtonRef({ a11y: { nodes } }, '1')).toBe('e39');
+    expect(findButtonByLabel({ a11y: { nodes } }, '1')?.ref).toBe('e39');
     expect(
-      findVisibleButtonRef(
+      findButtonByLabel(
         { a11y: { nodes: [...nodes, { ...digit, ref: 'e40' }] } },
         '1',
+      ),
+    ).toBeNull();
+  });
+
+  it('finds the offscreen All pill for scrolling without treating it as visible', () => {
+    const bounds = { x: -64, y: 210, width: 48, height: 40 };
+    const output = {
+      a11y: {
+        nodes: [
+          { role: 'Other', bounds: { x: 0, y: 0, width: 402, height: 874 } },
+          { role: 'Button', name: 'All', ref: 'e8', bounds },
+        ],
+      },
+    };
+
+    expect(findButtonByLabel(output, 'All')).toBeNull();
+    expect(
+      findButtonByLabel(output, 'All', { includeOffscreen: true }),
+    ).toEqual({ ref: 'e8', bounds });
+  });
+
+  it('only resolves a unique header icon above the picker search', () => {
+    const icon = {
+      testId: 'button-icon',
+      ref: 'e3',
+      bounds: { x: 20, y: 74, width: 32, height: 32 },
+    };
+    const nodes = [
+      { role: 'Other', bounds: { x: 0, y: 0, width: 402, height: 874 } },
+      icon,
+      {
+        testId: 'textfield',
+        bounds: { x: 16, y: 122, width: 370, height: 48 },
+      },
+      { ...icon, ref: 'e27', bounds: { ...icon.bounds, y: 275 } },
+    ];
+
+    expect(
+      findVisibleRefAbove({ a11y: { nodes } }, 'button-icon', 'textfield'),
+    ).toBe('e3');
+    expect(
+      findVisibleRefAbove(
+        { a11y: { nodes: [...nodes, { ...icon, ref: 'e4' }] } },
+        'button-icon',
+        'textfield',
       ),
     ).toBeNull();
   });

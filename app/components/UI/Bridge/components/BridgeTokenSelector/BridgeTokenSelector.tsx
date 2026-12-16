@@ -107,7 +107,6 @@ import {
   getBridgeTokenSelectorRowKey,
   isBridgeTokenSelectorRowSelected,
 } from './bridgeTokenSelectorRow';
-import { BridgeTokenSelectorSelectorsIDs } from './BridgeTokenSelector.testIds';
 
 export interface BridgeTokenSelectorRouteParams {
   type: TokenSelectorType;
@@ -1233,9 +1232,6 @@ export const BridgeTokenSelector: React.FC = () => {
         isFloating={false}
         title={strings('bridge.select_token')}
         onBack={() => navigation.goBack()}
-        backButtonProps={{
-          testID: BridgeTokenSelectorSelectorsIDs.BACK_BUTTON,
-        }}
         includesTopInset
       />
       <BridgeTokenSelectorContent

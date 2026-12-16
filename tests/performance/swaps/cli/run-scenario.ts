@@ -24,7 +24,8 @@ import {
   appendAppStateRestorationFailure,
   buildMmSessionProbeArgs,
   extractInteractionText,
-  findVisibleButtonRef,
+  findButtonByLabel,
+  findVisibleRefAbove,
   findVisibleTestId,
   formatMmSessionSetupCommand,
   getScreenBounds,
@@ -175,17 +176,18 @@ function clickTestId(testId: string): void {
   runMm(['click', '--testid', testId, '--timeout', '10000']);
 }
 
-async function clickNetworkPillIfPresent(testId: string): Promise<void> {
+async function clickNetworkPillIfPresent(label: string): Promise<void> {
   // All is omitted if only one network is available. If a previously selected
   // network scrolled it off the left edge, reveal it without touching the list.
   for (let attempt = 0; attempt <= 2; attempt += 1) {
     const output = runMm(['describe-screen']);
-    const target = getScreenBounds(output, testId);
-    if (!target && attempt === 0) return;
-    if (findVisibleTestId(output, [testId])) {
-      clickTestId(testId);
+    const visible = findButtonByLabel(output, label);
+    if (visible) {
+      runMm(['click', visible.ref, '--timeout', '10000']);
       return;
     }
+    const target = findButtonByLabel(output, label, { includeOffscreen: true });
+    if (!target && attempt === 0) return;
     const viewport = getScreenBounds(output);
     if (!target || !viewport || attempt === 2) break;
     runMm([
@@ -194,13 +196,13 @@ async function clickNetworkPillIfPresent(testId: string): Promise<void> {
       '--startX',
       String(Math.round(viewport.x + viewport.width * 0.2)),
       '--startY',
-      String(Math.round(target.y + target.height / 2)),
+      String(Math.round(target.bounds.y + target.bounds.height / 2)),
       '--distance',
       String(Math.round(viewport.width * 0.6)),
     ]);
     await delay(SCREEN_POLL_INTERVAL_MS);
   }
-  throw new Error(`Could not reveal ${testId} in the network pills`);
+  throw new Error(`Could not reveal ${label} in the network pills`);
 }
 
 function createScenarioContext(): ScenarioContext {
@@ -225,9 +227,19 @@ function createScenarioContext(): ScenarioContext {
   return {
     log,
     clickTestId,
+    clickTestIdAbove: (testId, anchorTestId) => {
+      const ref = findVisibleRefAbove(
+        runMm(['describe-screen']),
+        testId,
+        anchorTestId,
+      );
+      if (!ref)
+        throw new Error(`Expected one visible ${testId} above ${anchorTestId}`);
+      runMm(['click', ref, '--timeout', '10000']);
+    },
     clickButtonByLabel: async (label) => {
       const ref = await waitForVisible(
-        () => findVisibleButtonRef(runMm(['describe-screen']), label),
+        () => findButtonByLabel(runMm(['describe-screen']), label)?.ref ?? null,
         10_000,
         `Expected exactly one visible button labeled ${JSON.stringify(label)}`,
       );
