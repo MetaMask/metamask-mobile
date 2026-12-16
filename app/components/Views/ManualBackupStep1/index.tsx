@@ -97,6 +97,9 @@ const ManualBackupStep1 = () => {
   const backupFlow = route?.params?.backupFlow ?? false;
   const settingsBackup = route?.params?.settingsBackup ?? false;
   const isNewWallet = route?.params?.isNewWallet ?? false;
+  // Settings- and wallet-details-started backups also pass `isNewWallet`, so
+  // only the post-onboarding create flow is tagged as `create_wallet`.
+  const isCreateWalletFlow = isNewWallet && !backupFlow && !settingsBackup;
   const keyringId = route?.params?.keyringId;
 
   useScreenPerformance({
@@ -235,6 +238,7 @@ const ManualBackupStep1 = () => {
     if (isNewWallet) {
       track(MetaMetricsEvents.WALLET_SECURITY_SKIP_CONFIRMED, {
         wallet_setup_type: 'new',
+        ...(isCreateWalletFlow ? { source: 'create_wallet' } : {}),
       });
       navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
       if (!backupFlow && !settingsBackup) {
@@ -265,6 +269,7 @@ const ManualBackupStep1 = () => {
     });
   }, [
     backupFlow,
+    isCreateWalletFlow,
     isNewWallet,
     keyringId,
     navigation,
@@ -278,14 +283,20 @@ const ManualBackupStep1 = () => {
     if (hasFunds && !isNewWallet) return;
 
     // Track skip initiation
-    track(MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED);
+    track(
+      MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED,
+      isCreateWalletFlow ? { source: 'create_wallet' } : undefined,
+    );
 
     await skip();
-  }, [hasFunds, isNewWallet, skip, track]);
+  }, [hasFunds, isCreateWalletFlow, isNewWallet, skip, track]);
 
   const revealSeedPhrase = () => {
     setSeedPhraseHidden(false);
-    track(MetaMetricsEvents.WALLET_SECURITY_PHRASE_REVEALED, {});
+    track(
+      MetaMetricsEvents.WALLET_SECURITY_PHRASE_REVEALED,
+      isCreateWalletFlow ? { source: 'create_wallet' } : {},
+    );
   };
 
   const tryUnlockWithPassword = useCallback(

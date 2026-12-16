@@ -254,6 +254,85 @@ describe('PerpsProOrderBookPanel', () => {
     expect(getByTestId(`${testID}-ratio`)).toBeOnTheScreen();
   });
 
+  describe('ladder depth', () => {
+    const buildDeepLevels = (
+      side: 'bid' | 'ask',
+      count: number,
+    ): OrderBookData['bids'] => {
+      const step = side === 'bid' ? -1 : 1;
+      return Array.from({ length: count }, (_, index) => ({
+        price: String(50000 + step * (index + 1)),
+        size: '1',
+        total: String(index + 1),
+        notional: '50000',
+        totalNotional: String(50000 * (index + 1)),
+      }));
+    };
+
+    // Raw levels one tick (1) apart; Lighter serves as many as `levels` asks
+    // for, then the panel groups them client-side.
+    const deepOrderBook: OrderBookData = {
+      ...mockOrderBook,
+      bids: buildDeepLevels('bid', 20),
+      asks: buildDeepLevels('ask', 20),
+      midPrice: '50000',
+    };
+
+    beforeEach(() => {
+      mockUsePerpsLiveOrderBook.mockImplementation(
+        (params: { levels?: number }) => ({
+          orderBook: {
+            ...deepOrderBook,
+            bids: deepOrderBook.bids.slice(0, params.levels),
+            asks: deepOrderBook.asks.slice(0, params.levels),
+          },
+          isLoading: false,
+          error: null,
+          connectionStatus: 'connected',
+          reconnect: mockReconnect,
+        }),
+      );
+    });
+
+    it('renders at most five rows per side for a deep venue book', () => {
+      mockSavedGroupingBySymbol.BTC = 1;
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          providerId="lighter"
+          marketPrice={50000}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      expect(getByTestId(`${testID}-ask-row-4`)).toBeOnTheScreen();
+      expect(getByTestId(`${testID}-bid-row-4`)).toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-ask-row-5`)).not.toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-bid-row-5`)).not.toBeOnTheScreen();
+    });
+
+    it('still fills five rows per side when grouping merges raw levels', () => {
+      // Grouping by 2 merges every two raw levels, so filling five rows
+      // needs more than five raw levels from the venue.
+      mockSavedGroupingBySymbol.BTC = 2;
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          providerId="lighter"
+          marketPrice={50000}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      expect(getByTestId(`${testID}-ask-row-4`)).toBeOnTheScreen();
+      expect(getByTestId(`${testID}-bid-row-4`)).toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-ask-row-5`)).not.toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-bid-row-5`)).not.toBeOnTheScreen();
+    });
+  });
+
   it('hides a prior-symbol raw spread beside the current ladder', () => {
     mockUsePerpsLiveOrderBook.mockImplementation(
       (params: { channel?: string }) => ({
