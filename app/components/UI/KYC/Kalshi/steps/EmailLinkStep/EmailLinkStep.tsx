@@ -40,6 +40,8 @@ import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 interface EmailLinkStepProps {
   mfaSession: KalshiMfaSession;
   onBack: () => void;
+  /** Runs once kyc-api took a code, or said the session moved on. */
+  onVerified?: () => void;
 }
 
 interface SendOptions {
@@ -90,7 +92,11 @@ const showStartSessionErrorAlert = (
  * Kalshi. When Kalshi's binding changed during the link, the link starts
  * again with a new code, to this email or another one.
  */
-const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
+const EmailLinkStep = ({
+  mfaSession,
+  onBack,
+  onVerified,
+}: EmailLinkStepProps) => {
   const { verify } = useKalshiMfa(mfaSession);
   const { VendorOnboardingController } = Engine.context;
   const [emailSent, setEmailSent] = useState(
@@ -374,6 +380,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
           }),
         ),
       );
+      onVerified?.();
       return undefined;
     } catch (caught) {
       const linkOutcome = getKalshiLinkOutcome(caught);

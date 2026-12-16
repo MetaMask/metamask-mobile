@@ -29,39 +29,51 @@ jest.mock('../../../../core/Engine', () => ({
 
 /**
  * A page stand-in that names itself and leaves through whichever exit the
- * router handed it.
+ * router handed it. A page told when its code is checked also shows
+ * `<name>:verified`, which reports the check.
  *
  * @param name - The text the stand-in shows.
  * @returns The module `jest.mock` replaces the page with.
  */
 function mockPage(name: string) {
-  const { createElement } = jest.requireActual('react');
+  const { createElement, Fragment } = jest.requireActual('react');
   const { Text } = jest.requireActual('react-native');
   return {
     __esModule: true,
     default: (props: Record<string, unknown>) =>
       createElement(
-        Text,
-        {
-          onPress:
-            props.onBack ?? props.onPrimary ?? props.onAction ?? props.onExit,
-        },
-        [
-          name,
-          props.status,
-          Array.isArray(props.reasons) && props.reasons.length > 0
-            ? props.reasons.join(',')
-            : undefined,
-          props.skipRetryScreen === true ? 'skip' : undefined,
-          props.mfaCompleted === undefined
-            ? undefined
-            : JSON.stringify(props.mfaCompleted),
-          props.metadata === undefined
-            ? undefined
-            : JSON.stringify(props.metadata),
-        ]
-          .filter(Boolean)
-          .join(':'),
+        Fragment,
+        null,
+        createElement(
+          Text,
+          {
+            onPress:
+              props.onBack ?? props.onPrimary ?? props.onAction ?? props.onExit,
+          },
+          [
+            name,
+            props.status,
+            Array.isArray(props.reasons) && props.reasons.length > 0
+              ? props.reasons.join(',')
+              : undefined,
+            props.skipRetryScreen === true ? 'skip' : undefined,
+            props.mfaCompleted === undefined
+              ? undefined
+              : JSON.stringify(props.mfaCompleted),
+            props.metadata === undefined
+              ? undefined
+              : JSON.stringify(props.metadata),
+          ]
+            .filter(Boolean)
+            .join(':'),
+        ),
+        props.onVerified
+          ? createElement(
+              Text,
+              { onPress: props.onVerified },
+              `${name}:verified`,
+            )
+          : null,
       ),
   };
 }
@@ -243,7 +255,7 @@ describe('KalshiOnboarding', () => {
 
   it.each([
     ['terms', 'none', 'terms'],
-    ['kalshi_mfa_challenge', 'none', 'vendorMfa'],
+    ['kalshi_email_link', 'none', 'email'],
     ['decision', 'rejected', 'rejected'],
     ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],
@@ -261,5 +273,53 @@ describe('KalshiOnboarding', () => {
     fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.BACK));
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  describe('Back on the vendor MFA code', () => {
+    it('goes to the email step instead of leaving the flow', () => {
+      const screen = render('kalshi_mfa_challenge');
+
+      fireEvent.press(screen.getByText('vendorMfa'));
+
+      expect(screen.toJSON()).toMatchInlineSnapshot(`
+        [
+          <Text
+            onPress={[Function]}
+          >
+            email
+          </Text>,
+          <Text
+            onPress={[Function]}
+          >
+            email:verified
+          </Text>,
+        ]
+      `);
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('leaves the flow from the email step it went back to', () => {
+      const screen = render('kalshi_mfa_challenge');
+      fireEvent.press(screen.getByText('vendorMfa'));
+
+      fireEvent.press(screen.getByText('email'));
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the vendor MFA code again once the email code is checked', () => {
+      const screen = render('kalshi_mfa_challenge');
+      fireEvent.press(screen.getByText('vendorMfa'));
+
+      fireEvent.press(screen.getByText('email:verified'));
+
+      expect(screen.toJSON()).toMatchInlineSnapshot(`
+        <Text
+          onPress={[Function]}
+        >
+          vendorMfa
+        </Text>
+      `);
+    });
   });
 });

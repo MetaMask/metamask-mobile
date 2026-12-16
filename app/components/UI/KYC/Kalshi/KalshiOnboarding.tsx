@@ -46,12 +46,17 @@ const KalshiOnboarding = () => {
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
   const [stepReadFailed, setStepReadFailed] = useState(false);
+  // kyc-api has no step before the vendor MFA code to go back to, so Back on
+  // it shows the email step here until the user checks an email code again.
+  const [emailReopened, setEmailReopened] = useState(false);
   const step = flow?.step;
-  const screen = deriveKalshiScreen(
+  const stepScreen = deriveKalshiScreen(
     step,
     flow?.status ?? 'none',
     stepReadFailed,
   );
+  const screen =
+    stepScreen === 'vendorMfa' && emailReopened ? 'email' : stepScreen;
   const skipRetryScreen =
     params?.skipRetryScreen === true &&
     planKalshiRetry(flow?.reasons).screen !== 'list';
@@ -97,11 +102,17 @@ const KalshiOnboarding = () => {
     case 'terms':
       return <TermsStep onBack={exit} />;
     case 'email':
-      return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
+      return (
+        <EmailLinkStep
+          mfaSession={mfaSession}
+          onBack={exit}
+          onVerified={() => setEmailReopened(false)}
+        />
+      );
     case 'vendorMfa':
       return (
         <VendorMfaStep
-          onBack={exit}
+          onBack={() => setEmailReopened(true)}
           metadata={getStepMetadata(step, 'kalshi_mfa_challenge')}
         />
       );
