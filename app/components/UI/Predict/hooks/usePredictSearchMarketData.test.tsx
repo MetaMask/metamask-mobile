@@ -1,9 +1,14 @@
+import {
+  setPolymarketUnavailable,
+  markPolymarketEdgeBlocked,
+  PolymarketEdgeBlockedError,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Logger from '../../../../util/Logger';
 import { POLYMARKET_PROVIDER_ID } from '../providers/polymarket/constants';
-import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import { PredictMarket, PredictOutcome, Recurrence } from '../types';
 import { usePredictSearchMarketData } from './usePredictSearchMarketData';
 
@@ -109,6 +114,24 @@ describe('usePredictSearchMarketData', () => {
     jest.clearAllMocks();
     mockSearchMarkets.mockResolvedValue(makeSearchResult(mockMarketData));
   });
+
+  afterEach(resetPolymarketEdgeBlockedForTesting);
+
+  it.each(['outage', 'edge block'])(
+    'skips the request during an %s',
+    (reason) => {
+      if (reason === 'outage') {
+        setPolymarketUnavailable(true);
+      } else {
+        markPolymarketEdgeBlocked();
+      }
+      const { Wrapper } = createWrapper();
+      renderHook(() => usePredictSearchMarketData({ q: 'election' }), {
+        wrapper: Wrapper,
+      });
+      expect(mockSearchMarkets).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not fetch when disabled', () => {
     const { Wrapper } = createWrapper();

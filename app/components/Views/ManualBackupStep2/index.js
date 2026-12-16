@@ -21,7 +21,10 @@ import {
   TextField,
   TextVariant,
   TitleStandard,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
+import Engine from '../../../core/Engine';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { connect } from 'react-redux';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
@@ -121,7 +124,26 @@ const ManualBackupStep2 = ({
           ).build(),
           saveOnboardingEvent,
         );
-        navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
+        navigation.dispatch(
+          StackActions.popTo(
+            settingsBackup ? 'SecuritySettings' : Routes.ONBOARDING.HOME_NAV,
+          ),
+        );
+        if (!backupFlow && !settingsBackup) {
+          const walletName = keyringId
+            ? Engine.context.AccountTreeController?.state?.accountTree
+                ?.wallets?.[`entropy:${keyringId}`]?.metadata?.name
+            : undefined;
+          toast({
+            severity: ToastSeverity.Success,
+            title: walletName
+              ? strings('multichain_accounts.wallet_created_toast', {
+                  walletName,
+                })
+              : strings('multichain_accounts.wallet_created_toast_fallback'),
+            showCloseButton: false,
+          });
+        }
         return;
       }
 

@@ -30,6 +30,10 @@ import {
   type PredictCommitOutcome,
 } from '../../errors/commitOutcome';
 import {
+  buildPredictApiHeaders,
+  type AnalyticsEnabledGetter,
+} from '../../utils/predictApiHeaders';
+import {
   sendSigned,
   sendSignedRead,
   VenueReadBudgetExhaustedError,
@@ -203,6 +207,8 @@ export interface PredictApiReadClientOptions {
   clientVersion: string;
   /** `ios` or `android`; sent as `x-metamask-clientplatform`. */
   clientPlatform: string;
+  /** Read at request time for `x-metamask-analyticsenabled`. */
+  getAnalyticsEnabled: AnalyticsEnabledGetter;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /**
@@ -337,6 +343,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   readonly #baseUrl?: URL;
   readonly #clientVersion: string;
   readonly #clientPlatform: string;
+  readonly #getAnalyticsEnabled: AnalyticsEnabledGetter;
   readonly #fetch: typeof fetch;
   readonly #getBearerToken: () => Promise<string | undefined>;
   readonly #signOperation?: SignOperation;
@@ -347,6 +354,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     baseUrl,
     clientVersion,
     clientPlatform,
+    getAnalyticsEnabled,
     fetch: fetchFn = global.fetch,
     getBearerToken,
     signOperation,
@@ -356,6 +364,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     this.#baseUrl = parseBaseUrl(baseUrl);
     this.#clientVersion = clientVersion;
     this.#clientPlatform = clientPlatform;
+    this.#getAnalyticsEnabled = getAnalyticsEnabled;
     this.#fetch = fetchFn;
     this.#getBearerToken = getBearerToken;
     this.#signOperation = signOperation;
@@ -965,11 +974,11 @@ export class PredictApiReadClient implements PredictApiReadTransport {
    * Client identification headers for every request.
    */
   #clientHeaders(): Record<string, string> {
-    return {
-      'x-metamask-clientproduct': 'metamask-mobile',
-      'x-metamask-clientversion': this.#clientVersion,
-      'x-metamask-clientplatform': this.#clientPlatform,
-    };
+    return buildPredictApiHeaders({
+      clientVersion: this.#clientVersion,
+      clientPlatform: this.#clientPlatform,
+      getAnalyticsEnabled: this.#getAnalyticsEnabled,
+    });
   }
 
   async #post(

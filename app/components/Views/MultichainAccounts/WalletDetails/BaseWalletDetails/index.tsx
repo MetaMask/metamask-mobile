@@ -98,6 +98,7 @@ export const BaseWalletDetails = ({
     if (srpIndex !== 1 && keyringId) {
       navigation.navigate('ManualBackupStep1', {
         isNewWallet: true,
+        backupFlow: true,
         keyringId,
       });
       return;
