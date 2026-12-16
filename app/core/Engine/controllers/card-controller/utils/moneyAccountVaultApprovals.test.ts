@@ -83,6 +83,16 @@ describe('planAdmittedMoneyAccountLink', () => {
       }),
     ).toEqual({ kind: 'both', fundedVault: MoneyAccountVault.Standard });
   });
+
+  it('uses the standard vault when only the base vault holds funds', () => {
+    expect(
+      planAdmittedMoneyAccountLink({
+        positions: [{ vault_address: STANDARD, current_value_usd: '3' }],
+        baseVaultAddress: STANDARD,
+        premiumVaultAddress: PREMIUM,
+      }),
+    ).toEqual({ kind: 'both', fundedVault: MoneyAccountVault.Standard });
+  });
 });
 
 describe('validateMoneyAccountApprovalTargets', () => {
@@ -160,16 +170,37 @@ describe('partitionMoneyAccountApprovals', () => {
   });
 
   it('finds a requested amount stored under a checksummed token key', () => {
+    const checksummed = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
+    const [, premium] = targets();
+    if (!premium) {
+      throw new Error('Expected the premium vault fixture');
+    }
+    const lowercaseStandard: MoneyAccountApprovalTarget = {
+      vault: MoneyAccountVault.Standard,
+      tokenAddress: checksummed.toLowerCase(),
+      spender: SPENDER,
+      decimals: 6,
+      caipChainId: 'eip155:143',
+    };
+    const requestedAmount = 100n;
     const result = partitionMoneyAccountApprovals({
-      targets: targets(),
-      requestedByToken: { [STANDARD]: 100n, [PREMIUM]: 100n },
+      targets: [lowercaseStandard, premium],
+      requestedByToken: {
+        [checksummed]: requestedAmount,
+        [PREMIUM]: requestedAmount,
+      },
       allowances: [
-        { tokenAddress: STANDARD, spender: SPENDER, allowance: '1' },
+        {
+          tokenAddress: checksummed.toLowerCase(),
+          spender: SPENDER,
+          allowance: '0',
+        },
         { tokenAddress: PREMIUM, spender: SPENDER, allowance: '1' },
       ],
     });
 
-    expect(result.submit).toEqual([]);
+    expect(result.submit).toEqual([lowercaseStandard]);
+    expect(result.submit).toHaveLength(1);
   });
 });
 
