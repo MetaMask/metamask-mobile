@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { AccessibilityInfo } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -37,7 +36,6 @@ import MoneyUpsellMessage, {
   getMoneyUpsell,
 } from './components/MoneyUpsellMessage';
 import MembershipHero from './components/MembershipHero';
-import MembershipStatusPill from './components/MembershipStatusPill';
 import {
   formatSignedEarnings,
   formatUsd,
@@ -75,6 +73,8 @@ import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBa
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { PullToRefreshScrollView } from '../../../component-library/components-temp/PullToRefresh';
+import { colors as commonColors } from '../../../styles/common';
+import { useTheme } from '../../../util/theme';
 
 const formatPercent = (value: number): string => `${value}%`;
 
@@ -101,6 +101,7 @@ const ProHub = () => {
     refetchBalance,
   } = useMoneyAccountBalance();
   const { refreshing, onRefresh } = useProHubRefresh(refetchBalance);
+  const { colors, themeAppearance } = useTheme();
   // The hook logs its own errors, so the promise never rejects.
   const handleRefresh = useCallback(() => {
     if (isOffline) {
@@ -311,6 +312,17 @@ const ProHub = () => {
       edges={['top', 'bottom']}
       testID={ProHubTestIds.CONTAINER}
     >
+      {!isLowEndDevice && themeAppearance === 'dark' ? (
+        <LinearGradient
+          colors={[
+            commonColors.orangeHubBackgroundDark,
+            colors.background.default,
+          ]}
+          locations={[0, 0.5]}
+          pointerEvents="none"
+          style={tw.style('absolute inset-x-0 top-0 h-[852px]')}
+        />
+      ) : null}
       <HeaderBaseGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -323,27 +335,13 @@ const ProHub = () => {
           testID: ProHubTestIds.BACK_BUTTON,
         }}
         endAccessory={
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            className="gap-x-2"
-          >
-            {/* Show the status only with the hub body. Before the fetch settles,
-                the banner model is Unavailable and would show a false status. */}
-            {showHubContent ? (
-              <MembershipStatusPill
-                model={membershipBanner}
-                isGlass={isGlassHeader}
-              />
-            ) : null}
-            <ButtonIconGlass
-              isCapsule={isGlassHeader}
-              iconName={IconName.Setting}
-              onPress={handleManageMembership}
-              accessibilityLabel={strings('pro_hub.manage')}
-              testID={ProHubTestIds.MANAGE_PLANS_BUTTON}
-            />
-          </Box>
+          <ButtonIconGlass
+            isCapsule={isGlassHeader}
+            iconName={IconName.Setting}
+            onPress={handleManageMembership}
+            accessibilityLabel={strings('pro_hub.manage')}
+            testID={ProHubTestIds.MANAGE_PLANS_BUTTON}
+          />
         }
       />
 
@@ -369,6 +367,7 @@ const ProHub = () => {
 
             <MembershipHero
               amount={formatSignedEarnings(totalInterest)}
+              membershipStatusModel={membershipBanner}
               privacyMode={privacyMode}
               onPress={handleOpenMembershipValue}
             />
