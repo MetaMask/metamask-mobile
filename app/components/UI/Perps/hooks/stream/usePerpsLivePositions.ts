@@ -3,12 +3,14 @@ import { useSelector } from 'react-redux';
 import { usePerpsStream } from '../../providers/PerpsStreamManager';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import {
-  calculateSignedRoEForPrice,
+  recomputePositionAtPrice,
+  type PerpsProviderType,
   type Position,
   type PriceUpdate,
 } from '@metamask/perps-controller';
 import { hasPreloadedData, getPreloadedData } from './hasCachedPerpsData';
 import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccountAddress';
+import { buildVenueSymbolKey } from '../../providers/venueKeys';
 
 // Stable empty array reference to prevent re-renders
 const EMPTY_POSITIONS: Position[] = [];
@@ -18,88 +20,36 @@ export interface UsePerpsLivePositionsOptions {
   enabled?: boolean;
   /** Throttle delay in milliseconds (default: 0 - no throttling for instant updates) */
   throttleMs?: number;
-  /** Whether to subscribe to price updates for live PnL calculations (default: false) */
+  /** Whether to revalue positions at live prices and expose them as `prices` (default: false) */
   useLivePnl?: boolean;
 }
 
 export interface UsePerpsLivePositionsReturn {
-  /** Array of current positions with live PnL calculations */
+  /** Current positions; with `useLivePnl`, PnL, RoE and value follow the live price */
   positions: Position[];
   /** Whether we're waiting for the first real WebSocket data (not cached) */
   isInitialLoading: boolean;
   /** Deliveries accepted by this selected-account subscription. */
   deliveryRevision?: number;
+  /**
+   * Latest price updates keyed by `buildVenueSymbolKey(symbol, providerId)`
+   * (only populated with `useLivePnl`).
+   */
+  prices?: Record<string, PriceUpdate>;
+}
+
+interface VenueSymbols {
+  providerId?: PerpsProviderType;
+  symbols: string[];
 }
 
 /**
- * Enrich positions with recalculated unrealizedPnl, returnOnEquity, and
- * positionValue based on current mark price from the live price feed.
- *
- * `positionValue` must be refreshed alongside PnL — consumers derive mark /
- * notional from it (e.g. PerpsProPositionCard). Leaving it stale would show
- * live PnL next to an outdated mark price.
- */
-export function enrichPositionsWithLivePnL(
-  positions: Position[],
-  priceData: Record<string, PriceUpdate>,
-): Position[] {
-  if (!priceData || Object.keys(priceData).length === 0) {
-    return positions;
-  }
-
-  return positions.map((position) => {
-    const priceUpdate = priceData[position.symbol];
-    if (!priceUpdate) {
-      return position;
-    }
-
-    // Both venues compute unrealized PnL from the mark price (HyperLiquid
-    // markPx, Lighter mark_price). Fall back to the mid only until the first
-    // mark arrives: HyperLiquid mid-only updates and Lighter's REST fallback
-    // carry none.
-    const currentPrice = Number.parseFloat(
-      priceUpdate.markPrice ?? priceUpdate.price,
-    );
-
-    if (!currentPrice || Number.isNaN(currentPrice) || currentPrice <= 0) {
-      return position;
-    }
-
-    const entryPrice = Number.parseFloat(position.entryPrice);
-    const size = Number.parseFloat(position.size);
-    const leverage = position.leverage?.value ?? 1;
-
-    if (Number.isNaN(entryPrice) || Number.isNaN(size) || entryPrice <= 0) {
-      return position;
-    }
-
-    const direction = size >= 0 ? 'long' : 'short';
-
-    const calculatedUnrealizedPnl = (currentPrice - entryPrice) * size;
-
-    const roePercentage = calculateSignedRoEForPrice(currentPrice.toString(), {
-      currentPrice,
-      direction,
-      leverage,
-      entryPrice,
-    });
-
-    const calculatedRoe = roePercentage
-      ? Number.parseFloat(roePercentage) / 100
-      : 0;
-
-    return {
-      ...position,
-      unrealizedPnl: calculatedUnrealizedPnl.toString(),
-      returnOnEquity: calculatedRoe.toString(),
-      positionValue: (Math.abs(size) * currentPrice).toString(),
-    };
-  });
-}
-
-/**
- * Hook for real-time position updates via WebSocket subscription
- * with optional live PnL calculations based on current mark prices
+ * Hook for real-time position updates via WebSocket subscription.
+ * With `useLivePnl`, each position is revalued at its own venue's live mark
+ * (Core `recomputePositionAtPrice`), so `unrealizedPnl`, `returnOnEquity` and
+ * `positionValue` follow the price between controller pushes. Prices are
+ * keyed by venue and symbol, so two venues holding the same symbol never
+ * share a mark.
  *
  * @param options - Configuration options for the hook
  * @param options.throttleMs - Throttle delay in milliseconds (default: 0)
@@ -139,17 +89,27 @@ export function usePerpsLivePositions(
     useState(selectedAddress);
   const [priceData, setPriceData] = useState<Record<string, PriceUpdate>>({});
 
-  // Derive enriched positions synchronously to avoid one-frame flash
-  // where isInitialLoading is false but positions haven't been enriched yet
+  // Positions for another account never show.
+  const accountPositions =
+    rawPositionsAddress !== selectedAddress || rawPositions.length === 0
+      ? EMPTY_POSITIONS
+      : rawPositions;
+
   const positions = useMemo(() => {
-    if (rawPositionsAddress !== selectedAddress) {
-      return EMPTY_POSITIONS;
+    if (!useLivePnl || Object.keys(priceData).length === 0) {
+      return accountPositions;
     }
-    if (rawPositions.length === 0) {
-      return EMPTY_POSITIONS;
-    }
-    return enrichPositionsWithLivePnL(rawPositions, priceData);
-  }, [rawPositions, priceData, rawPositionsAddress, selectedAddress]);
+    return accountPositions.map((position) => {
+      const price =
+        priceData[buildVenueSymbolKey(position.symbol, position.providerId)];
+      // Venues value positions at the mark. Use the mid only until the first
+      // mark arrives.
+      const livePrice = price?.markPrice ?? price?.price;
+      return livePrice
+        ? recomputePositionAtPrice(position, livePrice)
+        : position;
+    });
+  }, [accountPositions, priceData, useLivePnl]);
 
   // Subscribe to position updates
   useEffect(() => {
@@ -195,18 +155,32 @@ export function usePerpsLivePositions(
     };
   }, [enabled, selectedAddress, stream, throttleMs]);
 
-  // Derive the unique set of symbols from the current positions so we only
-  // subscribe to the prices we actually need (instead of the full price channel).
-  // Sorted + memoized so the subscription effect only re-runs when the set of
-  // symbols actually changes, not on every positions tick (which creates a new array).
-  const symbols = useMemo(
+  // Group the position symbols by venue so each price subscription is pinned
+  // to the venue that holds the position. Sorted + keyed so the subscription
+  // effect only re-runs when the venue/symbol set changes, not on every
+  // positions tick (which creates a new array).
+  const venueSymbols = useMemo<VenueSymbols[]>(() => {
+    const byVenue = new Map<PerpsProviderType | undefined, Set<string>>();
+    rawPositions.forEach(({ providerId, symbol }) => {
+      const symbols = byVenue.get(providerId) ?? new Set<string>();
+      symbols.add(symbol);
+      byVenue.set(providerId, symbols);
+    });
+    return Array.from(byVenue, ([providerId, symbols]) => ({
+      providerId,
+      symbols: Array.from(symbols).sort((a, b) => a.localeCompare(b)),
+    })).sort((a, b) => (a.providerId ?? '').localeCompare(b.providerId ?? ''));
+  }, [rawPositions]);
+  const venueSymbolsKey = useMemo(
     () =>
-      Array.from(new Set(rawPositions.map((p) => p.symbol))).sort((a, b) =>
-        a.localeCompare(b),
-      ),
-    [rawPositions],
+      venueSymbols
+        .map(
+          ({ providerId, symbols }) =>
+            `${providerId ?? ''}:${symbols.join(',')}`,
+        )
+        .join('|'),
+    [venueSymbols],
   );
-  const symbolsKey = useMemo(() => symbols.join(','), [symbols]);
 
   // Subscribe to price updates for real-time PnL recalculation (only if useLivePnl is true)
   useEffect(() => {
@@ -218,44 +192,62 @@ export function usePerpsLivePositions(
       );
       return undefined;
     }
-    if (symbols.length === 0) {
+    if (venueSymbols.length === 0) {
       return undefined;
     }
 
-    const unsubscribe = stream.prices.subscribeToSymbols({
-      symbols,
-      callback: (newPriceData) => {
-        if (!newPriceData) {
-          return;
-        }
-        // An empty payload signals a cache clear emitted by PriceStreamChannel
-        // on reconnect, provider change, or account switch. Treat it as a full
-        // reset so stale mark prices are not used for PnL until fresh ticks arrive.
-        if (Object.keys(newPriceData).length === 0) {
-          setPriceData({});
-          return;
-        }
-        // Merge incoming price batches into existing state instead of replacing.
-        // Live WebSocket ticks deliver only the symbols that changed, so replacing
-        // would wipe other positions' prices when a partial batch arrives.
-        setPriceData((prev) => ({ ...prev, ...newPriceData }));
-      },
-      throttleMs,
+    const unsubscribes = venueSymbols.map(({ providerId, symbols }) => {
+      const venueKeys = symbols.map((symbol) =>
+        buildVenueSymbolKey(symbol, providerId),
+      );
+      return stream.prices.subscribeToSymbols({
+        symbols,
+        providerId,
+        callback: (newPriceData) => {
+          if (!newPriceData) {
+            return;
+          }
+          // An empty payload signals a cache clear emitted by PriceStreamChannel
+          // on reconnect, provider change, or account switch. Drop this venue's
+          // prices so stale marks are not used for PnL until fresh ticks arrive.
+          if (Object.keys(newPriceData).length === 0) {
+            setPriceData((prev) => {
+              if (!venueKeys.some((key) => key in prev)) return prev;
+              const next = { ...prev };
+              venueKeys.forEach((key) => delete next[key]);
+              return next;
+            });
+            return;
+          }
+          // Merge incoming price batches into existing state instead of replacing.
+          // Live WebSocket ticks deliver only the symbols that changed, so replacing
+          // would wipe other positions' prices when a partial batch arrives.
+          setPriceData((prev) => {
+            const next = { ...prev };
+            Object.entries(newPriceData).forEach(([symbol, update]) => {
+              next[buildVenueSymbolKey(symbol, providerId)] = update;
+            });
+            return next;
+          });
+        },
+        throttleMs,
+      });
     });
 
     return () => {
-      unsubscribe();
+      unsubscribes.forEach((unsubscribe) => unsubscribe());
     };
-    // symbolsKey captures symbols content changes via memoization, so symbols is
-    // intentionally omitted to avoid re-subscribing when the array reference
+    // venueSymbolsKey captures content changes via memoization, so venueSymbols
+    // is intentionally omitted to avoid re-subscribing when the array reference
     // changes but its contents are the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stream, symbolsKey, throttleMs, useLivePnl]);
+  }, [stream, venueSymbolsKey, throttleMs, useLivePnl]);
 
   return {
     positions,
     isInitialLoading:
       rawPositionsAddress !== selectedAddress || isInitialLoading,
     deliveryRevision,
+    prices: priceData,
   };
 }

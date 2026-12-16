@@ -93,7 +93,12 @@ const render = (
           VendorOnboardingController: {
             vendors: step
               ? {
-                  kalshi: { step: { id: step }, status, mfaCompleted, reasons },
+                  kalshi: {
+                    step: { id: step },
+                    status,
+                    mfaCompleted,
+                    reasons,
+                  },
                 }
               : {},
           },
@@ -120,12 +125,19 @@ describe('KalshiOnboarding', () => {
     ).toBeOnTheScreen();
   });
 
-  it('keeps the saved step when kyc-api cannot be reached', async () => {
+  it('shows the error page when kyc-api cannot be reached and no step is saved', async () => {
+    refreshStep.mockRejectedValue(new Error('offline'));
+    const screen = render();
+
+    await waitFor(() => expect(screen.getByText('error')).toBeOnTheScreen());
+    expect(screen.queryByTestId(KalshiOnboardingTestIds.LOADER)).toBeNull();
+  });
+
+  it('shows the error page when kyc-api cannot be reached even if a step is saved', async () => {
     refreshStep.mockRejectedValue(new Error('offline'));
     const screen = render('mfa');
 
-    await waitFor(() => expect(refreshStep).toHaveBeenCalled());
-    expect(screen.getByText('confirm:false')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByText('error')).toBeOnTheScreen());
   });
 
   it.each([

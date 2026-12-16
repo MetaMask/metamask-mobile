@@ -1116,6 +1116,15 @@ export interface RunEarningsClaimDeps {
     voucher: ClaimVoucherDto,
     moneyAccountAddress: string,
   ) => Promise<void>;
+  /**
+   * Optional hook invoked when `submitVoucher` throws, before the error is
+   * collapsed to a `ClaimRouteOutcome.reason`.
+   */
+  onSubmitVoucherError?: (info: {
+    error: unknown;
+    route: ClaimRouteSlug;
+    reason: string;
+  }) => void;
 }
 
 async function claimOneRoute(
@@ -1219,11 +1228,13 @@ async function claimOneRoute(
   try {
     await submitVoucher(voucher, moneyAccountAddress);
   } catch (error) {
+    const reason = batchFailureReason(error);
+    deps.onSubmitVoucherError?.({ error, route, reason });
     return {
       route,
       submitted: false,
       opened: true,
-      reason: batchFailureReason(error),
+      reason,
     };
   }
 
