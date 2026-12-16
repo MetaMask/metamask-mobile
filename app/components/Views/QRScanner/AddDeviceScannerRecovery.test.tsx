@@ -54,6 +54,19 @@ describe('AddDeviceScannerRecovery', () => {
       ),
     ).toBeOnTheScreen();
   });
+
+  it('renders camera error copy', () => {
+    const { getByText } = renderWithProvider(
+      <AddDeviceScannerRecovery
+        state={AddDeviceScannerUiState.CameraError}
+        onTryAgain={jest.fn()}
+      />,
+    );
+
+    expect(
+      getByText(strings('app_settings.add_device.scanner.camera_error_title')),
+    ).toBeOnTheScreen();
+  });
 });
 
 describe('AddDeviceScannerPermissionDenied', () => {

@@ -1,6 +1,7 @@
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../../reducers';
 import { useMemo, useCallback } from 'react';
+import { formatCardTokenBalance } from '../util/formatCardTokenBalance';
 import { Hex } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import { type ExchangeRateResponse } from '@metamask/money-account-balance-service';
@@ -185,6 +186,9 @@ export interface AssetBalanceInfo {
   /** Spendable amount could not be read. Distinct from a known zero. */
   isUnavailable?: boolean;
 }
+
+const formatRawTokenBalance = (balance: string, symbol?: string | null) =>
+  formatCardTokenBalance(Number.parseFloat(balance.replace(',', '.')), symbol);
 
 /**
  * Hook to retrieve balance information for multiple tokens at once.
@@ -456,7 +460,7 @@ export const useAssetBalances = (
       // If we have a real balance but no conversion rate, show balance with symbol
       // This prevents showing $0.00 for tokens with actual value
       return {
-        balanceFiat: `${parseFloat(balanceToUse.replace(',', '.')).toFixed(6)} ${token.symbol}`,
+        balanceFiat: formatRawTokenBalance(balanceToUse, token.symbol),
         rawFiatNumber: undefined,
       };
     },
@@ -597,7 +601,7 @@ export const useAssetBalances = (
 
           // Non-zero balance but no rate - show token balance
           return {
-            balanceFiat: `${parseFloat(balanceToUse.replace(',', '.')).toFixed(6)} ${_token.symbol}`,
+            balanceFiat: formatRawTokenBalance(balanceToUse, _token.symbol),
             rawFiatNumber: undefined,
           };
         }
@@ -648,7 +652,7 @@ export const useAssetBalances = (
 
           // Non-zero balance but no rate - show token balance
           return {
-            balanceFiat: `${parseFloat(balanceToUse.replace(',', '.')).toFixed(6)} ${_token.symbol}`,
+            balanceFiat: formatRawTokenBalance(balanceToUse, _token.symbol),
             rawFiatNumber: undefined,
           };
         }
@@ -776,7 +780,7 @@ export const useAssetBalances = (
       // If we have a real balance but no price data, show balance with symbol
       // This prevents showing $0.00 for tokens with actual value
       return {
-        balanceFiat: `${parseFloat(balanceToUse.replace(',', '.')).toFixed(6)} ${_token.symbol}`,
+        balanceFiat: formatRawTokenBalance(balanceToUse, _token.symbol),
         rawFiatNumber: undefined,
       };
     },
@@ -885,7 +889,10 @@ export const useAssetBalances = (
           balanceFiat,
           // Card Home treats a zero raw token balance as nothing to spend.
           // This figure is mUSD, which is what the card can actually spend.
-          balanceFormatted: `${musdBalance.toFixed(6)} ${token.displaySymbol ?? token.symbol}`,
+          balanceFormatted: formatCardTokenBalance(
+            musdBalance,
+            token.displaySymbol ?? token.symbol,
+          ),
           rawFiatNumber: musdBalance,
           rawTokenBalance: musdBalance,
         });
@@ -958,7 +965,10 @@ export const useAssetBalances = (
       // Normalize and format balance
       const normalizedBalance = (balanceToUse || '0').replace(',', '.');
       const rawTokenBalance = parseFloat(normalizedBalance);
-      let balanceFormatted = `${parseFloat(normalizedBalance).toFixed(6)} ${token.symbol}`;
+      let balanceFormatted = formatCardTokenBalance(
+        rawTokenBalance,
+        token.symbol,
+      );
 
       if (token.isMoneyAccountEntry) {
         const ratePending =

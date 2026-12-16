@@ -17,9 +17,7 @@ import SharedDeeplinkManager, {
 import { BRANCH_SHORTLINK_FALLBACK_MS } from './utils/androidShortlinkGate';
 import type { BranchParams } from './types/deepLinkAnalytics.types';
 import { handleDeeplink } from './handlers/handleDeeplink';
-import switchNetwork from '../../util/networks/switchNetwork';
 import parseDeeplink from './utils/parseDeeplink';
-import handleApproveUrl from './handlers/legacy/handleApproveUrl';
 import { store } from '../../store';
 import { RootState } from '../../reducers';
 import branch from 'react-native-branch';
@@ -35,12 +33,10 @@ import {
   cancelDeeplinkProcessedTrace,
 } from '../Performance/DeeplinkPerformance';
 
-jest.mock('./handlers/legacy/handleApproveUrl');
 jest.mock('./handlers/handleEthereumUrl');
 jest.mock('./handlers/intent/handleBrowserUrl');
 jest.mock('./handlers/legacy/handleRampUrl');
 jest.mock('./utils/parseDeeplink');
-jest.mock('../../util/networks/switchNetwork');
 jest.mock('./handlers/intent/handleSwapUrl');
 jest.mock('./handlers/legacy/handleCreateAccountUrl');
 jest.mock('./handlers/intent/handlePerpsUrl');
@@ -99,33 +95,6 @@ describe('DeeplinkManager', () => {
 
     deeplinkManager.expireDeeplink();
     expect(deeplinkManager.getPendingDeeplink()).toBeNull();
-  });
-
-  it('handles network switch correctly', () => {
-    const chainId = '1';
-    switchNetwork({ switchToChainId: chainId });
-    expect(switchNetwork).toHaveBeenCalledWith({
-      switchToChainId: chainId,
-    });
-  });
-
-  it('handles transaction approval correctly', async () => {
-    const ethUrl = {
-      parameters: {},
-      target_address: '0x...',
-      chain_id: '1',
-      // TODO: Replace "any" with type
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any;
-
-    const origin = 'testOrigin';
-
-    await handleApproveUrl({ ethUrl, origin });
-
-    expect(handleApproveUrl).toHaveBeenCalledWith({
-      ethUrl,
-      origin,
-    });
   });
 
   it('parses deeplinks correctly', () => {
@@ -205,6 +174,9 @@ describe('DeeplinkManager', () => {
         source: 'parse',
         appStartType: 'cold',
       });
+      expect(mockParseDeeplink).toHaveBeenCalledWith(
+        expect.objectContaining({ isColdStart: true }),
+      );
     });
 
     it('does not cancel the trace directly — parseDeeplink owns the cancel in execute mode', async () => {
@@ -846,6 +818,21 @@ describe('rewriteBranchUri', () => {
         $deeplink_path: '/social/profile?traderId=replaced',
       }),
     ).toBe('https://link.metamask.io/social/profile?traderId=kept');
+  });
+
+  it('restores a shared post comment and author from the Branch short link', () => {
+    const commentId = 'c0dd845a-d225-4c72-80a3-453c7fce9cbe';
+    const path = `social/post/${commentId}?traderId=trader-1`;
+
+    const result = rewriteBranchUri(
+      'https://metamask-alternate.app.link/AbCdEf',
+      {
+        '+clicked_branch_link': true,
+        $deeplink_path: path,
+      },
+    );
+
+    expect(result).toBe(`https://link.metamask.io/${path}`);
   });
 
   it('decodes an encoded id on $deeplink_path once', () => {

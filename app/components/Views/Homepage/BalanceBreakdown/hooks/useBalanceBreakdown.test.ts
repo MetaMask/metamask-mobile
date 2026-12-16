@@ -5,12 +5,15 @@ import { useMoneySlice } from './slices/useMoneySlice';
 import { usePerpsSlice } from './slices/usePerpsSlice';
 import { usePredictSlice } from './slices/usePredictSlice';
 import { useDefiSlice } from './slices/useDefiSlice';
+import { useCollectiblesSlice } from './slices/useCollectiblesSlice';
+import type { BalanceSlice, SliceKey, SliceStatus } from '../types';
 
 const mockUseTokensSlice = jest.mocked(useTokensSlice);
 const mockUseMoneySlice = jest.mocked(useMoneySlice);
 const mockUsePerpsSlice = jest.mocked(usePerpsSlice);
 const mockUsePredictSlice = jest.mocked(usePredictSlice);
 const mockUseDefiSlice = jest.mocked(useDefiSlice);
+const mockUseCollectiblesSlice = jest.mocked(useCollectiblesSlice);
 // Mock all slice hooks to control their output
 jest.mock('./slices/useTokensSlice', () => ({
   useTokensSlice: jest.fn(),
@@ -27,6 +30,9 @@ jest.mock('./slices/usePredictSlice', () => ({
 jest.mock('./slices/useDefiSlice', () => ({
   useDefiSlice: jest.fn(),
 }));
+jest.mock('./slices/useCollectiblesSlice', () => ({
+  useCollectiblesSlice: jest.fn(),
+}));
 jest.mock('./useFiatNormalizer', () => ({
   useFiatNormalizer: () => ({
     toUserCurrency: (v: number) => v,
@@ -35,15 +41,14 @@ jest.mock('./useFiatNormalizer', () => ({
 }));
 
 function makeSlice(
-  key: 'tokens' | 'money' | 'perps' | 'predict' | 'defi',
+  key: SliceKey,
   valueFiat: number,
-  status: import('../types').SliceStatus = 'ready',
-) {
+  status: SliceStatus = 'ready',
+): BalanceSlice {
   return {
     key,
     isVisible: true,
     valueFiat,
-    percentOfTotal: 0,
     status,
   };
 }
@@ -56,6 +61,7 @@ describe('useBalanceBreakdown', () => {
     mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30000));
     mockUsePredictSlice.mockReturnValue(makeSlice('predict', 20000));
     mockUseDefiSlice.mockReturnValue(makeSlice('defi', 10000));
+    mockUseCollectiblesSlice.mockReturnValue(makeSlice('collectibles', 0));
   });
 
   it('computes totalFiat as sum of all eligible slice values', () => {
@@ -122,11 +128,7 @@ describe('useBalanceBreakdown', () => {
   });
 
   it('excludes ineligible slices from total', () => {
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 30000, 'ineligible') as ReturnType<
-        typeof usePerpsSlice
-      >,
-    );
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30000, 'ineligible'));
     const { result } = renderHook(() => useBalanceBreakdown());
     // 50000 + 20000 + 10000 = 80000
     expect(result.current.hero.totalFiat).toBe(80000);
@@ -161,11 +163,7 @@ describe('useBalanceBreakdown', () => {
     mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 0));
     mockUseMoneySlice.mockReturnValue(makeSlice('money', 0, 'ineligible'));
     mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0, 'loading'));
-    mockUsePredictSlice.mockReturnValue(
-      makeSlice('predict', 0, 'ineligible') as ReturnType<
-        typeof usePredictSlice
-      >,
-    );
+    mockUsePredictSlice.mockReturnValue(makeSlice('predict', 0, 'ineligible'));
     mockUseDefiSlice.mockReturnValue(makeSlice('defi', 0, 'ineligible'));
 
     const { result } = renderHook(() => useBalanceBreakdown());

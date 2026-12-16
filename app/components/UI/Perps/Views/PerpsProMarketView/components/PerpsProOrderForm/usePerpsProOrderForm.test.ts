@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
+  HYPERLIQUID_TWAP_LIMITS,
   PERPS_CONSTANTS,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
@@ -19,11 +20,8 @@ import {
 } from '@metamask/perps-controller';
 import { MetaMetricsEvents } from '../../../../../../../core/Analytics';
 import Routes from '../../../../../../../constants/navigation/Routes';
-import { strings } from '../../../../../../../../locales/i18n';
-import {
-  PERPS_ANALYTICS_PREVIOUS_LEVERAGE,
-  PERPS_ANALYTICS_SIZE_UNIT,
-} from '../../../../constants/perpsAnalytics';
+import I18n, { strings } from '../../../../../../../../locales/i18n';
+import { PERPS_ANALYTICS_SIZE_UNIT } from '../../../../constants/perpsAnalytics';
 import {
   FAR_FROM_MARKET_WARNING_INTERACTION,
   FAR_FROM_MARKET_WARNING_TYPE,
@@ -33,6 +31,7 @@ import { ChaseOrderRequestError } from '../../../../hooks/usePerpsChaseOrders';
 import type { OrderFormFieldIssue } from '../../../../utils/triggerOrderValidation';
 import { ImpactMoment, playImpact } from '../../../../../../../util/haptics';
 import { usePerpsProOrderForm } from './usePerpsProOrderForm';
+import { determineMakerStatus } from '../../../../utils/orderUtils';
 
 // ---------------------------------------------------------------------------
 // Mock scaffolding
@@ -60,18 +59,26 @@ const mockUpdatePositionTPSL = jest.fn().mockResolvedValue({ success: true });
 const mockExecuteOrder = jest.fn().mockResolvedValue({ success: true });
 const mockClearPendingTradeConfiguration = jest.fn();
 let mockLiquidationPrice = '80000';
-const mockUsePerpsLiquidationPrice = jest.fn((_params: unknown) => ({
-  liquidationPrice: mockLiquidationPrice,
-  isCalculating: false,
-}));
+const mockUsePerpsLiquidationPrice = jest.fn(
+  (
+    params: { entryPrice?: number; marginType?: string },
+    _options?: { contextKey?: string },
+  ) => ({
+    liquidationPrice: !params.entryPrice ? undefined : mockLiquidationPrice,
+    isCalculating: false,
+  }),
+);
 let mockTotalFee = 5;
+let mockTotalFeeRate: number | undefined = 0.03;
 // Only populated by the fee display format A/B test
 // treatment tests below; `undefined` matches the real hook's control-mode
 // (includeFeeRateBreakdown: false) result.
 let mockTakerFeeRate: number | undefined;
 let mockMakerFeeRate: number | undefined;
+let mockTopOfBook = { bestBid: '89999', bestAsk: '90001' };
 const mockUsePerpsOrderFees = jest.fn((_params: unknown) => ({
   totalFee: mockTotalFee,
+  totalFeeRate: mockTotalFeeRate,
   undiscountedTotalFee: 6,
   protocolFee: 4,
   metamaskFee: 1,
@@ -162,9 +169,12 @@ const mockContextValue = {
   pendingReduceOnly: undefined as boolean | undefined,
   handlePercentageAmount: mockHandlePercentageAmount,
   maxPossibleAmount: 1000,
+  isMaxAmountKnown: true,
   setMaxPossibleAmountOverride: mockSetMaxPossibleAmountOverride,
   setEstimatedFeeRate: jest.fn(),
   balanceForValidation: 500,
+  marketAvailableToTrade: 500 as number | undefined,
+  isAvailableToTradeLoading: false,
 };
 
 const mockValidation = {
@@ -198,7 +208,7 @@ let mockExistingPosition: {
   leverage?: { type?: string; value?: number };
   size?: string;
   marginUsed?: string;
-  liquidationPrice?: string;
+  liquidationPrice?: string | null;
   entryPrice?: string;
   positionValue?: string;
 } | null = null;
@@ -211,7 +221,6 @@ let mockPositionModifyPreviewParams:
   | undefined;
 
 let mockIsAtCap = false;
-let mockUseBottomSheet = false;
 let mockSlippageReady = false;
 let mockCanFillWithinSlippage: boolean | null = null;
 let mockEstimatedSlippageBps: number | null = 50;
@@ -237,6 +246,7 @@ const limitSubmitted = jest.fn(() => ({ id: 'limit-submitted' }));
 const limitConfirmed = jest.fn(() => ({ id: 'limit-confirmed' }));
 const limitCreationFailed = jest.fn(() => ({ id: 'limit-failed' }));
 const chaseSubmitted = jest.fn(() => ({ id: 'chase-submitted' }));
+const chaseWaiting = jest.fn(() => ({ id: 'chase-waiting' }));
 const chaseConfirmed = jest.fn(() => ({ id: 'chase-confirmed' }));
 const chaseCreationFailed = jest.fn(() => ({ id: 'chase-failed' }));
 const twapSubmitted = jest.fn(() => ({ id: 'twap-submitted' }));
@@ -263,6 +273,7 @@ const mockPerpsToastOptions = {
     chase: {
       submitted: chaseSubmitted,
       confirmed: chaseConfirmed,
+      waiting: chaseWaiting,
       creationFailed: chaseCreationFailed,
     },
     twap: {
@@ -321,8 +332,15 @@ jest.mock('../../../../hooks', () => ({
       isLoading: mockPositionStreamLoading,
     };
   },
-  usePerpsLiquidationPrice: (params: unknown) =>
-    mockUsePerpsLiquidationPrice(params),
+  useMinimumOrderAmount: () => ({
+    minimumOrderAmount: 10,
+    maxOraclePriceDeviation: 0.95,
+    isLoading: false,
+    error: null,
+  }),
+  usePerpsLiquidationPrice: (
+    ...args: Parameters<typeof mockUsePerpsLiquidationPrice>
+  ) => mockUsePerpsLiquidationPrice(...args),
   usePerpsMarketData: ({ providerId }: { providerId?: string }) => {
     const data =
       (providerId && mockMarketDataByProvider?.[providerId]) || mockMarketData;
@@ -420,7 +438,7 @@ jest.mock('../../../../hooks/stream', () => ({
       percentChange24h: '1',
     },
   }),
-  usePerpsTopOfBook: () => ({ bestBid: '89999', bestAsk: '90001' }),
+  usePerpsTopOfBook: () => mockTopOfBook,
   usePerpsLiveAccount: () => ({
     account: mockLiveAccount,
     isInitialLoading: false,
@@ -459,12 +477,6 @@ jest.mock('../../../../hooks/usePerpsOICap', () => ({
     mockUsePerpsOICap(...args);
     return { isAtCap: mockIsAtCap };
   },
-}));
-
-jest.mock('../../../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: () => ({
-    useBottomSheet: mockUseBottomSheet,
-  }),
 }));
 
 let mockFeeDisplayMode: 'dollar' | 'percentage' = 'dollar';
@@ -653,6 +665,13 @@ interface RenderProFormScaleOptions {
   providerId?: PerpsProviderType;
 }
 
+const hyperliquidTwapRules = {
+  minDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MinDurationMinutes,
+  maxDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MaxDurationMinutes,
+  minNotionalUsd: HYPERLIQUID_TWAP_LIMITS.MinNotionalUsd,
+  sliceIntervalSeconds: HYPERLIQUID_TWAP_LIMITS.SliceIntervalSeconds,
+};
+
 const renderProForm = (
   isTriggeredOrdersEnabled = true,
   isTwapEnabled = true,
@@ -676,6 +695,7 @@ const renderProForm = (
   } = {},
   checkTwapSupport?: () => Promise<boolean>,
   isCrossMarginAvailable = false,
+  twapRules: typeof hyperliquidTwapRules | null = hyperliquidTwapRules,
 ) => {
   const checkTriggerOrderSupport =
     triggerGate.checkSupport ?? jest.fn().mockResolvedValue(true);
@@ -689,8 +709,10 @@ const renderProForm = (
   return renderHook(
     ({
       currentMarket = formMarket,
-    }: { currentMarket?: PerpsMarketData } = {}) =>
-      usePerpsProOrderForm({
+    }: { currentMarket?: PerpsMarketData } = {}) => {
+      const providerId = currentMarket.providerId ?? 'hyperliquid';
+      const metadata = mockMarketDataByProvider?.[providerId] ?? mockMarketData;
+      return usePerpsProOrderForm({
         market: currentMarket,
         isTriggeredOrdersEnabled:
           triggerGate.enabled ?? isTriggeredOrdersEnabled,
@@ -700,6 +722,7 @@ const renderProForm = (
           triggerGate.providerId ?? currentMarket.providerId,
         checkTriggerOrderSupport,
         isTwapEnabled,
+        twapRules: twapRules ?? undefined,
         isTwapAvailabilityPending,
         resolvedTwapProviderId,
         checkTwapOrderSupport,
@@ -716,7 +739,15 @@ const renderProForm = (
             : (chaseGate.providerId ?? 'hyperliquid'),
         isScreenFocused: chaseGate.isScreenFocused ?? true,
         isCrossMarginAvailable,
-      }),
+        resolvedMarketProviderId: providerId,
+        isLoadingOrderCapabilities:
+          mockMarketDataLoading || Boolean(mockMarketDataError),
+        supportsCrossMargin:
+          mockProviderMetadataAvailable && !mockMarketDataLoading && metadata
+            ? !metadata.onlyIsolated && !metadata.marginMode
+            : undefined,
+      });
+    },
     { initialProps: {} },
   );
 };
@@ -770,6 +801,7 @@ describe('usePerpsProOrderForm', () => {
     mockContextValue.hasBlurredTriggerPrice = false;
     mockContextValue.pendingReduceOnly = undefined;
     mockContextValue.maxPossibleAmount = 1000;
+    mockContextValue.isMaxAmountKnown = true;
     mockOrderForm.takeProfitPrice = undefined;
     mockOrderForm.stopLossPrice = undefined;
     mockContextValue.orderForm = mockOrderForm;
@@ -790,7 +822,6 @@ describe('usePerpsProOrderForm', () => {
     mockIsPositionModifyPreviewEnabled = true;
     mockLiquidationPrice = '80000';
     mockIsAtCap = false;
-    mockUseBottomSheet = false;
     mockEstimatedSlippageBps = 50;
     mockSlippageReady = false;
     mockCanFillWithinSlippage = null;
@@ -802,7 +833,9 @@ describe('usePerpsProOrderForm', () => {
     mockLiveMarkPrice = '90000';
     mockLiveOraclePrice = '90000';
     mockTotalFee = 5;
+    mockTotalFeeRate = 0.03;
     mockTakerFeeRate = undefined;
+    mockTopOfBook = { bestBid: '89999', bestAsk: '90001' };
     mockMakerFeeRate = undefined;
     mockFeeDisplayMode = 'dollar';
     mockSizeDecimals = 3;
@@ -812,6 +845,8 @@ describe('usePerpsProOrderForm', () => {
     mockOrderValidationParams = undefined;
     mockValidateCalculatedMargin = false;
     mockContextValue.balanceForValidation = 500;
+    mockContextValue.marketAvailableToTrade = 500;
+    mockContextValue.isAvailableToTradeLoading = false;
     mockIsInitialized = true;
     mockPositionStreamLoading = false;
     mockMarketDataLoading = false;
@@ -862,6 +897,26 @@ describe('usePerpsProOrderForm', () => {
 
       expect(result.current.availableBalance).toBe(
         strings('perps.pro_order_form.available_balance_unavailable'),
+      );
+    });
+
+    it('shows the unavailable placeholder while the market value is unknown', () => {
+      mockContextValue.marketAvailableToTrade = undefined;
+
+      const { result } = renderProForm();
+
+      expect(result.current.availableBalance).toBe(
+        strings('perps.pro_order_form.available_balance_unavailable'),
+      );
+    });
+
+    it('shows a genuine zero as a value, not the placeholder', () => {
+      mockContextValue.marketAvailableToTrade = 0;
+
+      const { result } = renderProForm();
+
+      expect(result.current.availableBalance).toBe(
+        strings('perps.pro_order_form.available_balance', { amount: '$0' }),
       );
     });
   });
@@ -957,37 +1012,6 @@ describe('usePerpsProOrderForm', () => {
       expect(result.current.summary.liquidationPrice).not.toMatch(/→/);
     });
 
-    it('keeps single-value summary for a held Cross position', () => {
-      mockExistingPosition = {
-        size: '1',
-        marginUsed: '1000',
-        liquidationPrice: '48000',
-        entryPrice: '50000',
-        leverage: { type: 'cross', value: 5 },
-      };
-      mockPositionModifyPreview = {
-        status: 'open',
-        kind: 'increase',
-        current: {
-          margin: { available: true, value: 1000 },
-          liquidationPrice: { available: true, value: 48000 },
-        },
-        resulting: {
-          direction: 'long',
-          size: 1.002,
-          entryPrice: 50010,
-          leverage: 5,
-          margin: { available: true, value: 1015 },
-          liquidationPrice: { available: false, reason: 'missing_inputs' },
-        },
-      };
-
-      const { result } = renderProForm();
-
-      expect(mockPositionModifyPreviewParams?.enabled).toBe(false);
-      expect(result.current.summary.margin).not.toMatch(/→/);
-    });
-
     it('keeps single-value summary when the controller returns no preview', () => {
       mockPositionModifyPreview = { status: 'none' };
 
@@ -997,7 +1021,7 @@ describe('usePerpsProOrderForm', () => {
       expect(result.current.summary.liquidationPrice).not.toMatch(/→/);
     });
 
-    it('keeps single-value summary for unsupported cross-margin previews', () => {
+    it('keeps single-value summary for a venue without previews', () => {
       mockExistingPosition = {
         size: '1',
         marginUsed: '1000',
@@ -1007,7 +1031,7 @@ describe('usePerpsProOrderForm', () => {
       };
       mockPositionModifyPreview = {
         status: 'unsupported',
-        reason: 'cross_margin',
+        reason: 'provider',
       };
 
       const { result } = renderProForm();
@@ -1195,6 +1219,33 @@ describe('usePerpsProOrderForm', () => {
         expect(result.current.isPlaceOrderDisabled).toBe(true);
       },
     );
+
+    it('blocks an out-of-range TWAP hour without unresolved copy before the venue limits load', () => {
+      mockOrderForm.type = 'twap';
+      const { result } = renderProForm(
+        true,
+        true,
+        'hyperliquid',
+        false,
+        {},
+        {},
+        market,
+        {},
+        undefined,
+        false,
+        null,
+      );
+
+      act(() => {
+        result.current.twap.onHoursChange('99');
+      });
+
+      expect(result.current.twap.durationError).toBeUndefined();
+      expect(
+        result.current.notices.find((notice) => notice.id === 'twap-duration'),
+      ).toBeUndefined();
+      expect(result.current.isPlaceOrderDisabled).toBe(true);
+    });
 
     it('blocks TWAP totals below the controller-supported minimum', () => {
       mockOrderForm.type = 'twap';
@@ -1642,15 +1693,16 @@ describe('usePerpsProOrderForm', () => {
       );
     });
 
-    it('shows the TWAP size per suborder at the asset size precision', () => {
+    it('shows the TWAP runtime and slice size from Core', () => {
       mockOrderForm.type = 'twap';
       mockOrderForm.amount = '54000';
 
       const { result } = renderProForm();
 
       expect(result.current.summary.twapSummary?.sizePerSuborder).toBe(
-        '0.010 BTC',
+        '0.01 BTC',
       );
+      expect(result.current.summary.twapSummary?.runtime).toBe('30 min');
     });
 
     it('submits valid TWAP params with live mid price and Randomize', async () => {
@@ -3579,6 +3631,35 @@ describe('usePerpsProOrderForm', () => {
       expect(mockExecuteOrder.mock.calls[0][0]).not.toHaveProperty('usdAmount');
     });
 
+    it('submits a canonical fractional size for a full close in a German app language', async () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'de';
+      mockExistingPosition = {
+        size: '-0.5',
+        leverage: { type: 'isolated', value: 5 },
+      };
+      const { result } = renderProForm();
+      act(() => {
+        result.current.onReduceOnlyChange(true);
+      });
+      act(() => {
+        result.current.sizeSlider.onDragEnd(
+          result.current.sizeSlider.maximumValue,
+        );
+      });
+
+      await act(async () => {
+        await result.current.onPlaceOrderPress();
+      });
+      I18n.locale = originalLocale;
+
+      expect(mockExecuteOrder.mock.calls[0][0]).toMatchObject({
+        size: '0.5',
+        reduceOnly: true,
+        isFullClose: true,
+      });
+    });
+
     it('keeps a focused max preview from becoming a full close', async () => {
       mockExistingPosition = {
         size: '-1',
@@ -4016,6 +4097,36 @@ describe('usePerpsProOrderForm', () => {
     });
   });
 
+  it('disables the slider while the fee is pending', () => {
+    mockTotalFeeRate = undefined;
+    mockContextValue.isMaxAmountKnown = false;
+    mockContextValue.maxPossibleAmount = 0;
+
+    const { result } = renderProForm();
+
+    expect(result.current.sizeSlider.disabled).toBe(true);
+  });
+
+  it('enables the slider for a quoted zero fee', () => {
+    mockTotalFeeRate = 0;
+
+    const { result } = renderProForm();
+
+    expect(result.current.sizeSlider.disabled).toBe(false);
+  });
+
+  it('distinguishes an unavailable total fee from a quoted zero', () => {
+    mockTotalFee = 0;
+    mockTotalFeeRate = undefined;
+    const { result, rerender } = renderProForm();
+
+    expect(result.current.summary.fee).toBeUndefined();
+
+    mockTotalFeeRate = 0;
+    rerender({});
+    expect(result.current.summary.fee).toBe(0);
+  });
+
   describe('margin mode', () => {
     const renderWithCrossMargin = () =>
       renderProForm(
@@ -4167,6 +4278,40 @@ describe('usePerpsProOrderForm', () => {
       expect(
         result.current.notices.find((n) => n.id === 'sl-liq-risk'),
       ).toBeDefined();
+    });
+
+    it('previews the position an order on an open Cross position leaves', () => {
+      mockExistingPosition = {
+        size: '1',
+        marginUsed: '1000',
+        liquidationPrice: null,
+        entryPrice: '50000',
+        leverage: { type: 'cross', value: 5 },
+      };
+      mockPositionModifyPreview = {
+        status: 'open',
+        kind: 'increase',
+        current: {
+          margin: { available: true, value: 1000 },
+          liquidationPrice: { available: false },
+        },
+        resulting: {
+          direction: 'long',
+          size: 2,
+          entryPrice: 50000,
+          leverage: 5,
+          margin: { available: true, value: 2000 },
+          liquidationPrice: { available: true, value: 41000 },
+        },
+      };
+      const { result } = renderWithCrossMargin();
+
+      expect(result.current.summary.liquidationPrice).toBe(
+        strings('perps.pro_order_form.before_after', {
+          before: strings('perps.cross_position.no_liquidation_price'),
+          after: '$41,000',
+        }),
+      );
     });
 
     it('keeps the liquidation estimate for an isolated order when Cross is available', () => {
@@ -4551,6 +4696,7 @@ describe('usePerpsProOrderForm', () => {
             refreshChaseCapability: jest.fn().mockResolvedValue('hyperliquid'),
             chaseProviderId: 'hyperliquid',
             isCrossMarginAvailable,
+            supportsCrossMargin: true,
           }),
         { initialProps: { isCrossMarginAvailable: true } },
       );
@@ -4587,6 +4733,7 @@ describe('usePerpsProOrderForm', () => {
             refreshChaseCapability: jest.fn().mockResolvedValue('hyperliquid'),
             chaseProviderId: 'hyperliquid',
             isCrossMarginAvailable: true,
+            supportsCrossMargin: true,
           }),
         { initialProps: { formMarket: market } },
       );
@@ -4789,6 +4936,7 @@ describe('usePerpsProOrderForm', () => {
             chaseProviderId: 'hyperliquid',
             isScreenFocused,
             isCrossMarginAvailable: true,
+            supportsCrossMargin: true,
           }),
         { initialProps: { isScreenFocused: true } },
       );
@@ -4869,6 +5017,7 @@ describe('usePerpsProOrderForm', () => {
             refreshChaseCapability: jest.fn().mockResolvedValue('hyperliquid'),
             chaseProviderId: 'hyperliquid',
             isCrossMarginAvailable,
+            supportsCrossMargin: true,
           }),
         { initialProps: { isCrossMarginAvailable: false } },
       );
@@ -4981,6 +5130,26 @@ describe('usePerpsProOrderForm', () => {
       expect(chaseConfirmed).not.toHaveBeenCalled();
     });
 
+    it('shows the waiting toast when Chase has not placed its first child', async () => {
+      mockOrderForm.type = 'chase';
+      const { result } = renderProForm();
+      await act(async () => {
+        await result.current.onPlaceOrderPress();
+      });
+
+      act(() => {
+        mockExecutionOptions.onSuccess?.(undefined, {
+          success: true,
+          orderId: 'chase-handle',
+          childOrderIds: [],
+          placement: 'waiting',
+        });
+      });
+
+      expect(chaseWaiting).toHaveBeenCalled();
+      expect(chaseConfirmed).not.toHaveBeenCalled();
+    });
+
     it('shows Chase confirmation when Chase starts', async () => {
       mockOrderForm.type = 'chase';
       const { result } = renderProForm();
@@ -5036,7 +5205,7 @@ describe('usePerpsProOrderForm', () => {
       },
     );
 
-    it('places the order without TP/SL then updates position TP/SL when flagged', async () => {
+    it('places the order without TP/SL then updates position TP/SL on the same venue', async () => {
       // Arrange: new market position with TP set -> handled separately
       mockOrderForm.takeProfitPrice = '95000';
       const { result } = renderProForm();
@@ -5046,15 +5215,16 @@ describe('usePerpsProOrderForm', () => {
         await result.current.onPlaceOrderPress();
       });
 
-      // Assert
+      // Assert: without providerId Core writes TP/SL on the default venue
       const params = mockExecuteOrder.mock.calls[0][0];
       expect(params.takeProfitPrice).toBeUndefined();
       expect(mockUpdatePositionTPSL).toHaveBeenCalledWith({
         symbol: 'BTC',
-        providerId: 'hyperliquid',
         takeProfitPrice: '95000',
         stopLossPrice: undefined,
+        providerId: params.providerId,
       });
+      expect(params.providerId).toBe('hyperliquid');
     });
 
     it('shows retryable copy when a separate TP/SL update returns unclassified text', async () => {
@@ -5103,6 +5273,134 @@ describe('usePerpsProOrderForm', () => {
   });
 
   describe('limit orders', () => {
+    it('moves the MAX fee reservation to taker when the throttled quote shows the limit crossing', () => {
+      const { usePerpsQuotedFeeReservation } =
+        jest.requireMock('../../../../hooks');
+      mockOrderForm.type = 'limit';
+      mockOrderForm.limitPrice = '90000';
+      // A long limit below the best ask rests: the fee hook quotes maker.
+      mockTotalFeeRate = 0.00015;
+      const { rerender } = renderProForm();
+      expect(usePerpsQuotedFeeReservation).toHaveBeenLastCalledWith(0.00015);
+
+      // Before confirmation, the next throttled quote puts the ask under the
+      // limit, so the order would cross and the fee hook quotes taker.
+      mockTopOfBook = { bestBid: '89989', bestAsk: '89990' };
+      mockTotalFeeRate = 0.00045;
+      rerender({});
+
+      expect(mockUsePerpsOrderFees).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          orderType: 'limit',
+          limitPrice: '90000',
+          currentAskPrice: 89990,
+          currentBidPrice: 89989,
+        }),
+      );
+      expect(usePerpsQuotedFeeReservation).toHaveBeenLastCalledWith(0.00045);
+      expect(mockExecuteOrder).not.toHaveBeenCalled();
+    });
+
+    it('re-sizes MAX with the taker fee once the quote shows the limit crossing', async () => {
+      const makerRate = 0.00015;
+      const takerRate = 0.00045;
+      const balance = 500;
+      const leverage = mockOrderForm.leverage;
+      const maxFor = (rate: number) =>
+        Math.floor((balance * leverage) / (1 + rate * leverage));
+      const hooks = jest.requireMock('../../../../hooks');
+      const defaultFees = mockUsePerpsOrderFees.getMockImplementation();
+      const defaultSetEstimatedFeeRate = mockContextValue.setEstimatedFeeRate;
+      // Real reservation hook; the fee quote follows the real maker/taker
+      // decision for the current top of book.
+      hooks.usePerpsQuotedFeeReservation.mockImplementation(
+        jest.requireActual('../../../../hooks/usePerpsQuotedFeeReservation')
+          .usePerpsQuotedFeeReservation,
+      );
+      mockUsePerpsOrderFees.mockImplementation((params: unknown) => {
+        const fee = params as {
+          orderType: 'limit';
+          limitPrice?: string;
+          direction: 'long' | 'short';
+          currentAskPrice?: number;
+          currentBidPrice?: number;
+        };
+        const isMaker = determineMakerStatus({
+          orderType: fee.orderType,
+          limitPrice: fee.limitPrice,
+          direction: fee.direction,
+          bestAsk: fee.currentAskPrice,
+          bestBid: fee.currentBidPrice,
+        });
+        return {
+          ...defaultFees?.(params),
+          totalFeeRate: isMaker ? makerRate : takerRate,
+        } as ReturnType<typeof mockUsePerpsOrderFees>;
+      });
+      // The order context reserves the quoted fee in the max size and lowers a
+      // larger amount to it, as usePerpsOrderForm does.
+      mockContextValue.setEstimatedFeeRate = jest.fn((rate: number) => {
+        const max = maxFor(rate);
+        mockContextValue.maxPossibleAmount = max;
+        if (Number(mockContextValue.orderForm.amount) > max) {
+          mockContextValue.orderForm = {
+            ...mockContextValue.orderForm,
+            amount: String(max),
+          };
+        }
+      });
+      try {
+        // A long limit below the best ask rests: maker.
+        mockOrderForm.type = 'limit';
+        mockOrderForm.limitPrice = '90000';
+        mockTopOfBook = { bestBid: '89999', bestAsk: '90001' };
+        const { result, rerender } = renderProForm();
+        rerender({});
+        expect(mockContextValue.maxPossibleAmount).toBe(maxFor(makerRate));
+
+        // The user picks MAX while the quote still rests.
+        act(() => {
+          result.current.sizeSlider.onDragEnd(
+            result.current.sizeSlider.maximumValue,
+          );
+        });
+        const makerMaxAmount = Number(mockSetAmount.mock.calls.at(-1)?.[0]);
+        expect(makerMaxAmount).toBe(maxFor(makerRate));
+        mockContextValue.orderForm = {
+          ...mockContextValue.orderForm,
+          amount: String(makerMaxAmount),
+        };
+        rerender({});
+
+        // The next quote puts the ask under the limit: the fee turns taker
+        // and MAX shrinks to leave room for it.
+        mockTopOfBook = { bestBid: '89989', bestAsk: '89990' };
+        rerender({});
+        rerender({});
+        expect(mockContextValue.setEstimatedFeeRate).toHaveBeenLastCalledWith(
+          takerRate,
+        );
+        expect(mockContextValue.orderForm.amount).toBe(
+          String(maxFor(takerRate)),
+        );
+
+        await act(async () => {
+          await result.current.onPlaceOrderPress();
+        });
+        // The order is sized from the taker reservation, not the maker MAX.
+        expect(mockExecuteOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orderType: 'limit',
+            usdAmount: String(maxFor(takerRate)),
+          }),
+        );
+      } finally {
+        mockUsePerpsOrderFees.mockImplementation(defaultFees);
+        hooks.usePerpsQuotedFeeReservation.mockReset();
+        mockContextValue.setEstimatedFeeRate = defaultSetEstimatedFeeRate;
+      }
+    });
+
     it('forwards attached Lighter limit protection without a position update', async () => {
       mockOrderForm.type = 'limit';
       mockOrderForm.limitPrice = '85000';
@@ -5414,8 +5712,8 @@ describe('usePerpsProOrderForm', () => {
       const perpsController = jest.requireActual<
         typeof import('@metamask/perps-controller')
       >('@metamask/perps-controller');
-      const splitScaleSizesSpy = jest
-        .spyOn(perpsController, 'splitScaleSizes')
+      const sizeLadderSpy = jest
+        .spyOn(perpsController, 'sizeHyperLiquidScaleLadder')
         .mockImplementationOnce(() => {
           throw error;
         });
@@ -5440,7 +5738,7 @@ describe('usePerpsProOrderForm', () => {
         variant: 'banner',
         message: strings('perps.order.validation.error'),
       });
-      splitScaleSizesSpy.mockRestore();
+      sizeLadderSpy.mockRestore();
     });
 
     it.each([
@@ -5461,8 +5759,8 @@ describe('usePerpsProOrderForm', () => {
         const perpsController = jest.requireActual<
           typeof import('@metamask/perps-controller')
         >('@metamask/perps-controller');
-        const splitScaleSizesSpy = jest
-          .spyOn(perpsController, 'splitScaleSizes')
+        const sizeLadderSpy = jest
+          .spyOn(perpsController, 'sizeHyperLiquidScaleLadder')
           .mockImplementationOnce(() => {
             throw new Error(errorCode);
           });
@@ -5478,7 +5776,7 @@ describe('usePerpsProOrderForm', () => {
           variant: 'banner',
           message,
         });
-        splitScaleSizesSpy.mockRestore();
+        sizeLadderSpy.mockRestore();
       },
     );
 
@@ -8367,6 +8665,15 @@ describe('usePerpsProOrderForm', () => {
       expect(typeof result.current.summary.slippage).toBe('string');
       expect(result.current.summary.slippage?.length).toBeGreaterThan(0);
     });
+
+    it('formats small market order slippage estimates at Core SlippageEstimatePercent precision (4 dp)', () => {
+      // 0.21 bps = 0.0021% — would round to 0.00% at 2 dp.
+      mockOrderForm.type = 'market';
+      mockEstimatedSlippageBps = 0.21;
+      const { result } = renderProForm();
+
+      expect(result.current.summary.slippage).toContain('0.0021%');
+    });
   });
 
   describe('isPlaceOrderDisabled', () => {
@@ -8576,6 +8883,24 @@ describe('usePerpsProOrderForm', () => {
       expect(result.current.reduceOnly).toBe(true);
     });
 
+    it('uses the open position for Reduce Only even with a pending fee', () => {
+      mockTotalFeeRate = undefined;
+      mockContextValue.isMaxAmountKnown = false;
+      mockContextValue.maxPossibleAmount = 0;
+      mockExistingPosition = {
+        size: '-1',
+        leverage: { type: 'isolated', value: 5 },
+      };
+      const { result } = renderProForm();
+
+      act(() => result.current.onReduceOnlyChange(true));
+
+      expect(result.current.sizeSlider.disabled).toBe(false);
+      expect(result.current.sizeSlider.maximumValue).toBe(90000);
+      act(() => result.current.sizeSlider.onDragEnd(45000));
+      expect(mockSetAmount).toHaveBeenCalledWith('45000');
+    });
+
     it('sets the size slider max to the open position notional when Reduce Only is on', () => {
       mockExistingPosition = {
         size: '-1',
@@ -8764,9 +9089,8 @@ describe('usePerpsProOrderForm', () => {
       expect(mockSetStopLossPrice).toHaveBeenCalledWith('80000');
     });
 
-    it('opens TP/SL as a bottom sheet when assigned the bottom-sheet arm', () => {
+    it('opens TP/SL as a bottom sheet', () => {
       // Arrange
-      mockUseBottomSheet = true;
       const { result } = renderProForm();
 
       // Act
@@ -8777,24 +9101,7 @@ describe('usePerpsProOrderForm', () => {
       // Assert
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.PERPS.TPSL,
-        expect.objectContaining({ useBottomSheet: true }),
-      );
-    });
-
-    it('omits useBottomSheet from the TP/SL route on the screen arm', () => {
-      // Arrange
-      mockUseBottomSheet = false;
-      const { result } = renderProForm();
-
-      // Act
-      act(() => {
-        result.current.onTPSLPress();
-      });
-
-      // Assert
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.TPSL,
-        expect.not.objectContaining({ useBottomSheet: expect.anything() }),
+        expect.objectContaining({ enableHaptics: true }),
       );
     });
 
@@ -8842,7 +9149,7 @@ describe('usePerpsProOrderForm', () => {
       expect(mockTrack).toHaveBeenCalledWith(
         MetaMetricsEvents.PERPS_UI_INTERACTION,
         expect.objectContaining({
-          [PERPS_ANALYTICS_PREVIOUS_LEVERAGE]: 5,
+          [PERPS_EVENT_PROPERTY.PREVIOUS_LEVERAGE]: 5,
           [PERPS_EVENT_PROPERTY.LEVERAGE_USED]: 10,
           [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
             PERPS_EVENT_VALUE.INTERACTION_TYPE.LEVERAGE_CHANGED,

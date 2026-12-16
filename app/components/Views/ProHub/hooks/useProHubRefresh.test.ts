@@ -3,6 +3,7 @@ import Engine from '../../../../core/Engine';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import Logger from '../../../../util/Logger';
 import { MoneyAccountApiDataServiceQueryKeys } from '../../../UI/Money/queryKeys';
+import { CARD_EARNINGS_SUMMARY_QUERY_KEY } from './useProHubCardEarnings';
 import { useProHubRefresh } from './useProHubRefresh';
 
 jest.mock('../../../../core/Engine', () => ({
@@ -82,6 +83,10 @@ describe('useProHubRefresh', () => {
       queryKey: [MoneyAccountApiDataServiceQueryKeys.FETCH_POSITIONS],
       refetchType: 'active',
     });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: CARD_EARNINGS_SUMMARY_QUERY_KEY,
+      refetchType: 'active',
+    });
     expect(mockLoggerError).not.toHaveBeenCalled();
     expect(result.current.refreshing).toBe(false);
   });
@@ -94,7 +99,7 @@ describe('useProHubRefresh', () => {
     });
 
     expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
-    expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
+    expect(mockInvalidateQueries).toHaveBeenCalledTimes(3);
   });
 
   it('shows the loading state until the refresh ends', async () => {
@@ -155,7 +160,7 @@ describe('useProHubRefresh', () => {
     });
 
     expect(mockLoggerError).toHaveBeenCalledTimes(1);
-    expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
+    expect(mockInvalidateQueries).toHaveBeenCalledTimes(3);
     expect(result.current.refreshing).toBe(false);
   });
 
@@ -198,7 +203,7 @@ describe('useProHubRefresh', () => {
       await result.current.onRefresh();
     });
 
-    expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
+    expect(mockInvalidateQueries).toHaveBeenCalledTimes(3);
     expect(mockLoggerError).toHaveBeenCalledTimes(1);
   });
 });

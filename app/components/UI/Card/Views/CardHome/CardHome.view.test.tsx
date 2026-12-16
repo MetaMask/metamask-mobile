@@ -1,5 +1,4 @@
 import '../../../../../../tests/component-view/mocks';
-import { RefreshControl } from 'react-native';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
 import {
@@ -921,9 +920,15 @@ describe('CardHome', () => {
       await view.findByText('Pret A Manger');
       const callsBeforeRefresh = listTransactions.mock.calls.length;
 
-      const refreshControl = view.UNSAFE_getByType(RefreshControl);
+      const { refreshControl } = view.getByTestId(
+        CardHomeSelectors.CARD_VIEW_TITLE,
+      ).props;
+      expect(refreshControl && refreshControl.props.enabled !== false).toBe(
+        true,
+      );
+
       await act(async () => {
-        await refreshControl.props.onRefresh();
+        refreshControl.props.onRefresh();
       });
 
       await waitFor(() =>
@@ -1095,9 +1100,13 @@ describe('CardHome', () => {
         CardHomeStatusViewSelectors.SCROLL_VIEW,
       );
       const callsBeforeRefresh = fetchMock.mock.calls.length;
+      const { refreshControl } = scrollView.props;
+      expect(refreshControl && refreshControl.props.enabled !== false).toBe(
+        true,
+      );
 
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        refreshControl.props.onRefresh();
       });
       await waitFor(() =>
         expect(

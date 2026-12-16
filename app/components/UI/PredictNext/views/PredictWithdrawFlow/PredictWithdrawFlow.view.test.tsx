@@ -379,9 +379,13 @@ describe('PredictWithdrawFlow', () => {
     typeAmount('5.00');
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
 
-    expect(
-      await screen.findByTestId(PredictWithdrawFlowTestIds.DESTINATION),
-    ).toHaveTextContent(DESTINATION_ADDRESS);
+    const destination = await screen.findByTestId(
+      PredictWithdrawFlowTestIds.DESTINATION,
+    );
+    expect(destination).toHaveTextContent(DESTINATION_ADDRESS);
+    expect(destination).toHaveStyle({ textAlign: 'right' });
+    expect(destination).toHaveProp('numberOfLines', 1);
+    expect(destination).toHaveProp('ellipsizeMode', 'middle');
     expect(
       screen.getByTestId(PredictWithdrawFlowTestIds.SANDBOX_NOTICE),
     ).toBeOnTheScreen();

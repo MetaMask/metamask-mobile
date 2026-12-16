@@ -1,6 +1,6 @@
 import BigNumber from 'bignumber.js';
 import type { PredictDecimal } from '../../../types';
-import { parsePredictDecimal } from '../../shared/formatting';
+import { parseAskPrice } from '../../shared/formatting';
 
 const trimTrailingZeros = (value: string): string =>
   value.replace(/\.?0+$/, '');
@@ -8,7 +8,7 @@ const trimTrailingZeros = (value: string): string =>
 export const formatMultiplier = (
   askPrice?: PredictDecimal,
 ): string | undefined => {
-  const price = parsePredictDecimal(askPrice);
+  const price = parseAskPrice(askPrice);
 
   if (price === undefined || price.lte(0)) {
     return undefined;

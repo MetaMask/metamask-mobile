@@ -15,7 +15,6 @@ import { usePerpsTrading } from './usePerpsTrading';
 import usePerpsToasts from './usePerpsToasts';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 import Routes from '../../../../constants/navigation/Routes';
-import { CONFIRMATION_HEADER_CONFIG } from '../constants/perpsConfig';
 import { selectPerpsProModeEnabledFlag } from '../selectors/featureFlags';
 import {
   selectPerpsMode,
@@ -439,7 +438,7 @@ describe('usePerpsNavigation', () => {
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 
-    it('navigates to order screen with direction and asset', async () => {
+    it('opens the Trade sheet with direction and asset', async () => {
       const { result } = renderHook(() => usePerpsNavigation());
       const params = { direction: 'long' as const, asset: 'BTC' };
 
@@ -451,8 +450,8 @@ describe('usePerpsNavigation', () => {
           Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           {
             ...params,
-            showPerpsHeader:
-              CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
+            useBottomSheet: true,
+            forceBottomSheet: true,
           },
         );
       });
@@ -472,8 +471,8 @@ describe('usePerpsNavigation', () => {
           Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           {
             ...params,
-            showPerpsHeader:
-              CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
+            useBottomSheet: true,
+            forceBottomSheet: true,
           },
         );
       });
@@ -579,7 +578,6 @@ describe('usePerpsNavigation', () => {
         direction: 'long' as const,
         asset: 'ETH',
         providerId: 'lighter' as const,
-        useBottomSheet: true,
       };
 
       result.current.navigateToOrder(params);
@@ -592,27 +590,6 @@ describe('usePerpsNavigation', () => {
       expect(startPerpsTradeSheetInteractiveTrace).toHaveBeenCalledWith(
         PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
       );
-    });
-
-    it('does not start the trade sheet trace for a full-screen Lighter order', () => {
-      mockActiveProvider = 'aggregated';
-      mockGetState.mockReturnValue({
-        routeNames: [Routes.PERPS.BALANCE_ORDER],
-      });
-      const { result } = renderHook(() => usePerpsNavigation());
-      const params = {
-        direction: 'long' as const,
-        asset: 'ETH',
-        providerId: 'lighter' as const,
-      };
-
-      result.current.navigateToOrder(params);
-
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.BALANCE_ORDER,
-        params,
-      );
-      expect(startPerpsTradeSheetInteractiveTrace).not.toHaveBeenCalled();
     });
 
     it('preserves deposit routing for an aggregated order without providerId', async () => {
@@ -821,7 +798,7 @@ describe('usePerpsNavigation', () => {
         expect.anything(),
       );
     });
-    it('opens order confirmation as a headerless bottom sheet for treatment', async () => {
+    it('opens order confirmation as a headerless bottom sheet', async () => {
       const { result } = renderHook(() => usePerpsNavigation());
       const params = {
         direction: 'long' as const,
@@ -838,7 +815,6 @@ describe('usePerpsNavigation', () => {
             ...params,
             useBottomSheet: true,
             forceBottomSheet: true,
-            showPerpsHeader: false,
           },
         );
       });
@@ -898,7 +874,7 @@ describe('usePerpsNavigation', () => {
       expect(mockTrack).toHaveBeenCalled();
     });
 
-    it('ends the Trade sheet interactive span when bottom-sheet order creation fails', async () => {
+    it('ends the Trade sheet interactive span when order creation fails', async () => {
       mockDepositWithOrder.mockRejectedValue(new Error('Deposit failed'));
 
       const { result } = renderHook(() => usePerpsNavigation());
@@ -961,33 +937,18 @@ describe('usePerpsNavigation', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.TUTORIAL, params);
     });
 
-    it('opens the adjust margin screen for control', () => {
-      const position = { symbol: 'ETH' } as Position;
-      const { result } = renderHook(() => usePerpsNavigation());
-
-      result.current.navigateToAdjustMargin(position, 'add');
-
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ADJUST_MARGIN, {
-        position,
-        mode: 'add',
-        enableHaptics: undefined,
-      });
-    });
-
-    it('opens the adjust margin bottom sheet for treatment', () => {
+    it('opens the adjust margin bottom sheet', () => {
       const position = { symbol: 'ETH' } as Position;
       const { result } = renderHook(() => usePerpsNavigation());
 
       result.current.navigateToAdjustMargin(position, 'remove', {
         enableHaptics: true,
-        useBottomSheet: true,
       });
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ADJUST_MARGIN, {
         position,
         mode: 'remove',
         enableHaptics: true,
-        useBottomSheet: true,
       });
     });
   });

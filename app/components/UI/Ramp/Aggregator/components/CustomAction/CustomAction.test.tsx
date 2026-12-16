@@ -1,6 +1,6 @@
 import React from 'react';
 import CustomAction from './CustomAction';
-import { PaymentCustomAction } from '@consensys/on-ramp-sdk/dist/API';
+import { PaymentCustomAction } from '@metamask/money-mvmt-sdk';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { selectIpfsGateway } from '../../../../../../selectors/preferencesController';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';

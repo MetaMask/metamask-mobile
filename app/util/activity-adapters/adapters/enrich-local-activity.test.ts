@@ -282,34 +282,38 @@ describe('local activity call-site mapping', () => {
     });
   });
 
-  it('classifies standalone predictKalshiDeposit transfers as predictionsAddFunds', () => {
-    const item = mapLocalActivity(
-      buildGroup({
-        chainId: '0x2105',
-        type: TransactionType.predictKalshiDeposit,
-        txParams: {
-          from,
-          to,
-          value: '0x0',
-          data: `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}1`,
+  describe.each([
+    TransactionType.predictDeposit,
+    TransactionType.predictDepositAndOrder,
+    TransactionType.predictKalshiDeposit,
+  ])('top-level %s', (type) => {
+    it('classifies standalone transfers as predictionsAddFunds', () => {
+      const item = mapLocalActivity(
+        buildGroup({
+          chainId: '0x2105',
+          type,
+          txParams: {
+            from,
+            to,
+            value: '0x0',
+            data: `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}1`,
+          },
+        }),
+      );
+
+      expect(item.type).toBe('predictionsAddFunds');
+      expect(item.data).toMatchObject({
+        from,
+        to,
+        token: {
+          direction: 'in',
+          symbol: 'USDC',
+          decimals: 6,
+          amount: '1',
         },
-      }),
-    );
-
-    expect(item.type).toBe('predictionsAddFunds');
-    expect(item.data).toMatchObject({
-      from,
-      to,
-      token: {
-        direction: 'in',
-        symbol: 'USDC',
-        decimals: 6,
-        amount: '1',
-      },
+      });
     });
-  });
 
-  describe('top-level predictKalshiDeposit with non-transfer calldata', () => {
     const baseUsdc = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
     const transferData = `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(62)}2a`;
     const approveData = `${'0x095ea7b3'}${'0'.repeat(128)}`;
@@ -319,7 +323,7 @@ describe('local activity call-site mapping', () => {
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type,
           txParams: {
             from,
             to: from,
@@ -346,12 +350,12 @@ describe('local activity call-site mapping', () => {
       });
     });
 
-    it('prefers the nested call typed as the Kalshi deposit in a batch', () => {
+    it('prefers the nested call typed as the deposit in a batch', () => {
       const otherTransferData = `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}7`;
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type,
           txParams: {
             from,
             to,
@@ -361,7 +365,7 @@ describe('local activity call-site mapping', () => {
           nestedTransactions: [
             { to: baseUsdc, data: otherTransferData },
             {
-              type: TransactionType.predictKalshiDeposit,
+              type,
               to: baseUsdc,
               data: transferData,
             },
@@ -377,7 +381,7 @@ describe('local activity call-site mapping', () => {
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type,
           txParams: {
             from,
             to: from,
@@ -398,7 +402,7 @@ describe('local activity call-site mapping', () => {
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type,
           txParams: {
             from,
             to: router,
@@ -754,5 +758,110 @@ describe('local activity call-site mapping', () => {
     );
 
     expect(item.type).toBe('claim');
+  });
+
+  it('classifies batch-wrapped perpsLighterWithdraw as perpsWithdraw', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.batch,
+        nestedTransactions: [
+          {
+            type: TransactionType.perpsLighterWithdraw,
+            to,
+            data: '0x',
+          },
+        ],
+      }),
+    );
+
+    expect(item.type).toBe('perpsWithdraw');
+  });
+
+  it.each([
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterDepositAndOrder,
+  ])('classifies batch-wrapped %s as perpsAddFunds', (nestedType) => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.batch,
+        nestedTransactions: [
+          {
+            type: nestedType,
+            to,
+            data: '0x',
+          },
+        ],
+      }),
+    );
+
+    expect(item.type).toBe('perpsAddFunds');
+  });
+
+  it.each([
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterDepositAndOrder,
+  ])('classifies top-level %s as perpsAddFunds', (txType) => {
+    const fees = [
+      {
+        type: 'base' as const,
+        amount: '21000000000000',
+        decimals: 18,
+        symbol: 'ETH',
+      },
+    ];
+    const item = mapLocalActivity(
+      buildGroup(
+        {
+          type: txType,
+          txParams: { from, to, value: '0x0', data: '0x' },
+        },
+        { fees },
+      ),
+    );
+
+    expect(item).toMatchObject({
+      type: 'perpsAddFunds',
+      data: { fees, from },
+    });
+  });
+
+  it('classifies top-level perpsLighterWithdraw as perpsWithdraw', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.perpsLighterWithdraw,
+        txParams: { from, to, value: '0x0', data: '0x' },
+      }),
+    );
+
+    expect(item).toMatchObject({
+      type: 'perpsWithdraw',
+      data: { from },
+    });
+  });
+
+  it('keeps token and fiat on top-level perpsDeposit', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.perpsDeposit,
+        metamaskPay: {
+          targetFiat: '25.00',
+          networkFeeFiat: '0.10',
+        },
+        txParams: { from, to, value: '0x0', data: '0x' },
+      }),
+    );
+
+    expect(item).toMatchObject({
+      type: 'perpsAddFunds',
+      data: {
+        fiat: { amount: '25.00' },
+        from,
+        networkFee: { amount: '0.10' },
+        token: {
+          assetId: `eip155:1/erc20:${to}`,
+          direction: 'out',
+        },
+      },
+    });
   });
 });

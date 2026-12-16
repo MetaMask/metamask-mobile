@@ -33,13 +33,14 @@ const ERROR: OpenPositionCountState = { status: 'error' };
  * refresh is an `error`: the count cached from before it may be stale. A
  * refresh keeps the previous count until its pages land, so the count moves
  * once per change. Past {@link MAX_PAGES} pages it is one above the badge's
- * max.
+ * max. With `enabled: false` nothing is read and the count stays `loading`.
  */
 export const useOpenPositionCount = (
   venueId: PredictVenueId,
+  { enabled = true }: { enabled?: boolean } = {},
 ): OpenPositionCountState => {
   const { data, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    usePositions(venueId, OPEN_POSITIONS_PARAMS);
+    usePositions(venueId, OPEN_POSITIONS_PARAMS, { enabled });
 
   const loadedCount = useMemo(
     () =>
@@ -53,6 +54,7 @@ export const useOpenPositionCount = (
   );
   const pageCount = data?.pages.length ?? 0;
   const needsNextPage =
+    enabled &&
     loadedCount !== undefined &&
     loadedCount <= POSITIONS_BADGE_MAX &&
     hasNextPage &&
@@ -65,6 +67,7 @@ export const useOpenPositionCount = (
   }, [needsNextPage, isFetchingNextPage, isError, fetchNextPage]);
 
   return useMemo(() => {
+    if (!enabled) return LOADING;
     if (isError) return ERROR;
     if (loadedCount === undefined || needsNextPage) return LOADING;
     return {
@@ -74,5 +77,5 @@ export const useOpenPositionCount = (
           ? POSITIONS_BADGE_MAX + 1
           : loadedCount,
     };
-  }, [isError, loadedCount, needsNextPage, hasNextPage]);
+  }, [enabled, isError, loadedCount, needsNextPage, hasNextPage]);
 };

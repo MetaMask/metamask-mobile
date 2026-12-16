@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useNavigation } from '@react-navigation/native';
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from '@react-navigation/native';
 import KycIdentityVerifiedV2 from '../Views/Status/IdentityVerifiedV2';
 import KalshiStatusScreen from './components/KalshiStatusScreen';
 import KalshiStepLayout from './components/KalshiStepLayout';
@@ -8,6 +12,7 @@ import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
 import { getKalshiRejectedScreenContent } from './kalshiStatusScreenContent';
+import { planKalshiRetry } from './kalshiRetryPlan';
 import { deriveKalshiScreen } from './kalshiScreen';
 import { getStepMetadata } from '../utils/stepMetadata';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
@@ -19,6 +24,14 @@ import TermsStep from './steps/TermsStep/TermsStep';
 import VendorMfaStep from './steps/VendorMfaStep/VendorMfaStep';
 import WaitingStep from './steps/WaitingStep/WaitingStep';
 
+interface KalshiOnboardingParams {
+  /**
+   * The banner already said what to redo, so go straight to SumSub on a
+   * SumSub retry. Ignored when the retry needs more than one thing.
+   */
+  skipRetryScreen?: boolean;
+}
+
 /**
  * Kalshi onboarding through `VendorOnboardingController`. Shows the page for
  * whatever step kyc-api says the user is on, so it resumes wherever they left
@@ -26,13 +39,38 @@ import WaitingStep from './steps/WaitingStep/WaitingStep';
  */
 const KalshiOnboarding = () => {
   const navigation = useNavigation();
+  const { params } =
+    useRoute<
+      RouteProp<Record<string, KalshiOnboardingParams | undefined>, string>
+    >();
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
+  const [stepReadFailed, setStepReadFailed] = useState(false);
   const step = flow?.step;
-  const screen = deriveKalshiScreen(step, flow?.status ?? 'none');
+  const screen = deriveKalshiScreen(
+    step,
+    flow?.status ?? 'none',
+    stepReadFailed,
+  );
+  const skipRetryScreen =
+    params?.skipRetryScreen === true &&
+    planKalshiRetry(flow?.reasons).screen !== 'list';
+
+  const retryStepRead = useCallback(async () => {
+    const nextStep = await refreshKalshiStep();
+    setStepReadFailed(nextStep === undefined);
+  }, []);
 
   useEffect(() => {
-    void refreshKalshiStep();
+    let cancelled = false;
+    void refreshKalshiStep().then((nextStep) => {
+      if (!cancelled) {
+        setStepReadFailed(nextStep === undefined);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // The "code sent" flag only matters on the email step, so clear it once the
@@ -75,6 +113,7 @@ const KalshiOnboarding = () => {
           onBack={exit}
           status={flow?.status}
           reasons={flow?.reasons}
+          skipRetryScreen={skipRetryScreen}
         />
       );
     case 'waiting':
@@ -90,7 +129,7 @@ const KalshiOnboarding = () => {
     case 'done':
       return <KycIdentityVerifiedV2 onExit={exit} onContinue={exit} />;
     case 'error':
-      return <ErrorStep onBack={exit} />;
+      return <ErrorStep onBack={exit} onRetry={retryStepRead} />;
   }
 };
 
