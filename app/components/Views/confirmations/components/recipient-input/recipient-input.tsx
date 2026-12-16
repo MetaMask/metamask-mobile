@@ -26,6 +26,7 @@ const ScanRecipientButton = ({ onPress }: { onPress: () => void }) => (
     size={ButtonIconSize.Md}
     variant={ButtonIconVariant.Filled}
     onPress={onPress}
+    accessibilityRole="button"
     accessibilityLabel={strings('send.scan_qr_code')}
     testID="recipient-qr-scan-button"
   />

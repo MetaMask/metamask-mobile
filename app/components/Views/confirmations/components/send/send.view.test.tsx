@@ -407,13 +407,14 @@ describeForPlatforms('Send', () => {
         .withOverrides(buildTrustedAddressScanOverrides(VALID_EVM_RECIPIENT))
         .build();
 
-      const { getByTestId, getByRole, findByTestId } = renderScreenWithRoutes(
-        Send as unknown as React.ComponentType,
-        { name: Routes.SEND.DEFAULT },
-        [],
-        { state },
-        { screen: Routes.SEND.AMOUNT, params: { asset: EVM_ETH_ASSET } },
-      );
+      const { getByTestId, getByRole, findByTestId, findByRole } =
+        renderScreenWithRoutes(
+          Send as unknown as React.ComponentType,
+          { name: Routes.SEND.DEFAULT },
+          [],
+          { state },
+          { screen: Routes.SEND.AMOUNT, params: { asset: EVM_ETH_ASSET } },
+        );
 
       expect(getByTestId(SendViewSelectorsIDs.SEND_AMOUNT)).toBeOnTheScreen();
 
@@ -426,6 +427,12 @@ describeForPlatforms('Send', () => {
       const addressInput = await findByTestId(
         SendViewSelectorsIDs.RECIPIENT_ADDRESS_INPUT,
       );
+      const scanQrButton = await findByRole('button', {
+        name: strings('send.scan_qr_code'),
+      });
+      expect(scanQrButton).toBeOnTheScreen();
+      expect(scanQrButton).toHaveAccessibleName(strings('send.scan_qr_code'));
+      expect(scanQrButton.props.testID).toBe('recipient-qr-scan-button');
       fireEvent.changeText(addressInput, VALID_EVM_RECIPIENT);
 
       const reviewButton = await findByTestId(
