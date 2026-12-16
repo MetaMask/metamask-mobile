@@ -5,12 +5,18 @@ import type {
 } from './signing/profileSchema';
 import {
   SUPPORTED_DSL,
-  VENUE_PROFILE_ID,
+  VENUE_SIGNING_LANES,
   type VenueIntentName,
 } from './venueProfileContract';
 
 const VENUE_ID = 'kalshi';
 const API_PREFIX = '/trade-api/';
+const V1_AUTHORITY_BY_PROFILE_ID: Readonly<Record<string, string>> = {
+  [VENUE_SIGNING_LANES.demo.v1ProfileId]:
+    VENUE_SIGNING_LANES.demo.v1Authority,
+  [VENUE_SIGNING_LANES.production.v1ProfileId]:
+    VENUE_SIGNING_LANES.production.v1Authority,
+};
 const ORDER_INVARIANT = 'binary-limit-order-v1';
 const KNOWN_INTENTS: readonly VenueIntentName[] = [
   'order.place',
@@ -240,7 +246,11 @@ const hasCanonicalBody = (
 
 const hasCanonicalImplementation = (profile: SigningProfile): boolean => {
   const { id, params } = profile.implementation;
+  const authority = Object.hasOwn(V1_AUTHORITY_BY_PROFILE_ID, profile.id)
+    ? V1_AUTHORITY_BY_PROFILE_ID[profile.id]
+    : undefined;
   return (
+    authority !== undefined &&
     id === 'device-p256-rfc9421-v1' &&
     hasExactKeys(params, [
       'authority',
@@ -251,7 +261,7 @@ const hasCanonicalImplementation = (profile: SigningProfile): boolean => {
       'headers',
       'maxSignatures',
     ]) &&
-    params.authority === 'demo-api.kalshi.co' &&
+    params.authority === authority &&
     params.label === 'kalshi' &&
     params.tag === 'kalshi-device-request-v1' &&
     params.tokenScheme === 'Kalshi-A2T' &&
@@ -272,7 +282,7 @@ const hasCanonicalImplementation = (profile: SigningProfile): boolean => {
 export const applyVenueProfileCeiling = (
   profile: SigningProfile,
 ): VenueProfileCeilingResult => {
-  if (profile.id !== VENUE_PROFILE_ID) {
+  if (!Object.hasOwn(V1_AUTHORITY_BY_PROFILE_ID, profile.id)) {
     return { ok: false, reason: 'wrong_id' };
   }
   if (profile.venue !== VENUE_ID) {

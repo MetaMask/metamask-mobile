@@ -21,7 +21,7 @@ import packageJSON from '../../../../../package.json';
 import Logger from '../../../../util/Logger';
 import { analytics } from '../../../../util/analytics/analytics';
 import { applyVenueProfileCeiling } from './venueProfileCeiling';
-import { VENUE_PROFILE_ID } from './venueProfileContract';
+import { getVenueSigningLaneContract } from './venueProfileContract';
 import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
 import { getVenueProfileRegistryUrl } from './venueProfileRegistryUrl';
 import { getApiEnv } from '../../../../core/apiEnv';
@@ -35,7 +35,6 @@ import { VenueProfileStore } from './venueProfileStore';
 
 export {
   SUPPORTED_DSL,
-  VENUE_PROFILE_ID,
   type VenueIntentName,
 } from './venueProfileContract';
 export type {
@@ -82,7 +81,7 @@ const withDeadline = async <Value>(
   });
 
 /** The `Venue-Authorization` header name. Onboarding uses the same header
- * name with its own (temporary, demo-only) envelope version. */
+ * name with its own lane-pinned v2 envelope. */
 export const VENUE_AUTHORIZATION_HEADER = 'Venue-Authorization';
 
 /** Header naming the venue GET a signed read covers: `<path>` or
@@ -217,12 +216,15 @@ export const venueProfileSha256 = (raw: string): string => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const parseRevoked = (raw: string): ReadonlySet<number> | undefined => {
+const parseRevoked = (
+  raw: string,
+  profileId: string,
+): ReadonlySet<number> | undefined => {
   try {
     const value: unknown = JSON.parse(raw);
     if (
       !isRecord(value) ||
-      value.id !== VENUE_PROFILE_ID ||
+      value.id !== profileId ||
       Object.keys(value).some(
         (key) => key !== 'id' && key !== 'revokedVersions',
       ) ||
@@ -565,7 +567,8 @@ export type VenueProfileLog = (
 ) => void;
 
 export interface VenueProfileResolverOptions {
-  profileId?: string;
+  /** Exact profile id this resolver may fetch, cache and parse. */
+  profileId: string;
   client?: RemoteVenueProfileClient;
   store?: VenueProfileStore;
   getSigningProfile?: (options?: {
@@ -606,13 +609,13 @@ export class VenueProfileResolver {
   #unavailableLogged = false;
 
   constructor({
-    profileId = VENUE_PROFILE_ID,
+    profileId,
     client,
     store,
     getSigningProfile,
     now = Date.now,
     log = (message, detail) => Logger.log(message, detail),
-  }: VenueProfileResolverOptions = {}) {
+  }: VenueProfileResolverOptions) {
     this.#profileId = profileId;
     this.#client = client;
     this.#store = store;
@@ -748,7 +751,7 @@ export class VenueProfileResolver {
           return;
         }
         if (result.status === 'modified') {
-          const next = parseRevoked(result.raw);
+          const next = parseRevoked(result.raw, this.#profileId);
           if (
             next &&
             (!this.#revoked ||
@@ -847,7 +850,7 @@ export class VenueProfileResolver {
       }
       this.#targetVersion = persisted.targetVersion;
       if (persisted.revokedRaw) {
-        const revoked = parseRevoked(persisted.revokedRaw);
+        const revoked = parseRevoked(persisted.revokedRaw, this.#profileId);
         if (revoked) {
           this.#revoked = revoked;
           this.#revokedRaw = persisted.revokedRaw;
@@ -1023,10 +1026,11 @@ const getDefaultResolver = (): VenueProfileResolver => {
       store: storageEnvironment
         ? new VenueProfileStore({
             environment: storageEnvironment,
-            profileId: VENUE_PROFILE_ID,
+            profileId: getVenueSigningLaneContract(environment).v1ProfileId,
             registryUrl,
           })
         : undefined,
+      profileId: getVenueSigningLaneContract(environment).v1ProfileId,
     });
   }
   return defaultResolver;

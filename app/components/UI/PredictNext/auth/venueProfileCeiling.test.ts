@@ -7,6 +7,7 @@ import {
   type SigningProfile,
 } from './venueSigningProfiles';
 import {
+  TEST_PRODUCTION_VENUE_PROFILE_RAW,
   TEST_VENUE_PROFILE_RAW,
   TEST_VENUE_PROFILE_V2_RAW,
 } from '../../../../../tests/fixtures/predict/venueProfiles';
@@ -21,6 +22,16 @@ const bundled = (): SigningProfile => {
 
 const malformed = (value: object): SigningProfile =>
   value as unknown as SigningProfile;
+
+const productionProfile = (): SigningProfile => {
+  const profile = validateSigningProfile(
+    JSON.parse(TEST_PRODUCTION_VENUE_PROFILE_RAW),
+  );
+  if (!profile) {
+    throw new Error('production profile fixture is invalid');
+  }
+  return profile;
+};
 
 const withPayloadPath = (path: string): SigningProfile => {
   const profile = bundled();
@@ -399,6 +410,58 @@ const hostileVariants: {
 describe('applyVenueProfileCeiling', () => {
   it('admits the bundled profile', () => {
     expect(applyVenueProfileCeiling(bundled())).toEqual({ ok: true });
+  });
+
+  it('admits the production v1 profile with its authority and 0.01 count minimum', () => {
+    const profile = productionProfile();
+
+    expect(profile.implementation.params.authority).toBe(
+      'api.elections.kalshi.com',
+    );
+    expect(applyVenueProfileCeiling(profile)).toEqual({ ok: true });
+  });
+
+  it('refuses a demo profile with the production authority', () => {
+    const profile: HostileProfile = JSON.parse(TEST_VENUE_PROFILE_RAW);
+    profile.implementation.params.authority = 'api.elections.kalshi.com';
+
+    expect(applyVenueProfileCeiling(malformed(profile))).toEqual({
+      ok: false,
+      reason: 'invalid_implementation_params',
+    });
+  });
+
+  it('refuses a production profile with the demo authority', () => {
+    const profile: HostileProfile = JSON.parse(
+      TEST_PRODUCTION_VENUE_PROFILE_RAW,
+    );
+    profile.implementation.params.authority = 'demo-api.kalshi.co';
+
+    expect(applyVenueProfileCeiling(malformed(profile))).toEqual({
+      ok: false,
+      reason: 'invalid_implementation_params',
+    });
+  });
+
+  it('refuses a production profile with a count minimum other than 0.01', () => {
+    const profile: HostileProfile = JSON.parse(
+      TEST_PRODUCTION_VENUE_PROFILE_RAW,
+    );
+    const count = profile.payloads.create_order.body.json.find(
+      (entry) => entry.key === 'count',
+    );
+    if (!count) {
+      throw new Error('fixture count missing');
+    }
+    count.value = {
+      value: 'count',
+      shape: { kind: 'decimal', scale: 2, min: '0.5' },
+    };
+
+    expect(applyVenueProfileCeiling(malformed(profile))).toEqual({
+      ok: false,
+      reason: 'invalid_body_contract',
+    });
   });
 
   it('admits a profile whose count minimum is the venue granularity, 0.01 (PRED-1664)', () => {

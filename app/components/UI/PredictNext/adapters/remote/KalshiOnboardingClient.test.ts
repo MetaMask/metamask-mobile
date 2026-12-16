@@ -1,5 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2';
 
+import type { VenueSigningLane } from '../../auth/venueProfileContract';
 import {
   KalshiOnboardingClient,
   KalshiOnboardingHttpError,
@@ -38,6 +39,7 @@ const clientWith = (
     getA2t?: () => Promise<string | undefined>;
     getDeviceKey?: () => Promise<{ publicKey: string; salt: string } | null>;
     getAnalyticsEnabled?: () => boolean;
+    signingLane?: VenueSigningLane;
   } = {},
 ) => {
   const signDeviceProof = jest.fn(async (message: Uint8Array) =>
@@ -60,6 +62,7 @@ const clientWith = (
       })),
     signDeviceProof,
     invalidateA2t,
+    ...(overrides.signingLane ? { signingLane: overrides.signingLane } : {}),
   });
   return { client, signDeviceProof, invalidateA2t };
 };
@@ -97,6 +100,18 @@ const envelope = (fetchImpl: jest.Mock, index: number) =>
   };
 
 describe('KalshiOnboardingClient', () => {
+  const previousApiEnv = process.env.MM_API_ENV;
+  beforeAll(() => {
+    process.env.MM_API_ENV = 'dev';
+  });
+  afterAll(() => {
+    if (previousApiEnv === undefined) {
+      delete process.env.MM_API_ENV;
+    } else {
+      process.env.MM_API_ENV = previousApiEnv;
+    }
+  });
+
   it('sends the onboarded probe device-signed with an envelope', async () => {
     const fetchImpl = jest
       .fn()
@@ -130,6 +145,32 @@ describe('KalshiOnboardingClient', () => {
     expect(firstSignedMessage).toContain(
       '"@path": /trade-api/v2/isv/enrollment/intents/current',
     );
+    expect(firstSignedMessage).toContain(
+      '"@authority": demo-api.kalshi.co',
+    );
+  });
+
+  it('signs production onboarding against the production authority and v2 profile', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client, signDeviceProof } = clientWith(fetchImpl, {
+      signingLane: 'production',
+    });
+
+    await expect(client.getStatus()).resolves.toEqual({ state: 'active' });
+
+    const decoded = envelope(fetchImpl, 0);
+    expect(decoded.v).toBe(2);
+    expect(decoded.signingProfileId).toBe('kalshi-prod-signing-v2');
+    const signedMessages = signDeviceProof.mock.calls.map(([message]) =>
+      Buffer.from(message as Uint8Array).toString('utf8'),
+    );
+    expect(signedMessages).toHaveLength(2);
+    for (const message of signedMessages) {
+      expect(message).toContain('"@authority": api.elections.kalshi.com');
+      expect(message).not.toContain('demo-api.kalshi.co');
+    }
   });
 
   it('sends true when analytics is enabled', async () => {

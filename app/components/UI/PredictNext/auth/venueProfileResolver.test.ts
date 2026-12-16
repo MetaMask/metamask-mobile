@@ -1,9 +1,14 @@
 import {
+  TEST_PRODUCTION_VENUE_PROFILE_RAW,
+  TEST_PRODUCTION_VENUE_REVOKED_RAW,
   TEST_VENUE_PROFILE_RAW,
   TEST_VENUE_REVOKED_RAW,
 } from '../../../../../tests/fixtures/predict/venueProfiles';
 import {
-  VENUE_PROFILE_ID,
+  VENUE_SIGNING_LANES,
+  resolveVenueSigningLane,
+} from './venueProfileContract';
+import {
   VENUE_PROFILE_ACQUISITION_TIMEOUT_MS,
   VenueProfileResolver,
   venueProfileSha256,
@@ -16,12 +21,15 @@ import {
   type VenueProfileStorage,
 } from './venueProfileStore';
 
+const DEMO_PROFILE_ID = VENUE_SIGNING_LANES.demo.v1ProfileId;
+const PRODUCTION_PROFILE_ID = VENUE_SIGNING_LANES.production.v1ProfileId;
+
 // The app's ES2022 library target does not include Promise.withResolvers.
 // Timer-driven request doubles below run only while Jest fake timers are active.
 const profileWith = (version: number, patch: object = {}): string =>
   JSON.stringify({ ...JSON.parse(TEST_VENUE_PROFILE_RAW), version, ...patch });
-const revoked = (versions: number[] = []) =>
-  JSON.stringify({ id: VENUE_PROFILE_ID, revokedVersions: versions });
+const revoked = (versions: number[] = [], id = DEMO_PROFILE_ID) =>
+  JSON.stringify({ id, revokedVersions: versions });
 type MemoryStorage = VenueProfileStorage & { value: string | null };
 const memoryStorage = (): MemoryStorage => ({
   value: null,
@@ -82,12 +90,14 @@ const build = (
     environment?: VenueProfileEnvironment;
     registryUrl?: string;
     getSigningProfile?: GetSigningProfile;
+    profileId?: string;
   } = {},
 ) => {
   const storage = options.storage ?? memoryStorage();
+  const profileId = options.profileId ?? DEMO_PROFILE_ID;
   const store = new VenueProfileStore({
     environment: options.environment ?? 'dev',
-    profileId: VENUE_PROFILE_ID,
+    profileId,
     registryUrl: options.registryUrl,
     storage,
   });
@@ -95,12 +105,13 @@ const build = (
   const getSigningProfile = jest.fn(
     options.getSigningProfile ??
       (async () => ({
-        id: VENUE_PROFILE_ID,
+        id: profileId,
         version: options.target ?? 1,
       })),
   );
   const log = jest.fn();
   const resolver = new VenueProfileResolver({
+    profileId,
     client: client as unknown as RemoteVenueProfileClient,
     store,
     getSigningProfile,
@@ -130,7 +141,7 @@ describe('VenueProfileResolver', () => {
         ([message]) => message === 'PredictNext: venue profile unavailable',
       ),
     ).toHaveLength(1);
-    getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 5 });
+    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 5 });
     await resolver.refresh();
     expect(
       log.mock.calls.filter(
@@ -151,7 +162,10 @@ describe('VenueProfileResolver', () => {
   });
 
   it('returns immediately with no profile when remote clients are unavailable', async () => {
-    const resolver = new VenueProfileResolver({ log: jest.fn() });
+    const resolver = new VenueProfileResolver({
+      profileId: DEMO_PROFILE_ID,
+      log: jest.fn(),
+    });
 
     const snapshot = await resolver.ensure();
 
@@ -265,7 +279,7 @@ describe('VenueProfileResolver', () => {
     await expect(resolver.resolve()).resolves.toMatchObject({ version: 4 });
     expect(client.fetched).toEqual([4, 4]);
     expect(client.fetchRevoked).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: VENUE_PROFILE_ID, etag: '"revoked"' }),
+      expect.objectContaining({ id: DEMO_PROFILE_ID, etag: '"revoked"' }),
     );
   });
 
@@ -434,7 +448,7 @@ describe('VenueProfileResolver', () => {
     await resolver.refresh();
 
     expect(client.fetchRevoked).toHaveBeenCalledWith(
-      expect.objectContaining({ id: VENUE_PROFILE_ID, etag: undefined }),
+      expect.objectContaining({ id: DEMO_PROFILE_ID, etag: undefined }),
     );
     await expect(resolver.resolve()).resolves.toMatchObject({ version: 1 });
     expect(JSON.parse(String(storage.value)).revokedEtag).toBe('"revoked"');
@@ -449,9 +463,107 @@ describe('VenueProfileResolver', () => {
 
     await expect(dev.resolver.resolve()).resolves.toMatchObject({ version: 2 });
     await expect(uat.resolver.resolve()).resolves.toMatchObject({ version: 1 });
-    expect(venueProfileCacheKey('dev', VENUE_PROFILE_ID)).not.toBe(
-      venueProfileCacheKey('uat', VENUE_PROFILE_ID),
+    expect(venueProfileCacheKey('dev', DEMO_PROFILE_ID)).not.toBe(
+      venueProfileCacheKey('uat', DEMO_PROFILE_ID),
     );
+  });
+
+  it('downloads, parses and caches the production profile under its own profile id', async () => {
+    const client = new FakeClient();
+    client.result = {
+      status: 'modified',
+      raw: TEST_PRODUCTION_VENUE_REVOKED_RAW,
+      etag: '"prod-revoked"',
+    };
+    client.bodies.set(1, TEST_PRODUCTION_VENUE_PROFILE_RAW);
+    const { resolver, storage } = build({
+      profileId: PRODUCTION_PROFILE_ID,
+      client,
+    });
+
+    const snapshot = await resolver.ensure();
+
+    expect(snapshot).toMatchObject({
+      version: 1,
+      sha256: venueProfileSha256(TEST_PRODUCTION_VENUE_PROFILE_RAW),
+    });
+    expect(client.fetchRevoked).toHaveBeenCalledWith(
+      expect.objectContaining({ id: PRODUCTION_PROFILE_ID }),
+    );
+    expect(client.fetched).toEqual([1]);
+    expect(JSON.parse(String(storage.value))).toMatchObject({
+      targetVersion: 1,
+      revokedRaw: TEST_PRODUCTION_VENUE_REVOKED_RAW,
+      profiles: { 1: TEST_PRODUCTION_VENUE_PROFILE_RAW },
+    });
+    expect(venueProfileCacheKey('dev', PRODUCTION_PROFILE_ID)).not.toBe(
+      venueProfileCacheKey('dev', DEMO_PROFILE_ID),
+    );
+  });
+
+  it('rejects a production profile response carrying the demo id', async () => {
+    const client = new FakeClient();
+    client.result = {
+      status: 'modified',
+      raw: TEST_PRODUCTION_VENUE_REVOKED_RAW,
+    };
+    const { resolver } = build({
+      profileId: PRODUCTION_PROFILE_ID,
+      client,
+    });
+
+    await expect(resolver.ensure()).resolves.toBeUndefined();
+    expect(client.fetched).toEqual([1]);
+    await expect(resolver.resolve()).resolves.toBeUndefined();
+  });
+
+  it('refuses a demo target naming the production profile without fetching', async () => {
+    const { resolver, client } = build({
+      getSigningProfile: async () => ({
+        id: PRODUCTION_PROFILE_ID,
+        version: 1,
+      }),
+    });
+    client.bodies.set(1, TEST_PRODUCTION_VENUE_PROFILE_RAW);
+
+    await expect(resolver.ensure()).resolves.toBeUndefined();
+    expect(client.fetchRevoked).toHaveBeenCalledWith(
+      expect.objectContaining({ id: DEMO_PROFILE_ID }),
+    );
+    expect(client.fetchProfile).not.toHaveBeenCalled();
+  });
+
+  it('rejects a production revocation list carrying the demo id', async () => {
+    const client = new FakeClient();
+    client.bodies.set(1, TEST_PRODUCTION_VENUE_PROFILE_RAW);
+    const { resolver } = build({
+      profileId: PRODUCTION_PROFILE_ID,
+      client,
+    });
+
+    await expect(resolver.ensure()).resolves.toBeUndefined();
+    expect(client.fetchProfile).not.toHaveBeenCalled();
+  });
+
+  it('maps only the prod cluster to the production signing lane', () => {
+    expect(resolveVenueSigningLane('prod')).toBe('production');
+    expect(resolveVenueSigningLane('dev')).toBe('demo');
+    expect(resolveVenueSigningLane('uat')).toBe('demo');
+    expect(resolveVenueSigningLane(undefined)).toBe('demo');
+    expect(VENUE_SIGNING_LANES).toEqual({
+      demo: {
+        v1ProfileId: 'kalshi-demo-signing',
+        v1Authority: 'demo-api.kalshi.co',
+        v2OnboardingProfileId: 'kalshi-demo-signing-v2',
+        v2OnboardingAuthority: 'demo-api.kalshi.co',
+      },
+      production: {
+        v1ProfileId: 'kalshi-prod-signing',
+        v1Authority: 'api.elections.kalshi.com',
+        v2OnboardingProfileId: 'kalshi-prod-signing-v2',
+        v2OnboardingAuthority: 'api.elections.kalshi.com',
+      },
+    });
   });
 
   it('keeps an override memory-only without poisoning the official cache', async () => {
@@ -580,7 +692,7 @@ describe('VenueProfileResolver', () => {
       const { resolver, client, getSigningProfile } = build();
       getSigningProfile.mockImplementation(async () => {
         await new Promise<void>((resolve) => setTimeout(resolve, 4_000));
-        return { id: VENUE_PROFILE_ID, version: 1 };
+        return { id: DEMO_PROFILE_ID, version: 1 };
       });
       client.fetchRevoked.mockImplementation(async () => {
         await new Promise<void>((resolve) => setTimeout(resolve, 4_000));
@@ -622,7 +734,7 @@ describe('VenueProfileResolver', () => {
 
       await expect(refreshing).resolves.toBe(false);
       expect(signal?.aborted).toBe(true);
-      getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 1 });
+      getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 1 });
 
       await expect(resolver.ensure()).resolves.toMatchObject({ version: 1 });
     } finally {

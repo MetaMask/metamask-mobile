@@ -304,3 +304,26 @@ export const TEST_VENUE_PROFILE_V2_RAW = TEST_VENUE_PROFILE_RAW.replace(
   `"scale": 2,
                 "min": "0.01"`,
 );
+
+/** Production lane v1: pinned to the production authority with the
+ * `create_order.count` minimum at 0.01. */
+export const TEST_PRODUCTION_VENUE_PROFILE_RAW = TEST_VENUE_PROFILE_RAW.replace(
+  '"id": "kalshi-demo-signing"',
+  '"id": "kalshi-prod-signing"',
+)
+  .replace(
+    '"authority": "demo-api.kalshi.co"',
+    '"authority": "api.elections.kalshi.com"',
+  )
+  .replace(
+    `"scale": 2,
+                "min": "1"`,
+    `"scale": 2,
+                "min": "0.01"`,
+  );
+
+export const TEST_PRODUCTION_VENUE_REVOKED_RAW =
+  TEST_VENUE_REVOKED_RAW.replace(
+    '"id": "kalshi-demo-signing"',
+    '"id": "kalshi-prod-signing"',
+  );
