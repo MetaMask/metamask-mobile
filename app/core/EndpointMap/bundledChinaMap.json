@@ -212,8 +212,64 @@
       "host": "trigger-cx.cirrusway.com",
       "enabled": true
     },
+    "tx-sentinel-arbitrum-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-arbitrum-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-arc-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-arc-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-avalanche-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-avalanche-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-base-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-base-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-bsc-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-bsc-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
     "tx-sentinel-ethereum-mainnet.api.cx.metamask.io": {
       "host": "tx-sentinel-ethereum-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-ethereum-sepolia.api.cx.metamask.io": {
+      "host": "tx-sentinel-ethereum-sepolia-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-linea-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-linea-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-megaeth-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-megaeth-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-monad-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-monad-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-optimism-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-optimism-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-polygon-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-polygon-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-robinhood-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-robinhood-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-sei-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-sei-mainnet-cx.cirrusway.com",
+      "enabled": true
+    },
+    "tx-sentinel-tempo-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-tempo-mainnet-cx.cirrusway.com",
       "enabled": true
     },
     "user-storage.api.cx.metamask.io": {
@@ -226,59 +282,59 @@
     },
     "linea-mainnet.infura.io": {
       "host": "linea-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "arbitrum-mainnet.infura.io": {
       "host": "arbitrum-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "base-mainnet.infura.io": {
       "host": "base-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "optimism-mainnet.infura.io": {
       "host": "optimism-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "polygon-mainnet.infura.io": {
       "host": "polygon-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "avalanche-mainnet.infura.io": {
       "host": "avalanche-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "bsc-mainnet.infura.io": {
       "host": "bsc-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "sei-mainnet.infura.io": {
       "host": "sei-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "monad-mainnet.infura.io": {
       "host": "monad-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "hyperevm-mainnet.infura.io": {
       "host": "hyperevm-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "zksync-mainnet.infura.io": {
       "host": "zksync-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "megaeth-mainnet.infura.io": {
       "host": "megaeth-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "arc-mainnet.infura.io": {
       "host": "arc-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "robinhood-mainnet.infura.io": {
       "host": "robinhood-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "xdc-mainnet.infura.io": {
       "host": "xdc-mainnet-rpc.cirrusway.com",
@@ -290,19 +346,19 @@
     },
     "bitcoin-mainnet.infura.io": {
       "host": "bitcoin-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "solana-mainnet.infura.io": {
       "host": "solana-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "stellar-mainnet.infura.io": {
       "host": "stellar-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "tron-mainnet.infura.io": {
       "host": "tron-mainnet-rpc.cirrusway.com",
-      "enabled": false
+      "enabled": true
     },
     "acl.execution.metamask.io": {
       "host": "acl-execution-mm.cirrusway.com",

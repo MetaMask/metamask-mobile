@@ -47,7 +47,7 @@ the hostname changes; paths and query strings stay the same.
 | `<label>.api.cx.metamask.io` | `<label>-cx.cirrusway.com` (e.g. `token-cx.cirrusway.com`) |
 | `static.cx.metamask.io`      | `static-cx.cirrusway.com`                                  |
 | Other `<name>.metamask.io`   | `<name with dots as dashes>-mm.cirrusway.com`              |
-| `mainnet.infura.io/v3/<id>`  | `mainnet-rpc.cirrusway.com/v3/<id>`                        |
+| `<chain>.infura.io/v3/<id>`  | `<chain>-rpc.cirrusway.com/v3/<id>`                        |
 
 The map lists each host explicitly, so only hosts the edge serves are
 rewritten. These hosts are in the map with `enabled: false` until the edge
@@ -57,10 +57,7 @@ serves them:
 - `geolocation.api.cx.metamask.io` and `compliance.api.cx.metamask.io`: the
   edge would see Cloudflare's location instead of China, pending sign-off.
 - `api.metaswap.codefi.network`: not on the edge yet.
-- Infura chains other than Ethereum mainnet.
-
-Only `tx-sentinel-ethereum-mainnet` is set up on the edge; other tx-sentinel
-networks keep their default host.
+- `xdc-mainnet.infura.io` and `palm-mainnet.infura.io`: not routed on the edge yet.
 
 The edge does not rewrite response bodies, so absolute URLs inside responses
 (for example icons on `static.cx.metamask.io`) still depend on the client-side
@@ -120,16 +117,17 @@ bundled payload as if the API returned 200.
 
 - Wire `MM_ENDPOINT_MAP_BOOTSTRAP_URL` in `builds.yml` once the Client Config
   API route is live behind `client-config-cx.cirrusway.com`.
-- Enable `developer`, `geolocation`, `compliance`, more tx-sentinel networks,
-  and other Infura chains in `mm-config-registry/endpoint-map/china.json` and
-  `bundledChinaMap.json` as the edge adds them.
+- Enable `developer`, `geolocation`, `compliance`, `api.metaswap.codefi.network`,
+  and remaining Infura chains (`xdc-mainnet`, `palm-mainnet`) in
+  `mm-config-registry/endpoint-map/china.json` and `bundledChinaMap.json` as
+  the edge adds them.
 - Deploy the `/v1/config/endpoint-map/:region` route on the Client Config API
   Worker reading `endpoint-map/<region>.json` from the `mm-config-registry` R2
   bucket with `ETag` / `304` support.
-- The mainnet mirror must accept the same `/v3/{projectId}` path and the
-  `Infura-Source` header. The remaining 20 Infura mainnet chains are present in
-  `endpoint-map/china.json` with `enabled: false` for instant remote activation
-  if blocked later.
+- The Infura mirrors must accept the same `/v3/{projectId}` path and the
+  `Infura-Source` header. The 19 live Infura routes in `cn-edge-infra` are
+  enabled in `endpoint-map/china.json`, while `xdc-mainnet` and `palm-mainnet`
+  remain `enabled: false` until routed on the edge.
 - Cloudflare range ownership: update `CLOUDFLARE_RANGES` in
   `@metamask/config-registry-controller` if CX leaves Cloudflare. A stale list
   costs speed only, because the probe confirms the choice.

@@ -28,6 +28,15 @@ describe('bundledChinaMap.json', () => {
     expect(rewriteUrl('https://mainnet.infura.io/v3/abc', parsed.map)).toBe(
       'https://mainnet-rpc.cirrusway.com/v3/abc',
     );
+    expect(
+      rewriteUrl('https://linea-mainnet.infura.io/v3/abc', parsed.map),
+    ).toBe('https://linea-mainnet-rpc.cirrusway.com/v3/abc');
+    expect(
+      rewriteUrl(
+        'https://tx-sentinel-linea-mainnet.api.cx.metamask.io/v1/tx',
+        parsed.map,
+      ),
+    ).toBe('https://tx-sentinel-linea-mainnet-cx.cirrusway.com/v1/tx');
     expect(rewriteUrl('wss://gateway.api.cx.metamask.io/v1', parsed.map)).toBe(
       'wss://gateway-cx.cirrusway.com/v1',
     );
@@ -38,9 +47,9 @@ describe('bundledChinaMap.json', () => {
       ),
     ).toBe('https://acl-execution-mm.cirrusway.com/latest/registry.json');
     // Disabled hosts stay unchanged until toggled on remotely.
-    expect(
-      rewriteUrl('https://linea-mainnet.infura.io/v3/abc', parsed.map),
-    ).toBe('https://linea-mainnet.infura.io/v3/abc');
+    expect(rewriteUrl('https://xdc-mainnet.infura.io/v3/abc', parsed.map)).toBe(
+      'https://xdc-mainnet.infura.io/v3/abc',
+    );
     expect(
       rewriteUrl(
         'https://geolocation.api.cx.metamask.io/geolocation',
