@@ -49,9 +49,12 @@ const parseHolderCount = (value: number | undefined): number | null =>
  *
  * Events apply in order. A `stats` event only overwrites the fields it carries
  * valid values for, since partial events are normal on this stream. A
- * `migrated` event clears everything: once the token leaves its bonding curve
- * the stream stops describing it, so the screen should fall back to fetched
- * data rather than freeze on the last bonding-curve reading.
+ * `migrated` event ends the batch: the token has left its bonding curve, so
+ * nothing after it describes the token this stream tracks. The last reading is
+ * kept rather than cleared, because clearing would drop the stat bar back to
+ * the data fetched when the screen opened, which is older than that reading.
+ * Fresh post-migration data comes from the next fetch, when the screen is
+ * reopened.
  *
  * Returns `previous` itself when nothing changed, so a state setter bails out
  * of the re-render.
@@ -68,8 +71,7 @@ export const applyLaunchpadEvents = (
 
   for (const event of events) {
     if (event.eventType === 'migrated') {
-      next = null;
-      continue;
+      break;
     }
     if (event.eventType !== 'stats') {
       continue;
@@ -134,9 +136,10 @@ const callSubscriptionAction = (
  * lifecycle as the OHLCV stream. The messenger listener is attached before the
  * WS subscribe call so the first batch cannot be missed.
  *
- * The live stats reset to null whenever the asset changes, the hook is
- * disabled, or the token migrates. If the connection drops, the last values
- * are kept, being the freshest reading available.
+ * The live stats reset to null whenever the asset changes or the hook is
+ * disabled. Once a `migrated` event arrives, the last values are kept and every
+ * later batch is ignored until the screen subscribes again. If the connection
+ * drops, the last values are kept, being the freshest reading available.
  *
  * @param options - Subscription options.
  * @param options.assetId - CAIP-19 asset id of the token to track.
@@ -155,17 +158,19 @@ export function useLaunchpadTokenDetails({
     }
 
     const channel = buildChannel(assetId);
+    // Scoped to this subscription, so a new asset or a fresh visit starts over.
+    let hasMigrated = false;
 
     const handleTokenUpdated = (payload: {
       channel: string;
       events: LaunchpadTokenEvent[];
     }): void => {
-      if (payload.channel !== channel) {
+      if (payload.channel !== channel || hasMigrated) {
         return;
       }
-      setLiveStats((previous) =>
-        applyLaunchpadEvents(previous, payload.events),
-      );
+      const { events } = payload;
+      setLiveStats((previous) => applyLaunchpadEvents(previous, events));
+      hasMigrated = events.some((event) => event.eventType === 'migrated');
     };
 
     Engine.controllerMessenger.subscribe(

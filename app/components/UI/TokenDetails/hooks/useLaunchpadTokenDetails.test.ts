@@ -110,13 +110,30 @@ describe('applyLaunchpadEvents', () => {
     expect(applyLaunchpadEvents(null, [createdEvent()])).toBeNull();
   });
 
-  it('clears everything on a migrated event', () => {
+  it('keeps the last reading on a migrated event', () => {
+    const previous = { liquidityUsd: 3942, holderCount: 78 };
+
+    const result = applyLaunchpadEvents(previous, [migratedEvent()]);
+
+    expect(result).toBe(previous);
+  });
+
+  it('applies events before a migrated event in the same batch', () => {
+    const result = applyLaunchpadEvents(null, [
+      statsEvent({ liquidity: '3815', holderCount: 69 }),
+      migratedEvent(),
+    ]);
+
+    expect(result).toEqual({ liquidityUsd: 3815, holderCount: 69 });
+  });
+
+  it('ignores events after a migrated event in the same batch', () => {
     const result = applyLaunchpadEvents(
       { liquidityUsd: 3942, holderCount: 78 },
-      [migratedEvent()],
+      [migratedEvent(), statsEvent({ liquidity: '100', holderCount: 1 })],
     );
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ liquidityUsd: 3942, holderCount: 78 });
   });
 
   it('returns the same object when nothing changed', () => {
@@ -186,6 +203,34 @@ describe('useLaunchpadTokenDetails', () => {
     );
 
     expect(result.current).toBeNull();
+  });
+
+  it('keeps the last reading and ignores later batches once migrated', () => {
+    const { result } = renderHook(() =>
+      useLaunchpadTokenDetails({ assetId: ASSET_ID, enabled: true }),
+    );
+    emit([statsEvent({ liquidity: '3815', holderCount: 69 })]);
+
+    emit([migratedEvent()]);
+    emit([statsEvent({ liquidity: '100', holderCount: 1 })]);
+
+    expect(result.current).toEqual({ liquidityUsd: 3815, holderCount: 69 });
+  });
+
+  it('applies batches again after resubscribing post-migration', () => {
+    const { result, unmount } = renderHook(() =>
+      useLaunchpadTokenDetails({ assetId: ASSET_ID, enabled: true }),
+    );
+    emit([migratedEvent()]);
+    unmount();
+
+    const { result: reopened } = renderHook(() =>
+      useLaunchpadTokenDetails({ assetId: ASSET_ID, enabled: true }),
+    );
+    emit([statsEvent({ liquidity: '3815', holderCount: 69 })]);
+
+    expect(result.current).toBeNull();
+    expect(reopened.current).toEqual({ liquidityUsd: 3815, holderCount: 69 });
   });
 
   it('unsubscribes on unmount', () => {
