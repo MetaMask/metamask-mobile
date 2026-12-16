@@ -22,4 +22,30 @@ describe('ButtonIcon', () => {
     );
     expect(toJSON()).toBeDefined();
   });
+
+  it('defaults to accessibility role button with accessible name', () => {
+    const { getByRole } = render(
+      <ButtonIcon
+        iconName={DEFAULT_BUTTONICON_ICONNAME}
+        onPress={jest.fn()}
+        accessibilityLabel="Close"
+      />,
+    );
+
+    const button = getByRole('button', { name: 'Close' });
+    expect(button).toHaveAccessibleName('Close');
+  });
+
+  it('allows accessibility role override', () => {
+    const { getByRole } = render(
+      <ButtonIcon
+        iconName={DEFAULT_BUTTONICON_ICONNAME}
+        onPress={jest.fn()}
+        accessibilityLabel="Close"
+        accessibilityRole="tab"
+      />,
+    );
+
+    expect(getByRole('tab', { name: 'Close' })).toBeTruthy();
+  });
 });

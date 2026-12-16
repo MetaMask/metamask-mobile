@@ -65,6 +65,7 @@ const ButtonIcon = ({
       onPressIn={!isDisabled ? triggerOnPressedIn : undefined}
       onPressOut={!isDisabled ? triggerOnPressedOut : undefined}
       accessible
+      accessibilityRole="button"
       activeOpacity={1}
       disabled={isDisabled}
       {...props}
