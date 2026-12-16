@@ -2156,7 +2156,7 @@ describe('CandleStreamChannel', () => {
       onError: (error: Error) => void;
     }
 
-    it('delivers candles the controller sends after reporting an error and releases the subscription on teardown', () => {
+    it('keeps the controller reader through an asynchronous error until teardown', () => {
       let controllerParams: ControllerCandleParams | undefined;
       const mockUnsubscribe = jest.fn();
       mockSubscribeToCandles.mockImplementation(
@@ -2249,6 +2249,65 @@ describe('CandleStreamChannel', () => {
       expect(unsubscribes[1]).not.toHaveBeenCalled();
       expect(statsCallback).toHaveBeenCalledTimes(1);
       expect(chartCallback).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the new controller subscription with the failed reader duration', () => {
+      const controllerParams: (ControllerCandleParams & {
+        duration: TimeDuration;
+      })[] = [];
+      mockSubscribeToCandles.mockImplementation(
+        (params: ControllerCandleParams & { duration: TimeDuration }) => {
+          controllerParams.push(params);
+          return jest.fn();
+        },
+      );
+      const options = {
+        symbol: 'BTC',
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+        callback: jest.fn(),
+      };
+      channel.subscribe(options);
+      flushConnectDebounce();
+      controllerParams[0].callback(mockCandleData);
+      controllerParams[0].onError(new Error('socket subscribe rejected'));
+
+      channel.subscribe(options);
+      flushConnectDebounce();
+
+      expect(controllerParams.map((params) => params.duration)).toEqual([
+        TimeDuration.OneWeek,
+        TimeDuration.OneWeek,
+      ]);
+    });
+
+    it('keeps the failed controller reader when a new subscriber joins while the controller is not ready', () => {
+      let controllerParams: ControllerCandleParams | undefined;
+      const mockUnsubscribe = jest.fn();
+      mockSubscribeToCandles.mockImplementation(
+        (params: ControllerCandleParams) => {
+          controllerParams = params;
+          return mockUnsubscribe;
+        },
+      );
+      const options = {
+        symbol: 'BTC',
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+      };
+      const firstCallback = jest.fn();
+      channel.subscribe({ ...options, callback: firstCallback });
+      flushConnectDebounce();
+      controllerParams?.onError(new Error('retries spent'));
+      mockIsCurrentlyReinitializing.mockReturnValue(true);
+
+      channel.subscribe({ ...options, callback: jest.fn() });
+      jest.advanceTimersByTime(PERPS_CONSTANTS.ReconnectionCleanupDelayMs);
+      controllerParams?.callback(mockCandleData);
+
+      expect(mockSubscribeToCandles).toHaveBeenCalledTimes(1);
+      expect(mockUnsubscribe).not.toHaveBeenCalled();
+      expect(firstCallback).toHaveBeenCalledWith(mockCandleData);
     });
 
     it('shares the controller subscription with a new subscriber once candles arrive after an error', () => {
