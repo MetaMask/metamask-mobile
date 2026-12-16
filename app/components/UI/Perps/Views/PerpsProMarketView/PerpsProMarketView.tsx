@@ -435,9 +435,6 @@ const PerpsProMarketView = ({
     isServiceInterruptionBannerEnabled,
   );
   const configuredChartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
-  const [effectiveChartLibrary, setEffectiveChartLibrary] = useState(
-    configuredChartLibrary,
-  );
   const [isMoreCandlePeriodsVisible, setIsMoreCandlePeriodsVisible] =
     useState(false);
 
@@ -521,14 +518,16 @@ const PerpsProMarketView = ({
     setIsBalanceSheetVisible(false);
   }, []);
 
-  useEffect(() => {
-    setEffectiveChartLibrary(configuredChartLibrary);
-  }, [configuredChartLibrary, market?.symbol, marketContextKey]);
-
-  const chartAnalyticsProperties = useMemo(
-    () => getPerpsChartAnalyticsProperties(effectiveChartLibrary),
-    [effectiveChartLibrary],
-  );
+  const {
+    effectiveChartLibrary,
+    chartAnalyticsProperties,
+    handleCandlePeriodChange,
+    handleChartError,
+  } = usePerpsChartInteractions({
+    asset: market?.symbol,
+    resetKey: `${market?.symbol}|${marketContextKey}`,
+    chartErrorMessage: 'Chart rendering error in Pro market view',
+  });
 
   const screenViewedProperties = useMemo(
     () => ({
@@ -563,18 +562,6 @@ const PerpsProMarketView = ({
     conditions: [Boolean(market?.symbol)],
     properties: screenViewedProperties,
   });
-
-  const handleAdvancedChartError = useCallback(() => {
-    setEffectiveChartLibrary(PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT);
-  }, []);
-
-  const { handleCandlePeriodChange, handleChartError } =
-    usePerpsChartInteractions({
-      asset: market?.symbol,
-      chartAnalyticsProperties,
-      chartErrorMessage: 'Chart rendering error in Pro market view',
-      onAdvancedChartError: handleAdvancedChartError,
-    });
 
   const handleProCandlePeriodChange = useCallback(
     (period: CandlePeriod) => {

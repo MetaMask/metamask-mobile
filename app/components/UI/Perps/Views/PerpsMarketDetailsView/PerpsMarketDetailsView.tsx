@@ -527,13 +527,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Feature flags
   const isOrderBookEnabled = useSelector(selectPerpsOrderBookEnabledFlag);
   const configuredChartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
-  const [chartLibrary, setEffectiveChartLibrary] = useState(
-    configuredChartLibrary,
-  );
-  const chartAnalyticsProperties = useMemo(
-    () => getPerpsChartAnalyticsProperties(chartLibrary),
-    [chartLibrary],
-  );
   const isServiceInterruptionBannerEnabled = useSelector(
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
@@ -771,9 +764,17 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     isReady: isMarketContextReady,
     isUserReady: isUserContextReady,
   } = usePerpsMarketContext();
-  useEffect(() => {
-    setEffectiveChartLibrary(configuredChartLibrary);
-  }, [configuredChartLibrary, market?.symbol, marketContextKey]);
+  const {
+    effectiveChartLibrary: chartLibrary,
+    chartAnalyticsProperties,
+    handleCandlePeriodChange,
+    handleChartError,
+    resetChartLibrary,
+  } = usePerpsChartInteractions({
+    asset: market?.symbol,
+    resetKey: `${market?.symbol}|${marketContextKey}`,
+    chartErrorMessage: 'Chart rendering error in market details view',
+  });
 
   const {
     isLoading: isLoadingHistory,
@@ -1042,18 +1043,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     properties: marketDetailsScreenViewedProperties,
   });
 
-  const handleAdvancedChartError = useCallback(() => {
-    setEffectiveChartLibrary(PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT);
-  }, []);
-
-  const { handleCandlePeriodChange, handleChartError } =
-    usePerpsChartInteractions({
-      asset: market?.symbol,
-      chartAnalyticsProperties,
-      chartErrorMessage: 'Chart rendering error in market details view',
-      onAdvancedChartError: handleAdvancedChartError,
-    });
-
   const handleMorePress = useCallback(() => {
     setIsMoreCandlePeriodsVisible(true);
   }, []);
@@ -1067,7 +1056,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
     try {
       // Snap the viewport to the latest candles; keep the persisted zoom.
-      setEffectiveChartLibrary(configuredChartLibrary);
+      resetChartLibrary();
       setAdvancedChartResetKey((key) => key + 1);
 
       // WebSocket streaming provides real-time data - no manual refresh needed
@@ -1080,7 +1069,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     } finally {
       setRefreshing(false);
     }
-  }, [configuredChartLibrary]);
+  }, [resetChartLibrary]);
 
   // Check if notifications feature is enabled once
   const isNotificationsEnabled = isNotificationsFeatureEnabled();
