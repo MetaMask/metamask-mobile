@@ -131,6 +131,16 @@ const LedgerSelectAccount = () => {
 
   const [forgetDevice, setForgetDevice] = useState(false);
 
+  // Scanned address per derivation index, across every page of the current
+  // HD path: the account selector keeps checked indexes when the page changes.
+  const scannedAddressesRef = useRef(new Map<number, string>());
+
+  useEffect(() => {
+    for (const account of accounts) {
+      scannedAddressesRef.current.set(account.index, account.address);
+    }
+  }, [accounts]);
+
   const [existingAccounts, setExistingAccounts] = useState<string[]>([]);
 
   const [selectedOption, setSelectedOption] = useState<OptionType>(
@@ -233,6 +243,8 @@ const LedgerSelectAccount = () => {
   }, [trackEvent, createEventBuilder, accounts, ledgerModelName]);
 
   useEffect(() => {
+    // Same index, different address on another HD path.
+    scannedAddressesRef.current.clear();
     if (accounts.length > 0 && selectedOption) {
       showLoadingModal();
 
@@ -342,11 +354,14 @@ const LedgerSelectAccount = () => {
         showLoadingModal();
 
         for (const index of accountIndexes) {
-          const expectedAccount = accounts.find(
-            (account) => account.index === index,
-          );
+          const expectedAddress = scannedAddressesRef.current.get(index);
+          if (!expectedAddress) {
+            throw new Error(
+              `Scanned address for Ledger account ${index} is unavailable`,
+            );
+          }
           // Sequential on purpose: one Ledger round-trip at a time.
-          await unlockLedgerWalletAccount(index, expectedAccount?.address); // NOSONAR
+          await unlockLedgerWalletAccount(index, expectedAddress); // NOSONAR
         }
         const numberOfConnectedDevices = await getConnectedDevicesCount();
         await updateNewLegacyAccountsLabel();
@@ -390,7 +405,6 @@ const LedgerSelectAccount = () => {
       navigation,
       ensureDeviceReady,
       deviceId,
-      accounts,
     ],
   );
 

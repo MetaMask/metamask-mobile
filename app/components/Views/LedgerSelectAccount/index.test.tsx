@@ -527,6 +527,38 @@ describe('LedgerSelectAccount', () => {
       });
     });
 
+    it('checks the scanned address of an account selected on another page', async () => {
+      const nextPageAccounts = [
+        {
+          address: '0x9999999999999999999999999999999999999999',
+          index: 5,
+          balance: '0',
+        },
+      ];
+      const result = await renderAndWaitForAccounts();
+      const checkboxes = result.getAllByRole('checkbox');
+      await act(async () => {
+        fireEvent(checkboxes[0], 'valueChange', true);
+      });
+      mockGetLedgerAccountsByOperation.mockResolvedValue(nextPageAccounts);
+      await act(async () => {
+        fireEvent.press(
+          result.getByTestId(AccountSelectorSelectorsIDs.NEXT_BUTTON),
+        );
+      });
+
+      await act(async () => {
+        fireEvent.press(result.getByText('Unlock'));
+      });
+
+      await waitFor(() => {
+        expect(mockUnlockLedgerWalletAccount).toHaveBeenCalledWith(
+          0,
+          mockAccounts[0].address,
+        );
+      });
+    });
+
     it('does nothing when ensureDeviceReady returns false', async () => {
       mockEnsureDeviceReady
         .mockResolvedValueOnce(true)
