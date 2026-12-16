@@ -167,6 +167,28 @@ describe('usePerpsFeed', () => {
       }
     });
 
+    it('sorts markets with an unknown 24h change last instead of as 0%', () => {
+      const markets = [
+        makeMarket('UNKNOWN', '', 100),
+        makeMarket('LOSER', '-2', 50),
+        makeMarket('GAINER', '3', 75),
+      ];
+      (usePerpsMarkets as jest.Mock).mockReturnValue({
+        markets,
+        isLoading: false,
+        refresh: mockRefetch,
+        isRefreshing: false,
+      });
+
+      const { result } = renderFeed();
+
+      expect(result.current.data.map((d) => d.market.symbol)).toEqual([
+        'GAINER',
+        'LOSER',
+        'UNKNOWN',
+      ]);
+    });
+
     it('sorts the crypto variant by 24h price change descending', () => {
       const markets = [
         makeMarket('LOW', '1', 100, { marketType: 'crypto' }),
