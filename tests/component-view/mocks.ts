@@ -917,3 +917,29 @@ jest.mock('react-native/Libraries/Animated/Easing', () => {
 
   return { __esModule: true, default: easing, ...easing };
 });
+
+// react-native-modal reaches for InteractionManager, which React Native 0.88
+// removed from react-native core, so the real component cannot mount under
+// Jest. Render children immediately like the shared unit-test setup does.
+jest.mock('react-native-modal', () => {
+  const React = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  const Modal = ({
+    children,
+    isVisible,
+    testID,
+  }: {
+    children?: React.ReactNode;
+    isVisible?: boolean;
+    testID?: string;
+  }) => {
+    if (isVisible === false) return null;
+    return React.createElement(
+      View,
+      { testID: testID ?? 'modal-mock' },
+      children,
+    );
+  };
+  Modal.displayName = 'Modal';
+  return { __esModule: true, default: Modal };
+});

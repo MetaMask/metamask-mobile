@@ -142,6 +142,7 @@ const cvHelperMockModules = [
   'react-native-device-info',
   '../../app/util/metrics/DeviceAnalyticsMetaData/generateDeviceAnalyticsMetaData',
   'react-native/Libraries/Animated/Easing',
+  'react-native-modal',
 ];
 
 const cvViewMockBan = {
