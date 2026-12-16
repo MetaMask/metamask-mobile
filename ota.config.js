@@ -28,13 +28,14 @@ const RUNTIME_VERSION = packageJson.version;
  * The unique identifier for the Expo project
  * Loaded from environment variables
  */
-const PROJECT_ID = process.env.EXPO_PROJECT_ID || '';
+const PROJECT_ID = (process.env.EXPO_PROJECT_ID || '').trim();
 
 /**
  * Expo Updates URL
- * The URL endpoint for fetching OTA updates
+ * The URL endpoint for fetching OTA updates. Empty when EXPO_PROJECT_ID is
+ * unset so builds do not bake a broken `https://u.expo.dev/` placeholder URL.
  */
-const UPDATE_URL = `https://u.expo.dev/${PROJECT_ID}`;
+const UPDATE_URL = PROJECT_ID ? `https://u.expo.dev/${PROJECT_ID}` : '';
 
 module.exports = {
   RUNTIME_VERSION,

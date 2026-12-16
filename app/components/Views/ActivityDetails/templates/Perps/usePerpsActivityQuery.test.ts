@@ -2,6 +2,9 @@ import { createElement, type PropsWithChildren } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
+import { TransactionType } from '@metamask/transaction-controller';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../../selectors/multichainAccounts/accountTreeController';
+import { selectNonReplacedTransactions } from '../../../../../selectors/transactionController';
 import { usePerpsActivityQuery } from './usePerpsActivityQuery';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
@@ -38,6 +41,18 @@ const queryClient = new QueryClient({
 });
 const wrapper = ({ children }: PropsWithChildren) =>
   createElement(QueryClientProvider, { client: queryClient }, children);
+
+function mockWalletSelectors(walletTxs: unknown[], address: string): void {
+  jest.mocked(useSelector).mockImplementation((selector: unknown) => {
+    if (selector === selectNonReplacedTransactions) {
+      return walletTxs;
+    }
+    if (selector === selectSelectedAccountGroupEvmInternalAccount) {
+      return { address };
+    }
+    return undefined;
+  });
+}
 
 describe('usePerpsActivityQuery', () => {
   beforeEach(() => {
@@ -119,6 +134,109 @@ describe('usePerpsActivityQuery', () => {
     );
   });
 
+  it('includes wallet perpsLighterDeposit and batch-wrapped perpsLighterWithdraw transactions', async () => {
+    const selectedAddr = '0x1234567890123456789012345678901234567890';
+    const walletTxs = [
+      {
+        id: 'lighter-deposit-1',
+        type: TransactionType.perpsLighterDeposit,
+        status: 'confirmed',
+        time: 1700000001000,
+        hash: '0xdep1',
+        txParams: { from: selectedAddr, to: '0xabc', data: '0x' },
+      },
+      {
+        id: 'lighter-deposit-order-1',
+        type: TransactionType.perpsLighterDepositAndOrder,
+        status: 'confirmed',
+        time: 1700000002000,
+        hash: '0xdep2',
+        txParams: { from: selectedAddr, to: '0xabc', data: '0x' },
+      },
+      {
+        id: 'lighter-withdraw-1',
+        type: TransactionType.batch,
+        status: 'confirmed',
+        time: 1700000003000,
+        hash: '0xwd1',
+        txParams: { from: selectedAddr, to: '0xabc', data: '0x' },
+        nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      },
+    ];
+    mockWalletSelectors(walletTxs, selectedAddr);
+
+    const { result } = renderHook(
+      () =>
+        usePerpsActivityQuery(
+          'eip155:1:0x1234567890123456789012345678901234567890',
+          true,
+        ),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    const ids = result.current.transactions.map((tx) => tx.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'wallet-deposit-lighter-deposit-1',
+        'wallet-deposit-lighter-deposit-order-1',
+        'wallet-withdrawal-lighter-withdraw-1',
+      ]),
+    );
+  });
+
+  it('preserves chainId from a matching wallet perpsLighterDeposit when history syncs', async () => {
+    const selectedAddr = '0x1234567890123456789012345678901234567890';
+    const txHash = '0xAbCdEf123456';
+    const walletTxs = [
+      {
+        id: 'lighter-deposit-eth',
+        chainId: '0x1',
+        type: TransactionType.perpsLighterDeposit,
+        status: 'confirmed',
+        time: 1700000001000,
+        hash: txHash,
+        txParams: { from: selectedAddr, to: '0xabc', data: '0x' },
+      },
+    ];
+    mockWalletSelectors(walletTxs, selectedAddr);
+    controller.getActiveProviderOrNull().getUserHistory.mockResolvedValue([
+      {
+        id: 'lighter-hist-1',
+        timestamp: 1700000002000,
+        type: 'deposit',
+        amount: '50',
+        asset: 'USDC',
+        status: 'completed',
+        txHash: ` ${txHash.toLowerCase()} `,
+        details: { source: 'lighter' },
+      },
+    ]);
+
+    const { result } = renderHook(
+      () =>
+        usePerpsActivityQuery(
+          'eip155:42161:0x1234567890123456789012345678901234567890',
+          true,
+        ),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    expect(result.current.transactions).toHaveLength(1);
+    expect(result.current.transactions[0]).toMatchObject({
+      chainId: 'eip155:1',
+      id: 'deposit-lighter-hist-1',
+      type: 'deposit',
+    });
+  });
+
   it('keeps healthy legs and reports the failed leg when getOrders rejects', async () => {
     controller.getOrders.mockRejectedValue(new Error('venue down'));
     controller.getOrderFills.mockResolvedValue([
@@ -152,5 +270,61 @@ describe('usePerpsActivityQuery', () => {
       expect.any(Error),
       expect.objectContaining({ message: 'Perps activity orders failed' }),
     );
+  });
+
+  it('keys fill sizes by provider so colliding venue order ids stay apart', async () => {
+    const order = {
+      orderId: '7',
+      symbol: 'ETH',
+      side: 'buy',
+      orderType: 'limit',
+      size: '0',
+      originalSize: '10',
+      price: '3000',
+      filledSize: '0',
+      remainingSize: '0',
+      status: 'canceled',
+      timestamp: 1700000000000,
+    };
+    controller.getOrders.mockResolvedValue([
+      { ...order, providerId: 'hyperliquid' },
+      {
+        ...order,
+        status: 'filled',
+        // Distinct row id; the fill-size key is what this test covers.
+        timestamp: order.timestamp + 1,
+        providerId: 'lighter',
+      },
+    ]);
+    controller.getOrderFills.mockResolvedValue([
+      {
+        orderId: '7',
+        providerId: 'lighter',
+        symbol: 'ETH',
+        side: 'buy',
+        size: '10',
+        price: '3000',
+        direction: 'Open Long',
+        fee: '0.1',
+        feeToken: 'USDC',
+        timestamp: 1700000000000,
+      },
+    ]);
+
+    const { result } = renderHook(
+      () => usePerpsActivityQuery('eip155:42161:0xabc', true),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    const filledByStatus = Object.fromEntries(
+      result.current.transactions
+        .filter((tx) => tx.type === 'order')
+        .map((tx) => [tx.order?.statusType, tx.order?.filled]),
+    );
+    expect(filledByStatus).toEqual({ canceled: '0%', filled: '100%' });
   });
 });

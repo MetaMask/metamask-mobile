@@ -26,6 +26,11 @@ import { RootState } from '../../../reducers';
 import { selectIconSeedAddressByAccountGroupId } from '../../../selectors/multichainAccounts/accounts';
 import { AccountGroupWithInternalAccounts } from '../../../selectors/multichainAccounts/accounts.type';
 import {
+  Box,
+  Icon as DSIcon,
+  IconColor as DSIconColor,
+  IconName as DSIconName,
+  IconSize as DSIconSize,
   Text,
   TextVariant,
   TextColor,
@@ -71,6 +76,7 @@ const SRPListItem = ({
   onActionComplete,
   testID,
   showArrowName = '',
+  isBackedUp = true,
 }: SRPListItemProps) => {
   const { styles } = useStyles(styleSheet, {});
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -130,6 +136,22 @@ const SRPListItem = ({
                 />
               </View>
             </View>
+            {!isBackedUp && (
+              <Box className="mt-1 flex-row items-center gap-1">
+                <DSIcon
+                  name={DSIconName.Danger}
+                  size={DSIconSize.Xs}
+                  color={DSIconColor.ErrorDefault}
+                />
+                <Text
+                  variant={TextVariant.BodyXs}
+                  color={TextColor.ErrorDefault}
+                  fontWeight={FontWeight.Medium}
+                >
+                  {strings('app_settings.not_backed_up')}
+                </Text>
+              </Box>
+            )}
 
             <Button
               testID={`${SRPListItemSelectorsIDs.SRP_LIST_ITEM_TOGGLE_SHOW}-${keyring.metadata.id}`}

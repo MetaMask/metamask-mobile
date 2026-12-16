@@ -29,6 +29,7 @@ const EXPECTED_E2E_STREAM_ROOT_KEYS = [
   'candles',
   'fills',
   'focusedPrice',
+  'marginLimits',
   'marketData',
   'oiCaps',
   'orders',
@@ -322,6 +323,13 @@ describe('applyE2EPerpsControllerMocks account state protection', () => {
 
     // Only the one update itself, no re-seed.
     expect(stateChangedListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a minimum order size for every mock market', async () => {
+    const markets = await new E2EControllerOverrides({}).getMarkets();
+
+    const minimums = new Set(markets.map((market) => market.minimumOrderSize));
+    expect([...minimums]).toEqual([10]);
   });
 
   it('does not throw when the controller has no messenger', () => {

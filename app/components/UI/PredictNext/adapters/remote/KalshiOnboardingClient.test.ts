@@ -37,6 +37,7 @@ const clientWith = (
   overrides: {
     getA2t?: () => Promise<string | undefined>;
     getDeviceKey?: () => Promise<{ publicKey: string; salt: string } | null>;
+    getAnalyticsEnabled?: () => boolean;
   } = {},
 ) => {
   const signDeviceProof = jest.fn(async (message: Uint8Array) =>
@@ -47,6 +48,7 @@ const clientWith = (
     baseUrl: 'https://predict.example',
     clientVersion: 'test',
     clientPlatform: 'ios',
+    getAnalyticsEnabled: overrides.getAnalyticsEnabled ?? (() => false),
     fetch: fetchImpl,
     getBearerToken: async () => 'mm-token',
     getA2t: overrides.getA2t ?? (async () => CONTEXT.a2t),
@@ -110,6 +112,9 @@ describe('KalshiOnboardingClient', () => {
     );
     expect(sent(fetchImpl, 0).headers.Authorization).toBe('Bearer mm-token');
     expect(sent(fetchImpl, 0).headers['x-metamask-clientplatform']).toBe('ios');
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'false',
+    );
     const decoded = envelope(fetchImpl, 0);
     expect(decoded.v).toBe(2);
     expect(decoded.signingProfileId).toBe('kalshi-demo-signing-v2');
@@ -125,6 +130,75 @@ describe('KalshiOnboardingClient', () => {
     expect(firstSignedMessage).toContain(
       '"@path": /trade-api/v2/isv/enrollment/intents/current',
     );
+  });
+
+  it('sends true when analytics is enabled', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => true,
+    });
+
+    await client.getStatus();
+
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'true',
+    );
+  });
+
+  it('sends false when analytics is disabled', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => false,
+    });
+
+    await client.getStatus();
+
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'false',
+    );
+  });
+
+  it('sends false when reading the analytics setting throws', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => {
+        throw new Error('analytics state unavailable');
+      },
+    });
+
+    await client.getStatus();
+
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'false',
+    );
+  });
+
+  it('reads the analytics setting for each request', async () => {
+    let enabled = false;
+    const getAnalyticsEnabled = jest.fn(() => enabled);
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }))
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl, { getAnalyticsEnabled });
+
+    await client.getStatus();
+    enabled = true;
+    await client.getStatus();
+
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'false',
+    );
+    expect(sent(fetchImpl, 1).headers['x-metamask-analyticsenabled']).toBe(
+      'true',
+    );
+    expect(getAnalyticsEnabled).toHaveBeenCalledTimes(2);
   });
 
   it('hands the status read signal to fetch', async () => {
@@ -240,6 +314,25 @@ describe('KalshiOnboardingClient', () => {
       expect(decoded.values).toEqual(dto);
     },
   );
+
+  it('sends the analytics header as true on a signed activation POST when enabled', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { intentStatus: 'ACTIVATED' }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => true,
+    });
+
+    await client.activate('0xabc', 'base', KEY);
+
+    expect(sent(fetchImpl, 0)).toMatchObject({
+      method: 'POST',
+      headers: {
+        [AUTH_HEADER]: expect.any(String),
+        'x-metamask-analyticsenabled': 'true',
+      },
+    });
+  });
 
   it('covers the GET component list without body components', async () => {
     const fetchImpl = jest
