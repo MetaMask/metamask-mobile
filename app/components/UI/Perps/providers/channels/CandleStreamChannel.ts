@@ -156,6 +156,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
   private generation = 0;
   private contextGeneration = 0;
   private readonly activeSubscriptionGenerations = new Map<string, number>();
+  // Keys whose controller subscription reported an error with no candles
+  // delivered since.
+  private readonly failedSubscriptions = new Set<string>();
   private static readonly MAX_CONNECT_RETRIES = 50;
   // Upper bound on cached candles per cacheKey. Matches fetchHistoricalCandles
   // so merge-on-update can't cause unbounded memory growth.
@@ -263,6 +266,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
   public override clearCache(): void {
     this.contextGeneration = ++this.generation;
     this.activeSubscriptionGenerations.clear();
+    this.failedSubscriptions.clear();
     this.prewarmGeneration += 1;
     this.deferConnectTimers.forEach((timer) => {
       clearTimeout(timer);
@@ -476,6 +480,20 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     cacheKey: string,
     providerId?: PerpsProviderType,
   ): void {
+    const failedUnsubscribe = this.failedSubscriptions.has(cacheKey)
+      ? this.wsSubscriptions.get(cacheKey)
+      : undefined;
+    if (failedUnsubscribe) {
+      // New demand on a failed key: the controller may have spent its
+      // retries, and a new reader is what makes it reopen the source.
+      // Subscribe again before releasing the old reader.
+      this.wsSubscriptions.delete(cacheKey);
+      this.failedSubscriptions.delete(cacheKey);
+      this.connectNow(symbol, interval, cacheKey, providerId);
+      failedUnsubscribe();
+      return;
+    }
+
     // Skip if already connected for this symbol+interval
     if (this.wsSubscriptions.has(cacheKey)) {
       return;
@@ -529,9 +547,6 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     const hasCachedData = this.cache.has(cacheKey);
     const duration = hasCachedData ? TimeDuration.OneDay : TimeDuration.OneWeek;
     let deliveryCount = 0;
-    // The controller reports every failed retry; subscribers hear one error
-    // per outage, and the next delivery ends it.
-    let hasReportedError = false;
     const subscribedNetwork = Engine.context.PerpsController.state?.isTestnet
       ? 'testnet'
       : 'mainnet';
@@ -552,7 +567,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
         ) {
           return;
         }
-        hasReportedError = false;
+        this.failedSubscriptions.delete(cacheKey);
 
         if (__DEV__) {
           deliveryCount += 1;
@@ -596,10 +611,13 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
           },
         );
 
-        if (hasReportedError) {
+        // The controller reports every failed retry; subscribers hear one
+        // error until candles arrive again. Any delivery counts, so a source
+        // whose history loads but whose socket fails reports each attempt.
+        if (this.failedSubscriptions.has(cacheKey)) {
           return;
         }
-        hasReportedError = true;
+        this.failedSubscriptions.add(cacheKey);
 
         // Notify all subscribers for this cacheKey of the error
         const matchingSubscribers = Array.from(
@@ -637,6 +655,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
       return;
     }
     this.activeSubscriptionGenerations.delete(cacheKey);
+    this.failedSubscriptions.delete(cacheKey);
     // Cancel any pending deferred connect for this cacheKey
     const timer = this.deferConnectTimers.get(cacheKey);
     if (timer) {
@@ -942,6 +961,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
    */
   public disconnectAll(): void {
     this.activeSubscriptionGenerations.clear();
+    this.failedSubscriptions.clear();
     // Cancel all deferred connect timers
     this.deferConnectTimers.forEach((timer) => {
       clearTimeout(timer);
