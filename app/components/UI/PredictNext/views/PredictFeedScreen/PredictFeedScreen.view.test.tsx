@@ -1905,6 +1905,71 @@ describe('Empty initial tab fallback', () => {
     ).toEqual({ selected: true });
   });
 
+  it('stays on the opening tab when its refresh replaces an empty cached page with events', async () => {
+    let resolveUcl: (value: FeedResponseValue) => void = () => undefined;
+    const pendingUcl = new Promise<FeedResponseValue>((resolve) => {
+      resolveUcl = resolve;
+    });
+    const uclMatch = makeEvent('real-bayern', 'Real Madrid vs Bayern');
+    const eplMatch = makeEvent('arsenal-chelsea', 'Arsenal vs Chelsea');
+    configureFeeds({
+      'soccer-ucl': pendingUcl,
+      'soccer-epl': [eplMatch],
+      'soccer-laliga': [],
+    });
+    const queryClient = createComponentViewQueryClient();
+    const uclKey = marketDataQueries.getFeed(
+      KALSHI_VENUE_ID,
+      'soccer-ucl' as PredictFeedId,
+      { limit: 20 },
+    ).queryKey;
+    // A stale, empty first page from an earlier visit.
+    queryClient.setQueryData(
+      uclKey,
+      {
+        pages: [
+          {
+            venueId: KALSHI_VENUE_ID,
+            id: 'soccer-ucl',
+            title: 'soccer-ucl',
+            events: [],
+          },
+        ],
+        pageParams: [undefined],
+      },
+      { updatedAt: 0 },
+    );
+    const view = renderPredictFeedScreen(
+      {
+        venueId: KALSHI_VENUE_ID,
+        feedScreenId: 'soccer',
+        selectedTabId: 'champions-league',
+        categoryFeedId: 'soccer',
+      },
+      { queryClient },
+    );
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        'soccer-ucl',
+      ),
+    );
+
+    await act(async () => resolveUcl([uclMatch]));
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, uclMatch.id),
+    );
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+    expect(
+      view.queryByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, eplMatch.id),
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
   it('skips a failing tab during fallback and lands on the next tab with events', async () => {
     const laLigaMatch = makeEvent('barca-sociedad', 'Barcelona vs Sociedad');
     configureFeeds({

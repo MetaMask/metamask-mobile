@@ -8,6 +8,7 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import Engine from '../../../../../core/Engine';
+import { escapeRegExp } from 'lodash';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import kalshiSoccerMatch from '../../contracts/v1/fixtures/kalshi-soccer-match.json';
 import { parsePredictEvent } from '../../contracts/v1/marketData';
@@ -37,6 +38,12 @@ const venueId = 'kalshi' as PredictVenueId;
 const liveMatch = parsePredictEvent(kalshiSoccerMatch);
 const liveGame = liveMatch.sports?.game as PredictGame;
 const HIDDEN = { includeHiddenElements: true };
+/** Matches every testID one of the testIds factories builds from `prefix`. */
+const testIdsStartingWith = (prefix: string): RegExp =>
+  new RegExp(`^${escapeRegExp(prefix)}`, 'u');
+/** Matches exactly the given testIDs. */
+const testIdsOneOf = (...testIds: string[]): RegExp =>
+  new RegExp(`^(${testIds.map(escapeRegExp).join('|')})$`, 'u');
 const MATCH_RESULT_GROUP = 'KXEPLGAME-27JAN23ARSCHE:moneyline';
 const HOME_MARKET = 'KXEPLGAME-27JAN23ARSCHE-ARS';
 const DRAW_MARKET = 'KXEPLGAME-27JAN23ARSCHE-TIE';
@@ -132,7 +139,10 @@ describe('PredictEventScreen soccer match', () => {
       const { header } = await renderMatch();
 
       const teams = within(header).getAllByTestId(
-        /^predict-next-event-team-(home|away)$/u,
+        testIdsOneOf(
+          PredictEventScreenTestIds.team('home'),
+          PredictEventScreenTestIds.team('away'),
+        ),
       );
       expect(teams.map((team) => team.props.testID)).toEqual([
         PredictEventScreenTestIds.team('home'),
@@ -252,6 +262,42 @@ describe('PredictEventScreen soccer match', () => {
         within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
       ).toHaveTextContent("52' · 2H");
     });
+    it('keeps FT without the stopped clock while the status still reads live', async () => {
+      const { header } = await renderMatch(
+        withGame({ status: 'in_progress', period: 'FT', clock: '90:00' }),
+      );
+
+      expect(
+        within(header).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
+      ).toHaveTextContent('LIVE');
+      expect(
+        within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      ).toHaveTextContent(/^FT$/u);
+    });
+
+    it('drops the minute when a live match is suspended', async () => {
+      const { view } = await renderMatch();
+
+      act(() => {
+        publishPredictNextGameLiveUpdate({
+          venueId,
+          eventId: liveMatch.id,
+          type: 'soccer_tournament_multi_leg',
+          status: 'suspended',
+          score: { home: '1', away: '0' },
+          period: '1H',
+          observedAt: '2027-01-23T15:20:00.000Z' as PredictTimestamp,
+        });
+      });
+
+      const header = view.getByTestId(PredictEventScreenTestIds.GAME_HEADER);
+      expect(
+        within(header).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
+      ).toHaveTextContent('SUSPENDED');
+      expect(
+        within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      ).toHaveTextContent(/^1H$/u);
+    });
   });
 
   describe('chart', () => {
@@ -282,7 +328,9 @@ describe('PredictEventScreen soccer match', () => {
 
       const ranges = within(
         view.getByTestId(PredictMarketHistoryTestIds.RANGES),
-      ).getAllByTestId(/^predict-market-history-range-/u);
+      ).getAllByTestId(
+        testIdsStartingWith(PredictMarketHistoryTestIds.RANGE_PREFIX),
+      );
       expect(ranges.map((range) => range.props.testID)).toEqual(
         (['LIVE', '1D', '1W', '1M', 'ALL'] as const).map(
           PredictMarketHistoryTestIds.range,
@@ -339,7 +387,7 @@ describe('PredictEventScreen soccer match', () => {
         ).toHaveTextContent(/^Game Lines/u),
       );
       const sections = view.getAllByTestId(
-        /^predict-next-event-market-layout-section-/u,
+        testIdsStartingWith(EventMarketLayoutSectionTestIds.section('')),
       );
       expect(sections.map((section) => section.props.testID)).toEqual(
         ['moneyline', 'total_points', 'spread', 'both_teams_to_score'].map(

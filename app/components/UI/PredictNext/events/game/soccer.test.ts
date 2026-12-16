@@ -87,6 +87,26 @@ describe('getGameLiveParts', () => {
     ).toEqual([]);
   });
 
+  it.each([
+    ['without a clock', undefined],
+    ['with a stopped clock', '90:00'],
+  ])('keeps full time %s while the status still reads live', (_, clock) => {
+    expect(getGameLiveParts(soccer, { ...game, period: 'FT', clock })).toEqual([
+      'FT',
+    ]);
+  });
+
+  it('drops the last minute of a suspended match, keeping the half', () => {
+    expect(
+      getGameLiveParts(soccer, {
+        ...game,
+        status: 'suspended',
+        period: '2H',
+        clock: '67',
+      }),
+    ).toEqual(['2H']);
+  });
+
   it('keeps the period before the clock for other sports', () => {
     const basketball = createEvent('basketball');
 

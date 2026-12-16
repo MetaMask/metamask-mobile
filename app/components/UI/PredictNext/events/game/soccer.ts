@@ -48,10 +48,12 @@ const trimmed = (value?: string): string | undefined => {
 
 /**
  * The live parts of a Game's status line, in reading order. Soccer reads the
- * minute before the half (`15'`, `1H`); half-time drops any stopped clock and
- * spells out "Half-time"; full time drops both period and stopped clock, since
- * the status already reads Final. Other sports read the period before the
- * clock (`Q4`, `12:22`). Empty parts are dropped.
+ * minute before the half (`15'`, `1H`), and shows the minute only while the
+ * match is in progress, since a suspended match keeps its last clock.
+ * Half-time drops any stopped clock and spells out "Half-time". Full time
+ * drops the stopped clock and keeps `FT` while the status still reads live;
+ * once the status reads Final it drops `FT` too. Other sports read the period
+ * before the clock (`Q4`, `12:22`). Empty parts are dropped.
  */
 export const getGameLiveParts = (
   event: PredictEvent,
@@ -68,11 +70,12 @@ export const getGameLiveParts = (
       return [strings('predict_next.event.soccer_period.half_time')];
     }
     if (FULL_TIME_PERIODS.has(code)) {
-      return [];
+      return game.status === 'in_progress' ? [period] : [];
     }
   }
-  return [
-    clock === undefined ? undefined : formatSoccerClock(clock),
-    period,
-  ].filter((part): part is string => Boolean(part));
+  const minute =
+    game.status === 'in_progress' && clock !== undefined
+      ? formatSoccerClock(clock)
+      : undefined;
+  return [minute, period].filter((part): part is string => Boolean(part));
 };

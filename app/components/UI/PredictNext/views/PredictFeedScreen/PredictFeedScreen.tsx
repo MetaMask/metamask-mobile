@@ -312,6 +312,7 @@ const PredictFeedContent = ({
     fetchNextPage,
     hasNextPage,
     isError,
+    isFetching,
     isFetchingNextPage,
     isLoading,
     refetch,
@@ -427,16 +428,17 @@ const PredictFeedContent = ({
     marketScope: 'card',
   });
   const hasInitialError = isError && events.length === 0;
+  const isOnInitialTab = activeTab.id === initialTab.id && !isSwitchingTab;
+  const hasInitialTabEvents =
+    isOnInitialTab && (events.length > 0 || liveWindowEvents.length > 0);
+  // A cached page can be refreshing in the background (`isLoading` is false
+  // then), so the opening tab only counts as settled once that refresh ends:
+  // an empty cached page must not send the screen to another tab when the
+  // refresh brings Events.
   const isInitialTabSettled =
-    activeTab.id === initialTab.id &&
-    !isLoading &&
-    !isLiveWindowsLoading &&
-    !isSwitchingTab;
+    isOnInitialTab && !isLoading && !isFetching && !isLiveWindowsLoading;
   const isInitialTabEmpty =
-    isInitialTabSettled &&
-    !hasInitialError &&
-    events.length === 0 &&
-    liveWindowEvents.length === 0;
+    isOnInitialTab && !hasInitialError && !hasInitialTabEvents;
   const isFindingNonEmptyTab =
     fallbackState === 'probing' ||
     (fallbackState === 'idle' && isInitialTabEmpty) ||
@@ -448,6 +450,14 @@ const PredictFeedContent = ({
     }
     setFallbackState(isInitialTabEmpty ? 'probing' : 'done');
   }, [fallbackState, isInitialTabEmpty, isInitialTabSettled]);
+
+  // The opening tab gained Events while the other tabs were being probed:
+  // stay on it. Leaving `probing` cancels the pending probe below.
+  useEffect(() => {
+    if (fallbackState === 'probing' && hasInitialTabEvents) {
+      setFallbackState('done');
+    }
+  }, [fallbackState, hasInitialTabEvents]);
 
   // When a multi-tab screen opens onto an empty default tab (for example a
   // league with no scheduled matches), walk the remaining tabs in catalog

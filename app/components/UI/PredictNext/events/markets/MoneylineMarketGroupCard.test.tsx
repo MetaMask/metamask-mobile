@@ -170,7 +170,7 @@ describe('MoneylineMarketGroupCard', () => {
       backgroundColor: lightTheme.colors.text.alternative,
     });
 
-    fireEvent.press(screen.getByLabelText('Draw, 25¢'));
+    fireEvent.press(screen.getByTestId(TestIds.price(GROUP, draw.id)));
 
     expect(onOrder).toHaveBeenCalledWith(draw, draw.outcomes[0]);
   });
