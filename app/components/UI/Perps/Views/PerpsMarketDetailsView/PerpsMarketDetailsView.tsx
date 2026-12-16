@@ -119,6 +119,10 @@ import PerpsPostToFeedButton from '../../components/PerpsPostToFeedButton';
 import { usePerpsSocialEnabled } from '../../hooks/usePerpsSocialEnabled';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import { usePerpsTradeVenue } from '../../hooks/usePerpsTradeVenue';
+import {
+  needsPerpsMarketCatalog,
+  resolvePerpsMarket,
+} from '../../utils/resolvePerpsMarket';
 import PerpsTradeOnRow from '../../components/PerpsTradeOnSheet/PerpsTradeOnRow';
 import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSheet';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
@@ -391,41 +395,32 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Get full market data from stream to ensure all fields (including maxLeverage) are available
   // This handles cases where navigation passes minimal market data (e.g., from Recent Activity)
   // Skip fetching if routeMarket has a formatted maxLeverage, unless it is HIP-3 without marketType.
-  const hasFormattedMaxLeverage =
-    typeof routeMarket?.maxLeverage === 'string' &&
-    routeMarket.maxLeverage.endsWith('x');
-  const needsEnrichment =
-    !hasFormattedMaxLeverage ||
-    (Boolean(routeMarket?.marketSource) && !routeMarket?.marketType);
+  const defaultCandidateProvider =
+    activeProvider !== undefined &&
+    activeProvider !== PROVIDER_CONFIG.AggregatedProvider
+      ? activeProvider
+      : PROVIDER_CONFIG.DefaultProvider;
+  const needsEnrichment = needsPerpsMarketCatalog({
+    routeMarket,
+    routeProviderId,
+    defaultProviderId: defaultCandidateProvider,
+  });
   const needsMarketsForRelated =
     isRelatedMarketsEnabled && hasRelatedMarketsCategory(routeMarket);
   const { markets } = usePerpsMarkets({
     fullCatalog: true,
     skipInitialFetch: !needsEnrichment && !needsMarketsForRelated,
   });
-  const rowMarket = useMemo(() => {
-    // If route market already has all required fields, use it directly
-    if (!needsEnrichment) return routeMarket;
-
-    const defaultCandidateProvider =
-      activeProvider !== undefined &&
-      activeProvider !== PROVIDER_CONFIG.AggregatedProvider
-        ? activeProvider
-        : PROVIDER_CONFIG.DefaultProvider;
-    const preferredProvider =
-      routeMarket?.providerId ?? defaultCandidateProvider;
-    // Case-insensitive: deeplinks can carry a differently cased symbol
-    // (e.g. 'KPEPE' for 'kPEPE') when the canonical lookup was unavailable.
-    const routeSymbol = routeMarket?.symbol?.toLowerCase();
-    const fullMarket = markets.find(
-      (candidate) =>
-        candidate.symbol.toLowerCase() === routeSymbol &&
-        (candidate.providerId ?? defaultCandidateProvider) ===
-          preferredProvider,
-    );
-
-    return fullMarket ?? routeMarket;
-  }, [activeProvider, markets, routeMarket, needsEnrichment]);
+  const rowMarket = useMemo(
+    () =>
+      resolvePerpsMarket({
+        routeMarket,
+        routeProviderId,
+        defaultProviderId: defaultCandidateProvider,
+        markets,
+      }),
+    [defaultCandidateProvider, markets, routeMarket, routeProviderId],
+  );
 
   // Per-order venue state never switches the global provider or saved default.
   const {
@@ -476,6 +471,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const handleTradeOnSelect = useCallback(
     (providerId: PerpsProviderType) => {
       selectVenue(providerId);
+      // Keep the pick in the route so it survives a Lite/Pro switch, which
+      // remounts this screen and drops the hook's local selection.
+      navigation.setParams({ providerId });
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
           PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
@@ -483,7 +481,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol,
       });
     },
-    [rowMarket?.symbol, selectVenue, track],
+    [navigation, rowMarket?.symbol, selectVenue, track],
   );
 
   // About section: fires displayed (on render) + viewed (on scroll into view)

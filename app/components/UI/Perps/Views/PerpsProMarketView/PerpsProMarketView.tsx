@@ -64,6 +64,10 @@ import { usePerpsMarketDetailLiveMeasurement } from '../../hooks/usePerpsMarketD
 import { usePerpsMarkets } from '../../hooks/usePerpsMarkets';
 import { usePerpsMarketHeaderActions } from '../../hooks/usePerpsMarketHeaderActions';
 import type { PerpsOrderPriceField } from '../../hooks/usePerpsOrderForm';
+import {
+  needsPerpsMarketCatalog,
+  resolvePerpsMarket,
+} from '../../utils/resolvePerpsMarket';
 import { usePerpsProOrderBookExpanded } from '../../hooks/usePerpsProOrderBookExpanded';
 import { usePerpsProOrderBookPosition } from '../../hooks/usePerpsProOrderBookPosition';
 import { usePerpsRecordMarketViewed } from '../../hooks/usePerpsRecordMarketViewed';
@@ -308,14 +312,13 @@ const PerpsProMarketView = ({
 
   // Some navigation sources (e.g. Recent Activity, deep links) pass minimal
   // market data without `maxLeverage` — fetch the full markets list to
-  // enrich it, same as PerpsMarketDetailsView (Lite). Skipped entirely once
-  // the route already has a properly formatted value (e.g. "40x").
-  // When the entry point asks for another exchange than the routed row, the
-  // row is not the one to show, so the markets list is needed to find it.
-  const hasFormattedMaxLeverage =
-    typeof routeMarket?.maxLeverage === 'string' &&
-    routeMarket.maxLeverage.endsWith('x') &&
-    routeProviderId === routeMarketProviderId;
+  // enrich it, same as PerpsMarketDetailsView (Lite). Skipped once the route
+  // already has everything and no other exchange is requested.
+  const hasFormattedMaxLeverage = !needsPerpsMarketCatalog({
+    routeMarket,
+    routeProviderId,
+    defaultProviderId,
+  });
   const {
     markets,
     isLoading: areMarketsLoading,
@@ -334,16 +337,16 @@ const PerpsProMarketView = ({
       ),
     [defaultProviderId, markets, routeMarket?.symbol, routeProviderId],
   );
-  const market = useMemo(() => {
-    const resolvedMarket = hasFormattedMaxLeverage
-      ? routeMarket
-      : (enrichedMarket ?? routeMarket);
-    return resolvedMarket &&
-      resolvedMarket.providerId === undefined &&
-      routeProviderId === PROVIDER_CONFIG.LighterProvider
-      ? { ...resolvedMarket, providerId: PROVIDER_CONFIG.LighterProvider }
-      : resolvedMarket;
-  }, [enrichedMarket, hasFormattedMaxLeverage, routeMarket, routeProviderId]);
+  const market = useMemo(
+    () =>
+      resolvePerpsMarket({
+        routeMarket,
+        routeProviderId,
+        defaultProviderId,
+        markets,
+      }),
+    [defaultProviderId, markets, routeMarket, routeProviderId],
+  );
   const { isOrderBookExpanded, setOrderBookExpanded } =
     usePerpsProOrderBookExpanded();
   const isOrderBookCollapsed = !isOrderBookExpanded;
