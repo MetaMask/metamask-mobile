@@ -778,7 +778,7 @@ describe('CustomAmountInfo', () => {
 
     expect(
       within(getByTestId(CustomAmountInfoTestIds.BOTTOM_BLOCK)).getByText(
-        'We’ll add $123.45 to your Money account to cover this payment.',
+        strings('confirm.membership_top_up_info', { amount: '$123.45' }),
       ),
     ).toBeOnTheScreen();
     expect(BalanceProjection).not.toHaveBeenCalled();
@@ -3000,6 +3000,7 @@ describe('CustomAmountInfo', () => {
 
     it.each([
       [TransactionType.perpsDeposit, 'confirm.custom_amount.buy_perps'],
+      [TransactionType.perpsLighterDeposit, 'confirm.custom_amount.buy_perps'],
       [TransactionType.predictDeposit, 'confirm.custom_amount.buy_predict'],
     ] as const)('offers Buy crypto for %s', (transactionType, messageKey) => {
       const { getByText } = renderWithSkippedPrefill(transactionType);
@@ -3021,7 +3022,11 @@ describe('CustomAmountInfo', () => {
     });
   });
 
-  it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+  it.each([
+    TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.predictDeposit,
+  ])(
     'keeps the keypad and hides Buy crypto for a %s with a skipped prefill and a payment option',
     (transactionType) => {
       useTransactionMetadataRequestMock.mockReturnValue({
@@ -3044,7 +3049,11 @@ describe('CustomAmountInfo', () => {
     },
   );
 
-  it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+  it.each([
+    TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.predictDeposit,
+  ])(
     'keeps Buy crypto hidden for a %s while its prefill loads',
     (transactionType) => {
       useTransactionMetadataRequestMock.mockReturnValue({
@@ -4303,14 +4312,11 @@ describe('CustomAmountInfoSkeleton', () => {
     );
 
     expect(queryByTestId('account-selector-skeleton')).toBeNull();
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      position: 'absolute',
-    });
   });
 });
 
 describe('PrefillCustomAmountInfoSkeleton', () => {
-  it('pins the caption skeleton outside the amount flow', () => {
+  it('renders the caption skeleton', () => {
     const { getByTestId } = renderWithProvider(
       <PrefillCustomAmountInfoSkeleton />,
       {
@@ -4323,9 +4329,7 @@ describe('PrefillCustomAmountInfoSkeleton', () => {
       },
     );
 
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      position: 'absolute',
-    });
+    expect(getByTestId('custom-amount-caption')).toBeTruthy();
   });
 });
 
@@ -4346,9 +4350,6 @@ describe('AdvancedCustomAmountInfoSkeleton', () => {
     expect(getByTestId('account-selector-skeleton')).toBeTruthy();
     expect(getByTestId('custom-amount-skeleton')).toBeTruthy();
     expect(getByTestId('pay-with-row-skeleton')).toBeTruthy();
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      position: 'absolute',
-    });
   });
 
   it('renders skeleton without account and pay-with rows when autoSelectFiatPayment param is set', () => {

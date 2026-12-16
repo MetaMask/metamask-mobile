@@ -60,6 +60,7 @@ import { mockPerpFeedItem } from '../../../UI/SocialFeed/mocks/coreFeed.mock';
 import { getSocialFeedPositionCardCopyTradeTestId } from '../../../UI/SocialFeed/components/SocialFeedPositionCard.testIds';
 import { SocialFeedPostShellSelectorsIDs } from '../../../UI/SocialFeed/components/SocialFeedPostShell.testIds';
 import { ReactionPickerBalloonSelectorsIDs } from '../../../UI/SocialFeed/components/ReactionPickerBalloon.testIds';
+import { SocialCopyCountInfoSheetSelectorsIDs } from '../../../UI/SocialFeed/components/SocialCopyCountInfoSheet.testIds';
 import { clearPendingReactionResume } from '../../../UI/SocialFeed/reactionResume';
 import { updateBgState } from '../../../../core/redux/slices/engine';
 import { TopTradersViewSelectorsIDs } from '../TopTradersView/TopTradersView.testIds';
@@ -347,6 +348,89 @@ describe('SocialV1View copy trade', () => {
     expect(
       screen.queryByTestId(getRouteProbeTestId(Routes.PERPS.MODALS.ROOT)),
     ).toBeNull();
+  });
+});
+
+describe('SocialV1View inline share', () => {
+  beforeEach(() => {
+    setupLeaderboardApiMock({ feedItems: [openPerpFeedItem] });
+    installComplianceController(false);
+  });
+
+  afterEach(() => {
+    clearLeaderboardApiMock();
+  });
+
+  it('shows Share on a published feed post next to the copies count', async () => {
+    renderSocialV1ViewWithRoutes([perpsModalsRoute], {
+      overrides: eligibleOverrides,
+    });
+
+    const trendingPage = within(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+    );
+    await trendingPage.findByTestId(
+      `${SocialFeedPostShellSelectorsIDs.CONTAINER}-${OPEN_PERP_POST_ID}`,
+    );
+
+    expect(
+      trendingPage.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.SHARE}-${OPEN_PERP_POST_ID}`,
+      ),
+    ).toBeOnTheScreen();
+  });
+});
+
+describe('SocialV1View copies explainer', () => {
+  beforeEach(() => {
+    setupLeaderboardApiMock({
+      feedItems: [{ ...openPerpFeedItem, copyCount: 3 }],
+    });
+    installComplianceController(false);
+  });
+
+  afterEach(() => {
+    clearLeaderboardApiMock();
+  });
+
+  it('explains the copies count from the trending post and closes back to the feed', async () => {
+    renderSocialV1ViewWithRoutes([perpsModalsRoute], {
+      overrides: eligibleOverrides,
+    });
+
+    const trendingPage = within(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+    );
+    await trendingPage.findByTestId(
+      `${SocialFeedPostShellSelectorsIDs.CONTAINER}-${OPEN_PERP_POST_ID}`,
+    );
+
+    fireEvent.press(
+      trendingPage.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.COPIES}-${OPEN_PERP_POST_ID}`,
+      ),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(SocialCopyCountInfoSheetSelectorsIDs.SHEET),
+      ).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(
+      screen.getByTestId(SocialCopyCountInfoSheetSelectorsIDs.CLOSE_BUTTON),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(SocialCopyCountInfoSheetSelectorsIDs.SHEET),
+      ).toBeNull(),
+    );
+    expect(
+      trendingPage.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.CONTAINER}-${OPEN_PERP_POST_ID}`,
+      ),
+    ).toBeOnTheScreen();
   });
 });
 

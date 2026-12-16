@@ -98,6 +98,21 @@ describe('ThresholdMarketGroupCard', () => {
     ).toHaveTextContent('No · 71¢');
   });
 
+  it('keeps sub-cent and near-one chances and prices open', () => {
+    const subCent = line(60, '0.003', '0.999', 'Josh Jacobs');
+    renderCard({ markets: [subCent], selectedMarket: subCent });
+
+    expect(screen.getByTestId(TestIds.percentage(GROUP))).toHaveTextContent(
+      '<1%',
+    );
+    expect(
+      screen.getByTestId(TestIds.outcomeButton(GROUP, subCent.id, 'yes')),
+    ).toHaveTextContent('Yes · <1¢');
+    expect(
+      screen.getByTestId(TestIds.outcomeButton(GROUP, subCent.id, 'no')),
+    ).toHaveTextContent('No · >99¢');
+  });
+
   it('orders the Outcome of the selected line', () => {
     const { onOrder } = renderCard();
 

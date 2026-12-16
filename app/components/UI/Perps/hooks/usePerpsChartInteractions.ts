@@ -15,7 +15,6 @@ interface UsePerpsChartInteractionsOptions {
   asset?: string;
   chartAnalyticsProperties: PerpsChartAnalyticsProperties;
   chartErrorMessage: string;
-  isAdvancedChartEnabled: boolean;
   onAdvancedChartError: () => void;
 }
 
@@ -23,7 +22,6 @@ export const usePerpsChartInteractions = ({
   asset,
   chartAnalyticsProperties,
   chartErrorMessage,
-  isAdvancedChartEnabled,
   onAdvancedChartError,
 }: UsePerpsChartInteractionsOptions) => {
   const dispatch = useDispatch();
@@ -64,15 +62,12 @@ export const usePerpsChartInteractions = ({
         ...chartAnalyticsProperties,
       });
 
-      if (isAdvancedChartEnabled) {
-        onAdvancedChartError();
-      }
+      onAdvancedChartError();
     },
     [
       asset,
       chartAnalyticsProperties,
       chartErrorMessage,
-      isAdvancedChartEnabled,
       onAdvancedChartError,
       track,
     ],

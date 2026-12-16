@@ -62,7 +62,7 @@ import BasicFunctionalityComponent from '../../../UI/BasicFunctionality/BasicFun
 import Routes from '../../../../constants/navigation/Routes';
 import MetaMetricsAndDataCollectionSection from './Sections/MetaMetricsAndDataCollectionSection/MetaMetricsAndDataCollectionSection';
 import { selectIsMetamaskNotificationsEnabled } from '../../../../selectors/notifications';
-import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
+import { selectMultichainWallets } from '../../../../selectors/multichainAccounts/wallets';
 import SwitchLoadingModal from '../../../../components/UI/Notification/SwitchLoadingModal';
 import { RootState } from '../../../../reducers';
 import { useDisableNotifications } from '../../../../util/notifications/hooks/useNotifications';
@@ -132,16 +132,33 @@ const Settings: React.FC = () => {
   const srpBackupState = useSelector(
     (state: RootState) => state.user.srpBackupState,
   );
-  const selectedAccount = useSelector(selectSelectedInternalAccount);
-  const selectedKeyringId = selectedAccount?.options?.entropySource as
-    | string
-    | undefined;
-  const selectedSrpBackupStatus = selectedKeyringId
-    ? srpBackupState?.[selectedKeyringId]
-    : undefined;
-  const isSelectedSrpBackedUp = selectedSrpBackupStatus ?? seedphraseBackedUp;
-  const unbackedUpKeyringId =
-    selectedSrpBackupStatus === false ? selectedKeyringId : undefined;
+  const multichainWallets = useSelector(selectMultichainWallets);
+
+  const unbackedUpWallets: { keyringId?: string; name?: string }[] = [];
+  const primaryWallet = multichainWallets[0];
+  const primaryKeyringId = primaryWallet?.id.replace(/^entropy:/, '');
+  if (!seedphraseBackedUp) {
+    unbackedUpWallets.push({
+      name: primaryWallet?.metadata?.name,
+    });
+  }
+  for (const wallet of multichainWallets) {
+    const keyringId = wallet.id.replace(/^entropy:/, '');
+    if (
+      keyringId !== primaryKeyringId &&
+      Object.prototype.hasOwnProperty.call(srpBackupState ?? {}, keyringId) &&
+      !srpBackupState?.[keyringId]
+    ) {
+      unbackedUpWallets.push({
+        keyringId,
+        name: wallet.metadata?.name,
+      });
+    }
+  }
+
+  const unbackedUpCount = unbackedUpWallets.length;
+  const firstUnbackedUpWallet = unbackedUpWallets[0];
+  const allSrpsBackedUp = unbackedUpCount === 0;
 
   const isDataCollectionForMarketingEnabled = useSelector(
     (state: RootState) => state.security.dataCollectionForMarketing,
@@ -407,8 +424,10 @@ const Settings: React.FC = () => {
             </Text>
           </View>
           <ProtectYourWallet
-            srpBackedup={isSelectedSrpBackedUp}
-            unbackedUpKeyringId={unbackedUpKeyringId}
+            srpBackedup={allSrpsBackedUp}
+            unbackedUpCount={unbackedUpCount}
+            unbackedUpKeyringId={firstUnbackedUpWallet?.keyringId}
+            unbackedUpWalletName={firstUnbackedUpWallet?.name}
             hintText={hintText}
             toggleHint={toggleHint}
           />

@@ -500,13 +500,13 @@ describe('usePerpsOrderFees', () => {
         expect(result.current.isLoadingMetamaskFee).toBe(false);
       });
 
-      expect(result.current.metamaskFee).toBe(0);
-      expect(result.current.totalFee).toBe(0);
+      expect(result.current.metamaskFee).toBeUndefined();
+      expect(result.current.totalFee).toBeUndefined();
       expect(result.current.metamaskFeeRate).toBeUndefined();
       expect(result.current.protocolFeeRate).toBeUndefined();
     });
 
-    it('should fall back to default fee rate on error', async () => {
+    it('leaves every fee unknown when the fee quote fails', async () => {
       mockCalculateFees.mockRejectedValue(new Error('Network error'));
 
       const { result } = renderHook(
@@ -523,8 +523,12 @@ describe('usePerpsOrderFees', () => {
       });
 
       expect(result.current.error).toBe('Network error');
-      expect(result.current.protocolFeeRate).toBe(0); // No fallback - error state
-      expect(result.current.protocolFee).toBe(0); // 100000 * 0
+      expect(result.current.protocolFeeRate).toBeUndefined();
+      expect(result.current.metamaskFeeRate).toBeUndefined();
+      expect(result.current.totalFeeRate).toBeUndefined();
+      expect(result.current.protocolFee).toBeUndefined();
+      expect(result.current.totalFee).toBeUndefined();
+      expect(result.current.undiscountedTotalFee).toBeUndefined();
     });
 
     it('should handle non-Error rejection', async () => {
@@ -544,7 +548,8 @@ describe('usePerpsOrderFees', () => {
       });
 
       expect(result.current.error).toBe('Failed to fetch fees');
-      expect(result.current.protocolFeeRate).toBe(0); // No fallback - error state
+      expect(result.current.protocolFeeRate).toBeUndefined();
+      expect(result.current.totalFee).toBeUndefined();
     });
 
     it('should handle zero amount', async () => {
@@ -687,7 +692,7 @@ describe('usePerpsOrderFees', () => {
         expect.objectContaining({
           activityContext: {
             perpsContext: expect.objectContaining({
-              usdFeeValue: result.current.metamaskFee.toString(),
+              usdFeeValue: String(result.current.metamaskFee),
             }),
           },
         }),
@@ -1078,6 +1083,64 @@ describe('usePerpsOrderFees', () => {
         expect(result.current.protocolFee).toBe(90);
       });
     });
+
+    it('drops the maker rate while the market quote is pending', async () => {
+      mockCalculateFees
+        .mockResolvedValueOnce({
+          feeRate: 0.00015,
+          protocolFeeRate: 0.00015,
+          metamaskFeeRate: 0,
+        })
+        .mockReturnValueOnce(new Promise(() => undefined));
+      const { result, rerender } = renderHook(
+        (props: { orderType: 'market' | 'limit' }) =>
+          usePerpsOrderFees({
+            ...props,
+            amount: '1000',
+            direction: 'long',
+            limitPrice: '49000',
+            currentAskPrice: 50000,
+            currentBidPrice: 49900,
+          }),
+        {
+          initialProps: { orderType: 'limit' as 'market' | 'limit' },
+          wrapper: createWrapper(),
+        },
+      );
+      await waitFor(() => {
+        expect(result.current.totalFeeRate).toBe(0.00015);
+      });
+      expect(mockCalculateFees).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ orderType: 'limit', isMaker: true }),
+      );
+
+      rerender({ orderType: 'market' });
+
+      expect(result.current.totalFeeRate).toBeUndefined();
+      expect(result.current.totalFee).toBeUndefined();
+    });
+
+    it('keeps the rate while an amount change is re-quoted', async () => {
+      mockCalculateFees
+        .mockResolvedValueOnce({
+          feeRate: 0.00045,
+          protocolFeeRate: 0.00045,
+          metamaskFeeRate: 0,
+        })
+        .mockReturnValueOnce(new Promise(() => undefined));
+      const { result, rerender } = renderHook(
+        ({ amount }) => usePerpsOrderFees({ orderType: 'market', amount }),
+        { initialProps: { amount: '1000' }, wrapper: createWrapper() },
+      );
+      await waitFor(() => {
+        expect(result.current.totalFeeRate).toBe(0.00045);
+      });
+
+      rerender({ amount: '2000' });
+
+      expect(result.current.totalFeeRate).toBe(0.00045);
+    });
   });
 
   describe('MetaMask fee integration', () => {
@@ -1131,9 +1194,9 @@ describe('formatFeeRate', () => {
   });
 
   it('should handle invalid values', () => {
-    expect(formatFeeRate(undefined)).toBe('N/A');
-    expect(formatFeeRate(null)).toBe('N/A');
-    expect(formatFeeRate(NaN)).toBe('N/A');
+    expect(formatFeeRate(undefined)).toBe('--%');
+    expect(formatFeeRate(null)).toBe('--%');
+    expect(formatFeeRate(NaN)).toBe('--%');
   });
 });
 
@@ -2129,9 +2192,9 @@ describe('usePerpsOrderFees - Enhanced Error Handling', () => {
 
       // Assert - All fees should be reset on core calculation error
       expect(result.current.error).toBe('Core calculation failed');
-      expect(result.current.protocolFeeRate).toBe(0);
-      expect(result.current.metamaskFeeRate).toBe(0);
-      expect(result.current.totalFee).toBe(0);
+      expect(result.current.protocolFeeRate).toBeUndefined();
+      expect(result.current.metamaskFeeRate).toBeUndefined();
+      expect(result.current.totalFee).toBeUndefined();
       expect(result.current.estimatedPoints).toBeUndefined();
     });
   });

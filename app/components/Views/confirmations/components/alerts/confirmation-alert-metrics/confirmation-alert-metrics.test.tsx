@@ -9,10 +9,10 @@ import { Alert, Severity } from '../../../types/alerts';
 jest.mock('../../../context/alert-system-context');
 jest.mock('../../../hooks/metrics/useConfirmationAlertMetrics');
 
-const DEPOSIT_LIMIT_ALERT: Alert = {
-  key: AlertKeys.DepositLimit,
-  title: 'Max deposit: $100,000',
-  message: 'Max deposit: $100,000',
+const FIAT_BUY_LIMIT_ALERT: Alert = {
+  key: AlertKeys.FiatBuyAmountLimit,
+  title: 'Max purchase: $1,000',
+  message: 'Max purchase: $1,000',
   severity: Severity.Danger,
   isBlocking: true,
 };
@@ -42,7 +42,7 @@ describe('ConfirmationAlertMetrics', () => {
   });
 
   it('tracks alert metrics on the next tick after mount', () => {
-    mockAlerts([DEPOSIT_LIMIT_ALERT]);
+    mockAlerts([FIAT_BUY_LIMIT_ALERT]);
 
     render(<ConfirmationAlertMetrics />);
     expect(mockTrackAlertMetrics).not.toHaveBeenCalled();
@@ -63,7 +63,7 @@ describe('ConfirmationAlertMetrics', () => {
     });
     expect(mockTrackAlertMetrics).toHaveBeenCalledTimes(1);
 
-    mockAlerts([DEPOSIT_LIMIT_ALERT]);
+    mockAlerts([FIAT_BUY_LIMIT_ALERT]);
     rerender(<ConfirmationAlertMetrics />);
     act(() => {
       jest.runAllTimers();
@@ -78,7 +78,7 @@ describe('ConfirmationAlertMetrics', () => {
 
     const { rerender } = render(<ConfirmationAlertMetrics />);
 
-    mockAlerts([DEPOSIT_LIMIT_ALERT]);
+    mockAlerts([FIAT_BUY_LIMIT_ALERT]);
     jest.mocked(useConfirmationAlertMetrics).mockReturnValue({
       trackAlertMetrics: latestTrackAlertMetrics,
       trackAlertRendered: jest.fn(),
@@ -95,7 +95,7 @@ describe('ConfirmationAlertMetrics', () => {
   });
 
   it('flushes a pending write on unmount', () => {
-    mockAlerts([DEPOSIT_LIMIT_ALERT]);
+    mockAlerts([FIAT_BUY_LIMIT_ALERT]);
 
     const { unmount } = render(<ConfirmationAlertMetrics />);
     unmount();
@@ -110,7 +110,7 @@ describe('ConfirmationAlertMetrics', () => {
   });
 
   it('renders nothing', () => {
-    mockAlerts([DEPOSIT_LIMIT_ALERT]);
+    mockAlerts([FIAT_BUY_LIMIT_ALERT]);
 
     const { toJSON } = render(<ConfirmationAlertMetrics />);
 

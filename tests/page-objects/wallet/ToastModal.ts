@@ -1,4 +1,4 @@
-import { TOASTER_TOAST_TEST_ID } from '../../../app/components/Nav/App/ToasterOverlay/ToasterOverlay.constants';
+import { TOASTER_TOAST_TEST_ID } from '../../../app/components/Nav/App/App.testIds';
 import Assertions from '../../framework/Assertions';
 import Matchers from '../../framework/Matchers';
 import { sleep } from '../../framework/Utilities';
@@ -9,7 +9,7 @@ const DEFAULT_TOAST_APPEAR_TIMEOUT_MS = 5_000;
 const TOAST_POLL_INTERVAL_MS = 250;
 
 class ToastModal {
-  /** Design-system Toaster (ToasterOverlay). */
+  /** Design-system Toaster. */
   get designSystemContainer(): Promise<AppiumElement> {
     return Matchers.getElementByID(TOASTER_TOAST_TEST_ID);
   }
