@@ -86,12 +86,12 @@ describe('MoneySrpBackupBanner', () => {
     ).toHaveTextContent('Back up now');
   });
 
-  it('draws the card and CTA on glass when enabled', () => {
+  it('draws the card on glass and keeps the primary CTA opaque when enabled', () => {
     mockIsGlassEnabled = true;
 
     renderBanner(SCREEN_NAMES.MONEY_HOME, true);
 
-    expect(screen.getAllByTestId(GLASS_SURFACE_SHEEN_TEST_ID)).toHaveLength(2);
+    expect(screen.getByTestId(GLASS_SURFACE_SHEEN_TEST_ID)).toBeOnTheScreen();
   });
 
   it('keeps the card and CTA opaque by default when glass is available', () => {

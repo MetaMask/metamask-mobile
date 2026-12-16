@@ -946,17 +946,17 @@ describe('MoneyHomeView', () => {
       ).toHaveLength(3);
     });
 
-    it('draws the SRP backup card and CTA on glass', () => {
+    it('draws the SRP backup card on glass and keeps the primary CTA opaque', () => {
       mockIsMoneyGlass = true;
       jest.mocked(useMoneySrpBackupBannerEligibility).mockReturnValue(true);
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
       expect(
-        within(
-          getByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
-        ).getAllByTestId(GLASS_SURFACE_SHEEN_TEST_ID),
-      ).toHaveLength(2);
+        within(getByTestId(MoneySrpBackupBannerTestIds.CONTAINER)).getByTestId(
+          GLASS_SURFACE_SHEEN_TEST_ID,
+        ),
+      ).toBeOnTheScreen();
     });
   });
 
