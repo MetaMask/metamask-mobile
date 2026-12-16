@@ -314,6 +314,7 @@ describe('WatchlistSection', () => {
       isLoading: false,
       enabled: true,
       generationKey: 'no-account',
+      acceptReadyContentOnGenerationStart: true,
     });
   });
 

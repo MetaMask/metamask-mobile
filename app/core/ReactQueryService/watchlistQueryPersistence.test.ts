@@ -498,4 +498,121 @@ describe('createWatchlistQueryCache', () => {
       '@MetaMask:tokenWatchlistQueryCache',
     );
   });
+
+  it('keeps persisting other accounts when one key is held or malformed', async () => {
+    const queryClient = createQueryClient();
+    const storage = createStorage();
+    const cache = createWatchlistQueryCache({
+      storage,
+      logger: jest.fn(),
+    });
+    cache.start(queryClient);
+
+    const heldKey = tokenWatchlistQueryKeys.hydratedFor(ACCOUNT_GROUP_ID);
+    const otherKey = tokenWatchlistQueryKeys.hydratedFor('other-account');
+    const badKey = tokenWatchlistQueryKeys.suggestedFor(false, 'bad-account');
+
+    queryClient.setQueryData(heldKey, TOKENS);
+    await flushMicrotasks();
+
+    cache.hold([heldKey]);
+    queryClient.setQueryData(heldKey, []);
+    queryClient.setQueryData(badKey, [{ symbol: 'BROKEN' }]);
+    queryClient.setQueryData(otherKey, TOKENS);
+    await flushMicrotasks();
+
+    expect(findEntry(storage, otherKey)).toBeDefined();
+    expect(findEntry(storage, heldKey)).toBeDefined();
+    const payload = JSON.parse(storage.value() ?? '{"entries":[]}') as {
+      entries: { queryKey: unknown; data: unknown[] }[];
+    };
+    const storedHeld = payload.entries.find(
+      (entry) => JSON.stringify(entry.queryKey) === JSON.stringify(heldKey),
+    );
+    expect(storedHeld?.data).toStrictEqual(TOKENS);
+    expect(findEntry(storage, badKey)).toBeUndefined();
+    cache.stop();
+  });
+
+  it('does not remove the persisted document when stop() and clear() run with a pending write', async () => {
+    const queryClient = createQueryClient();
+    const storage = createStorage('existing-snapshot');
+    const cache = createWatchlistQueryCache({
+      storage,
+      logger: jest.fn(),
+    });
+    cache.start(queryClient);
+
+    queryClient.setQueryData(
+      tokenWatchlistQueryKeys.hydratedFor(ACCOUNT_GROUP_ID),
+      TOKENS,
+    );
+    cache.stop();
+    queryClient.clear();
+    await flushMicrotasks();
+
+    expect(storage.write).not.toHaveBeenCalled();
+    expect(storage.remove).not.toHaveBeenCalled();
+    expect(storage.value()).toStrictEqual('existing-snapshot');
+  });
+
+  it('skips redundant disk writes on non-data query events and identical payloads', async () => {
+    const now = 5 * WATCHLIST_QUERY_CACHE_TTL_MS;
+    const queryClient = createQueryClient();
+    const storage = createStorage();
+    const cache = createWatchlistQueryCache({
+      storage,
+      now: () => now,
+      logger: jest.fn(),
+    });
+    cache.start(queryClient);
+
+    const key = tokenWatchlistQueryKeys.hydratedFor(ACCOUNT_GROUP_ID);
+    queryClient.setQueryData(key, TOKENS, { updatedAt: now - 1000 });
+    await flushMicrotasks();
+    expect(storage.write).toHaveBeenCalledTimes(1);
+
+    await queryClient.invalidateQueries({
+      queryKey: key,
+      exact: true,
+      refetchType: 'none',
+    });
+    await flushMicrotasks();
+    expect(storage.write).toHaveBeenCalledTimes(1);
+
+    queryClient.setQueryData(key, TOKENS, { updatedAt: now - 1000 });
+    await flushMicrotasks();
+    expect(storage.write).toHaveBeenCalledTimes(1);
+    cache.stop();
+  });
+
+  it('rejects entries with timestamps far in the future', () => {
+    const now = 1_000_000;
+    const queryClient = createQueryClient();
+    const storage = createStorage(
+      JSON.stringify({
+        version: WATCHLIST_QUERY_CACHE_VERSION,
+        entries: [
+          {
+            queryKey: tokenWatchlistQueryKeys.hydratedFor(ACCOUNT_GROUP_ID),
+            data: TOKENS,
+            updatedAt: now + 60 * 60 * 1000,
+          },
+        ],
+      }),
+    );
+    const cache = createWatchlistQueryCache({
+      storage,
+      now: () => now,
+      logger: jest.fn(),
+    });
+
+    cache.hydrate(queryClient);
+
+    expect(
+      queryClient.getQueryData(
+        tokenWatchlistQueryKeys.hydratedFor(ACCOUNT_GROUP_ID),
+      ),
+    ).toBeUndefined();
+  });
 });

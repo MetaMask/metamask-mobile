@@ -62,8 +62,6 @@ export interface UnifiedWatchlistResult {
    */
   tokenCount: number;
   perpsCount: number;
-  /** True when the token query already has data, including cached data. */
-  hasTokenData: boolean;
   isInitialLoading: boolean;
   persistOrder: (keys: string[]) => Promise<void>;
   appendOrderKey: (key: string) => Promise<void>;

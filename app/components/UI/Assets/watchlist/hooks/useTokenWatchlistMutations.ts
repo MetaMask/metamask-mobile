@@ -3,8 +3,10 @@ import {
   useQueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import type { CaipAssetType } from '@metamask/utils';
 
+import { selectSelectedAccountGroupId } from '../../../../../selectors/multichainAccounts/accountTreeController';
 import { syncPriceAlertsWatchlistMirror } from '../../PriceAlerts/syncWatchlistMirror';
 import {
   EMPTY_BLOB,
@@ -177,6 +179,7 @@ const useWatchlistMutation = <TInput>({
   onSuccess?: (input: TInput) => void;
 }) => {
   const queryClient = useQueryClient();
+  const accountGroupId = useSelector(selectSelectedAccountGroupId);
 
   return useMutation<void, Error, TInput, WatchlistMutationContext | undefined>(
     {
@@ -198,10 +201,19 @@ const useWatchlistMutation = <TInput>({
         const prevBlob = queryClient.getQueryData<WatchlistBlob>(
           tokenWatchlistQueryKeys.blob,
         );
+        const activeHydratedKey =
+          tokenWatchlistQueryKeys.hydratedFor(accountGroupId);
+        const hydratedQueries =
+          prevBlob !== undefined
+            ? queryClient
+                .getQueryCache()
+                .findAll({ queryKey: tokenWatchlistQueryKeys.hydrated })
+            : queryClient
+                .getQueryCache()
+                .findAll({ queryKey: activeHydratedKey, exact: true });
+
         const prevHydrated: WatchlistMutationContext['prevHydrated'] = [];
-        for (const query of queryClient
-          .getQueryCache()
-          .findAll({ queryKey: tokenWatchlistQueryKeys.hydrated })) {
+        for (const query of hydratedQueries) {
           if (query.state.data === undefined) {
             continue;
           }
@@ -211,7 +223,8 @@ const useWatchlistMutation = <TInput>({
             updatedAt: query.state.dataUpdatedAt,
           });
         }
-        const hydratedSnapshot = prevHydrated[0]?.tokens;
+        const hydratedSnapshot =
+          queryClient.getQueryData<WatchlistTokenMetadata[]>(activeHydratedKey);
         const nextAssets = applyOptimistic(
           resolveOptimisticBaseAssets(prevBlob, hydratedSnapshot),
           input,
@@ -220,30 +233,34 @@ const useWatchlistMutation = <TInput>({
         // Optimistic rows are shown but not persisted until the batched write
         // confirms, otherwise a reload during the write shows a token the server
         // does not know about yet.
-        holdWatchlistQueryCacheWrites(
-          prevHydrated.map(({ queryKey }) => queryKey),
-        );
-        queryClient.setQueryData<WatchlistBlob>(
-          tokenWatchlistQueryKeys.blob,
-          () => ({
-            assets: nextAssets,
-            version: 1,
-          }),
-        );
-        for (const { queryKey, updatedAt } of prevHydrated) {
-          queryClient.setQueryData<WatchlistTokenMetadata[]>(
-            queryKey,
-            (old) => {
-              if (old === undefined) {
-                return old;
-              }
-              const tokens = [...(optimisticTokens?.(input) ?? []), ...old];
-              return applyOptimisticToHydrated(tokens, nextAssets);
-            },
-            // Keep the confirmed read time so a pending write cannot renew the
-            // snapshot's TTL.
-            { updatedAt },
+        const heldKeys = prevHydrated.map(({ queryKey }) => queryKey);
+        holdWatchlistQueryCacheWrites(heldKeys);
+        try {
+          queryClient.setQueryData<WatchlistBlob>(
+            tokenWatchlistQueryKeys.blob,
+            () => ({
+              assets: nextAssets,
+              version: 1,
+            }),
           );
+          for (const { queryKey, updatedAt } of prevHydrated) {
+            queryClient.setQueryData<WatchlistTokenMetadata[]>(
+              queryKey,
+              (old) => {
+                if (old === undefined) {
+                  return old;
+                }
+                const tokens = [...(optimisticTokens?.(input) ?? []), ...old];
+                return applyOptimisticToHydrated(tokens, nextAssets);
+              },
+              // Keep the confirmed read time so a pending write cannot renew the
+              // snapshot's TTL.
+              { updatedAt },
+            );
+          }
+        } catch (error) {
+          releaseWatchlistQueryCacheWrites(queryClient, heldKeys);
+          throw error;
         }
 
         return { prevBlob, prevHydrated, sessionGeneration };
@@ -281,7 +298,7 @@ const useWatchlistMutation = <TInput>({
           queryClient,
           ctx.prevHydrated.map(({ queryKey }) => queryKey),
         );
-        if (invalidateOnSettled.blob !== false) {
+        if (invalidateOnSettled.blob !== false || ctx.prevBlob === undefined) {
           void queryClient.invalidateQueries({
             queryKey: tokenWatchlistQueryKeys.blob,
           });

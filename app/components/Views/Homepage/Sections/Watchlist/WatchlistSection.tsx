@@ -191,6 +191,7 @@ const WatchlistSectionShell = forwardRef<
       isLoading,
       enabled,
       generationKey: accountGroupId ?? 'no-account',
+      acceptReadyContentOnGenerationStart: true,
     });
 
     if (!enabled) {

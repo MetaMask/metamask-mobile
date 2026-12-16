@@ -12,6 +12,7 @@ export const WATCHLIST_QUERY_CACHE_STORAGE_KEY =
   '@MetaMask:tokenWatchlistQueryCache';
 export const WATCHLIST_QUERY_CACHE_VERSION = 2;
 export const WATCHLIST_QUERY_CACHE_TTL_MS = 1000 * 60 * 60 * 24;
+const CLOCK_SKEW_TOLERANCE_MS = 1000 * 60 * 5;
 
 const PERSISTED_QUERY_KINDS: Record<string, true> = {
   hydrated: true,
@@ -235,48 +236,77 @@ export const createWatchlistQueryCache = ({
   let unsubscribe: (() => void) | undefined;
   let scheduled = false;
   let generation = 0;
+  let lastWrittenPayload: string | null = null;
   // Counted, not a Set: batches can overlap, so one mutation settling must not
   // un-hold a key another mutation is still optimistically editing.
   const heldKeyCounts = new Map<string, number>();
+  // Last confirmed snapshot per query key hash, so a held or temporarily
+  // invalid key preserves its confirmed disk copy without blocking other keys.
+  const persistedEntries = new Map<string, PersistedWatchlistQueryCacheEntry>();
 
-  const isFresh = (updatedAt: number): boolean =>
-    now() - updatedAt < WATCHLIST_QUERY_CACHE_TTL_MS;
+  const isFresh = (updatedAt: number): boolean => {
+    if (!(updatedAt > 0)) {
+      return false;
+    }
+    const age = now() - updatedAt;
+    return (
+      age >= -CLOCK_SKEW_TOLERANCE_MS && age < WATCHLIST_QUERY_CACHE_TTL_MS
+    );
+  };
 
   const resetSession = (): void => {
     generation += 1;
     heldKeyCounts.clear();
+    persistedEntries.clear();
+    lastWrittenPayload = null;
   };
 
   const collectEntries = (
     queryClient: QueryClient,
   ): {
     entries: PersistedWatchlistQueryCacheEntry[];
-    deferred: boolean;
+    skippedUnconfirmed: boolean;
   } => {
     const entries: PersistedWatchlistQueryCacheEntry[] = [];
-    let deferred = false;
+    let skippedUnconfirmed = false;
     for (const query of queryClient.getQueryCache().getAll()) {
       if (!isPersistableWatchlistQueryKey(query.queryKey)) {
+        continue;
+      }
+      const hash = JSON.stringify(query.queryKey);
+      if (heldKeyCounts.has(hash)) {
+        // The query holds speculative data; keep its last confirmed snapshot
+        // on disk without blocking unrelated keys from persisting.
+        const previous = persistedEntries.get(hash);
+        if (previous) {
+          entries.push(previous);
+        } else {
+          skippedUnconfirmed = true;
+        }
         continue;
       }
       if (query.state.data === undefined) {
         continue;
       }
-      if (heldKeyCounts.has(JSON.stringify(query.queryKey))) {
-        // The query holds speculative data; neither write it nor let its
-        // absence delete the last confirmed snapshot.
-        deferred = true;
-        continue;
-      }
       // Never invent freshness. A zero timestamp means no confirmed read has
       // been recorded for this query yet, so it is not a persistable snapshot.
       if (!(query.state.dataUpdatedAt > 0)) {
-        deferred = true;
+        const previous = persistedEntries.get(hash);
+        if (previous) {
+          entries.push(previous);
+        } else {
+          skippedUnconfirmed = true;
+        }
         continue;
       }
       const tokens = toPersistedTokens(query.state.data);
       if (!tokens) {
-        deferred = true;
+        const previous = persistedEntries.get(hash);
+        if (previous) {
+          entries.push(previous);
+        } else {
+          skippedUnconfirmed = true;
+        }
         continue;
       }
       entries.push({
@@ -285,20 +315,22 @@ export const createWatchlistQueryCache = ({
         updatedAt: query.state.dataUpdatedAt,
       });
     }
-    return { entries, deferred };
+    return { entries, skippedUnconfirmed };
   };
 
   const write = (queryClient: QueryClient, writeGeneration: number): void => {
     scheduled = false;
-    if (writeGeneration !== generation) {
+    if (!unsubscribe || writeGeneration !== generation) {
       return;
     }
-    const { entries, deferred } = collectEntries(queryClient);
-    if (deferred) {
-      return;
-    }
+    const { entries, skippedUnconfirmed } = collectEntries(queryClient);
     const freshEntries = entries.filter((entry) => isFresh(entry.updatedAt));
     if (!freshEntries.length) {
+      if (skippedUnconfirmed) {
+        return;
+      }
+      persistedEntries.clear();
+      lastWrittenPayload = null;
       storage.remove();
       return;
     }
@@ -306,10 +338,24 @@ export const createWatchlistQueryCache = ({
       version: WATCHLIST_QUERY_CACHE_VERSION,
       entries: freshEntries,
     };
+    let serialized: string;
     try {
-      storage.write(JSON.stringify(payload));
+      serialized = JSON.stringify(payload);
     } catch {
       return;
+    }
+    if (serialized === lastWrittenPayload) {
+      return;
+    }
+    try {
+      storage.write(serialized);
+    } catch {
+      return;
+    }
+    lastWrittenPayload = serialized;
+    persistedEntries.clear();
+    for (const entry of freshEntries) {
+      persistedEntries.set(JSON.stringify(entry.queryKey), entry);
     }
     logger(`[watchlist-query-cache] write entries=${freshEntries.length}`);
   };
@@ -347,6 +393,11 @@ export const createWatchlistQueryCache = ({
         queryClient.setQueryData(entry.queryKey, tokens, {
           updatedAt: entry.updatedAt,
         });
+        persistedEntries.set(JSON.stringify(entry.queryKey), {
+          queryKey: entry.queryKey,
+          data: tokens,
+          updatedAt: entry.updatedAt,
+        });
         // Render cached rows immediately, then let the next enabled observer
         // refresh them. No refetch here: hydration runs before mount.
         void queryClient.invalidateQueries({
@@ -363,16 +414,19 @@ export const createWatchlistQueryCache = ({
         return;
       }
       unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-        const query = event.query;
         if (
-          isPersistableWatchlistQueryKey(query.queryKey) &&
-          query.state.data !== undefined
+          event.type === 'updated' &&
+          (event.action.type === 'success' ||
+            event.action.type === 'setState') &&
+          isPersistableWatchlistQueryKey(event.query.queryKey) &&
+          event.query.state.data !== undefined
         ) {
           scheduleWrite(queryClient);
         }
       });
     },
     stop() {
+      generation += 1;
       unsubscribe?.();
       unsubscribe = undefined;
     },

@@ -465,7 +465,6 @@ export enum TraceOperation {
   MoneyMfaSetup = 'money.mfa.setup',
   // Rewards
   RewardsPerformance = 'rewards.performance',
-  WatchlistPerformance = 'watchlist.performance',
   // Notifications & Braze Performance
   NotificationPerformance = 'notification.performance',
   BrazeBannerPerformance = 'braze_banner.performance',

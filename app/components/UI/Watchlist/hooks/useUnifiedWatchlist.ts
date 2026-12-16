@@ -236,7 +236,6 @@ export const useUnifiedWatchlist = (): UnifiedWatchlistResult => {
     // IDs so stale/unhydrated blob entries don't skew analytics or suggestions.
     tokenCount: isTokenWatchlistEnabled ? tokens.length : 0,
     perpsCount: isPerpsEnabled ? watchlistSymbols.length : 0,
-    hasTokenData,
     isInitialLoading:
       isRefreshing ||
       (isTokenWatchlistEnabled &&

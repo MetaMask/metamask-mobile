@@ -15,6 +15,10 @@ import { HardwareWalletProvider } from '../../../app/core/HardwareWallet/Hardwar
 import { initialStateWatchlist } from '../presets/watchlist';
 import { TEST_ACCOUNT_GROUP_ID } from '../stateFixture';
 import { tokenWatchlistQueryKeys } from '../../../app/core/ReactQueryService/watchlistQueryKeys';
+import {
+  createWatchlistQueryCache,
+  WATCHLIST_QUERY_CACHE_VERSION,
+} from '../../../app/core/ReactQueryService/watchlistQueryPersistence';
 import { WATCHLIST_QUERY_STALE_TIME_MS } from '../../../app/components/UI/Assets/watchlist/hooks/useTokenWatchlistQuery';
 import type { WatchlistTokenMetadata } from '../../../app/components/UI/Assets/watchlist/utils/getTokens';
 import {
@@ -40,15 +44,26 @@ const createRestoredWatchlistQueryClient = (
   tokens: readonly WatchlistTokenMetadata[],
 ) => {
   const queryClient = createComponentViewQueryClient();
-  const queryKey = tokenWatchlistQueryKeys.hydratedFor(TEST_ACCOUNT_GROUP_ID);
-  queryClient.setQueryData(queryKey, [...tokens], {
-    updatedAt: Date.now() - WATCHLIST_QUERY_STALE_TIME_MS - 1,
+  const now = Date.now();
+  const snapshot = JSON.stringify({
+    version: WATCHLIST_QUERY_CACHE_VERSION,
+    entries: [
+      {
+        queryKey: tokenWatchlistQueryKeys.hydratedFor(TEST_ACCOUNT_GROUP_ID),
+        data: [...tokens],
+        updatedAt: now - WATCHLIST_QUERY_STALE_TIME_MS - 1,
+      },
+    ],
   });
-  void queryClient.invalidateQueries({
-    queryKey,
-    exact: true,
-    refetchType: 'none',
-  });
+  createWatchlistQueryCache({
+    storage: {
+      read: () => snapshot,
+      write: () => undefined,
+      remove: () => undefined,
+    },
+    now: () => now,
+    logger: () => undefined,
+  }).hydrate(queryClient);
   return queryClient;
 };
 
