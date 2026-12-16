@@ -1,5 +1,5 @@
 /* eslint-disable import-x/no-nodejs-modules */
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { SwapsPerformanceArtifact } from '../analysis/artifact';
@@ -34,6 +34,7 @@ import {
   formatMmSessionSetupCommand,
   getScreenBounds,
   parseMetroPort,
+  requireBootedIosSession,
   requireSessionMetroPort,
 } from './runner-support';
 
@@ -384,6 +385,12 @@ export async function runSwapsPerformanceScenario(
       );
     }
     requireSessionMetroPort(targets, metroPort);
+    const bootedSimulators = execFileSync(
+      'xcrun',
+      ['simctl', 'list', 'devices', 'booted', '--json'],
+      { encoding: 'utf8', timeout: COMMAND_TIMEOUT_MS },
+    );
+    requireBootedIosSession(targets, parseCommandOutput(bootedSimulators));
     sessionAvailable = true;
     log(
       'reusing the active mm session without launching or refreshing the app',

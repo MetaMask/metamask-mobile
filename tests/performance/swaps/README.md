@@ -9,7 +9,7 @@ Runs one non-transactional iOS Simulator scenario against the installed wallet:
 3. Search the destination picker by the Ethereum USDC contract address and select the exact Ethereum USDC result.
 4. Enter `1` ETH.
 5. Wait until the first positive destination amount is visible.
-6. Stop diagnostics at first quote visibility, take a screenshot, then return to Wallet before ending the `mm` session.
+6. Stop diagnostics at first quote visibility, take a screenshot, return to Wallet, then end the `mm` session and write the artifact.
 
 The scenario uses the project-local `mm` CLI, real app state, and the real network. It preserves wallet data and always cleans up the `mm` session.
 
@@ -45,7 +45,7 @@ yarn mm launch --metro-port 8081
 
 This setup launch may refresh the app if it is not already healthily attached to Metro. Wait for Mobile to auto-unlock to the Wallet view on Ethereum before running the scenario. If it stays on Login, stop and check the dev auto-unlock setup before collecting any runs. The runner reuses the active session and waits for Wallet before installing diagnostics. It does not launch, refresh, or unlock the app itself.
 
-Every run must start from Wallet. Once a quote is visible, the runner freezes the measured window before taking the screenshot or leaving Swaps. It tries to restore Wallet and write the artifact even if diagnostics fail. It runs `mm cleanup` even if artifact writing fails. If navigation-based restoration fails, the artifact is marked failed and warns that the next run may not be clean.
+The runner checks that the active `mm` session belongs to a booted iOS simulator before measuring. Every run must start from Wallet. Once a quote is visible, the runner freezes the measured window before taking the screenshot or leaving Swaps. It tries to restore Wallet and end the `mm` session even if diagnostics fail. The final artifact is written after `mm cleanup`, so a restoration or cleanup failure cannot be reported as a successful run.
 
 Scenario 001 checks the source again after destination selection. A successful run must capture a Mainnet ETH → Mainnet USDC quote-stream request for exactly `1000000000000000000` wei, including response headers and the first quote received.
 

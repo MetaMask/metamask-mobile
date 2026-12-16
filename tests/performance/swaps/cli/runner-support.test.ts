@@ -7,6 +7,7 @@ import {
   findVisibleRefAbove,
   findVisibleTestId,
   parseMetroPort,
+  requireBootedIosSession,
   requireSessionMetroPort,
 } from './runner-support';
 
@@ -153,6 +154,37 @@ describe('Swaps performance runner support', () => {
     expect(() => requireSessionMetroPort(targets, 8081)).not.toThrow();
   });
 
+  it('requires the session device to be a booted iOS simulator', () => {
+    const simulatorList = {
+      devices: {
+        'com.apple.CoreSimulator.SimRuntime.iOS-18-6': [
+          { udid: 'BOOTED-IOS-UDID', state: 'Booted' },
+          { udid: 'SHUTDOWN-IOS-UDID', state: 'Shutdown' },
+        ],
+        'com.apple.CoreSimulator.SimRuntime.tvOS-18-6': [
+          { udid: 'BOOTED-TVOS-UDID', state: 'Booted' },
+        ],
+      },
+    };
+
+    for (const deviceId of [
+      'emulator-5554',
+      undefined,
+      'SHUTDOWN-IOS-UDID',
+      'BOOTED-TVOS-UDID',
+    ]) {
+      const targets = { sessionMetroPort: 8081, deviceId };
+      expect(() => requireSessionMetroPort(targets, 8081)).not.toThrow();
+      expect(() => requireBootedIosSession(targets, simulatorList)).toThrow(
+        'does not match a booted iOS simulator',
+      );
+    }
+
+    expect(() =>
+      requireBootedIosSession({ deviceId: 'BOOTED-IOS-UDID' }, simulatorList),
+    ).not.toThrow();
+  });
+
   it('stops diagnostics before the screenshot and app restoration', async () => {
     const calls: string[] = [];
 
@@ -176,8 +208,8 @@ describe('Swaps performance runner support', () => {
       'stop-diagnostics',
       'screenshot',
       'restore-app-state',
-      'write-artifact',
       'cleanup-session',
+      'write-artifact',
     ]);
   });
 
@@ -211,7 +243,30 @@ describe('Swaps performance runner support', () => {
     expect(cleanupSession).toHaveBeenCalledTimes(1);
   });
 
-  it('still ends the mm session when writing the report fails', async () => {
+  it('writes one failed artifact with the capture when mm cleanup fails', async () => {
+    const capture = { renders: 3 };
+    const writeArtifact = jest.fn();
+
+    await expect(
+      finalizeRun({
+        failure: null,
+        drain: () => capture,
+        cleanupSession: () => {
+          throw new Error('device disconnected');
+        },
+        writeArtifact,
+        describeError: String,
+        log: jest.fn(),
+      }),
+    ).rejects.toThrow('mm session cleanup failed: Error: device disconnected');
+    expect(writeArtifact).toHaveBeenCalledTimes(1);
+    expect(writeArtifact).toHaveBeenCalledWith(
+      capture,
+      'mm session cleanup failed: Error: device disconnected',
+    );
+  });
+
+  it('has already ended the mm session when writing the report fails', async () => {
     const cleanupSession = jest.fn();
 
     await expect(

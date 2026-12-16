@@ -304,17 +304,17 @@ export async function finalizeRun<Capture>({
         `App-state restoration failed: ${describeError(error)}. The next run may not start from clean Swaps state.`,
       );
     }
-    try {
-      writeArtifact(capture, failureDetail);
-    } catch (error) {
-      recordFailure(`Could not write artifact: ${describeError(error)}`);
-    }
   } finally {
     try {
       cleanupSession?.();
     } catch (error) {
       recordFailure(`mm session cleanup failed: ${describeError(error)}`);
     }
+  }
+  try {
+    writeArtifact(capture, failureDetail);
+  } catch (error) {
+    recordFailure(`Could not write artifact: ${describeError(error)}`);
   }
   if (failureDetail) throw new Error(failureDetail);
 }
@@ -354,4 +354,31 @@ export function requireSessionMetroPort(
 
 export function formatMmSessionSetupCommand(metroPort: number): string {
   return `yarn mm launch --metro-port ${metroPort}`;
+}
+
+export function requireBootedIosSession(
+  targets: unknown,
+  simulatorList: unknown,
+): void {
+  const deviceId = isRecord(targets) ? targets.deviceId : undefined;
+  const devices = isRecord(simulatorList) ? simulatorList.devices : undefined;
+  const matches =
+    typeof deviceId === 'string' &&
+    isRecord(devices) &&
+    Object.entries(devices).some(
+      ([runtime, entries]) =>
+        runtime.startsWith('com.apple.CoreSimulator.SimRuntime.iOS-') &&
+        Array.isArray(entries) &&
+        entries.some(
+          (entry) =>
+            isRecord(entry) &&
+            entry.state === 'Booted' &&
+            entry.udid === deviceId,
+        ),
+    );
+  if (!matches) {
+    throw new Error(
+      'The active mm session does not match a booted iOS simulator. Relaunch mm on the intended iOS simulator before running Swaps performance.',
+    );
+  }
 }
