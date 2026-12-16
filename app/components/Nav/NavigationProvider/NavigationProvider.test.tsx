@@ -23,6 +23,7 @@ import {
   noteStartupRouteChange,
 } from '../../../core/Performance/startupStageSpans';
 import { AppThemeKey } from '../../../util/theme/models';
+import { markPreUnlockMilestone } from '../../../util/startup/preUnlockStartupTelemetry';
 import {
   resetNavigationAnalyticsAttributionForTests,
   resolvePreviousScreenName,
@@ -80,6 +81,10 @@ jest.mock('../../../core/Performance/HomepageReady', () => ({
 jest.mock('../../../core/Performance/startupStageSpans', () => ({
   markStartup: jest.fn(),
   noteStartupRouteChange: jest.fn(),
+}));
+
+jest.mock('../../../util/startup/preUnlockStartupTelemetry', () => ({
+  markPreUnlockMilestone: jest.fn(),
 }));
 
 const mockCapturedNavContainerProps: {
@@ -417,6 +422,7 @@ describe('NavigationProvider', () => {
       ['navInitStart'],
       ['navReady'],
     ]);
+    expect(markPreUnlockMilestone).toHaveBeenCalledWith('M2');
   });
 
   it('does not start a standalone Navigation Initialization trace', () => {

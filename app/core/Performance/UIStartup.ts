@@ -5,6 +5,7 @@ import {
   getTraceContext,
   trace,
 } from '../../util/trace';
+import { markPreUnlockMilestone } from '../../util/startup/preUnlockStartupTelemetry';
 
 // Tracks that UI Startup was requested, not what trace() returned. Before
 // consent is known trace() buffers the start and returns undefined, and caching
@@ -14,7 +15,7 @@ let hasStartedUIStartup = false;
 const getUIStartupSpan = (startTime?: number): TraceContext => {
   if (!hasStartedUIStartup) {
     hasStartedUIStartup = true;
-    return trace({
+    const span = trace({
       name: TraceName.UIStartup,
       startTime,
       op: TraceOperation.UIStartup,
@@ -22,6 +23,8 @@ const getUIStartupSpan = (startTime?: number): TraceContext => {
       // already in, and both show up as one trace in Sentry and Spotlight.
       forceTransaction: true,
     });
+    markPreUnlockMilestone('M0');
+    return span;
   }
 
   // Resolves to the live span once the buffered start has flushed, and to

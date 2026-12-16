@@ -37,6 +37,10 @@ import { StateConstraint } from '@metamask/base-controller';
 import { hasPersistedState } from './utils/persistence-utils';
 import { setExistingUser } from '../../actions/user';
 import { hydrateSocialFollowing } from '../Engine/controllers/social-controller-hydration';
+import {
+  markPreUnlockInitializeControllersEnd,
+  tracePreUnlockEngineSubscriptions,
+} from '../../util/startup/preUnlockStartupTelemetry';
 
 /**
  * Reads the AnalyticsController's own persisted copy of the analytics identity.
@@ -158,13 +162,6 @@ export class EngineService {
   start = async () => {
     markStartup('engineStart');
     const reduxState = ReduxService.store.getState();
-    const persistedStateStats = createPersistedStateReadStats();
-    const persistedState = await ControllerStorage.getAllPersistedState(
-      [],
-      persistedStateStats,
-    );
-    setStartupPersistedStateStats(persistedStateStats);
-    markStartup('controllerStateLoaded');
 
     if (reduxState?.user?.existingUser) {
       Logger.log(
@@ -179,6 +176,14 @@ export class EngineService {
       parentTraceName: TraceName.UIStartup,
       tags: getTraceTags(reduxState),
     });
+
+    const persistedStateStats = createPersistedStateReadStats();
+    const persistedState = await ControllerStorage.getAllPersistedState(
+      [],
+      persistedStateStats,
+    );
+    setStartupPersistedStateStats(persistedStateStats);
+    markStartup('controllerStateLoaded');
 
     const state =
       (hasTestOverrides
@@ -214,11 +219,14 @@ export class EngineService {
         'engine_initialization',
         'startup.engine.redux_and_persistence_ms',
       );
-      this.initializeControllers(
-        Engine as unknown as TypedEngine,
-        state as Record<string, unknown>,
-      );
+      tracePreUnlockEngineSubscriptions(() => {
+        this.initializeControllers(
+          Engine as unknown as TypedEngine,
+          state as Record<string, unknown>,
+        );
+      });
       stopInitializeControllers();
+      markPreUnlockInitializeControllersEnd();
 
       // Fire-and-forget: refresh social following state from the server.
       // Non-blocking — persisted state covers the UI until this resolves.

@@ -16,6 +16,10 @@ jest.mock('@sentry/react-native', () => ({
   setMeasurement: jest.fn(),
 }));
 
+jest.mock('../../util/startup/preUnlockStartupTelemetry', () => ({
+  markPreUnlockMilestone: jest.fn(),
+}));
+
 jest.mock('@sentry/core', () => ({
   withIsolationScope: jest.fn(),
   startNewTrace: jest.fn((fn: () => unknown) => fn()),
@@ -50,12 +54,15 @@ describe('getUIStartupSpan', () => {
     startTime?: number,
   ) => ReturnType<typeof import('./UIStartup').default>;
   let traceModule: typeof import('../../util/trace');
+  let preUnlockTelemetryMock: { markPreUnlockMilestone: jest.Mock };
   let createdSpans: Map<string, CreatedSpanRecord[]>;
 
   const loadFreshModules = () => {
     jest.isolateModules(() => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
       traceModule = require('../../util/trace');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+      preUnlockTelemetryMock = require('../../util/startup/preUnlockStartupTelemetry');
       // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
       getUIStartupSpan = require('./UIStartup').default;
     });
@@ -115,6 +122,12 @@ describe('getUIStartupSpan', () => {
     expect(uiStartupSpans?.[0].op).toBe(traceModule.TraceOperation.UIStartup);
     expect(first).toBe(uiStartupSpans?.[0].span);
     expect(second).toBe(first);
+    expect(preUnlockTelemetryMock.markPreUnlockMilestone).toHaveBeenCalledWith(
+      'M0',
+    );
+    expect(preUnlockTelemetryMock.markPreUnlockMilestone).toHaveBeenCalledTimes(
+      1,
+    );
   });
 
   it('returns the flushed UI Startup span to subsequent children and reconnects buffered StoreInit for returning opted-in users', async () => {

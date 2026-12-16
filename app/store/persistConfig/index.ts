@@ -21,6 +21,12 @@ import {
   setStartupStageData,
   timeStartupStep,
 } from '../../core/Performance/startupStageSpans';
+import {
+  endPreUnlockPersistGather,
+  recordPreUnlockPersistControllerLoad,
+  startPreUnlockPersistGather,
+  utf8ByteLength,
+} from '../../util/startup/preUnlockStartupTelemetry';
 
 const TIMEOUT = 40000;
 const STORAGE_THROTTLE_DELAY = 200;
@@ -120,6 +126,7 @@ export const ControllerStorage = {
     additionalControllerNames: readonly string[] = [],
     stats?: PersistedStateReadStats,
   ): Promise<Record<string, unknown>> {
+    startPreUnlockPersistGather();
     try {
       const backgroundState: Record<string, unknown> = {};
 
@@ -136,37 +143,53 @@ export const ControllerStorage = {
           const key = `persist:${controllerName}`;
           try {
             const data = await FilesystemStorage.getItem(key);
-            if (data) {
-              const parseStartedAt = performance.now();
-              const parsedData = JSON.parse(data);
-              if (stats) {
-                stats.parseMs += performance.now() - parseStartedAt;
-                stats.chars += data.length;
-                stats.controllers += 1;
-                if (data.length > stats.largestChars) {
-                  stats.largestChars = data.length;
-                  stats.largestController = controllerName;
-                }
-              }
-
-              // Ensure parsedData is an object to prevent destructuring errors
-              if (
-                !parsedData ||
-                typeof parsedData !== 'object' ||
-                Array.isArray(parsedData)
-              ) {
-                Logger.error(
-                  new Error(
-                    `Invalid persisted data for ${controllerName}: not an object`,
-                  ),
-                );
-                return; // This just skips this controller, doesn't exit getKey()
-              }
-
-              const { _persist, ...controllerState } = parsedData;
-
-              backgroundState[controllerName] = controllerState;
+            if (!data) {
+              recordPreUnlockPersistControllerLoad(controllerName, {
+                bytes: 0,
+                parseMs: 0,
+                hadFile: false,
+              });
+              return;
             }
+
+            const bytes = utf8ByteLength(data);
+            const parseStartedAt = performance.now();
+            const parsedData = JSON.parse(data);
+            const parseMs = performance.now() - parseStartedAt;
+
+            recordPreUnlockPersistControllerLoad(controllerName, {
+              bytes,
+              parseMs,
+              hadFile: true,
+            });
+
+            if (stats) {
+              stats.parseMs += parseMs;
+              stats.chars += data.length;
+              stats.controllers += 1;
+              if (data.length > stats.largestChars) {
+                stats.largestChars = data.length;
+                stats.largestController = controllerName;
+              }
+            }
+
+            // Ensure parsedData is an object to prevent destructuring errors
+            if (
+              !parsedData ||
+              typeof parsedData !== 'object' ||
+              Array.isArray(parsedData)
+            ) {
+              Logger.error(
+                new Error(
+                  `Invalid persisted data for ${controllerName}: not an object`,
+                ),
+              );
+              return; // This just skips this controller, doesn't exit getKey()
+            }
+
+            const { _persist, ...controllerState } = parsedData;
+
+            backgroundState[controllerName] = controllerState;
           } catch (error) {
             Logger.error(error as Error, {
               message: `Failed to get controller state for ${controllerName}`,
@@ -182,6 +205,8 @@ export const ControllerStorage = {
         message: 'Failed to gather controller states',
       });
       return { backgroundState: {} };
+    } finally {
+      endPreUnlockPersistGather();
     }
   },
 };
