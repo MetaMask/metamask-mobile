@@ -174,7 +174,12 @@ const TranslationStatus = ({
         accessibilityLiveRegion="polite"
         accessibilityState={{ busy: true }}
       >
-        <ActivityIndicator size="small" />
+        <ActivityIndicator
+          size="small"
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}

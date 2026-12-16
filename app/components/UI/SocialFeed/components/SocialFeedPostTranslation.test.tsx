@@ -452,7 +452,7 @@ describe('SocialFeedPostTranslation', () => {
     expect(screen.getByText('Original comment')).toBeOnTheScreen();
   });
 
-  it('replaces the caption after a failed translation is retried successfully', async () => {
+  it('replaces the caption after a failed translation is retried', async () => {
     mockTranslateComment
       .mockResolvedValueOnce({ state: 'translationFailed' })
       .mockResolvedValueOnce({
