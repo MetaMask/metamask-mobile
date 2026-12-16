@@ -83,6 +83,7 @@ export enum FeatureFlagNames {
   mfaRecovery = 'mfaRecovery',
   slowNetworkBanner = 'slowNetworkBanner',
   tokenDetailsChartSocialMarkers = 'tokenDetailsChartSocialMarkers',
+  walletConnectSolanaEnabled = 'walletConnectSolanaEnabled',
 }
 
 /** Minimum expected app version required for QR add-device account sync. Will update if extends */
@@ -119,6 +120,10 @@ export const DEFAULT_FEATURE_FLAG_VALUES: Partial<
     minimumVersion: null,
   },
   [FeatureFlagNames.tokenDetailsChartSocialMarkers]: {
+    enabled: false,
+    minimumVersion: null,
+  },
+  [FeatureFlagNames.walletConnectSolanaEnabled]: {
     enabled: false,
     minimumVersion: null,
   },

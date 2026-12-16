@@ -20,18 +20,25 @@ import {
   getCaipAccountIdsFromCaip25CaveatValue,
 } from '@metamask/chain-agnostic-permission';
 import { PermissionDoesNotExistError } from '@metamask/permission-controller';
+import { errorCodes, JsonRpcError } from '@metamask/rpc-errors';
 import {
   type CaipAccountId,
   type CaipChainId,
   type KnownCaipNamespace,
+  isObject,
   parseCaipAccountId,
   parseCaipChainId,
 } from '@metamask/utils';
 import type { SessionTypes } from '@walletconnect/types';
+import { getSdkError } from '@walletconnect/utils';
 import Engine from '../../Engine';
 import DevLogger from '../../SDKConnect/utils/DevLogger';
 import { getPermittedCaipChainIds } from '../../Permissions';
-import { NamespaceConfig, ProposalParamsLight } from './types';
+import type {
+  NamespaceConfig,
+  ProposalParamsLight,
+  WalletConnectErrorResponse,
+} from './types';
 
 type NamespaceReferenceSource = Partial<ProposalParamsLight> & {
   namespaces?: SessionTypes.Struct['namespaces'];
@@ -134,6 +141,125 @@ export function doesProposalOrSessionIncludeNamespace({
 }
 
 /**
+ * JSON-RPC error for a request on a chain the wallet does not serve over
+ * WalletConnect (WalletConnect SDK `UNSUPPORTED_CHAINS`, 5100).
+ */
+export function createUnsupportedChainsError(
+  message: string,
+): JsonRpcError<undefined> {
+  return new JsonRpcError(getSdkError('UNSUPPORTED_CHAINS').code, message);
+}
+
+/**
+ * JSON-RPC error for a method the wallet does not serve over WalletConnect
+ * (WalletConnect SDK `UNSUPPORTED_METHODS`, 5101).
+ */
+export function createUnsupportedMethodsError(
+  message: string,
+): JsonRpcError<undefined> {
+  return new JsonRpcError(getSdkError('UNSUPPORTED_METHODS').code, message);
+}
+
+/**
+ * Error sent to the dapp for a failed adapter request. JSON-RPC errors (e.g.
+ * a Snap's 4001 user rejection) keep their code; anything else becomes an
+ * internal error.
+ */
+export function toWalletConnectErrorResponse(
+  error: unknown,
+): WalletConnectErrorResponse {
+  if (
+    isObject(error) &&
+    Number.isInteger(error.code) &&
+    typeof error.message === 'string'
+  ) {
+    return { code: error.code as number, message: error.message };
+  }
+  return {
+    code: errorCodes.rpc.internal,
+    message:
+      error instanceof Error && error.message
+        ? error.message
+        : 'Internal JSON-RPC error.',
+  };
+}
+
+/**
+ * CAIP-10 accounts currently granted to the channel by its CAIP-25
+ * permission. Empty when the permission does not exist or cannot be read.
+ */
+export function getPermittedCaipAccountIds(channelId: string): CaipAccountId[] {
+  try {
+    const permissionCaveat = Engine.context.PermissionController?.getCaveat(
+      channelId,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
+    if (!permissionCaveat) {
+      return [];
+    }
+    return getCaipAccountIdsFromCaip25CaveatValue(
+      permissionCaveat.value as Parameters<
+        typeof getCaipAccountIdsFromCaip25CaveatValue
+      >[0],
+    );
+  } catch (error) {
+    if (!(error instanceof PermissionDoesNotExistError)) {
+      DevLogger.log('[wc][multichain] failed to read permission caveat', error);
+    }
+    return [];
+  }
+}
+
+/**
+ * WalletConnect error for a proposal that REQUIRES chains, methods or events
+ * of `namespace` the wallet does not support. Mirrors WalletKit's
+ * `isConformingNamespaces` check on `approveSession`, so a proposal that
+ * could never be approved is rejected before the user is prompted.
+ */
+export function getUnsupportedRequiredNamespaceError({
+  proposal,
+  namespace,
+  supportedScopes,
+  methods,
+  events,
+  normalizeChainIdInbound = (chainId) => chainId,
+}: {
+  proposal: ProposalParamsLight;
+  namespace: KnownCaipNamespace;
+  supportedScopes: ReadonlySet<CaipChainId>;
+  methods: readonly string[];
+  events: readonly string[];
+  normalizeChainIdInbound?: (chainId: CaipChainId) => CaipChainId;
+}): WalletConnectErrorResponse | undefined {
+  const namespacePrefix = `${namespace}:`;
+  for (const [key, config] of Object.entries(
+    proposal.requiredNamespaces ?? {},
+  )) {
+    if (key !== namespace && !key.startsWith(namespacePrefix)) {
+      continue;
+    }
+    const requiredChains =
+      key === namespace ? (config?.chains ?? []) : [key as CaipChainId];
+    if (
+      requiredChains.some(
+        (chain) =>
+          !supportedScopes.has(normalizeChainIdInbound(chain as CaipChainId)),
+      )
+    ) {
+      return getSdkError('UNSUPPORTED_CHAINS');
+    }
+    if ((config?.methods ?? []).some((method) => !methods.includes(method))) {
+      return getSdkError('UNSUPPORTED_METHODS');
+    }
+    if ((config?.events ?? []).some((event) => !events.includes(event))) {
+      return getSdkError('UNSUPPORTED_EVENTS');
+    }
+  }
+  return undefined;
+}
+
+/**
  * Build a non-EVM namespace slice from the wallet's permitted CAIP chains and
  * accounts. Chain-specific adapters pass only their namespace, supported WC
  * methods/events, and optional outbound normalizers.
@@ -143,6 +269,7 @@ export async function buildAdapterScopedPermissions({
   namespace,
   methods,
   events,
+  supportedScopes,
   normalizeChainIdOutbound = (chainId) => chainId,
   normalizeAccountIdOutbound = (accountId) => accountId,
 }: {
@@ -150,40 +277,29 @@ export async function buildAdapterScopedPermissions({
   namespace: KnownCaipNamespace;
   methods: readonly string[];
   events: readonly string[];
+  supportedScopes?: ReadonlySet<CaipChainId>;
   normalizeChainIdOutbound?: (chainId: CaipChainId) => CaipChainId;
   normalizeAccountIdOutbound?: (accountId: CaipAccountId) => CaipAccountId;
 }): Promise<NamespaceConfig | undefined> {
   const permittedChains = await getPermittedCaipChainIds(channelId);
-  const namespaceChains = permittedChains.filter((chain) =>
-    chain.startsWith(`${namespace}:`),
+  const namespaceChains = permittedChains.filter(
+    (chain) =>
+      chain.startsWith(`${namespace}:`) &&
+      (!supportedScopes || supportedScopes.has(chain)),
   );
 
   if (namespaceChains.length === 0) {
     return undefined;
   }
 
-  let permittedNamespaceAccounts: CaipAccountId[] = [];
-  try {
-    const permissionCaveat = Engine.context.PermissionController?.getCaveat(
-      channelId,
-      Caip25EndowmentPermissionName,
-      Caip25CaveatType,
-    );
-    if (permissionCaveat) {
-      permittedNamespaceAccounts = getCaipAccountIdsFromCaip25CaveatValue(
-        permissionCaveat.value as Parameters<
-          typeof getCaipAccountIdsFromCaip25CaveatValue
-        >[0],
-      ).filter((account) => account.startsWith(`${namespace}:`));
-    }
-  } catch (error) {
-    if (!(error instanceof PermissionDoesNotExistError)) {
-      DevLogger.log(
-        `[wc][multichain/${namespace}] failed to read permission caveat`,
-        error,
-      );
-    }
-  }
+  const permittedNamespaceAccounts = getPermittedCaipAccountIds(
+    channelId,
+  ).filter(
+    (account) =>
+      account.startsWith(`${namespace}:`) &&
+      (!supportedScopes ||
+        supportedScopes.has(parseCaipAccountId(account).chainId)),
+  );
 
   if (permittedNamespaceAccounts.length === 0) {
     return undefined;
@@ -204,8 +320,9 @@ export async function buildAdapterScopedPermissions({
 }
 
 /**
- * Seed adapter-supported CAIP-2 scopes into the CAIP-25 caveat. Unsupported
- * requested scopes fall back to the adapter's main supported scope.
+ * Seed adapter-supported CAIP-2 scopes into the CAIP-25 caveat. When
+ * `fallbackScope` is provided, unsupported requested scopes fall back to it;
+ * when omitted, unsupported requested scopes are ignored without fallback.
  */
 export function enrichCaveatValueForNamespace({
   proposal,
@@ -219,7 +336,7 @@ export function enrichCaveatValueForNamespace({
   caveatValue: Caip25CaveatValue;
   namespace: KnownCaipNamespace;
   supportedScopes: ReadonlySet<CaipChainId>;
-  fallbackScope: CaipChainId;
+  fallbackScope?: CaipChainId;
   normalizeChainIdInbound?: (chainId: CaipChainId) => CaipChainId;
 }): Caip25CaveatValue {
   const requestedChains = collectRequestedChainsForNamespace({
@@ -235,11 +352,15 @@ export function enrichCaveatValueForNamespace({
     .map((chain) => normalizeChainIdInbound(chain))
     .filter((chain) => supportedScopes.has(chain));
 
+  const resolvedScopes =
+    scopesToAdd.length > 0 ? scopesToAdd : fallbackScope ? [fallbackScope] : [];
+
+  if (resolvedScopes.length === 0) {
+    return caveatValue;
+  }
+
   const extraOptionalScopes = Object.fromEntries(
-    (scopesToAdd.length > 0 ? scopesToAdd : [fallbackScope]).map((scope) => [
-      scope,
-      { accounts: [] },
-    ]),
+    resolvedScopes.map((scope) => [scope, { accounts: [] }]),
   );
 
   return {

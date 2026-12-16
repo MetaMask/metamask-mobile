@@ -16,10 +16,12 @@ import { Minimizer } from '../NativeModules';
 import DevLogger from '../SDKConnect/utils/DevLogger';
 import { getGlobalNetworkClientId } from '../../util/networks/global-network';
 import { Hex, CaipChainId } from '@metamask/utils';
+import { providerErrors } from '@metamask/rpc-errors';
 import WalletConnectPort from '../BackgroundBridge/WalletConnectPort';
 import { addTransaction } from '../../util/transaction-controller';
 import ppomUtil from '../../../app/lib/ppom/ppom-util';
 import { updateConfirmationMetric } from '../redux/slices/confirmationMetrics';
+import { FeatureFlagNames } from '../../constants/featureFlags';
 import { getWalletConnectSessionId } from './wc-analytics';
 import { getOriginProvenance, RemoteTransport } from '../OriginProvenance';
 
@@ -89,11 +91,17 @@ jest.mock('../BackgroundBridge/BackgroundBridge', () =>
 jest.mock('@react-navigation/native');
 jest.mock('../Engine/Engine', () => {
   const mockEngine = {
+    controllerMessenger: {
+      call: jest.fn(),
+    },
     context: {
       AccountsController: {
         getSelectedAccount: jest.fn().mockReturnValue({
           address: '0x1234567890abcdef1234567890abcdef12345678',
         }),
+      },
+      AccountTreeController: {
+        getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([]),
       },
       MultichainNetworkController: {
         setActiveNetwork: jest.fn().mockImplementation(() => Promise.resolve()),
@@ -112,6 +120,7 @@ jest.mock('../Engine/Engine', () => {
           .mockReturnValue(() => ({ result: true })),
       },
       PermissionController: {
+        getCaveat: jest.fn(),
         createPermissionMiddleware: jest
           .fn()
           .mockReturnValue(() => ({ result: true })),
@@ -1363,6 +1372,816 @@ describe('WalletConnect2Session', () => {
 
       // Verify that handleSwitchToChain was called
       expect(handleSwitchToChainSpy).toHaveBeenCalled();
+    });
+  });
+
+  describe('Solana multichain requests and updateSession', () => {
+    const SOLANA_MAINNET =
+      'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as CaipChainId;
+    const SOLANA_ADDRESS = '9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj';
+    const OTHER_SOLANA_ADDRESS = 'FgcwodK7aTtn3DgvqwPuSseKgTPcMpGmK6zdf7Ri9KXm';
+    const SOLANA_CAIP_ACCOUNT = `${SOLANA_MAINNET}:${SOLANA_ADDRESS}`;
+    const UNSIGNED_V0_TX_B64 =
+      'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAQABA3m1Vi6P5lT5QHixEuipi6eQH4U65pW+1+DjkQutBJZkp/z33O1VMdWsOFzHvaGk630A1iSKf4+9jbvd9zoh0qAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAEMAgAAANAHAAAAAAAAAA==';
+    const SIGNED_V0_TX_B64 =
+      'AY5CN45HeWDGw2WADLOF+Q6zGrqqGZ0+frIHbwrQUJFdSAS2ZDBeAqi9vRTfKfHdc/H0TrCIemMx+85N679LTAmAAQABA3m1Vi6P5lT5QHixEuipi6eQH4U65pW+1+DjkQutBJZkp/z33O1VMdWsOFzHvaGk630A1iSKf4+9jbvd9zoh0qAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQICAAEMAgAAANAHAAAAAAAAAA==';
+
+    const mockEngineDefault =
+      jest.requireMock<typeof import('../Engine')>('../Engine').default;
+    const mockPermissions =
+      jest.requireMock<typeof import('../Permissions')>('../Permissions');
+
+    const enableSolanaFlag = (): void => {
+      const currentState = (store.getState as jest.Mock)();
+      (store.getState as jest.Mock).mockReturnValue({
+        ...currentState,
+        engine: {
+          ...currentState.engine,
+          backgroundState: {
+            ...currentState.engine?.backgroundState,
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                [FeatureFlagNames.walletConnectSolanaEnabled]: true,
+              },
+              cacheTimestamp: 0,
+            },
+          },
+        },
+      });
+    };
+
+    const setPermittedSolanaAccounts = (accounts: string[]): void => {
+      (
+        mockEngineDefault.context.PermissionController.getCaveat as jest.Mock
+      ).mockReturnValue({
+        value: {
+          requiredScopes: {},
+          optionalScopes: {
+            [SOLANA_MAINNET]: { accounts },
+          },
+        },
+      });
+    };
+
+    const buildSignMessageRequest = (
+      id: number,
+      pubkey = SOLANA_ADDRESS,
+    ): WalletKitTypes.SessionRequest =>
+      ({
+        id,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signMessage',
+            params: { pubkey, message: 'Cn8eVZg' },
+          },
+        },
+      }) as unknown as WalletKitTypes.SessionRequest;
+
+    beforeEach(() => {
+      session.setDeeplink(false);
+      (mockEngineDefault.controllerMessenger.call as jest.Mock).mockReset();
+      (mockClient.respondSessionRequest as jest.Mock).mockClear();
+      (mockClient.updateSession as jest.Mock).mockReset();
+      (mockClient.emitSessionEvent as jest.Mock).mockClear();
+      (
+        mockEngineDefault.context.PermissionController.getCaveat as jest.Mock
+      ).mockReset();
+      setPermittedSolanaAccounts([
+        SOLANA_CAIP_ACCOUNT,
+        `${SOLANA_MAINNET}:${OTHER_SOLANA_ADDRESS}`,
+      ]);
+      (mockPermissions.getPermittedCaipChainIds as jest.Mock).mockResolvedValue(
+        ['eip155:1', SOLANA_MAINNET],
+      );
+      mockSession.namespaces = {
+        solana: {
+          chains: [SOLANA_MAINNET],
+          methods: [
+            'solana_signTransaction',
+            'solana_signAndSendTransaction',
+            'solana_signMessage',
+          ],
+          events: [],
+          accounts: [SOLANA_CAIP_ACCOUNT],
+        },
+      };
+    });
+
+    it('routes solana_signMessage with channelId as origin when flag is enabled', async () => {
+      enableSolanaFlag();
+      (
+        mockEngineDefault.controllerMessenger.call as jest.Mock
+      ).mockResolvedValue({
+        signature: '5eykt4SigBase58',
+        signedMessage: 'aGVsbG8=',
+        signatureType: 'ed25519',
+      });
+
+      const request: WalletKitTypes.SessionRequest = {
+        id: 701,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signMessage',
+            params: {
+              pubkey: SOLANA_ADDRESS,
+              message: 'Cn8eVZg', // "hello" in base58
+            },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest;
+
+      await session.handleRequest(request);
+
+      expect(mockEngineDefault.controllerMessenger.call).toHaveBeenCalledWith(
+        'MultichainRoutingService:handleRequest',
+        expect.objectContaining({
+          origin: 'test-channel',
+          scope: SOLANA_MAINNET,
+          connectedAddresses: [SOLANA_CAIP_ACCOUNT],
+          request: {
+            jsonrpc: '2.0',
+            id: 701,
+            method: 'signMessage',
+            params: {
+              account: { address: SOLANA_ADDRESS },
+              message: 'aGVsbG8=',
+            },
+          },
+        }),
+      );
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 701,
+          jsonrpc: '2.0',
+          result: { signature: '5eykt4SigBase58' },
+        },
+      });
+    });
+
+    it('routes solana_signAndSendTransaction with channelId as origin when flag is enabled', async () => {
+      enableSolanaFlag();
+      (
+        mockEngineDefault.controllerMessenger.call as jest.Mock
+      ).mockResolvedValue({
+        signature: '5eyktSentTxSig',
+      });
+
+      const request: WalletKitTypes.SessionRequest = {
+        id: 706,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signAndSendTransaction',
+            params: {
+              transaction: UNSIGNED_V0_TX_B64,
+              options: { skipPreflight: true, maxRetries: 2 },
+            },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest;
+
+      await session.handleRequest(request);
+
+      expect(mockEngineDefault.controllerMessenger.call).toHaveBeenCalledWith(
+        'MultichainRoutingService:handleRequest',
+        expect.objectContaining({
+          origin: 'test-channel',
+          scope: SOLANA_MAINNET,
+          connectedAddresses: [SOLANA_CAIP_ACCOUNT],
+          request: {
+            jsonrpc: '2.0',
+            id: 706,
+            method: 'signAndSendTransaction',
+            params: {
+              account: { address: SOLANA_ADDRESS },
+              transaction: UNSIGNED_V0_TX_B64,
+              scope: SOLANA_MAINNET,
+              options: { skipPreflight: true, maxRetries: 2 },
+            },
+          },
+        }),
+      );
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 706,
+          jsonrpc: '2.0',
+          result: { signature: '5eyktSentTxSig' },
+        },
+      });
+    });
+
+    it('routes solana_signTransaction and rejects unconnected transaction signers without falling back', async () => {
+      enableSolanaFlag();
+      (
+        mockEngineDefault.controllerMessenger.call as jest.Mock
+      ).mockResolvedValue({
+        signedTransaction: SIGNED_V0_TX_B64,
+      });
+
+      const txRequest: WalletKitTypes.SessionRequest = {
+        id: 702,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signTransaction',
+            params: {
+              transaction: UNSIGNED_V0_TX_B64,
+            },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest;
+
+      await session.handleRequest(txRequest);
+
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 702,
+          jsonrpc: '2.0',
+          result: {
+            signature: expect.any(String),
+            transaction: SIGNED_V0_TX_B64,
+          },
+        },
+      });
+
+      // Now simulate a session connected only to OTHER_SOLANA_ADDRESS while tx requires SOLANA_ADDRESS
+      mockSession.namespaces = {
+        solana: {
+          chains: [SOLANA_MAINNET],
+          methods: ['solana_signTransaction'],
+          events: [],
+          accounts: [`${SOLANA_MAINNET}:${OTHER_SOLANA_ADDRESS}`],
+        },
+      };
+      (mockEngineDefault.controllerMessenger.call as jest.Mock).mockClear();
+
+      const rejectedRequest: WalletKitTypes.SessionRequest = {
+        ...txRequest,
+        id: 703,
+      };
+      await session.handleRequest(rejectedRequest);
+
+      expect(mockEngineDefault.controllerMessenger.call).not.toHaveBeenCalled();
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 703,
+          jsonrpc: '2.0',
+          error: expect.objectContaining({
+            message: expect.stringMatching(/connected|signer/i),
+          }),
+        },
+      });
+
+      // Also reject unconnected pubkey for solana_signMessage without falling back
+      const unconnectedMsgRequest: WalletKitTypes.SessionRequest = {
+        id: 707,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signMessage',
+            params: {
+              pubkey: SOLANA_ADDRESS,
+              message: 'Cn8eVZg',
+            },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest;
+      await session.handleRequest(unconnectedMsgRequest);
+
+      expect(mockEngineDefault.controllerMessenger.call).not.toHaveBeenCalled();
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 707,
+          jsonrpc: '2.0',
+          error: expect.objectContaining({
+            message: expect.stringContaining('not connected'),
+          }),
+        },
+      });
+    });
+
+    it('rejects unsupported Solana methods such as solana_signAllTransactions', async () => {
+      enableSolanaFlag();
+      const request: WalletKitTypes.SessionRequest = {
+        id: 708,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signAllTransactions',
+            params: { transactions: [UNSIGNED_V0_TX_B64] },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest;
+
+      await session.handleRequest(request);
+
+      expect(mockEngineDefault.controllerMessenger.call).not.toHaveBeenCalled();
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 708,
+          jsonrpc: '2.0',
+          error: {
+            code: 5101,
+            message: expect.stringContaining('is not supported'),
+          },
+        },
+      });
+    });
+
+    it('rejects Solana requests with UNSUPPORTED_CHAINS (5100) when walletConnectSolanaEnabled is off', async () => {
+      const request: WalletKitTypes.SessionRequest = {
+        id: 704,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signMessage',
+            params: {
+              pubkey: SOLANA_ADDRESS,
+              message: 'Cn8eVZg',
+            },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest;
+
+      await session.handleRequest(request);
+
+      expect(mockEngineDefault.controllerMessenger.call).not.toHaveBeenCalled();
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 704,
+          jsonrpc: '2.0',
+          error: {
+            code: 5100,
+            message: 'WalletConnect support for solana is currently disabled',
+          },
+        },
+      });
+    });
+
+    it('keeps the permitted Solana scope while the flag is off so the session can resume', async () => {
+      mockSession.namespaces = {
+        eip155: {
+          chains: ['eip155:1'],
+          methods: ['eth_sendTransaction'],
+          events: ['chainChanged'],
+          accounts: ['eip155:1:0x1234567890abcdef1234567890abcdef12345678'],
+        },
+        solana: {
+          chains: [SOLANA_MAINNET],
+          methods: ['solana_signMessage'],
+          events: [],
+          accounts: [SOLANA_CAIP_ACCOUNT],
+        },
+      };
+      (mockClient.updateSession as jest.Mock).mockResolvedValue({});
+
+      await session.updateSession({ chainId: 1, accounts: ['0x123'] });
+
+      // restoreSessions replaces the permitted chains with this list.
+      expect(session.getAllowedChainIds).toEqual(['eip155:1', SOLANA_MAINNET]);
+
+      enableSolanaFlag();
+      (
+        mockEngineDefault.controllerMessenger.call as jest.Mock
+      ).mockResolvedValue({
+        signature: '5eykt4SigBase58',
+        signedMessage: 'aGVsbG8=',
+        signatureType: 'ed25519',
+      });
+
+      await session.handleRequest(buildSignMessageRequest(709));
+
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 709,
+          jsonrpc: '2.0',
+          result: { signature: '5eykt4SigBase58' },
+        },
+      });
+    });
+
+    it('rejects unpermitted Solana chain requests with unauthorized error', async () => {
+      enableSolanaFlag();
+      (mockPermissions.getPermittedCaipChainIds as jest.Mock).mockResolvedValue(
+        ['eip155:1'],
+      );
+
+      const request: WalletKitTypes.SessionRequest = {
+        id: 705,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signMessage',
+            params: {
+              pubkey: SOLANA_ADDRESS,
+              message: 'Cn8eVZg',
+            },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest;
+
+      await session.handleRequest(request);
+
+      expect(mockEngineDefault.controllerMessenger.call).not.toHaveBeenCalled();
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 705,
+          jsonrpc: '2.0',
+          error: expect.objectContaining({
+            message: expect.stringContaining(SOLANA_MAINNET),
+          }),
+        },
+      });
+    });
+
+    it('rejects a Solana request for an account removed from the CAIP-25 permission after approval', async () => {
+      enableSolanaFlag();
+      mockSession.namespaces = {
+        solana: {
+          chains: [SOLANA_MAINNET],
+          methods: [
+            'solana_signTransaction',
+            'solana_signAndSendTransaction',
+            'solana_signMessage',
+          ],
+          events: [],
+          accounts: [
+            SOLANA_CAIP_ACCOUNT,
+            `${SOLANA_MAINNET}:${OTHER_SOLANA_ADDRESS}`,
+          ],
+        },
+      };
+      // The user revoked SOLANA_ADDRESS; the WC session still lists it.
+      setPermittedSolanaAccounts([`${SOLANA_MAINNET}:${OTHER_SOLANA_ADDRESS}`]);
+
+      await session.handleRequest(buildSignMessageRequest(720));
+      await session.handleRequest({
+        id: 721,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signTransaction',
+            params: { transaction: UNSIGNED_V0_TX_B64 },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest);
+
+      expect(mockEngineDefault.controllerMessenger.call).not.toHaveBeenCalled();
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 720,
+          jsonrpc: '2.0',
+          error: {
+            code: 4100,
+            message: 'Requested Solana pubkey is not connected for this scope',
+          },
+        },
+      });
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 721,
+          jsonrpc: '2.0',
+          error: {
+            code: 4100,
+            message:
+              'Solana transaction does not require a signature from any connected account',
+          },
+        },
+      });
+    });
+
+    it('forwards only accounts that are both in the session and still permitted', async () => {
+      enableSolanaFlag();
+      mockSession.namespaces = {
+        solana: {
+          chains: [SOLANA_MAINNET],
+          methods: ['solana_signMessage'],
+          events: [],
+          accounts: [
+            SOLANA_CAIP_ACCOUNT,
+            `${SOLANA_MAINNET}:${OTHER_SOLANA_ADDRESS}`,
+          ],
+        },
+      };
+      setPermittedSolanaAccounts([SOLANA_CAIP_ACCOUNT]);
+      (
+        mockEngineDefault.controllerMessenger.call as jest.Mock
+      ).mockResolvedValue({
+        signature: '5eykt4SigBase58',
+        signedMessage: 'aGVsbG8=',
+        signatureType: 'ed25519',
+      });
+
+      await session.handleRequest(buildSignMessageRequest(722));
+      await session.handleRequest(
+        buildSignMessageRequest(723, OTHER_SOLANA_ADDRESS),
+      );
+
+      expect(mockEngineDefault.controllerMessenger.call).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 722,
+          jsonrpc: '2.0',
+          result: { signature: '5eykt4SigBase58' },
+        },
+      });
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 723,
+          jsonrpc: '2.0',
+          error: expect.objectContaining({ code: 4100 }),
+        },
+      });
+    });
+
+    it('preserves the Snap user rejection code (4001) instead of 5000', async () => {
+      enableSolanaFlag();
+      (
+        mockEngineDefault.controllerMessenger.call as jest.Mock
+      ).mockRejectedValue(providerErrors.userRejectedRequest());
+
+      await session.handleRequest(buildSignMessageRequest(724));
+
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 724,
+          jsonrpc: '2.0',
+          error: { code: 4001, message: 'User rejected the request.' },
+        },
+      });
+    });
+
+    it('returns invalid params (-32602) for malformed Solana params', async () => {
+      enableSolanaFlag();
+
+      await session.handleRequest({
+        id: 725,
+        topic: mockSession.topic,
+        params: {
+          chainId: SOLANA_MAINNET,
+          request: {
+            method: 'solana_signMessage',
+            params: { pubkey: SOLANA_ADDRESS, message: '' },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest);
+
+      expect(mockEngineDefault.controllerMessenger.call).not.toHaveBeenCalled();
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 725,
+          jsonrpc: '2.0',
+          error: {
+            code: -32602,
+            message: 'Invalid Solana message for solana_signMessage',
+          },
+        },
+      });
+    });
+
+    it('returns an internal error (-32603) for unexpected Snap failures', async () => {
+      enableSolanaFlag();
+      (
+        mockEngineDefault.controllerMessenger.call as jest.Mock
+      ).mockRejectedValue(new Error('Snap crashed'));
+
+      await session.handleRequest(buildSignMessageRequest(726));
+
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 726,
+          jsonrpc: '2.0',
+          error: { code: -32603, message: 'Snap crashed' },
+        },
+      });
+    });
+
+    describe('updateSession for a session with eip155 and solana', () => {
+      const EVM_NAMESPACE = {
+        chains: ['eip155:1'],
+        methods: ['eth_sendTransaction'],
+        events: ['chainChanged', 'accountsChanged'],
+        accounts: ['eip155:1:0x1234567890abcdef1234567890abcdef12345678'],
+      };
+      const SOLANA_NAMESPACE = {
+        chains: [SOLANA_MAINNET],
+        methods: [
+          'solana_signTransaction',
+          'solana_signAndSendTransaction',
+          'solana_signMessage',
+        ],
+        events: [],
+        accounts: [SOLANA_CAIP_ACCOUNT],
+      };
+      const STALE_EVM_NAMESPACE = {
+        ...EVM_NAMESPACE,
+        accounts: ['eip155:1:0x00000000000000000000000000000000000000aa'],
+      };
+
+      beforeEach(() => {
+        mockSession.namespaces = {
+          eip155: { ...STALE_EVM_NAMESPACE },
+          solana: { ...SOLANA_NAMESPACE },
+        };
+        (mockClient.updateSession as jest.Mock).mockResolvedValue({});
+      });
+
+      it('keeps the existing solana namespace and still emits chainChanged when walletConnectSolanaEnabled is off', async () => {
+        await session.updateSession({ chainId: 1, accounts: ['0x123'] });
+
+        expect(mockClient.updateSession).toHaveBeenCalledTimes(1);
+        expect(mockClient.updateSession).toHaveBeenCalledWith({
+          topic: mockSession.topic,
+          namespaces: { eip155: EVM_NAMESPACE, solana: SOLANA_NAMESPACE },
+        });
+        expect(mockClient.emitSessionEvent).toHaveBeenCalledWith({
+          topic: mockSession.topic,
+          event: { name: 'chainChanged', data: '0x1' },
+          chainId: 'eip155:1',
+        });
+        expect(session.getAllowedChainIds).toEqual(
+          expect.arrayContaining(['eip155:1', SOLANA_MAINNET]),
+        );
+      });
+
+      it('applies the EVM update and emits chainChanged when WalletConnect rejects the solana change', async () => {
+        enableSolanaFlag();
+        // All Solana accounts were revoked, so the adapter no longer returns
+        // a solana namespace; a dapp that REQUIRED solana makes WalletKit
+        // reject any update without it.
+        setPermittedSolanaAccounts([]);
+        (mockClient.updateSession as jest.Mock).mockImplementation(
+          async ({ namespaces }) => {
+            if (!namespaces.solana) {
+              throw new Error(
+                "Non conforming namespaces. update() namespaces keys don't satisfy requiredNamespaces",
+              );
+            }
+            return {};
+          },
+        );
+
+        await session.updateSession({ chainId: 1, accounts: ['0x123'] });
+
+        expect(mockClient.updateSession).toHaveBeenLastCalledWith({
+          topic: mockSession.topic,
+          namespaces: { eip155: EVM_NAMESPACE, solana: SOLANA_NAMESPACE },
+        });
+        expect(session.session.namespaces.eip155).toEqual(EVM_NAMESPACE);
+        expect(mockClient.emitSessionEvent).toHaveBeenCalledWith({
+          topic: mockSession.topic,
+          event: { name: 'chainChanged', data: '0x1' },
+          chainId: 'eip155:1',
+        });
+      });
+
+      it('never adds solana to a session that did not have it while the flag is off', async () => {
+        mockSession.namespaces = { eip155: { ...STALE_EVM_NAMESPACE } };
+
+        await session.updateSession({ chainId: 1, accounts: ['0x123'] });
+
+        expect(mockClient.updateSession).toHaveBeenCalledWith({
+          topic: mockSession.topic,
+          namespaces: { eip155: EVM_NAMESPACE },
+        });
+      });
+    });
+
+    it('includes the refreshed solana namespace in updateSession when the flag is enabled', async () => {
+      const updateSessionSpy = jest
+        .spyOn(mockClient, 'updateSession')
+        .mockResolvedValue({} as any);
+      setPermittedSolanaAccounts([SOLANA_CAIP_ACCOUNT]);
+
+      // Simulate an active Solana session whose approved accounts changed
+      // after enabling the flag -> updateSession includes the solana namespace
+      mockSession.namespaces = {
+        solana: {
+          chains: [SOLANA_MAINNET],
+          methods: [
+            'solana_signTransaction',
+            'solana_signAndSendTransaction',
+            'solana_signMessage',
+          ],
+          events: [],
+          accounts: [`${SOLANA_MAINNET}:${OTHER_SOLANA_ADDRESS}`],
+        },
+      };
+      enableSolanaFlag();
+
+      await session.updateSession({ chainId: 1, accounts: ['0x123'] });
+      expect(updateSessionSpy).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        namespaces: {
+          solana: {
+            chains: [SOLANA_MAINNET],
+            methods: [
+              'solana_signTransaction',
+              'solana_signAndSendTransaction',
+              'solana_signMessage',
+            ],
+            events: [],
+            accounts: [SOLANA_CAIP_ACCOUNT],
+          },
+        },
+      });
+    });
+  });
+
+  describe('Tron adapter request errors', () => {
+    const TRON_ADDRESS = 'TWzeSXq3pVMFRkBNzGzkbmd5DQYwTtCFGS';
+    const mockEngineDefault =
+      jest.requireMock<typeof import('../Engine')>('../Engine').default;
+    const mockPermissions =
+      jest.requireMock<typeof import('../Permissions')>('../Permissions');
+
+    beforeEach(() => {
+      session.setDeeplink(false);
+      (mockEngineDefault.controllerMessenger.call as jest.Mock).mockReset();
+      (mockClient.respondSessionRequest as jest.Mock).mockClear();
+      (
+        mockEngineDefault.context.PermissionController.getCaveat as jest.Mock
+      ).mockReturnValue({
+        value: {
+          requiredScopes: {},
+          optionalScopes: {
+            'tron:728126428': { accounts: [`tron:728126428:${TRON_ADDRESS}`] },
+          },
+        },
+      });
+      (mockPermissions.getPermittedCaipChainIds as jest.Mock).mockResolvedValue(
+        ['tron:728126428'],
+      );
+      mockSession.namespaces = {
+        tron: {
+          chains: ['tron:0x2b6653dc'],
+          methods: ['tron_signMessage', 'tron_signTransaction'],
+          events: [],
+          accounts: [`tron:0x2b6653dc:${TRON_ADDRESS}`],
+        },
+      };
+    });
+
+    it('preserves the Snap user rejection code (4001) for Tron requests', async () => {
+      (
+        mockEngineDefault.controllerMessenger.call as jest.Mock
+      ).mockRejectedValue(providerErrors.userRejectedRequest());
+
+      await session.handleRequest({
+        id: 801,
+        topic: mockSession.topic,
+        params: {
+          chainId: 'tron:0x2b6653dc',
+          request: {
+            method: 'tron_signMessage',
+            params: { address: TRON_ADDRESS, message: 'hello' },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionRequest);
+
+      expect(mockEngineDefault.controllerMessenger.call).toHaveBeenCalledWith(
+        'MultichainRoutingService:handleRequest',
+        expect.objectContaining({
+          connectedAddresses: [`tron:728126428:${TRON_ADDRESS}`],
+        }),
+      );
+      expect(mockClient.respondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: 801,
+          jsonrpc: '2.0',
+          error: { code: 4001, message: 'User rejected the request.' },
+        },
+      });
     });
   });
 
