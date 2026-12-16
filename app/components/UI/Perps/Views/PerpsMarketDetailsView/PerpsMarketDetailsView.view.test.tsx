@@ -42,6 +42,8 @@ import {
 } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
 import Routes from '../../../../../constants/navigation/Routes';
+import { perpsOtherExchangePositionBannerDismissedKey } from '../../../../../constants/storage';
+import StorageWrapper from '../../../../../store/storage-wrapper';
 import Engine from '../../../../../core/Engine';
 import EngineService from '../../../../../core/EngineService';
 import MarketInsightsView from '../../../MarketInsights/Views/MarketInsightsView/MarketInsightsView';
@@ -82,6 +84,7 @@ import {
   PerpsTPSLViewSelectorsIDs,
   PerpsTutorialSelectorsIDs,
   PerpsTradeOnSelectorsIDs,
+  PerpsOtherExchangePositionBannerSelectorsIDs,
 } from '../../Perps.testIds';
 import PerpsTPSLView from '../PerpsTPSLView/PerpsTPSLView';
 import PerpsMarketListView from '../PerpsMarketListView/PerpsMarketListView';
@@ -310,13 +313,11 @@ describe('PerpsMarketDetailsView', () => {
       fireEvent.press(
         screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
       );
-      fireEvent.press(
-        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
-      );
 
       await waitFor(() =>
         expect(screen.queryByText('at trade[XYZ]')).toBeNull(),
       );
+      expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
     });
 
     it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {
@@ -349,11 +350,6 @@ describe('PerpsMarketDetailsView', () => {
         fireEvent.press(
           await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
         );
-        fireEvent.press(
-          screen.getByTestId(
-            `${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`,
-          ),
-        );
         const screenViews = (): unknown[][] =>
           trackEventSpy.mock.calls.filter(
             ([event]) =>
@@ -362,7 +358,9 @@ describe('PerpsMarketDetailsView', () => {
           );
         const viewsBeforePick = screenViews().length;
         fireEvent.press(
-          screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
+          screen.getByTestId(
+            `${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`,
+          ),
         );
 
         await waitFor(() =>
@@ -429,9 +427,6 @@ describe('PerpsMarketDetailsView', () => {
 
       fireEvent.press(
         screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
-      );
-      fireEvent.press(
-        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
       );
 
       expect(
@@ -514,6 +509,63 @@ describe('PerpsMarketDetailsView', () => {
         jest
           .mocked(Engine.context.PerpsController.subscribeToPrices)
           .mockImplementation(() => () => undefined);
+      }
+    });
+
+    it('switches to the exchange holding the position from the banner', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      try {
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: eligibleOverrides(scenario.overrides),
+          initialParams: {
+            market: hyperliquidMarket,
+            providerId: 'hyperliquid',
+          },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            marketData: [hyperliquidMarket, lighterMarket],
+          },
+        });
+
+        const banner = await screen.findByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+        );
+        expect(
+          within(banner).getByText(PROVIDER_DISPLAY_INFO.lighter.name, {
+            exact: false,
+          }),
+        ).toBeOnTheScreen();
+
+        fireEvent.press(
+          screen.getByTestId(
+            PerpsOtherExchangePositionBannerSelectorsIDs.VIEW_POSITION,
+          ),
+        );
+
+        const row = await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
+        expect(
+          within(row).getByText(PROVIDER_DISPLAY_INFO.lighter.name),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(
+            PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+          ),
+        ).not.toBeOnTheScreen();
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              interaction_type: PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
+              provider: 'lighter',
+              asset: 'ETH',
+            }),
+          }),
+        );
+      } finally {
+        trackEventSpy.mockRestore();
       }
     });
 
@@ -607,6 +659,83 @@ describe('PerpsMarketDetailsView', () => {
         ),
       ).toBeOnTheScreen();
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.ROW)).toBeNull();
+    });
+  });
+
+  describe('other exchange position banner', () => {
+    const renderHyperliquidEth = (positions?: Position[]) => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      return renderPerpsMarketDetailsView({
+        ...scenario,
+        overrides: eligibleOverrides(scenario.overrides),
+        initialParams: {
+          market: hyperliquidMarket,
+          providerId: 'hyperliquid',
+        },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          marketData: [hyperliquidMarket, lighterMarket],
+          ...(positions && { positions }),
+        },
+      });
+    };
+
+    it('stays hidden when multi-provider mode is off', async () => {
+      renderHyperliquidEth();
+
+      await screen.findByTestId(PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON);
+      expect(
+        screen.queryByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
+    describe('with Lighter enabled', () => {
+      withLighterBuildEnabled();
+
+      it('stays hidden without a position on the other exchange', async () => {
+        renderHyperliquidEth([]);
+
+        await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
+        await screen.findByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
+        );
+        expect(
+          screen.queryByTestId(
+            PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+          ),
+        ).not.toBeOnTheScreen();
+      });
+
+      it('hides the banner from its close button', async () => {
+        try {
+          renderHyperliquidEth();
+
+          await screen.findByTestId(
+            PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+          );
+          fireEvent.press(
+            screen.getByTestId(
+              PerpsOtherExchangePositionBannerSelectorsIDs.CLOSE_BUTTON,
+            ),
+          );
+
+          await waitFor(() =>
+            expect(
+              screen.queryByTestId(
+                PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+              ),
+            ).not.toBeOnTheScreen(),
+          );
+        } finally {
+          await StorageWrapper.removeItem(
+            perpsOtherExchangePositionBannerDismissedKey('lighter', 'ETH'),
+          );
+        }
+      });
     });
   });
 

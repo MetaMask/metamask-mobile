@@ -13,7 +13,10 @@ import { selectAccountGroupBalanceForEmptyState } from '../../../../../selectors
 import { selectEvmChainId } from '../../../../../selectors/networkController';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import type { HeroData } from '../../BalanceBreakdown/types';
-import { useHomepageBalanceBreakdownHero } from './useHomepageBalanceBreakdownHero';
+import {
+  getHomepageBalanceBreakdownEmptyState,
+  useHomepageBalanceBreakdownHero,
+} from './useHomepageBalanceBreakdownHero';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 jest.mock('react-native-reanimated', () => ({
@@ -181,5 +184,32 @@ describe('useHomepageBalanceBreakdownHero', () => {
 
     expect(cancelAnimation).toHaveBeenCalled();
     expect(withRepeat).not.toHaveBeenCalled();
+  });
+});
+
+describe('getHomepageBalanceBreakdownEmptyState', () => {
+  it('marks the hero as loading while status is loading', () => {
+    expect(
+      getHomepageBalanceBreakdownEmptyState(
+        { ...baseHero, status: 'loading', totalFiat: 0 },
+        { totalBalanceInUserCurrency: 0 },
+        '0x1',
+      ),
+    ).toEqual({ isLoading: true, shouldShowEmptyState: false });
+  });
+
+  it('shows the empty state only when hero and all-network balances are settled at zero', () => {
+    expect(
+      getHomepageBalanceBreakdownEmptyState(
+        {
+          ...baseHero,
+          totalFiat: 0,
+          isPartiallyLoaded: false,
+          hasErroredSlice: false,
+        },
+        { totalBalanceInUserCurrency: 0 },
+        '0x1',
+      ),
+    ).toEqual({ isLoading: false, shouldShowEmptyState: true });
   });
 });

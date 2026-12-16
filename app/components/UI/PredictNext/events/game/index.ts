@@ -3,6 +3,7 @@ export {
   formatGameStartShort,
   getEventGame,
   getGameTeamOrder,
+  getGameTeamPresentation,
   getTeamAbbreviation,
 } from './createGamePresentation';
 export {

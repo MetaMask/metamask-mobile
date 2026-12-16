@@ -363,7 +363,6 @@ app/components/UI/Assets @MetaMask/metamask-assets
 app/components/UI/AssetOverview @MetaMask/metamask-assets
 app/components/UI/CollectibleDetectionModal @MetaMask/metamask-assets
 app/components/UI/CollectibleMedia @MetaMask/metamask-assets
-app/components/UI/CollectibleOverview @MetaMask/metamask-assets
 app/components/UI/DeFiPositions @MetaMask/metamask-assets
 app/components/UI/Tokens @MetaMask/metamask-assets
 app/components/UI/TokenDetails @MetaMask/metamask-assets
@@ -434,6 +433,7 @@ app/core/Engine/wallet-init/instance-options/seedless-onboarding-controller.test
 app/core/Engine/controllers/seedless-onboarding-controller  @MetaMask/web3auth
 app/core/Engine/controllers/qr-sync-controller-init.ts      @MetaMask/web3auth
 app/core/Engine/messengers/qr-sync-controller-messenger     @MetaMask/web3auth
+app/core/Authentication/                                    @MetaMask/web3auth @MetaMask/mobile-platform
 app/core/OAuthService                                       @MetaMask/web3auth
 app/core/QrSync                                             @MetaMask/web3auth
 app/components/Views/Onboarding                             @MetaMask/web3auth
@@ -511,6 +511,9 @@ tests/websocket/                                                @MetaMask/qa
 .github/workflows/run-performance-e2e-manual.yml                @MetaMask/qa
 .github/workflows/run-system-tests.yml                          @MetaMask/qa
 .github/scripts/qa-automation/**                                @MetaMask/qa
+.github/scripts/branch-freshness.ts                         @MetaMask/qa
+.github/scripts/branch-freshness.test.ts                    @MetaMask/qa
+.github/workflows/check-branch-freshness.yml                @MetaMask/qa
 
 # CI co-owned files
 .github/workflows/get-requirements.yml      @MetaMask/mobile-platform @MetaMask/qa
