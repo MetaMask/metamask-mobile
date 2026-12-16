@@ -20,6 +20,12 @@ import {
   usePayWithPerpsAccountSection,
 } from './usePayWithPerpsAccountSection';
 
+const LIGHTER_BALANCE_MOCK = {
+  lastUpdated: 0,
+  totalBalance: '5',
+  unrealizedPnl: '0',
+} satisfies ReturnType<typeof selectPerpsBalances>[string];
+
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: jest.fn(),
@@ -101,7 +107,7 @@ describe('usePayWithPerpsAccountSection', () => {
   it('omits Lighter as a deposit source without a confirmed withdrawable balance', () => {
     jest.mocked(usePerpsTransferTarget).mockReturnValue(undefined);
     jest.mocked(usePerpsTransferSource).mockReturnValue('lighter');
-    perpsBalances = { lighter: { totalBalance: '5' } };
+    perpsBalances = { lighter: LIGHTER_BALANCE_MOCK };
 
     const { result } = renderHook(() => usePayWithPerpsAccountSection());
 
@@ -112,7 +118,7 @@ describe('usePayWithPerpsAccountSection', () => {
     jest.mocked(usePerpsTransferTarget).mockReturnValue(undefined);
     jest.mocked(usePerpsTransferSource).mockReturnValue('lighter');
     perpsBalances = {
-      lighter: { totalBalance: '5', withdrawableBalance: '0' },
+      lighter: { ...LIGHTER_BALANCE_MOCK, withdrawableBalance: '0' },
     };
 
     const { result } = renderHook(() => usePayWithPerpsAccountSection());
