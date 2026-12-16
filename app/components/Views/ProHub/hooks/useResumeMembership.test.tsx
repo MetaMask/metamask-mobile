@@ -109,7 +109,7 @@ describe('useResumeMembership', () => {
     expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
-  it('uncancels the pending subscription, shows the sheet, and dismisses it', async () => {
+  it('uncancels the pending subscription and shows the resumed sheet', async () => {
     const pendingCancellation: Subscription = {
       ...subscription,
       cancelAtPeriodEnd: true,
@@ -126,6 +126,16 @@ describe('useResumeMembership', () => {
     expect(result.current.isResuming).toBe(false);
     expect(result.current.errorMessage).toBeNull();
     expect(result.current.isResumedSheetVisible).toBe(true);
+  });
+
+  it('hides the resumed sheet when dismissed', async () => {
+    const { result } = renderResumeHook({
+      ...subscription,
+      cancelAtPeriodEnd: true,
+    });
+    await act(async () => {
+      await result.current.resumeMembership();
+    });
 
     act(() => {
       result.current.dismissResumedSheet();
