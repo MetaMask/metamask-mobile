@@ -340,7 +340,7 @@ describe('PredictHome', () => {
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
     fireEvent(view.getByTestId(PredictHomeTestIds.TITLE_SECTION), 'layout', {
-      nativeEvent: { layout: { height: 48 } },
+      nativeEvent: { layout: { height: 68 } },
     });
 
     expect(view.getByTestId(PredictHomeTestIds.HEADER_TITLE)).toBeOnTheScreen();
@@ -2985,6 +2985,15 @@ describe('PredictHome', () => {
         expect(
           messengerCall.mock.calls.filter(([, id]) => id === 'kalshi'),
         ).toEqual([]);
+      });
+
+      it('shows no Kalshi onboarding banner', async () => {
+        const view = renderPredictNext(false, { venueId });
+        await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+        expect(
+          view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+        ).not.toBeOnTheScreen();
       });
 
       it('opens Portfolio for the Active Venue', async () => {

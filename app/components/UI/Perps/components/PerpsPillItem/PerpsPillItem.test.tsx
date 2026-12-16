@@ -143,7 +143,7 @@ describe('PerpsPillItem', () => {
         <PerpsPillItem item={buildItem('+5.25%')} />,
       );
 
-      expect(getByText('+5.25%')).toBeTruthy();
+      expect(getByText('+5,25%')).toBeTruthy();
     } finally {
       I18n.locale = originalLocale;
     }

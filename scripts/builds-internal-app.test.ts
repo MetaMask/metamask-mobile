@@ -27,6 +27,7 @@ const MIRRORED_BUILD_OVERRIDES: Record<string, string> = {
 // Apple Pay provisioning is approved for io.metamask.MetaMask only.
 const MAIN_ONLY_ENTITLEMENTS = ['com.apple.developer.payment-pass-provisioning'];
 const INTERNAL_ONLY_TARGET_SETTINGS = [
+  'ASSETCATALOG_COMPILER_APPICON_NAME',
   'CODE_SIGN_ENTITLEMENTS',
   'MM_APP_DISPLAY_NAME',
   'PRODUCT_BUNDLE_IDENTIFIER',
@@ -231,6 +232,78 @@ describe('MetaMask Internal app', () => {
           ),
         );
       }
+    });
+  });
+
+  describe('app icon', () => {
+    const ANDROID_ICONS_PATH = path.join(ROOT, 'android/app/src/internal/icons');
+    const ANDROID_DENSITIES = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
+    const ANDROID_MIPMAPS = [
+      'ic_launcher.png',
+      'ic_launcher_background.png',
+      'ic_launcher_foreground.png',
+      'ic_launcher_round.png',
+    ];
+    const iosIconSetPath = (name: string): string =>
+      path.join(ROOT, `ios/MetaMask/Images.xcassets/${name}.appiconset/1024.png`);
+    const androidMipmapPaths = (iconDir: string): string[] =>
+      ANDROID_DENSITIES.flatMap((density) =>
+        ANDROID_MIPMAPS.map((mipmap) =>
+          path.join(ANDROID_ICONS_PATH, iconDir, 'res', `mipmap-${density}`, mipmap),
+        ),
+      );
+    const internalEnvironments = (): string[] => {
+      const { builds } = loadBuilds();
+      return internalBuildNames().map((name) =>
+        String(builds[name].env?.METAMASK_ENVIRONMENT),
+      );
+    };
+
+    it('picks the icon set from MM_INTERNAL_APP_ICON_SUFFIX in Release-Internal', () => {
+      const target = parseConfigurationLists()['PBXNativeTarget "MetaMask"'];
+
+      expect(
+        target['Release-Internal'].buildSettings.ASSETCATALOG_COMPILER_APPICON_NAME,
+      ).toBe('"AppIcon-Internal$(MM_INTERNAL_APP_ICON_SUFFIX)"');
+    });
+
+    it('has a plain fallback icon on both platforms', () => {
+      const missing = [
+        iosIconSetPath('AppIcon-Internal'),
+        ...androidMipmapPaths('default'),
+      ].filter((filePath) => !fs.existsSync(filePath));
+
+      expect(missing).toEqual([]);
+    });
+
+    it('keeps Android launcher icons out of src/internal/res', () => {
+      // Gradle adds one icons/<name>/res to the internal flavor; mipmaps in res would duplicate them.
+      const internalRes = path.join(ROOT, 'android/app/src/internal/res');
+
+      expect(
+        fs.readdirSync(internalRes).filter((dir) => dir.startsWith('mipmap')),
+      ).toEqual([]);
+    });
+
+    it('has internal builds for rc, exp, beta and dev', () => {
+      const environments = internalEnvironments();
+
+      expect(environments).toEqual(
+        expect.arrayContaining(['rc', 'exp', 'beta', 'dev']),
+      );
+    });
+
+    it('has an environment icon for every internal build on both platforms', () => {
+      const environments = internalEnvironments();
+
+      const missing = environments
+        .flatMap((environment) => [
+          iosIconSetPath(`AppIcon-Internal-${environment}`),
+          ...androidMipmapPaths(environment),
+        ])
+        .filter((filePath) => !fs.existsSync(filePath));
+
+      expect(missing).toEqual([]);
     });
   });
 });

@@ -4,6 +4,9 @@ const logger = createLogger({ name: 'TestMuAIAPI' });
 const API_BASE_URL =
   'https://mobile-api.lambdatest.com/mobile-automation/api/v1';
 const DEFAULT_TIMEOUT_MS = 8000;
+const SESSION_LOG_TIMEOUT_MS = 60_000;
+const RETRYABLE_LOG_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504]);
+const MAX_RETRY_AFTER_MS = 30_000;
 
 export class TestMuAIAPIError extends Error {
   status: number;
@@ -96,7 +99,8 @@ export class TestMuAIAPI {
   }
 
   // Session logs are processed after the session ends, so these endpoints can
-  // answer 404 for a while right after teardown (same as the video URL).
+  // answer 404 (or transient 408/429/5xx / timeout errors) for a while right
+  // after teardown (same as the video URL).
   private async getSessionLog(
     sessionId: string,
     logName: string,
@@ -105,23 +109,61 @@ export class TestMuAIAPI {
     delayMs: number,
   ): Promise<unknown> {
     for (let attempt = 1; ; attempt++) {
-      const response = await fetch(
-        `${API_BASE_URL}/sessions/${sessionId}/log/${logName}`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: this.getAuthHeader(),
+      let response: Response;
+      try {
+        response = await fetch(
+          `${API_BASE_URL}/sessions/${sessionId}/log/${logName}`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: this.getAuthHeader(),
+            },
+            signal: AbortSignal.timeout(SESSION_LOG_TIMEOUT_MS),
           },
-          signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
-        },
-      );
-
-      if (response.ok) {
-        return await response.json();
+        );
+      } catch (error) {
+        if (attempt < maxRetries) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          logger.warn(
+            `Attempt ${attempt}/${maxRetries} fetching TestMu AI ${description} failed (${message}); retrying in ${delayMs}ms`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          continue;
+        }
+        throw error;
       }
 
-      if (response.status === 404 && attempt < maxRetries) {
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (response.ok) {
+        try {
+          return await response.json();
+        } catch (error) {
+          if (attempt < maxRetries) {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            logger.warn(
+              `Attempt ${attempt}/${maxRetries} reading TestMu AI ${description} body failed (${message}); retrying in ${delayMs}ms`,
+            );
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+            continue;
+          }
+          throw error;
+        }
+      }
+
+      if (RETRYABLE_LOG_STATUSES.has(response.status) && attempt < maxRetries) {
+        const retryAfterHeader = response.headers?.get?.('retry-after');
+        const retryAfterSec = retryAfterHeader
+          ? Number.parseFloat(retryAfterHeader)
+          : Number.NaN;
+        const waitMs =
+          Number.isFinite(retryAfterSec) && retryAfterSec >= 0
+            ? Math.min(Math.round(retryAfterSec * 1000), MAX_RETRY_AFTER_MS)
+            : delayMs;
+        logger.warn(
+          `Attempt ${attempt}/${maxRetries} fetching TestMu AI ${description} returned HTTP ${response.status}; retrying in ${waitMs}ms`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
         continue;
       }
 

@@ -74,6 +74,7 @@ import {
   type AccountState,
   type CandleData,
   CandlePeriod,
+  type MarginAdjustmentLimits,
   type PerpsMarketData,
   type Position,
   type PriceUpdate,
@@ -704,6 +705,16 @@ export function createTestStreamManager(
     focusedPrice: focusedPriceChannel(
       streamOverrides?.cachedFocusedPrice ?? null,
     ),
+    // The venue reports no margin limits, so views use the local estimate.
+    marginLimits: {
+      subscribeToSymbol: (params: {
+        callback: (limits: MarginAdjustmentLimits) => void;
+      }): (() => void) => {
+        params.callback({ status: 'unavailable', reason: 'provider' });
+        return noopUnsubscribe;
+      },
+      reopenFailed: (): void => undefined,
+    },
     candles: candlesChannel(
       cachedCandles,
       chartCacheFresh,

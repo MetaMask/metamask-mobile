@@ -19,6 +19,7 @@ import { useSelector } from 'react-redux';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
+  getCrossMarginRatioTone,
   type MarginMode,
   type MarginModeLockReason,
 } from '@metamask/perps-controller';
@@ -33,7 +34,6 @@ import PerpsCrossMarginRatioBanner from '../PerpsCrossMarginRatioBanner';
 import {
   getCrossMarginRatioAlert,
   getCrossMarginRatioAlertLabel,
-  getCrossMarginRatioTone,
 } from '../../utils/crossMarginSummary';
 import { formatCrossMarginRatio } from '../../utils/formatUtils';
 import { getCrossMarginSummaryProperties } from '../../utils/crossMarginAnalytics';
