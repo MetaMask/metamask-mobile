@@ -85,19 +85,23 @@ describe('MockCollectiblesApiClient', () => {
     );
   });
 
-  it('leaves the icon URL unset for categories with unpublished artwork', async () => {
-    const api = new MockCollectiblesApiClient();
+  it.each(['anime', 'dragon-ball-z', 'soccer', 'others'])(
+    'provides a published preview SVG for %s',
+    async (id) => {
+      const api = new MockCollectiblesApiClient();
 
-    const { categories } = await api.getCategories();
+      const { categories } = await api.getCategories();
 
-    expect(categories).toEqual(
-      expect.arrayContaining(
-        ['anime', 'dragon-ball-z', 'soccer', 'others'].map((id) =>
-          expect.objectContaining({ id, iconUrl: null }),
+      expect(
+        categories.find((category) => category.id === id)?.iconUrl,
+      ).toMatch(
+        new RegExp(
+          `^https://raw\\.githubusercontent\\.com/MetaMask/metamask-mobile/[a-f0-9]{40}/assets/collectibles/packCategoryIcons/${id}\\.svg$`,
+          'u',
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
   it.each(fixture.openedPacks)(
     'returns the opened card for $card.name',

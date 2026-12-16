@@ -21,9 +21,10 @@ a separate client and is implemented in the remainder branch.
 
 The pack images and published category icons in `fixtures/devnet.json` and
 `fixtures/walletCards.json` use public raw GitHub URLs pinned to commit
-`2cc5b9fe470ced1c2e33343723427a91eb435ae1` on `0xEdouardEth/collectibles-assets-preview`.
-Anime, Dragon Ball Z, Soccer and Others appear as text chips until their SVGs
-are published. Keep the preview branch while the fixtures reference it. After
+`db7a6e23f32d29a41063474fe3ddb79c6d4f44b0` on `0xEdouardEth/collectibles-assets-preview`.
+Anime, Dragon Ball Z, Soccer and Others use
+[Tabler Icons](https://github.com/tabler/tabler-icons/tree/v3.44.0) under the MIT license.
+Keep the preview branch while the fixtures reference it. After
 CDN publication, update the mock URLs to the corresponding paths under
 `https://static.cx.metamask.io/collectibles/`. Mobile displays the asset URLs
 provided in the API response.
