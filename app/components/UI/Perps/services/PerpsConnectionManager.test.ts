@@ -103,6 +103,7 @@ const mockStreamManagerInstance = {
     reconnect: jest.fn(),
   },
   focusedPrice: { clearCache: jest.fn(), reconnect: jest.fn() },
+  marginLimits: { clearCache: jest.fn(), reconnect: jest.fn() },
   candles: {
     clearCache: jest.fn(),
     prewarm: jest.fn(() => jest.fn()),
@@ -1536,6 +1537,12 @@ describe('PerpsConnectionManager', () => {
       expect(mockStreamManagerInstance.orders.clearCache).toHaveBeenCalled();
       expect(mockStreamManagerInstance.account.clearCache).toHaveBeenCalled();
       expect(
+        mockStreamManagerInstance.marginLimits.clearCache,
+      ).toHaveBeenCalled();
+      expect(
+        mockStreamManagerInstance.marginLimits.reconnect,
+      ).toHaveBeenCalled();
+      expect(
         mockStreamManagerInstance.marketData.clearCache,
       ).toHaveBeenCalled();
       expect(mockStreamManagerInstance.prices.clearCache).toHaveBeenCalled();
@@ -1986,6 +1993,9 @@ describe('PerpsConnectionManager', () => {
       ).toHaveBeenCalled();
       expect(mockStreamManagerInstance.oiCaps.clearCache).toHaveBeenCalled();
       expect(mockStreamManagerInstance.fills.clearCache).toHaveBeenCalled();
+      expect(
+        mockStreamManagerInstance.marginLimits.clearCache,
+      ).toHaveBeenCalled();
       expect(mockStreamManagerInstance.topOfBook.clearCache).toHaveBeenCalled();
       expect(
         mockStreamManagerInstance.focusedPrice.clearCache,

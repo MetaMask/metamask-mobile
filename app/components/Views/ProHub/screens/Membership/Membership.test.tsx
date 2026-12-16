@@ -624,9 +624,11 @@ describe('Membership', () => {
 
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.WEBVIEW.MAIN,
-          expect.objectContaining({
-            params: expect.objectContaining({ url: BILLING_PORTAL_URL }),
+          ...expectedWebviewNavigation({
+            url: BILLING_PORTAL_URL,
+            title: strings('pro_hub.membership.invoices'),
+            hideShareButton: true,
+            useGlassHeader: true,
           }),
         ),
       );
