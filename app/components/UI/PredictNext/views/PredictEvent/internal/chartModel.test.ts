@@ -151,6 +151,159 @@ describe('createChartModel', () => {
     ]);
     expect(result?.series[0].endpoint.value).toBe(0.3);
   });
+
+  const chartOptions = {
+    width: 300,
+    height: 150,
+    labelGutter: 100,
+    continuationWidth: 0,
+    lineWidth: 2,
+    fontScale: 1,
+  };
+
+  it('draws a single point as a flat line from its time to now', () => {
+    const result = createChartModel({
+      ...chartOptions,
+      series: [
+        {
+          id: 'yes',
+          label: 'Yes',
+          color: 'blue',
+          data: [{ time: 100, value: 0.6 }],
+        },
+      ],
+      now: 500,
+    });
+
+    expect(result?.timeDomain).toEqual([100, 500]);
+    expect(result?.series[0].data).toEqual([
+      { time: 100, value: 0.6 },
+      { time: 500, value: 0.6 },
+    ]);
+    expect(result?.series[0].endpoint.value).toBe(0.6);
+    expect(result?.series[0].linePath).toMatch(/^M/);
+    expect(result?.series[0].areaPath).toMatch(/^M/);
+  });
+
+  it('keeps a single point drawable when the clock is behind it', () => {
+    const result = createChartModel({
+      ...chartOptions,
+      series: [
+        {
+          id: 'yes',
+          label: 'Yes',
+          color: 'blue',
+          data: [{ time: 500, value: 0.6 }],
+        },
+      ],
+      now: 100,
+    });
+
+    expect(result?.timeDomain).toEqual([500, 501]);
+    expect(result?.series[0].endpoint.value).toBe(0.6);
+  });
+
+  it('holds each single point at its own value when they share a timestamp', () => {
+    const result = createChartModel({
+      ...chartOptions,
+      series: [
+        {
+          id: 'yes',
+          label: 'Yes',
+          color: 'blue',
+          data: [{ time: 100, value: 0.6 }],
+        },
+        {
+          id: 'no',
+          label: 'No',
+          color: 'red',
+          data: [{ time: 100, value: 0.4 }],
+        },
+      ],
+      now: 500,
+    });
+
+    expect(result?.timeDomain).toEqual([100, 500]);
+    expect(result?.series.map((entry) => entry.endpoint.value)).toEqual([
+      0.6, 0.4,
+    ]);
+  });
+
+  it('leaves the time domain alone when a single point sits inside a longer series', () => {
+    const result = createChartModel({
+      ...chartOptions,
+      series: [
+        {
+          id: 'home',
+          label: 'Vikings',
+          color: 'blue',
+          data: [
+            { time: 100, value: 0.6 },
+            { time: 300, value: 0.5 },
+          ],
+        },
+        {
+          id: 'away',
+          label: 'Ravens',
+          color: 'red',
+          data: [{ time: 200, value: 0.4 }],
+        },
+      ],
+      now: 900,
+    });
+
+    expect(result?.timeDomain).toEqual([100, 300]);
+    expect(result?.series[1].data).toEqual([{ time: 200, value: 0.4 }]);
+    expect(result?.series[1].linePath).toMatch(/^M/);
+    expect(result?.series[1].endpoint.value).toBe(0.4);
+  });
+
+  it.each([2, 3])(
+    'leaves a series of %i points unchanged, whatever the current time',
+    (pointCount) => {
+      const data = Array.from({ length: pointCount }, (_, index) => ({
+        time: 100 + index * 100,
+        value: 0.5 - index * 0.1,
+      }));
+
+      const result = createChartModel({
+        ...chartOptions,
+        series: [{ id: 'yes', label: 'Yes', color: 'blue', data }],
+        now: 10_000,
+      });
+
+      expect(result?.timeDomain).toEqual([100, 100 + (pointCount - 1) * 100]);
+      expect(result?.series[0].data).toEqual(data);
+    },
+  );
+
+  it('drops an empty series and keeps a single-point series beside it', () => {
+    const result = createChartModel({
+      ...chartOptions,
+      series: [
+        { id: 'empty', label: 'Empty', color: 'blue', data: [] },
+        {
+          id: 'single',
+          label: 'Single',
+          color: 'red',
+          data: [{ time: 100, value: 0.6 }],
+        },
+      ],
+      now: 500,
+    });
+
+    expect(result?.series.map((entry) => entry.id)).toEqual(['single']);
+  });
+
+  it('builds no model when every series is empty', () => {
+    const result = createChartModel({
+      ...chartOptions,
+      series: [{ id: 'empty', label: 'Empty', color: 'blue', data: [] }],
+      now: 500,
+    });
+
+    expect(result).toBeUndefined();
+  });
 });
 
 describe('applyChartScrub', () => {
@@ -208,6 +361,34 @@ describe('applyChartScrub', () => {
     const result = applyChartScrub(base);
 
     expect(result).toBe(base);
+  });
+
+  it('scrubs a held single point to its value anywhere across the held span', () => {
+    const base = createChartModel({
+      series: [
+        {
+          id: 'yes',
+          label: 'Yes',
+          color: 'blue',
+          data: [{ time: 100, value: 0.6 }],
+        },
+      ],
+      width: 300,
+      height: 150,
+      labelGutter: 100,
+      continuationWidth: 0,
+      lineWidth: 2,
+      fontScale: 1,
+      now: 500,
+    });
+    if (!base) {
+      throw new Error('expected a chart model');
+    }
+
+    const result = applyChartScrub(base, { time: 300, x: 50 });
+
+    expect(result.displayedSeries.map((entry) => entry.id)).toEqual(['yes']);
+    expect(result.displayedSeries[0].endpoint.value).toBe(0.6);
   });
 });
 

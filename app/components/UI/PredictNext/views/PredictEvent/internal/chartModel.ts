@@ -64,6 +64,8 @@ interface CreateChartModelOptions {
   fontScale: number;
   endpointLabelStyle?: EndpointLabelStyle;
   scrub?: { time: number; x: number };
+  /** Where a chart with no time span ends. Defaults to the current time. */
+  now?: number;
 }
 
 interface ScaledChartLayoutOptions {
@@ -196,6 +198,31 @@ const getTimeDomain = (
   const start = Math.min(...(starts as number[]));
   const end = Math.max(...(ends as number[]));
   return start < end ? [start, end] : undefined;
+};
+
+/**
+ * `getTimeDomain` needs a span, and a series with one point has none. When
+ * every point in the chart shares one timestamp, hold each one flat from there
+ * to `now`, or just past it if the clock is behind. Any other chart keeps its
+ * domain, and a lone point already draws flat across it in `clipToTimeDomain`.
+ */
+const holdZeroSpanSeriesFlat = (
+  series: ChartSeries[],
+  now: number,
+): ChartSeries[] => {
+  const times = series.flatMap((entry) =>
+    entry.data.map((point) => point.time),
+  );
+  const [time] = times;
+  if (time === undefined || times.some((other) => other !== time)) {
+    return series;
+  }
+
+  const holdUntil = Math.max(now, time + 1);
+  return series.map((entry) => ({
+    ...entry,
+    data: [...entry.data, { time: holdUntil, value: entry.data[0].value }],
+  }));
 };
 
 const clipToTimeDomain = (
@@ -435,11 +462,13 @@ export const createChartModel = ({
   fontScale,
   endpointLabelStyle,
   scrub,
+  now = Date.now(),
 }: CreateChartModelOptions): ChartModel | undefined => {
   if (width <= labelGutter) return undefined;
 
-  const drawableSeries = normalizeChartSeries(series).filter(
-    (entry) => entry.data.length >= 2,
+  const drawableSeries = holdZeroSpanSeriesFlat(
+    normalizeChartSeries(series).filter((entry) => entry.data.length >= 1),
+    now,
   );
   const timeDomain = getTimeDomain(drawableSeries);
   const valueDomain = getValueDomain(drawableSeries);
