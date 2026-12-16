@@ -13,7 +13,10 @@ import { QuoteStreamCompleteReason } from '@metamask/bridge-controller';
 import { selectQuoteStreamComplete } from '../../../../../../core/redux/slices/bridge';
 import { useBridgeQuoteDataContext } from '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
 import { useStockMarketHours } from '../../../hooks/useStockMarketHours';
-import { getQuoteStreamReasonString } from '../../../utils/getQuoteStreamReasonString';
+import {
+  getQuoteStreamReasonString,
+  getQuoteStreamReasonCtaDetails,
+} from '../../../utils/getQuoteStreamReasonString';
 import { ERROR_BANNER_TW_CLASSNAME } from '../SwapsBanners.constants';
 import { SwapsBannersSelectorsIDs } from '../SwapsBanners.testIds';
 
@@ -55,6 +58,7 @@ export const QuoteErrorBanner = () => {
           {getQuoteStreamReasonString(quoteStreamComplete?.reason)}
         </Text>
       }
+      {...getQuoteStreamReasonCtaDetails(quoteStreamComplete?.reason)}
     />
   );
 };
