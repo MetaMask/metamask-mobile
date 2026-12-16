@@ -122,9 +122,8 @@ describeForPlatforms('MoneyHomeView SRP backup banner', () => {
     );
   });
 
-  it('keeps the user on Money home when Back up now is pressed', async () => {
-    const { getByTestId, queryByTestId, store } =
-      renderMoneyHomeSrpBackupBanner();
+  it('opens primary SRP backup when Back up now is pressed', async () => {
+    const { getByTestId, store } = renderMoneyHomeSrpBackupBanner();
     await waitFor(() =>
       expect(
         getByTestId(MoneySrpBackupBannerTestIds.CTA_BUTTON),
@@ -133,15 +132,14 @@ describeForPlatforms('MoneyHomeView SRP backup banner', () => {
 
     fireEvent.press(getByTestId(MoneySrpBackupBannerTestIds.CTA_BUTTON));
 
-    expect(
-      queryByTestId(getRouteProbeTestId(Routes.RAMP.VBA_ONBOARDING)),
-    ).not.toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        getByTestId(getRouteProbeTestId(Routes.SET_PASSWORD_FLOW.ROOT)),
+      ).toBeOnTheScreen(),
+    );
     expect(store.getState().user.moneyAccountSrpBackupBannerDismissed).toBe(
       false,
     );
-    expect(
-      getByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
-    ).toBeOnTheScreen();
   });
 
   it('shows the MFA setup card instead of the SRP backup banner when MFA is not set up', async () => {

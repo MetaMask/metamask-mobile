@@ -18,6 +18,7 @@ import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
+import type { BackupFlowContext } from '../../../util/onboarding/backupFlow.types';
 
 const mockStore = configureMockStore();
 const store = mockStore({ user: { appTheme: AppThemeKey.light } });
@@ -168,6 +169,7 @@ interface SetupOptions {
   settingsBackup?: boolean;
   isNewWallet?: boolean;
   keyringId?: string;
+  backupFlowContext?: BackupFlowContext;
 }
 
 const renderComponent = (routeParams: SetupOptions = {}) => {
@@ -296,7 +298,16 @@ describe('ManualBackupStep1', () => {
     });
 
     it('navigates to ManualBackupStep2 after reveal and continue', async () => {
-      const { wrapper, navigate } = renderComponent();
+      const backupFlowContext = {
+        analytics: {
+          referrer: 'money_backup_srp_card',
+          hdEntropyIndex: 0,
+        },
+        completionRoute: {
+          name: Routes.HOME_TABS,
+        },
+      };
+      const { wrapper, navigate } = renderComponent({ backupFlowContext });
 
       revealSeedPhrase(wrapper);
 
@@ -316,6 +327,7 @@ describe('ManualBackupStep1', () => {
           settingsBackup: true,
           isNewWallet: false,
           keyringId: undefined,
+          backupFlowContext,
         });
       });
     });
@@ -550,6 +562,7 @@ describe('ManualBackupStep1', () => {
         settingsBackup: false,
         isNewWallet: false,
         keyringId: undefined,
+        backupFlowContext: undefined,
       });
     });
   });

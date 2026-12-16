@@ -8,6 +8,7 @@ import {
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
 import { UserActionType } from '../../../../../actions/user';
+import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
 import MoneySrpBackupBanner from './MoneySrpBackupBanner';
 import { MoneySrpBackupBannerTestIds } from './MoneySrpBackupBanner.testIds';
@@ -55,7 +56,9 @@ describe('MoneySrpBackupBanner', () => {
     ).toHaveTextContent('Back up your Secret Recovery Phrase');
     expect(
       screen.getByTestId(MoneySrpBackupBannerTestIds.DESCRIPTION),
-    ).toHaveTextContent('You need it to restore MetaMask Money.');
+    ).toHaveTextContent(
+      'You’ll need it to access MetaMask Money on new devices.',
+    );
     expect(
       screen.getByTestId(MoneySrpBackupBannerTestIds.CTA_BUTTON),
     ).toHaveTextContent('Back up now');
@@ -90,17 +93,38 @@ describe('MoneySrpBackupBanner', () => {
     },
   );
 
-  it('tracks Back up now without navigating', () => {
+  it('tracks Back up now and opens primary SRP backup', () => {
     renderBanner();
 
     fireEvent.press(screen.getByTestId(MoneySrpBackupBannerTestIds.CTA_BUTTON));
 
     expect(mockTrackButtonClicked).toHaveBeenCalledWith({
       button_type: MONEY_BUTTON_TYPES.TEXT,
-      button_intent: 'back_up_money_account_srp',
+      button_intent: MONEY_BUTTON_INTENTS.BACK_UP_MONEY_ACCOUNT_SRP,
       label_key: 'money.srp_backup_banner.cta',
+      redirect_target: SCREEN_NAMES.SAVE_SECRET_RECOVERY_PHRASE,
     });
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.SET_PASSWORD_FLOW.ROOT, {
+      screen: Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1,
+      params: {
+        settingsBackup: true,
+        backupFlowContext: {
+          analytics: {
+            referrer: COMPONENT_NAMES.MONEY_BACK_UP_SRP_BANNER,
+            hdEntropyIndex: 0,
+          },
+          completionRoute: {
+            name: Routes.HOME_TABS,
+            params: {
+              screen: Routes.MONEY.ROOT,
+              params: {
+                screen: Routes.MONEY.HOME,
+              },
+            },
+          },
+        },
+      },
+    });
   });
 
   it('tracks dismiss and dispatches persisted dismissal', () => {

@@ -244,7 +244,10 @@ export function renderMoneyHomeSrpBackupBanner(
   const view = renderScreenWithRoutes(
     MoneyHomeView,
     { name: Routes.MONEY.HOME },
-    [{ name: Routes.RAMP.VBA_ONBOARDING, Component: VbaOnboardingNavigator }],
+    [
+      { name: Routes.RAMP.VBA_ONBOARDING, Component: VbaOnboardingNavigator },
+      { name: Routes.SET_PASSWORD_FLOW.ROOT },
+    ],
     { state },
   );
   bindMoneyHomeStore(view.store);

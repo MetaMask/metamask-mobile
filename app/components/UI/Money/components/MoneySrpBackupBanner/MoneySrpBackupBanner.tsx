@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { useDispatch } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
 import {
   BannerBase,
   BoxBackgroundColor,
@@ -7,6 +8,8 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { setMoneyAccountSrpBackupBannerDismissed } from '../../../../../actions/user';
+import Routes from '../../../../../constants/navigation/Routes';
+import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
   COMPONENT_NAMES,
   MONEY_BUTTON_INTENTS,
@@ -16,6 +19,8 @@ import {
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import useMountEffect from '../../hooks/useMountEffect';
 import { MoneySrpBackupBannerTestIds } from './MoneySrpBackupBanner.testIds';
+
+const PRIMARY_HD_ENTROPY_INDEX = 0;
 
 interface MoneySrpBackupBannerProps {
   analyticsContext: {
@@ -27,6 +32,7 @@ const MoneySrpBackupBanner = ({
   analyticsContext,
 }: MoneySrpBackupBannerProps): React.ReactElement => {
   const dispatch = useDispatch();
+  const navigation = useNavigation<AppNavigationProp>();
 
   const { trackButtonClicked, trackComponentViewed } = useMoneyAnalytics({
     screen_name: analyticsContext.screenName,
@@ -40,9 +46,31 @@ const MoneySrpBackupBanner = ({
       button_type: MONEY_BUTTON_TYPES.TEXT,
       button_intent: MONEY_BUTTON_INTENTS.BACK_UP_MONEY_ACCOUNT_SRP,
       label_key: 'money.srp_backup_banner.cta',
-      // TODO: Reminder to add redirect_target when implementing the redirect logic
+      redirect_target: SCREEN_NAMES.SAVE_SECRET_RECOVERY_PHRASE,
     });
-  }, [trackButtonClicked]);
+
+    navigation.navigate(Routes.SET_PASSWORD_FLOW.ROOT, {
+      screen: Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1,
+      params: {
+        settingsBackup: true,
+        backupFlowContext: {
+          analytics: {
+            referrer: COMPONENT_NAMES.MONEY_BACK_UP_SRP_BANNER,
+            hdEntropyIndex: PRIMARY_HD_ENTROPY_INDEX,
+          },
+          completionRoute: {
+            name: Routes.HOME_TABS,
+            params: {
+              screen: Routes.MONEY.ROOT,
+              params: {
+                screen: Routes.MONEY.HOME,
+              },
+            },
+          },
+        },
+      },
+    });
+  }, [navigation, trackButtonClicked]);
 
   const handleDismissPress = useCallback(() => {
     trackButtonClicked({
