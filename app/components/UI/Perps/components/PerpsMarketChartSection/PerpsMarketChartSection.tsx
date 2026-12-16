@@ -30,42 +30,50 @@ import React, {
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
-import type { LayoutChangeEvent } from 'react-native';
-import { strings } from '../../../../../../../locales/i18n';
-import { MetaMetricsEvents } from '../../../../../../core/Analytics';
-import Routes from '../../../../../../constants/navigation/Routes';
-import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
-import { selectPerpsPriceAlertsEnabledFlag } from '../../../selectors/featureFlags';
-import ChartCandleSkeleton from '../../../../Charts/ChartCandleSkeleton';
-import { useHaptics } from '../../../../../../util/haptics';
-import ComponentErrorBoundary from '../../../../ComponentErrorBoundary';
-import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
-import { PERPS_CHART_CONFIG } from '../../../constants/chartConfig';
-import { usePerpsMarketData } from '../../../hooks';
-import type { PerpsMarketDetailSectionState } from '../../../hooks/usePerpsMarketDetailSession';
-import { usePerpsProChartExpanded } from '../../../hooks/usePerpsProChartExpanded';
-import { usePerpsVisibleCandleCount } from '../../../hooks/usePerpsVisibleCandleCount';
-import { usePerpsEventTracking } from '../../../hooks/usePerpsEventTracking';
-import { useHasExistingPosition } from '../../../hooks/useHasExistingPosition';
-import { useIsPriceDeviatedAboveThreshold } from '../../../hooks/useIsPriceDeviatedAboveThreshold';
-import { usePerpsLiveCandles } from '../../../hooks/stream/usePerpsLiveCandles';
-import { usePerpsLiveOrders } from '../../../hooks/stream/usePerpsLiveOrders';
-import { getPerpsChartAnalyticsProperties } from '../../../utils/chartAnalytics';
-import { matchesPerpsProvider } from '../../../utils/marketUtils';
+import { Platform, View, type LayoutChangeEvent } from 'react-native';
+import { strings } from '../../../../../../locales/i18n';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import Routes from '../../../../../constants/navigation/Routes';
+import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import { selectPerpsPriceAlertsEnabledFlag } from '../../selectors/featureFlags';
+import ChartCandleSkeleton from '../../../Charts/ChartCandleSkeleton';
+import { useHaptics } from '../../../../../util/haptics';
+import ComponentErrorBoundary from '../../../ComponentErrorBoundary';
+import { usePerpsMarketData } from '../../hooks';
+import type { PerpsMarketDetailSectionState } from '../../hooks/usePerpsMarketDetailSession';
+import { usePerpsProChartExpanded } from '../../hooks/usePerpsProChartExpanded';
+import { usePerpsVisibleCandleCount } from '../../hooks/usePerpsVisibleCandleCount';
+import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
+import { useHasExistingPosition } from '../../hooks/useHasExistingPosition';
+import { useIsPriceDeviatedAboveThreshold } from '../../hooks/useIsPriceDeviatedAboveThreshold';
+import { usePerpsLiveCandles } from '../../hooks/stream/usePerpsLiveCandles';
+import { usePerpsLiveOrders } from '../../hooks/stream/usePerpsLiveOrders';
+import { getPerpsChartAnalyticsProperties } from '../../utils/chartAnalytics';
+import { matchesPerpsProvider } from '../../utils/marketUtils';
 import {
   buildChartOverlayLines,
   getChartLimitOrderLines,
-} from '../../../utils/chartOverlayLines';
-import PerpsAdvancedChart from '../../../components/PerpsAdvancedChart/PerpsAdvancedChart';
-import { CandlePeriodSelector } from '../../../../Charts/CandlePeriodSelector';
-import PerpsChartFullscreenModal from '../../../components/PerpsChartFullscreenModal/PerpsChartFullscreenModal';
-import PerpsOHLCVBar from '../../../components/PerpsOHLCVBar';
-import PerpsPriceDeviationWarning from '../../../components/PerpsPriceDeviationWarning';
-import { type OhlcData } from '../../../components/TradingViewChart';
-import PerpsMarketSummary from '../../../components/PerpsMarketSummary';
+} from '../../utils/chartOverlayLines';
+import PerpsAdvancedChart from '../PerpsAdvancedChart/PerpsAdvancedChart';
+import { CandlePeriodSelector } from '../../../Charts/CandlePeriodSelector';
+import PerpsChartFullscreenModal from '../PerpsChartFullscreenModal/PerpsChartFullscreenModal';
+import PerpsOHLCVBar from '../PerpsOHLCVBar';
+import PerpsPriceDeviationWarning from '../PerpsPriceDeviationWarning';
+import { type OhlcData } from '../TradingViewChart';
+import PerpsMarketSummary from '../PerpsMarketSummary';
 
-// Panel stays 344px (Figma): 288 chart + 32 nav row + 8 gap + 16 padding.
-const PRO_CHART_HEIGHT = 288;
+// Section stays 344px (Figma): 288 chart + 32 nav row + 8 gap + 16 padding.
+const CHART_HEIGHT = 288;
+// Invisible strip over the chart's left edge. iOS starts its back swipe from
+// screen-left, which otherwise steals horizontal chart gestures.
+const EDGE_GUARD_STYLE = {
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  bottom: 0,
+  width: 15,
+  zIndex: 10,
+} as const;
 /**
  * Typed button-clicked labels for the Pro chart collapse/expand analytics
  * (mirrors the local-constant pattern used by e.g. `COMPETITION_BANNER_BUTTON`),
@@ -76,7 +84,35 @@ const PRO_CHART_BUTTON = {
   COLLAPSE_CHART: 'collapse_chart',
   EXPAND_CHART: 'expand_chart',
 } as const;
-interface PerpsProChartPanelProps {
+export interface PerpsMarketChartSectionTestIDs {
+  summary: string;
+  price: string;
+  priceChange: string;
+  priceAlertsButton: string;
+  toggleButton?: string;
+  panel?: string;
+  content?: string;
+  nav?: string;
+  periodSelector: string;
+  fullscreenButton: string;
+  ohlcv: string;
+  skeleton: string;
+  priceDeviationWarning: string;
+  edgeGuard: string;
+}
+
+export interface PerpsMarketChartSectionProps {
+  /** Test IDs for the section's elements; owned by the screen using it. */
+  testIDs: PerpsMarketChartSectionTestIDs;
+  /** Label reported by the chart's error boundary. */
+  errorBoundaryLabel: string;
+  /**
+   * Shows the collapse/expand button (persisted preference). When false the
+   * chart is always expanded.
+   */
+  collapsible?: boolean;
+  /** Bump to remount the inline chart (e.g. pull-to-refresh). */
+  chartResetKey?: number;
   symbol: string;
   selectedCandlePeriod: CandlePeriod;
   effectiveChartLibrary: string;
@@ -111,14 +147,23 @@ interface PerpsProChartPanelProps {
     contextKey: string,
   ) => void;
   onFreshDelivery?: () => void;
-  /** Measured height of the summary row, used as the header crossfade threshold. */
+  /** Rendered above the price summary, inside the measured summary area. */
+  summaryHeader?: React.ReactNode;
+  /**
+   * Measured height of the summary area (`summaryHeader` plus the price row),
+   * used as the header crossfade threshold.
+   */
   onSummaryLayout?: (event: LayoutChangeEvent) => void;
 }
 
 /**
- * Pro Token + Chart section composed from the existing Lite chart stack.
+ * Price summary + chart section shared by the Lite and Pro market screens.
  */
-const PerpsProChartPanel = ({
+const PerpsMarketChartSection = ({
+  testIDs,
+  errorBoundaryLabel,
+  collapsible = false,
+  chartResetKey = 0,
   symbol,
   providerId,
   selectedCandlePeriod,
@@ -134,11 +179,14 @@ const PerpsProChartPanel = ({
   onResolvedStateChange,
   onFreshDelivery,
   marketId: marketIdProp,
+  summaryHeader,
   onSummaryLayout,
-}: PerpsProChartPanelProps) => {
+}: PerpsMarketChartSectionProps) => {
   const { track } = usePerpsEventTracking();
   const { playSelection } = useHaptics();
-  const { isChartExpanded, setChartExpanded } = usePerpsProChartExpanded();
+  const { isChartExpanded: isChartExpandedPreference, setChartExpanded } =
+    usePerpsProChartExpanded();
+  const isChartExpanded = collapsible ? isChartExpandedPreference : true;
   const navigation = useNavigation<AppNavigationProp>();
   const isPriceAlertsEnabled = useSelector(selectPerpsPriceAlertsEnabledFlag);
   const { visibleCandleCount, onVisibleCandleCountChange } =
@@ -148,7 +196,7 @@ const PerpsProChartPanel = ({
   const [inlineViewportRevision, setInlineViewportRevision] = useState(0);
   const [ohlcData, setOhlcData] = useState<OhlcData | null>(null);
 
-  // Pro-only: the Advanced Chart unmounts while collapsed, so drop its last
+  // The Advanced Chart unmounts while collapsed, so drop its last
   // reported close. Symbol/period resets are owned by
   // `usePerpsSyncedChartPrice` (same as Lite).
   useEffect(() => {
@@ -318,20 +366,17 @@ const PerpsProChartPanel = ({
   ]);
 
   let chartContent: React.ReactNode = (
-    <ChartCandleSkeleton
-      height={PRO_CHART_HEIGHT}
-      testID={PerpsProMarketViewSelectorsIDs.CHART_SKELETON}
-    />
+    <ChartCandleSkeleton height={CHART_HEIGHT} testID={testIDs.skeleton} />
   );
   if (isMarketContextReady) {
     chartContent = (
       <PerpsAdvancedChart
-        key={`${symbol}|${providerId ?? ''}|${marketContextKey}|${inlineViewportRevision}`}
+        key={`${symbol}|${providerId ?? ''}|${marketContextKey}|${inlineViewportRevision}|${chartResetKey}`}
         symbol={symbol}
         providerId={providerId}
         interval={selectedCandlePeriod}
         visibleCandleCount={visibleCandleCount}
-        height={PRO_CHART_HEIGHT}
+        height={CHART_HEIGHT}
         tpslLines={tpslLines}
         positionSize={existingPosition?.size}
         // marketData still holds the previous market until the new fetch lands.
@@ -355,66 +400,67 @@ const PerpsProChartPanel = ({
 
   return (
     <>
-      <PerpsMarketSummary
-        providerId={providerId ?? marketData?.providerId}
-        symbol={symbol}
-        currentPrice={currentPrice}
-        testID={PerpsProMarketViewSelectorsIDs.MARKET_SUMMARY}
-        testIDPrice={PerpsProMarketViewSelectorsIDs.MARKET_PRICE}
-        testIDChange={PerpsProMarketViewSelectorsIDs.MARKET_PRICE_CHANGE}
-        onLayout={onSummaryLayout}
-        endAccessory={
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            gap={2}
-          >
-            {isPriceAlertsEnabled && (
+      <View onLayout={onSummaryLayout}>
+        {summaryHeader}
+        <PerpsMarketSummary
+          providerId={providerId ?? marketData?.providerId}
+          symbol={symbol}
+          currentPrice={currentPrice}
+          testID={testIDs.summary}
+          testIDPrice={testIDs.price}
+          testIDChange={testIDs.priceChange}
+          endAccessory={
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+              gap={2}
+            >
+              {isPriceAlertsEnabled && (
+                <ButtonIcon
+                  iconName={IconName.Notification}
+                  size={ButtonIconSize.Md}
+                  variant={ButtonIconVariant.Filled}
+                  onPress={handlePriceAlertsPress}
+                  isDisabled={!isMarketContextReady}
+                  accessibilityLabel={strings('perps.price_alerts.open')}
+                  testID={testIDs.priceAlertsButton}
+                />
+      </View>
+            )}
+            {collapsible && (
               <ButtonIcon
-                iconName={IconName.Notification}
+                iconName={IconName.Candlestick}
                 size={ButtonIconSize.Md}
                 variant={ButtonIconVariant.Filled}
-                onPress={handlePriceAlertsPress}
-                accessibilityLabel={strings('perps.price_alerts.open')}
-                testID={
-                  PerpsProMarketViewSelectorsIDs.CHART_PRICE_ALERTS_BUTTON
-                }
+                onPress={() => handleToggleChartExpanded(!isChartExpanded)}
+                testID={testIDs.toggleButton}
+                accessibilityLabel={strings(
+                  isChartExpanded
+                    ? 'perps.market_details.collapse_chart'
+                    : 'perps.market_details.expand_chart',
+                )}
+                accessibilityState={{ expanded: isChartExpanded }}
               />
             )}
-            <ButtonIcon
-              iconName={IconName.Candlestick}
-              size={ButtonIconSize.Md}
-              variant={ButtonIconVariant.Filled}
-              onPress={() => handleToggleChartExpanded(!isChartExpanded)}
-              testID={PerpsProMarketViewSelectorsIDs.CHART_TOGGLE_BUTTON}
-              accessibilityLabel={strings(
-                isChartExpanded
-                  ? 'perps.market_details.collapse_chart'
-                  : 'perps.market_details.expand_chart',
-              )}
-              accessibilityState={{ expanded: isChartExpanded }}
-            />
           </Box>
         }
       />
       {isChartExpanded ? (
         <Animated.View
-          entering={FadeIn.duration(AnimationDuration.Fast)}
-          exiting={FadeOut.duration(AnimationDuration.Fast)}
+          entering={
+            collapsible ? FadeIn.duration(AnimationDuration.Fast) : undefined
+          }
+          exiting={
+            collapsible ? FadeOut.duration(AnimationDuration.Fast) : undefined
+          }
         >
-          <Box
-            testID={PerpsProMarketViewSelectorsIDs.CHART_PANEL}
-            className="my-2 p-2"
-          >
-            <Box
-              testID={PerpsProMarketViewSelectorsIDs.CHART_CONTENT}
-              className="gap-2"
-            >
+          <Box testID={testIDs.panel} className="my-2 p-2">
+            <Box testID={testIDs.content} className="gap-2">
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 className="gap-6"
-                testID={PerpsProMarketViewSelectorsIDs.CHART_NAV}
+                testID={testIDs.nav}
               >
                 <CandlePeriodSelector
                   selectedPeriod={selectedCandlePeriod}
@@ -427,25 +473,31 @@ const PerpsProChartPanel = ({
                   moreButtonClassName="h-8 rounded-lg px-1"
                   textVariant={TextVariant.BodySm}
                   fillWidth
-                  testID={PerpsProMarketViewSelectorsIDs.CHART_PERIOD_SELECTOR}
+                  testID={testIDs.periodSelector}
                 />
                 <ButtonIcon
                   iconName={IconName.Expand}
                   size={ButtonIconSize.Sm}
                   onPress={handleFullscreenChartOpen}
-                  testID={
-                    PerpsProMarketViewSelectorsIDs.CHART_FULLSCREEN_BUTTON
-                  }
+                  isDisabled={!isMarketContextReady}
+                  testID={testIDs.fullscreenButton}
                   accessibilityLabel={strings(
                     'perps.market_details.fullscreen_chart',
                   )}
                 />
               </Box>
               <ComponentErrorBoundary
-                componentLabel="PerpsProMarketChart"
+                componentLabel={errorBoundaryLabel}
                 onError={onChartError}
               >
                 <Box className="relative">
+                  {Platform.OS === 'ios' && (
+                    <View
+                      style={EDGE_GUARD_STYLE}
+                      pointerEvents="box-only"
+                      testID={testIDs.edgeGuard}
+                    />
+                  )}
                   {isMarketContextReady && ohlcData ? (
                     <Box className="absolute inset-x-0 top-0 z-10">
                       <PerpsOHLCVBar
@@ -454,7 +506,7 @@ const PerpsProChartPanel = ({
                         low={ohlcData.low}
                         close={ohlcData.close}
                         volume={ohlcData.volume}
-                        testID={PerpsProMarketViewSelectorsIDs.CHART_OHLCV}
+                        testID={testIDs.ohlcv}
                       />
                     </Box>
                   ) : null}
@@ -466,9 +518,9 @@ const PerpsProChartPanel = ({
         </Animated.View>
       ) : null}
       {isTradingHalted && !isLoadingTradingHalted ? (
-        <PerpsPriceDeviationWarning
-          testID={PerpsProMarketViewSelectorsIDs.CHART_PRICE_DEVIATION_WARNING}
-        />
+        <Box className="mb-4 px-4">
+          <PerpsPriceDeviationWarning testID={testIDs.priceDeviationWarning} />
+        </Box>
       ) : null}
       {isMarketContextReady && (
         <PerpsChartFullscreenModal
@@ -493,4 +545,4 @@ const PerpsProChartPanel = ({
   );
 };
 
-export default PerpsProChartPanel;
+export default PerpsMarketChartSection;

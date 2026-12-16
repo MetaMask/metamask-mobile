@@ -1287,7 +1287,7 @@ describe('PerpsMarketDetailsView', () => {
     });
   });
 
-  it('scopes position, orders and market metadata to the opened exchange', () => {
+  it('scopes position and market metadata to the opened exchange', () => {
     const { usePerpsMarketData } = jest.requireMock('../../hooks');
     const { useSelector } = jest.requireMock('react-redux');
     const mockSelectPerpsEligibility = jest.requireMock(
@@ -1308,44 +1308,6 @@ describe('PerpsMarketDetailsView', () => {
       maxLeverage: '40x',
       providerId: 'lighter',
     };
-    const baseOrder = {
-      symbol: 'BTC',
-      orderType: 'limit',
-      size: '1',
-      originalSize: '1',
-      filledSize: '0',
-      remainingSize: '1',
-      status: 'open',
-      timestamp: MOCK_NOW_MS,
-      lastUpdated: MOCK_NOW_MS,
-      detailedOrderType: 'Limit Order',
-      isTrigger: false,
-      reduceOnly: false,
-    };
-    mockUsePerpsOpenOrdersImpl.mockReturnValue({
-      orders: [
-        {
-          ...baseOrder,
-          id: 'hl-order',
-          orderId: 'hl-order',
-          side: 'buy',
-          price: '40000',
-          providerId: 'hyperliquid',
-        },
-        {
-          ...baseOrder,
-          id: 'lighter-order',
-          orderId: 'lighter-order',
-          side: 'sell',
-          price: '50000',
-          providerId: 'lighter',
-        },
-      ],
-      refresh: mockRefreshOrders,
-      isLoading: false,
-      error: null,
-    });
-
     const { getByTestId } = renderWithProvider(
       <PerpsConnectionProvider>
         <PerpsMarketDetailsView />
@@ -1359,9 +1321,6 @@ describe('PerpsMarketDetailsView', () => {
     expect(usePerpsMarketData).toHaveBeenLastCalledWith(
       expect.objectContaining({ asset: 'BTC', providerId: 'lighter' }),
     );
-    expect(
-      getByTestId('mock-perps-advanced-chart').props.tpslLines.limitOrders,
-    ).toEqual([{ id: 'lighter-order', price: '50000', side: 'sell' }]);
   });
 
   it('navigates to Perps price alerts with szDecimals from the market', () => {
@@ -2676,6 +2635,47 @@ describe('PerpsMarketDetailsView', () => {
           sections: expect.objectContaining({ chart: 'loading' }),
         }),
       );
+    });
+
+    it('counts one chart delivery per candle update on the Lightweight fallback', async () => {
+      mockRouteParams.market = {
+        symbol: 'BTC',
+        name: 'Bitcoin',
+        price: '$45,000.00',
+        change24h: '+$1,125.00',
+        change24hPercent: '+2.50%',
+        volume: '$1.23B',
+        maxLeverage: '40x',
+      };
+      const renderView = () => (
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>
+      );
+      const { getByTestId, rerender } = renderWithProvider(renderView(), {
+        state: initialState,
+      });
+
+      await act(async () => {
+        getByTestId('mock-perps-advanced-chart').props.onError(
+          'Advanced chart unavailable',
+        );
+      });
+      const chartRevision = () =>
+        (
+          mockUsePerpsMarketDetailSession.mock.calls.at(-1)?.[0] as {
+            deliveryRevisions: { chart: number };
+          }
+        ).deliveryRevisions.chart;
+      const revisionBefore = chartRevision();
+
+      mockUsePerpsLiveCandles.mockReturnValue({
+        ...defaultLiveCandles(),
+        deliveryRevision: 1,
+      });
+      rerender(renderView());
+
+      expect(chartRevision()).toBe(revisionBefore + 1);
     });
 
     it('passes YearToDate pagination to advanced chart and uses its latest price for the header', async () => {

@@ -81,7 +81,7 @@ import {
   getPerpsChartAnalyticsProperties,
   PERPS_CONFIGURED_CHART_LIBRARY,
 } from '../../utils/chartAnalytics';
-import PerpsProChartPanel from './components/PerpsProChartPanel';
+import PerpsMarketChartSection from '../../components/PerpsMarketChartSection';
 import PerpsMarketHeader, {
   createProMarketHeaderTestIDs,
 } from '../../components/PerpsMarketHeader';
@@ -95,6 +95,24 @@ import PerpsProPositionsPanel from './components/PerpsProPositionsPanel';
 import { createStyles } from './PerpsProMarketView.styles';
 import { canonicalizeOrderPrice } from '../../utils/triggerOrderValidation';
 import { usePerpsProSectionReadiness } from './hooks/usePerpsProSectionReadiness';
+
+const PRO_CHART_TEST_IDS = {
+  summary: PerpsProMarketViewSelectorsIDs.MARKET_SUMMARY,
+  price: PerpsProMarketViewSelectorsIDs.MARKET_PRICE,
+  priceChange: PerpsProMarketViewSelectorsIDs.MARKET_PRICE_CHANGE,
+  priceAlertsButton: PerpsProMarketViewSelectorsIDs.CHART_PRICE_ALERTS_BUTTON,
+  toggleButton: PerpsProMarketViewSelectorsIDs.CHART_TOGGLE_BUTTON,
+  panel: PerpsProMarketViewSelectorsIDs.CHART_PANEL,
+  content: PerpsProMarketViewSelectorsIDs.CHART_CONTENT,
+  nav: PerpsProMarketViewSelectorsIDs.CHART_NAV,
+  periodSelector: PerpsProMarketViewSelectorsIDs.CHART_PERIOD_SELECTOR,
+  fullscreenButton: PerpsProMarketViewSelectorsIDs.CHART_FULLSCREEN_BUTTON,
+  ohlcv: PerpsProMarketViewSelectorsIDs.CHART_OHLCV,
+  skeleton: PerpsProMarketViewSelectorsIDs.CHART_SKELETON,
+  priceDeviationWarning:
+    PerpsProMarketViewSelectorsIDs.CHART_PRICE_DEVIATION_WARNING,
+  edgeGuard: PerpsProMarketViewSelectorsIDs.CHART_EDGE_GUARD,
+};
 
 interface PerpsProOrderBookColumnProps {
   symbol: string;
@@ -721,7 +739,10 @@ const PerpsProMarketView = ({
               testID={PerpsProMarketViewSelectorsIDs.HEADER_SPACER}
             />
           )}
-          <PerpsProChartPanel
+          <PerpsMarketChartSection
+            collapsible
+            testIDs={PRO_CHART_TEST_IDS}
+            errorBoundaryLabel="PerpsProMarketChart"
             symbol={market.symbol}
             providerId={market.providerId}
             selectedCandlePeriod={selectedCandlePeriod}
@@ -741,7 +762,7 @@ const PerpsProMarketView = ({
             }
             onSummaryLayout={handleMarketSummaryLayout}
           />
-          {/* The chart's own height (`PerpsProChartPanel`) animates when
+          {/* The chart's own height (`PerpsMarketChartSection`) animates when
               expanded/collapsed above this point — wrap everything that would
               otherwise jump when that happens so it slides into place. */}
           <Animated.View

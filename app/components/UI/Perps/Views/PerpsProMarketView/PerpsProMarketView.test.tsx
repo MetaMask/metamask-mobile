@@ -204,7 +204,7 @@ const mockUsePerpsMarketDetailSession = jest.fn((_params?: unknown) => ({
   liveResetKey: 'detail-session',
 }));
 
-const mockPerpsProChartPanel = jest.fn(
+const mockPerpsMarketChartSection = jest.fn(
   ({
     symbol,
     selectedCandlePeriod,
@@ -278,9 +278,9 @@ const mockBalanceBottomSheet = jest.fn(
     ) : null,
 );
 
-jest.mock('./components/PerpsProChartPanel', () => ({
+jest.mock('../../components/PerpsMarketChartSection', () => ({
   __esModule: true,
-  default: (props: MockChartPanelProps) => mockPerpsProChartPanel(props),
+  default: (props: MockChartPanelProps) => mockPerpsMarketChartSection(props),
 }));
 
 jest.mock('../../components/PerpsBalanceBottomSheet', () => ({
@@ -811,7 +811,7 @@ describe('PerpsProMarketView', () => {
 
     renderView();
 
-    expect(mockPerpsProChartPanel).toHaveBeenLastCalledWith(
+    expect(mockPerpsMarketChartSection).toHaveBeenLastCalledWith(
       expect.objectContaining({ providerId: 'lighter' }),
     );
   });
@@ -1014,7 +1014,7 @@ describe('PerpsProMarketView', () => {
 
     fireEvent.press(getByTestId('mock-more-period-option'));
 
-    expect(mockPerpsProChartPanel).toHaveBeenLastCalledWith(
+    expect(mockPerpsMarketChartSection).toHaveBeenLastCalledWith(
       expect.objectContaining({
         selectedCandlePeriod: CandlePeriod.FourHours,
       }),
@@ -1067,7 +1067,7 @@ describe('PerpsProMarketView', () => {
   it('wires the chart-synced price into the compact header', () => {
     renderView();
 
-    expect(mockPerpsProChartPanel).toHaveBeenCalledWith(
+    expect(mockPerpsMarketChartSection).toHaveBeenCalledWith(
       expect.objectContaining({
         currentPrice: expect.any(Number),
         onLatestPriceChange: expect.any(Function),
