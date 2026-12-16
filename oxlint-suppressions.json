@@ -2466,9 +2466,6 @@
     "typescript/no-floating-promises": {
       "count": 1
     },
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -4970,7 +4967,7 @@
   },
   "app/components/UI/Money/Views/MoneyAccountStatusView/MoneyAccountStatusView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Money/Views/MoneyAccountStatusView/MoneyAccountStatusView.view.test.tsx": {
@@ -5426,7 +5423,7 @@
   },
   "app/components/UI/Money/utils/moneyAccountTransactions.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 17
+      "count": 16
     }
   },
   "app/components/UI/Money/utils/moneyActivityFiat.test.ts": {
@@ -5849,9 +5846,6 @@
     "react-hooks/rules-of-hooks": {
       "count": 1
     },
-    "typescript/await-thenable": {
-      "count": 6
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     },
@@ -5861,7 +5855,7 @@
   },
   "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 10
+      "count": 9
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
@@ -10109,11 +10103,8 @@
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/BankDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
-      "count": 3
+      "count": 2
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -10285,7 +10276,7 @@
   },
   "app/components/UI/Ramp/Views/OrderDetails/OrderDetails.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -13350,7 +13341,7 @@
   },
   "app/components/UI/Tokens/index.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
@@ -14340,7 +14331,7 @@
   },
   "app/components/Views/CashTokensFullView/CashTokensFullView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -16321,7 +16312,7 @@
   },
   "app/components/Views/Settings/SecuritySettings/SecuritySettings.tsx": {
     "typescript/no-floating-promises": {
-      "count": 3
+      "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -20492,7 +20483,7 @@
   },
   "app/core/Engine/controllers/transaction-pay-controller/paymentoverride-callback.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 2
     }
   },
   "app/core/Engine/controllers/transaction-pay-controller/polymarket-callbacks.test.ts": {
