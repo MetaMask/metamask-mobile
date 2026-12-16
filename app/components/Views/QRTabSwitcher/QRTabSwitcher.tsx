@@ -69,6 +69,13 @@ export interface QRTabSwitcherParams {
   initialScreen?: QRTabSwitcherScreens;
   disableTabber?: boolean;
   origin?: string;
+  /**
+   * Verified hostname of the site that asked for the scan, shown on the
+   * camera screen when `origin` is `AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST`.
+   * Omit it when the requester's identity can't be verified (WalletConnect,
+   * SDK, MetaMask Connect); the scanner then shows "External app".
+   */
+  requesterName?: string;
   networkName?: string;
 }
 
@@ -80,13 +87,14 @@ const QRTabSwitcher = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const messenger = useMessenger<RouteMessengerInstance>();
-  const { onScanError, onScanSuccess, onStartScan, origin } =
+  const { onScanError, onScanSuccess, onStartScan, origin, requesterName } =
     route.params as QRTabSwitcherParams;
 
   const isAddDeviceOrigin = origin === Routes.ONBOARDING.ADD_DEVICE_TO_WALLET;
   const presentation = useSelector(selectQrSyncPresentation);
   const shouldShowOtpSheet = useSelector(selectQrSyncShouldShowOtpSheet);
   const hasOpenedVerificationSheetRef = useRef(false);
+  const isLeavingAddDeviceFlowRef = useRef(false);
 
   const showVerificationSheet = useCallback(() => {
     showAddDeviceVerificationSheet(navigation);
@@ -156,6 +164,7 @@ const QRTabSwitcher = () => {
     // waiting UI is still device-linked. Skipping cancel + goBack only pops the
     // scanner and AddDevice remounts the same waiting screen.
     if (isAddDeviceOrigin) {
+      isLeavingAddDeviceFlowRef.current = true;
       Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
         () => undefined,
       );
@@ -198,6 +207,10 @@ const QRTabSwitcher = () => {
     );
   }
 
+  if (isAddDeviceOrigin && isLeavingAddDeviceFlowRef.current) {
+    return null;
+  }
+
   if (isAddDeviceOrigin && presentation === 'device-linked') {
     return <DeviceAdded onCancel={goBack} />;
   }
@@ -210,6 +223,7 @@ const QRTabSwitcher = () => {
           onScanSuccess={resolvedOnScanSuccess ?? (() => undefined)}
           onStartScan={onStartScan}
           origin={origin}
+          requesterName={requesterName}
           shouldDismissOnScan={
             origin !== Routes.ONBOARDING.ADD_DEVICE_TO_WALLET
           }

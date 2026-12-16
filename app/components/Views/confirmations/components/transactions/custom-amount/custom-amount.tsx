@@ -93,7 +93,6 @@ export const CustomAmount: React.FC<CustomAmountProps> = React.memo((props) => {
         cursorVisible
           ? {
               animated: true,
-              style: styles.cursor,
               testID: 'custom-amount-cursor',
             }
           : false

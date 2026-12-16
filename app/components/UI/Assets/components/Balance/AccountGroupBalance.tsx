@@ -32,8 +32,8 @@ import { Skeleton } from '../../../../../component-library/components-temp/Skele
 import { useFormatters } from '../../../../hooks/useFormatters';
 import usePrevious from '../../../../hooks/usePrevious';
 import AccountGroupBalanceChange from '../../components/BalanceChange/AccountGroupBalanceChange';
-import BalanceEmptyState from '../../../BalanceEmptyState';
 import WalletHomePostOnboardingEntry from '../../../WalletHomeFundingList/WalletHomePostOnboardingEntry';
+import WalletHomeZeroBalanceEntry from '../../../WalletHomeFundingList/WalletHomeZeroBalanceEntry';
 import { useRampNavigation } from '../../../Ramp/hooks/useRampNavigation';
 import { useWalletHomeOnboardingChecklistFundPress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistFundPress';
 import { useWalletHomeOnboardingChecklistReceivePress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress';
@@ -230,8 +230,11 @@ const AccountGroupBalance = ({
 
   const renderBalanceOrEmpty = () =>
     !isLoading && shouldShowEmptyState ? (
-      <BalanceEmptyState
+      <WalletHomeZeroBalanceEntry
         testID={WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER}
+        balanceHeader={renderPrivacyToggleBalance({
+          includeBalanceChange: false,
+        })}
       />
     ) : (
       renderPrivacyToggleBalance({ includeBalanceChange: true })

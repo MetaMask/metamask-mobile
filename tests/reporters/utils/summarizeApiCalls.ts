@@ -1,15 +1,19 @@
 import type {
   ApiCallsSummary,
   ApiEndpointSummary,
+  ApiKind,
   NetworkLogEntry,
 } from '../types';
 import { classifyApiCall } from './classifyApiCall';
 import { sanitizeApiCallUrl } from './sanitizeApiCallUrl';
 
-export const DEFAULT_TOP_ENDPOINTS = 10;
+export const DEFAULT_TOP_ENDPOINTS = Number.POSITIVE_INFINITY;
 const UNKNOWN_HOST = 'unknown';
 
-function isFailedCall(call: NetworkLogEntry): boolean {
+function isFailedCall(call: NetworkLogEntry, kind: ApiKind): boolean {
+  if (kind === 'proxy_tunnel') {
+    return false;
+  }
   const { status } = call;
   return typeof status !== 'number' || !(status >= 100) || status >= 400;
 }
@@ -30,10 +34,13 @@ function getHost(sanitizedUrl: string): string {
  * `apiCalls` is an array (including empty): returns `status: 'captured'`.
  *
  * Top endpoints list `app` requests first so noise (local mock server polls,
- * telemetry) cannot crowd them out of the cap.
+ * telemetry, OS traffic) cannot crowd them out if a caller passes a finite
+ * `topN` cap. By default every endpoint is kept (`DEFAULT_TOP_ENDPOINTS = Infinity`)
+ * so the sum of endpoint counts equals `total`.
  *
- * A call counts as failed when its status is >= 400 or is missing / 0 (HAR
- * reports aborted or blocked requests without a real status).
+ * A call counts as failed when its status is >= 400 or is missing / 0, except
+ * for `proxy_tunnel` entries (CONNECT / authority-only status 0), which are
+ * TLS-intercepting proxy artifacts and not app failures.
  */
 export function summarizeApiCalls(
   apiCalls: NetworkLogEntry[] | null | undefined,
@@ -50,6 +57,7 @@ export function summarizeApiCalls(
 
   const endpoints = new Map<string, ApiEndpointSummary>();
   const byHost = new Map<string, number>();
+  const byKind: Partial<Record<ApiKind, number>> = {};
   const appEndpoints = new Set<string>();
   let failed = 0;
   let appTotal = 0;
@@ -58,10 +66,9 @@ export function summarizeApiCalls(
   for (const call of apiCalls) {
     const method = (call.method || 'GET').toUpperCase();
     const url = sanitizeApiCallUrl(call.url);
-    const key = `${method} ${url}`;
-    const callFailed = isFailedCall(call);
-
-    const kind = classifyApiCall(method, url);
+    const kind = classifyApiCall(method, url, call.status);
+    const key = `${method} ${kind} ${url}`;
+    const callFailed = isFailedCall(call, kind);
 
     const endpoint = endpoints.get(key) ?? {
       method,
@@ -76,6 +83,8 @@ export function summarizeApiCalls(
       failed += 1;
     }
     endpoints.set(key, endpoint);
+
+    byKind[kind] = (byKind[kind] ?? 0) + 1;
 
     if (kind === 'app') {
       appTotal += 1;
@@ -94,15 +103,16 @@ export function summarizeApiCalls(
       countB - countA || hostA.localeCompare(hostB),
   );
 
-  const topEndpoints = [...endpoints.values()]
-    .sort(
-      (a, b) =>
-        Number(b.kind === 'app') - Number(a.kind === 'app') ||
-        b.count - a.count ||
-        a.url.localeCompare(b.url) ||
-        a.method.localeCompare(b.method),
-    )
-    .slice(0, topN);
+  const sortedEndpoints = [...endpoints.values()].sort(
+    (a, b) =>
+      Number(b.kind === 'app') - Number(a.kind === 'app') ||
+      b.count - a.count ||
+      a.url.localeCompare(b.url) ||
+      a.method.localeCompare(b.method),
+  );
+  const topEndpoints = Number.isFinite(topN)
+    ? sortedEndpoints.slice(0, topN)
+    : sortedEndpoints;
 
   return {
     status: 'captured',
@@ -111,6 +121,7 @@ export function summarizeApiCalls(
     duplicates: apiCalls.length - endpoints.size,
     failed,
     byHost: Object.fromEntries(sortedHosts),
+    byKind,
     app: {
       total: appTotal,
       unique: appEndpoints.size,

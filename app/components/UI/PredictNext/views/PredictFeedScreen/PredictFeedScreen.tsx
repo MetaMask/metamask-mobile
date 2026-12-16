@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   ActivityIndicator,
@@ -32,7 +33,10 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useFeed } from '../../hooks/useFeed';
+import { focusManager, useQueryClient } from '@tanstack/react-query';
+import { getFeedQueryOptions, useFeed } from '../../hooks/useFeed';
+import { useNetworkTierState } from '../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useEventsWithLiveData } from '../../hooks/useEventsWithLiveData';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
@@ -52,6 +56,7 @@ import { useLiveWindowCardEvents } from '../../hooks/useLiveWindowCardEvents';
 import type {
   PredictEntityId,
   PredictEvent,
+  PredictFeedId,
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
@@ -70,6 +75,10 @@ import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featu
 
 const FEED_PAGE_LIMIT = 20;
 const FEED_PARAMS = { limit: FEED_PAGE_LIMIT };
+const CATEGORY_PREFETCH_LIMIT = 2;
+const isAppFocused = (): boolean => focusManager.isFocused();
+const subscribeToAppFocus = (listener: () => void): (() => void) =>
+  focusManager.subscribe(listener);
 /**
  * Featured cards mounted per batch: about one screenful. A cached tab mounts
  * synchronously, so a full page (20 cards) would hold the frame for half a
@@ -112,6 +121,7 @@ interface PredictFeedContentProps {
   initialTab: FeedScreenTab;
   /** The Home Category chip's Feed key, when one opened the screen. */
   categoryFeedId?: string;
+  isCategoryScreen: boolean;
   onBack: () => void;
   onOpenEvent: (event: PredictEvent) => void;
 }
@@ -255,11 +265,21 @@ const PredictFeedContent = ({
   tabs,
   initialTab,
   categoryFeedId,
+  isCategoryScreen,
   onBack,
   onOpenEvent,
 }: PredictFeedContentProps) => {
   const tw = useTailwind();
   const isFocused = useIsFocused();
+  const isForeground = useSyncExternalStore(subscribeToAppFocus, isAppFocused);
+  const queryClient = useQueryClient();
+  const { tier: networkTier, isResolved: isNetworkResolved } =
+    useNetworkTierState();
+  const [hardwareTier] = useState(getHardwareTier);
+  const prefetch = useRef<{
+    attempted: Set<PredictFeedId>;
+    pending?: Promise<unknown>;
+  }>({ attempted: new Set() });
   const listContentContainerStyle = useMemo(() => tw.style('px-3 pb-6'), [tw]);
   const listSwitchingStyle = useMemo(() => tw.style('opacity-50'), [tw]);
   const [selectedTabId, setSelectedTabId] = useState(initialTab.id);
@@ -279,6 +299,70 @@ const PredictFeedContent = ({
     isLoading,
     refetch,
   } = useFeed(venueId, activeTab.feedId, FEED_PARAMS);
+
+  const canPrefetchCategoryTabs =
+    isCategoryScreen &&
+    tabs.length > 1 &&
+    isFocused &&
+    isForeground &&
+    !isSwitchingTab &&
+    data !== undefined &&
+    !isError &&
+    isNetworkResolved &&
+    networkTier !== 'NONE' &&
+    networkTier !== 'SLOW_CELLULAR' &&
+    hardwareTier !== 'LOW';
+
+  useEffect(() => {
+    if (!canPrefetchCategoryTabs) {
+      return;
+    }
+
+    // Warm at most two uncached first pages per screen. This keeps speculative
+    // pages from crowding the service's list-event snapshot cache. The feed
+    // service keeps its transport retry policy; the UI doesn't retry a failed
+    // prefetch. Opening the tab still fetches normally.
+    let stopped = false;
+    const state = prefetch.current;
+    const warmTabs = async (): Promise<void> => {
+      // An earlier pass can still be finishing after a tab or focus change.
+      if (state.pending) {
+        await state.pending;
+      }
+      for (const tab of tabs) {
+        if (
+          stopped ||
+          !isAppFocused() ||
+          state.attempted.size >= CATEGORY_PREFETCH_LIMIT
+        ) {
+          break;
+        }
+        const options = getFeedQueryOptions(venueId, tab.feedId, FEED_PARAMS);
+        const query = queryClient.getQueryState(options.queryKey);
+        if (
+          tab.feedId !== activeTab.feedId &&
+          !state.attempted.has(tab.feedId) &&
+          query?.data === undefined &&
+          query?.status !== 'error'
+        ) {
+          state.attempted.add(tab.feedId);
+          state.pending = queryClient
+            .infiniteQuery({ ...options, pages: 1, retry: false })
+            .catch(() => undefined);
+          await state.pending;
+          state.pending = undefined;
+        }
+      }
+    };
+    warmTabs().catch(() => undefined);
+
+    return (): void => {
+      // Stop scheduling more tabs. A pending read may now be visible, so let
+      // the shared query finish.
+      stopped = true;
+    };
+  }, [activeTab.feedId, canPrefetchCategoryTabs, queryClient, tabs, venueId]);
+
   const activeTabIdRef = useRef(activeTab.id);
   // The live block is the list's header, so it stays mounted when it
   // scrolls out of view. Its cards release their live odds, index watch and
@@ -713,12 +797,16 @@ export const PredictFeedScreen = () => {
   return (
     <PredictFeedContent
       // A changed tab set restarts the tab selection.
-      key={definition.tabs.map(({ id }) => id).join()}
+      key={`${venueId}:${definition.tabs.map(({ id }) => id).join()}`}
       venueId={venueId}
       definition={definition}
       tabs={definition.tabs}
       initialTab={initialTab}
       categoryFeedId={categoryFeedId}
+      isCategoryScreen={
+        capabilities.status === 'ready' &&
+        capabilities.descriptor.categories.some((id) => id === definition.id)
+      }
       onBack={handleBack}
       onOpenEvent={handleOpenEvent}
     />
