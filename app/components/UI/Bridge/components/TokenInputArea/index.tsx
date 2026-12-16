@@ -557,6 +557,7 @@ export const TokenInputArea = forwardRef<
                 networkName={networkName}
                 testID={testID}
                 onPress={handleTokenButtonPress}
+                accessibilityLabel={`${strings(tokenButtonText)} ${token?.symbol ?? ''}`.trim()}
                 securityBadgeAssetId={tokenSecurityBadgeAssetId}
                 isMoneyToken={token?.isMoneyToken}
               />

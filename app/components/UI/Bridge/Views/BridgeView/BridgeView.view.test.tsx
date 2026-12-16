@@ -318,7 +318,7 @@ describeForPlatforms('BridgeView', () => {
     });
 
     it('shows the market tab with its label by default, then switches to the limit tab and hides slippage settings on press', async () => {
-      const { getByTestId, queryByTestId } = renderBridgeView();
+      const { getByTestId, getByRole, queryByTestId } = renderBridgeView();
 
       expect(getByTestId(BridgeViewSelectorsIDs.TABS_BAR)).toBeOnTheScreen();
       expect(
@@ -330,6 +330,34 @@ describeForPlatforms('BridgeView', () => {
       expect(
         getByTestId(`${BridgeViewSelectorsIDs.MARKET_TAB}-label`),
       ).toHaveTextContent(strings('bridge.tabs.market'));
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.market'),
+          selected: true,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.MARKET_TAB));
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.limit'),
+          selected: false,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.LIMIT_TAB));
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.recurring'),
+          selected: false,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.RECURRING_TAB));
+      expect(
+        getByRole('button', {
+          name: `${strings('bridge.swap_from')} ${ETH_SOURCE.symbol}`,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.SOURCE_TOKEN_AREA));
+      expect(
+        getByRole('button', {
+          name: strings('bridge.swap_to'),
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.DESTINATION_TOKEN_AREA));
       expect(
         queryByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
       ).not.toBeOnTheScreen();
@@ -345,6 +373,18 @@ describeForPlatforms('BridgeView', () => {
           getByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
         ).toBeOnTheScreen();
       });
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.market'),
+          selected: false,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.MARKET_TAB));
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.limit'),
+          selected: true,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.LIMIT_TAB));
       expect(
         queryByTestId(BridgeViewSelectorsIDs.SOURCE_TOKEN_AREA),
       ).not.toBeOnTheScreen();
@@ -608,7 +648,7 @@ describeForPlatforms('BridgeView', () => {
     });
 
     it('labels the limit and recurring tabs, then switches to the recurring tab and replaces the market content', async () => {
-      const { getByTestId, queryByTestId } = renderBridgeView();
+      const { getByTestId, getByRole, queryByTestId } = renderBridgeView();
 
       expect(
         getByTestId(`${BridgeViewSelectorsIDs.LIMIT_TAB}-label`),
@@ -623,6 +663,24 @@ describeForPlatforms('BridgeView', () => {
       expect(
         getByTestId(BridgeViewSelectorsIDs.RECURRING_TAB_NEW_DOT),
       ).toHaveProp('accessibilityLabel', strings('bridge.tabs.new_badge'));
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.market'),
+          selected: true,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.MARKET_TAB));
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.limit'),
+          selected: false,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.LIMIT_TAB));
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.recurring'),
+          selected: false,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.RECURRING_TAB));
 
       fireEvent.press(getByTestId(BridgeViewSelectorsIDs.RECURRING_TAB));
       await settlePager(getByTestId);
@@ -632,6 +690,18 @@ describeForPlatforms('BridgeView', () => {
           getByTestId(BridgeViewSelectorsIDs.RECURRING_BUY_CONTAINER),
         ).toBeOnTheScreen();
       });
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.market'),
+          selected: false,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.MARKET_TAB));
+      expect(
+        getByRole('tab', {
+          name: strings('bridge.tabs.recurring'),
+          selected: true,
+        }),
+      ).toBe(getByTestId(BridgeViewSelectorsIDs.RECURRING_TAB));
       expect(
         queryByTestId(BridgeViewSelectorsIDs.SOURCE_TOKEN_AREA),
       ).not.toBeOnTheScreen();

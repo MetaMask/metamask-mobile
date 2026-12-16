@@ -113,4 +113,32 @@ describe('TokenButton', () => {
 
     expect(getByTestId('money-token-icon')).toBeOnTheScreen();
   });
+
+  it('exposes the button role with the symbol as accessible name', () => {
+    const { getByTestId, getByRole } = render(
+      <TokenButton symbol="ETH" testID="token-button" />,
+    );
+
+    expect(getByRole('button', { name: 'ETH' })).toBe(
+      getByTestId('token-button'),
+    );
+  });
+
+  it('uses a custom accessibilityLabel when provided', () => {
+    const { getByTestId, getByRole } = render(
+      <TokenButton
+        symbol="ETH"
+        accessibilityLabel="Swap from ETH"
+        testID="token-button"
+      />,
+    );
+
+    expect(getByRole('button', { name: 'Swap from ETH' })).toBe(
+      getByTestId('token-button'),
+    );
+    expect(getByTestId('token-button')).toHaveProp(
+      'accessibilityLabel',
+      'Swap from ETH',
+    );
+  });
 });

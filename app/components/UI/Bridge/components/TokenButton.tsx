@@ -29,6 +29,7 @@ interface TokenProps {
   networkName?: string;
   testID?: string;
   onPress?: () => void;
+  accessibilityLabel?: string;
   securityBadgeAssetId?: CaipAssetType;
   isMoneyToken?: boolean;
 }
@@ -79,6 +80,7 @@ export const TokenButton: React.FC<TokenProps> = ({
   networkName,
   testID,
   onPress,
+  accessibilityLabel,
   securityBadgeAssetId,
   isMoneyToken = false,
 }) => {
@@ -89,6 +91,8 @@ export const TokenButton: React.FC<TokenProps> = ({
       onPress={onPress}
       testID={testID}
       style={styles.pillContainer}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? symbol}
     >
       <BadgeWrapper
         badgePosition={BadgePosition.BottomRight}

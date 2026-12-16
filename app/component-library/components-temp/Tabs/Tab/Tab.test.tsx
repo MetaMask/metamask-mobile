@@ -62,6 +62,46 @@ describe('Tab', () => {
     });
   });
 
+  describe('Accessibility', () => {
+    it('exposes the tab role with the label as its accessible name', () => {
+      const { getByTestId, getByRole } = render(
+        <Tab {...defaultProps} testID="tab" />,
+      );
+
+      expect(getByRole('tab', { name: 'Test Tab' })).toBe(getByTestId('tab'));
+    });
+
+    it('exposes the selected state from isActive', () => {
+      const { getByTestId, getByRole } = render(
+        <Tab {...defaultProps} isActive testID="active-tab" />,
+      );
+
+      expect(getByRole('tab', { name: 'Test Tab', selected: true })).toBe(
+        getByTestId('active-tab'),
+      );
+    });
+
+    it('exposes an unselected state when isActive is false', () => {
+      const { getByTestId, getByRole } = render(
+        <Tab {...defaultProps} isActive={false} testID="inactive-tab" />,
+      );
+
+      expect(getByRole('tab', { name: 'Test Tab', selected: false })).toBe(
+        getByTestId('inactive-tab'),
+      );
+    });
+
+    it('lets an explicit accessibilityRole prop override the default', () => {
+      const { getByTestId, getByRole } = render(
+        <Tab {...defaultProps} accessibilityRole="button" testID="tab" />,
+      );
+
+      expect(getByRole('button', { name: 'Test Tab' })).toBe(
+        getByTestId('tab'),
+      );
+    });
+  });
+
   describe('Active State', () => {
     it('renders enabled when isActive is true', () => {
       const { getByTestId } = render(

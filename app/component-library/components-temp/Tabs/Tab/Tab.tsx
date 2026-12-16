@@ -42,6 +42,8 @@ const Tab: React.FC<TabProps> = ({
       style={tw.style('flex-shrink-0')}
     >
       <Pressable
+        accessibilityRole="tab"
+        accessibilityState={{ selected: isActive }}
         style={tw.style(
           'px-0 py-1 flex-row items-center justify-center gap-1 relative',
           isDisabled && 'opacity-50',
