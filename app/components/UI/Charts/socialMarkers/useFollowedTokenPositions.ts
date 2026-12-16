@@ -33,7 +33,7 @@ export interface FollowedTokenPositions {
   /** True while any positions request is in flight. */
   isFetching: boolean;
   /** The first page's error, or null. A failed page never reads as zero. */
-  error: unknown;
+  error: Error | null;
   /** Whether the positions are wanted here: enabled, unlocked, served chain. */
   isEnabled: boolean;
   /** Whether new avatar images may be downloaded on this device + network. */

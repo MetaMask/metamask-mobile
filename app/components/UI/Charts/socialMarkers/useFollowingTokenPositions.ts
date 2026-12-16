@@ -34,7 +34,7 @@ export interface UseFollowingTokenPositionsResult {
   isLoading: boolean;
   /** True while any positions request (page 1 or a background page) is in flight. */
   isFetching: boolean;
-  error: unknown;
+  error: Error | null;
 }
 
 /** Next 1-based page, or undefined once the API (or our cap) says stop. */

@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
+import type { FeedItem } from '@metamask/social-controllers';
 import type { CaipAssetType } from '@metamask/utils';
 import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import {
@@ -13,6 +14,10 @@ import {
 } from '../../../../../../util/social/socialServiceTelemetry';
 import type { TraderFeedRow } from '../../../../SocialFeed/types';
 import { mapFeedItem } from '../../../../SocialFeed/utils/mapFeedItem';
+import {
+  buildFollowingTokenPositionsQueryKey,
+  useFollowedTokenPositions,
+} from '../../../../Charts/socialMarkers';
 import {
   EMPTY_HOLDERS_PAGE,
   buildTokenHoldersQueryKey,
@@ -26,6 +31,11 @@ export interface UseTokenHoldersOptions {
   assetId?: CaipAssetType;
   /** Gate the query (defaults to enabled). Always additionally gated on unlock. */
   enabled?: boolean;
+  /**
+   * List only the followed traders holding the token, from `followed-by-me`,
+   * instead of every holder. Defaults to false.
+   */
+  followingOnly?: boolean;
 }
 
 export interface TokenHoldersState {
@@ -57,17 +67,24 @@ const EMPTY_ROWS: TraderFeedRow[] = [];
  *
  * Modelled on `useSocialFeed` -- the holders routes return the same shape as a
  * feed response (a list of positions with the trader attached), so rows go
- * through the same `mapFeedItem`. Every holder, not a follow-scoped slice. Owns the whole data path: the unlock gate,
+ * through the same `mapFeedItem`. Every holder by default; with `followingOnly`
+ * the followed traders' positions instead, read from the shared
+ * `followed-by-me` query. Owns the whole data path: the unlock gate,
  * page-by-page loading, refresh to the first page and Sentry telemetry.
  */
 export const useTokenHolders = ({
   assetId,
   enabled = true,
+  followingOnly = false,
 }: UseTokenHoldersOptions): TokenHoldersState => {
   const isUnlocked = useSelector(selectIsUnlocked);
   const queryClient = useQueryClient();
 
   const queryKey = useMemo(() => buildTokenHoldersQueryKey(assetId), [assetId]);
+
+  const followed = useFollowedTokenPositions(assetId ?? '', {
+    enabled: enabled && followingOnly,
+  });
 
   const query = useInfiniteQuery({
     queryKey,
@@ -84,7 +101,7 @@ export const useTokenHolders = ({
         : Promise.resolve(EMPTY_HOLDERS_PAGE),
     getNextPageParam: getTokenHoldersNextPageParam,
     initialPageParam: 1,
-    enabled: enabled && isUnlocked && Boolean(assetId),
+    enabled: enabled && isUnlocked && Boolean(assetId) && !followingOnly,
     // ReactQueryService marks TanStack focused on foreground before React
     // commits enabled:false after auto-lock, so a focus or reconnect refetch
     // could run queryFn while the wallet is locked.
@@ -93,15 +110,16 @@ export const useTokenHolders = ({
     retry: false,
   });
 
-  const pages = query.data?.pages;
+  const holderItems: FeedItem[] | undefined = followingOnly
+    ? followed.data?.items
+    : query.data?.pages.flatMap((page) => page.items ?? []);
 
   const rows = useMemo(() => {
-    if (!pages || pages.length === 0) {
+    if (!holderItems || holderItems.length === 0) {
       return EMPTY_ROWS;
     }
     return (
-      pages
-        .flatMap((page) => page.items ?? [])
+      holderItems
         // A holders list is current holdings: an exited position is not one.
         .filter((core) => core.isOpen === true)
         .map((core) => {
@@ -113,13 +131,13 @@ export const useTokenHolders = ({
     // Deliberately not sorted here. The route returns the list already sorted
     // by position value descending; sorting the loaded pages locally would
     // reorder rows across page boundaries and produce a wrong list.
-  }, [pages]);
+  }, [holderItems]);
 
-  const error = query.error ?? null;
+  const error = followingOnly ? followed.error : query.error;
   // No `token_details` surface exists in the shared telemetry enums, and they
   // live outside this module's ownership; `trader_feed` / `open_positions` are
   // the closest existing pair for a list of positions.
-  useLogSocialQueryError(error, {
+  useLogSocialQueryError(error ?? null, {
     surface: 'trader_feed',
     operation: 'fetch_token_holders',
     extraMessage: 'Token holders fetch failed',
@@ -141,6 +159,16 @@ export const useTokenHolders = ({
   }, [fetchNextPage, hasNextPage, isError, isFetchingNextPage]);
 
   const refresh = useCallback(async () => {
+    if (followingOnly) {
+      // The followed list is one page that the shared pager fills in the
+      // background. Invalidating its key refetches the whole list from page 1.
+      if (assetId) {
+        await queryClient.invalidateQueries({
+          queryKey: buildFollowingTokenPositionsQueryKey(assetId),
+        });
+      }
+      return;
+    }
     // Refetch only the first page (the stale list stays visible meanwhile, so
     // no skeleton flash), dropping any older pages loaded via pagination.
     queryClient.setQueryData<InfiniteData<TokenHoldersPage>>(queryKey, (old) =>
@@ -152,7 +180,23 @@ export const useTokenHolders = ({
         : old,
     );
     await refetch();
-  }, [queryClient, queryKey, refetch]);
+  }, [assetId, followingOnly, queryClient, queryKey, refetch]);
+
+  if (followingOnly) {
+    return {
+      rows,
+      isLoading: followed.isLoading,
+      isFetching: followed.isFetching,
+      hasFetched: followed.data !== undefined,
+      isFetchingNextPage: false,
+      // The shared pager loads every followed page in the background, so
+      // there is never a next page to request by hand.
+      hasNextPage: false,
+      loadMore,
+      error: formatSocialQueryErrorMessage(followed.error),
+      refresh,
+    };
+  }
 
   return {
     rows,
@@ -162,7 +206,7 @@ export const useTokenHolders = ({
     isFetchingNextPage,
     hasNextPage: hasNextPage === true && !isError,
     loadMore,
-    error: formatSocialQueryErrorMessage(error),
+    error: formatSocialQueryErrorMessage(query.error),
     refresh,
   };
 };
