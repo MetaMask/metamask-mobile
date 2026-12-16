@@ -1,3 +1,4 @@
+// Temporary no-op change to exercise selective CV CI execution (do not merge).
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
