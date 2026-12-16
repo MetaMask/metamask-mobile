@@ -11,7 +11,9 @@
  *
  * Reads nightly-build-metadata.json (written by the `collect-metadata` job
  * in nightly-build.yml) and posts one Block Kit message with a Main RC
- * section and a Main EXP section, each covering Android + iOS. When the
+ * section and a Main EXP section, each covering Android + iOS. Once any
+ * MetaMask Internal build runs (builds.yml `distribution` lists `internal`),
+ * Internal RC and Internal EXP sections follow. When the
  * metadata of earlier nightly runs is available, each build also links to a
  * GitHub compare of the changes since the last successful nightly of that
  * same build.
@@ -65,6 +67,10 @@ export interface NightlyBuildMetadata {
     'ios-rc': BuildEntry;
     'android-exp': BuildEntry;
     'android-rc': BuildEntry;
+    'ios-exp-internal': BuildEntry;
+    'ios-rc-internal': BuildEntry;
+    'android-exp-internal': BuildEntry;
+    'android-rc-internal': BuildEntry;
   };
 }
 
@@ -73,7 +79,9 @@ export type BuildKey = keyof NightlyBuildMetadata['builds'];
 /** Commit SHA each build is compared against, keyed by build. */
 export type PreviousCommits = Partial<Record<BuildKey, string>>;
 
-const BUILD_KEYS: BuildKey[] = ['ios-exp', 'ios-rc', 'android-exp', 'android-rc'];
+const INTERNAL_BUILD_KEYS: BuildKey[] = ['ios-exp-internal', 'ios-rc-internal', 'android-exp-internal', 'android-rc-internal'];
+
+const BUILD_KEYS: BuildKey[] = ['ios-exp', 'ios-rc', 'android-exp', 'android-rc', ...INTERNAL_BUILD_KEYS];
 
 export interface RunwayLinks {
   androidRcUrl?: string;
@@ -115,12 +123,9 @@ export function loadMetadata(path: string): NightlyBuildMetadata {
     run_url: parsed.run_url ?? '',
     triggered_sha: parsed.triggered_sha ?? '',
     generated_at: parsed.generated_at ?? new Date().toISOString(),
-    builds: {
-      'ios-exp': builds['ios-exp'] ?? EMPTY_BUILD_ENTRY,
-      'ios-rc': builds['ios-rc'] ?? EMPTY_BUILD_ENTRY,
-      'android-exp': builds['android-exp'] ?? EMPTY_BUILD_ENTRY,
-      'android-rc': builds['android-rc'] ?? EMPTY_BUILD_ENTRY,
-    },
+    builds: Object.fromEntries(
+      BUILD_KEYS.map((key) => [key, builds[key] ?? EMPTY_BUILD_ENTRY]),
+    ) as NightlyBuildMetadata['builds'],
   };
 }
 
@@ -225,6 +230,11 @@ function isSuccess(entry: BuildEntry): boolean {
   return entry.result === 'success';
 }
 
+/** Internal builds are skipped while builds.yml `distribution` leaves them off, and runs from before they existed have no entry. */
+function ran(entry: BuildEntry): boolean {
+  return entry.result !== null && entry.result !== 'skipped';
+}
+
 interface PlatformBuild {
   title: string;
   entry: BuildEntry;
@@ -313,6 +323,41 @@ export function buildNightlySlackMessage(
     downloadLinks: [resolveLink(runwayUrl, 'Download'), testFlightLink],
     previousSha: previousCommits[key],
   });
+  // MetaMask Internal has no Runway buckets: iOS goes to its own TestFlight app, and the
+  // Android APKs are artifacts of the nightly run.
+  const artifactsLink = metadata.run_url ? [`<${metadata.run_url}|Artifacts>`] : [];
+  const internalAndroid = (key: BuildKey): PlatformBuild => ({
+    title: ':android: Android',
+    entry: metadata.builds[key],
+    downloadLinks: artifactsLink,
+    previousSha: previousCommits[key],
+  });
+  const internalIos = (key: BuildKey): PlatformBuild => ({
+    title: ':mac_apple: iOS',
+    entry: metadata.builds[key],
+    downloadLinks: [testFlightLink],
+    previousSha: previousCommits[key],
+  });
+  const internalBlocks: object[] = [
+    ...buildChannelBlocks(
+      ':lock: Internal RC',
+      'main-rc',
+      LAUNCHDARKLY_RC_URL,
+      internalAndroid('android-rc-internal'),
+      internalIos('ios-rc-internal'),
+      repoUrl,
+    ),
+    { type: 'divider' },
+    ...buildChannelBlocks(
+      ':lock: Internal EXP',
+      'main-exp',
+      LAUNCHDARKLY_EXP_URL,
+      internalAndroid('android-exp-internal'),
+      internalIos('ios-exp-internal'),
+      repoUrl,
+    ),
+    { type: 'divider' },
+  ];
 
   const blocks: object[] = [
     {
@@ -349,6 +394,7 @@ export function buildNightlySlackMessage(
       repoUrl,
     ),
     { type: 'divider' },
+    ...(INTERNAL_BUILD_KEYS.some((key) => ran(metadata.builds[key])) ? internalBlocks : []),
     {
       type: 'context',
       elements: [
