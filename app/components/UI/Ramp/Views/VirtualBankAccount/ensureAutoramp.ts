@@ -285,9 +285,10 @@ const createAutorampWhenRailActive = async (
 
 /**
  * Whether account setup would stop because the market's destination is not
- * offered to this customer. Reports it like a create that was not sent, since
- * the caller then skips setup. A wallet that already has an autoramp is left to
- * account details, which handles Rejected, Cancelled and failed ones.
+ * covered by the standing delegation, or is not offered to this customer.
+ * Reports it like a create that was not sent, since the caller then skips
+ * setup. A wallet that already has an autoramp is left to account details,
+ * which handles Rejected, Cancelled and failed ones.
  */
 export const isSetupUnavailable = async (
   walletAddress: string,
@@ -299,14 +300,17 @@ export const isSetupUnavailable = async (
   ) {
     return false;
   }
-  if ((await getRailReadiness(sourceCurrency, destination)) !== 'unavailable') {
-    return false;
+  if (
+    !hasDestinationDelegation(destination) ||
+    (await getRailReadiness(sourceCurrency, destination)) === 'unavailable'
+  ) {
+    trackAutorampCreateFailed(
+      sourceCurrency,
+      CREATE_FAILURE_REASON.TOKEN_UNAVAILABLE,
+    );
+    return true;
   }
-  trackAutorampCreateFailed(
-    sourceCurrency,
-    CREATE_FAILURE_REASON.TOKEN_UNAVAILABLE,
-  );
-  return true;
+  return false;
 };
 
 const runSetup = async (

@@ -9,6 +9,7 @@ import type {
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
+import { hasDestinationDelegation } from '../autorampDelegation';
 import { useVbaAutorampAvailability } from './useVbaAutorampAvailability';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
@@ -17,6 +18,9 @@ jest.mock('../../../../../../core/Engine', () => ({
 }));
 jest.mock('../../../../../../util/Logger', () => ({ error: jest.fn() }));
 jest.mock('../../../../../../hooks/useNetworkTier');
+jest.mock('../autorampDelegation', () => ({
+  hasDestinationDelegation: jest.fn(),
+}));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void) =>
     jest.requireActual('react').useEffect(effect, [effect]),
@@ -27,6 +31,7 @@ const mockRefreshCustomerAbilities = jest.mocked(
   Engine.context.RampsController.refreshCustomerAbilities,
 );
 const mockUseNetworkTier = jest.mocked(useNetworkTier);
+const mockHasDestinationDelegation = jest.mocked(hasDestinationDelegation);
 
 const currencyAbility = (
   token: string,
@@ -58,9 +63,30 @@ describe('useVbaAutorampAvailability', () => {
     mockUseSelector.mockReturnValue(null);
     mockUseNetworkTier.mockReturnValue('WIFI');
     mockRefreshCustomerAbilities.mockReturnValue(new Promise(() => undefined));
+    mockHasDestinationDelegation.mockImplementation(
+      (destination) => destination.token.toLowerCase() === 'musd',
+    );
+  });
+
+  it('reports EUR unavailable when the delegation does not cover the destination', () => {
+    mockUseSelector.mockReturnValue(
+      abilitiesWith(EUR_RAILS, [currencyAbility('USDC', 'Monad')]),
+    );
+
+    const { result } = renderHook(() =>
+      useVbaAutorampAvailability(true, 'EUR'),
+    );
+
+    expect(result.current).toEqual({ isLoading: false, isUnavailable: true });
+    expect(mockHasDestinationDelegation).toHaveBeenCalledWith({
+      token: 'USDC',
+      blockchain: 'Monad',
+    });
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
   });
 
   it('reports EUR unavailable when abilities lack USDC', () => {
+    mockHasDestinationDelegation.mockReturnValue(true);
     mockUseSelector.mockReturnValue(
       abilitiesWith(EUR_RAILS, [currencyAbility('mUSD', 'Monad')]),
     );
@@ -85,7 +111,8 @@ describe('useVbaAutorampAvailability', () => {
     expect(result.current).toEqual({ isLoading: false, isUnavailable: false });
   });
 
-  it('reports EUR available when abilities offer USDC', () => {
+  it('reports EUR available when the delegation covers a destination abilities offer', () => {
+    mockHasDestinationDelegation.mockReturnValue(true);
     mockUseSelector.mockReturnValue(
       abilitiesWith(EUR_RAILS, [
         currencyAbility('mUSD', 'Monad'),
@@ -101,6 +128,7 @@ describe('useVbaAutorampAvailability', () => {
   });
 
   it('fetches abilities once and reports loading while none are loaded', () => {
+    mockHasDestinationDelegation.mockReturnValue(true);
     const { result, rerender } = renderHook(() =>
       useVbaAutorampAvailability(true, 'EUR'),
     );
@@ -111,6 +139,7 @@ describe('useVbaAutorampAvailability', () => {
   });
 
   it('stops loading and logs when the fetch fails', async () => {
+    mockHasDestinationDelegation.mockReturnValue(true);
     const error = new Error('abilities failed');
     mockRefreshCustomerAbilities.mockRejectedValue(error);
 
@@ -128,12 +157,12 @@ describe('useVbaAutorampAvailability', () => {
   });
 
   it.each([
-    ['the caller does not need the check', false, 'EUR', 'WIFI'],
-    ['no market resolves', true, undefined, 'WIFI'],
-    ['the device is offline', true, 'EUR', 'NONE'],
+    ['the caller does not need the check', false, 'EUR', 'WIFI', false],
+    ['no market resolves', true, undefined, 'WIFI', false],
+    ['the device is offline', true, 'EUR', 'NONE', true],
   ] as const)(
-    'does not fetch or load when %s',
-    (_label, shouldCheck, currency, networkTier) => {
+    'does not fetch when %s',
+    (_label, shouldCheck, currency, networkTier, isUnavailable) => {
       mockUseNetworkTier.mockReturnValue(networkTier);
 
       const { result } = renderHook(() =>
@@ -142,7 +171,7 @@ describe('useVbaAutorampAvailability', () => {
 
       expect(result.current).toEqual({
         isLoading: false,
-        isUnavailable: false,
+        isUnavailable,
       });
       expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
     },

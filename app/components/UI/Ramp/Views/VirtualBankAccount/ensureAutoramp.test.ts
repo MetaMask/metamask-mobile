@@ -769,6 +769,7 @@ describe('isSetupUnavailable', () => {
     jest.clearAllMocks();
     setAutoramps([]);
     mockRefreshCustomerAbilities.mockResolvedValue(ABILITIES);
+    mockHasDestinationDelegation.mockReturnValue(true);
   });
 
   it('reports setup as unavailable and tracks it once when mUSD is not offered', async () => {
@@ -786,6 +787,23 @@ describe('isSetupUnavailable', () => {
     expect(event).toMatchObject({
       category: 'Money VBA Autoramp Create Updated',
     });
+    expect(buildProperties()).toMatchObject({
+      status: 'failed',
+      failure_reason: 'vba_token_unavailable',
+      currency_source: 'EUR',
+    });
+  });
+
+  it('reports setup as unavailable and tracks it once when the delegation does not cover the destination', async () => {
+    mockHasDestinationDelegation.mockReturnValue(false);
+    mockRailReadiness.mockReturnValue('active');
+
+    await expect(isSetupUnavailable('0xabc', 'EUR')).resolves.toBe(true);
+
+    expect(mockHasDestinationDelegation).toHaveBeenCalledWith(USDC_ON_MONAD);
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
+    expect(trackVbaEvent).toHaveBeenCalledTimes(1);
+    const [, buildProperties] = jest.mocked(trackVbaEvent).mock.calls[0];
     expect(buildProperties()).toMatchObject({
       status: 'failed',
       failure_reason: 'vba_token_unavailable',

@@ -34,6 +34,7 @@ import { buildVbaBaseProperties } from '../vbaAnalytics';
 import { TraceName } from '../../../../../../util/trace';
 import { endVbaCufChildTrace, startVbaCufChildTrace } from '../vbaCufTrace';
 import { VBA_CUF_END_REASON } from '../vbaCufTags';
+import { hasDestinationDelegation } from '../autorampDelegation';
 import { VBA_TEST_MUSD_ON_MONAD } from '../../../../../../../tests/component-view/presets/vba';
 import {
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
@@ -160,9 +161,13 @@ jest.mock('../vbaCufTrace', () => ({
   startVbaCufChildTrace: jest.fn(() => 'vba-hydrate-id'),
   endVbaCufChildTrace: jest.fn(),
 }));
+jest.mock('../autorampDelegation', () => ({
+  hasDestinationDelegation: jest.fn(),
+}));
 
 const mockStartVbaCufChildTrace = jest.mocked(startVbaCufChildTrace);
 const mockEndVbaCufChildTrace = jest.mocked(endVbaCufChildTrace);
+const mockHasDestinationDelegation = jest.mocked(hasDestinationDelegation);
 
 jest.mock('../../../../../../selectors/rampsController', () => ({
   findUsableVbaAutoramp: jest.requireActual(
@@ -2033,6 +2038,24 @@ describe('resolveVbaOnboarding when the destination may not be offered', () => {
     mockHydrate.mockResolvedValue(approvedSnapshot);
     mockRefreshCustomerAbilities.mockResolvedValue(abilities());
     mockRampsState.autoramps = [];
+    mockHasDestinationDelegation.mockReturnValue(true);
+  });
+
+  it('opens the unavailable screen when the delegation does not cover the destination', async () => {
+    mockHasDestinationDelegation.mockReturnValue(false);
+    mockRefreshCustomerAbilities.mockResolvedValue(
+      abilities({ currencies: [euroOnramp, usdcOnMonad] }),
+    );
+
+    await expect(resolveDestination()).resolves.toBe(
+      'accountCreateUnavailable',
+    );
+
+    expect(mockHasDestinationDelegation).toHaveBeenCalledWith({
+      token: 'USDC',
+      blockchain: 'Monad',
+    });
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
   });
 
   it.each(['needs_wallet_registration', 'needs_source_currency'] as const)(
@@ -2069,7 +2092,10 @@ describe('resolveVbaOnboarding when the destination may not be offered', () => {
   });
 
   it.each([
-    ['USDC is offered', abilities({ currencies: [euroOnramp, usdcOnMonad] })],
+    [
+      'USDC is offered and the delegation covers it',
+      abilities({ currencies: [euroOnramp, usdcOnMonad] }),
+    ],
     ['the rail is pending', abilities({ sepa: 'Pending' })],
     ['the rail is blocked', abilities({ sepa: 'Blocked' })],
     ['currencies are missing', { ...abilities(), currencies: undefined }],
