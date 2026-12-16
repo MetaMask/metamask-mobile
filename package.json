@@ -194,15 +194,15 @@
   },
   "previewBuilds": {
     "@metamask/keyring-controller": {
-      "type": "breaking",
+      "type": "non-breaking",
       "previewVersion": "28.3.0-preview-98f3ccbfa"
     },
     "@metamask/transaction-controller": {
-      "type": "breaking",
+      "type": "non-breaking",
       "previewVersion": "74.9.0-preview-98f3ccbfa"
     },
     "@metamask/utils": {
-      "type": "breaking",
+      "type": "non-breaking",
       "previewVersion": "12.1.0-preview-98f3ccbfa"
     }
   },
