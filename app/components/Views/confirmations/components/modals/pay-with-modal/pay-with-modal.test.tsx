@@ -1,6 +1,7 @@
 import { renderScreen } from '../../../../../../util/test/renderWithProvider';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { PayWithModal } from './pay-with-modal';
+import { PayWithModal as SharedPayWithModal } from '../../../../../UI/PayWith/PayWithModal';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { NATIVE_TOKEN_ADDRESS } from '../../../constants/tokens';
 import { merge } from 'lodash';
@@ -66,6 +67,12 @@ jest.mock('../../../hooks/pay/useTransactionPayToken');
 jest.mock('../../../hooks/pay/useTransactionPayData');
 jest.mock('../../../hooks/pay/useTransactionPayWithdraw');
 jest.mock('../../../hooks/pay/useWithdrawTokenFilter');
+jest.mock('../../../../../UI/PayWith/PayWithModal', () => ({
+  PayWithModal: jest.fn(() => null),
+}));
+jest.mock('../../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => null,
+}));
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 jest.mock('../../../utils/transaction-pay', () => ({
   ...jest.requireActual('../../../utils/transaction-pay'),
@@ -639,6 +646,63 @@ describe('PayWithModal', () => {
           name: 'Zero Token',
         }),
       );
+    });
+  });
+
+  describe('shared picker for standard deposits', () => {
+    beforeEach(() => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        id: transactionIdMock,
+        chainId: CHAIN_ID_1_MOCK,
+        networkClientId: '',
+        status: TransactionStatus.unapproved,
+        time: 0,
+        txParams: { from: EMPTY_ADDRESS },
+        type: TransactionType.perpsDeposit,
+      });
+    });
+
+    it('applies the selected asset only after the shared sheet dismisses', () => {
+      const assetId = evmAssetId(TOKENS_MOCK[6].address, CHAIN_ID_1_MOCK);
+      getAvailableTokensMock.mockReturnValue([
+        { ...TOKENS_MOCK[6], caipAssetId: assetId },
+        { ...TOKENS_MOCK[1], disabled: true, disabledMessage: 'Unavailable' },
+      ]);
+
+      render();
+      const picker = jest.mocked(SharedPayWithModal).mock.lastCall?.[0];
+      expect(picker?.options[0].balanceFiat).toBe('$6.78');
+      expect(picker?.options[1]).toMatchObject({
+        disabled: true,
+        disabledMessage: 'Unavailable',
+      });
+      act(() => picker?.onSelect(assetId));
+      expect(setPayTokenMock).not.toHaveBeenCalled();
+
+      act(() => picker?.onDismiss?.());
+
+      expect(setPayTokenMock).toHaveBeenCalledWith({ assetId });
+      expect(mockClearPaymentOverride).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves the current choice when the sheet dismisses without selection', () => {
+      getAvailableTokensMock.mockReturnValue([TOKENS_MOCK[6]]);
+      render();
+      const picker = jest.mocked(SharedPayWithModal).mock.lastCall?.[0];
+      expect(picker).toBeDefined();
+
+      act(() => picker?.onDismiss?.());
+
+      expect(setPayTokenMock).not.toHaveBeenCalled();
+      expect(mockClearPaymentOverride).not.toHaveBeenCalled();
+    });
+
+    it('uses the full picker when assets span multiple networks', () => {
+      getAvailableTokensMock.mockReturnValue([TOKENS_MOCK[5], TOKENS_MOCK[6]]);
+
+      render();
+
+      expect(SharedPayWithModal).not.toHaveBeenCalled();
     });
   });
 

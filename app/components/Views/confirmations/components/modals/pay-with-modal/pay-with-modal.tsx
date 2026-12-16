@@ -49,6 +49,7 @@ import { selectMetaMaskPayTokensFlags } from '../../../../../../selectors/featur
 import BottomSheetHeaderGlass from '../../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useIsGlassHeader } from '../../../../../hooks/useIsGlassHeader';
 import { isSameAssetId } from '../../../../../../util/transactions/payment-token';
+import { DepositPayWithPicker } from './deposit-pay-with-picker';
 
 export interface PayWithModalParams {
   /**
@@ -150,23 +151,27 @@ export function PayWithModal() {
     [close],
   );
 
-  const handleTokenSelect = useCallback(
-    (token: AssetType) => {
+  const getAssetId = useCallback(
+    (token: AssetType) =>
       // Held tokens carry their `AssetsController` key; allowlisted withdraw
       // tokens the user does not hold yet are resolved from chain and address.
-      const assetId =
-        token.caipAssetId ??
-        encodeAssetId({
-          address: token.address as Hex,
-          chainId: token.chainId as Hex,
-        });
+      token.caipAssetId ??
+      encodeAssetId({
+        address: token.address as Hex,
+        chainId: token.chainId as Hex,
+      }),
+    [encodeAssetId],
+  );
 
+  const handleTokenSelect = useCallback(
+    (token: AssetType, dismiss = close) => {
+      const assetId = getAssetId(token);
       // An explicit token selection always replaces any dedicated payment
       // override (e.g. Money Account). This is deliberately done here rather
       // than when the picker is opened, so closing the picker without
       // choosing a token leaves the previous selection intact.
       if (isSameAssetId(payToken?.assetId, assetId)) {
-        close(() => {
+        dismiss(() => {
           clearPaymentOverride();
           if (dismissOnSelectCount > 1) {
             navigation.dispatch(StackActions.pop(dismissOnSelectCount));
@@ -213,13 +218,13 @@ export function PayWithModal() {
         setPayToken({ assetId });
       };
 
-      close(onClosed);
+      dismiss(onClosed);
     },
     [
       clearPaymentOverride,
       close,
       dismissOnSelectCount,
-      encodeAssetId,
+      getAssetId,
       ensurePayToken,
       isPerpsDepositAndOrder,
       isPredictContext,
@@ -279,7 +284,7 @@ export function PayWithModal() {
 
   const modalTitle = strings('pay_with_modal.modal_title');
 
-  return (
+  const fullPicker = (
     <BottomSheet
       isFullscreen
       ref={bottomSheetRef}
@@ -307,4 +312,32 @@ export function PayWithModal() {
       />
     </BottomSheet>
   );
+
+  if (
+    !isWithdraw &&
+    !fiatPayment?.selectedPaymentMethodId &&
+    (transactionMeta?.type === TransactionType.perpsDeposit ||
+      transactionMeta?.type === TransactionType.predictDeposit)
+  ) {
+    return (
+      <DepositPayWithPicker
+        title={modalTitle}
+        fullPicker={fullPicker}
+        filterTokens={tokenFilter}
+        getAssetId={getAssetId}
+        selectedAssetId={payToken?.assetId}
+        onCancel={navigation.goBack}
+        onSelect={(token) =>
+          handleTokenSelect(token, (onClosed) => {
+            if (dismissOnSelectCount <= 1) {
+              navigation.goBack();
+            }
+            onClosed?.();
+          })
+        }
+      />
+    );
+  }
+
+  return fullPicker;
 }
