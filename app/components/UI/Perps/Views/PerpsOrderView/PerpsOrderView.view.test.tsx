@@ -59,6 +59,7 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   PerpsAmountDisplaySelectorsIDs,
+  PerpsLeverageBottomSheetSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
 } from '../../Perps.testIds';
@@ -1351,6 +1352,37 @@ describe('PerpsOrderView', () => {
           PerpsTPSLViewSelectorsIDs.LIQUIDATION_PRICE_VALUE,
         ),
       ).toHaveTextContent(expectedCrossLiquidationPrice);
+    });
+
+    it('shows the cross liquidation estimate in the leverage sheet of a lite cross order', async () => {
+      const { stream } = renderPerpsOrderView({
+        overrides: eligibleOverrides,
+        crossMarginEnabled: true,
+        initialParams: { ...existingCrossOrderParams },
+        streamOverrides: existingCrossPositionStream,
+      });
+
+      await waitForDeferredOrderData();
+      emitEthPrice(stream);
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+          ),
+        ).toHaveTextContent(expectedCrossLiquidationPrice);
+      });
+
+      fireEvent.press(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.LEVERAGE_ROW),
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+          ),
+        ).toHaveTextContent(expectedCrossLiquidationPrice);
+      });
     });
 
     it('omits the remaining liquidation price from auto close when a cross reduce does not flip', async () => {

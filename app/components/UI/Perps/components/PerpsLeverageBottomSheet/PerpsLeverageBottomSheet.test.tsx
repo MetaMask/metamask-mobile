@@ -622,6 +622,7 @@ describe('PerpsLeverageBottomSheet', () => {
         <PerpsLeverageBottomSheet
           {...defaultProps}
           marginMode="cross"
+          providerId="hyperliquid"
           orderSize="1.5"
         />,
       );
@@ -638,7 +639,13 @@ describe('PerpsLeverageBottomSheet', () => {
     });
 
     it('keeps the cross estimate disabled without an order size', () => {
-      render(<PerpsLeverageBottomSheet {...defaultProps} marginMode="cross" />);
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+        />,
+      );
 
       expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
         expect.objectContaining({ enabled: false }),
@@ -655,6 +662,7 @@ describe('PerpsLeverageBottomSheet', () => {
         <PerpsLeverageBottomSheet
           {...defaultProps}
           marginMode="cross"
+          providerId="hyperliquid"
           orderSize="1.5"
         />,
       );
@@ -676,6 +684,7 @@ describe('PerpsLeverageBottomSheet', () => {
         <PerpsLeverageBottomSheet
           {...defaultProps}
           marginMode="cross"
+          providerId="hyperliquid"
           orderSize="1.5"
         />,
       );
@@ -697,6 +706,7 @@ describe('PerpsLeverageBottomSheet', () => {
         <PerpsLeverageBottomSheet
           {...defaultProps}
           marginMode="cross"
+          providerId="hyperliquid"
           orderSize="1.5"
         />,
       );
@@ -713,6 +723,7 @@ describe('PerpsLeverageBottomSheet', () => {
         <PerpsLeverageBottomSheet
           {...defaultProps}
           marginMode="cross"
+          providerId="hyperliquid"
           orderSize="1.5"
         />,
       );
@@ -720,6 +731,63 @@ describe('PerpsLeverageBottomSheet', () => {
       expect(mockUsePerpsLiquidationPrice).toHaveBeenCalledWith(
         expect.objectContaining({ entryPrice: 0 }),
       );
+    });
+
+    it('keeps the cross estimate disabled without a known venue', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
+    it('shows the skeleton while the estimate for a new leverage is pending', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockImplementation(
+        (params: { leverage: number }) => ({
+          // The hook keeps the previous estimate until the next one resolves.
+          estimate: { status: 'price', price: '2750' },
+          isCalculating: params.leverage !== 5,
+        }),
+      );
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('$2,750');
+
+      fireEvent.press(
+        screen.getByTestId(
+          `${PerpsLeverageBottomSheetSelectorsIDs.PICKER_ITEM}-10`,
+        ),
+      );
+
+      expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ leverage: 10 }),
+      );
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_SKELETON,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).not.toBeOnTheScreen();
     });
   });
 

@@ -34,8 +34,7 @@ import {
 } from '@metamask/perps-controller';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsLiquidationPrice } from '../../hooks/usePerpsLiquidationPrice';
-import { usePerpsCrossLiquidationEstimate } from '../../hooks/usePerpsCrossLiquidationEstimate';
-import { selectOrderLiquidationRow } from '../../utils/crossMarginSummary';
+import { useOrderLiquidationRow } from '../../hooks/useOrderLiquidationRow';
 import {
   formatLeverage,
   formatLiquidationDistance,
@@ -216,32 +215,20 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
       : Number.parseFloat(apiLiquidationPrice);
 
   // Cross margin liquidates against the account, so its price comes from the
-  // controller's cross estimate: the same hook and presenter the order form uses.
+  // controller's cross estimate, through the hook the order form uses.
   const hasOrderSize = Number.parseFloat(orderSize) > 0;
-  const { estimate: crossEstimate } = usePerpsCrossLiquidationEstimate({
-    enabled: marginMode === 'cross' && hasOrderSize,
+  const crossLiquidation = useOrderLiquidationRow({
+    isCrossOrder: marginMode === 'cross',
     symbol: asset,
     direction,
-    size: orderSize,
     entryPrice,
+    positionSize: orderSize,
     leverage: tempLeverage,
     providerId,
+    hasValidAmount: hasOrderSize,
+    isolatedPrice: undefined,
     debounceMs: PERFORMANCE_CONFIG.LiquidationPriceDebounceMs,
   });
-  const crossLiquidationRow = useMemo(
-    () =>
-      selectOrderLiquidationRow({
-        isCrossOrder: marginMode === 'cross',
-        crossEstimate,
-        hasValidAmount: hasOrderSize,
-        isolatedPrice: undefined,
-      }),
-    [crossEstimate, hasOrderSize, marginMode],
-  );
-  const crossLiquidationPrice = useMemo(() => {
-    const parsed = Number.parseFloat(crossLiquidationRow.rawPrice);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  }, [crossLiquidationRow]);
 
   // Cache last valid liquidation price so the UI always shows a value
   // instead of blinking a skeleton loader during passive price updates.
@@ -316,21 +303,23 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
     },
   });
 
-  const isRecalculating = marginMode !== 'cross' && leverageChanged;
+  // Cross keeps the previous estimate until the next one resolves, so show the
+  // skeleton while one is in flight instead of a price for the old leverage.
+  const isRecalculating =
+    marginMode === 'cross'
+      ? crossLiquidation.isCrossEstimateRecalculating
+      : leverageChanged;
 
   const hasValidApiPrice =
     !Number.isNaN(dynamicLiquidationPrice) && dynamicLiquidationPrice > 0;
 
-  // The cached estimate is isolated-only. Cross shows the controller's cross
-  // estimate, or the fallback until it arrives.
+  // The cached estimate is isolated-only.
   const displayLiquidationPrice =
-    marginMode === 'cross'
-      ? crossLiquidationPrice
-      : isRecalculating
-        ? null
-        : hasValidApiPrice
-          ? dynamicLiquidationPrice
-          : lastValidLiquidationPrice.current;
+    marginMode === 'cross' || isRecalculating
+      ? null
+      : hasValidApiPrice
+        ? dynamicLiquidationPrice
+        : lastValidLiquidationPrice.current;
 
   // Core distance from the displayed quote; undefined without one, so the
   // sheet never shows an invented 100% or 1/leverage figure.
@@ -562,7 +551,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
                       }
                     >
                       {marginMode === 'cross'
-                        ? crossLiquidationRow.display
+                        ? crossLiquidation.display
                         : displayLiquidationPrice
                           ? formatPerpsFiat(displayLiquidationPrice, {
                               ranges: PRICE_RANGES_UNIVERSAL,
