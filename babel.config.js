@@ -289,7 +289,16 @@ module.exports = {
       ],
     },
     {
-      test: pathIncludes('/node_modules/@metamask/rpc-errors'),
+      // Only rpc-errors itself, not the packages nested under it: a nested
+      // `@metamask/utils` uses `#private` fields, which `transform-classes`
+      // cannot handle without a class-properties transform.
+      test: (filename) => {
+        const f = posixPath(filename);
+        return (
+          f.includes('/node_modules/@metamask/rpc-errors') &&
+          !f.includes('/node_modules/@metamask/rpc-errors/node_modules/')
+        );
+      },
       plugins: [['@babel/plugin-transform-classes', { loose: true }]],
     },
     {
