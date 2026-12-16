@@ -267,60 +267,74 @@ describe('resolvePerpsMarket identity', () => {
     expect(venueMarket).toBe(identity);
   });
 
-  it('reports the effective exchange', () => {
-    expect(
-      resolvePerpsMarket({
-        routeMarket: groupedRow,
-        routeProviderId: LIGHTER,
-        defaultProviderId: HYPERLIQUID,
-        markets: [],
-      }).providerId,
-    ).toBe(LIGHTER);
-    expect(
-      resolvePerpsMarket({
-        routeMarket: { symbol: 'BTC' },
-        defaultProviderId: HYPERLIQUID,
-        markets: [],
-      }).providerId,
-    ).toBe(HYPERLIQUID);
-  });
-
-  it('flags a catalog match only when the catalog supplied the venue market', () => {
-    const complete = resolvePerpsMarket({
-      routeMarket: buildMarket(),
+  it('reports the route exchange as the effective exchange', () => {
+    const { providerId } = resolvePerpsMarket({
+      routeMarket: groupedRow,
+      routeProviderId: LIGHTER,
       defaultProviderId: HYPERLIQUID,
       markets: [],
     });
-    const matched = resolvePerpsMarket({
-      routeMarket: { symbol: 'KPEPE' },
-      defaultProviderId: HYPERLIQUID,
-      markets: [buildMarket({ symbol: 'kPEPE' })],
-    });
-    const unmatched = resolvePerpsMarket({
+
+    expect(providerId).toBe(LIGHTER);
+  });
+
+  it('falls back to the default exchange when nothing names one', () => {
+    const { providerId } = resolvePerpsMarket({
       routeMarket: { symbol: 'BTC' },
       defaultProviderId: HYPERLIQUID,
       markets: [],
     });
 
-    expect(complete.isCatalogMatch).toBe(false);
-    expect(matched.isCatalogMatch).toBe(true);
-    expect(unmatched.isCatalogMatch).toBe(false);
+    expect(providerId).toBe(HYPERLIQUID);
   });
 
-  it('exposes whether the catalog is needed', () => {
-    expect(
-      resolvePerpsMarket({
-        routeMarket: buildMarket(),
-        defaultProviderId: HYPERLIQUID,
-        markets: [],
-      }).needsCatalog,
-    ).toBe(false);
-    expect(
-      resolvePerpsMarket({
-        routeMarket: { symbol: 'BTC' },
-        defaultProviderId: HYPERLIQUID,
-        markets: [],
-      }).needsCatalog,
-    ).toBe(true);
+  it('does not flag a catalog match for a complete route market', () => {
+    const { isCatalogMatch } = resolvePerpsMarket({
+      routeMarket: buildMarket(),
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+
+    expect(isCatalogMatch).toBe(false);
+  });
+
+  it('flags a catalog match when the catalog supplies the venue market case-insensitively', () => {
+    const { isCatalogMatch } = resolvePerpsMarket({
+      routeMarket: { symbol: 'KPEPE' },
+      defaultProviderId: HYPERLIQUID,
+      markets: [buildMarket({ symbol: 'kPEPE' })],
+    });
+
+    expect(isCatalogMatch).toBe(true);
+  });
+
+  it('does not flag a catalog match when the catalog has no row', () => {
+    const { isCatalogMatch } = resolvePerpsMarket({
+      routeMarket: { symbol: 'BTC' },
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+
+    expect(isCatalogMatch).toBe(false);
+  });
+
+  it('does not need the catalog for a complete route market', () => {
+    const { needsCatalog } = resolvePerpsMarket({
+      routeMarket: buildMarket(),
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+
+    expect(needsCatalog).toBe(false);
+  });
+
+  it('needs the catalog for a partial route market', () => {
+    const { needsCatalog } = resolvePerpsMarket({
+      routeMarket: { symbol: 'BTC' },
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+
+    expect(needsCatalog).toBe(true);
   });
 });
