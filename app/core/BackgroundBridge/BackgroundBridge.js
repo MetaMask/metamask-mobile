@@ -602,9 +602,10 @@ export class BackgroundBridge extends BaseBridge {
     );
 
     // remove any existing notification subscriptions for removed authorization
-    const removedSessionScopes = getSessionScopes(removedAuthorization, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-    });
+    const removedSessionScopes = getSessionScopes(
+      removedAuthorization,
+      Engine.controllerMessenger,
+    );
     // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
     // then remove middleware and unsubscribe
     Object.entries(removedSessionScopes).forEach(([scope, scopeObject]) => {
@@ -620,9 +621,10 @@ export class BackgroundBridge extends BaseBridge {
     });
 
     // add new notification subscriptions for added/changed authorization
-    const changedSessionScopes = getSessionScopes(changedAuthorization, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-    });
+    const changedSessionScopes = getSessionScopes(
+      changedAuthorization,
+      Engine.controllerMessenger,
+    );
 
     // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
     // then get the subscriptionManager going for that scope
@@ -973,10 +975,10 @@ export class BackgroundBridge extends BaseBridge {
     // later call that starts while we're hydrating supersedes this one.
     const generation = ++this.sessionChangedGeneration;
 
-    const sessionScopes = getSessionScopes(newAuthorization, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-      sortAccountIdsByLastSelected: sortMultichainAccountsByLastSelected,
-    });
+    const sessionScopes = getSessionScopes(
+      newAuthorization,
+      Engine.controllerMessenger,
+    );
 
     // Hydrate sessionProperties (including eip155Capabilities) so dapp-side
     // caches stay fresh and can resolve wallet_getCapabilities locally
@@ -1030,9 +1032,10 @@ export class BackgroundBridge extends BaseBridge {
         KnownSessionProperties.SolanaAccountChangedNotifications
       ];
 
-    const sessionScopes = getSessionScopes(caip25Caveat.value, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-    });
+    const sessionScopes = getSessionScopes(
+      caip25Caveat.value,
+      Engine.controllerMessenger,
+    );
 
     const solanaScope =
       sessionScopes[SolScope.Mainnet] ||
@@ -1088,9 +1091,10 @@ export class BackgroundBridge extends BaseBridge {
         KnownSessionProperties.TronAccountChangedNotifications
       ];
 
-    const sessionScopes = getSessionScopes(caip25Caveat.value, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-    });
+    const sessionScopes = getSessionScopes(
+      caip25Caveat.value,
+      Engine.controllerMessenger,
+    );
 
     const tronScope =
       sessionScopes[TrxScope.Mainnet] ||

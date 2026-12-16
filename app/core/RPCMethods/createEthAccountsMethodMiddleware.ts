@@ -4,9 +4,9 @@ import {
 } from '@metamask/json-rpc-engine';
 import type { Json, JsonRpcParams } from '@metamask/utils';
 
-type EthAccountsHooks = {
+interface EthAccountsHooks {
   getAccounts: (origin: string) => string[];
-};
+}
 
 /**
  * Handler for `eth_accounts`. Returns the accounts the requesting origin is

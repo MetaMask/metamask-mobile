@@ -21,6 +21,7 @@ import {
 } from '@metamask/multichain-api-middleware';
 import {
   Caip25CaveatType,
+  Caip25CaveatValue,
   Caip25EndowmentPermissionName,
   getSessionScopes,
 } from '@metamask/chain-agnostic-permission';
@@ -262,12 +263,13 @@ export class BaseBridge extends EventEmitter {
           origin,
           Caip25EndowmentPermissionName,
           Caip25CaveatType,
-        );
+        )?.value as Caip25CaveatValue;
 
         // add new notification subscriptions for changed authorizations
-        const sessionScopes = getSessionScopes(caip25Caveat.value, {
-          getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-        });
+        const sessionScopes = getSessionScopes(
+          caip25Caveat,
+          controllerMessenger,
+        );
 
         // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
         // then get the subscriptionManager going for that scope
