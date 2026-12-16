@@ -321,5 +321,5 @@ jobs:
             echo
             echo "| Platform | Update ID | Update group | Runtime version |"
             echo "| --- | --- | --- | --- |"
-            jq -r '.[] | "| \(.platform // "?") | `\(.id // "?")` | `\(.group // "?")` | `\(.runtimeVersion // "?")` |"' "$result"
+            jq -r '.[] | "| \(.platform // "?") | `\(.id // "?")` | `\(.group // "?")` | `\(.runtimeVersion // .runtime.version // "?")` |"' "$result"
           } >> "$GITHUB_STEP_SUMMARY"
