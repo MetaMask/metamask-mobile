@@ -811,6 +811,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     marketContextKey,
     isMarketContextReady,
     providerId: market?.providerId,
+    // Show the live price right away instead of waiting for the first candle.
+    fallbackPrice: currentPrice,
   });
   const previousPriceDeliveryRevisionRef = useRef(priceDeliveryRevision);
   useEffect(() => {

@@ -25,6 +25,7 @@ import {
 } from '../../contracts/v1/marketData';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
 import type {
+  PredictDecimal,
   PredictEntityId,
   PredictEvent,
   PredictTimestamp,
@@ -456,6 +457,28 @@ describe('PredictEventScreen for an Up/Down window', () => {
       expect(down).toHaveTextContent('Down · --');
       expect(down.props.accessibilityLabel).toContain('price unavailable');
       expect(down.props.accessibilityLabel).not.toContain('--');
+      expect(down.props.accessibilityState).toEqual(
+        expect.objectContaining({ disabled: true }),
+      );
+    });
+
+    it('disables a side with the empty-book Ask Price of 1', async () => {
+      const emptyBook = withMarket(liveEvent, {
+        outcomes: [
+          liveEvent.markets[0].outcomes[0],
+          {
+            ...liveEvent.markets[0].outcomes[1],
+            askPrice: '1' as PredictDecimal,
+          },
+        ],
+      });
+      serveEvent(emptyBook);
+      const view = renderEvent(emptyBook);
+
+      const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
+
+      expect(down).toHaveTextContent('Down · --');
+      expect(down.props.accessibilityLabel).toContain('price unavailable');
       expect(down.props.accessibilityState).toEqual(
         expect.objectContaining({ disabled: true }),
       );
