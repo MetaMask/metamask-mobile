@@ -1,6 +1,5 @@
 import '../../../../tests/component-view/mocks';
 import React from 'react';
-import { InteractionManager } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import { renderComponentViewScreen } from '../../../../tests/component-view/render';
@@ -25,13 +24,6 @@ import {
   getManageAccountSectionHeaderLockId,
   getManageAccountAddAccountFooterId,
 } from './ManageAccounts.testIds';
-
-interface ImmediateInteractionManager {
-  runAfterInteractions: (callback: () => void) => { cancel: () => void };
-}
-
-const immediateInteractionManager =
-  InteractionManager as unknown as ImmediateInteractionManager;
 
 const ACCOUNT_1_GROUP_ID = 'entropy:wallet1/0';
 const ACCOUNT_2_GROUP_ID = 'entropy:wallet1/1';
@@ -111,20 +103,12 @@ const renderManageAccountsView = (options: ViewHarnessOptions) => {
 };
 
 describeForPlatforms('ManageAccountsView', () => {
-  let runAfterInteractionsSpy: jest.SpyInstance;
-
   beforeEach(() => {
     jest.clearAllMocks();
-    runAfterInteractionsSpy = jest
-      .spyOn(immediateInteractionManager, 'runAfterInteractions')
-      .mockImplementation((callback: () => void) => {
-        callback();
-        return { cancel: jest.fn() };
-      });
   });
 
   afterEach(() => {
-    runAfterInteractionsSpy.mockRestore();
+    jest.restoreAllMocks();
   });
 
   it('renders wallet sections, section headers and account rows, and hides a visible group on eye press', () => {

@@ -15,7 +15,7 @@ import { ManualBackupConfirmErrorSheetSelectorsIDs } from './ManualBackupConfirm
 import Routes from '../../../constants/navigation/Routes';
 import { srpBackedUp } from '../../../actions/user';
 import Logger from '../../../util/Logger';
-import { InteractionManager, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
@@ -50,28 +50,6 @@ jest.mock('../../../util/theme', () => {
   };
 });
 
-jest.mock('react-native', () => {
-  const RN = jest.requireActual('react-native');
-  return {
-    ...RN,
-    InteractionManager: {
-      runAfterInteractions: jest.fn((cb) => cb()),
-    },
-  };
-});
-
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
 // Mock Math.random to return deterministic values
 const mockMath = Object.create(global.Math);
 mockMath.random = () => 0.5;

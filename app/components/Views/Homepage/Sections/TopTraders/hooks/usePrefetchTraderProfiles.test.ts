@@ -1,6 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { act, renderHook } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import { useSelector } from 'react-redux';
 import ReactQueryService from '../../../../../../core/ReactQueryService';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
@@ -46,20 +45,12 @@ const mockPrefetchTraderProfileData =
     typeof prefetchTraderProfileData
   >;
 
-const createInteractionHandle = (): ReturnType<
-  typeof InteractionManager.runAfterInteractions
-> => ({
-  then: (onfulfilled, onrejected) =>
-    Promise.resolve().then(onfulfilled, onrejected),
-  done: (onfulfilled, onrejected) =>
-    Promise.resolve().then(onfulfilled, onrejected),
-  cancel: jest.fn(),
-});
-
 let focusCleanup: (() => void) | undefined;
 let lastFocusCallback: (() => (() => void) | void) | undefined;
 
 describe('usePrefetchTraderProfiles', () => {
+  let setImmediateSpy: jest.SpyInstance;
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
@@ -84,14 +75,10 @@ describe('usePrefetchTraderProfiles', () => {
       focusCleanup = typeof cleanup === 'function' ? cleanup : undefined;
     });
 
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task) => {
-        if (typeof task === 'function') {
-          task();
-        }
-        return createInteractionHandle();
-      });
+    // The hook defers prefetching with setImmediate; the pass-through spy
+    // records scheduling while fake timers keep callbacks queued until
+    // flushDeferredPrefetch runs them.
+    setImmediateSpy = jest.spyOn(global, 'setImmediate');
   });
 
   afterEach(() => {
@@ -299,15 +286,7 @@ describe('usePrefetchTraderProfiles', () => {
     expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
   });
 
-  it('skips in-flight InteractionManager prefetch when shouldPrefetch becomes false', async () => {
-    let deferredTask: (() => void) | undefined;
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task) => {
-        deferredTask = typeof task === 'function' ? task : undefined;
-        return createInteractionHandle();
-      });
-
+  it('skips in-flight deferred prefetch when shouldPrefetch becomes false', async () => {
     const { rerender } = renderHook(
       ({ isSectionVisible }) =>
         usePrefetchTraderProfiles(['trader-1'], {
@@ -316,6 +295,10 @@ describe('usePrefetchTraderProfiles', () => {
         }),
       { initialProps: { isSectionVisible: true } },
     );
+
+    const deferredTask = setImmediateSpy.mock.calls[
+      setImmediateSpy.mock.calls.length - 1
+    ]?.[0] as (() => void) | undefined;
 
     rerender({ isSectionVisible: false });
 

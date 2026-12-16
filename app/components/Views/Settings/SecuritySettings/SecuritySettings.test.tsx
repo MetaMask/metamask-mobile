@@ -1,11 +1,6 @@
 import React from 'react';
 import { fireEvent, waitFor, within } from '@testing-library/react-native';
-import {
-  InteractionManager,
-  ScrollView,
-  View,
-  type HostInstance,
-} from 'react-native';
+import { ScrollView, View, type HostInstance } from 'react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 
 import SecuritySettings from './SecuritySettings';
@@ -109,15 +104,6 @@ describe('SecuritySettings', () => {
       .spyOn(ScrollView.prototype, 'getNativeScrollRef')
       .mockReturnValue({} as HostInstance);
 
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((callback) => {
-        setTimeout(() => {
-          if (typeof callback === 'function') callback();
-        }, 0);
-        return { then: jest.fn(), done: jest.fn(), cancel: jest.fn() };
-      });
-
     jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
       dispatch: jest.fn(),
       getState: () => ({
@@ -185,11 +171,12 @@ describe('SecuritySettings', () => {
     const measureLayoutSpy = jest.spyOn(View.prototype, 'measureLayout');
 
     mockUseParamsValues = { scrollToSection: 'metametrics' };
+
+    const setImmediateSpy = jest.spyOn(global, 'setImmediate');
     renderWithProvider(<SecuritySettings />, { state: initialState });
 
-    await waitFor(() =>
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled(),
-    );
+    await waitFor(() => expect(setImmediateSpy).toHaveBeenCalled());
+    setImmediateSpy.mockRestore();
     expect(measureLayoutSpy).not.toHaveBeenCalled();
 
     measureLayoutSpy.mockRestore();

@@ -1,6 +1,5 @@
 import '../../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import Engine from '../../../../core/Engine';
 import { describeForPlatforms } from '../../../../../tests/component-view/platform';
 import { renderMultichainAccountSelectorList } from '../../../../../tests/component-view/renderers/multichainAccounts';
@@ -20,28 +19,9 @@ import { EXTERNAL_ACCOUNT_CELL_TEST_IDS } from './ExternalAccountCell/ExternalAc
 
 const EXTERNAL_ADDRESS = '0x1111111111111111111111111111111111111111';
 
-interface ImmediateInteractionManager {
-  runAfterInteractions: (callback: () => void) => { cancel: () => void };
-}
-
-const immediateInteractionManager =
-  InteractionManager as unknown as ImmediateInteractionManager;
-
 describeForPlatforms('MultichainAccountSelectorList component view', () => {
-  let runAfterInteractionsSpy: jest.SpyInstance;
-
   beforeEach(() => {
     jest.clearAllMocks();
-    runAfterInteractionsSpy = jest
-      .spyOn(immediateInteractionManager, 'runAfterInteractions')
-      .mockImplementation((callback: () => void) => {
-        callback();
-        return { cancel: jest.fn() };
-      });
-  });
-
-  afterEach(() => {
-    runAfterInteractionsSpy.mockRestore();
   });
 
   it('creates the next account for the first SRP section after one paint frame', async () => {

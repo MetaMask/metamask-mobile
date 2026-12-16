@@ -1,7 +1,6 @@
 import '../../../../../tests/component-view/mocks';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import { describeForPlatforms } from '../../../../../tests/component-view/platform';
 import {
   renderScreenWithRoutes,
@@ -22,22 +21,6 @@ import Routes from '../../../../constants/navigation/Routes';
  *
  * Run: yarn jest -c jest.config.view.js AppInformation.view.test.tsx --runInBand
  */
-
-beforeAll(() => {
-  jest.spyOn(InteractionManager, 'runAfterInteractions').mockImplementation(
-    jest.fn().mockImplementation((callback) => {
-      if (typeof callback === 'function') {
-        callback();
-      }
-      return {
-        then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-        done: (onfulfilled?: () => void, onrejected?: () => void) =>
-          Promise.resolve().then(onfulfilled, onrejected),
-        cancel: jest.fn(),
-      };
-    }),
-  );
-});
 
 afterAll(() => {
   jest.restoreAllMocks();

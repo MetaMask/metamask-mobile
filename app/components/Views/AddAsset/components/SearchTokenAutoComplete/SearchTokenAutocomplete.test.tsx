@@ -55,16 +55,6 @@ jest.mock('../../../../../core/NotificationManager', () => ({
   showSimpleNotification: jest.fn(),
 }));
 
-jest.mock('react-native', () => {
-  const RN = jest.requireActual('react-native');
-  return {
-    ...RN,
-    InteractionManager: {
-      runAfterInteractions: jest.fn((callback) => callback()),
-    },
-  };
-});
-
 jest.mock('../../../../../core/Multichain/utils', () => ({
   ...jest.requireActual('../../../../../core/Multichain/utils'),
   isNonEvmChainId: jest.fn(),

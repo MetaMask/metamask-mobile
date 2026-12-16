@@ -13,7 +13,7 @@ import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import { ManualBackUpStepsSelectorsIDs } from './ManualBackUpSteps.testIds';
 import { AppThemeKey } from '../../../util/theme/models';
 import { strings } from '../../../../locales/i18n';
-import { InteractionManager, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
@@ -29,16 +29,6 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: jest.fn(),
     useRoute: jest.fn(),
     useFocusEffect: jest.fn(),
-  };
-});
-
-jest.mock('react-native', () => {
-  const RN = jest.requireActual('react-native');
-  return {
-    ...RN,
-    InteractionManager: {
-      runAfterInteractions: jest.fn((cb) => cb()),
-    },
   };
 });
 
@@ -228,17 +218,6 @@ const renderPasswordView = async () => {
 };
 
 describe('ManualBackupStep1', () => {
-  jest.spyOn(InteractionManager, 'runAfterInteractions').mockImplementation(
-    jest.fn().mockImplementation((cb) => {
-      cb();
-      return {
-        then: (f: () => void) => Promise.resolve(f()),
-        done: (f: () => void, r: () => void) => Promise.resolve().then(f, r),
-        cancel: jest.fn(),
-      };
-    }),
-  );
-
   beforeEach(() => {
     jest.clearAllMocks();
   });

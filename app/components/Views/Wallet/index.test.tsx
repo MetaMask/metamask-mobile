@@ -480,12 +480,7 @@ import {
   renderHook,
   waitFor,
 } from '@testing-library/react-native';
-import {
-  Animated,
-  InteractionManager,
-  Linking,
-  StyleSheet,
-} from 'react-native';
+import { Animated, Linking, StyleSheet } from 'react-native';
 import { toast } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import { CONSENSYS_PRIVACY_POLICY } from '../../../constants/urls';

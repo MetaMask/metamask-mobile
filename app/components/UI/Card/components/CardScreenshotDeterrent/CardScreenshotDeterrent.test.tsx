@@ -1,6 +1,6 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
-import { Alert, InteractionManager } from 'react-native';
+import { act, render } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import CardScreenshotDeterrent from './CardScreenshotDeterrent';
 import PreventScreenshot from '../../../../../core/PreventScreenshot';
 import { strings } from '../../../../../../locales/i18n';
@@ -11,19 +11,13 @@ jest.mock('../../../../../core/PreventScreenshot', () => ({
   allow: jest.fn(),
 }));
 
-// Mock InteractionManager to execute callback immediately
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation((callback) => {
-    if (typeof callback === 'function') {
-      callback();
-    }
-    return {
-      cancel: jest.fn(),
-      done: jest.fn(),
-      then: jest.fn((onfulfilled) => Promise.resolve(onfulfilled?.())),
-    };
+// The deterrent defers forbid/allow with setImmediate; yield one macrotask
+// turn so queued callbacks run before assertions.
+const flushDeferred = async () => {
+  await act(async () => {
+    await new Promise((resolve) => setImmediate(resolve));
   });
+};
 
 // Store cleanup function from useFocusEffect
 let focusEffectCleanup: (() => void) | undefined;
@@ -137,32 +131,40 @@ describe('CardScreenshotDeterrent', () => {
   });
 
   describe('screenshot prevention (Android)', () => {
-    it('calls PreventScreenshot.forbid when enabled', () => {
+    it('calls PreventScreenshot.forbid when enabled', async () => {
       render(<CardScreenshotDeterrent enabled />);
+      await flushDeferred();
+
       expect(PreventScreenshot.forbid).toHaveBeenCalled();
     });
 
-    it('does not call PreventScreenshot.forbid when disabled', () => {
+    it('does not call PreventScreenshot.forbid when disabled', async () => {
       render(<CardScreenshotDeterrent enabled={false} />);
+      await flushDeferred();
+
       expect(PreventScreenshot.forbid).not.toHaveBeenCalled();
     });
 
-    it('calls PreventScreenshot.allow on cleanup when enabled', () => {
+    it('calls PreventScreenshot.allow on cleanup when enabled', async () => {
       render(<CardScreenshotDeterrent enabled />);
+      await flushDeferred();
 
       // Execute the cleanup function stored from useFocusEffect
       expect(focusEffectCleanup).toBeDefined();
       focusEffectCleanup?.();
+      await flushDeferred();
 
       expect(PreventScreenshot.allow).toHaveBeenCalled();
     });
 
-    it('does not call PreventScreenshot.allow on cleanup when disabled', () => {
+    it('does not call PreventScreenshot.allow on cleanup when disabled', async () => {
       render(<CardScreenshotDeterrent enabled={false} />);
+      await flushDeferred();
 
       // Execute the cleanup function stored from useFocusEffect
       expect(focusEffectCleanup).toBeDefined();
       focusEffectCleanup?.();
+      await flushDeferred();
 
       // Should not call allow() since forbid() was never called
       // This prevents incorrectly re-enabling screenshots if another component blocked them

@@ -1,5 +1,5 @@
 import React from 'react';
-import { InteractionManager, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent } from '@testing-library/react-native';
 import { makeMutable, type SharedValue } from 'react-native-reanimated';
 import { earnRatesFixture } from '../../../../../tests/component-view/presets/rewardsMoney';
@@ -364,31 +364,6 @@ const renderDashboard = ({
     },
   });
 };
-
-// The shared dashboard effects defer their work with InteractionManager. Run
-// it inline, as RewardsDashboard.test does.
-let runAfterInteractionsSpy: jest.SpyInstance;
-
-beforeAll(() => {
-  runAfterInteractionsSpy = jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation((task) => {
-      if (typeof task === 'function') {
-        task();
-      }
-      return {
-        then: async (onfulfilled?: () => void) => {
-          onfulfilled?.();
-        },
-        done: async () => undefined,
-        cancel: jest.fn(),
-      };
-    });
-});
-
-afterAll(() => {
-  runAfterInteractionsSpy.mockRestore();
-});
 
 describe('RewardsMoneyDashboard', () => {
   beforeEach(() => {

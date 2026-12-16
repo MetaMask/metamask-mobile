@@ -64,7 +64,6 @@ jest.mock('react-native-device-info', () => ({
 
 import React from 'react';
 import {
-  InteractionManager,
   BackHandler,
   Animated,
   AppState,
@@ -377,21 +376,6 @@ jest.mock('@react-navigation/native-stack', () => ({
     ),
   }),
 }));
-
-// testSetup's InteractionManager mock does not invoke callbacks. Run them so
-// screens in this tree can finish work they still schedule that way.
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
 
 const mockRequestIdleCallback = jest.fn((callback: () => void) => {
   callback();

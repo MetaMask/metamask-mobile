@@ -1,16 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import RwaUnavailableBottomSheet, {
   RwaUnavailableBottomSheetRef,
 } from './RwaUnavailableBottomSheet';
 
 const mockNavigate = jest.fn();
 const runAfterInteractionsCallbacks: (() => void)[] = [];
-const mockRunAfterInteractions = jest.spyOn(
-  InteractionManager,
-  'runAfterInteractions',
-);
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -118,20 +113,15 @@ describe('RwaUnavailableBottomSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     runAfterInteractionsCallbacks.length = 0;
-    mockRunAfterInteractions.mockImplementation((task) => {
-      if (typeof task === 'function') {
-        runAfterInteractionsCallbacks.push(task as () => void);
-      }
-      return {
-        then: jest.fn(),
-        done: jest.fn(),
-        cancel: jest.fn(),
-      } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-    });
-  });
-
-  afterAll(() => {
-    mockRunAfterInteractions.mockRestore();
+    // Capture deferred navigation callbacks without running them so the
+    // test can fire them explicitly, like the pre-upgrade
+    // InteractionManager mock did.
+    jest
+      .spyOn(global, 'setImmediate')
+      .mockImplementation((callback: () => void) => {
+        runAfterInteractionsCallbacks.push(callback);
+        return {} as NodeJS.Immediate;
+      });
   });
 
   it('renders nothing before being opened', () => {

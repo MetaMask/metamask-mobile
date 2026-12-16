@@ -1,28 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import PredictUnavailable, {
   PredictUnavailableRef,
 } from './PredictUnavailable';
 
 const mockNavigate = jest.fn();
 const runAfterInteractionsCallbacks: (() => void)[] = [];
-const mockRunAfterInteractions = jest.spyOn(
-  InteractionManager,
-  'runAfterInteractions',
-);
-const runAfterInteractionsMockImpl: typeof InteractionManager.runAfterInteractions =
-  (task) => {
-    if (typeof task === 'function') {
-      runAfterInteractionsCallbacks.push(task as () => void);
-    }
-
-    return {
-      then: jest.fn(),
-      done: jest.fn(),
-      cancel: jest.fn(),
-    } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-  };
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -159,19 +142,24 @@ jest.mock('@react-navigation/native', () => ({
 
 describe('PredictUnavailable', () => {
   const mockOnDismiss = jest.fn();
+  let setImmediateSpy: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
     runAfterInteractionsCallbacks.length = 0;
-    mockRunAfterInteractions.mockImplementation(runAfterInteractionsMockImpl);
+    // Capture deferred navigation callbacks without running them so the
+    // test can fire them explicitly, like the pre-upgrade
+    // InteractionManager mock did.
+    setImmediateSpy = jest
+      .spyOn(global, 'setImmediate')
+      .mockImplementation((callback: () => void) => {
+        runAfterInteractionsCallbacks.push(callback);
+        return {} as NodeJS.Immediate;
+      });
   });
 
   afterEach(() => {
     jest.resetAllMocks();
-  });
-
-  afterAll(() => {
-    mockRunAfterInteractions.mockRestore();
   });
 
   describe('rendering', () => {

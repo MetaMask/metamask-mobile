@@ -6,7 +6,7 @@ import { mockTheme } from '../../../util/theme';
 import { AppThemeKey } from '../../../util/theme/models';
 import { fireEvent, act, waitFor, screen } from '@testing-library/react-native';
 import { LoginViewSelectors } from './LoginView.testIds';
-import { InteractionManager, BackHandler, Platform, Alert } from 'react-native';
+import { BackHandler, Platform, Alert } from 'react-native';
 import performance from 'react-native-performance';
 import { OnboardingAnimationSelectorIDs } from '../../UI/OnboardingAnimation/OnboardingAnimation.testIds';
 import Routes from '../../../constants/navigation/Routes';
@@ -140,20 +140,6 @@ jest.mock('@react-navigation/native', () => {
     useRoute: () => mockRoute(),
   };
 });
-
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
 
 jest.mock('../../../util/password', () => ({
   passwordRequirementsMet: jest.fn(),
@@ -425,9 +411,6 @@ describe('Login', () => {
     jest.useRealTimers();
     Alert.alert = originalAlert;
     jest.restoreAllMocks();
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation(mockRunAfterInteractions);
     const mockStore = createMockReduxStore();
     jest.spyOn(ReduxService, 'store', 'get').mockReturnValue(mockStore);
   });

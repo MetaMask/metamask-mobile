@@ -1,5 +1,4 @@
 import React from 'react';
-import { InteractionManager } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { toast as designSystemToast } from '@metamask/design-system-react-native';
 // eslint-disable-next-line import-x/no-namespace
@@ -215,19 +214,6 @@ describe('FeatureNotificationsGate', () => {
     mockIsFocused = true;
     mockSheetParams = { feature: 'priceAlerts' };
     arrangePreferences();
-
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task) => {
-        if (typeof task === 'function') {
-          task();
-        }
-        return {
-          then: jest.fn(),
-          done: jest.fn(),
-          cancel: jest.fn(),
-        } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-      });
 
     jest.mocked(useMainNotificationToggle).mockReturnValue({
       onToggle: jest.fn(),

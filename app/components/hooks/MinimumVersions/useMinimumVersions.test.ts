@@ -16,12 +16,6 @@ jest.mock('react-native-device-info', () => ({
   getBuildNumber: jest.fn(),
 }));
 
-jest.mock('react-native', () => ({
-  InteractionManager: {
-    runAfterInteractions: jest.fn((callback) => callback()),
-  },
-}));
-
 jest.mock('../../UI/UpdateNeeded/UpdateNeeded', () => ({
   createUpdateNeededNavDetails: jest.fn(),
 }));
