@@ -98,6 +98,9 @@ function deriveSelectedAccountId(
   return typeof selectedAccountId === 'string' ? selectedAccountId : '';
 }
 
+/** Account group id produced for the selected account by the fixture. */
+export const TEST_ACCOUNT_GROUP_ID = 'entropy:wallet1/0';
+
 export function buildNormalizedAccountTree(
   bg: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -108,7 +111,7 @@ export function buildNormalizedAccountTree(
     };
   };
   const selectedAccountId = deriveSelectedAccountId(accountsCtl);
-  const GROUP_ID = 'entropy:wallet1/0';
+  const GROUP_ID = TEST_ACCOUNT_GROUP_ID;
   const WALLETS_KEY = 'entropy:wallet1';
   return {
     accountTree: {

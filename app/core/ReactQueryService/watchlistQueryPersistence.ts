@@ -10,20 +10,49 @@ import {
 
 export const WATCHLIST_QUERY_CACHE_STORAGE_KEY =
   '@MetaMask:tokenWatchlistQueryCache';
-export const WATCHLIST_QUERY_CACHE_VERSION = 1;
+export const WATCHLIST_QUERY_CACHE_VERSION = 2;
 export const WATCHLIST_QUERY_CACHE_TTL_MS = 1000 * 60 * 60 * 24;
 
-const PERSISTED_QUERY_KINDS = new Set(['hydrated', 'suggested']);
+const PERSISTED_QUERY_KINDS: Record<string, true> = {
+  hydrated: true,
+  suggested: true,
+};
+const SUGGESTED_KEY_VARIANTS: Record<string, true> = {
+  base: true,
+  'with-spacex': true,
+};
 
-interface WatchlistQueryCacheEntry {
+/**
+ * The only token fields written to disk. Balances, fiat values and ownership
+ * flags are wallet state layered on after the query resolves, so they must
+ * never be serialized into the snapshot.
+ */
+interface PersistedWatchlistToken {
+  assetId: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  iconUrl?: string;
+  marketData?: Record<string, unknown>;
+  rwaData?: Record<string, unknown>;
+  securityData?: Record<string, unknown>;
+}
+
+interface StoredWatchlistQueryCacheEntry {
   queryKey: QueryKey;
   data: unknown;
   updatedAt: number;
 }
 
+interface PersistedWatchlistQueryCacheEntry {
+  queryKey: QueryKey;
+  data: PersistedWatchlistToken[];
+  updatedAt: number;
+}
+
 interface WatchlistQueryCacheDocument {
   version: number;
-  entries: WatchlistQueryCacheEntry[];
+  entries: PersistedWatchlistQueryCacheEntry[];
 }
 
 export interface WatchlistQueryCacheStorage {
@@ -52,6 +81,12 @@ const log = (message: string, ...args: unknown[]): void => {
   Logger.log(message, ...args);
 };
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
 /**
  * A concrete persisted key is `<root>/<kind>/...<account group id>`. Prefix
  * keys and keys scoped to no account group are deliberately not persisted.
@@ -64,7 +99,7 @@ export const isPersistableWatchlistQueryKey = (queryKey: QueryKey): boolean => {
     return false;
   }
   const kind = queryKey[1];
-  if (typeof kind !== 'string' || !PERSISTED_QUERY_KINDS.has(kind)) {
+  if (typeof kind !== 'string' || !Object.hasOwn(PERSISTED_QUERY_KINDS, kind)) {
     return false;
   }
   const accountGroupId = queryKey[queryKey.length - 1];
@@ -77,22 +112,81 @@ export const isPersistableWatchlistQueryKey = (queryKey: QueryKey): boolean => {
   if (kind === 'hydrated') {
     return queryKey.length === tokenWatchlistQueryKeys.hydratedFor().length;
   }
-  return queryKey.length === tokenWatchlistQueryKeys.suggestedFor(false).length;
-};
-
-const isCacheEntry = (value: unknown): value is WatchlistQueryCacheEntry => {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const entry = value as Partial<WatchlistQueryCacheEntry>;
+  const variant = queryKey[2];
   return (
-    Array.isArray(entry.queryKey) &&
-    entry.data !== undefined &&
-    typeof entry.updatedAt === 'number'
+    queryKey.length === tokenWatchlistQueryKeys.suggestedFor(false).length &&
+    typeof variant === 'string' &&
+    Object.hasOwn(SUGGESTED_KEY_VARIANTS, variant)
   );
 };
 
-const parseDocument = (raw: string | null): WatchlistQueryCacheEntry[] => {
+const isPersistedToken = (value: unknown): value is PersistedWatchlistToken =>
+  isObject(value) &&
+  typeof value.assetId === 'string' &&
+  value.assetId.length > 0 &&
+  typeof value.symbol === 'string' &&
+  typeof value.name === 'string' &&
+  isFiniteNumber(value.decimals) &&
+  (value.iconUrl === undefined || typeof value.iconUrl === 'string') &&
+  (value.marketData === undefined || isObject(value.marketData)) &&
+  (value.rwaData === undefined || isObject(value.rwaData)) &&
+  (value.securityData === undefined || isObject(value.securityData));
+
+/** Copies only the allowlisted fields, dropping wallet state from the input. */
+const toPersistedToken = (
+  value: unknown,
+): PersistedWatchlistToken | undefined => {
+  if (!isPersistedToken(value)) {
+    return undefined;
+  }
+  return {
+    assetId: value.assetId,
+    symbol: value.symbol,
+    name: value.name,
+    decimals: value.decimals,
+    ...(value.iconUrl !== undefined ? { iconUrl: value.iconUrl } : {}),
+    ...(value.marketData !== undefined ? { marketData: value.marketData } : {}),
+    ...(value.rwaData !== undefined ? { rwaData: value.rwaData } : {}),
+    ...(value.securityData !== undefined
+      ? { securityData: value.securityData }
+      : {}),
+  };
+};
+
+/**
+ * Returns `undefined` when the payload is not a token list, so a malformed or
+ * partially written snapshot becomes a cache miss instead of typed query data
+ * the consumers cannot render.
+ */
+const toPersistedTokens = (
+  value: unknown,
+): PersistedWatchlistToken[] | undefined => {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const tokens: PersistedWatchlistToken[] = [];
+  for (const item of value) {
+    const token = toPersistedToken(item);
+    if (!token) {
+      return undefined;
+    }
+    tokens.push(token);
+  }
+  return tokens;
+};
+
+const isStoredEntry = (
+  value: unknown,
+): value is StoredWatchlistQueryCacheEntry => {
+  if (!isObject(value)) {
+    return false;
+  }
+  return Array.isArray(value.queryKey) && isFiniteNumber(value.updatedAt);
+};
+
+const parseDocument = (
+  raw: string | null,
+): StoredWatchlistQueryCacheEntry[] => {
   if (!raw) {
     return [];
   }
@@ -102,7 +196,7 @@ const parseDocument = (raw: string | null): WatchlistQueryCacheEntry[] => {
       return [];
     }
     return Array.isArray(parsed.entries)
-      ? parsed.entries.filter(isCacheEntry)
+      ? parsed.entries.filter(isStoredEntry)
       : [];
   } catch {
     return [];
@@ -119,7 +213,18 @@ export interface WatchlistQueryCache {
   hydrate(queryClient: QueryClient): void;
   start(queryClient: QueryClient): void;
   stop(): void;
+  /** Full app-wide clear. Only for wallet reset, where every cache is stale. */
   clear(queryClient: QueryClient): void;
+  /** Watchlist-only purge. Explicit logout must not clear unrelated features. */
+  purge(queryClient: QueryClient): void;
+  getGeneration(): number;
+  /**
+   * Withholds persistence for keys with an unconfirmed optimistic edit. The
+   * last confirmed snapshot stays on disk until {@link release}.
+   */
+  hold(queryKeys: readonly QueryKey[]): void;
+  /** Releases held keys and persists the now-settled cache state. */
+  release(queryClient: QueryClient, queryKeys: readonly QueryKey[]): void;
 }
 
 export const createWatchlistQueryCache = ({
@@ -129,66 +234,82 @@ export const createWatchlistQueryCache = ({
 }: WatchlistQueryCacheOptions = {}): WatchlistQueryCache => {
   let unsubscribe: (() => void) | undefined;
   let scheduled = false;
+  let generation = 0;
+  const heldKeyHashes = new Set<string>();
 
-  const isFresh = (entry: WatchlistQueryCacheEntry): boolean =>
-    now() - entry.updatedAt < WATCHLIST_QUERY_CACHE_TTL_MS;
+  const isFresh = (updatedAt: number): boolean =>
+    now() - updatedAt < WATCHLIST_QUERY_CACHE_TTL_MS;
+
+  const resetSession = (): void => {
+    generation += 1;
+    heldKeyHashes.clear();
+  };
 
   const collectEntries = (
     queryClient: QueryClient,
-  ): WatchlistQueryCacheEntry[] => {
-    // Hydrated queries carry `dataUpdatedAt: 0` until their forced refetch
-    // lands. Keep the timestamp we restored them from, otherwise an unrelated
-    // watchlist write would reset the 24h expiry without any fresh data.
-    const persistedUpdatedAt = new Map(
-      parseDocument(storage.read()).map((entry) => [
-        JSON.stringify(entry.queryKey),
-        entry.updatedAt,
-      ]),
-    );
-    return queryClient
-      .getQueryCache()
-      .getAll()
-      .filter(
-        (query) =>
-          isPersistableWatchlistQueryKey(query.queryKey) &&
-          query.state.data !== undefined,
-      )
-      .map((query) => ({
+  ): {
+    entries: PersistedWatchlistQueryCacheEntry[];
+    deferred: boolean;
+  } => {
+    const entries: PersistedWatchlistQueryCacheEntry[] = [];
+    let deferred = false;
+    for (const query of queryClient.getQueryCache().getAll()) {
+      if (!isPersistableWatchlistQueryKey(query.queryKey)) {
+        continue;
+      }
+      if (query.state.data === undefined) {
+        continue;
+      }
+      if (heldKeyHashes.has(JSON.stringify(query.queryKey))) {
+        // The query holds speculative data; neither write it nor let its
+        // absence delete the last confirmed snapshot.
+        deferred = true;
+        continue;
+      }
+      // Never invent freshness. A zero timestamp means no confirmed read has
+      // been recorded for this query yet, so it is not a persistable snapshot.
+      if (!(query.state.dataUpdatedAt > 0)) {
+        deferred = true;
+        continue;
+      }
+      const tokens = toPersistedTokens(query.state.data);
+      if (!tokens) {
+        deferred = true;
+        continue;
+      }
+      entries.push({
         queryKey: query.queryKey,
-        data: query.state.data,
-        updatedAt:
-          query.state.dataUpdatedAt ||
-          (persistedUpdatedAt.get(JSON.stringify(query.queryKey)) ?? now()),
-      }));
+        data: tokens,
+        updatedAt: query.state.dataUpdatedAt,
+      });
+    }
+    return { entries, deferred };
   };
 
-  const write = (queryClient: QueryClient): void => {
+  const write = (queryClient: QueryClient, writeGeneration: number): void => {
     scheduled = false;
-    const entries = collectEntries(queryClient).filter(isFresh);
-    if (!entries.length) {
+    if (writeGeneration !== generation) {
+      return;
+    }
+    const { entries, deferred } = collectEntries(queryClient);
+    if (deferred) {
+      return;
+    }
+    const freshEntries = entries.filter((entry) => isFresh(entry.updatedAt));
+    if (!freshEntries.length) {
       storage.remove();
       return;
     }
     const payload: WatchlistQueryCacheDocument = {
       version: WATCHLIST_QUERY_CACHE_VERSION,
-      entries,
+      entries: freshEntries,
     };
     try {
       storage.write(JSON.stringify(payload));
     } catch {
       return;
     }
-    const entriesPerAccount = new Map<string, number>();
-    for (const entry of entries) {
-      const accountGroupId = entry.queryKey[entry.queryKey.length - 1];
-      const account = String(accountGroupId);
-      entriesPerAccount.set(account, (entriesPerAccount.get(account) ?? 0) + 1);
-    }
-    for (const [account, count] of entriesPerAccount) {
-      logger(
-        `[watchlist-query-cache] write account=${account} entries=${count}`,
-      );
-    }
+    logger(`[watchlist-query-cache] write entries=${freshEntries.length}`);
   };
 
   const scheduleWrite = (queryClient: QueryClient): void => {
@@ -196,29 +317,44 @@ export const createWatchlistQueryCache = ({
       return;
     }
     scheduled = true;
+    const scheduledGeneration = generation;
     Promise.resolve()
-      .then(() => write(queryClient))
+      .then(() => write(queryClient, scheduledGeneration))
       .catch(() => undefined);
   };
 
   return {
     hydrate(queryClient) {
-      const entries = parseDocument(storage.read()).filter(
-        (entry) =>
-          isCacheEntry(entry) &&
-          isPersistableWatchlistQueryKey(entry.queryKey) &&
-          isFresh(entry),
-      );
-      for (const entry of entries) {
-        if (queryClient.getQueryData(entry.queryKey) === undefined) {
-          // Show the cached value immediately, but force the normal mount
-          // refetch so fresh data replaces it as soon as it lands.
-          queryClient.setQueryData(entry.queryKey, entry.data, {
-            updatedAt: 0,
-          });
+      let restored = 0;
+      for (const entry of parseDocument(storage.read())) {
+        if (!isPersistableWatchlistQueryKey(entry.queryKey)) {
+          continue;
         }
+        if (!isFresh(entry.updatedAt)) {
+          continue;
+        }
+        if (queryClient.getQueryData(entry.queryKey) !== undefined) {
+          continue;
+        }
+        const tokens = toPersistedTokens(entry.data);
+        if (!tokens) {
+          continue;
+        }
+        // Keep the real read time: the entry must not look newer than it is,
+        // and a later write must not renew its 24h lifetime.
+        queryClient.setQueryData(entry.queryKey, tokens, {
+          updatedAt: entry.updatedAt,
+        });
+        // Render cached rows immediately, then let the next enabled observer
+        // refresh them. No refetch here: hydration runs before mount.
+        void queryClient.invalidateQueries({
+          queryKey: entry.queryKey,
+          exact: true,
+          refetchType: 'none',
+        });
+        restored += 1;
       }
-      logger(`[watchlist-query-cache] hydrated count=${entries.length}`);
+      logger(`[watchlist-query-cache] hydrated count=${restored}`);
     },
     start(queryClient) {
       if (unsubscribe) {
@@ -239,8 +375,29 @@ export const createWatchlistQueryCache = ({
       unsubscribe = undefined;
     },
     clear(queryClient) {
+      resetSession();
       storage.remove();
       queryClient.clear();
+    },
+    purge(queryClient) {
+      resetSession();
+      storage.remove();
+      queryClient.removeQueries({ queryKey: tokenWatchlistQueryKeys.all });
+    },
+    getGeneration: () => generation,
+    hold(queryKeys) {
+      for (const queryKey of queryKeys) {
+        heldKeyHashes.add(JSON.stringify(queryKey));
+      }
+    },
+    release(queryClient, queryKeys) {
+      for (const queryKey of queryKeys) {
+        heldKeyHashes.delete(JSON.stringify(queryKey));
+      }
+      if (!unsubscribe) {
+        return;
+      }
+      scheduleWrite(queryClient);
     },
   };
 };
@@ -263,4 +420,24 @@ export const stopWatchlistQueryCachePersistence = (): void => {
 
 export const clearWatchlistQueryCache = (queryClient: QueryClient): void => {
   watchlistQueryCache.clear(queryClient);
+};
+
+export const purgeWatchlistQueryCache = (queryClient: QueryClient): void => {
+  watchlistQueryCache.purge(queryClient);
+};
+
+export const getWatchlistQueryCacheGeneration = (): number =>
+  watchlistQueryCache.getGeneration();
+
+export const holdWatchlistQueryCacheWrites = (
+  queryKeys: readonly QueryKey[],
+): void => {
+  watchlistQueryCache.hold(queryKeys);
+};
+
+export const releaseWatchlistQueryCacheWrites = (
+  queryClient: QueryClient,
+  queryKeys: readonly QueryKey[],
+): void => {
+  watchlistQueryCache.release(queryClient, queryKeys);
 };

@@ -27,6 +27,8 @@ import { WatchlistStarButtonTestIds } from '../../../../UI/Assets/watchlist/comp
 // eslint-disable-next-line import-x/no-restricted-paths -- mirrors WatchlistSection.tsx (ADR-0020 backlog)
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 import { EMPTY_BLOB } from '../../../../UI/Assets/watchlist/storage';
+// eslint-disable-next-line import-x/no-namespace -- spy on the named getTokens export
+import * as getTokensModule from '../../../../UI/Assets/watchlist/utils/getTokens';
 import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { getPerpsMarketRowItemSelector } from '../../../../UI/Perps/Perps.testIds';
 import { createEthMarketForViews } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
@@ -87,6 +89,56 @@ describeForPlatforms('WatchlistSection', () => {
       expect(
         scope.getByText(`${pctPrefix}${Math.abs(pctChange).toFixed(2)}%`),
       ).toBeOnTheScreen();
+    }
+  });
+
+  it('renders restored rows without a skeleton and keeps them when the refresh fails', async () => {
+    const restoredTokens: getTokensModule.WatchlistTokenMetadata[] =
+      mockWatchlistTokensResponse.map(({ marketData, ...token }) => ({
+        ...token,
+        marketData: {
+          price: Number(marketData.price),
+          pricePercentChange24h: Number(marketData.pricePercentChange1d),
+          marketCap: marketData.marketCap,
+          totalVolume: marketData.totalVolume,
+        },
+      }));
+    const pendingRefreshes: ((error: Error) => void)[] = [];
+    const getTokensSpy = jest
+      .spyOn(getTokensModule, 'getTokens')
+      .mockImplementation(
+        async () =>
+          new Promise<getTokensModule.WatchlistTokenMetadata[]>(
+            (_resolve, reject) => {
+              pendingRefreshes.push(reject);
+            },
+          ),
+      );
+
+    try {
+      const { findByTestId, queryByTestId } = renderWatchlistSectionWithRoutes({
+        deterministicFiat: true,
+        restoredWatchlistTokens: restoredTokens,
+      });
+
+      expect(queryByTestId('watchlist-section-skeleton')).not.toBeOnTheScreen();
+      for (const assetId of NEWEST_FIRST_ASSET_IDS) {
+        expect(await findByTestId(getRowTestId(assetId))).toBeOnTheScreen();
+      }
+
+      await act(async () => {
+        for (const reject of pendingRefreshes) {
+          reject(new Error('refresh failed'));
+        }
+        await Promise.resolve();
+      });
+
+      expect(queryByTestId('watchlist-section-skeleton')).not.toBeOnTheScreen();
+      for (const assetId of NEWEST_FIRST_ASSET_IDS) {
+        expect(await findByTestId(getRowTestId(assetId))).toBeOnTheScreen();
+      }
+    } finally {
+      getTokensSpy.mockRestore();
     }
   });
 

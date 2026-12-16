@@ -18,10 +18,6 @@ jest.mock('../utils/getTokens', () => ({
   getTokens: jest.fn(),
 }));
 
-jest.mock('./useWatchlistTimeToContent', () => ({
-  useWatchlistTimeToContent: jest.fn(),
-}));
-
 let mockAssetsByChain: Record<string, unknown[]> = {};
 let mockIsWatchlistEnabled = true;
 let mockAccountGroupId = 'account-group-1';

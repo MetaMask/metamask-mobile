@@ -18,7 +18,6 @@ import {
 } from '../utils/addBalanceToTokens';
 import { getTokens, type WatchlistTokenMetadata } from '../utils/getTokens';
 import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
-import { useWatchlistTimeToContent } from './useWatchlistTimeToContent';
 
 export const WATCHLIST_QUERY_STALE_TIME_MS = 60_000;
 
@@ -115,14 +114,6 @@ export const useTokenWatchlistQuery = (
     },
     select: (tokens: WatchlistTokenMetadata[]) =>
       addBalanceToTokens(tokens, assetsByAssetId),
-  });
-
-  useWatchlistTimeToContent({
-    queryKey,
-    query: suggestedTokens ? 'suggested' : 'watchlist',
-    isReady: query.data !== undefined,
-    isError: query.isError,
-    enabled: queryEnabled,
   });
 
   return query;

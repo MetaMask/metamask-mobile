@@ -15,6 +15,7 @@ import {
   writeToTokenWatchList,
 } from '../storage';
 import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
+import { clearWatchlistQueryCache } from '../../../../../core/ReactQueryService/watchlistQueryPersistence';
 import type { WatchlistTokenMetadata } from '../utils/getTokens';
 import {
   tokenWatchlistBatcher,
@@ -299,6 +300,37 @@ describe.each(scenarios)('useTokenWatchlist $name mutation', (scenario) => {
     expect(readHydratedCache(queryClient)).toStrictEqual(
       scenario.initialHydrated,
     );
+  });
+
+  it('does not roll back after the wallet session is cleared mid-write', async () => {
+    mockedWrite.mockRejectedValue(new Error('write failed'));
+
+    const { Wrapper, queryClient } = createWrapper();
+    seedCache(queryClient, scenario.initialCache);
+    seedHydratedCache(queryClient, scenario.initialHydrated);
+
+    const { result } = renderHook(() => scenario.useHook(), {
+      wrapper: Wrapper,
+    });
+
+    act(() => {
+      result.current.mutate(scenario.input);
+    });
+    await waitFor(() =>
+      expect(readCache(queryClient)).toStrictEqual({
+        assets: scenario.expectedOptimisticAssets,
+        version: 1,
+      }),
+    );
+
+    clearWatchlistQueryCache(queryClient);
+    await act(async () => {
+      await drainBatcher().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(readCache(queryClient)).toBeUndefined();
+    expect(readHydratedCache(queryClient)).toBeUndefined();
   });
 
   it('invalidates the expected watchlist queries once the batcher drains', async () => {
