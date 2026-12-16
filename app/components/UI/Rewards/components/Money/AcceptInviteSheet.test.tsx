@@ -318,10 +318,22 @@ describe('AcceptInviteSheet', () => {
     });
 
     expect(getByTestId(TEST_IDS.CODE_INPUT).props.value).toBe('KOL2');
+    expect(
+      mockCreateEventBuilder.mock.results.at(-1)?.value.addProperties,
+    ).toHaveBeenCalledWith({
+      interaction_type: 'viewed',
+      referral_code: 'KOL2',
+    });
 
     fireEvent.press(getByTestId(TEST_IDS.CLOSE));
     unmount();
 
+    expect(
+      mockCreateEventBuilder.mock.results.at(-1)?.value.addProperties,
+    ).toHaveBeenCalledWith({
+      referral_code: 'KOL2',
+      interaction_type: 'dismissed',
+    });
     expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
     expect(store.getState().rewardsMoney.answeredReferralCode).toBe('KOL2');
   });

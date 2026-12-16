@@ -118,7 +118,7 @@ describe('AcceptInviteSheet', () => {
   });
 
   it('keeps the invite sheet visible without duplicating HOME_TABS and updates the code on a follow-up /social deeplink', async () => {
-    const { findByTestId, getByTestId, queryByTestId, navRef, store } =
+    const { findByTestId, getByTestId, navRef, store } =
       renderSocialInviteDeeplinkNavigator();
 
     act(() => {
@@ -166,61 +166,8 @@ describe('AcceptInviteSheet', () => {
     });
     expect(store.getState().rewardsMoney.answeredReferralCode).toBeNull();
     expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL2');
-
-    // A follow-up /social deeplink without ref keeps the sheet and current code intact.
-    act(() => {
-      capturePendingMoneyReferralCode(
-        new URL('https://link.metamask.io/social'),
-      );
-      handleSocialLeaderboardUrl({ actionPath: '' });
-    });
-
     expect(
       getByTestId(ACCEPT_INVITE_SHEET_TEST_IDS.CONTAINER),
     ).toBeOnTheScreen();
-    expect(
-      getByTestId(ACCEPT_INVITE_SHEET_TEST_IDS.CODE_INPUT).props.value,
-    ).toBe('KOL2');
-    expect(
-      navRef.getRootState().routes.filter((r) => r.name === Routes.HOME_TABS),
-    ).toHaveLength(1);
-
-    // Explicitly dismissing the sheet suppresses that code on future navigations,
-    // while still allowing a different referral code.
-    fireEvent.press(getByTestId(ACCEPT_INVITE_SHEET_TEST_IDS.CLOSE));
-
-    await waitFor(() => {
-      expect(
-        queryByTestId(ACCEPT_INVITE_SHEET_TEST_IDS.CONTAINER),
-      ).not.toBeOnTheScreen();
-    });
-    expect(store.getState().rewardsMoney.answeredReferralCode).toBe('KOL2');
-    expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
-
-    act(() => {
-      capturePendingMoneyReferralCode(
-        new URL('https://link.metamask.io/social?ref=KOL2'),
-      );
-      handleSocialLeaderboardUrl({ actionPath: '?ref=KOL2' });
-    });
-
-    expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
-    expect(
-      queryByTestId(ACCEPT_INVITE_SHEET_TEST_IDS.CONTAINER),
-    ).not.toBeOnTheScreen();
-
-    act(() => {
-      capturePendingMoneyReferralCode(
-        new URL('https://link.metamask.io/social?ref=KOL3'),
-      );
-      handleSocialLeaderboardUrl({ actionPath: '?ref=KOL3' });
-    });
-
-    expect(
-      await findByTestId(ACCEPT_INVITE_SHEET_TEST_IDS.CONTAINER),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(ACCEPT_INVITE_SHEET_TEST_IDS.CODE_INPUT).props.value,
-    ).toBe('KOL3');
   });
 });

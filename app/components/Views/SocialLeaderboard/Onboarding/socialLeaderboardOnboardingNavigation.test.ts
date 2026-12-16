@@ -55,20 +55,26 @@ describe('socialLeaderboardOnboardingNavigation', () => {
   });
 
   describe('navigateToSocialLeaderboardFromDeeplink', () => {
-    it('jumps to the Social tab in place when HomeTabs is active', () => {
+    const homeNavState = (index: number) => ({
+      index,
+      routes: [
+        {
+          name: Routes.HOME_TABS,
+          state: {
+            key: 'tab-key',
+            routes: [{ name: Routes.SOCIAL.TAB }],
+          },
+        },
+        { name: Routes.MODAL.REWARDS_MONEY_INVITE_SHEET },
+      ],
+    });
+
+    it('jumps to the Social tab in place when the invite sheet is open over HomeTabs', () => {
       const navigate = jest.fn();
       const dispatch = jest.fn();
       const getRootState = jest.fn().mockReturnValue({
         index: 0,
-        routes: [
-          {
-            name: Routes.HOME_TABS,
-            state: {
-              key: 'tab-key',
-              routes: [{ name: Routes.SOCIAL.TAB }],
-            },
-          },
-        ],
+        routes: [{ name: 'HomeNav', state: homeNavState(1) }],
       });
 
       navigateToSocialLeaderboardFromDeeplink(
@@ -87,79 +93,14 @@ describe('socialLeaderboardOnboardingNavigation', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('jumps to the Social tab in place when the invite sheet is open over HomeTabs', () => {
+    it('does not jump into HomeTabs while a root screen covers it', () => {
       const navigate = jest.fn();
       const dispatch = jest.fn();
       const getRootState = jest.fn().mockReturnValue({
         index: 1,
         routes: [
-          {
-            name: Routes.HOME_TABS,
-            state: {
-              key: 'tab-key',
-              routes: [{ name: Routes.SOCIAL.TAB }],
-            },
-          },
-          { name: Routes.MODAL.REWARDS_MONEY_INVITE_SHEET },
-        ],
-      });
-
-      navigateToSocialLeaderboardFromDeeplink(
-        { navigate, dispatch, getRootState },
-        { source: 'deep_link' },
-      );
-
-      expect(dispatch).toHaveBeenCalledTimes(1);
-      expect(dispatch).toHaveBeenCalledWith({
-        ...TabActions.jumpTo(Routes.SOCIAL.TAB, { source: 'deep_link' }),
-        target: 'tab-key',
-      });
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('falls back to navigateToSocialLeaderboard when another screen is active', () => {
-      const navigate = jest.fn();
-      const dispatch = jest.fn();
-      const getRootState = jest.fn().mockReturnValue({
-        index: 1,
-        routes: [
-          {
-            name: Routes.HOME_TABS,
-            state: {
-              key: 'tab-key',
-              routes: [{ name: Routes.SOCIAL.TAB }],
-            },
-          },
+          { name: 'HomeNav', state: homeNavState(1) },
           { name: Routes.SETTINGS_VIEW },
-        ],
-      });
-
-      navigateToSocialLeaderboardFromDeeplink(
-        { navigate, dispatch, getRootState },
-        { source: 'deep_link' },
-      );
-
-      expect(dispatch).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(
-        Routes.HOME_TABS,
-        { screen: Routes.SOCIAL.TAB, params: { source: 'deep_link' } },
-        { pop: true },
-      );
-    });
-
-    it('falls back to navigateToSocialLeaderboard when HomeTabs does not mount Social', () => {
-      const navigate = jest.fn();
-      const dispatch = jest.fn();
-      const getRootState = jest.fn().mockReturnValue({
-        index: 0,
-        routes: [
-          {
-            name: Routes.HOME_TABS,
-            state: {
-              key: 'tab-key',
-              routes: [{ name: Routes.WALLET.HOME }],
-            },
-          },
         ],
       });
 

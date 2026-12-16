@@ -153,12 +153,12 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
   );
   const referralMe = referralMeEntry?.data ?? undefined;
 
-  // A deeplink's code is answered once: whichever way this sheet closes, the
-  // code it was opened for must not prompt again. A newer link that arrived
-  // meanwhile was never shown, so it stays pending. After an accept, the
-  // accepted splash clears it instead, so the push pre-prompt waits for the
-  // splash too. A sheet opened without a code (manual entry) answers nothing,
-  // so a concurrent deeplink code must stay pending.
+  // A deeplink's code is answered once the user dismisses it, so it does not
+  // prompt again in this session. A programmatic unmount leaves it pending. A
+  // newer link that arrived meanwhile stays pending after this sheet closes.
+  // After an accept, the accepted splash clears it instead, so the push
+  // pre-prompt waits for the splash too. A sheet opened without a code (manual
+  // entry) answers nothing, so a concurrent deeplink code must stay pending.
   const hasAcceptedRef = useRef(false);
   const shouldAnswerOnUnmountRef = useRef(false);
   const offeredReferralCodeRef = useRef(offeredReferralCode);
@@ -213,6 +213,8 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
   useEffect(() => {
     if (prevOfferedReferralCodeRef.current !== offeredReferralCode) {
       prevOfferedReferralCodeRef.current = offeredReferralCode;
+      hasTrackedOfferViewedRef.current = false;
+      hasRespondedRef.current = false;
       clearError();
     }
   }, [clearError, offeredReferralCode]);

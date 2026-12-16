@@ -43,18 +43,14 @@ const findHomeTabsTargetKey = (
     return undefined;
   }
   const activeIndex = state.index ?? 0;
-  const activeRouteName = state.routes[activeIndex]?.name;
-  const underlyingRouteName =
-    activeIndex > 0 ? state.routes[activeIndex - 1]?.name : undefined;
-  const canUpdateTabInPlace =
-    activeRouteName === Routes.HOME_TABS ||
-    (activeRouteName === Routes.MODAL.REWARDS_MONEY_INVITE_SHEET &&
-      underlyingRouteName === Routes.HOME_TABS);
-  if (canUpdateTabInPlace) {
-    const homeTabsRoute = state.routes.find(
-      (route) => route.name === Routes.HOME_TABS,
-    );
-    const homeTabsState = homeTabsRoute?.state;
+  const activeRoute = state.routes[activeIndex];
+  const underlyingRoute =
+    activeIndex > 0 ? state.routes[activeIndex - 1] : undefined;
+  if (
+    activeRoute?.name === Routes.MODAL.REWARDS_MONEY_INVITE_SHEET &&
+    underlyingRoute?.name === Routes.HOME_TABS
+  ) {
+    const homeTabsState = underlyingRoute.state;
     if (
       homeTabsState?.key &&
       homeTabsState.routes?.some((route) => route.name === Routes.SOCIAL.TAB)
@@ -62,13 +58,7 @@ const findHomeTabsTargetKey = (
       return homeTabsState.key;
     }
   }
-  for (const route of state.routes) {
-    const nestedTarget = findHomeTabsTargetKey(route.state);
-    if (nestedTarget) {
-      return nestedTarget;
-    }
-  }
-  return undefined;
+  return findHomeTabsTargetKey(activeRoute?.state);
 };
 
 /**
@@ -90,10 +80,10 @@ export const navigateToSocialLeaderboard = (
 };
 
 /**
- * Deeplink entry into Social home. When HomeTabs is already mounted with the
- * Social tab and either Home or the Money invite sheet is active, targets the
- * existing tab navigator in place so the sheet stays visible and HomeTabs is
- * not duplicated. Falls back to `navigateToSocialLeaderboard` otherwise.
+ * Deeplink entry into Social home. When the Money invite sheet is active over
+ * the mounted HomeTabs with the Social tab, targets the existing tab navigator
+ * in place so the sheet stays visible and HomeTabs is not duplicated. Falls
+ * back to `navigateToSocialLeaderboard` otherwise.
  */
 export const navigateToSocialLeaderboardFromDeeplink = (
   navigation: SocialLeaderboardDeeplinkNavigation,

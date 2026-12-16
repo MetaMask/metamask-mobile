@@ -893,30 +893,22 @@ function SocialInviteSheetRouteScreen() {
   return <AcceptInviteSheet route={route} />;
 }
 
-export function renderSocialInviteDeeplinkNavigator(
-  options: RenderRewardsMoneyInviteSheetOptions = {},
-) {
-  const persona = options.persona ?? 'plain';
-  const referralMe = options.referralMe ?? referralMeFixture(persona);
-  const engine = installRewardsMoneyEngine({
-    ...options,
+export function renderSocialInviteDeeplinkNavigator() {
+  const referralMe = referralMeFixture('plain');
+  installRewardsMoneyEngine({
     referralMe,
     handlers: {
-      'AuthenticationController:getSessionProfile': async () => ({
-        profileId: REWARDS_MONEY_PROFILE_ID,
-      }),
-      'RewardsMoneyController:validateReferralCode': async () => ({
-        success: true,
-      }),
-      'RewardsMoneyController:registerReferee': async () => undefined,
-      ...options.handlers,
+      'AuthenticationController:getSessionProfile': () =>
+        Promise.resolve({ profileId: REWARDS_MONEY_PROFILE_ID }),
+      'RewardsMoneyController:validateReferralCode': () =>
+        Promise.resolve({ success: true }),
+      'RewardsMoneyController:registerReferee': () => Promise.resolve(),
     },
   });
   const state = rewardsMoneyViewState({
-    ...options,
-    persona,
+    persona: 'plain',
     referralMe,
-    moneyControllerEnabled: options.moneyControllerEnabled ?? true,
+    moneyControllerEnabled: true,
   });
   const navRef = createNavigationContainerRef<ParamListBase>();
 
@@ -941,12 +933,6 @@ export function renderSocialInviteDeeplinkNavigator(
               name={Routes.MODAL.REWARDS_MONEY_INVITE_SHEET}
               component={SocialInviteSheetRouteScreen}
             />
-            <SocialInviteRootStack.Screen
-              name={Routes.REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_VIEW}
-              component={createRouteNameAndParamsProbe(
-                Routes.REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_VIEW,
-              )}
-            />
           </SocialInviteRootStack.Navigator>
           <PendingMoneyReferralInvite />
         </NavigationContainer>
@@ -958,9 +944,5 @@ export function renderSocialInviteDeeplinkNavigator(
 
   shareStoreWithReduxService(rendered.store);
 
-  return {
-    ...rendered,
-    engine,
-    navRef,
-  };
+  return { ...rendered, navRef };
 }
