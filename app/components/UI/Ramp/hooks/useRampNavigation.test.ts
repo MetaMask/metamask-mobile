@@ -1,6 +1,7 @@
 import { merge } from 'lodash';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
 import { useNavigation } from '@react-navigation/native';
+import { act } from '@testing-library/react-native';
 import type { Country, UserRegion } from '@metamask/ramps-controller';
 import Routes from '../../../../constants/navigation/Routes';
 import { useRampNavigation } from './useRampNavigation';
@@ -512,7 +513,9 @@ describe('useRampNavigation', () => {
 
         const { result } = renderUseRampNavigation();
 
-        await result.current.goToBuy(rawIntent);
+        await act(async () => {
+          await result.current.goToBuy(rawIntent);
+        });
 
         expect(mockSetSelectedToken).toHaveBeenCalledWith(
           'eip155:1/erc20:0xABC',
