@@ -968,6 +968,9 @@ jobs:
   # shards only reach the artifact store of the fleet that produced them.
   # On GitHub-hosted runners this job installs once, with no cross-run cache (cache
   # poisoning), and uploads the result as ci-js-deps for the other Jest jobs.
+  # On Namespace runners every Jest job primes the shared cache via
+  # setup-ci-js-deps itself, so this job does no work and exits immediately;
+  # keeping it in `needs` only gates on its fast success result.
   prepare-ci-js-deps:
     name: Prepare CI JS dependencies
     permissions:
@@ -992,18 +995,8 @@ jobs:
       - name: Skip on docs-only changes
         if: ${{ needs.get_requirements.outputs.skip_jest_tests == 'true' }}
         run: echo "Docs-only pull request; skipping this job's work and reporting success."
-      # Last job in the Linux cohort still cloning from github.com on Namespace;
-      # everything else uses the in-region git mirror. Namespace scales network
-      # bandwidth with machine shape, so an internet clone costs roughly twice
-      # the wall-clock on the 4x8 profile as it did on 8x16.
-      - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      - uses: ./.github/actions/setup-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
-        with:
-          runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
       - uses: actions/setup-node@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
