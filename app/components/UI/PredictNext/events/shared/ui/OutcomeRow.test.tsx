@@ -140,17 +140,22 @@ describe('OutcomeRow', () => {
       });
     });
 
-    it('shows a dash without a price', () => {
+    it('shows a muted, disabled dash without a price', () => {
+      const onPress = jest.fn();
       render(
         <OutcomeRow.Price
           color={TEAM_COLOR}
-          isDisabled
-          onPress={jest.fn()}
+          isDisabled={false}
+          onPress={onPress}
           testID="price"
         />,
       );
 
-      expect(screen.getByTestId('price')).toHaveTextContent('—');
+      const pill = screen.getByTestId('price');
+      expect(pill).toHaveTextContent('-');
+      expect(screen.getByText('-')).not.toHaveStyle({ color: TEAM_COLOR });
+      fireEvent.press(pill);
+      expect(onPress).not.toHaveBeenCalled();
     });
 
     it('does not emit a press while disabled', () => {
