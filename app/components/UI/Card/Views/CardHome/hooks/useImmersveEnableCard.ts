@@ -136,9 +136,7 @@ export function useImmersveEnableCard(
       const id = await resolveImmersveFundingSourceId({
         fundingChannelId:
           fundingChannel?.fundingChannelId ?? immersveConfig.fundingChannelId,
-        existingId: isMoneyAccountChannel
-          ? undefined
-          : resume?.fundingSourceIds?.[0],
+        existingId: resume?.fundingSourceIds?.[0],
         moneyAccountAddress: isMoneyAccountChannel
           ? safeToChecksumAddress(primaryMoneyAccount?.address)
           : undefined,

@@ -134,11 +134,7 @@ export const useImmersveResumeOnboarding = () => {
         const id = await resolveImmersveFundingSourceId({
           fundingChannelId:
             fundingChannel?.fundingChannelId || immersveConfig.fundingChannelId,
-          // A previously stored Base source must not be reused for the Money
-          // account channel.
-          existingId: isMoneyAccountChannel
-            ? undefined
-            : resume?.fundingSourceIds?.[0],
+          existingId: resume?.fundingSourceIds?.[0],
           moneyAccountAddress: isMoneyAccountChannel
             ? moneyAccountAddress
             : undefined,

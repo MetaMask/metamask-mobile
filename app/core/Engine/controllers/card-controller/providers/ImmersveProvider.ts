@@ -783,9 +783,12 @@ export class ImmersveProvider implements ICardProvider {
     this.getProgramConfig = () => getProgramConfig?.() ?? {};
     this.getFundingChannel = getFundingChannel ?? (() => null);
     this.findFundingChannelById = findFundingChannelById ?? (() => null);
+    const emptyVaultChannels = (): {
+      standard: null;
+      premium: null;
+    } => ({ standard: null, premium: null });
     this.getMoneyAccountVaultChannels =
-      getMoneyAccountVaultChannels ??
-      (() => ({ standard: null, premium: null }));
+      getMoneyAccountVaultChannels ?? emptyVaultChannels;
     this.hasFundingChannelLookup = getFundingChannel !== undefined;
     this.getSelectedCountry = getSelectedCountry ?? (() => null);
     this.isMfaEnabled = isMfaEnabled ?? (() => false);
@@ -1061,7 +1064,11 @@ export class ImmersveProvider implements ICardProvider {
   async resolveMoneyAccountFundingSource(
     moneyAccountAddress: string,
     tokens: CardAuthTokens,
-    options?: { existingId?: string; fundingChannelId?: string },
+    options?: {
+      existingId?: string;
+      fundingChannelId?: string;
+      explicitVault?: boolean;
+    },
   ): Promise<CardFundingSourceResult> {
     const channels = this.#moneyAccountChannels();
     const requested =
@@ -1076,7 +1083,7 @@ export class ImmersveProvider implements ICardProvider {
     }
 
     const existing = await this.getFundingSources(tokens);
-    const forAddress = (source: CardFundingSourceResult) =>
+    const forAddress = (source: CardFundingSourceResult): boolean =>
       Boolean(
         source.fundingAddress &&
           areAddressesEqual(source.fundingAddress, moneyAccountAddress) &&
@@ -1084,7 +1091,11 @@ export class ImmersveProvider implements ICardProvider {
             (channel) => channel.fundingChannelId === source.fundingChannelId,
           ),
       );
-    if (!options?.existingId && !options?.fundingChannelId) {
+    if (
+      !options?.existingId &&
+      !options?.fundingChannelId &&
+      !options?.explicitVault
+    ) {
       const active = existing.find(
         (source) =>
           source.fundingChannelId === requested.fundingChannelId &&
@@ -1097,32 +1108,40 @@ export class ImmersveProvider implements ICardProvider {
         active ?? (await this.createFundingSource(tokens, moneyAccountAddress))
       );
     }
-    const kept = options.existingId
-      ? existing.find(
-          (source) => source.id === options.existingId && forAddress(source),
-        )
-      : undefined;
-    if (kept) {
-      return kept;
-    }
-    const onRequested = existing.find(
-      (source) =>
-        source.fundingChannelId === requested.fundingChannelId &&
-        forAddress(source),
-    );
-    if (onRequested) {
-      return onRequested;
-    }
-    const addressMatches = existing.filter(forAddress);
-    if (!options.fundingChannelId && addressMatches.length !== 1) {
+    const owned = existing.filter(forAddress);
+    if (owned.length > 1) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Money account funding source is ambiguous',
       );
     }
-    const [only] = addressMatches;
-    if (!options.fundingChannelId && only) {
+    const kept = options.existingId
+      ? owned.find((source) => source.id === options.existingId)
+      : undefined;
+    if (kept) {
+      return kept;
+    }
+    const [only] = owned;
+    if (only) {
+      if (
+        options.explicitVault &&
+        only.fundingChannelId !== requested.fundingChannelId
+      ) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          'Money account funding source is ambiguous',
+        );
+      }
       return only;
+    }
+    const listed = options.existingId
+      ? existing.some((source) => source.id === options.existingId)
+      : false;
+    if (options.existingId && !listed) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money account funding source is not indexed yet',
+      );
     }
     return this.createFundingSource(
       tokens,
@@ -1263,7 +1282,10 @@ export class ImmersveProvider implements ICardProvider {
     const source = await this.resolveMoneyAccountFundingSource(
       params.moneyAccountAddress,
       tokens,
-      { fundingChannelId: funded.fundingChannelId },
+      {
+        fundingChannelId: funded.fundingChannelId,
+        explicitVault: true,
+      },
     );
     const sourceChannel = this.#moneyAccountChannels().find(
       (channel) => channel.fundingChannelId === source.fundingChannelId,

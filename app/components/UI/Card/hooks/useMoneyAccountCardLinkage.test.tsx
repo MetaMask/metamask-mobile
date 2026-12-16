@@ -1,9 +1,15 @@
+import React from 'react';
 import { renderHook, act } from '@testing-library/react-hooks';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { toast } from '@metamask/design-system-react-native';
 import Logger from '../../../../util/Logger';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
+import { MoneyAccountApiDataServiceQueryKeys } from '../../Money/queryKeys';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../selectors/featureFlagController/gasFeesSponsored';
 import { selectCardFeatureFlag } from '../../../../selectors/featureFlagController/card';
 import {
@@ -65,6 +71,7 @@ jest.mock('@react-navigation/native', () => {
 const mockLinkMoneyAccountCard = jest.fn();
 const mockIsLinkageInProgress = jest.fn<boolean, []>();
 const mockGetCapabilities = jest.fn();
+const mockResolveCardOrangeWork = jest.fn();
 jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
   default: {
@@ -74,6 +81,8 @@ jest.mock('../../../../core/Engine', () => ({
           mockLinkMoneyAccountCard(...args),
         isLinkageInProgress: () => mockIsLinkageInProgress(),
         getCapabilities: (...args: unknown[]) => mockGetCapabilities(...args),
+        resolveCardOrangeWork: (...args: unknown[]) =>
+          mockResolveCardOrangeWork(...args),
       },
     },
   },
@@ -195,7 +204,8 @@ type CardHomeDataStatusMock = 'idle' | 'loading' | 'success' | 'error';
 const buildSelectors = (
   overrides: {
     primaryMoneyAccount?: { address: string } | undefined;
-    vaultConfig?: { chainId?: string } | undefined;
+    vaultConfig?: { chainId?: string; boringVault?: string } | undefined;
+    premiumVaultConfig?: { chainId?: string; boringVault?: string } | undefined;
     isMoneyAccountVisible?: boolean;
     isCardAuthenticated?: boolean;
     isCardVerified?: boolean;
@@ -217,6 +227,7 @@ const buildSelectors = (
 ) => ({
   primaryMoneyAccount: { address: MONEY_ACCOUNT_ADDRESS },
   vaultConfig: { chainId: '0x8f' },
+  premiumVaultConfig: undefined,
   isMoneyAccountVisible: true,
   isCardAuthenticated: true,
   isCardVerified: true,
@@ -259,6 +270,8 @@ const applySelectorMocks = (state: ReturnType<typeof buildSelectors>) => {
     if (selector === selectPrimaryMoneyAccount)
       return state.primaryMoneyAccount;
     if (selector === selectMoneyAccountVaultConfig) return state.vaultConfig;
+    if (selector === selectMoneyAccountPremiumVaultConfig)
+      return state.premiumVaultConfig;
     if (selector === selectIsMoneyAccountVisible)
       return state.isMoneyAccountVisible;
     if (selector === selectIsCardAuthenticated)
@@ -388,6 +401,7 @@ describe('useMoneyAccountCardLinkage', () => {
     // Default: no in-flight linkage. Singleflight-specific tests override
     // this within their own `it` blocks.
     mockIsLinkageInProgress.mockReturnValue(false);
+    mockResolveCardOrangeWork.mockResolvedValue(false);
   });
 
   describe('derived state', () => {
@@ -1610,7 +1624,108 @@ describe('useMoneyAccountCardLinkage', () => {
         is_revoke: false,
       });
     });
+  });
 
+  describe('admitted vault selection', () => {
+    const STANDARD = '0x1111111111111111111111111111111111111111';
+    const PREMIUM = '0x2222222222222222222222222222222222222222';
+    const positionsKey = [
+      MoneyAccountApiDataServiceQueryKeys.FETCH_POSITIONS,
+      MONEY_ACCOUNT_ADDRESS.toLowerCase(),
+    ];
+
+    const confirm = async (
+      positions?: Record<string, unknown>[],
+    ): Promise<ReturnType<typeof renderHook>> => {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: 0 } },
+      });
+      if (positions) {
+        queryClient.setQueryData(positionsKey, { positions });
+      }
+      applySelectorMocks(
+        buildSelectors({
+          vaultConfig: { chainId: '0x8f', boringVault: STANDARD },
+          premiumVaultConfig: { chainId: '0x8f', boringVault: PREMIUM },
+        }),
+      );
+      mockLinkMoneyAccountCard.mockResolvedValue(undefined);
+      const rendered = renderHook(() => useMoneyAccountCardLinkage(), {
+        wrapper: ({
+          children,
+        }: {
+          children: React.ReactNode;
+        }): React.ReactElement =>
+          React.createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            children,
+          ),
+      });
+      await act(async () => {
+        await rendered.result.current.confirmLinkInBackground();
+      });
+      return rendered;
+    };
+
+    it('approves both vaults from the premium position', async () => {
+      mockResolveCardOrangeWork.mockResolvedValue(true);
+      await confirm([{ vault_address: PREMIUM, current_value_usd: '4' }]);
+      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        }),
+      );
+    });
+
+    it('approves both vaults from the standard vault when the account is empty', async () => {
+      mockResolveCardOrangeWork.mockResolvedValue(true);
+      await confirm([]);
+      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          approveBothVaults: true,
+          fundedVault: 'standard',
+        }),
+      );
+    });
+
+    it.each([
+      [
+        'closed',
+        async (): Promise<boolean> => false,
+        [{ vault_address: PREMIUM, current_value_usd: '4' }],
+      ],
+      [
+        'unavailable',
+        async (): Promise<boolean> => Promise.reject(new Error('closed')),
+        [{ vault_address: PREMIUM, current_value_usd: '4' }],
+      ],
+      ['missing from cache', async (): Promise<boolean> => true, undefined],
+    ] as const)(
+      'stays on one token when admission is %s',
+      async (_label, admission, positions): Promise<void> => {
+        mockResolveCardOrangeWork.mockImplementation(admission);
+        await confirm(positions ? [...positions] : undefined);
+        expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: BAANX_MAX_LIMIT,
+        });
+      },
+    );
+
+    it('does not link when both vaults are funded', async () => {
+      mockResolveCardOrangeWork.mockResolvedValue(true);
+      const rendered = await confirm([
+        { vault_address: STANDARD, current_value_usd: '1' },
+        { vault_address: PREMIUM, current_value_usd: '2' },
+      ]);
+      expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
+      expect(rendered.result.current.status).toBe('error');
+    });
+  });
+
+  describe('confirmLinkInBackground - after admission', () => {
     it('does NOT navigate to the sheet (sheet is the caller, not the callee)', async () => {
       mockLinkMoneyAccountCard.mockResolvedValueOnce(undefined);
       const { result } = renderLinkageHook();

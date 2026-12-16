@@ -343,6 +343,7 @@ describe('useImmersveResumeOnboarding', () => {
 
     expect(mockResolveMoneyAccountFundingSourceId).toHaveBeenCalledWith(
       '0x000000000000000000000000000000000000dEaD',
+      { existingId: 'fs-base', fundingChannelId: 'money-channel' },
     );
     expect(mockGetFundingSources).not.toHaveBeenCalled();
     expect(mockCreateFundingSource).not.toHaveBeenCalled();

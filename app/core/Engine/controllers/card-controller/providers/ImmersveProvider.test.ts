@@ -2257,6 +2257,83 @@ describe('ImmersveProvider', () => {
       expect(service.post).not.toHaveBeenCalled();
     });
 
+    const ADDRESS = '0x000000000000000000000000000000000000dEaD';
+    interface Listed {
+      id: string;
+      fundingChannelId: string;
+      fundingAddress: string;
+    }
+    const owned = (id: string, fundingChannelId: string): Listed => ({
+      id,
+      fundingChannelId,
+      fundingAddress: ADDRESS,
+    });
+    const openSources = (
+      items: Listed[],
+    ): ReturnType<typeof createProvider> => {
+      const built = createProvider(PROGRAM_CONFIG, {
+        getFundingChannel: () => MONEY_ACCOUNT_CHANNEL,
+        getMoneyAccountVaultChannels: () => ({
+          standard: MONEY_ACCOUNT_CHANNEL,
+          premium: {
+            ...MONEY_ACCOUNT_CHANNEL,
+            fundingChannelId: 'premium-channel',
+          },
+        }),
+      });
+      built.service.get.mockResolvedValue({ items });
+      return built;
+    };
+
+    it('reuses the one Money source when a later request uses the country channel', async () => {
+      const { provider, service } = openSources([
+        owned('fs-premium', 'premium-channel'),
+      ]);
+      const source = await provider.resolveMoneyAccountFundingSource(
+        ADDRESS,
+        TOKENS,
+        { fundingChannelId: MONEY_ACCOUNT_CHANNEL.fundingChannelId },
+      );
+      expect(source.id).toBe('fs-premium');
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
+    it('reuses the unique source when the stored id is stale', async () => {
+      const { provider, service } = openSources([
+        owned('fs-current', MONEY_ACCOUNT_CHANNEL.fundingChannelId),
+      ]);
+      const source = await provider.resolveMoneyAccountFundingSource(
+        ADDRESS,
+        TOKENS,
+        { existingId: 'fs-stale' },
+      );
+      expect(source.id).toBe('fs-current');
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
+    it('does not create a source while two Money sources match', async () => {
+      const { provider, service } = openSources([
+        owned('fs-standard', MONEY_ACCOUNT_CHANNEL.fundingChannelId),
+        owned('fs-premium', 'premium-channel'),
+      ]);
+      await expect(
+        provider.resolveMoneyAccountFundingSource(ADDRESS, TOKENS, {
+          fundingChannelId: MONEY_ACCOUNT_CHANNEL.fundingChannelId,
+        }),
+      ).rejects.toThrow(/ambiguous/);
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
+    it('waits instead of creating a source when the stored id is not listed yet', async () => {
+      const { provider, service } = openSources([]);
+      await expect(
+        provider.resolveMoneyAccountFundingSource(ADDRESS, TOKENS, {
+          existingId: 'fs-pending',
+        }),
+      ).rejects.toThrow(/not indexed/);
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
     it('prepareMoneyAccountLink reuses a source listed with externalId', async () => {
       const moneyAccountAddress = '0x000000000000000000000000000000000000dEaD';
       const { provider, service } = createProvider(PROGRAM_CONFIG, {

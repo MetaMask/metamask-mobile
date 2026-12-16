@@ -92,7 +92,9 @@ export const cardControllerInit: MessengerClientInitFunction<
       ),
     findFundingChannelById: (channelId) =>
       findImmersveFundingChannelById(getRemoteFeatureFlags(), channelId),
-    getMoneyAccountVaultChannels: () =>
+    getMoneyAccountVaultChannels: (): ReturnType<
+      typeof matchMoneyAccountVaultChannels
+    > =>
       matchMoneyAccountVaultChannels(
         Object.values(readImmersveFundingChannels(getRemoteFeatureFlags())),
         {

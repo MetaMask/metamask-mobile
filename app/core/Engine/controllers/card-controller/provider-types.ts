@@ -885,7 +885,11 @@ export interface ICardProvider {
   resolveMoneyAccountFundingSource?(
     moneyAccountAddress: string,
     tokens: CardAuthTokens,
-    options?: { existingId?: string; fundingChannelId?: string },
+    options?: {
+      existingId?: string;
+      fundingChannelId?: string;
+      explicitVault?: boolean;
+    },
   ): Promise<CardFundingSourceResult>;
   readMoneyAccountApprovalAllowances?(
     owner: string,
