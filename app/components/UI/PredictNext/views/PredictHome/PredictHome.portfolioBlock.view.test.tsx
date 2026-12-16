@@ -67,8 +67,8 @@ describe('PredictHome portfolio block', () => {
       '+$3.75 (+9.09%) · $123.13 available',
     );
     expect(view.getByTestId(PredictHomeTestIds.TITLE_SECTION)).toHaveStyle({
-      paddingTop: 20,
-      paddingBottom: 4,
+      paddingTop: 24,
+      paddingBottom: 12,
     });
     expect(positionsReads()[0][2]).toEqual({ status: ['open'], limit: 50 });
   });
