@@ -352,13 +352,13 @@ const HeaderHubGlass = ({
   const resolvedEndAccessory =
     endAccessory ?? renderEndActions(endActions, true);
 
-  // An explicit startAccessory sits 16px to the right of the leading control
+  // An explicit startAccessory sits 8px to the right of the leading control
   // and replaces the centered accessory (which is then unused).
   const resolvedStartAccessory = startAccessory ? (
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      gap={4}
+      gap={2}
     >
       {resolvedLeadingAccessory}
       {startAccessory}

@@ -371,6 +371,8 @@ const AssetStackFlow = (props: ForwardedParamsHostProps) => (
 
 const WalletTabStackFlow = () => {
   const defaultScreenOptions = useDefaultStackScreenOptions();
+  const perpsEnabledFlag = useSelector(selectPerpsEnabledFlag);
+  const isPerpsEnabled = useMemo(() => perpsEnabledFlag, [perpsEnabledFlag]);
   return (
     <NativeStack.Navigator
       initialRouteName={'WalletView'}
@@ -381,6 +383,14 @@ const WalletTabStackFlow = () => {
         component={WalletWithMessenger}
         options={{ animation: 'none' }}
       />
+      {/* Perps presented inside the Home tab: no slide, tab bar stays visible. */}
+      {isPerpsEnabled && (
+        <NativeStack.Screen
+          name={Routes.PERPS.ROOT}
+          component={PerpsScreenStack}
+          options={{ animation: 'none' }}
+        />
+      )}
     </NativeStack.Navigator>
   );
 };
@@ -1554,7 +1564,11 @@ const MainNavigator = () => {
           <NativeStack.Screen
             name={Routes.PERPS.ROOT}
             component={PerpsScreenStack}
-            options={slideFromRightNativeOptions}
+            options={{
+              ...slideFromRightNativeOptions,
+              // Matches the Home tab registration so deep links also skip the slide.
+              animation: 'none',
+            }}
           />
           <NativeStack.Screen
             name={Routes.PERPS.TUTORIAL}

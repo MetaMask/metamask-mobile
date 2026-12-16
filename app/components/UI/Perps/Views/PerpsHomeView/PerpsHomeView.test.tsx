@@ -132,6 +132,25 @@ jest.mock('../../../../hooks/useIsGlassSurfaceEnabled', () => ({
   useIsGlassSurfaceEnabled: () => mockIsGlassSurfaceEnabled(),
 }));
 
+// The HeaderHubGlass leading avatar reads the shared prototype profile state.
+jest.mock(
+  '../../../../Views/SocialLeaderboard/MyProfileView/hooks/useMyProfile',
+  () => ({
+    useMyProfile: () => ({ profile: null }),
+  }),
+);
+jest.mock('../../../../../hooks/prototypeProfileState', () => ({
+  usePrototypeProfileToggle: () => [false, jest.fn()],
+}));
+
+// TMCU-1969 prototype: account-selector pill in the header.
+jest.mock('../../../../hooks/useAccountName', () => ({
+  useAccountName: () => 'Account 1',
+}));
+jest.mock('../../../../hooks/multichainAccounts/useAccountGroupName', () => ({
+  useAccountGroupName: () => null,
+}));
+
 // Mock Redux - default feedback disabled
 const mockUseSelector = jest.fn<unknown, [unknown]>(() => false);
 // Individual tests replace mockUseSelector wholesale with boolean-returning
@@ -175,6 +194,7 @@ jest.mock(
 // Mock hooks (consolidated to avoid conflicts)
 const mockNavigateBack = jest.fn();
 const mockNavigateToWallet = jest.fn();
+const mockNavigateToActivity = jest.fn();
 const mockNavigateToMarketList = jest.fn();
 const mockNavigateToMarketDetails = jest.fn();
 const mockHandleAddFunds = jest.fn();
@@ -191,6 +211,7 @@ jest.mock('../../hooks', () => ({
     navigateToMarketDetails: mockNavigateToMarketDetails,
     navigateToMarketList: mockNavigateToMarketList,
     navigateToWallet: mockNavigateToWallet,
+    navigateToActivity: mockNavigateToActivity,
     navigateBack: mockNavigateBack,
     goBack: jest.fn(),
   })),
@@ -749,20 +770,21 @@ describe('PerpsHomeView', () => {
 
     // Assert - Component renders with essential elements
     expect(
-      getByTestId(PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON),
+      getByTestId(PerpsHomeViewSelectorsIDs.ACCOUNT_AVATAR_BUTTON),
     ).toBeTruthy();
     expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
   });
 
   it('shows header with navigation controls', () => {
     // Arrange & Act
-    const { getByTestId } = render(<PerpsHomeView />);
+    const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
 
     // Assert
     expect(
-      getByTestId(PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON),
+      getByTestId(PerpsHomeViewSelectorsIDs.ACCOUNT_AVATAR_BUTTON),
     ).toBeTruthy();
     expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
+    expect(queryByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON)).toBeNull();
   });
 
   it('shows search toggle button', () => {
@@ -846,9 +868,9 @@ describe('PerpsHomeView', () => {
     // Act
     const { getByTestId } = render(<PerpsHomeView />);
 
-    // Assert - back/search remain and the active-mode pill sits in endAccessory
+    // Assert - avatar/search remain and the active-mode pill sits in endAccessory
     expect(
-      getByTestId(PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON),
+      getByTestId(PerpsHomeViewSelectorsIDs.ACCOUNT_AVATAR_BUTTON),
     ).toBeTruthy();
     expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
     expect(
@@ -1245,17 +1267,6 @@ describe('PerpsHomeView', () => {
 
     // Assert
     expect(queryByText('perps.home.orders')).toBeNull();
-  });
-
-  it('navigates to wallet home when back button is pressed', () => {
-    // Arrange
-    const { getByTestId } = render(<PerpsHomeView />);
-
-    // Act
-    fireEvent.press(getByTestId(PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON));
-
-    // Assert - Always navigates to wallet home to avoid loops (e.g., from tutorial)
-    expect(mockNavigateToWallet).toHaveBeenCalled();
   });
 
   it('navigates to close all modal when close all is pressed', () => {
@@ -1674,7 +1685,7 @@ describe('PerpsHomeView', () => {
     it('renders the header by default', () => {
       const { getByTestId } = render(<PerpsHomeView />);
       expect(
-        getByTestId(PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON),
+        getByTestId(PerpsHomeViewSelectorsIDs.ACCOUNT_AVATAR_BUTTON),
       ).toBeTruthy();
       expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
     });
@@ -2346,19 +2357,21 @@ describe('PerpsHomeView', () => {
       );
     });
 
-    it('floats the header on the scroll edge fade only with the flag on', async () => {
+    it('floats the header on the scroll edge fade (HeaderHubGlass is always glass)', async () => {
       enableBrandRefresh();
       const { queryByTestId, unmount } = render(<PerpsHomeView />);
       await settleAsyncChildren();
       expect(queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
       unmount();
 
+      // TMCU-1969 prototype: HeaderHubGlass is always glass, so the floating
+      // fade renders even when the screen's own brand-refresh flag is off.
       mockUseSelector.mockReturnValue(false);
       const view = render(<PerpsHomeView />);
       await settleAsyncChildren();
       expect(
         view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID),
-      ).not.toBeOnTheScreen();
+      ).toBeOnTheScreen();
     });
   });
 });

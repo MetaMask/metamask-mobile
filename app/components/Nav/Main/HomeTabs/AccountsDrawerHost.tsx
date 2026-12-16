@@ -1,9 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
+  interpolateColor,
   runOnJS,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -24,6 +32,28 @@ const SCRIM_MAX_OPACITY = 0.25;
 const EDGE_SWIPE_WIDTH = 24;
 const PUSH_COVER_DELAY_MS = 600;
 const TIMING = { duration: 320, easing: Easing.bezier(0.25, 1, 0.5, 1) };
+
+const AccountsDrawerProgressContext = createContext<SharedValue<number> | null>(
+  null,
+);
+
+export const useAccountsDrawerProgress = (): SharedValue<number> | null =>
+  useContext(AccountsDrawerProgressContext);
+
+export const useAccountsDrawerSurfaceStyle = () => {
+  const { colors } = useTheme();
+  const progress = useAccountsDrawerProgress();
+
+  return useAnimatedStyle(() => ({
+    backgroundColor: progress
+      ? interpolateColor(
+          progress.value,
+          [0, 1],
+          [colors.background.default, colors.background.elevated2],
+        )
+      : colors.background.default,
+  }));
+};
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -51,12 +81,13 @@ const styles = StyleSheet.create({
  */
 const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
   const { width } = useWindowDimensions();
-  const { colors } = useTheme();
+  const { colors, themeAppearance } = useTheme();
   const navigation = useNavigation();
   const isOpen = useAccountsDrawerOpen();
   const [hasMountedMenu, setHasMountedMenu] = useState(false);
   const drawerWidth = Math.round(width * DRAWER_WIDTH_RATIO);
   const progress = useSharedValue(0);
+  const isLight = themeAppearance === 'light';
 
   useEffect(() => {
     if (isOpen) setHasMountedMenu(true);
@@ -128,14 +159,28 @@ const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
     borderRadius: interpolate(progress.value, [0, 0.15], [0, LAYER_RADIUS], {
       extrapolateRight: 'clamp',
     }),
-    shadowOpacity: interpolate(progress.value, [0, 1], [0, 0.18]),
+    shadowOpacity: interpolate(
+      progress.value,
+      [0, 1],
+      [0, isLight ? 0.3 : 0.18],
+    ),
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      [colors.background.default, colors.background.elevated2],
+    ),
   }));
 
   const layerClipStyle = useAnimatedStyle(() => ({
     borderRadius: interpolate(progress.value, [0, 0.15], [0, LAYER_RADIUS], {
       extrapolateRight: 'clamp',
     }),
-    borderWidth: progress.value > 0 ? StyleSheet.hairlineWidth : 0,
+    borderWidth: isLight && progress.value > 0 ? StyleSheet.hairlineWidth : 0,
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      [colors.background.default, colors.background.elevated2],
+    ),
   }));
 
   const menuStyle = useAnimatedStyle(() => ({
@@ -159,7 +204,6 @@ const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
         style={[
           styles.layerShadow,
           {
-            backgroundColor: colors.background.default,
             shadowColor: colors.shadow.default,
           },
           layerStyle,
@@ -168,30 +212,30 @@ const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
         <Animated.View
           style={[
             styles.layer,
-            {
-              backgroundColor: colors.background.default,
-              borderColor: colors.border.muted,
-            },
+            { borderColor: colors.border.muted },
             layerClipStyle,
           ]}
         >
-          {children}
+          <AccountsDrawerProgressContext.Provider value={progress}>
+            {children}
+          </AccountsDrawerProgressContext.Provider>
           {isOpen ? (
             <GestureDetector gesture={closePan}>
-              <Animated.View
-                style={[
-                  StyleSheet.absoluteFill,
-                  { backgroundColor: colors.background.default },
-                  scrimStyle,
-                ]}
-              >
+              <View style={StyleSheet.absoluteFill}>
+                <Animated.View
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: colors.background.default },
+                    scrimStyle,
+                  ]}
+                />
                 <Pressable
                   style={StyleSheet.absoluteFill}
                   onPress={closeAccountsDrawer}
                   accessibilityRole="button"
                   accessibilityLabel="Close menu"
                 />
-              </Animated.View>
+              </View>
             </GestureDetector>
           ) : (
             <GestureDetector gesture={openPan}>

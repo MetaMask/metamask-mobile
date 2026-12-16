@@ -4,6 +4,7 @@ import React, {
   useRef,
   useEffect,
   useMemo,
+  useContext,
 } from 'react';
 import {
   View,
@@ -25,6 +26,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import {
   BottomSheetRef,
   Button,
+  ButtonIcon,
   ButtonIconSize,
   ButtonVariant,
   ButtonSize,
@@ -32,7 +34,9 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  ButtonAnimated,
   FontFamily,
+  FontWeight,
   Icon,
   IconColor,
   IconName,
@@ -156,8 +160,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
+import CapsuleGlass, {
+  CAPSULE_ITEM_HIT_SLOP,
+} from '../../../../../component-library/components-temp/CapsuleGlass';
+import { FloatingTabBarInsetContext } from '../../../../../component-library/components/Navigation/TabBarFloating';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import { useAccountName } from '../../../../hooks/useAccountName';
+import { useAccountGroupName } from '../../../../hooks/multichainAccounts/useAccountGroupName';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import { createAccountSelectorNavDetails } from '../../../../Views/AccountSelector';
 import PerpsCompetitionBanner from '../../components/PerpsCompetitionBanner';
 import PerpsOutreachBanner from '../../components/PerpsOutreachBanner';
 import PerpsProducts from '../../components/PerpsProducts';
@@ -214,6 +226,16 @@ const PerpsHomeView = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const isGlass = useIsGlassSurfaceEnabled(selectPerpsBrandRefreshEnabled);
   const { mode: perpsMode, setMode: setPerpsMode } = usePerpsMode();
+
+  // TMCU-1969 prototype: account-selector pill that opens the account sheet.
+  const accountName = useAccountName();
+  const accountGroupName = useAccountGroupName();
+  const displayName = accountGroupName ?? accountName;
+
+  const handleAccountSelectorPress = useCallback(() => {
+    navigation.navigate(...createAccountSelectorNavDetails({}));
+  }, [navigation]);
+
   const handleModeChange = useCallback(
     async (nextMode: PerpsMode): Promise<boolean> => {
       const openedChooser = await openPerpsModeSelectionIfNeeded(navigation, {
@@ -1257,14 +1279,19 @@ const PerpsHomeView = () => {
     [styles.fixedFooter, bottomSafeAreaInset],
   );
 
+  const floatingTabBarInset = useContext(FloatingTabBarInsetContext);
+
   const scrollContentContainerStyle = useMemo(
     () => [
       styles.scrollViewContent,
       { paddingTop: floatingHeaderInset },
       showsFixedFooter
-        ? { paddingBottom: 0 }
+        ? { paddingBottom: floatingTabBarInset }
         : {
-            paddingBottom: FIXED_BOTTOM_CONTAINER_PADDING + bottomSafeAreaInset,
+            paddingBottom:
+              FIXED_BOTTOM_CONTAINER_PADDING +
+              bottomSafeAreaInset +
+              floatingTabBarInset,
           },
     ],
     [
@@ -1272,6 +1299,7 @@ const PerpsHomeView = () => {
       floatingHeaderInset,
       showsFixedFooter,
       bottomSafeAreaInset,
+      floatingTabBarInset,
     ],
   );
 
@@ -1293,21 +1321,61 @@ const PerpsHomeView = () => {
     return undefined;
   }, [isTestnet]);
 
-  // Always navigate to wallet home to avoid navigation loops (tutorial/onboarding flow)
-  const handleBackPress = perpsNavigation.navigateToWallet;
+  // No back arrow: Home is a tab destination with a profile avatar.
+  const headerActions = (
+    <CapsuleGlass className="px-2">
+      <ButtonIcon
+        size={ButtonIconSize.Md}
+        iconName={IconName.Search}
+        onPress={handleSearchToggle}
+        accessibilityLabel="Search"
+        testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
+        hitSlop={CAPSULE_ITEM_HIT_SLOP}
+      />
+    </CapsuleGlass>
+  );
 
   const header = (
     <HeaderHubGlass
-      isGlass={isBrandRefresh}
       onLayout={handleFloatingHeaderLayout}
       includesTopInset={headerIncludesTopInset}
       scrollY={headerScrollY}
       titleSectionHeight={titleSectionHeightSv}
       title={perpsScreenTitle}
-      leadingItem="back"
-      onLeadingPress={handleBackPress}
-      leadingAccessibilityLabel="Back"
-      leadingTestID={PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON}
+      leadingItem="avatar"
+      leadingAccessibilityLabel={displayName}
+      leadingTestID={PerpsHomeViewSelectorsIDs.ACCOUNT_AVATAR_BUTTON}
+      startAccessory={
+        <CapsuleGlass>
+          <ButtonAnimated
+            onPress={handleAccountSelectorPress}
+            testID={PerpsHomeViewSelectorsIDs.ACCOUNT_SELECTOR}
+            accessibilityRole="button"
+            accessibilityLabel={displayName}
+          >
+            <Box
+              className="flex-row items-center gap-1 px-4"
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+            >
+              <Text
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                color={TextColor.TextDefault}
+                numberOfLines={1}
+                className="max-w-28"
+              >
+                {displayName}
+              </Text>
+              <Icon
+                name={IconName.ArrowDown}
+                size={IconSize.Sm}
+                color={IconColor.IconDefault}
+              />
+            </Box>
+          </ButtonAnimated>
+        </CapsuleGlass>
+      }
       endAccessory={
         <Box
           accessible={false}
@@ -1325,14 +1393,7 @@ const PerpsHomeView = () => {
               source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
             />
           ) : null}
-          <ButtonIconGlass
-            isCapsule={isBrandRefresh}
-            iconName={IconName.Search}
-            size={ButtonIconSize.Md}
-            onPress={handleSearchToggle}
-            accessibilityLabel="Search"
-            testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
-          />
+          {headerActions}
           {isMultiProviderEnabled ? (
             <ButtonIconGlass
               isCapsule={isBrandRefresh}

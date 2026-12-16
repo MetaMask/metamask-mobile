@@ -30,7 +30,8 @@ import {
 import HeaderGlass, {
   useHeaderGlassInset,
 } from '../../../component-library/components-temp/HeaderGlass';
-import { useSharedValue } from 'react-native-reanimated';
+import Animated, { useSharedValue } from 'react-native-reanimated';
+import { useAccountsDrawerSurfaceStyle } from '../../Nav/Main/HomeTabs/AccountsDrawerHost';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -60,8 +61,8 @@ import WalletHeaderAccountPickerRow from './components/WalletHeader/WalletHeader
 import WalletHeaderCompact from './components/WalletHeader/WalletHeaderCompact';
 import { useWalletHeaderNativeHeader } from './components/WalletHeader/useWalletHeaderNativeHeader';
 import HeaderHubGlass from '../../../component-library/components-temp/HeaderHubGlass';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 import { useAccountsMenuAttention } from '../../hooks/useAccountsMenuAttention';
-import { useQRScanner } from '../../hooks/useQRScanner';
 import { NATIVE_HEADER_BAR_HEIGHT } from '../../hooks/useNativeHeader';
 import HomepageSearchReturnTransition from './components/HomepageSearchReturnTransition/HomepageSearchReturnTransition';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
@@ -228,7 +229,6 @@ const createStyles = ({ colors }: Theme) =>
     },
     wrapper: {
       flex: 1,
-      backgroundColor: colors.background.default,
       flexDirection: 'column',
     },
     portfolioHeaderCluster: {
@@ -898,8 +898,6 @@ const Wallet = ({
   const isSearchHeaderEnabled =
     isHomepageSearchHeaderEnabled && !isSocialHeader;
 
-  const { openQRScanner } = useQRScanner();
-
   const handleSearchPress = useCallback(
     (
       initialQuery?: string,
@@ -980,6 +978,7 @@ const Wallet = ({
   }, [navigation]);
 
   const floatingTabBarInset = useFloatingTabBarInset();
+  const drawerSurfaceStyle = useAccountsDrawerSurfaceStyle();
 
   const scrollViewContentStyle = useMemo(
     () => [
@@ -1095,13 +1094,43 @@ const Wallet = ({
         scrollY={homepageScrollY}
         titleSectionHeight={accountNameSectionBottom}
         topInset={safeAreaInsets.top}
+        startAccessory={
+          <CapsuleGlass>
+            <ButtonAnimated
+              onPress={handleAccountSelectorPress}
+              testID="wallet-header-account-selector"
+              accessibilityRole="button"
+              accessibilityLabel={displayName}
+            >
+              <Box
+                className="flex-row items-center gap-1 px-4"
+                flexDirection={BoxFlexDirection.Row}
+                alignItems={BoxAlignItems.Center}
+              >
+                <CustomText
+                  variant={TextVariant.BodyMd}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextDefault}
+                  numberOfLines={1}
+                  className="max-w-28"
+                >
+                  {displayName}
+                </CustomText>
+                <MMDSIcon
+                  name={MMDSIconName.ArrowDown}
+                  size={MMDSIconSize.Sm}
+                  color={MMDSIconColor.IconDefault}
+                />
+              </Box>
+            </ButtonAnimated>
+          </CapsuleGlass>
+        }
         endActions={[
-          // TMCU-1969 prototype: search moved to the bar above the tab bar.
           {
-            iconName: MMDSIconName.QrCode,
-            onPress: openQRScanner,
-            accessibilityLabel: strings('send.scan_qr_code'),
-            testID: 'wallet-scan-qr-button',
+            iconName: MMDSIconName.Gift,
+            onPress: handleRewardsPress,
+            accessibilityLabel: strings('wallet.rewards_accessibility_label'),
+            testID: WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON,
           },
         ]}
         onLayout={handleFloatingHeaderLayout}
@@ -1381,131 +1410,131 @@ const Wallet = ({
   return (
     <ErrorBoundary navigation={navigation} view="Wallet">
       <PerpsAlwaysOnProvider>
-        <SafeAreaView
-          style={[
-            baseStyles.flexGrow,
-            { backgroundColor: colors.background.default },
-          ]}
-          // The native bar or the floating header owns the top inset; content scrolls under it.
-          edges={
-            isNativeHeader || isFloatingJsHeader ? [] : { top: 'additive' }
-          }
-          testID={WalletViewSelectorsIDs.WALLET_SAFE_AREA}
-        >
-          {selectedInternalAccount ? (
-            <>
-              {isMoneyAccountVisible && isMoneyDepositBrazeCampaignEnabled && (
-                <MoneyDepositBrazeCampaignObserver />
-              )}
-              {isNativeHeader ? null : isHeaderHubPrototype ? null : isCompactHeader ? (
-                <WalletHeaderCompact
-                  accountAddress={selectedInternalAccount.address}
-                  avatarAccountType={avatarAccountType}
-                  displayName={displayName}
-                  handleRewardsPress={handleRewardsPress}
-                  handleAccountHubPress={handleAccountHubPress}
-                  handleSearchPress={
-                    isHeaderSearchEnabled || isSearchHeaderEnabled
-                      ? handleSearchPress
-                      : undefined
-                  }
-                  useSearchHeaderLayout={isSearchHeaderEnabled}
-                  isSearchReturnTransitionActive={Boolean(
-                    homepageSearchReturnTransition,
+        <Animated.View style={[baseStyles.flexGrow, drawerSurfaceStyle]}>
+          <SafeAreaView
+            style={baseStyles.flexGrow}
+            // The native bar or the floating header owns the top inset; content scrolls under it.
+            edges={
+              isNativeHeader || isFloatingJsHeader ? [] : { top: 'additive' }
+            }
+            testID={WalletViewSelectorsIDs.WALLET_SAFE_AREA}
+          >
+            {selectedInternalAccount ? (
+              <>
+                {isMoneyAccountVisible &&
+                  isMoneyDepositBrazeCampaignEnabled && (
+                    <MoneyDepositBrazeCampaignObserver />
                   )}
-                  showSearchPastePill={showPastePill}
-                  handleSearchPastePress={() => {
-                    handlePastePress().catch((error) =>
-                      Logger.error(
-                        error as Error,
-                        'Error handling homepage search paste',
-                      ),
-                    );
-                  }}
-                  touchAreaSlop={touchAreaSlop}
-                  scrollY={homepageScrollY}
-                  titleSectionHeight={accountNameSectionBottom}
-                />
-              ) : isFloatingJsHeader ? null : (
-                renderWalletHeader()
-              )}
-
-              <View
-                ref={containerViewRef}
-                style={styles.wrapper}
-                testID={WalletViewSelectorsIDs.WALLET_CONTAINER}
-                onLayout={(e) => {
-                  setViewportHeight(e.nativeEvent.layout.height);
-                  containerViewRef.current?.measureInWindow((_x, y) => {
-                    setContainerScreenY(y);
-                  });
-                }}
-              >
-                {isFloatingJsHeader && !isHeaderHubPrototype && (
-                  // Mounted before the content so assistive tech reads the header first.
-                  <HeaderGlass
-                    onLayout={handleFloatingHeaderLayout}
-                    topInset={safeAreaInsets.top}
-                    scrollDistance={homepageScrollY}
-                    testID={WalletViewSelectorsIDs.WALLET_FLOATING_HEADER}
-                  >
-                    {renderWalletHeader()}
-                  </HeaderGlass>
-                )}
-                {isFloatingJsHeader &&
-                  isHeaderHubPrototype &&
-                  renderWalletHeader()}
-                {isFocused && <AssetPollingProvider chainIds={evmChainIds} />}
-                {showHeaderAccountPickerRow
-                  ? renderHeaderAccountPickerRow()
-                  : null}
-                <HomepageScrollContext.Provider
-                  value={homepageScrollContextValue}
-                >
-                  <PullToRefreshScrollView
-                    ref={scrollViewRef}
-                    refreshing={refreshing}
-                    onRefresh={handleRefresh}
-                    isActive={isFocused}
-                    indicatorTopInset={viewportTopInset}
-                    refreshControlTopInset={floatingHeaderInset}
-                    indicatorBottomInset={
-                      isFloatingJsHeader || isNativeHeader
-                        ? FLOATING_HEADER_BALANCE_TOP_GAP
-                        : 0
+                {isNativeHeader ? null : isHeaderHubPrototype ? null : isCompactHeader ? (
+                  <WalletHeaderCompact
+                    accountAddress={selectedInternalAccount.address}
+                    avatarAccountType={avatarAccountType}
+                    displayName={displayName}
+                    handleRewardsPress={handleRewardsPress}
+                    handleAccountHubPress={handleAccountHubPress}
+                    handleSearchPress={
+                      isHeaderSearchEnabled || isSearchHeaderEnabled
+                        ? handleSearchPress
+                        : undefined
                     }
-                    scrollViewProps={{
-                      testID: WalletViewSelectorsIDs.WALLET_SCROLL_VIEW,
-                      contentInsetAdjustmentBehavior: isNativeHeader
-                        ? 'automatic'
-                        : undefined,
-                      contentContainerStyle: scrollViewContentStyle,
-                      showsVerticalScrollIndicator: false,
-                      onScroll: handleHomepageScroll,
-                      scrollEventThrottle: 16,
+                    useSearchHeaderLayout={isSearchHeaderEnabled}
+                    isSearchReturnTransitionActive={Boolean(
+                      homepageSearchReturnTransition,
+                    )}
+                    showSearchPastePill={showPastePill}
+                    handleSearchPastePress={() => {
+                      handlePastePress().catch((error) =>
+                        Logger.error(
+                          error as Error,
+                          'Error handling homepage search paste',
+                        ),
+                      );
                     }}
+                    touchAreaSlop={touchAreaSlop}
+                    scrollY={homepageScrollY}
+                    titleSectionHeight={accountNameSectionBottom}
+                  />
+                ) : isFloatingJsHeader ? null : (
+                  renderWalletHeader()
+                )}
+
+                <View
+                  ref={containerViewRef}
+                  style={styles.wrapper}
+                  testID={WalletViewSelectorsIDs.WALLET_CONTAINER}
+                  onLayout={(e) => {
+                    setViewportHeight(e.nativeEvent.layout.height);
+                    containerViewRef.current?.measureInWindow((_x, y) => {
+                      setContainerScreenY(y);
+                    });
+                  }}
+                >
+                  {isFloatingJsHeader && !isHeaderHubPrototype && (
+                    // Mounted before the content so assistive tech reads the header first.
+                    <HeaderGlass
+                      onLayout={handleFloatingHeaderLayout}
+                      topInset={safeAreaInsets.top}
+                      scrollDistance={homepageScrollY}
+                      testID={WalletViewSelectorsIDs.WALLET_FLOATING_HEADER}
+                    >
+                      {renderWalletHeader()}
+                    </HeaderGlass>
+                  )}
+                  {isFloatingJsHeader &&
+                    isHeaderHubPrototype &&
+                    renderWalletHeader()}
+                  {isFocused && <AssetPollingProvider chainIds={evmChainIds} />}
+                  {showHeaderAccountPickerRow
+                    ? renderHeaderAccountPickerRow()
+                    : null}
+                  <HomepageScrollContext.Provider
+                    value={homepageScrollContextValue}
                   >
-                    {portfolioHeader}
-                    <Homepage
-                      ref={homepageRef}
-                      balanceBreakdownSectionProps={
-                        balanceBreakdownSectionProps
+                    <PullToRefreshScrollView
+                      ref={scrollViewRef}
+                      refreshing={refreshing}
+                      onRefresh={handleRefresh}
+                      isActive={isFocused}
+                      indicatorTopInset={viewportTopInset}
+                      refreshControlTopInset={floatingHeaderInset}
+                      indicatorBottomInset={
+                        isFloatingJsHeader || isNativeHeader
+                          ? FLOATING_HEADER_BALANCE_TOP_GAP
+                          : 0
                       }
-                    />
-                  </PullToRefreshScrollView>
-                </HomepageScrollContext.Provider>
-              </View>
-            </>
-          ) : (
-            renderLoader()
-          )}
-          {homepageSearchReturnTransition && isFocused ? (
-            <HomepageSearchReturnTransition
-              transition={homepageSearchReturnTransition}
-              onComplete={handleHomepageSearchReturnComplete}
-            />
-          ) : null}
-        </SafeAreaView>
+                      scrollViewProps={{
+                        testID: WalletViewSelectorsIDs.WALLET_SCROLL_VIEW,
+                        contentInsetAdjustmentBehavior: isNativeHeader
+                          ? 'automatic'
+                          : undefined,
+                        contentContainerStyle: scrollViewContentStyle,
+                        showsVerticalScrollIndicator: false,
+                        onScroll: handleHomepageScroll,
+                        scrollEventThrottle: 16,
+                      }}
+                    >
+                      {portfolioHeader}
+                      <Homepage
+                        ref={homepageRef}
+                        balanceBreakdownSectionProps={
+                          balanceBreakdownSectionProps
+                        }
+                      />
+                    </PullToRefreshScrollView>
+                  </HomepageScrollContext.Provider>
+                </View>
+              </>
+            ) : (
+              renderLoader()
+            )}
+            {homepageSearchReturnTransition && isFocused ? (
+              <HomepageSearchReturnTransition
+                transition={homepageSearchReturnTransition}
+                onComplete={handleHomepageSearchReturnComplete}
+              />
+            ) : null}
+          </SafeAreaView>
+        </Animated.View>
       </PerpsAlwaysOnProvider>
     </ErrorBoundary>
   );
