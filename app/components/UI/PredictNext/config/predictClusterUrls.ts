@@ -35,9 +35,10 @@ const explicitUrl = (override: string | undefined): string | undefined => {
 };
 
 /**
- * `dev` and a development build with no cluster use the dev hosts. `uat`
- * uses the UAT hosts. `prod`, and an unset or unrecognized `MM_API_ENV`
- * outside a development build, use the production hosts.
+ * `dev` uses the dev hosts, as does a development build with an unset or
+ * blank `MM_API_ENV`. `uat` uses the UAT hosts. `prod`, an unrecognized
+ * `MM_API_ENV` such as `staging`, and an unset or blank `MM_API_ENV`
+ * outside a development build use the production hosts.
  *
  * The cluster comes from `getApiEnv()`, the single reading of `MM_API_ENV`,
  * so predict cannot resolve to a different environment than the A2T issuer
@@ -57,10 +58,12 @@ export const resolvePredictCluster = ({
 
 /**
  * Predict API base. `MM_PREDICT_API_URL` wins when set. Otherwise the host
- * follows `MM_API_ENV`: dev and a local development build use the dev API,
- * uat uses the UAT API, and prod uses the production API. Never source this
- * URL from remote config: the flag that trusts Kalshi deposit-signing keys
- * must not also control which server supplies the funding plan.
+ * follows `resolvePredictCluster`: `dev` uses the dev API, `uat` uses the UAT
+ * API, and `prod`, an unrecognized `MM_API_ENV` such as `staging`, and an
+ * unset or blank `MM_API_ENV` outside a development build use the production
+ * API. Never source this URL from remote config: the flag that trusts Kalshi
+ * deposit-signing keys must not also control which server supplies the
+ * funding plan.
  */
 export const resolvePredictApiUrl = (
   reading: ClusterReading,
