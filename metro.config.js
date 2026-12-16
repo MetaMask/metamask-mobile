@@ -53,6 +53,9 @@ const getPolyfills = () => [
 // We should replace path for react-native-fs
 // eslint-disable-next-line import-x/no-nodejs-modules
 const path = require('path');
+
+// Subpath import prefixes -> directories. Keep in sync with package.json "imports".
+const SUBPATH_IMPORTS = { '#app/': 'app/' };
 const {
   wrapWithReanimatedMetroConfig,
 } = require('react-native-reanimated/metro-config');
@@ -214,12 +217,21 @@ module.exports = function (baseConfig) {
               'node:buffer': '@craftzdog/react-native-buffer',
             },
             resolveRequest: (context, moduleName, platform) => {
-              if (moduleName.startsWith('#app/')) {
-                return context.resolveRequest(
-                  context,
-                  path.resolve(__dirname, moduleName.slice(1)),
-                  platform,
+              if (moduleName[0] === '#') {
+                const prefix = Object.keys(SUBPATH_IMPORTS).find((p) =>
+                  moduleName.startsWith(p),
                 );
+                if (prefix) {
+                  return context.resolveRequest(
+                    context,
+                    path.join(
+                      __dirname,
+                      SUBPATH_IMPORTS[prefix],
+                      moduleName.slice(prefix.length),
+                    ),
+                    platform,
+                  );
+                }
               }
               // Bare package only: subpaths (e.g. jest/mock) must resolve to node_modules.
               // Jest does not remap this package — mapping breaks jest/mock's requireActual().
