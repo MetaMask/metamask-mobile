@@ -60,12 +60,14 @@ describe('PerpsWithdrawView', () => {
 
     fireEvent.press(screen.getByText('Max'));
 
-    expect(
-      await screen.findByTestId(PerpsWithdrawViewSelectorsIDs.CONTINUE_BUTTON),
-    ).not.toBeDisabled();
-    fireEvent.press(
-      screen.getByTestId(PerpsWithdrawViewSelectorsIDs.CONTINUE_BUTTON),
+    const continueButton = await screen.findByTestId(
+      PerpsWithdrawViewSelectorsIDs.CONTINUE_BUTTON,
     );
+    expect(continueButton).not.toBeDisabled();
+    expect(continueButton).toHaveAccessibleName(
+      strings('perps.withdrawal.withdraw'),
+    );
+    fireEvent.press(continueButton);
 
     await waitFor(() => {
       expect(withdraw).toHaveBeenCalledWith(

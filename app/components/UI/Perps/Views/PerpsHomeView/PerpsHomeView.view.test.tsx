@@ -564,6 +564,60 @@ describe('PerpsHomeView', () => {
       );
     };
 
+    it('exposes the Perps header icon controls and CTAs as named buttons', async () => {
+      renderPerpsHomeView(perpsTwoExchangeState('bothFunded'));
+
+      const activityButton = await screen.findByRole('button', {
+        name: strings('perps.home.recent_activity'),
+      });
+      expect(activityButton).toBe(
+        screen.getByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON),
+      );
+      expect(activityButton).toBeOnTheScreen();
+      expect(activityButton).toBeEnabled();
+      expect(activityButton).toHaveAccessibleName(
+        strings('perps.home.recent_activity'),
+      );
+
+      // The search toggle uses a literal label; no Perps strings key exists.
+      const searchLabel = 'Search';
+      const searchButton = await screen.findByRole('button', {
+        name: searchLabel,
+      });
+      expect(searchButton).toBe(
+        screen.getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE),
+      );
+      expect(searchButton).toBeOnTheScreen();
+      expect(searchButton).toBeEnabled();
+      expect(searchButton).toHaveAccessibleName(searchLabel);
+
+      const settingsButton = await screen.findByRole('button', {
+        name: strings('perps.settings.title'),
+      });
+      expect(settingsButton).toBe(
+        screen.getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      );
+      expect(settingsButton).toBeOnTheScreen();
+      expect(settingsButton).toBeEnabled();
+      expect(settingsButton).toHaveAccessibleName(
+        strings('perps.settings.title'),
+      );
+
+      const addFundsButton = await screen.findByTestId(
+        PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+      );
+      expect(addFundsButton).toBeOnTheScreen();
+      expect(addFundsButton).toBeEnabled();
+      expect(addFundsButton).toHaveAccessibleName(strings('perps.add_funds'));
+
+      const withdrawButton = await screen.findByTestId(
+        PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
+      );
+      expect(withdrawButton).toBeOnTheScreen();
+      expect(withdrawButton).toBeEnabled();
+      expect(withdrawButton).toHaveAccessibleName(strings('perps.withdraw'));
+    });
+
     it('shows one total, both logos, and a default tag on the default exchange', async () => {
       renderPerpsHomeView(perpsTwoExchangeState('bothFunded'));
 

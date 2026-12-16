@@ -307,8 +307,12 @@ describe('PerpsOrderView', () => {
       });
       await waitForDeferredOrderData();
       emitEthPrice(stream);
-      await waitForEnabledPlaceOrderButton(
+      const placeOrderButton = await waitForEnabledPlaceOrderButton(
         PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
+      );
+      expect(placeOrderButton).toBeEnabled();
+      expect(placeOrderButton).toHaveAccessibleName(
+        strings('perps.order.button.long', { asset: 'ETH' }),
       );
       // The separate TP/SL update runs only after pending take-profit is on
       // the form. The place button can enable first; pressing then leaves the
