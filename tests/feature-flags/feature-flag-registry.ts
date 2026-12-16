@@ -6424,37 +6424,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Deprecated,
   },
 
-  socialAiTSA1122AbtestSocialBundleV1: {
-    name: 'socialAiTSA1122AbtestSocialBundleV1',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      versions: {
-        '8.21.0': [
-          {
-            scope: {
-              type: 'threshold',
-              value: 0,
-            },
-            thresholdName: 'control — 0%',
-            thresholdVersion: 2,
-            value: 'control',
-          },
-          {
-            scope: {
-              type: 'threshold',
-              value: 1,
-            },
-            thresholdName: 'treatment — 100%',
-            thresholdVersion: 2,
-            value: 'treatment',
-          },
-        ],
-      },
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
   socialAiTSA612AbtestQuickBuy: {
     name: 'socialAiTSA612AbtestQuickBuy',
     type: FeatureFlagType.Remote,

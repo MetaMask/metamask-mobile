@@ -56,10 +56,6 @@ import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance'
 import SocialMarkersBottomSheet, {
   type SocialMarkersBottomSheetParams,
 } from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 
 interface ExtraRoute {
@@ -183,7 +179,7 @@ export function renderSocialPostPage(options: RenderSocialPostPageOptions) {
     ...presetOptions,
     linkedSocialProfile: presetOptions?.linkedSocialProfile ?? true,
   }).withRemoteFeatureFlags({
-    [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    aiSocialLeaderboardEnabled: makeVersionFlag(true),
   });
   if (overrides) builder = builder.withOverrides(overrides);
 
@@ -452,7 +448,6 @@ export function renderSocialProfileOnboarding(
   if (options.trackSocialAnalytics) {
     builder = builder.withRemoteFeatureFlags({
       aiSocialLeaderboardEnabled: makeVersionFlag(true),
-      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
     });
   }
   const state = builder
@@ -599,7 +594,6 @@ export function renderProfileGateSheet(
     .withRemoteFeatureFlags({
       [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
       aiSocialLeaderboardEnabled: makeVersionFlag(true),
-      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
     })
     .withOverrides({
       legalNotices: {
