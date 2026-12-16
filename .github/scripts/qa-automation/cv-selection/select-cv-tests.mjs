@@ -194,14 +194,30 @@ export function computeChangedFiles({
     throw new Error(`Empty merge-base for ${baseRef}..${headRef}`);
   }
   const diffOutput = runGit(
-    ['diff', '--name-only', '--diff-filter=ACMRD', mergeBase, headRef],
+    [
+      'diff',
+      '--no-renames',
+      '--name-status',
+      '--diff-filter=ACMRD',
+      mergeBase,
+      headRef,
+    ],
     cwd,
   );
-  const changedFiles = diffOutput
-    .split(/\r?\n/u)
-    .map(normalizeRelativePath)
-    .filter(Boolean);
-  return { mergeBase, changedFiles };
+  const changedFiles = [];
+  const deletedFiles = [];
+  for (const line of diffOutput.split(/\r?\n/u)) {
+    const [status, filePath] = line.split('\t');
+    const normalized = normalizeRelativePath(filePath);
+    if (!normalized) {
+      continue;
+    }
+    changedFiles.push(normalized);
+    if (status === 'D') {
+      deletedFiles.push(normalized);
+    }
+  }
+  return { mergeBase, changedFiles, deletedFiles };
 }
 
 /** Query Jest's dependency graph for CV tests related to `changedFiles`. */
@@ -285,6 +301,7 @@ export function selectComponentViewTests(options = {}) {
     baseRef = '',
     headRef = 'HEAD',
     changedFiles: providedChangedFiles,
+    deletedFiles: providedDeletedFiles,
     cwd = process.cwd(),
     shardCount = DEFAULT_SHARD_COUNT,
     jestBinPath = DEFAULT_JEST_BIN,
@@ -301,10 +318,17 @@ export function selectComponentViewTests(options = {}) {
   }
 
   let changedFiles;
+  let deletedFiles = providedDeletedFiles;
   try {
-    changedFiles = Array.isArray(providedChangedFiles)
-      ? providedChangedFiles.map(normalizeRelativePath).filter(Boolean)
-      : computeChangedFiles({ baseRef, headRef, cwd }).changedFiles;
+    if (Array.isArray(providedChangedFiles)) {
+      changedFiles = providedChangedFiles.map(normalizeRelativePath).filter(Boolean);
+    } else {
+      ({ changedFiles, deletedFiles } = computeChangedFiles({
+        baseRef,
+        headRef,
+        cwd,
+      }));
+    }
   } catch (error) {
     return fullRunResult(
       `Failed to compute changed files: ${error instanceof Error ? error.message : String(error)}`,
@@ -320,6 +344,16 @@ export function selectComponentViewTests(options = {}) {
     return fullRunResult(
       `${fallbackMatch.rule.reason} (${fallbackMatch.file})`,
       { changedFilesCount: changedFiles.length, fallbackMatch },
+    );
+  }
+
+  const deletedSourceFile = (deletedFiles ?? [])
+    .map(normalizeRelativePath)
+    .find((file) => file && !isCvTestFile(file));
+  if (deletedSourceFile) {
+    return fullRunResult(
+      `Deleted or renamed module cannot be resolved by the dependency graph (${deletedSourceFile})`,
+      { changedFilesCount: changedFiles.length },
     );
   }
 

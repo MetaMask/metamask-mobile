@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 import {
+  computeChangedFiles,
   distributeFilesAcrossShards,
   findFullRunFallbackMatch,
   isCvTestFile,
@@ -130,11 +131,14 @@ describe('findFullRunFallbackMatch', () => {
 });
 
 describe('distributeFilesAcrossShards', () => {
-  it('handles zero, fewer-than-shard-count, and round-robin distributions', () => {
+  it('returns empty shards and an empty active marker when there are no files', () => {
     expect(distributeFilesAcrossShards([], 3)).toEqual({
       shards: { '1': [], '2': [], '3': [] },
       activeShards: ',',
     });
+  });
+
+  it('leaves trailing shards empty when there are fewer files than shards', () => {
     expect(
       distributeFilesAcrossShards(['a.view.test.tsx', 'b.view.test.tsx'], 4),
     ).toEqual({
@@ -146,6 +150,9 @@ describe('distributeFilesAcrossShards', () => {
       },
       activeShards: ',1,2,',
     });
+  });
+
+  it('distributes files round-robin when there are more files than shards', () => {
     expect(
       distributeFilesAcrossShards(
         ['t1', 't2', 't3', 't4', 't5'].map((n) => `${n}.view.test.tsx`),
@@ -180,33 +187,64 @@ describe('parseJestListTestsOutput', () => {
 });
 
 describe('selectComponentViewTests', () => {
-  it('returns full mode for non-pull_request events, git errors, empty diffs, and fallbacks', () => {
-    expect(
-      selectComponentViewTests({
-        eventName: 'push',
-        changedFiles: ['app/components/Foo.tsx'],
-      }).mode,
-    ).toBe('full');
-    expect(
-      selectComponentViewTests({
-        eventName: 'merge_group',
-        changedFiles: ['app/components/Foo.tsx'],
-      }).mode,
-    ).toBe('full');
+  it.each(['push', 'merge_group'])(
+    'returns full mode for the %s event',
+    (eventName) => {
+      expect(
+        selectComponentViewTests({
+          eventName,
+          changedFiles: ['app/components/Foo.tsx'],
+        }).mode,
+      ).toBe('full');
+    },
+  );
+
+  it('returns full mode when the merge-base cannot be computed', () => {
     expect(
       selectComponentViewTests({ eventName: 'pull_request', baseRef: '' }).mode,
     ).toBe('full');
+  });
+
+  it('returns full mode when the changed file list is empty', () => {
     expect(
       selectComponentViewTests({ eventName: 'pull_request', changedFiles: [] })
         .mode,
     ).toBe('full');
+  });
 
-    const fallback = selectComponentViewTests({
+  it('returns full mode and names the rule when a changed file matches a fallback rule', () => {
+    const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: ['app/components/Foo.tsx', 'jest.config.view.js'],
     });
-    expect(fallback.mode).toBe('full');
-    expect(fallback.fallbackMatch?.rule.name).toBe('jest-config');
+    expect(result.mode).toBe('full');
+    expect(result.fallbackMatch?.rule.name).toBe('jest-config');
+  });
+
+  it('returns full mode when a non-CV-test source module was deleted or renamed', () => {
+    const result = selectComponentViewTests({
+      eventName: 'pull_request',
+      changedFiles: ['app/features/Old.tsx', 'app/features/Alpha.tsx'],
+      deletedFiles: ['app/features/Old.tsx'],
+      cwd: REPO_ROOT,
+      jestBinPath: writeJestStub(createTempDir(), { stdoutLines: [] }),
+    });
+    expect(result.mode).toBe('full');
+    expect(result.reason).toContain('app/features/Old.tsx');
+  });
+
+  it('does not fall back for a deleted CV test file', () => {
+    const dir = createTempDir();
+    const result = selectComponentViewTests({
+      eventName: 'pull_request',
+      changedFiles: ['app/features/Gone.view.test.tsx'],
+      deletedFiles: ['app/features/Gone.view.test.tsx'],
+      cwd: REPO_ROOT,
+      jestBinPath: writeJestStub(dir, { stdoutLines: [] }),
+      fileExists: () => false,
+    });
+    expect(result.mode).toBe('selective');
+    expect(result.selectedFiles).toEqual([]);
   });
 
   it('selects related CV tests, unions existing changed CV tests, and excludes deleted ones', () => {
@@ -265,10 +303,10 @@ describe('selectComponentViewTests', () => {
     expect(result.activeShards).toBe(',');
   });
 
-  it('batches changed files and fails safe on Jest errors or oversized shard JSON', () => {
+  it('splits changed files into batches across multiple Jest invocations', () => {
     const dir = createTempDir();
     const recordArgsPath = path.join(dir, 'args.json');
-    const batched = selectComponentViewTests({
+    const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'],
       cwd: REPO_ROOT,
@@ -278,29 +316,72 @@ describe('selectComponentViewTests', () => {
         recordArgsPath,
       }),
     });
-    expect(batched.mode).toBe('selective');
+    expect(result.mode).toBe('selective');
     expect(JSON.parse(readFileSync(recordArgsPath, 'utf8'))).toHaveLength(3);
+  });
 
-    const errored = selectComponentViewTests({
+  it('returns full mode when Jest exits non-zero', () => {
+    const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: ['app/components/Foo.tsx'],
       cwd: REPO_ROOT,
-      jestBinPath: writeJestStub(dir, { exitCode: 1, stderr: 'crash' }),
+      jestBinPath: writeJestStub(createTempDir(), {
+        exitCode: 1,
+        stderr: 'crash',
+      }),
     });
-    expect(errored.mode).toBe('full');
+    expect(result.mode).toBe('full');
+    expect(result.reason).toContain('Jest dependency-graph selection failed');
+  });
 
-    const oversized = selectComponentViewTests({
+  it('returns full mode when the serialized shard assignment exceeds the byte limit', () => {
+    const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: ['app/features/Feature.tsx'],
       cwd: REPO_ROOT,
-      jestBinPath: writeJestStub(dir, {
+      jestBinPath: writeJestStub(createTempDir(), {
         stdoutLines: [
           path.join(REPO_ROOT, 'app/features/VeryLongTestName.view.test.tsx'),
         ],
       }),
       maxShardsJsonBytes: 30,
     });
-    expect(oversized.mode).toBe('full');
+    expect(result.mode).toBe('full');
+    expect(result.reason).toContain('exceeds 30-byte limit');
+  });
+});
+
+describe('computeChangedFiles', () => {
+  it('reports the old path of a renamed module as deleted', () => {
+    const dir = createTempDir();
+    const git = (...args: string[]) => {
+      const result = spawnSync(
+        'git',
+        ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args],
+        { cwd: dir, encoding: 'utf8' },
+      );
+      if (result.status !== 0) {
+        throw new Error(result.stderr);
+      }
+      return result.stdout.trim();
+    };
+
+    git('init', '-q', '-b', 'main');
+    writeFileSync(path.join(dir, 'Old.ts'), 'export const a = 1;\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    const baseSha = git('rev-parse', 'HEAD');
+
+    git('mv', 'Old.ts', 'New.ts');
+    git('commit', '-q', '-m', 'rename');
+
+    const { changedFiles, deletedFiles } = computeChangedFiles({
+      baseRef: baseSha,
+      headRef: 'HEAD',
+      cwd: dir,
+    });
+    expect(deletedFiles).toEqual(['Old.ts']);
+    expect(changedFiles).toEqual(expect.arrayContaining(['Old.ts', 'New.ts']));
   });
 });
 
