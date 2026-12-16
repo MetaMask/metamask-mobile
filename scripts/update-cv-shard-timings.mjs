@@ -4,12 +4,16 @@
  * Updates `tests/component-view/shard-timings.json` from recent successful
  * `main` runs of `.github/workflows/ci.yml`.
  *
- * Strips the first-file cold Babel transform warm-up cost per shard by
- * replacing its load time with the shard's median warm load time, then
- * aggregates across runs using the median.
+ * Aggregates per-file durations across runs using the median.
+ *
+ * By default, runs are treated as cold-cache: the first file of each shard
+ * is assumed to pay a one-time Babel transform cost, so its load time is
+ * replaced with the shard's median warm load time. Pass `--warm-cache` when the
+ * runs restored a warm Jest transform cache (for example after the CI cache
+ * restore lands on main), so the first file's measured time is kept as-is.
  *
  * Usage:
- *   yarn test:view:update-timings [--runs 5] [--shards 10] [--output path]
+ *   yarn test:view:update-timings [--runs 5] [--shards 10] [--output path] [--warm-cache]
  *   node scripts/update-cv-shard-timings.mjs --from-dir /tmp/cv-artifacts
  */
 
@@ -23,6 +27,11 @@ const DEFAULT_RUNS = 5;
 const DEFAULT_SHARDS = 10;
 const DEFAULT_OUTPUT = 'tests/component-view/shard-timings.json';
 
+/**
+ * @param {string} rawPath absolute path from a CI runner's Jest results
+ * @param {string} [repoName]
+ * @returns {string} POSIX path relative to the repo root
+ */
 export function normalizeTestPath(rawPath, repoName = 'metamask-mobile') {
   const normalized = String(rawPath).replace(/\\/g, '/');
   const marker = `/${repoName}/`;
@@ -32,6 +41,10 @@ export function normalizeTestPath(rawPath, repoName = 'metamask-mobile') {
     : normalized.replace(/^\/+/, '');
 }
 
+/**
+ * @param {number[]} values non-empty
+ * @returns {number}
+ */
 export function computeMedian(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -40,7 +53,17 @@ export function computeMedian(values) {
     : sorted[mid];
 }
 
-export function extractWarmTimingsFromShard(jestResults) {
+/**
+ * @typedef {{ name: string, startTime?: number, endTime?: number, assertionResults?: { duration?: number | null }[] }} JestFileResult
+ */
+
+/**
+ * @param {{ testResults?: JestFileResult[] }} jestResults one shard's Jest JSON output
+ * @param {{ coldCache?: boolean }} [options] set `coldCache: false` for warm-cache runs
+ * @returns {Map<string, number>} warm duration in ms per repo-relative test path
+ */
+export function extractWarmTimingsFromShard(jestResults, options = {}) {
+  const coldCache = options.coldCache ?? true;
   const results = Array.isArray(jestResults?.testResults)
     ? [...jestResults.testResults]
     : [];
@@ -67,7 +90,9 @@ export function extractWarmTimingsFromShard(jestResults) {
 
   entries.forEach((entry, index) => {
     let warmMs = entry.wallMs;
-    if (index === 0 && warmLoads.length > 0 && entry.loadMs > medianWarmLoad) {
+    const isColdFirstFile =
+      coldCache && index === 0 && warmLoads.length > 0 && entry.loadMs > medianWarmLoad;
+    if (isColdFirstFile) {
       warmMs = Math.min(entry.wallMs, entry.assertMs + medianWarmLoad);
     }
     timings.set(entry.path, Math.max(1, Math.round(warmMs)));
@@ -76,6 +101,11 @@ export function extractWarmTimingsFromShard(jestResults) {
   return timings;
 }
 
+/**
+ * @param {Map<string, number>[]} runMaps one map per CI run
+ * @param {(relPath: string) => boolean} [existsFn] drops paths that no longer exist
+ * @returns {Record<string, number>} median per path, keys sorted
+ */
 export function aggregateTimingsAcrossRuns(runMaps, existsFn) {
   const samplesByFile = new Map();
   for (const runMap of runMaps) {
@@ -95,12 +125,17 @@ export function aggregateTimingsAcrossRuns(runMaps, existsFn) {
   return aggregated;
 }
 
+/**
+ * @param {string[]} argv
+ * @returns {{ runs: number, shards: number, output: string, fromDir: string | undefined, warmCache: boolean }}
+ */
 export function parseArgs(argv) {
   const parsed = {
     runs: DEFAULT_RUNS,
     shards: DEFAULT_SHARDS,
     output: DEFAULT_OUTPUT,
     fromDir: undefined,
+    warmCache: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -108,6 +143,7 @@ export function parseArgs(argv) {
     else if (arg === '--shards') parsed.shards = Number(argv[++i]);
     else if (arg === '--output') parsed.output = argv[++i];
     else if (arg === '--from-dir') parsed.fromDir = argv[++i];
+    else if (arg === '--warm-cache') parsed.warmCache = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
   if (!Number.isInteger(parsed.runs) || parsed.runs < 1) {
@@ -121,20 +157,29 @@ export function parseArgs(argv) {
   return parsed;
 }
 
-function loadRunDir(runDir) {
+/**
+ * @param {string} runDir directory holding `coverage-cv-*` shard folders
+ * @param {boolean} coldCache
+ * @returns {Map<string, number>}
+ */
+function loadRunDir(runDir, coldCache) {
   const runTimings = new Map();
   for (const entry of fs.readdirSync(runDir, { withFileTypes: true })) {
     if (!entry.isDirectory() || !entry.name.startsWith('coverage-cv-')) continue;
     const resultsPath = path.join(runDir, entry.name, 'jest-results.json');
     if (!fs.existsSync(resultsPath)) continue;
     const data = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
-    for (const [filePath, ms] of extractWarmTimingsFromShard(data).entries()) {
+    for (const [filePath, ms] of extractWarmTimingsFromShard(data, { coldCache }).entries()) {
       runTimings.set(filePath, ms);
     }
   }
   return runTimings;
 }
 
+/**
+ * @param {Record<string, number>} timings
+ * @param {number} shardCount
+ */
 function printSimulatedBalance(timings, shardCount) {
   const entries = Object.entries(timings).sort(
     (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
@@ -170,10 +215,10 @@ function main() {
         .readdirSync(args.fromDir, { withFileTypes: true })
         .filter((d) => d.isDirectory());
       if (subdirs.some((d) => d.name.startsWith('coverage-cv-'))) {
-        runMaps.push(loadRunDir(args.fromDir));
+        runMaps.push(loadRunDir(args.fromDir, !args.warmCache));
       } else {
         for (const subdir of subdirs) {
-          const map = loadRunDir(path.join(args.fromDir, subdir.name));
+          const map = loadRunDir(path.join(args.fromDir, subdir.name), !args.warmCache);
           if (map.size > 0) runMaps.push(map);
         }
       }
@@ -207,7 +252,7 @@ function main() {
             ['run', 'download', String(run.databaseId), '-p', 'coverage-cv-*', '-D', runDir],
             { stdio: 'pipe' },
           );
-          const map = loadRunDir(runDir);
+          const map = loadRunDir(runDir, !args.warmCache);
           if (map.size > 0) {
             runMaps.push(map);
             console.log(`  Collected timings for ${map.size} files`);
