@@ -5,6 +5,7 @@ import {
   TimeDuration,
   PERPS_CONSTANTS,
   type CandleData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../../util/Logger';
@@ -30,6 +31,12 @@ export interface UsePerpsLiveCandlesOptions {
   resetKey?: string;
   /** Defers subscription until the requested market context is connected. */
   enabled?: boolean;
+  /**
+   * Venue to route the candle stream to (TAT-4407). An explicit route stays
+   * pinned to that venue even when the default venue changes; without one the
+   * stream follows the default provider.
+   */
+  providerId?: PerpsProviderType;
 }
 
 export interface UsePerpsLiveCandlesReturn {
@@ -81,8 +88,11 @@ export function usePerpsLiveCandles(
     throttleMs = 1000,
     resetKey,
     enabled = true,
+    providerId,
   } = options;
   const stream = usePerpsStream();
+  const route = JSON.stringify([symbol, providerId, interval, resetKey]);
+  const [dataRoute, setDataRoute] = useState<string>();
   const [candleData, setCandleData] = useState<CandleData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -94,6 +104,7 @@ export function usePerpsLiveCandles(
   useEffect(() => {
     let isActive = true;
     // Reset state immediately when symbol or interval changes to prevent stale data
+    setDataRoute(route);
     setCandleData(null);
     setIsLoading(true);
     setError(null);
@@ -114,6 +125,7 @@ export function usePerpsLiveCandles(
         symbol,
         interval,
         duration,
+        providerId,
         callback: (newCandleData) => {
           acceptedDeliveryRef.current = false;
           if (!isActive) return;
@@ -210,10 +222,21 @@ export function usePerpsLiveCandles(
       setIsLoading(false);
       return;
     }
-  }, [stream, symbol, interval, duration, throttleMs, resetKey, enabled]);
+  }, [
+    stream,
+    symbol,
+    providerId,
+    interval,
+    duration,
+    throttleMs,
+    resetKey,
+    route,
+    enabled,
+  ]);
 
+  const routedCandleData = dataRoute === route ? candleData : null;
   const hasHistoricalData =
-    candleData !== null && candleData.candles.length > 0;
+    routedCandleData !== null && routedCandleData.candles.length > 0;
 
   /**
    * Fetch additional historical candles before the current oldest candle
@@ -232,7 +255,12 @@ export function usePerpsLiveCandles(
         duration,
       });
 
-      await stream.candles.fetchHistoricalCandles(symbol, interval, duration);
+      await stream.candles.fetchHistoricalCandles(
+        symbol,
+        interval,
+        duration,
+        providerId,
+      );
 
       DevLogger.log(
         'usePerpsLiveCandles: Successfully fetched more historical candles',
@@ -252,8 +280,8 @@ export function usePerpsLiveCandles(
   };
 
   return {
-    candleData,
-    isLoading,
+    candleData: routedCandleData,
+    isLoading: isLoading || (enabled && dataRoute !== route),
     isLoadingMore,
     hasHistoricalData,
     error,

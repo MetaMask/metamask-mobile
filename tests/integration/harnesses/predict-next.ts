@@ -2,8 +2,8 @@ import { deriveStateFromMetadata } from '@metamask/base-controller';
 import { ConstantBackoff } from '@metamask/controller-utils';
 import {
   GeolocationApiService,
+  GeolocationController,
   type GeolocationApiServiceMessenger,
-  type GeolocationController,
   type GeolocationControllerMessenger,
 } from '@metamask/geolocation-controller';
 import {
@@ -53,6 +53,12 @@ import {
 } from '../../../app/components/UI/PredictNext/services/PredictDeviceAuthService';
 import { KALSHI_AUTHENTICATION_PROFILE } from '../../../app/components/UI/PredictNext/auth/venueAuthProfiles';
 import {
+  loadVenueProfile,
+  setVenueProfileResolverForTesting,
+  VENUE_AUTHORIZATION_HEADER,
+} from '../../../app/components/UI/PredictNext/auth/venueSigningProfiles';
+import { renderRequest } from '../../../app/components/UI/PredictNext/auth/signing/profileTemplates';
+import {
   getPredictLiveDataServiceInitMessenger,
   getPredictLiveDataServiceMessenger,
 } from '../../../app/core/Engine/messengers/predict-live-data-service-messenger';
@@ -63,11 +69,10 @@ import {
   type PredictVenueControllerMessenger,
   type PredictVenueControllerState,
 } from '../../../app/components/UI/PredictNext/implementation/PredictVenueController';
-import { geolocationControllerInit } from '../../../app/core/Engine/controllers/geolocation-controller';
-import { getGeolocationApiServiceMessenger } from '../../../app/core/Engine/messengers/geolocation-api-service-messenger';
-import { getGeolocationControllerMessenger } from '../../../app/core/Engine/messengers/geolocation-controller-messenger';
+import { fetchInitialGeolocation } from '../../../app/core/Engine/wallet-init/listeners/geolocation-controller';
 import { getPredictDeviceAuthServiceMessenger } from '../../../app/core/Engine/messengers/predict-device-auth-service-messenger';
 import { getPredictVenueControllerMessenger } from '../../../app/core/Engine/messengers/predict-venue-controller-messenger';
+import { installVenueProfileFixture } from '../../helpers/predict/venueProfile';
 
 /**
  * PredictNext integration-test harnesses. `buildPredictDeviceAuthIntegrationHarness`
@@ -145,25 +150,53 @@ export interface PredictLiveDataSentFrame {
   markets?: string[];
 }
 
+/** The first frame of a connection: the bearer token, never in the URL. */
+export interface PredictLiveDataAuthFrame {
+  type: 'auth';
+  token: string;
+}
+
 /**
- * The gateway side of one live-data connection. Frames sent by the client are
- * parsed into `sent`; `open()` and `welcome()` drive the handshake and
- * `message()` delivers a server frame.
+ * The gateway side of one live-data connection. `open()` fires `onopen`, and
+ * the client's `auth` frame lands in `auth`; later frames are parsed into
+ * `sent`. `welcome()` completes the handshake and `message()` delivers a
+ * server frame.
  */
 export class PredictLiveDataFakeSocket {
   readonly url: string;
   readyState = 0;
+  onopen: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: ((event?: { code?: number }) => void) | null = null;
   onerror: (() => void) | null = null;
+  readonly auth: PredictLiveDataAuthFrame[] = [];
   readonly sent: PredictLiveDataSentFrame[] = [];
+  /**
+   * Frames the gateway closes a socket for: anything sent before `welcome`
+   * other than one leading `auth` frame.
+   */
+  readonly violations: unknown[] = [];
+  welcomed = false;
 
   constructor(url: string) {
     this.url = url;
   }
 
   send = (data: string): void => {
-    this.sent.push(JSON.parse(data) as PredictLiveDataSentFrame);
+    const frame = JSON.parse(data) as
+      | PredictLiveDataAuthFrame
+      | PredictLiveDataSentFrame;
+    if (
+      !this.welcomed &&
+      (frame.type !== 'auth' || this.auth.length > 0 || this.sent.length > 0)
+    ) {
+      this.violations.push(frame);
+    }
+    if (frame.type === 'auth') {
+      this.auth.push(frame);
+      return;
+    }
+    this.sent.push(frame);
   };
 
   close = (): void => {
@@ -173,9 +206,13 @@ export class PredictLiveDataFakeSocket {
 
   open(): void {
     this.readyState = 1;
+    this.onopen?.();
   }
 
   message(value: unknown): void {
+    if ((value as { type?: unknown } | null)?.type === 'welcome') {
+      this.welcomed = true;
+    }
     this.onmessage?.({ data: JSON.stringify(value) });
   }
 
@@ -221,12 +258,14 @@ const jsonResponse = ({ status = 200, body }: PredictFetchResult): Response =>
   ({
     ok: status >= 200 && status < 300,
     status,
+    clone: () => jsonResponse({ status, body }),
     json: async () => body,
   }) as Response;
 
 export const buildPredictNextIntegrationHarness = (
   responder: PredictFetchResponder,
 ): PredictNextIntegrationHarness => {
+  installVenueProfileFixture();
   const messenger: PredictNextRootMessenger = new Messenger({
     namespace: 'Root',
   });
@@ -263,9 +302,82 @@ export const buildPredictNextIntegrationHarness = (
     new PredictApiReadClient({
       baseUrl: 'https://predict.example/',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: getBearerTokenMock,
+      signRead: async ({ method, path, query }) => ({
+        name: VENUE_AUTHORIZATION_HEADER,
+        value: JSON.stringify({ method, path, query }),
+      }),
+      signOperation: async (operation, input) => {
+        const profile = await loadVenueProfile();
+        const payloadName = profile?.intents.find(
+          (intent) => intent.id === operation,
+        )?.payloads[0];
+        const payload = payloadName && profile?.payloads[payloadName];
+        if (!payloadName || !payload || payload.kind !== 'http-rfc9421') {
+          throw new Error(`Missing harness signing payload for ${operation}`);
+        }
+        const rendered = renderRequest(
+          payloadName,
+          {
+            class: 'mutation',
+            method: payload.method,
+            path: payload.path,
+            body: payload.body,
+            idempotencyKey: payload.idempotencyKey,
+            invariants: payload.invariants,
+          },
+          {
+            inputs: input?.inputs ?? {},
+            values: input?.values ?? {},
+            nowMs: Date.now(),
+          },
+        );
+        return {
+          header: { name: VENUE_AUTHORIZATION_HEADER, value: operation },
+          body: rendered.body,
+          idempotencyKey: rendered.idempotencyKey,
+          profile: { version: profile?.version ?? 1, sha256: 'test-profile' },
+        };
+      },
+      invalidateSigningSession: () => undefined,
     }),
+    {
+      getApprovalGeneration: () => 0,
+      previewOperation: async (operation, input) => {
+        const profile = await loadVenueProfile();
+        const payloadName = profile?.intents.find(({ id }) => id === operation)
+          ?.payloads[0];
+        const payload = payloadName && profile?.payloads[payloadName];
+        if (!payloadName || !payload || payload.kind !== 'http-rfc9421') {
+          throw new Error(`Missing harness review payload for ${operation}`);
+        }
+        const display = renderRequest(
+          payloadName,
+          {
+            class: 'mutation',
+            method: payload.method,
+            path: payload.path,
+            body: payload.body,
+            idempotencyKey: payload.idempotencyKey,
+            invariants: payload.invariants,
+          },
+          {
+            inputs: input.inputs ?? {},
+            values: input.values ?? {},
+            nowMs: Date.now(),
+          },
+        ).display;
+        return display
+          ? {
+              display,
+              profile: { version: profile.version, sha256: 'test-profile' },
+            }
+          : undefined;
+      },
+    },
   );
   const policyOptions = {
     backoff: new ConstantBackoff(0),
@@ -276,6 +388,7 @@ export const buildPredictNextIntegrationHarness = (
     messenger: marketDataMessenger,
     marketData: adapter.marketData,
     venueId: adapter.venueId,
+    getBearerToken: getBearerTokenMock,
     policyOptions,
   });
   const portfolioService = new PredictPortfolioService({
@@ -296,12 +409,19 @@ export const buildPredictNextIntegrationHarness = (
   const liveDataService = new PredictLiveDataService({
     messenger: liveDataMessenger,
     venueId: adapter.venueId,
-    resolveEvent: (venueId, eventId) =>
-      liveDataInitMessenger.call(
-        'PredictMarketDataService:getEvent',
-        venueId,
-        eventId,
-      ),
+    resolveEvent: (venueId, eventId, options) =>
+      options
+        ? liveDataInitMessenger.call(
+            'PredictMarketDataService:getEvent',
+            venueId,
+            eventId,
+            options,
+          )
+        : liveDataInitMessenger.call(
+            'PredictMarketDataService:getEvent',
+            venueId,
+            eventId,
+          ),
     createClient: ({ onGameUpdate, onQuoteUpdate }) =>
       new PredictLiveDataClient({
         baseUrl: 'https://predict.example/',
@@ -336,6 +456,7 @@ export const buildPredictNextIntegrationHarness = (
       liveDataService.destroy();
       marketDataService.destroy();
       portfolioService.destroy();
+      setVenueProfileResolverForTesting(undefined);
     },
   };
 };
@@ -393,6 +514,7 @@ interface PredictDeviceAuthIntegrationHarnessOptions {
 export const buildPredictDeviceAuthIntegrationHarness = (
   options: PredictDeviceAuthIntegrationHarnessOptions = {},
 ): PredictDeviceAuthIntegrationHarness => {
+  installVenueProfileFixture();
   const messenger: PredictDeviceAuthRootMessenger = new Messenger({
     namespace: MOCK_ANY_NAMESPACE,
   });
@@ -441,8 +563,6 @@ export const buildPredictDeviceAuthIntegrationHarness = (
       return 'access-token';
     },
     getCanonicalProfileId: () => canonicalProfileId,
-    getSrpIdentifier: async () => '0xabc',
-    signSrpMessage: async () => 'srp-signature',
     isEnabled: () => {
       const config = featureFlagState.remoteFeatureFlags.predictConfig;
       return config.enabled && config.venues.kalshi.enabled;
@@ -541,23 +661,28 @@ export const buildPredictVenueIntegrationHarness = ({
         settle = resolve;
       }),
   ) as unknown as jest.MockedFunction<typeof fetch>;
+  // Mirrors the GeolocationApiService and GeolocationController messengers
+  // that @metamask/wallet builds.
+  const geolocationApiServiceMessenger: GeolocationApiServiceMessenger =
+    new Messenger({ namespace: 'GeolocationApiService', parent: messenger });
   // Registers the fetch action the controller calls; nothing else holds it.
   // eslint-disable-next-line no-new
   new GeolocationApiService({
-    messenger:
-      getGeolocationApiServiceMessenger(
-        rootFor<typeof getGeolocationApiServiceMessenger>(),
-      ),
+    messenger: geolocationApiServiceMessenger,
     fetch: geolocationFetchMock,
     policyOptions: { maxRetries: 0 },
   });
-  const { controller: geolocationController } = geolocationControllerInit({
-    controllerMessenger:
-      getGeolocationControllerMessenger(
-        rootFor<typeof getGeolocationControllerMessenger>(),
-      ),
-    persistedState: {},
-  } as unknown as Parameters<typeof geolocationControllerInit>[0]);
+  const geolocationControllerMessenger: GeolocationControllerMessenger =
+    new Messenger({ namespace: 'GeolocationController', parent: messenger });
+  messenger.delegate({
+    messenger: geolocationControllerMessenger,
+    actions: ['GeolocationApiService:fetchGeolocationData'],
+  });
+  const geolocationController = new GeolocationController({
+    messenger: geolocationControllerMessenger,
+  });
+  // Mirrors the eager Engine-start fetch in initializeWallet.
+  fetchInitialGeolocation(geolocationController);
 
   // Mirrors predictVenueControllerInit, minus its Redux subscription.
   const venueController = new PredictVenueController({

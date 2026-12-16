@@ -31,7 +31,6 @@ import {
 } from '../../types/transactionHistory';
 import {
   formatPerpsFiat,
-  formatPositiveFiat,
   formatTransactionDate,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
@@ -40,6 +39,7 @@ import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import { PerpsTransactionSelectorsIDs } from '../../Perps.testIds';
 
 const PerpsPositionTransactionView: React.FC = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
@@ -124,7 +124,7 @@ const PerpsPositionTransactionView: React.FC = () => {
     },
     transaction.fill?.amount && {
       label: strings('perps.transactions.position.size'),
-      value: `${formatPositiveFiat(
+      value: `${formatPerpsFiat(
         Math.abs(
           BigNumber(transaction.fill?.size || '0')
             .times(transaction.fill?.entryPrice || '0')
@@ -151,10 +151,12 @@ const PerpsPositionTransactionView: React.FC = () => {
     textColor: TextColor;
   }[] = [];
 
-  if (transaction.fill?.fee !== undefined && transaction.fill?.fee !== null) {
+  // An empty fee is unknown (a grouped order with a fill missing its fee):
+  // leave the row out rather than show $0.00.
+  if (transaction.fill?.fee) {
     secondaryDetailRows.push({
       label: strings('perps.transactions.position.fees'),
-      value: formatPositiveFiat(transaction.fill.fee),
+      value: formatPerpsFiat(transaction.fill.fee),
       textColor: TextColor.TextDefault,
     });
   }
@@ -202,7 +204,10 @@ const PerpsPositionTransactionView: React.FC = () => {
         onBack={() => navigation.goBack()}
         includesTopInset
       />
-      <ScrollView style={styles.container}>
+      <ScrollView
+        style={styles.container}
+        testID={PerpsTransactionSelectorsIDs.POSITION_TRANSACTION_VIEW}
+      >
         <View style={styles.content}>
           <PerpsTransactionDetailAssetHero
             transaction={transaction}
@@ -286,6 +291,7 @@ const PerpsPositionTransactionView: React.FC = () => {
               size={ButtonSize.Lg}
               isFullWidth
               onPress={handleViewOnBlockExplorer}
+              testID={PerpsTransactionSelectorsIDs.BLOCK_EXPLORER_BUTTON}
               style={styles.blockExplorerButton}
             >
               {strings('perps.transactions.view_on_explorer')}

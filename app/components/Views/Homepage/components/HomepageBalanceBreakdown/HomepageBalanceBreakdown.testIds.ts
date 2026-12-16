@@ -8,6 +8,7 @@ export const HomepageBalanceBreakdownTestIds = {
   HERO_DELTA_PERCENT: 'homepage-balance-breakdown-hero-delta-percent',
   HERO_PERIOD: 'homepage-balance-breakdown-hero-period',
   ROWS: 'homepage-balance-breakdown-rows',
+  ROWS_DIVIDER: 'homepage-balance-breakdown-rows-divider',
   ROW: (key: SliceKey) => `homepage-balance-breakdown-row-${key}`,
   PERCENTAGE: (key: SliceKey) => `homepage-balance-breakdown-percentage-${key}`,
   VALUE: (key: SliceKey) => `homepage-balance-breakdown-value-${key}`,
@@ -21,6 +22,8 @@ export const HomepageBalanceBreakdownTestIds = {
     `homepage-balance-breakdown-error-sheet-gesture-root-${key}`,
   ERROR_SHEET_DESCRIPTION: (key: SliceKey) =>
     `homepage-balance-breakdown-error-sheet-description-${key}`,
+  REWARDS_ROW: 'homepage-balance-breakdown-row-rewards',
+  REWARDS_VALUE: 'homepage-balance-breakdown-value-rewards',
   MONEY_BUY: 'homepage-balance-breakdown-money-buy',
   SKELETON: (key: SliceKey) => `homepage-balance-breakdown-skeleton-${key}`,
   APY: 'homepage-balance-breakdown-money-apy',

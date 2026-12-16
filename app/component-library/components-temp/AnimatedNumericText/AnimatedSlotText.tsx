@@ -37,9 +37,7 @@ export interface AnimatedSlotTextProps {
    */
   animated?: boolean;
   /**
-   * Clip the reel to the measured text width. Leave this off for proportional
-   * body text: each digit slot is as wide as `0`, so the measured width is
-   * short and the last character gets cut.
+   * Clip the reel to the measured text width.
    */
   clipToBounds?: boolean;
   accessible?: boolean;
@@ -50,6 +48,10 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     flexDirection: 'row',
+  },
+  // Laminar measures real glyphs but draws each digit in a `0`-wide slot, so a narrow `1` overlaps a suffix like "$US".
+  slots: {
+    fontVariant: ['tabular-nums'],
   },
 });
 
@@ -109,7 +111,7 @@ const AnimatedSlotText = ({
             animationPreset="smooth"
             autoSize
             clipToBounds={clipToBounds}
-            style={textStyle}
+            style={[textStyle, styles.slots]}
             text={numeric}
             variant="slots"
           />

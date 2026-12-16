@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { act, fireEvent } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   TransactionStatus,
   type TransactionMeta,
@@ -165,10 +165,17 @@ jest.mock('../../../../../selectors/moneyAccountController', () => ({
   selectPrimaryMoneyAccount: jest.fn(() => mockPrimaryMoneyAccount),
 }));
 
-jest.mock('../../../../../selectors/accountsController', () => ({
-  ...jest.requireActual('../../../../../selectors/accountsController'),
-  selectEvmAddress: jest.fn(() => mockRecipient),
-}));
+jest.mock(
+  '../../../../../selectors/multichainAccounts/accountTreeController',
+  () => ({
+    ...jest.requireActual(
+      '../../../../../selectors/multichainAccounts/accountTreeController',
+    ),
+    selectSelectedAccountGroupEvmInternalAccount: jest.fn(() => ({
+      address: mockRecipient,
+    })),
+  }),
+);
 
 // Other transfer options are out of scope here; disable them.
 jest.mock(
@@ -187,6 +194,16 @@ jest.mock('../../../Predict/hooks/usePredictEligibility', () => ({
 }));
 jest.mock('../../hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),
+}));
+
+jest.mock('../../hooks/useMoneyAccountAvailability', () => ({
+  ...jest.requireActual('../../hooks/useMoneyAccountAvailability'),
+  useMoneyAccountAvailability: jest.fn(() => ({
+    accessBlockReason: undefined,
+    isMoneyAccountAccessible: true,
+    assertMoneyAccountAccessible: jest.fn(),
+  })),
+  useMoneyAccountAccessRedirect: jest.fn(() => true),
 }));
 
 // The rescue row consumed the live balance hook; this harness renders without
@@ -303,13 +320,15 @@ describe('MoneyTransferSheet — Between accounts with a pending transaction', (
     // withdrawal flow runs in one step — the user reaches the Send
     // confirmation instead of being stranded with a stuck pending transaction.
     expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(addTransactionBatch).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.MONEY.CONFIRMATIONS_ROOT,
-      expect.objectContaining({
-        screen: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
-      }),
-    );
+    await waitFor(() => {
+      expect(addTransactionBatch).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.MONEY.CONFIRMATIONS_ROOT,
+        expect.objectContaining({
+          screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        }),
+      );
+    });
   });
 
   it('navigates to the Send flow when no transaction is pending (control)', async () => {
@@ -325,13 +344,15 @@ describe('MoneyTransferSheet — Between accounts with a pending transaction', (
       jest.mocked(Engine.context.ApprovalController.rejectRequest),
     ).not.toHaveBeenCalled();
     expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(addTransactionBatch).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.MONEY.CONFIRMATIONS_ROOT,
-      expect.objectContaining({
-        screen: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
-      }),
-    );
+    await waitFor(() => {
+      expect(addTransactionBatch).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.MONEY.CONFIRMATIONS_ROOT,
+        expect.objectContaining({
+          screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        }),
+      );
+    });
   });
 });
 

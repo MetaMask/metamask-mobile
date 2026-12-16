@@ -4,10 +4,15 @@ import {
   type SetTokenOverviewChartTypeAction,
   type SetTokenOverviewChartIntervalAction,
   type SetTokenIndicatorsAction,
-  type SetMoneyOnboardingSeenAction,
+  type SetMoneySplashSeenAction,
+  type SetVbaSplashSeenAction,
   type SetMoneyEarnBannerDismissedAction,
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetOnboardingStepperStepAction,
+  type SetBridgeLimitTabSeenAction,
+  type SetBridgeRecurringTabSeenAction,
+  type SrpBackedUpAction,
+  type SrpNotBackedUpAction,
 } from '../../actions/user/types';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
@@ -18,8 +23,16 @@ describe('user reducer', () => {
       expect(userInitialState.tokenOverviewChartType).toBe(ChartType.Line);
     });
 
-    it('has moneyOnboardingSeen as false', () => {
-      expect(userInitialState.moneyOnboardingSeen).toBe(false);
+    it('has moneySplashSeen as false', () => {
+      expect(userInitialState.moneySplashSeen).toBe(false);
+    });
+
+    it('has bridgeLimitTabSeen as false', () => {
+      expect(userInitialState.bridgeLimitTabSeen).toBe(false);
+    });
+
+    it('has bridgeRecurringTabSeen as false', () => {
+      expect(userInitialState.bridgeRecurringTabSeen).toBe(false);
     });
 
     it('has onboardingStepperProgress as empty object', () => {
@@ -39,49 +52,174 @@ describe('user reducer', () => {
         DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
       );
     });
+
+    it('has srpBackupState as empty object', () => {
+      expect(userInitialState.srpBackupState).toEqual({});
+    });
   });
 
-  describe('SET_MONEY_ONBOARDING_SEEN', () => {
-    it('sets moneyOnboardingSeen to true', () => {
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
+  describe('SRP_NOT_BACKED_UP', () => {
+    it('marks a generated SRP as not backed up keyed by keyring id', () => {
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.srpBackupState).toEqual({ 'keyring:2': false });
+    });
+
+    it('merges without overwriting other SRP entries', () => {
+      const currentState = {
+        ...userInitialState,
+        srpBackupState: { 'keyring:1': true },
+      };
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.srpBackupState).toEqual({
+        'keyring:1': true,
+        'keyring:2': false,
+      });
+    });
+
+    it('does not change the global seedphraseBackedUp flag', () => {
+      const currentState = {
+        ...userInitialState,
+        seedphraseBackedUp: true,
+      };
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.seedphraseBackedUp).toBe(true);
+    });
+  });
+
+  describe('SRP_BACKED_UP', () => {
+    it('marks a generated SRP as backed up keyed by keyring id', () => {
+      const currentState = {
+        ...userInitialState,
+        srpBackupState: { 'keyring:2': false },
+      };
+      const action: SrpBackedUpAction = {
+        type: UserActionType.SRP_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.srpBackupState).toEqual({ 'keyring:2': true });
+    });
+
+    it('merges without overwriting other SRP entries', () => {
+      const currentState = {
+        ...userInitialState,
+        srpBackupState: { 'keyring:1': false },
+      };
+      const action: SrpBackedUpAction = {
+        type: UserActionType.SRP_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.srpBackupState).toEqual({
+        'keyring:1': false,
+        'keyring:2': true,
+      });
+    });
+  });
+
+  describe('SET_MONEY_SPLASH_SEEN', () => {
+    it('sets moneySplashSeen to true', () => {
+      const action: SetMoneySplashSeenAction = {
+        type: UserActionType.SET_MONEY_SPLASH_SEEN,
         payload: { seen: true },
       };
 
       const newState = userReducer(userInitialState, action);
 
-      expect(newState.moneyOnboardingSeen).toBe(true);
+      expect(newState.moneySplashSeen).toBe(true);
     });
 
-    it('sets moneyOnboardingSeen back to false', () => {
+    it('sets moneySplashSeen back to false', () => {
       const currentState = {
         ...userInitialState,
-        moneyOnboardingSeen: true,
+        moneySplashSeen: true,
       };
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
+      const action: SetMoneySplashSeenAction = {
+        type: UserActionType.SET_MONEY_SPLASH_SEEN,
         payload: { seen: false },
       };
 
       const newState = userReducer(currentState, action);
 
-      expect(newState.moneyOnboardingSeen).toBe(false);
+      expect(newState.moneySplashSeen).toBe(false);
+    });
+  });
+
+  describe('SET_VBA_SPLASH_SEEN', () => {
+    it('starts as false', () => {
+      expect(userInitialState.vbaSplashSeen).toBe(false);
     });
 
-    it('does not modify other state properties', () => {
-      const currentState = {
-        ...userInitialState,
-        userLoggedIn: true,
-      };
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
+    it('sets vbaSplashSeen to true without touching moneySplashSeen', () => {
+      const action: SetVbaSplashSeenAction = {
+        type: UserActionType.SET_VBA_SPLASH_SEEN,
         payload: { seen: true },
       };
 
-      const newState = userReducer(currentState, action);
+      const newState = userReducer(userInitialState, action);
 
-      expect(newState.moneyOnboardingSeen).toBe(true);
-      expect(newState.userLoggedIn).toBe(true);
+      expect(newState.vbaSplashSeen).toBe(true);
+      expect(newState.moneySplashSeen).toBe(false);
+    });
+
+    it('sets vbaSplashSeen back to false', () => {
+      const action: SetVbaSplashSeenAction = {
+        type: UserActionType.SET_VBA_SPLASH_SEEN,
+        payload: { seen: false },
+      };
+
+      const newState = userReducer(
+        { ...userInitialState, vbaSplashSeen: true },
+        action,
+      );
+
+      expect(newState.vbaSplashSeen).toBe(false);
+    });
+  });
+
+  describe('SET_BRIDGE_LIMIT_TAB_SEEN', () => {
+    it('sets bridgeLimitTabSeen to true', () => {
+      const action: SetBridgeLimitTabSeenAction = {
+        type: UserActionType.SET_BRIDGE_LIMIT_TAB_SEEN,
+      };
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.bridgeLimitTabSeen).toBe(true);
+    });
+  });
+
+  describe('SET_BRIDGE_RECURRING_TAB_SEEN', () => {
+    it('sets bridgeRecurringTabSeen to true', () => {
+      const action: SetBridgeRecurringTabSeenAction = {
+        type: UserActionType.SET_BRIDGE_RECURRING_TAB_SEEN,
+      };
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.bridgeRecurringTabSeen).toBe(true);
     });
   });
 

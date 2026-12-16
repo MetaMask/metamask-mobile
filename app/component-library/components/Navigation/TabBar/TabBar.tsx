@@ -31,7 +31,7 @@ import {
   LABEL_BY_TAB_BAR_ICON_KEY,
 } from './TabBar.constants';
 import { selectChainId } from '../../../../selectors/networkController';
-import { useMoneyNavigation } from '../../../../components/UI/Money/hooks/useMoneyNavigation';
+import { useMoneyHomeNavigation } from '../../../../components/UI/Money/hooks/useMoneyHomeNavigation';
 
 const FILLED_ICONS: Partial<Record<TabBarIconKey, IconName>> = {
   [TabBarIconKey.Wallet]: IconName.HomeFilled,
@@ -47,7 +47,7 @@ const TabBar = ({ state, descriptors, navigation }: TabBarProps) => {
   const tabBarRef = useRef(null);
   const previousTabIndexRef = useRef<number>(state.index);
   const tw = useTailwind();
-  const { navigateToMoneyHome } = useMoneyNavigation();
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
 
   const renderTabBarItem = useCallback(
     (route: { name: string; key: string }, index: number) => {
@@ -88,9 +88,7 @@ const TabBar = ({ state, descriptors, navigation }: TabBarProps) => {
         );
         switch (rootScreenName) {
           case Routes.WALLET_VIEW:
-            navigation.navigate(Routes.WALLET.HOME, {
-              screen: Routes.WALLET_VIEW,
-            });
+            navigation.navigate(Routes.WALLET.HOME);
             break;
           case Routes.MODAL.WALLET_ACTIONS:
             navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
@@ -106,9 +104,7 @@ const TabBar = ({ state, descriptors, navigation }: TabBarProps) => {
             );
             break;
           case Routes.BROWSER.VIEW:
-            navigation.navigate(Routes.BROWSER.HOME, {
-              screen: Routes.BROWSER.VIEW,
-            });
+            navigation.navigate(Routes.BROWSER.HOME);
             break;
           case Routes.TRANSACTIONS_VIEW:
             navigation.navigate(Routes.TRANSACTIONS_VIEW, {
@@ -171,7 +167,7 @@ const TabBar = ({ state, descriptors, navigation }: TabBarProps) => {
   );
 
   const renderTabBarItems = useCallback(
-    () => state.routes.map(renderTabBarItem),
+    () => state.routes.map((route, index) => renderTabBarItem(route, index)),
     [state, renderTabBarItem],
   );
 
@@ -180,7 +176,7 @@ const TabBar = ({ state, descriptors, navigation }: TabBarProps) => {
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.End}
-        twClassName="w-full pt-3 mb-1 px-2 bg-default border-t border-muted"
+        className="mb-1 w-full border-t border-muted bg-default px-2 pt-3"
         style={[tw.style(`pb-[${bottomInset}px]`)]}
       >
         {renderTabBarItems()}

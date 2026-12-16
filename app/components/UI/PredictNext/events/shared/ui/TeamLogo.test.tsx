@@ -87,7 +87,17 @@ describe('TeamLogo', () => {
     );
   });
 
+  it('renders the largeWide size at 52x48', () => {
+    renderLogo(team('https://example.com/car.png'), 'largeWide');
+
+    expect(screen.getByTestId('logo', HIDDEN)).toHaveStyle({
+      width: 52,
+      height: 48,
+    });
+  });
+
   it.each([
+    ['xs', 28],
     ['small', 32],
     ['medium', 40],
     ['large', 48],

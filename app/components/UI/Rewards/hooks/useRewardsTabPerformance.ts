@@ -14,7 +14,7 @@ import type { RewardsMoneyTabRouting } from './useRewardsMoneyTabRouting';
 
 type UseRewardsTabPerformanceConfig = Pick<
   RewardsMoneyTabRouting,
-  'moneyEnabled' | 'moneyReferralResolved' | 'moneyPersona'
+  'moneyEnabled' | 'moneyReferralResolved'
 > & {
   /** True when RewardsHome shows the update-required screen. */
   isVersionBlocked: boolean;
@@ -25,8 +25,7 @@ type UseRewardsTabPerformanceConfig = Pick<
  *
  * Starts {@link TraceName.RewardsTabTimeToContent} when RewardsHome mounts
  * (tab entry) and ends when the account-state content surface is ready:
- * onboarding (post-skeleton), enrolled dashboard shell, Money dashboard, or
- * update-required.
+ * points dashboard, Money dashboard, or update-required.
  *
  * The Money routing inputs are passed in rather than read here, so the trace
  * and RewardsHome's own branch always report the same content state — the
@@ -38,7 +37,6 @@ export function useRewardsTabPerformance({
   isVersionBlocked,
   moneyEnabled,
   moneyReferralResolved,
-  moneyPersona,
 }: UseRewardsTabPerformanceConfig): void {
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
   const candidateSubscriptionId = useSelector(selectCandidateSubscriptionId);
@@ -49,7 +47,6 @@ export function useRewardsTabPerformance({
     candidateSubscriptionId,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
   const contentState =
     tabContent.status === 'ready' ? tabContent.variant : null;

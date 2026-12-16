@@ -1,17 +1,17 @@
-import React, { useCallback, useContext, useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
+import { formatCardTokenBalance } from '../../util/formatCardTokenBalance';
+import { getAppLocale, getFormatters } from '../../../../hooks/useFormatters';
 import { type ScrollViewProps } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { useTheme } from '../../../../../util/theme';
 import { FundingStatus, CardFundingToken } from '../../types';
 
 import { strings } from '../../../../../../locales/i18n';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   IconSize,
   Spinner,
@@ -19,14 +19,11 @@ import {
   TextColor,
   TextVariant,
   type BottomSheetRef,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
-import { IconName } from '../../../../../component-library/components/Icons/Icon';
 import Routes from '../../../../../constants/navigation/Routes';
 import { safeFormatChainIdToHex } from '../../util/safeFormatChainIdToHex';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { CardActions, withCardProvider } from '../../util/metrics';
@@ -44,6 +41,8 @@ import AssetSelectionRow, {
   type AssetSelectionRowItem,
 } from './AssetSelectionRow';
 import { AssetSelectionBottomSheetTestIds } from './AssetSelectionBottomSheet.testIds';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export interface AssetSelectionModalNavigationDetails {
   navigateToCardHomeOnPriorityToken?: boolean;
@@ -61,6 +60,7 @@ export const createAssetSelectionModalNavigationDetails =
   );
 
 const AssetSelectionBottomSheet: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const {
@@ -72,9 +72,7 @@ const AssetSelectionBottomSheet: React.FC = () => {
     excludedTokens,
   } = useParams<AssetSelectionModalNavigationDetails>();
 
-  const theme = useTheme();
   const tw = useTailwind();
-  const { toastRef } = useContext(ToastContext);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
 
@@ -140,8 +138,15 @@ const AssetSelectionBottomSheet: React.FC = () => {
           const balanceInfo = balanceMap.get(getAssetBalanceKey(token));
           return {
             ...token,
-            balance: balanceInfo?.rawTokenBalance?.toFixed(6) || '0',
-            balanceFiat: balanceInfo?.balanceFiat || '$0.00',
+            balance:
+              balanceInfo?.rawTokenBalance === undefined
+                ? '0'
+                : formatCardTokenBalance(balanceInfo.rawTokenBalance),
+            balanceFiat:
+              balanceInfo?.balanceFiat ||
+              getFormatters(getAppLocale()).formatCurrency(0, 'USD', {
+                currencyDisplay: 'narrowSymbol',
+              }),
             rawFiatNumber: balanceInfo?.rawFiatNumber,
           };
         })
@@ -165,24 +170,22 @@ const AssetSelectionBottomSheet: React.FC = () => {
   );
 
   const showSuccessToast = useCallback(() => {
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [{ label: strings('card.asset_selection.update_success') }],
-      iconName: IconName.Confirmation,
-      iconColor: theme.colors.success.default,
+    toast({
+      title: strings('card.asset_selection.update_success'),
+      severity: ToastSeverity.Success,
       hasNoTimeout: false,
+      showCloseButton: false,
     });
-  }, [toastRef, theme]);
+  }, []);
 
   const showErrorToast = useCallback(() => {
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [{ label: strings('card.asset_selection.update_error') }],
-      iconName: IconName.Danger,
-      iconColor: theme.colors.error.default,
+    toast({
+      title: strings('card.asset_selection.update_error'),
+      severity: ToastSeverity.Danger,
       hasNoTimeout: false,
+      showCloseButton: false,
     });
-  }, [toastRef, theme]);
+  }, []);
 
   const { updateFundingPriority } = useUpdateFundingPriority({
     onSuccess: () => {
@@ -324,7 +327,7 @@ const AssetSelectionBottomSheet: React.FC = () => {
   const renderBottomSheetContent = useCallback(() => {
     if (!cardHomeData?.delegationSettings) {
       return (
-        <Box twClassName="flex-1 items-center justify-center py-8">
+        <Box className="flex-1 items-center justify-center py-8">
           <Spinner
             testID={AssetSelectionBottomSheetTestIds.LOADING_SPINNER}
             spinnerIconProps={{ size: IconSize.Xl }}
@@ -335,11 +338,11 @@ const AssetSelectionBottomSheet: React.FC = () => {
 
     if (supportedTokensWithBalances.length === 0) {
       return (
-        <Box twClassName="flex-1 items-center justify-center py-8">
+        <Box className="flex-1 items-center justify-center py-8">
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('card.no_tokens_available')}
           </Text>
@@ -371,9 +374,12 @@ const AssetSelectionBottomSheet: React.FC = () => {
       goBack={navigation.goBack}
       keyboardAvoidingViewEnabled={false}
     >
-      <BottomSheetHeader onClose={() => sheetRef.current?.onCloseBottomSheet()}>
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
+        onClose={() => sheetRef.current?.onCloseBottomSheet()}
+      >
         {strings('card.select_asset')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
       <Box style={tw.style('grow shrink flex-row min-h-[200px] max-h-[400px]')}>
         {renderBottomSheetContent()}
       </Box>

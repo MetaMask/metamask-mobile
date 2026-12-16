@@ -12,6 +12,7 @@ import {
   Text,
   TextColor,
   TextVariant,
+  type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -31,7 +32,6 @@ import React, {
 import { Image, Linking, ScrollView, TouchableOpacity } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { useSelector } from 'react-redux';
-import { BottomSheetRef } from '../../../../../component-library/components/BottomSheets/BottomSheet';
 import Engine from '../../../../../core/Engine';
 import { usePredictPlaceOrder } from '../../hooks/usePredictPlaceOrder';
 import { usePredictOrderPreview } from '../../hooks/usePredictOrderPreview';
@@ -325,9 +325,16 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
       predictBuyPreviewOrderInitiatedRef.current = true;
       if (isSheetMode) {
         onClose?.();
-      } else {
-        dispatch(StackActions.pop());
+        return;
       }
+
+      // Popping inside the commit that carries `result` makes Fabric mount the
+      // removal of this screen and its re-render in one batch. On Android that
+      // batch can fail with "addViewAt: cannot insert view ... View already has a
+      // parent" (a flatten/unflatten reparent in the same commit), which
+      // destroys the React host. Let the result commit land first, then pop.
+      const popTimer = setTimeout(() => dispatch(StackActions.pop()), 0);
+      return () => clearTimeout(popTimer);
     }
   }, [dispatch, result, isSheetMode, onClose]);
 
@@ -365,7 +372,7 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="w-full gap-4 p-4"
+      className="w-full gap-4 p-4"
     >
       <TouchableOpacity
         testID="back-button"
@@ -405,9 +412,9 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
         source={{ uri: outcome?.image }}
         style={tw.style('w-10 h-10 rounded')}
       />
-      <Box flexDirection={BoxFlexDirection.Column} twClassName="flex-1 min-w-0">
-        <Box flexDirection={BoxFlexDirection.Row} twClassName="min-w-0 gap-4">
-          <Box twClassName="flex-1 min-w-0">
+      <Box flexDirection={BoxFlexDirection.Column} className="min-w-0 flex-1">
+        <Box flexDirection={BoxFlexDirection.Row} className="min-w-0 gap-4">
+          <Box className="min-w-0 flex-1">
             <Text
               variant={TextVariant.HeadingSm}
               numberOfLines={1}
@@ -417,14 +424,14 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
             </Text>
           </Box>
         </Box>
-        <Box flexDirection={BoxFlexDirection.Row} twClassName="min-w-0 gap-4">
-          <Box twClassName="flex-1 min-w-0">
-            <Box flexDirection={BoxFlexDirection.Row} twClassName="gap-1">
+        <Box flexDirection={BoxFlexDirection.Row} className="min-w-0 gap-4">
+          <Box className="min-w-0 flex-1">
+            <Box flexDirection={BoxFlexDirection.Row} className="gap-1">
               {!!outcomeGroupTitle && (
                 <>
                   <Text
                     variant={TextVariant.BodySm}
-                    twClassName="font-medium"
+                    className="font-medium"
                     color={TextColor.TextAlternative}
                     numberOfLines={1}
                     ellipsizeMode="tail"
@@ -433,7 +440,7 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
                   </Text>
                   <Text
                     variant={TextVariant.BodySm}
-                    twClassName="font-medium"
+                    className="font-medium"
                     color={TextColor.TextAlternative}
                   >
                     {separator}
@@ -442,7 +449,7 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
               )}
               <Text
                 variant={TextVariant.BodySm}
-                twClassName="font-medium"
+                className="font-medium"
                 color={
                   outcomeToken?.title === 'Yes'
                     ? TextColor.SuccessDefault
@@ -470,9 +477,9 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
         flexDirection={BoxFlexDirection.Column}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
-        twClassName="w-full"
+        className="w-full"
       >
-        <Box twClassName="text-center leading-[72px]">
+        <Box className="text-center leading-[72px]">
           <PredictAmountDisplay
             amount={currentValueUSDString}
             onPress={() => keypadRef.current?.handleAmountPress()}
@@ -481,7 +488,7 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
           />
         </Box>
         {/* Available balance */}
-        <Box twClassName="text-center mt-2">
+        <Box className="mt-2 text-center">
           {isAvailableBalanceLoading ? (
             <Skeleton width={120} height={20} />
           ) : (
@@ -501,11 +508,11 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="mt-2"
+          className="mt-2"
         >
           <Text
             variant={TextVariant.BodyLg}
-            twClassName="font-medium"
+            className="font-medium"
             color={TextColor.SuccessDefault}
           >
             {`${strings('predict.order.to_win')} `}
@@ -515,7 +522,7 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
           ) : (
             <Text
               variant={TextVariant.BodyLg}
-              twClassName="font-medium"
+              className="font-medium"
               color={TextColor.SuccessDefault}
             >
               {formatPrice(toWin, {
@@ -575,11 +582,11 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
     return (
       <Box
         flexDirection={BoxFlexDirection.Column}
-        twClassName="border-t border-muted"
+        className="border-t border-muted"
       >
         {/* Padding lives here rather than on the parent so the top border
             stays full-bleed while the rows line up with the action button. */}
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <PredictFeeSummary
             disabled={false}
             total={total}
@@ -592,7 +599,7 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
         </Box>
         <Box
           justifyContent={BoxJustifyContent.Center}
-          twClassName="gap-2 px-4 pb-0"
+          className="gap-2 px-4 pb-0"
         >
           {errorMessage && (
             <Text
@@ -603,8 +610,8 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
               {errorMessage}
             </Text>
           )}
-          <Box twClassName="w-full h-12">{renderActionButton()}</Box>
-          <Box twClassName="text-center items-center flex-row gap-1 justify-center flex-wrap">
+          <Box className="h-12 w-full">{renderActionButton()}</Box>
+          <Box className="flex-row flex-wrap items-center justify-center gap-1 text-center">
             <Text
               variant={TextVariant.BodyXs}
               color={TextColor.TextAlternative}

@@ -1,5 +1,6 @@
 // Third party dependencies.
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 
 // External dependencies.
@@ -146,6 +147,41 @@ describe('TabEmptyState', () => {
       const { getByTestId } = render(<TabEmptyState testID={customTestId} />);
 
       expect(getByTestId(customTestId)).toBeTruthy();
+    });
+  });
+
+  describe('className', () => {
+    it('applies className to the container', () => {
+      const { getByTestId } = render(
+        <TabEmptyState
+          description="No items"
+          actionButtonText="Add"
+          testID="container"
+          className="mt-4"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('container').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16 }),
+      );
+    });
+
+    it('merges actionButtonProps.className with self-center', () => {
+      const { getByTestId } = render(
+        <TabEmptyState
+          description="No items"
+          actionButtonText="Add"
+          onAction={jest.fn()}
+          actionButtonProps={{
+            testID: 'action-btn',
+            className: 'mt-3 self-stretch',
+          }}
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('action-btn').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 12, alignSelf: 'stretch' }),
+      );
     });
   });
 });

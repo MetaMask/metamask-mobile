@@ -27,29 +27,14 @@ describe('PerpsTPSLView', () => {
       .mockResolvedValue('0.00');
   });
 
-  it('renders back button, TPSL screen container, and Set button when params are provided', async () => {
+  it('renders the sheet container and Set button when params are provided', async () => {
     renderPerpsTPSLView();
 
     expect(
-      await screen.findByTestId(
-        PerpsTPSLViewSelectorsIDs.BACK_BUTTON,
-        {},
-        { timeout: 10000 },
-      ),
+      await screen.findByTestId(PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET),
     ).toBeOnTheScreen();
     expect(
-      await screen.findByTestId(
-        PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET,
-        {},
-        { timeout: 5000 },
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      await screen.findByTestId(
-        PerpsTPSLViewSelectorsIDs.SET_BUTTON,
-        {},
-        { timeout: 5000 },
-      ),
+      await screen.findByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
     ).toBeOnTheScreen();
   });
 
@@ -64,7 +49,7 @@ describe('PerpsTPSLView', () => {
     renderPerpsTPSLView({
       initialParams: {
         asset: 'ETH',
-        currentPrice: '2500',
+        currentPrice: 2500,
         direction: 'long',
         position,
         initialTakeProfitPrice: '',
@@ -95,6 +80,59 @@ describe('PerpsTPSLView', () => {
         '2300',
         expect.objectContaining({ direction: 'long' }),
       );
+    });
+  });
+
+  describe('take profit checked against a price', () => {
+    /** Opens the form for a new long order and types a 2700 take profit. */
+    const typeNewOrderTakeProfit = async (currentPrice: number | undefined) => {
+      const onConfirm = jest.fn().mockResolvedValue(undefined);
+      renderPerpsTPSLView({
+        initialParams: {
+          asset: 'ETH',
+          currentPrice,
+          direction: 'long',
+          position: undefined,
+          initialTakeProfitPrice: '',
+          initialStopLossPrice: '',
+          leverage: 3,
+          orderType: 'market',
+          onConfirm,
+        },
+      });
+      fireEvent.changeText(
+        await screen.findByTestId(
+          PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_PRICE_INPUT,
+        ),
+        '2700',
+      );
+      return onConfirm;
+    };
+
+    it('keeps Save disabled while the take profit cannot be checked against a price', async () => {
+      // No current price and no live price: Core's validateTPSLPrices reports
+      // the trigger unresolved, which is not a pass.
+      const onConfirm = await typeNewOrderTakeProfit(undefined);
+      const setButton = screen.getByTestId(
+        PerpsTPSLViewSelectorsIDs.SET_BUTTON,
+      );
+
+      fireEvent.press(setButton);
+
+      expect(setButton).toBeDisabled();
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it('enables Save for the same take profit once a price is known', async () => {
+      await typeNewOrderTakeProfit(2500);
+
+      const setButton = screen.getByTestId(
+        PerpsTPSLViewSelectorsIDs.SET_BUTTON,
+      );
+
+      await waitFor(() => {
+        expect(setButton).toBeEnabled();
+      });
     });
   });
 
@@ -146,7 +184,7 @@ describe('PerpsTPSLView', () => {
     renderPerpsTPSLView({
       initialParams: {
         asset: 'ETH',
-        currentPrice: '2500',
+        currentPrice: 2500,
         direction: 'long',
         position,
         initialTakeProfitPrice: '',
@@ -186,8 +224,6 @@ describe('PerpsTPSLView', () => {
     expect(
       await screen.findByTestId(
         PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_ROE_SIGN_BADGE,
-        {},
-        { timeout: 10000 },
       ),
     ).toBeOnTheScreen();
     expect(
@@ -206,8 +242,6 @@ describe('PerpsTPSLView', () => {
 
     const tpBadge = await screen.findByTestId(
       PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_ROE_SIGN_BADGE,
-      {},
-      { timeout: 10000 },
     );
 
     fireEvent.press(tpBadge);
@@ -228,87 +262,75 @@ describe('PerpsTPSLView', () => {
       liquidationPrice: '2100',
     };
 
-    it.each(['screen', 'sheet'] as const)(
-      'keeps the %s editor open when the recovery owner refuses submission',
-      async (variant) => {
-        const onBeforeConfirm = jest.fn(() => false);
-        const onConfirm = jest.fn(async () => undefined);
-        renderPerpsTPSLView({
-          variant,
-          initialParams: {
-            position,
-            currentPrice: '2500',
-            onBeforeConfirm,
-            onConfirm,
-          },
-          streamOverrides: { positions: [position] },
-        });
+    it('keeps the editor open when the recovery owner refuses submission', async () => {
+      const onBeforeConfirm = jest.fn(() => false);
+      const onConfirm = jest.fn(async () => undefined);
+      renderPerpsTPSLView({
+        initialParams: {
+          position,
+          currentPrice: 2500,
+          onBeforeConfirm,
+          onConfirm,
+        },
+        streamOverrides: { positions: [position] },
+      });
 
-        fireEvent.changeText(
-          await screen.findByTestId(
-            PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
-          ),
+      fireEvent.changeText(
+        await screen.findByTestId(
+          PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
+        ),
+        '2300',
+      );
+      fireEvent.press(screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON));
+
+      expect(onBeforeConfirm).toHaveBeenCalledTimes(1);
+      expect(onConfirm).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
+      ).toBeEnabled();
+    });
+
+    it('claims the recovery action before the editor submits', async () => {
+      const lifecycle: string[] = [];
+      const onBeforeConfirm = jest.fn(() => {
+        lifecycle.push('claimed');
+        return true;
+      });
+      const onConfirm = jest.fn(async () => {
+        lifecycle.push('submitted');
+      });
+      renderPerpsTPSLView({
+        initialParams: {
+          position,
+          currentPrice: 2500,
+          onBeforeConfirm,
+          onConfirm,
+        },
+        streamOverrides: { positions: [position] },
+      });
+
+      fireEvent.changeText(
+        await screen.findByTestId(
+          PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
+        ),
+        '2300',
+      );
+      fireEvent.press(screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON));
+
+      await waitFor(() => {
+        expect(onConfirm).toHaveBeenCalledWith(
+          position,
+          undefined,
           '2300',
+          expect.objectContaining({ direction: 'long' }),
         );
-        fireEvent.press(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
-        );
-
-        expect(onBeforeConfirm).toHaveBeenCalledTimes(1);
-        expect(onConfirm).not.toHaveBeenCalled();
-        expect(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT),
-        ).toBeOnTheScreen();
-        expect(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
-        ).toBeEnabled();
-      },
-    );
-
-    it.each(['screen', 'sheet'] as const)(
-      'claims the recovery action before the %s editor submits',
-      async (variant) => {
-        const lifecycle: string[] = [];
-        const onBeforeConfirm = jest.fn(() => {
-          lifecycle.push('claimed');
-          return true;
-        });
-        const onConfirm = jest.fn(async () => {
-          lifecycle.push('submitted');
-        });
-        renderPerpsTPSLView({
-          variant,
-          initialParams: {
-            position,
-            currentPrice: '2500',
-            onBeforeConfirm,
-            onConfirm,
-          },
-          streamOverrides: { positions: [position] },
-        });
-
-        fireEvent.changeText(
-          await screen.findByTestId(
-            PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
-          ),
-          '2300',
-        );
-        fireEvent.press(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
-        );
-
-        await waitFor(() => {
-          expect(onConfirm).toHaveBeenCalledWith(
-            position,
-            undefined,
-            '2300',
-            expect.objectContaining({ direction: 'long' }),
-          );
-        });
-        expect(onBeforeConfirm).toHaveBeenCalledTimes(1);
-        expect(lifecycle).toEqual(['claimed', 'submitted']);
-      },
-    );
+      });
+      expect(onBeforeConfirm).toHaveBeenCalledTimes(1);
+      expect(lifecycle).toEqual(['claimed', 'submitted']);
+    });
   });
 
   describe('authoritative recovery position review', () => {
@@ -318,85 +340,75 @@ describe('PerpsTPSLView', () => {
       liquidationPrice: '2100',
     };
 
-    it.each(['screen', 'sheet'] as const)(
-      'allows the %s editor to use a current strict position review when streams are unavailable',
-      async (variant) => {
-        const isPositionReviewCurrent = jest.fn(
-          (reviewedPosition: Position) => reviewedPosition === position,
-        );
-        const onConfirm = jest.fn(async () => undefined);
-        renderPerpsTPSLView({
-          variant,
-          initialParams: {
-            position,
-            currentPrice: '2500',
-            isPositionReviewCurrent,
-            onConfirm,
-          },
-          streamOverrides: { positions: [] },
-        });
+    it('allows the editor to use a current strict position review when streams are unavailable', async () => {
+      const isPositionReviewCurrent = jest.fn(
+        (reviewedPosition: Position) => reviewedPosition === position,
+      );
+      const onConfirm = jest.fn(async () => undefined);
+      renderPerpsTPSLView({
+        initialParams: {
+          position,
+          currentPrice: 2500,
+          isPositionReviewCurrent,
+          onConfirm,
+        },
+        streamOverrides: { positions: [] },
+      });
 
-        fireEvent.changeText(
-          await screen.findByTestId(
-            PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
-          ),
+      fireEvent.changeText(
+        await screen.findByTestId(
+          PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
+        ),
+        '2300',
+      );
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
+      ).toBeEnabled();
+      fireEvent.press(screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON));
+
+      await waitFor(() => {
+        expect(onConfirm).toHaveBeenCalledWith(
+          position,
+          undefined,
           '2300',
+          expect.objectContaining({ direction: 'long' }),
         );
-        expect(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
-        ).toBeEnabled();
-        fireEvent.press(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
-        );
+      });
+      expect(isPositionReviewCurrent).toHaveBeenCalledWith(position);
+    });
 
-        await waitFor(() => {
-          expect(onConfirm).toHaveBeenCalledWith(
-            position,
-            undefined,
-            '2300',
-            expect.objectContaining({ direction: 'long' }),
-          );
-        });
-        expect(isPositionReviewCurrent).toHaveBeenCalledWith(position);
-      },
-    );
+    it('blocks the editor after review authority is lost even if the position stream still contains the market', async () => {
+      const isPositionReviewCurrent = jest.fn(() => false);
+      const onConfirm = jest.fn(async () => undefined);
+      renderPerpsTPSLView({
+        initialParams: {
+          position,
+          currentPrice: 2500,
+          isPositionReviewCurrent,
+          onConfirm,
+        },
+        streamOverrides: { positions: [position] },
+      });
 
-    it.each(['screen', 'sheet'] as const)(
-      'blocks the %s editor after review authority is lost even if the position stream still contains the market',
-      async (variant) => {
-        const isPositionReviewCurrent = jest.fn(() => false);
-        const onConfirm = jest.fn(async () => undefined);
-        renderPerpsTPSLView({
-          variant,
-          initialParams: {
-            position,
-            currentPrice: '2500',
-            isPositionReviewCurrent,
-            onConfirm,
-          },
-          streamOverrides: { positions: [position] },
-        });
+      fireEvent.changeText(
+        await screen.findByTestId(
+          PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
+        ),
+        '2300',
+      );
 
-        fireEvent.changeText(
-          await screen.findByTestId(
-            PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
-          ),
-          '2300',
-        );
-
-        expect(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
-        ).toBeDisabled();
-        expect(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.RECOVERY_REVIEW_EXPIRED),
-        ).toBeOnTheScreen();
-        expect(isPositionReviewCurrent).toHaveBeenCalledWith(position);
-        expect(onConfirm).not.toHaveBeenCalled();
-      },
-    );
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
+      ).toBeDisabled();
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.RECOVERY_REVIEW_EXPIRED),
+      ).toBeOnTheScreen();
+      expect(isPositionReviewCurrent).toHaveBeenCalledWith(position);
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
   });
 
-  describe('sheet variant', () => {
+  describe('sheet layout', () => {
     const position = {
       ...defaultPositionForViews,
       entryPrice: '2500',
@@ -405,10 +417,9 @@ describe('PerpsTPSLView', () => {
 
     const renderSheet = (onConfirm = jest.fn().mockResolvedValue(undefined)) =>
       renderPerpsTPSLView({
-        variant: 'sheet',
         initialParams: {
           asset: 'ETH',
-          currentPrice: '2500',
+          currentPrice: 2500,
           direction: 'long',
           position,
           initialTakeProfitPrice: '',
@@ -428,17 +439,10 @@ describe('PerpsTPSLView', () => {
       renderSheet();
 
       expect(
-        await screen.findByTestId(
-          PerpsTPSLViewSelectorsIDs.SET_BUTTON,
-          {},
-          { timeout: 10000 },
-        ),
+        await screen.findByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
       ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(PerpsTPSLViewSelectorsIDs.BACK_BUTTON),
-      ).not.toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(PerpsTPSLViewSelectorsIDs.CANCEL_BUTTON),
       ).not.toBeOnTheScreen();
     });
 
@@ -449,8 +453,6 @@ describe('PerpsTPSLView', () => {
       fireEvent.changeText(
         await screen.findByTestId(
           PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
-          {},
-          { timeout: 10000 },
         ),
         '2300',
       );
@@ -466,28 +468,14 @@ describe('PerpsTPSLView', () => {
       });
     });
 
-    it('shows the liquidation distance the control arm does not', async () => {
+    it('shows the liquidation distance', async () => {
       renderSheet();
 
       expect(
         await screen.findByTestId(
           PerpsTPSLViewSelectorsIDs.LIQUIDATION_DISTANCE,
-          {},
-          { timeout: 10000 },
         ),
       ).toBeOnTheScreen();
-
-      cleanup();
-      renderPerpsTPSLView({ initialParams: { position } });
-
-      await screen.findByTestId(
-        PerpsTPSLViewSelectorsIDs.SET_BUTTON,
-        {},
-        { timeout: 10000 },
-      );
-      expect(
-        screen.queryByTestId(PerpsTPSLViewSelectorsIDs.LIQUIDATION_DISTANCE),
-      ).toBeNull();
     });
   });
 });

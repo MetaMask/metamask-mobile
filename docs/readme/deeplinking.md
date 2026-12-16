@@ -289,6 +289,8 @@ Contract:
 https://link.metamask.io/swap?from=eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&to=eip155:137/erc20:0x2791bca1f2de4661ed88a30c99a7a9449aa84174&amount=1000000
 ```
 
+Missing or unsupported `tab` values open the Market tab.
+
 #### Limit Order Link
 
 Use the existing `swap` action with `tab=limit`:
@@ -386,10 +388,11 @@ opens its own destination; the code never changes routing.
      answered, or when the parse rejects the link, fails, or is cancelled.
   2. Once the flag is off, `PendingMoneyReferralInvite` reads referral me and
      opens the Money invite sheet (`RewardsMoneyInviteSheet`) over the
-     destination, prefilled with the code. Users who are already a referrer
-     or referee, users in an excluded region, failed reads, and reads slower
-     than 5 seconds drop the code without a prompt. With basic functionality
-     or Rewards Money off, the code is dropped.
+     destination, prefilled with the code. A confirmed referrer/referee role
+     or excluded region drops the code. If the read fails or takes longer than
+     5 seconds, the sheet still opens with local fallback copy; a later
+     eligibility result can close it for a known ineligible user. With basic
+     functionality or Rewards Money off, the code is dropped.
   3. The push notification pre-prompt waits while the flag is on or a code is
      pending. Closing the sheet without accepting clears the code; after an
      accept, the accepted splash clears it when it closes.
@@ -762,10 +765,8 @@ interstitial. That list is the source of truth and currently includes:
 `HOME` is whitelisted. The Money referral share link uses it
 (`https://link.metamask.io/home?ref=...`). The home handler always navigates
 to `Routes.WALLET.HOME`; `homePath` is only read for `openNetworkSelector`.
-The legacy `previewToken` param is intentionally ignored and no longer enables
-Contentful preview mode from a deeplink. `ref` only stores a session-only
-pending referral code, and the user must accept the invite for a referral to be
-created.
+`ref` only stores a session-only pending referral code, and the user must accept
+the invite for a referral to be created.
 
 `interstitialWhitelistUrls` is currently empty. If you add an entry, prefer an
 exact URL match over `startsWith`; the current `startsWith` check can be
@@ -1143,17 +1144,17 @@ The `deposit` / `metamask://deposit` deeplink is **deprecated** and no longer op
 | `buy` / `buy-crypto`     | Buy crypto                  | `handleRampUrl`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `sell` / `sell-crypto`   | Sell crypto                 | `handleRampUrl`                  |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `send`                   | Send transaction            | Recursive `parse()` call         |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `home`                   | Navigate home               | `navigateToHomeUrl`              | Params: `openNetworkSelector` (legacy `previewToken` is ignored)                                                                                                                                                                                                                                                                                                                                                                   |
+| `home`                   | Navigate home               | `navigateToHomeUrl`              | Params: `openNetworkSelector`                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `asset`                  | Asset overview              | `handleAssetUrl`                 | Params: `assetId` (CAIP-19)                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `dapp`                   | Open dApp browser           | `handleBrowserUrl`               |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `create-account`         | Create new account          | `handleCreateAccountUrl`         |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `perps`                  | Perpetuals trading          | `handlePerpsUrl`                 | Params: `screen` (tabs/markets/asset), `symbol`, `mode=pro` (persists Pro mode when the Pro flag is on; `symbol` defaults to BTC when omitted with `screen=asset&mode=pro`). Example: `https://link.metamask.io/perps?screen=asset&symbol=ETH&mode=pro`                                                                                                                                                                            |
 | `perps-markets`          | Perps markets list          | `handlePerpsUrl`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `perps-asset`            | Perps specific asset        | `handlePerpsUrl`                 | Params: `symbol` (defaults to the markets list when omitted), `mode=pro` (persists Pro mode when the Pro flag is on, then opens that market; `symbol` defaults to BTC when omitted with `mode=pro`; first-time users still see the tutorial). Examples: `https://link.metamask.io/perps-asset?symbol=ETH`, `https://link.metamask.io/perps-asset?mode=pro`, `https://link.metamask.io/perps-asset?symbol=ETH&mode=pro`             |
-| `predict`                | Prediction markets          | `handlePredictUrl`               | Params: `market`/`marketId`, `feed` (generic ids), `tab`, `filter`, `q`/`query`, `utm_source`                                                                                                                                                                                                                                                                                                                                      |
-| `rewards`                | Rewards program             | `handleRewardsUrl`               | Params: `page=campaigns\|musd\|benefits`, `campaign=ondo\|season1\|perps-comp\|predict-the-pitch\|money`                                                                                                                                                                                                                                                                                                                           |
-| `trending`               | Explore / Trending          | `handleTrendingUrl`              | Params: `tab=now\|macro\|rwas\|crypto\|sports\|sites`, `screen=stocks\|trending-tokens\|sites\|favorite-sites\|search`, `q`/`query` (prefills search when `screen=search`), `chainId` (CAIP, e.g. `eip155:4663`; chain-filters the trending tokens list when `screen=trending-tokens`; invalid values are dropped), `timeframe=5m\|1h\|6h\|24h` (preselects the trending tokens time filter) (unknown values fall back to Explore) |
-| `social`                 | Social                      | `handleSocialUrl`                | Canonical paths: `/social`, `/social/profile?traderId=`, `/social/profile/position?positionId=&traderId=`. Empty or unknown subpaths open Social home. `tab` on `/social` matches `top-traders`                                                                                                                                                                                                                                    |
+| `predict`                | Prediction markets          | `handlePredictUrl`               | Params: `market`/`marketId`, `feed` (generic ids), `tab`, `filter`, `q`/`query`, `utm_source`, `venue` (`kalshi`: `event`, `feed`, `tab`). See `app/components/UI/PredictNext/docs/v1-deep-links.md`                                                                                                                                                                                                                               |
+| `rewards`                | Rewards program             | `handleRewardsUrl`               | Params: `page=campaigns\|musd\|benefits`, `campaign=ondo\|season1\|perps-comp\|predict-the-pitch\|money`. Campaign params open the latest active campaign of that type, otherwise the most recently ended one, otherwise Rewards home (`money`: the active week, otherwise the most recently ended week)                                                                                                                           |
+| `trending`               | Explore / Trending          | `handleTrendingUrl`              | Params: `tab=now\|crypto\|perps\|rwas\|sports\|sites`, `screen=stocks\|trending-tokens\|sites\|favorite-sites\|search`, `q`/`query` (prefills search when `screen=search`), `chainId` (CAIP, e.g. `eip155:4663`; chain-filters the trending tokens list when `screen=trending-tokens`; invalid values are dropped), `timeframe=5m\|1h\|6h\|24h` (preselects the trending tokens time filter) (unknown values fall back to Explore) |
+| `social`                 | Social                      | `handleSocialUrl`                | Canonical paths: `/social`, `/social/profile?traderId=`, `/social/profile/position?positionId=&traderId=`, `/social/post/decision` (see below). Empty or unknown subpaths open Social home. `tab` on `/social` matches `top-traders`                                                                                                                                                                                               |
 | `top-traders`            | Social home (legacy)        | `handleSocialLeaderboardUrl`     | Existing Social v0 link. Still opens Social home for V0 or V1 from `socialAiTSA1122AbtestSocialBundleV1`. Params: `tab=trending\|following\|leaderboard\|live-trades` (V1 only; missing or unknown values land on trending)                                                                                                                                                                                                        |
 | `social-trader`          | Trader profile (legacy)     | `handleSocialTraderUrl`          | Still accepted. Params: `traderId`. Treatment opens Social V1 profile; control opens the V0 profile. Missing `traderId` falls back to Social home                                                                                                                                                                                                                                                                                  |
 | `social-trader-position` | Trader position (legacy)    | `handleSocialTraderPositionUrl`  | Existing Social v0 notification link. Still accepted. Params: `positionId`, `traderId`. Same screen for V0 and V1; `isSocialV1` follows `socialAiTSA1122AbtestSocialBundleV1`                                                                                                                                                                                                                                                      |
@@ -1166,6 +1167,36 @@ The `deposit` / `metamask://deposit` deeplink is **deprecated** and no longer op
 | `bind`                   | Android SDK binding         | `handleMetaMaskDeeplink`         |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `connect`                | SDK connection              | `handleMetaMaskDeeplink`         |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `mmsdk`                  | MetaMask SDK message        | `handleMetaMaskDeeplink`         |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+
+### Shared Social post link
+
+`https://link.metamask.io/social/post/<commentId>?traderId=<profileId>` and
+`metamask://social/post/<commentId>?traderId=<profileId>` open a single Social
+post. `commentId` identifies the post's author comment. The optional `traderId`
+is the author's Social profile ID and can be used to offer a profile link if
+the post is unavailable.
+
+The link resumes after wallet unlock and, if needed, Social profile onboarding.
+On cold start, Back from the post opens the Social feed. Without Social V1
+access, the link opens the viewer's Social home. This path does not change the
+copied-post notification (`/social/post?positionId=...`) or the moderation link
+(`/social/post/decision`).
+
+### Social moderation decision link
+
+`/social/post/decision` opens the screen that explains a moderation decision. The link carries everything the screen shows, because no backend contract exists yet. The link is not authenticated, so every value is capped and rendered as plain text.
+
+The screens sit behind the `aiSocialPostAppealEnabled` remote feature flag (version-gated). While it is off, the decision and appeal screens are not registered and every `/social/post/decision` link opens the viewer's profile.
+
+| Param                     | Notes                                                                                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`                    | `post-removed` (default), `profile-hidden`, `report-post-removed`, `report-post-left-up`, `report-profile-hidden` or `report-profile-left-up`. Only the first two offer an Appeal. |
+| `handle`, `reason`        | Required. A link without them, or with an unknown `kind`, opens the viewer's profile.                                                                                              |
+| `text`                    | Optional, because a position-only post has none.                                                                                                                                   |
+| `postedAt`                | Optional epoch milliseconds the post was published.                                                                                                                                |
+| `reportedAt`, `decidedAt` | Optional epoch milliseconds. Shown on the `report-*` kinds only.                                                                                                                   |
+| `avatarUrl`               | Optional `https://` or `foxicon://` avatar. Anything else falls back to a generated avatar.                                                                                        |
+| `profileId`, `verified`   | Optional. `profileId` seeds the fallback avatar; `verified=true` shows the badge.                                                                                                  |
 
 ## Custom URI Schemes Explained
 

@@ -62,12 +62,27 @@ export const getEventGame = (event: PredictEvent): PredictGame | undefined =>
 const getStatusLabel = (status: PredictGameStatus) =>
   strings(`predict.game_status.${STATUS_KEYS[status]}`);
 
-/**
- * A Team's short label: its abbreviation, else its first three letters. A
- * blank abbreviation counts as missing, so the label is never empty.
- */
-export const getTeamAbbreviation = (team: PredictTeam): string =>
-  (team.abbreviation?.trim() || team.name.slice(0, 3)).toUpperCase();
+const shortLabel = (team: PredictTeam): string =>
+  (team.abbreviation?.trim() || team.name.trim().slice(0, 3)).toUpperCase();
+
+/** Prefer the supplied abbreviation. Use initials when both Teams would show the same prefix. */
+export const getTeamAbbreviation = (
+  team: PredictTeam,
+  opponent: PredictTeam,
+): string => {
+  const label = shortLabel(team);
+  if (team.abbreviation?.trim() || label !== shortLabel(opponent)) {
+    return label;
+  }
+  const words = team.name.trim().split(/\s+/);
+  return words.length > 1
+    ? words
+        .map((word) => word[0])
+        .join('')
+        .slice(0, 4)
+        .toUpperCase()
+    : label;
+};
 
 const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: 'numeric',
@@ -93,6 +108,34 @@ const formatStart = (
     return undefined;
   }
 
+  const { date, time } = formatDateTime(startsAt, dateOptions);
+  return `${date} · ${time}`;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Days a weekday name stays unambiguous on either side of today. */
+const WEEKDAY_WINDOW_DAYS = 7;
+
+const startOfLocalDay = (date: Date): number =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+/**
+ * A Game's start for small cards, in the app locale and the device time
+ * zone: "Mon · 8:15 PM" within a week of today, else "Nov 23 · 1:00 PM".
+ */
+export const formatGameStartShort = (
+  startsAt: string,
+  now: Date = new Date(),
+): string => {
+  // Rounding absorbs the 23 or 25 hour days around a daylight saving change.
+  const days = Math.round(
+    (startOfLocalDay(new Date(startsAt)) - startOfLocalDay(now)) / DAY_MS,
+  );
+  const dateOptions: Intl.DateTimeFormatOptions =
+    Math.abs(days) < WEEKDAY_WINDOW_DAYS
+      ? { weekday: 'short' }
+      : { month: 'short', day: 'numeric' };
   const { date, time } = formatDateTime(startsAt, dateOptions);
   return `${date} · ${time}`;
 };
@@ -140,20 +183,24 @@ const getStatusLine = (
   return { label: getStatusLabel(game.status), metadata };
 };
 
+/** Pair each Team with the same short label wherever the Game appears. */
+export const getGameTeamPresentation = (
+  game: PredictGame,
+  selection: GameSelection,
+): GameTeamPresentation => {
+  const team = selection === 'home' ? game.homeTeam : game.awayTeam;
+  const opponent = selection === 'home' ? game.awayTeam : game.homeTeam;
+  return { team, abbreviation: getTeamAbbreviation(team, opponent) };
+};
+
 /** Projects Game Teams and status lines for cards and the Event Screen. */
 export const createGamePresentation = (
   event: PredictEvent,
   game: PredictGame,
 ): GamePresentation => ({
   teams: {
-    away: {
-      team: game.awayTeam,
-      abbreviation: getTeamAbbreviation(game.awayTeam),
-    },
-    home: {
-      team: game.homeTeam,
-      abbreviation: getTeamAbbreviation(game.homeTeam),
-    },
+    away: getGameTeamPresentation(game, 'away'),
+    home: getGameTeamPresentation(game, 'home'),
   },
   status: {
     compact: getStatusLine(game, event.startsAt, 'compact'),

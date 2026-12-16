@@ -67,7 +67,7 @@ export class AndroidAppleLoginHandler
    *
    * @returns LoginHandlerCodeResult
    */
-  async login(): Promise<LoginHandlerCodeResult> {
+  async login(nonce?: string): Promise<LoginHandlerCodeResult> {
     const { codeVerifier, challenge } = this.generateCodeVerifierChallenge();
 
     const state = JSON.stringify({
@@ -87,6 +87,7 @@ export class AndroidAppleLoginHandler
       state,
       extraParams: {
         response_mode: 'form_post',
+        ...(nonce ? { nonce } : {}),
       },
     });
 
@@ -95,9 +96,10 @@ export class AndroidAppleLoginHandler
     });
 
     if (result.type === 'success') {
+      this.validateState(result.params.state);
       return {
         authConnection: AuthConnection.Apple,
-        code: challenge,
+        code: result.params.code?.trim() || challenge,
         clientId: this.clientId,
         redirectUri: this.redirectUri,
         codeVerifier,

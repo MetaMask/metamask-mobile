@@ -1,5 +1,4 @@
 import React, { createRef } from 'react';
-import { CaipChainId } from '@metamask/utils';
 import {
   FeatureId,
   UnifiedSwapBridgeEventName,
@@ -17,6 +16,7 @@ import { SwapsFeatureIdProvider } from '../../providers/SwapsFeatureIdProvider';
 import { BridgeToken } from '../../types';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { POLYGON_NATIVE_TOKEN } from '../../constants/assets';
+import { strings } from '../../../../../../locales/i18n';
 
 const mockTrackUnifiedSwapBridgeEvent = jest.fn();
 jest.mock('../../../../../core/Engine', () => ({
@@ -322,7 +322,7 @@ describe('TokenInputArea', () => {
       address: '0x1234567890123456789012345678901234567890',
       symbol: 'TEST',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
     const tokenBalance = '100.5';
 
@@ -358,7 +358,7 @@ describe('TokenInputArea', () => {
       address: '0x1234567890123456789012345678901234567890',
       symbol: 'TEST',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
     const tokenBalance = '100.5';
 
@@ -390,7 +390,7 @@ describe('TokenInputArea', () => {
       address: '0x0000000000000000000000000000000000000000', // AddressZero for native ETH
       symbol: 'ETH',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
     const tokenBalance = '1.5';
 
@@ -458,13 +458,13 @@ describe('TokenInputArea', () => {
       address: '0x0000000000000000000000000000000000000000', // AddressZero for native ETH
       symbol: 'ETH',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
     const destToken: BridgeToken = {
       address: '0x0000000000000000000000000000000000000001', // Different token on same chain
       symbol: 'TOKEN1',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
     const tokenBalance = '1.5';
 
@@ -505,7 +505,7 @@ describe('TokenInputArea', () => {
       address: POLYGON_NATIVE_TOKEN, // 0x0000...001010
       symbol: 'POL',
       decimals: 18,
-      chainId: CHAIN_IDS.POLYGON as `0x${string}`,
+      chainId: CHAIN_IDS.POLYGON,
     };
     const tokenBalance = '10';
 
@@ -571,13 +571,13 @@ describe('TokenInputArea', () => {
       address: POLYGON_NATIVE_TOKEN, // 0x0000...001010
       symbol: 'POL',
       decimals: 18,
-      chainId: CHAIN_IDS.POLYGON as `0x${string}`,
+      chainId: CHAIN_IDS.POLYGON,
     };
     const destToken: BridgeToken = {
       address: '0x2791bca1f2de4661ed88a30c99a7a9449aa84174', // USDC
       symbol: 'USDC',
       decimals: 6,
-      chainId: CHAIN_IDS.POLYGON as `0x${string}`,
+      chainId: CHAIN_IDS.POLYGON,
     };
     const tokenBalance = '10';
 
@@ -645,7 +645,7 @@ describe('TokenInputArea', () => {
       address: '0x0000000000000000000000000000000000000000',
       symbol: 'ETH',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
     const tokenBalance = '1.5';
 
@@ -765,6 +765,43 @@ describe('TokenInputArea', () => {
 
       // Destination tokens never show max button
       expect(queryByText('Max')).toBeNull();
+    });
+
+    it('displays max button for a money source token', () => {
+      mockUseShouldRenderMaxOption.mockReturnValue(true);
+      mockUseFormattedBalanceWithThreshold.mockReturnValue('$42.50');
+      const moneyToken: BridgeToken = {
+        ...nativeToken,
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        isMoneyToken: true,
+      };
+
+      const { getByTestId } = renderScreen(
+        () => (
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <TokenInputArea
+              testID="token-input"
+              tokenType={TokenInputAreaType.Source}
+              token={moneyToken}
+              tokenBalance={tokenBalance}
+              onMaxPress={mockOnMaxPress}
+            />
+          </SwapsFeatureIdProvider>
+        ),
+        {
+          name: 'TokenInputArea',
+        },
+        { state: initialState },
+      );
+
+      const maxButton = getByTestId('token-input-area-max-button');
+      expect(maxButton).toBeOnTheScreen();
+      expect(maxButton).toBeEnabled();
+
+      fireEvent.press(maxButton);
+
+      expect(mockOnMaxPress).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -901,7 +938,7 @@ describe('TokenInputArea', () => {
       address: '0x1234567890123456789012345678901234567890',
       symbol: 'TEST',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
 
     it('shows currency value when token, amount > 0, and currencyValue are all provided', () => {
@@ -926,7 +963,11 @@ describe('TokenInputArea', () => {
 
       // Assert
       expect(getByText('$50.00')).toBeTruthy();
-      expect(mockUseDisplayCurrencyValue).toHaveBeenCalledWith('1', mockToken);
+      expect(mockUseDisplayCurrencyValue).toHaveBeenCalledWith(
+        '1',
+        mockToken,
+        undefined,
+      );
     });
 
     it('hides currency value when amount is 0', () => {
@@ -1011,7 +1052,35 @@ describe('TokenInputArea', () => {
       );
 
       // Assert
-      expect(mockUseDisplayCurrencyValue).toHaveBeenCalledWith('5', mockToken);
+      expect(mockUseDisplayCurrencyValue).toHaveBeenCalledWith(
+        '5',
+        mockToken,
+        undefined,
+      );
+    });
+
+    it('passes the token fiat rate override to useDisplayCurrencyValue', () => {
+      renderScreen(
+        () => (
+          <SwapsFeatureIdProvider featureId={FeatureId.RECURRING_ORDER}>
+            <TokenInputArea
+              testID="token-input"
+              tokenType={TokenInputAreaType.Source}
+              token={mockToken}
+              amount="10"
+              tokenFiatRate={0.9994}
+            />
+          </SwapsFeatureIdProvider>
+        ),
+        { name: 'TokenInputArea' },
+        { state: initialState },
+      );
+
+      expect(mockUseDisplayCurrencyValue).toHaveBeenCalledWith(
+        '10',
+        mockToken,
+        0.9994,
+      );
     });
 
     it('passes undefined amount and token when both omitted', () => {
@@ -1031,6 +1100,7 @@ describe('TokenInputArea', () => {
 
       // Assert
       expect(mockUseDisplayCurrencyValue).toHaveBeenCalledWith(
+        undefined,
         undefined,
         undefined,
       );
@@ -1089,6 +1159,29 @@ describe('TokenInputArea', () => {
       expect(queryByText('$0.00')).toBeNull();
     });
 
+    it('uses a provided fiat rate when Redux has no price for the token', () => {
+      mockUseDisplayCurrencyValue.mockReturnValue('$9.99');
+
+      const { getByText } = renderScreen(
+        () => (
+          <SwapsFeatureIdProvider featureId={FeatureId.RECURRING_ORDER}>
+            <TokenInputArea
+              testID="token-input"
+              tokenType={TokenInputAreaType.Source}
+              token={mockToken}
+              amount="10"
+              tokenFiatRate={0.9994}
+              hideFiatValueWhenUnpriced
+            />
+          </SwapsFeatureIdProvider>
+        ),
+        { name: 'TokenInputArea' },
+        { state: initialState },
+      );
+
+      expect(getByText('$9.99')).toBeOnTheScreen();
+    });
+
     it('keeps the currency value of a priced token when hideFiatValueWhenUnpriced is set', () => {
       // Arrange
       mockUseDisplayCurrencyValue.mockReturnValue('$50.00');
@@ -1140,6 +1233,38 @@ describe('TokenInputArea', () => {
       expect(getByTestId('token-input-input').props.value).toBe('1.5');
       expect(queryByText('$0.00')).toBeNull();
     });
+
+    it('shows quoted dest money amount as primary when dest is unpriced', () => {
+      mockUseDisplayCurrencyValue.mockReturnValue('$0.00');
+      const moneyToken: BridgeToken = {
+        ...mockToken,
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        isMoneyToken: true,
+      };
+
+      const { getByTestId, getByText, queryByText } = renderScreen(
+        () => (
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <TokenInputArea
+              testID="token-input"
+              tokenType={TokenInputAreaType.Destination}
+              token={moneyToken}
+              amount="1.5"
+              showFiatAmountAsPrimary
+              hideFiatValueWhenUnpriced
+              secondaryValue={strings('bridge.money_name')}
+            />
+          </SwapsFeatureIdProvider>
+        ),
+        { name: 'TokenInputArea' },
+        { state: initialState },
+      );
+
+      expect(getByTestId('token-input-input').props.value).toBe('1.5');
+      expect(queryByText('$0.00')).toBeNull();
+      expect(getByText(strings('bridge.money_name'))).toBeOnTheScreen();
+    });
   });
 
   describe('amount overrides', () => {
@@ -1147,7 +1272,7 @@ describe('TokenInputArea', () => {
       address: '0x1234567890123456789012345678901234567890',
       symbol: 'TEST',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
     const renderAmountOverrideInput = (
       props: Partial<React.ComponentProps<typeof TokenInputArea>> = {},
@@ -1194,6 +1319,7 @@ describe('TokenInputArea', () => {
       expect(mockUseDisplayCurrencyValue).toHaveBeenCalledWith(
         '1.234567',
         mockToken,
+        undefined,
       );
     });
 
@@ -1207,6 +1333,7 @@ describe('TokenInputArea', () => {
       expect(mockUseDisplayCurrencyValue).toHaveBeenCalledWith(
         '1.234567890123456789',
         mockToken,
+        undefined,
       );
     });
 
@@ -1226,7 +1353,7 @@ describe('TokenInputArea', () => {
       address: '0x1234567890123456789012345678901234567890',
       symbol: 'TEST',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
 
     it('shows TokenButton with symbol when token is provided', () => {
@@ -1274,7 +1401,7 @@ describe('TokenInputArea', () => {
         address: '0x0000000000000000000000000000000000000000',
         symbol: 'ETH',
         decimals: 18,
-        chainId: '0x1' as `0x${string}`,
+        chainId: '0x1',
       };
 
       const { getByTestId } = renderScreen(
@@ -1301,7 +1428,7 @@ describe('TokenInputArea', () => {
         address: POLYGON_NATIVE_TOKEN,
         symbol: 'POL',
         decimals: 18,
-        chainId: CHAIN_IDS.POLYGON as `0x${string}`,
+        chainId: CHAIN_IDS.POLYGON,
       };
 
       const { getByTestId } = renderScreen(
@@ -1414,7 +1541,7 @@ describe('TokenInputArea', () => {
         address: '0x0000000000000000000000000000000000000000',
         symbol: 'ETH',
         decimals: 18,
-        chainId: '0x1' as `0x${string}`,
+        chainId: '0x1',
       };
 
       // Act
@@ -1437,13 +1564,43 @@ describe('TokenInputArea', () => {
       expect(getByText('42.5 ETH')).toBeTruthy();
     });
 
+    it('money source token shows tokenBalanceFiat as subtitle', () => {
+      const moneyToken: BridgeToken = {
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        decimals: 6,
+        chainId: '0x8f',
+        isMoneyToken: true,
+        balanceFiat: '$10.00',
+      };
+
+      const { getByText, queryByText } = renderScreen(
+        () => (
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <TokenInputArea
+              testID="token-input"
+              tokenType={TokenInputAreaType.Source}
+              token={moneyToken}
+              tokenBalance="42.5"
+              tokenBalanceFiat="$42.50"
+            />
+          </SwapsFeatureIdProvider>
+        ),
+        { name: 'TokenInputArea' },
+        { state: initialState },
+      );
+
+      expect(getByText('$42.50')).toBeOnTheScreen();
+      expect(queryByText('$10.00')).not.toBeOnTheScreen();
+    });
+
     it('destination token shows formatted token address as subtitle', () => {
       // Arrange — use a non-native EVM token address
       const mockToken: BridgeToken = {
         address: '0x1234567890123456789012345678901234567890',
         symbol: 'USDC',
         decimals: 6,
-        chainId: '0x1' as `0x${string}`,
+        chainId: '0x1',
       };
 
       // Act
@@ -1466,13 +1623,73 @@ describe('TokenInputArea', () => {
       expect(getByText(/0x.*\.\.\./)).toBeTruthy();
     });
 
+    // TokenInputArea is a presentational row, not a screen. Dest money APY
+    // copy is render-only ("shows X when prop Y"), which CV writing-tests drop.
+    it('shows the money subtitle override with a dotted underline', () => {
+      const moneyToken: BridgeToken = {
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        decimals: 6,
+        chainId: '0x8f',
+        isMoneyToken: true,
+      };
+
+      const { getByTestId, getByText, queryByText } = renderScreen(
+        () => (
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <TokenInputArea
+              testID="token-input"
+              tokenType={TokenInputAreaType.Destination}
+              token={moneyToken}
+              secondaryValue="Earn 6.2% APY"
+            />
+          </SwapsFeatureIdProvider>
+        ),
+        { name: 'TokenInputArea' },
+        { state: initialState },
+      );
+
+      expect(getByTestId('subtitle-underline')).toBeOnTheScreen();
+      expect(getByText('Earn 6.2% APY')).toBeOnTheScreen();
+      expect(queryByText(/0x.*\.\.\./)).not.toBeOnTheScreen();
+    });
+
+    it('does not show subtitle when a money token has no secondaryValue', () => {
+      mockUseFormattedBalanceWithThreshold.mockReturnValue('$42.50');
+      const moneyToken: BridgeToken = {
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        decimals: 6,
+        chainId: '0x8f',
+        isMoneyToken: true,
+      };
+
+      const { queryByText, queryByTestId } = renderScreen(
+        () => (
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <TokenInputArea
+              testID="token-input"
+              tokenType={TokenInputAreaType.Destination}
+              token={moneyToken}
+            />
+          </SwapsFeatureIdProvider>
+        ),
+        { name: 'TokenInputArea' },
+        { state: initialState },
+      );
+
+      expect(queryByTestId('subtitle-underline')).not.toBeOnTheScreen();
+      expect(queryByText(/0x.*\.\.\./)).not.toBeOnTheScreen();
+      expect(queryByText('$42.50')).not.toBeOnTheScreen();
+    });
+
     it('destination native token shows no address subtitle', () => {
       // Arrange — native (zero) address should produce no subtitle
       const nativeToken: BridgeToken = {
         address: '0x0000000000000000000000000000000000000000',
         symbol: 'ETH',
         decimals: 18,
-        chainId: '0x1' as `0x${string}`,
+        chainId: '0x1',
       };
 
       // Act
@@ -1548,35 +1765,36 @@ describe('TokenInputArea', () => {
       address: '0x1234567890123456789012345678901234567890',
       symbol: 'TEST',
       decimals: 18,
-      chainId: '0x1' as `0x${string}`,
+      chainId: '0x1',
     };
 
-    it('renders the amount label and hides the dest amount, fiat, and subtitle', () => {
+    it('renders the amount replacement label and hides the dest amount, fiat, and subtitle', () => {
       mockUseDisplayCurrencyValue.mockReturnValue('$100.00');
 
-      const { getByTestId, queryByTestId, queryByText } = renderScreen(
-        () => (
-          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
-            <TokenInputArea
-              testID="token-input"
-              tokenType={TokenInputAreaType.Destination}
-              token={destToken}
-              amount="1.5"
-              hideAmount
-              amountReplacementLabel="You get"
-              amountReplacementLabelTestID="token-input-you-get"
-            />
-          </SwapsFeatureIdProvider>
-        ),
-        { name: 'TokenInputArea' },
-        { state: initialState },
-      );
+      const { getByTestId, getByText, queryByTestId, queryByText } =
+        renderScreen(
+          () => (
+            <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+              <TokenInputArea
+                testID="token-input"
+                tokenType={TokenInputAreaType.Destination}
+                token={destToken}
+                amount="1.5"
+                hideAmount
+                amountReplacementLabel="You get"
+                amountReplacementLabelTestID="token-input-you-get"
+              />
+            </SwapsFeatureIdProvider>
+          ),
+          { name: 'TokenInputArea' },
+          { state: initialState },
+        );
 
       expect(getByTestId('token-input-you-get')).toHaveTextContent('You get');
       expect(queryByTestId('token-input-input')).toBeNull();
       expect(queryByText('$100.00')).toBeNull();
       expect(queryByText('1.5')).toBeNull();
-      expect(getByTestId('token-button')).toHaveTextContent('TEST');
+      expect(getByText('TEST')).toBeOnTheScreen();
     });
 
     it('renders the dest amount input when hideAmount is not set', () => {

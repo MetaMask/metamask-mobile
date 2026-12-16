@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import {
   getPerpsCrossLiquidationInfoSelector,
   getPerpsCrossMarginTagSelector,
+  getPerpsIsolatedMarginTagSelector,
   PerpsPositionCardSelectorsIDs,
 } from '../../Perps.testIds';
 import { strings } from '../../../../../../locales/i18n';
@@ -26,27 +27,38 @@ import {
   SectionHeader,
   SensitiveText,
   SensitiveTextLength,
-  Tag,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { selectPerpsCrossMarginEnabledFlag } from '../../selectors/featureFlags';
+import PerpsMarginModeTag from '../PerpsMarginModeTag';
 import {
   getPerpsDisplaySymbol,
+  getPositionFundingDirection,
+  PERPS_CONSTANTS,
   type Order,
   type Position,
+  PERPS_DISPLAY_PRECISION,
 } from '@metamask/perps-controller';
 import {
+  formatLeverage,
   formatPerpsFiat,
   formatPnl,
   formatPositionSize,
+  formatPositionFunding,
   formatPositionTriggerSummary,
   PRICE_RANGES_MINIMAL_VIEW,
   PRICE_RANGES_UNIVERSAL,
+  formatPercentage,
 } from '../../utils/formatUtils';
+import {
+  getDisplayedPositionMargin,
+  parsePositionRoePercentage,
+} from '../../utils/positionDisplay';
 import PerpsCrossMarginInfoButton from '../PerpsCrossMarginInfoButton';
+import { PERPS_CROSS_MARGIN_SURFACE } from '../../constants/perpsAnalytics';
 import PerpsLiquidationPriceValue from '../PerpsLiquidationPriceValue';
 
 /**
@@ -121,7 +133,9 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
   const privacyMode = useSelector(selectPrivacyMode);
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
   const isCross = isCrossMarginEnabled && position.leverage.type === 'cross';
-  const marginPress = isCross ? undefined : onMarginPress;
+  // The venue only adjusts isolated margin, whatever the cross margin flag.
+  const marginPress =
+    position.leverage.type === 'isolated' ? onMarginPress : undefined;
 
   // Determine if position is long or short based on size
   const isLong = parseFloat(position.size) >= 0;
@@ -130,33 +144,20 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
 
   const pnlNum = parseFloat(position.unrealizedPnl);
 
-  // ROE is always stored as a decimal (e.g., 0.171 for 17.10%)
-  // Convert to percentage for display
-  const roeValue = parseFloat(position.returnOnEquity || '0');
-  const roe = isNaN(roeValue) ? 0 : roeValue * 100;
+  // ROE is always stored as a decimal (e.g., 0.171 for 17.10%);
+  // the shared parser converts it to the displayed percentage.
+  // Undefined while the venue has not reported it; the label then shows the
+  // shared placeholder instead of a formatted zero.
+  const roePercentage = parsePositionRoePercentage(position.returnOnEquity);
 
-  // Funding cost (cumulative since open) formatting logic
-  const fundingSinceOpenRaw = position.cumulativeFunding?.sinceOpen ?? '0';
-  const fundingSinceOpen = parseFloat(fundingSinceOpenRaw);
-  const isNearZeroFunding = Math.abs(fundingSinceOpen) < 0.005; // Threshold: |value| < $0.005 -> display $0.00
-
-  // Keep original color logic: exact zero = neutral, positive = cost (Error), negative = payment (Success)
-  let fundingColorFromValue: TextColor = TextColor.TextDefault;
-  if (fundingSinceOpen > 0) {
-    fundingColorFromValue = TextColor.ErrorDefault;
-  } else if (fundingSinceOpen < 0) {
-    fundingColorFromValue = TextColor.SuccessDefault;
-  }
-  const fundingColor = isNearZeroFunding
-    ? TextColor.TextDefault
-    : fundingColorFromValue;
-
-  const fundingSignPrefix = fundingSinceOpen >= 0 ? '-' : '+';
-  const fundingDisplay = isNearZeroFunding
-    ? '$0.00'
-    : `${fundingSignPrefix}${formatPerpsFiat(Math.abs(fundingSinceOpen), {
-        ranges: PRICE_RANGES_MINIMAL_VIEW,
-      })}`;
+  const fundingSinceOpen = position.cumulativeFunding?.sinceOpen;
+  const fundingDirection = getPositionFundingDirection(fundingSinceOpen);
+  const fundingColor = {
+    cost: TextColor.ErrorDefault,
+    payment: TextColor.SuccessDefault,
+    none: TextColor.TextDefault,
+  }[fundingDirection];
+  const fundingDisplay = formatPositionFunding(fundingSinceOpen);
 
   const handleSizeToggle = () => {
     setShowSizeInUSD(!showSizeInUSD);
@@ -214,31 +215,17 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
   };
 
   const sectionTitle =
-    onSharePress || postToFeedButton || isCross ? (
+    onSharePress || postToFeedButton ? (
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="w-full"
+        className="w-full"
         accessible={false}
       >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          gap={2}
-          accessible={false}
-        >
-          <Text variant={TextVariant.HeadingMd} color={TextColor.TextDefault}>
-            {strings('perps.position.card.position_title')}
-          </Text>
-          {isCross && (
-            <Tag
-              testID={getPerpsCrossMarginTagSelector('lite', position.symbol)}
-            >
-              {strings('perps.cross_position.badge')}
-            </Tag>
-          )}
-        </Box>
+        <Text variant={TextVariant.HeadingMd} color={TextColor.TextDefault}>
+          {strings('perps.position.card.position_title')}
+        </Text>
         {postToFeedButton || onSharePress ? (
           <Box
             flexDirection={BoxFlexDirection.Row}
@@ -312,12 +299,10 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
 
   return (
     <Box paddingBottom={3}>
-      <Box twClassName="bg-background-default rounded-xl" testID={cardTestID}>
+      <Box className="rounded-xl bg-background-default" testID={cardTestID}>
         <SectionHeader
           title={sectionTitle}
-          titleWrapperProps={
-            onSharePress || isCross ? { twClassName: 'w-full' } : undefined
-          }
+          titleWrapperProps={onSharePress ? { className: 'w-full' } : undefined}
           testID={PerpsPositionCardSelectorsIDs.HEADER}
         />
 
@@ -326,10 +311,12 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             gap={2}
-            twClassName={isTabsVariant ? 'mt-1 mb-2' : 'mb-2'}
+            className={isTabsVariant ? 'mb-2 mt-1' : 'mb-2'}
           >
+            {/* Accessible cards expose each label with its value natively. */}
             <Card
-              twClassName="flex-1 bg-background-section rounded-lg p-3 border-0 gap-1"
+              className="flex-1 gap-1 rounded-lg border-0 bg-background-section p-3"
+              accessible
               testID={PerpsPositionCardSelectorsIDs.PNL_CARD}
             >
               <Text
@@ -341,7 +328,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
               <SensitiveText
                 variant={TextVariant.BodyMd}
                 color={
-                  privacyMode
+                  privacyMode || !Number.isFinite(pnlNum)
                     ? TextColor.TextDefault
                     : pnlNum >= 0
                       ? TextColor.SuccessDefault
@@ -356,7 +343,8 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
             </Card>
 
             <Card
-              twClassName="flex-1 bg-background-section rounded-lg p-3 border-0 gap-1"
+              className="flex-1 gap-1 rounded-lg border-0 bg-background-section p-3"
+              accessible
               testID={PerpsPositionCardSelectorsIDs.RETURN_CARD}
             >
               <Text
@@ -368,9 +356,9 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
               <SensitiveText
                 variant={TextVariant.BodyMd}
                 color={
-                  privacyMode
+                  privacyMode || roePercentage === undefined
                     ? TextColor.TextDefault
-                    : roe >= 0
+                    : roePercentage >= 0
                       ? TextColor.SuccessDefault
                       : TextColor.ErrorDefault
                 }
@@ -378,21 +366,23 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
                 isHidden={privacyMode}
                 length={SensitiveTextLength.Short}
               >
-                {roe >= 0 ? '+' : ''}
-                {roe.toFixed(2)}%
+                {formatPercentage(
+                  roePercentage,
+                  PERPS_DISPLAY_PRECISION.RoePercent,
+                )}
               </SensitiveText>
             </Card>
           </Box>
 
           {/* Size/Margin Row */}
-          <Box flexDirection={BoxFlexDirection.Row} gap={2} twClassName="mb-2">
+          <Box flexDirection={BoxFlexDirection.Row} gap={2} className="mb-2">
             <Card
               isInteractive
               onPress={handleSizeToggle}
-              twClassName="flex-1 flex-row items-center justify-between bg-background-section rounded-lg p-3 border-0"
+              className="flex-1 flex-row items-center justify-between rounded-lg border-0 bg-background-section p-3"
               testID={PerpsPositionCardSelectorsIDs.SIZE_CONTAINER}
             >
-              <Box twClassName="flex-1 gap-1">
+              <Box className="flex-1 gap-1">
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
@@ -426,20 +416,39 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
               isInteractive
               onPress={marginPress}
               disabled={!marginPress}
-              twClassName="flex-1 flex-row items-center justify-between bg-background-section rounded-lg p-3 border-0"
+              className="flex-1 flex-row items-center justify-between rounded-lg border-0 bg-background-section p-3"
               testID={PerpsPositionCardSelectorsIDs.MARGIN_CONTAINER}
             >
-              <Box twClassName="flex-1 gap-1">
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.TextAlternative}
+              <Box className="flex-1 gap-1">
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Center}
+                  gap={1}
+                  accessible={false}
                 >
-                  {strings(
-                    isCross
-                      ? 'perps.cross_position.margin_used'
-                      : 'perps.position.card.margin_label',
+                  <Text
+                    variant={TextVariant.BodySm}
+                    color={TextColor.TextAlternative}
+                  >
+                    {strings('perps.position.card.margin_label')}
+                  </Text>
+                  {isCrossMarginEnabled && (
+                    <PerpsMarginModeTag
+                      marginMode={isCross ? 'cross' : 'isolated'}
+                      testID={
+                        isCross
+                          ? getPerpsCrossMarginTagSelector(
+                              'lite',
+                              position.symbol,
+                            )
+                          : getPerpsIsolatedMarginTagSelector(
+                              'lite',
+                              position.symbol,
+                            )
+                      }
+                    />
                   )}
-                </Text>
+                </Box>
                 <SensitiveText
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextDefault}
@@ -447,7 +456,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
                   isHidden={privacyMode}
                   length={SensitiveTextLength.Short}
                 >
-                  {formatPerpsFiat(position.marginUsed, {
+                  {formatPerpsFiat(getDisplayedPositionMargin(position), {
                     ranges: PRICE_RANGES_MINIMAL_VIEW,
                   })}
                 </SensitiveText>
@@ -469,12 +478,12 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
             isInteractive
             onPress={handleAutoCloseButtonPress}
             disabled={!onAutoClosePress}
-            twClassName={`flex-row items-center justify-between bg-background-section rounded-lg p-3 border-0 ${
+            className={`flex-row items-center justify-between rounded-lg border-0 bg-background-section p-3 ${
               isTabsVariant ? 'mb-2' : 'mb-3'
             }`}
             testID={PerpsPositionCardSelectorsIDs.AUTO_CLOSE_TOGGLE}
           >
-            <Box twClassName="flex-1 gap-1">
+            <Box className="flex-1 gap-1">
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.TextAlternative}
@@ -488,7 +497,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Sm}
                 onPress={handleAutoCloseButtonPress}
-                twClassName="self-center"
+                className="self-center"
               >
                 {resolvedTPSL.hasTPSLConfigured
                   ? strings('perps.auto_close.edit_button')
@@ -509,13 +518,17 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
         <Box testID={PerpsPositionCardSelectorsIDs.DETAILS_SECTION}>
           <KeyValueRow
             variant={KeyValueRowVariant.Summary}
-            twClassName={detailRowClassName}
+            className={detailRowClassName}
             keyLabel={strings('perps.position.card.direction_label')}
             value={`${
               direction === 'long'
                 ? strings('perps.market.long')
                 : strings('perps.market.short')
-            } ${position.leverage.value}x`}
+            } ${
+              position.leverage.value === undefined
+                ? PERPS_CONSTANTS.FallbackPriceDisplay
+                : formatLeverage(position.leverage.value)
+            }`}
             valueTextProps={{
               testID: PerpsPositionCardSelectorsIDs.DIRECTION_VALUE,
             }}
@@ -523,7 +536,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
 
           <KeyValueRow
             variant={KeyValueRowVariant.Summary}
-            twClassName={detailRowClassName}
+            className={detailRowClassName}
             keyLabel={strings('perps.position.card.entry_label')}
             value={
               <SensitiveText
@@ -544,7 +557,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
           <KeyValueRow
             variant={KeyValueRowVariant.Summary}
             keyLabel={strings('perps.position.card.liquidation_price_label')}
-            twClassName={
+            className={
               isCross
                 ? `h-auto py-2 ${isTabsVariant ? 'min-h-12' : 'min-h-10'}`
                 : detailRowClassName
@@ -553,6 +566,8 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
               isCross ? (
                 <PerpsCrossMarginInfoButton
                   hasLiquidationPrice={position.liquidationPrice != null}
+                  surface={PERPS_CROSS_MARGIN_SURFACE.POSITION_CARD}
+                  symbol={position.symbol}
                   testID={getPerpsCrossLiquidationInfoSelector(
                     'lite',
                     position.symbol,
@@ -565,7 +580,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
 
           <KeyValueRow
             variant={KeyValueRowVariant.Summary}
-            twClassName={detailRowClassName}
+            className={detailRowClassName}
             keyLabel={strings('perps.position.card.funding_payments_label')}
             value={
               <SensitiveText

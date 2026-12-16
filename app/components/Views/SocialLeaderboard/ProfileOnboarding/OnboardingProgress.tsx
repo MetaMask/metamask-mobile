@@ -89,7 +89,7 @@ const ProgressSegment: React.FC<{ filled: boolean; index: number }> = ({
 
   return (
     <Box
-      twClassName="flex-1 h-1 rounded-full bg-muted overflow-hidden"
+      className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
       testID={`${SocialProfileOnboardingSelectorsIDs.PROGRESS}-segment-${index}`}
     >
       <Animated.View
@@ -120,6 +120,7 @@ const OnboardingProgress: React.FC<{
       flexDirection={BoxFlexDirection.Row}
       gap={1}
       paddingHorizontal={4}
+      paddingBottom={3}
       style={{ paddingTop: topInset + 8 }}
       testID={SocialProfileOnboardingSelectorsIDs.PROGRESS}
     >

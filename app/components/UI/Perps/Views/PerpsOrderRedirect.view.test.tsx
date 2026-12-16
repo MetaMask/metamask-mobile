@@ -6,16 +6,22 @@
 import '../../../../../tests/component-view/mocks';
 
 import type { ComponentType } from 'react';
-import { screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../core/Engine';
+import { updateBgState } from '../../../../core/redux/slices/engine';
 import { renderPerpsView } from '../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   createRouteParamsProbe,
   getRouteParamsProbeTestId,
 } from '../../../../../tests/component-view/render';
-import { PerpsLoaderSelectorsIDs } from '../Perps.testIds';
+import {
+  PerpsLoaderSelectorsIDs,
+  PerpsTradeSheetSelectorsIDs,
+} from '../Perps.testIds';
 import Routes from '../../../../constants/navigation/Routes';
+import { strings } from '../../../../../locales/i18n';
 import PerpsOrderRedirect from './PerpsOrderRedirect';
+import { PerpsConfirmScreen } from '../routes';
 
 const defaultParams = {
   direction: 'long' as const,
@@ -48,7 +54,7 @@ describe('PerpsOrderRedirect', () => {
         initialParams: defaultParams,
         extraRoutes: [
           {
-            name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           },
         ],
       },
@@ -72,7 +78,7 @@ describe('PerpsOrderRedirect', () => {
         initialParams: defaultParams,
         extraRoutes: [
           {
-            name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           },
         ],
       },
@@ -93,7 +99,7 @@ describe('PerpsOrderRedirect', () => {
         initialParams: { ...defaultParams, useBottomSheet: true },
         extraRoutes: [
           {
-            name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           },
         ],
       },
@@ -122,7 +128,7 @@ describe('PerpsOrderRedirect', () => {
         initialParams: defaultParams,
         extraRoutes: [
           {
-            name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           },
         ],
       },
@@ -152,26 +158,165 @@ describe('PerpsOrderRedirect', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('hands a forced sheet off to the Perps stack balance order for Lighter', async () => {
+  it('replaces the redirect with the balance order sheet for Lighter in place', async () => {
     renderPerpsView(PerpsOrderRedirect, Routes.PERPS.ORDER_REDIRECT, {
       initialParams: { ...defaultParams, useBottomSheet: true },
       overrides: {
         engine: {
-          backgroundState: { PerpsController: { activeProvider: 'lighter' } },
+          backgroundState: {
+            PerpsController: {
+              activeProvider: 'aggregated',
+              effectiveProvider: 'lighter',
+            },
+          },
         },
       },
-      extraRoutes: [{ name: Routes.PERPS.BALANCE_ORDER, mount: 'perps-root' }],
+      extraRoutes: [
+        {
+          name: Routes.PERPS.BALANCE_ORDER,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.BALANCE_ORDER,
+          ) as ComponentType<unknown>,
+        },
+      ],
     });
 
-    expect(
-      await screen.findByTestId(`route-${Routes.PERPS.BALANCE_ORDER}`),
-    ).toBeOnTheScreen();
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.BALANCE_ORDER),
+    );
+    expect(probe).toHaveTextContent(/"providerId":"lighter"/);
     expect(
       Engine.context.PerpsController.depositWithOrder,
     ).not.toHaveBeenCalled();
   });
 
-  it('forwards stayOnCurrentScreen onto redesigned confirmations', async () => {
+  it('shows order row labels with the sheet skeleton before the deposit approval exists', async () => {
+    jest
+      .mocked(Engine.context.PerpsController.depositWithOrder)
+      .mockReturnValue(new Promise<never>(() => undefined));
+
+    renderPerpsView(PerpsOrderRedirect, Routes.PERPS.ORDER_REDIRECT, {
+      initialParams: {
+        ...defaultParams,
+        useBottomSheet: true,
+        stayOnCurrentScreen: true,
+      },
+      overrides: {
+        engine: {
+          backgroundState: {
+            ApprovalController: undefined,
+            TransactionController: { transactions: [] },
+          },
+        },
+      },
+      extraRoutes: [
+        {
+          name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          Component: PerpsConfirmScreen as ComponentType<unknown>,
+        },
+      ],
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACEHOLDER),
+      ).toBeOnTheScreen();
+      for (const label of [
+        strings('perps.order.leverage'),
+        strings('perps.auto_close.title'),
+        strings('confirm.label.pay_with'),
+        strings('perps.order.margin'),
+        strings('perps.order.liquidation_price'),
+      ]) {
+        expect(screen.getByText(label)).toBeOnTheScreen();
+      }
+    });
+  });
+
+  it('keeps the same sheet mounted when the approval replaces the skeleton', async () => {
+    jest
+      .mocked(Engine.context.PerpsController.depositWithOrder)
+      .mockReturnValue(new Promise<never>(() => undefined));
+
+    const { store } = renderPerpsView(
+      PerpsOrderRedirect,
+      Routes.PERPS.ORDER_REDIRECT,
+      {
+        initialParams: {
+          ...defaultParams,
+          useBottomSheet: true,
+          stayOnCurrentScreen: true,
+        },
+        overrides: {
+          engine: {
+            backgroundState: { ApprovalController: undefined },
+          },
+        },
+        extraRoutes: [
+          {
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            Component: PerpsConfirmScreen as ComponentType<unknown>,
+          },
+        ],
+      },
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACEHOLDER),
+      ).toBeOnTheScreen();
+    });
+    fireEvent(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACEHOLDER),
+      'layout',
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.SHEET),
+      ).toBeOnTheScreen();
+    });
+    const sheet = screen.getByTestId(PerpsTradeSheetSelectorsIDs.SHEET);
+    const transaction =
+      store.getState().engine.backgroundState.TransactionController
+        .transactions[0];
+    const engineState = Engine as unknown as {
+      state: Record<string, unknown>;
+    };
+
+    act(() => {
+      engineState.state = {
+        ...engineState.state,
+        ApprovalController: {
+          pendingApprovals: {
+            [transaction.id]: {
+              id: transaction.id,
+              type: 'transaction',
+              requestData: {},
+            },
+          },
+        },
+      };
+      store.dispatch(updateBgState({ key: 'ApprovalController' }));
+    });
+
+    expect(
+      Object.keys(
+        store.getState().engine.backgroundState.ApprovalController
+          .pendingApprovals,
+      ),
+    ).toHaveLength(1);
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.CONTENT),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsTradeSheetSelectorsIDs.PLACEHOLDER),
+      ).not.toBeOnTheScreen();
+    });
+    expect(screen.getByTestId(PerpsTradeSheetSelectorsIDs.SHEET)).toBe(sheet);
+  });
+
+  it('forwards stayOnCurrentScreen onto confirmations', async () => {
     renderPerpsView(PerpsOrderRedirect, Routes.PERPS.ORDER_REDIRECT, {
       initialParams: {
         ...defaultParams,
@@ -180,9 +325,9 @@ describe('PerpsOrderRedirect', () => {
       },
       extraRoutes: [
         {
-          name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           Component: createRouteParamsProbe(
-            Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           ) as ComponentType<unknown>,
         },
       ],
@@ -191,7 +336,7 @@ describe('PerpsOrderRedirect', () => {
     expect(
       await screen.findByTestId(
         getRouteParamsProbeTestId(
-          Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
         ),
       ),
     ).toHaveTextContent(/"stayOnCurrentScreen":true/);

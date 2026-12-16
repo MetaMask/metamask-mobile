@@ -9,6 +9,8 @@ import type { AccountsApiActivity } from '../types/moneyActivity';
 
 export const METAMASK_CARD_PAYMENT_TYPE = 'METAMASK_CARD_PAYMENT';
 export const METAMASK_CARD_CASHBACK_TYPE = 'METAMASK_CARD_CASHBACK';
+export const METAMASK_SUBSCRIPTION_PAYMENT_TYPE =
+  'METAMASK_SUBSCRIPTION_PAYMENT';
 
 /**
  * Baanx card-cashback multisend contracts observed on Monad and Linea.
@@ -46,6 +48,7 @@ interface AccountsApiTransaction {
   /** ISO-8601, e.g. "2026-06-04T11:53:51.000Z". */
   timestamp: string;
   chainId: number;
+  blockNumber?: number;
   from: string;
   to: string;
   isError?: boolean;
@@ -71,10 +74,28 @@ function outboundTransfer(
   );
 }
 
-/** Inbound mUSD credit to the money account — the cashback settlement leg. */
-function inboundMusdTransfer(
+export interface VaultShareToken {
+  chainId: Hex;
+  address: Hex;
+}
+
+function isVaultShareTokenOnChain(
+  tokenAddress: string,
+  chainId: Hex,
+  vaultShareTokens: readonly VaultShareToken[],
+): boolean {
+  return vaultShareTokens.some(
+    (token) =>
+      token.chainId.toLowerCase() === chainId.toLowerCase() &&
+      areAddressesEqual(token.address, tokenAddress),
+  );
+}
+
+/** Inbound mUSD or configured vault-share credit to the money account. */
+function inboundSettlementTransfer(
   tx: AccountsApiTransaction,
   moneyAddress: string,
+  vaultShareTokens: readonly VaultShareToken[],
 ): AccountsApiValueTransfer | undefined {
   const chainId = parseChainId(tx.chainId);
   if (!chainId) {
@@ -83,7 +104,12 @@ function inboundMusdTransfer(
   return (tx.valueTransfers ?? []).find(
     (vt) =>
       areAddressesEqual(vt.to, moneyAddress) &&
-      isMusdTokenOnChain(vt.contractAddress, chainId),
+      (isMusdTokenOnChain(vt.contractAddress, chainId) ||
+        isVaultShareTokenOnChain(
+          vt.contractAddress,
+          chainId,
+          vaultShareTokens,
+        )),
   );
 }
 
@@ -107,6 +133,7 @@ interface ParsedSettlement {
   hash: Hex;
   time: number;
   chainId: Hex;
+  blockNumber?: number;
   token: { address: Hex; symbol: string; decimals: number };
   amount: string;
 }
@@ -129,10 +156,17 @@ function parseSettlement(
   ) {
     return undefined;
   }
+  const blockNumber =
+    typeof tx.blockNumber === 'number' &&
+    Number.isInteger(tx.blockNumber) &&
+    tx.blockNumber >= 0
+      ? tx.blockNumber
+      : undefined;
   return {
     hash: tx.hash as Hex,
     time,
     chainId,
+    ...(blockNumber === undefined ? {} : { blockNumber }),
     token: {
       address: transfer.contractAddress as Hex,
       symbol: transfer.symbol,
@@ -168,6 +202,44 @@ export function oldestRawActivityTime(
   return oldest;
 }
 
+/** Card or subscription payment row: a spend, or a refund of one. */
+function parseSpendOrRefund(
+  tx: AccountsApiTransaction,
+  moneyAddress: string,
+): AccountsApiActivity[] {
+  const isSubscription =
+    tx.transactionType === METAMASK_SUBSCRIPTION_PAYMENT_TYPE;
+  // A spend debits the money account (outbound leg). A refund of a spend
+  // reverses that: mUSD is credited back, so there's an inbound leg and
+  // no outbound one.
+  const outbound = outboundTransfer(tx, moneyAddress);
+  if (outbound) {
+    const parsed = parseSettlement(tx, outbound);
+    if (!parsed) {
+      return [];
+    }
+    return [
+      {
+        ...parsed,
+        kind: isSubscription ? 'subscription' : 'card',
+        paidTo: outbound.to as Hex,
+      },
+    ];
+  }
+  const inbound = inboundSettlementTransfer(tx, moneyAddress, []);
+  const parsed = parseSettlement(tx, inbound);
+  if (!parsed || !inbound) {
+    return [];
+  }
+  return [
+    {
+      ...parsed,
+      kind: isSubscription ? 'subscription_refund' : 'refund',
+      receivedFrom: inbound.from as Hex,
+    },
+  ];
+}
+
 /**
  * Parse the latest Accounts-API page into Money activity rows.
  **/
@@ -175,29 +247,28 @@ export function parseAccountsApiActivity(
   response: AccountsApiTransactionsResponse,
   moneyAddress: string,
   cashbackMultisendContracts: readonly string[] = DEFAULT_MONEY_CARD_ACTIVITY_CASHBACK_MULTISEND_CONTRACTS,
+  vaultShareTokens: readonly VaultShareToken[] = [],
 ): AccountsApiActivity[] {
   return (response.data ?? []).flatMap((tx): AccountsApiActivity[] => {
-    if (tx.transactionType === METAMASK_CARD_PAYMENT_TYPE) {
-      // A spend debits the money account (outbound leg). A refund of a spend
-      // reverses that: mUSD is credited back, so there's an inbound leg and
-      // no outbound one.
-      const outbound = outboundTransfer(tx, moneyAddress);
-      if (outbound) {
-        const parsed = parseSettlement(tx, outbound);
-        if (!parsed) {
-          return [];
-        }
-        return [{ ...parsed, kind: 'card', paidTo: outbound.to as Hex }];
-      }
-      const inbound = inboundMusdTransfer(tx, moneyAddress);
-      const parsed = parseSettlement(tx, inbound);
-      if (!parsed || !inbound) {
-        return [];
-      }
-      return [{ ...parsed, kind: 'refund', receivedFrom: inbound.from as Hex }];
+    if (
+      tx.transactionType === METAMASK_CARD_PAYMENT_TYPE ||
+      tx.transactionType === METAMASK_SUBSCRIPTION_PAYMENT_TYPE
+    ) {
+      return parseSpendOrRefund(tx, moneyAddress);
     }
-    if (isCashbackTransaction(tx, moneyAddress, cashbackMultisendContracts)) {
-      const transfer = inboundMusdTransfer(tx, moneyAddress);
+    if (
+      isCashbackTransaction(
+        tx,
+        moneyAddress,
+        cashbackMultisendContracts,
+        vaultShareTokens,
+      )
+    ) {
+      const transfer = inboundSettlementTransfer(
+        tx,
+        moneyAddress,
+        vaultShareTokens,
+      );
       const parsed = parseSettlement(tx, transfer);
       if (!parsed || !transfer) {
         return [];
@@ -226,6 +297,7 @@ function isCashbackTransaction(
   tx: AccountsApiTransaction,
   moneyAddress: string,
   cashbackMultisendContracts: readonly string[],
+  vaultShareTokens: readonly VaultShareToken[],
 ): boolean {
   if (tx.isError) {
     return false;
@@ -241,7 +313,7 @@ function isCashbackTransaction(
   }
   if (
     !isCashbackMultisendTarget(tx.to, cashbackMultisendContracts) ||
-    !inboundMusdTransfer(tx, moneyAddress)
+    !inboundSettlementTransfer(tx, moneyAddress, vaultShareTokens)
   ) {
     return false;
   }

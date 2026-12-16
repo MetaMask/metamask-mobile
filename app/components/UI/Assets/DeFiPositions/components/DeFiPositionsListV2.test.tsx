@@ -1,5 +1,6 @@
 import React from 'react';
 import type { DeFiProtocolPositionGroup } from '@metamask/assets-controllers';
+import { createDeferredPromise } from '@metamask/utils';
 import { act, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
@@ -312,19 +313,6 @@ describe('DeFiPositionsListV2', () => {
     expect(items[1]).toContain('Zebra');
   });
 
-  it('renders FlashList with pull-to-refresh in full view', () => {
-    mockUseDeFiPositionsV2.mockReturnValue(
-      makeHookResult({
-        positions: [makePosition({})],
-      }),
-    );
-
-    const { getByTestId } = renderComponent(true);
-
-    const list = getByTestId(WalletViewSelectorsIDs.DEFI_POSITIONS_LIST);
-    expect(list.props.refreshControl).toBeDefined();
-  });
-
   it('does not attach pull-to-refresh when not in full view', () => {
     mockUseDeFiPositionsV2.mockReturnValue(
       makeHookResult({
@@ -351,9 +339,13 @@ describe('DeFiPositionsListV2', () => {
 
     const { getByTestId } = renderComponent(true);
 
-    const list = getByTestId(WalletViewSelectorsIDs.DEFI_POSITIONS_LIST);
+    const { refreshControl } = getByTestId(
+      WalletViewSelectorsIDs.DEFI_POSITIONS_LIST,
+    ).props;
+    expect(refreshControl && refreshControl.props.enabled !== false).toBe(true);
+
     await act(async () => {
-      await list.props.refreshControl.props.onRefresh();
+      refreshControl.props.onRefresh();
     });
 
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -363,6 +355,37 @@ describe('DeFiPositionsListV2', () => {
           .refreshControl.props.refreshing,
       ).toBe(false),
     );
+  });
+
+  it('clears the refresh spinner when refresh rejects', async () => {
+    const pendingRefresh = createDeferredPromise<void>();
+    const refresh = jest.fn(async () => pendingRefresh.promise);
+    mockUseDeFiPositionsV2.mockReturnValue(
+      makeHookResult({
+        positions: [makePosition({})],
+        refresh,
+      }),
+    );
+
+    const { getByTestId } = renderComponent(true);
+    const getRefreshControl = () =>
+      getByTestId(WalletViewSelectorsIDs.DEFI_POSITIONS_LIST).props
+        .refreshControl;
+    const refreshControl = getRefreshControl();
+    expect(refreshControl && refreshControl.props.enabled !== false).toBe(true);
+
+    act(() => {
+      refreshControl.props.onRefresh();
+    });
+    expect(getRefreshControl().props.refreshing).toBe(true);
+
+    await act(async () => {
+      pendingRefresh.reject(new Error('refresh failed'));
+      await pendingRefresh.promise.catch(() => undefined);
+    });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(getRefreshControl().props.refreshing).toBe(false);
   });
 
   it('tracks the position screen viewed event once when ready in full view', () => {

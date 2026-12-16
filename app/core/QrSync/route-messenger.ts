@@ -8,6 +8,7 @@ import type { RouteMessengerFromCapabilities } from '../../messengers/route-mess
 export const ALLOWED_CAPABILITIES = defineAllowedRouteCapabilities({
   actions: [
     'QrSyncController:resetState',
+    'QrSyncController:cancelSession',
     'QrSyncController:handleScannedQrPayload',
     'QrSyncController:importRemainingSecrets',
     'QrSyncController:hasPendingSecretImports',

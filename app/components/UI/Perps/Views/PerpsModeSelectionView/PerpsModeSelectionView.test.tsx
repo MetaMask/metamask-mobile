@@ -20,16 +20,9 @@ import {
 } from '../../utils/openPerpsModeSelection';
 import PerpsModeSelectionView from './PerpsModeSelectionView';
 
-const proEntrySequence: string[] = [];
-const mockGoBack = jest.fn(() => {
-  proEntrySequence.push('leave');
-});
-const mockNavigate = jest.fn(() => {
-  proEntrySequence.push('continue');
-});
-const mockGetParentReset = jest.fn(() => {
-  proEntrySequence.push('leave');
-});
+const mockGoBack = jest.fn();
+const mockNavigate = jest.fn();
+const mockGetParentReset = jest.fn();
 const mockGetParentGetState = jest.fn(() => ({
   index: 2,
   routes: [
@@ -56,6 +49,13 @@ let mockIsProModeEnabled = true;
 let mockPerpsMode = PerpsMode.Lite;
 let mockRouteParams: { entry?: string; source?: string } = {};
 
+jest.mock(
+  '../../../../../selectors/featureFlagController/glassHeaders',
+  () => ({
+    selectGlassHeadersEnabled: jest.fn(() => false),
+  }),
+);
+
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({
@@ -75,30 +75,6 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: (selector: () => unknown) => selector(),
-}));
-
-const mockReact = React;
-
-jest.mock('../../../../../hooks/useABTest', () => ({
-  useABTest: (
-    _flagKey: string,
-    variants: { control: { destination: 'lastViewedMarket' } },
-    metadata?: { trackExposure?: boolean },
-  ) => {
-    // Mirrors useABTest: Experiment Viewed is an effect, so it only runs
-    // after a commit where trackExposure is true.
-    mockReact.useEffect(() => {
-      if (metadata?.trackExposure) {
-        proEntrySequence.push('experiment-viewed');
-      }
-    }, [metadata?.trackExposure]);
-
-    return {
-      variant: variants.control,
-      variantName: 'control',
-      isActive: false,
-    };
-  },
 }));
 
 jest.mock('../../selectors/perpsController', () => ({
@@ -138,7 +114,6 @@ jest.mock('../../utils/perpsModeSelectionStorage', () => ({
 }));
 
 jest.mock('../../utils/perpsModeSwitch', () => ({
-  buildDefaultProMarket: () => ({ symbol: 'BTC', name: 'Bitcoin' }),
   toPerpsNavigatorScreenParams: (target: unknown) => target,
   resolvePerpsHomeNavigationTarget: jest.requireActual(
     '../../utils/perpsModeSwitch',
@@ -146,11 +121,8 @@ jest.mock('../../utils/perpsModeSwitch', () => ({
   dropPerpsHomeFromStackHistory: jest.requireActual(
     '../../utils/perpsModeSwitch',
   ).dropPerpsHomeFromStackHistory,
-  withHomeDroppedFromHistory: jest.requireActual('../../utils/perpsModeSwitch')
-    .withHomeDroppedFromHistory,
   useIsPerpsProModeActive: jest.requireActual('../../utils/perpsModeSwitch')
     .useIsPerpsProModeActive,
-  PERPS_DEFAULT_PRO_MARKET_SYMBOL: 'BTC',
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
@@ -183,7 +155,6 @@ describe('PerpsModeSelectionView', () => {
     mockIsProModeEnabled = true;
     mockPerpsMode = PerpsMode.Lite;
     mockRouteParams = {};
-    proEntrySequence.length = 0;
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
       cb(0);
       return 0;
@@ -196,8 +167,8 @@ describe('PerpsModeSelectionView', () => {
 
   it('emits a chooser impression on mount with source and entry', () => {
     mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      entry: 'market',
+      source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
     };
 
     render(<PerpsModeSelectionView />);
@@ -206,8 +177,9 @@ describe('PerpsModeSelectionView', () => {
       MetaMetricsEvents.PERPS_SCREEN_VIEWED,
       {
         [PERPS_EVENT_PROPERTY.SCREEN_TYPE]: PERPS_MODE_SELECTION_SCREEN_TYPE,
-        [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-        entry: 'home',
+        [PERPS_EVENT_PROPERTY.SOURCE]:
+          PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+        entry: 'market',
       },
     );
   });
@@ -308,7 +280,6 @@ describe('PerpsModeSelectionView', () => {
     );
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(proEntrySequence).not.toContain('experiment-viewed');
   });
 
   it('dismisses only when selecting Lite from a market header', async () => {
@@ -334,8 +305,8 @@ describe('PerpsModeSelectionView', () => {
   it('emits mode_selection_dismissed on beforeRemove without a selection', () => {
     jest.spyOn(Date, 'now').mockReturnValue(5_000);
     mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      entry: 'market',
+      source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
     };
 
     render(<PerpsModeSelectionView />);
@@ -349,9 +320,10 @@ describe('PerpsModeSelectionView', () => {
       MetaMetricsEvents.PERPS_UI_INTERACTION,
       {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]: PERPS_MODE_SELECTION_DISMISSED,
-        [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        [PERPS_EVENT_PROPERTY.SOURCE]:
+          PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
         [PERPS_EVENT_PROPERTY.TIME_ON_SCREEN_MS]: 250,
-        entry: 'home',
+        entry: 'market',
       },
     );
   });
@@ -462,10 +434,11 @@ describe('PerpsModeSelectionView', () => {
     fireNavigationEvent('beforeRemove');
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
+      screen: Routes.PERPS.MARKET_LIST,
       params: {
-        market: expect.objectContaining({ symbol: 'BTC' }),
         source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
+        showWatchlistOnly: false,
+        defaultMarketTypeFilter: 'all',
       },
     });
   });
@@ -478,21 +451,6 @@ describe('PerpsModeSelectionView', () => {
 
     expect(mockMarkPerpsModeSelectionCompleted).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-  });
-
-  it('stays put when the chooser is dismissed from the Perps home header', () => {
-    mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-    };
-
-    render(<PerpsModeSelectionView />);
-
-    fireNavigationEvent('beforeRemove');
-
-    expect(mockMarkPerpsModeSelectionCompleted).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(mockGetParentReset).not.toHaveBeenCalled();
   });
 
   it('stays put when the chooser is dismissed from a market header', () => {

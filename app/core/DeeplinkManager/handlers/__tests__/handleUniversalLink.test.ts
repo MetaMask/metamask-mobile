@@ -18,6 +18,7 @@ import handleRampReturnUrl from '../legacy/handleRampReturnUrl';
 import { navigateToHomeUrl } from '../legacy/handleHomeUrl';
 import { SHIELD_WEBSITE_URL } from '../../../../constants/shield';
 import { handleSocialLeaderboardUrl } from '../legacy/handleSocialLeaderboardUrl';
+import { handleSocialPostPageUrl } from '../legacy/handleSocialPostPageUrl';
 import { handleSocialTraderUrl } from '../legacy/handleSocialTraderUrl';
 import { handleSocialTraderPositionUrl } from '../legacy/handleSocialTraderPositionUrl';
 import { handleWhatsHappeningUrl } from '../legacy/handleWhatsHappeningUrl';
@@ -102,6 +103,9 @@ jest.mock('../legacy/handleFastOnboarding');
 jest.mock('../intent/handleTrendingUrl');
 jest.mock('../legacy/handleWhatsHappeningUrl');
 jest.mock('../legacy/handleSocialLeaderboardUrl');
+jest.mock('../legacy/handleSocialPostPageUrl', () => ({
+  handleSocialPostPageUrl: jest.fn(),
+}));
 jest.mock('../legacy/handleSocialTraderUrl');
 jest.mock('../legacy/handleSocialTraderPositionUrl');
 jest.mock('../../../redux', () => ({
@@ -681,6 +685,31 @@ describe('handleUniversalLink', () => {
     });
   });
 
+  describe('ACTIONS.KYC', () => {
+    it('opens the Money account screen and ignores the session id query param', async () => {
+      url = `https://${AppConstants.MM_UNIVERSAL_LINK_HOST}/${ACTIONS.KYC}?sessionId=fd45a61a-0795-454b-98ed-24d005dba30d`;
+      urlObj = {
+        hostname: AppConstants.MM_UNIVERSAL_LINK_HOST,
+        pathname: `/${ACTIONS.KYC}`,
+        href: url,
+      } as ReturnType<typeof extractURLParams>['urlObj'];
+
+      await handleUniversalLink({
+        instance,
+        handled,
+        urlObj,
+        browserCallBack: mockBrowserCallBack,
+        url,
+        source: 'test-source',
+      });
+
+      expect(handleMoney).toHaveBeenCalledWith({
+        moneyPath: '?screen=account',
+      });
+      expect(handled).toHaveBeenCalled();
+    });
+  });
+
   describe('ACTIONS.NOTIFICATIONS_SETTINGS', () => {
     it('calls handleNotificationsSettingsUrl with the path after the action', async () => {
       const notificationsSettingsPath = '?section=price-alerts';
@@ -1113,7 +1142,7 @@ describe('handleUniversalLink', () => {
       };
       const intent: DeeplinkIntent = {
         target: {
-          type: 'home-tab',
+          type: 'main-stack',
           routeName: 'BrowserTabHome',
         },
       };
@@ -1415,7 +1444,7 @@ describe('handleUniversalLink', () => {
   });
 
   describe('ACTIONS.REWARDS', () => {
-    it('calls _handleRewards when action is REWARDS without referral', async () => {
+    it('calls _handleRewards for a rewards link with no query', async () => {
       const rewardsUrl = `${PROTOCOLS.HTTPS}://${AppConstants.MM_UNIVERSAL_LINK_HOST}/${ACTIONS.REWARDS}`;
       const rewardsUrlObj = {
         ...urlObj,
@@ -1436,14 +1465,14 @@ describe('handleUniversalLink', () => {
       expect(handled).toHaveBeenCalled();
     });
 
-    it('calls _handleRewards when action is REWARDS with referral code', async () => {
-      const rewardsUrl = `${PROTOCOLS.HTTPS}://${AppConstants.MM_UNIVERSAL_LINK_HOST}/${ACTIONS.REWARDS}?referral=code123`;
+    it('calls _handleRewards when action is REWARDS with page=campaigns', async () => {
+      const rewardsUrl = `${PROTOCOLS.HTTPS}://${AppConstants.MM_UNIVERSAL_LINK_HOST}/${ACTIONS.REWARDS}?page=campaigns`;
       const rewardsUrlObj = {
         ...urlObj,
         hostname: AppConstants.MM_UNIVERSAL_LINK_HOST,
         href: rewardsUrl,
         pathname: `/${ACTIONS.REWARDS}`,
-        search: '?referral=code123',
+        search: '?page=campaigns',
       };
 
       await handleUniversalLink({
@@ -1459,13 +1488,13 @@ describe('handleUniversalLink', () => {
     });
 
     it('returns a startup intent in resolve mode without executing rewards navigation', async () => {
-      const rewardsUrl = `${PROTOCOLS.HTTPS}://${AppConstants.MM_UNIVERSAL_LINK_HOST}/${ACTIONS.REWARDS}?referral=code123`;
+      const rewardsUrl = `${PROTOCOLS.HTTPS}://${AppConstants.MM_UNIVERSAL_LINK_HOST}/${ACTIONS.REWARDS}?page=campaigns`;
       const rewardsUrlObj = {
         ...urlObj,
         hostname: AppConstants.MM_UNIVERSAL_LINK_HOST,
         href: rewardsUrl,
         pathname: `/${ACTIONS.REWARDS}`,
-        search: '?referral=code123',
+        search: '?page=campaigns',
       };
       const intent: DeeplinkIntent = {
         target: {
@@ -1491,7 +1520,7 @@ describe('handleUniversalLink', () => {
 
       expect(result).toBe(intent);
       expect(createRewardsDeeplinkIntent).toHaveBeenCalledWith({
-        rewardsPath: '?referral=code123',
+        rewardsPath: '?page=campaigns',
       });
       expect(handleRewardsUrl).not.toHaveBeenCalled();
       expect(mockHandleDeepLinkModalDisplay).not.toHaveBeenCalled();
@@ -1661,7 +1690,7 @@ describe('handleUniversalLink', () => {
         createPredictDeeplinkIntent as jest.MockedFunction<
           typeof createPredictDeeplinkIntent
         >
-      ).mockReturnValueOnce(intent);
+      ).mockResolvedValueOnce(intent);
 
       const result = await handleUniversalLink({
         instance,
@@ -1845,6 +1874,30 @@ describe('handleUniversalLink', () => {
   });
 
   describe('ACTIONS.SOCIAL', () => {
+    it('passes cold-start context to the shared post handler', async () => {
+      const actionPath = '/post/81fe2047-87cc-460e-ad3e-d1768d34e165';
+      const socialUrl = `https://${AppConstants.MM_UNIVERSAL_LINK_HOST}/social${actionPath}`;
+
+      await handleUniversalLink({
+        instance,
+        handled,
+        urlObj: {
+          ...urlObj,
+          href: socialUrl,
+          hostname: AppConstants.MM_UNIVERSAL_LINK_HOST,
+          pathname: `/social${actionPath}`,
+        },
+        url: socialUrl,
+        source: 'test-source',
+        isColdStart: true,
+      });
+
+      expect(handleSocialPostPageUrl).toHaveBeenCalledWith({
+        actionPath,
+        isColdStart: true,
+      });
+    });
+
     it.each([
       ['?tab=following', handleSocialLeaderboardUrl],
       ['/profile?traderId=trader-1', handleSocialTraderUrl],
@@ -3852,6 +3905,25 @@ describe('handleUniversalLink', () => {
         setPendingReferralCode('KOL123'),
       );
       expect(handleRewardsUrl).toHaveBeenCalled();
+    });
+
+    it('stores the code from a swap link and still opens the swap', async () => {
+      const link = buildLink(ACTIONS.SWAP, '?ref=kol123');
+
+      await handleUniversalLink({
+        instance,
+        handled,
+        urlObj: link.urlObj,
+        browserCallBack: mockBrowserCallBack,
+        url: link.url,
+        source: 'test-source',
+      });
+
+      expect(mockDispatch).toHaveBeenCalledWith(
+        setPendingReferralCode('KOL123'),
+      );
+      expect(handleSwapUrl).toHaveBeenCalledWith({ swapPath: '?ref=kol123' });
+      expect(mockHandleDeepLinkModalDisplay).not.toHaveBeenCalled();
     });
 
     it('stores the code for a whitelisted HOME link without an interstitial', async () => {

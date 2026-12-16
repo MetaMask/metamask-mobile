@@ -2,6 +2,8 @@ import { strings } from '../../../../../locales/i18n';
 import { BigNumber } from 'bignumber.js';
 import { TransactionType } from '@metamask/transaction-controller';
 import {
+  buildFillSizeByOrderKey,
+  getProviderOrderKey,
   transformFillsToTransactions,
   transformOrdersToTransactions,
   transformFundingToTransactions,
@@ -14,6 +16,7 @@ import {
 } from './transactionTransforms';
 import { getTokenTransferData } from '../../../Views/confirmations/utils/transaction-pay';
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
+import { buildLighterUsdcDepositTransaction } from '../../../Views/confirmations/temp-lighter/lighter-usdc-deposit';
 import {
   OrderFill,
   type OrdinaryOrderType,
@@ -68,6 +71,26 @@ describe('transactionTransforms', () => {
       expect(aggregate.pnl).toBeUndefined();
     });
 
+    it('keeps same-second closes of one symbol on two venues in separate rows', () => {
+      const fills = [
+        createFill({ orderId: 'hl-1', providerId: 'hyperliquid' }),
+        createFill({
+          orderId: 'lt-1',
+          providerId: 'lighter',
+          timestamp: 1700000000200,
+        }),
+        createFill({
+          orderId: 'lt-2',
+          providerId: 'lighter',
+          timestamp: 1700000000300,
+        }),
+      ];
+
+      const result = aggregateFillsByOrder(fills);
+
+      expect(result.map(({ size }) => Number(size)).sort()).toEqual([0.1, 0.2]);
+    });
+
     it('displays an unknown sell amount without inventing zero PnL', () => {
       const fills = [createFill({ direction: 'Sell', pnl: undefined })];
 
@@ -94,6 +117,135 @@ describe('transactionTransforms', () => {
         expect(transaction.fill?.pnl).toBeUndefined();
         expect(transaction.fill?.amountNumber).toBeUndefined();
         expect(transaction.fill?.isPositive).toBeUndefined();
+      },
+    );
+
+    it('keeps an order fee unknown when one execution omits its fee', () => {
+      const fills = [
+        createFill({ fee: '5' }),
+        createFill({ fee: '', timestamp: 1700000000001 }),
+      ];
+
+      const [aggregate] = aggregateFillsByOrder(fills);
+
+      expect(aggregate.fee).toBe('');
+      expect(aggregate.pnl).toBe('200');
+    });
+
+    it('shows closed PnL as unknown when the grouped order fee is unknown', () => {
+      const fills = [
+        createFill({ fee: '5' }),
+        createFill({ fee: '', timestamp: 1700000000001 }),
+      ];
+
+      const [transaction] = transformFillsToTransactions(fills);
+
+      // A missing fee is not read as 0, so 200 is never shown as the net PnL.
+      // A missing key would make both sides the same fallback, so reject it.
+      expect(transaction.fill?.amount).not.toMatch(
+        /\[missing ".*" translation\]/,
+      );
+      expect(transaction.fill?.amount).toBe(
+        strings('perps.transactions.unknown_pnl'),
+      );
+      expect(transaction.fill?.amountNumber).toBeUndefined();
+      expect(transaction.fill?.isPositive).toBeUndefined();
+    });
+
+    it('nets the grouped fees from the grouped PnL once', () => {
+      const fills = [
+        createFill({ pnl: '100', fee: '5' }),
+        createFill({ pnl: '50', fee: '2.5', timestamp: 1700000000001 }),
+      ];
+
+      const [transaction] = transformFillsToTransactions(fills);
+
+      // calculateNetClosedPnl: 150 - 7.5
+      expect(transaction.fill).toMatchObject({
+        pnl: '150',
+        fee: '7.5',
+        amount: '+$142.50',
+        amountNumber: 142.5,
+        isPositive: true,
+      });
+    });
+
+    it.each([
+      ['Open Long', 'an absent', ''],
+      ['Open Long', 'an invalid', 'not-a-number'],
+      ['Buy', 'an absent', ''],
+      ['Buy', 'an invalid', 'not-a-number'],
+    ])(
+      'shows the grouped %s fee as unknown when one execution has %s fee',
+      (direction, _label, missingFee) => {
+        const fills = [
+          createFill({ direction, side: 'buy', pnl: undefined, fee: '5' }),
+          createFill({
+            direction,
+            side: 'buy',
+            pnl: undefined,
+            fee: missingFee,
+            timestamp: 1700000000001,
+          }),
+        ];
+
+        const [transaction] = transformFillsToTransactions(fills);
+
+        // The known $5 alone is not shown, and the unknown total is not $0.00.
+        expect(transaction.fill?.amount).not.toMatch(
+          /\[missing ".*" translation\]/,
+        );
+        expect(transaction.fill?.amount).toBe(
+          strings('perps.transactions.unknown_pnl'),
+        );
+        expect(transaction.fill?.amountNumber).toBeUndefined();
+        expect(transaction.fill?.isPositive).toBeUndefined();
+      },
+    );
+
+    it.each(['Open Long', 'Buy'])(
+      'shows a genuine zero grouped %s fee as $0.00',
+      (direction) => {
+        const fills = [
+          createFill({ direction, side: 'buy', pnl: undefined, fee: '0' }),
+          createFill({
+            direction,
+            side: 'buy',
+            pnl: undefined,
+            fee: '0',
+            timestamp: 1700000000001,
+          }),
+        ];
+
+        const [transaction] = transformFillsToTransactions(fills);
+
+        expect(transaction.fill).toMatchObject({
+          fee: '0',
+          amount: '$0.00',
+          amountNumber: 0,
+          isPositive: false,
+        });
+      },
+    );
+
+    it.each([
+      ['0.5', '-$0.50'],
+      ['1234.5', '-$1,234.50'],
+      ['0.004', '-<$0.01'],
+    ])(
+      'formats an opening fee of %s with the shared fiat formatter as %s',
+      (fee, amount) => {
+        const [transaction] = transformFillsToTransactions([
+          createFill({
+            direction: 'Open Long',
+            side: 'buy',
+            pnl: undefined,
+            fee,
+          }),
+        ]);
+
+        expect(transaction.fill?.amount).toBe(amount);
+        expect(transaction.fill?.isPositive).toBe(false);
       },
     );
 
@@ -207,6 +359,25 @@ describe('transactionTransforms', () => {
         });
 
         const result = aggregateFillsByOrder([btcFill, ethFill]);
+
+        expect(result).toHaveLength(2);
+      });
+
+      it('does not aggregate same-symbol close fills from different venues', () => {
+        const hyperliquidFill = createFill({
+          orderId: 'hl-1',
+          direction: 'Close Long',
+          timestamp: 1700000000000,
+          providerId: 'hyperliquid',
+        });
+        const lighterFill = createFill({
+          orderId: 'lt-1',
+          direction: 'Close Long',
+          timestamp: 1700000000500,
+          providerId: 'lighter',
+        });
+
+        const result = aggregateFillsByOrder([hyperliquidFill, lighterFill]);
 
         expect(result).toHaveLength(2);
       });
@@ -1181,6 +1352,26 @@ describe('transactionTransforms', () => {
       expect(result[0].fill?.fillType).toBe(FillType.TakeProfit);
     });
 
+    it('classifies a fill from its Core orderType without venue prose', () => {
+      const tpFill: OrderFill = {
+        orderId: '123',
+        symbol: 'BTC',
+        side: 'sell',
+        size: '0.1',
+        price: '55000',
+        pnl: '500',
+        direction: 'Close Long',
+        fee: '5',
+        feeToken: 'USDC',
+        timestamp: Date.now(),
+        orderType: 'take_profit',
+      };
+
+      const result = transformFillsToTransactions([tpFill]);
+
+      expect(result[0].fill?.fillType).toBe(FillType.TakeProfit);
+    });
+
     it('should correctly identify stop loss fills', () => {
       const slFill: OrderFill = {
         orderId: '123',
@@ -1800,6 +1991,21 @@ describe('transactionTransforms', () => {
       timestamp: 1640995200000,
     };
 
+    it('labels a trigger order from triggerOrderType without venue prose', () => {
+      const result = transformOrdersToTransactions([
+        {
+          ...mockOrder,
+          side: 'sell',
+          triggerOrderType: 'take_profit_limit',
+          isTrigger: true,
+          reduceOnly: true,
+          triggerPrice: '55000',
+        },
+      ]);
+
+      expect(result[0].title).toBe('Take limit close long');
+    });
+
     const orderTypeCases = [
       {
         orderType: 'market',
@@ -2203,7 +2409,10 @@ describe('transactionTransforms', () => {
         };
 
         const fillSizeByOrderId = new Map<string, BigNumber>();
-        fillSizeByOrderId.set('order-with-fills', BigNumber('0.3'));
+        fillSizeByOrderId.set(
+          getProviderOrderKey({ orderId: 'order-with-fills' }),
+          BigNumber('0.3'),
+        );
 
         // Act
         const result = transformOrdersToTransactions(
@@ -2249,7 +2458,10 @@ describe('transactionTransforms', () => {
         };
 
         const fillSizeByOrderId = new Map<string, BigNumber>();
-        fillSizeByOrderId.set('fully-filled', BigNumber('2'));
+        fillSizeByOrderId.set(
+          getProviderOrderKey({ orderId: 'fully-filled' }),
+          BigNumber('2'),
+        );
 
         // Act
         const result = transformOrdersToTransactions(
@@ -2272,7 +2484,10 @@ describe('transactionTransforms', () => {
         };
 
         const fillSizeByOrderId = new Map<string, BigNumber>();
-        fillSizeByOrderId.set('partial-canceled', BigNumber('7'));
+        fillSizeByOrderId.set(
+          getProviderOrderKey({ orderId: 'partial-canceled' }),
+          BigNumber('7'),
+        );
 
         // Act
         const result = transformOrdersToTransactions(
@@ -2295,7 +2510,10 @@ describe('transactionTransforms', () => {
         };
 
         const fillSizeByOrderId = new Map<string, BigNumber>();
-        fillSizeByOrderId.set('fractional', BigNumber('1'));
+        fillSizeByOrderId.set(
+          getProviderOrderKey({ orderId: 'fractional' }),
+          BigNumber('1'),
+        );
 
         // Act
         const result = transformOrdersToTransactions(
@@ -2320,7 +2538,10 @@ describe('transactionTransforms', () => {
 
         // Simulating sum of fills: 0.3 + 0.4 + 0.3 = 1.0
         const fillSizeByOrderId = new Map<string, BigNumber>();
-        fillSizeByOrderId.set('multi-fill', BigNumber('1'));
+        fillSizeByOrderId.set(
+          getProviderOrderKey({ orderId: 'multi-fill' }),
+          BigNumber('1'),
+        );
 
         // Act
         const result = transformOrdersToTransactions(
@@ -2406,6 +2627,41 @@ describe('transactionTransforms', () => {
     });
   });
 
+  describe('buildFillSizeByOrderKey', () => {
+    const fill: OrderFill = {
+      orderId: '7',
+      symbol: 'ETH',
+      side: 'buy',
+      size: '2',
+      price: '3000',
+      direction: 'Open Long',
+      fee: '0.1',
+      feeToken: 'USDC',
+      timestamp: 1700000000000,
+    };
+
+    it('sums fills per provider-scoped order id', () => {
+      const sizes = buildFillSizeByOrderKey([
+        { ...fill, providerId: 'hyperliquid' },
+        { ...fill, providerId: 'lighter' },
+        { ...fill, providerId: 'lighter', size: '3' },
+      ]);
+
+      expect(
+        sizes.get(getProviderOrderKey({ ...fill, providerId: 'hyperliquid' })),
+      ).toEqual(new BigNumber(2));
+      expect(
+        sizes.get(getProviderOrderKey({ ...fill, providerId: 'lighter' })),
+      ).toEqual(new BigNumber(5));
+    });
+
+    it('leaves an order with a fill of unknown size without a total', () => {
+      const sizes = buildFillSizeByOrderKey([fill, { ...fill, size: '' }]);
+
+      expect(sizes.has(getProviderOrderKey(fill))).toBe(false);
+    });
+  });
+
   describe('transformFundingToTransactions', () => {
     const mockFunding = {
       symbol: 'ETH',
@@ -2430,7 +2686,7 @@ describe('transactionTransforms', () => {
           isPositive: true,
           fee: '+$5.25',
           feeNumber: 5.25,
-          rate: '0.01%',
+          rate: '0.0100%',
         },
       });
     });
@@ -2449,7 +2705,7 @@ describe('transactionTransforms', () => {
 
       expect(result[0].title).toBe('Paid funding fee');
       expect(result[0].fundingAmount.isPositive).toBe(false);
-      expect(result[0].fundingAmount.fee).toBe('-$3.5');
+      expect(result[0].fundingAmount.fee).toBe('-$3.50');
       expect(result[0].fundingAmount.feeNumber).toBe(-3.5);
     });
 
@@ -2535,7 +2791,7 @@ describe('transactionTransforms', () => {
         timestamp: 1640995200000,
         asset: 'USDC',
         depositWithdrawal: {
-          amount: '+$1000.00',
+          amount: '+$1,000.00',
           amountNumber: 1000,
           isPositive: true,
           asset: 'USDC',
@@ -2715,7 +2971,7 @@ describe('transactionTransforms', () => {
         timestamp: 1640995200000,
         asset: 'USDC',
         depositWithdrawal: {
-          amount: '+$1000.00',
+          amount: '+$1,000.00',
           amountNumber: 1000,
           isPositive: true,
           asset: 'USDC',
@@ -2923,6 +3179,155 @@ describe('transactionTransforms', () => {
       expect(result[0].title).toBe('Deposit');
       expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
     });
+
+    it('reads amount from requiredAssets and derives CAIP chainId when calldata has no ERC-20 transfer', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          type: TransactionType.perpsLighterDeposit,
+          requiredAssets: [
+            {
+              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+        }),
+      ] as never);
+
+      expect(result[0]).toMatchObject({
+        chainId: 'eip155:1',
+        title: 'Deposited 25.00 USDC',
+        depositWithdrawal: {
+          amount: '+$25.00',
+          amountNumber: 25,
+        },
+      });
+    });
+
+    it('falls back to metamaskPay.targetFiat for Lighter deposits when requiredAssets and transfer calldata are missing', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          metamaskPay: { targetFiat: '25.00' },
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0]).toMatchObject({
+        chainId: 'eip155:1',
+        title: 'Deposited 25.00 USDC',
+        depositWithdrawal: {
+          amount: '+$25.00',
+          amountNumber: 25,
+        },
+      });
+    });
+
+    it('keeps Hyperliquid deposits unchanged when transfer calldata is missing even if requiredAssets or targetFiat are set', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0xa4b1',
+          metamaskPay: { targetFiat: '25.00' },
+          requiredAssets: [
+            {
+              address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+          type: TransactionType.perpsDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].chainId).toBeUndefined();
+      expect(result[0].title).toBe('Deposit');
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
+    });
+
+    it('ignores zero targetFiat for Lighter deposits and falls back to transfer calldata', () => {
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          metamaskPay: { targetFiat: '0' },
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(1);
+    });
+
+    it('returns zero for Lighter deposits when targetFiat is zero and transfer calldata is missing', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          metamaskPay: { targetFiat: '0' },
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].title).toBe('Deposit');
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
+    });
+
+    it('prefers Lighter deposit calldata over stale requiredAssets when both are present', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+      const built = buildLighterUsdcDepositTransaction(
+        '0x1111111111111111111111111111111111111111',
+        50_000_000n,
+      );
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          nestedTransactions: [built.approve, built.deposit],
+          requiredAssets: [
+            {
+              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              amount: '0x17d7840', // stale 25 USDC
+              standard: 'erc20',
+            },
+          ],
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0]).toMatchObject({
+        chainId: 'eip155:1',
+        title: 'Deposited 50.00 USDC',
+        depositWithdrawal: {
+          amount: '+$50.00',
+          amountNumber: 50,
+        },
+      });
+    });
+
+    it('falls back to requiredAssets when Lighter deposit calldata is malformed', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          nestedTransactions: [{ data: '0x8a857083deadbeef' }],
+          requiredAssets: [
+            {
+              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(25);
+    });
   });
 
   describe('walletPerpsWithdrawalsToRequests', () => {
@@ -3005,6 +3410,19 @@ describe('transactionTransforms', () => {
       ] as never);
 
       expect(result[0].id).toBe('wallet-withdrawal-my-tx-id');
+    });
+
+    it('preserves CAIP chainId from tx.chainId through withdrawal transformation', () => {
+      const requests = walletPerpsWithdrawalsToRequests([
+        createMockWithdrawTx({
+          chainId: '0x1',
+          type: TransactionType.perpsLighterWithdraw,
+        }),
+      ] as never);
+
+      expect(requests[0].chainId).toBe('eip155:1');
+      const transformed = transformWithdrawalRequestsToTransactions(requests);
+      expect(transformed[0].chainId).toBe('eip155:1');
     });
   });
 });

@@ -153,6 +153,8 @@ async function waitForBuildQuoteReady({
       expect(queryByText('Oops, something went wrong')).not.toBeOnTheScreen();
       expect(getByText('Ethereum')).toBeOnTheScreen();
     },
+    // The aggregator chains its regions and quotes reads before the form
+    // settles; the 5s default is not enough on a loaded CV shard.
     { timeout: 10000 },
   );
 }
@@ -457,11 +459,7 @@ describe('Aggregator BuildQuote', () => {
       // Wait for the insufficient balance error to appear — amountBNMinimalUnit
       // recomputation is async after keypad state updates propagate.
       expect(
-        await findByTestId(
-          BuildQuoteSelectors.INSUFFICIENT_BALANCE_ERROR,
-          {},
-          { timeout: 5000 },
-        ),
+        await findByTestId(BuildQuoteSelectors.INSUFFICIENT_BALANCE_ERROR),
       ).toBeOnTheScreen();
     });
 
@@ -569,7 +567,7 @@ describe('Aggregator BuildQuote', () => {
 
       fireEvent.press(getQuotesButton);
 
-      await findByTestId(`route-${Routes.RAMP.QUOTES}`, {}, { timeout: 5000 });
+      await findByTestId(`route-${Routes.RAMP.QUOTES}`);
     });
 
     it('changes fiat currency from EUR to USD in sell mode', async () => {
@@ -728,16 +726,48 @@ describe('Aggregator BuildQuote', () => {
       );
 
       expect(
-        await findByTestId(
-          BuildQuoteSelectors.MIN_LIMIT_ERROR,
-          {},
-          { timeout: 5000 },
-        ),
+        await findByTestId(BuildQuoteSelectors.MIN_LIMIT_ERROR),
       ).toBeOnTheScreen();
     });
   });
 
   describe('buy mode (Aggregator / V1)', () => {
+    it('selects SOL from the deeplink intent on the Buy quote screen', async () => {
+      const { findByText, findByTestId, getByTestId } =
+        renderBuildQuoteWithRoutes({
+          rampType: RampType.BUY,
+          initialParams: {
+            assetId: `${SolScope.Mainnet}/slip44:501`,
+          },
+          overrides: {
+            ...mixedAccountGroupState,
+            engine: {
+              backgroundState: {
+                ...mixedAccountGroupState.engine?.backgroundState,
+                AccountTreeController: {
+                  ...mixedAccountGroupState.engine?.backgroundState
+                    ?.AccountTreeController,
+                  selectedAccountGroup: MIXED_ACCOUNT_GROUP_ID,
+                },
+              },
+            },
+          },
+        });
+
+      expect(await findByText('SOL')).toBeOnTheScreen();
+      expect(await findByText('You want to buy')).toBeOnTheScreen();
+
+      fireEvent.press(await findByTestId(BuildQuoteSelectors.AMOUNT_INPUT));
+      fireEvent.press(await findByTestId(KeypadTestIds.KEY_5));
+      fireEvent.press(await findByTestId(KeypadTestIds.KEY_0));
+
+      await waitFor(() => {
+        expect(getByTestId(BuildQuoteSelectors.AMOUNT_INPUT)).toHaveTextContent(
+          '$50',
+        );
+      });
+    });
+
     it('changes the selected payment method from Apple Pay to Debit or Credit', async () => {
       const { findByText, queryByText } = renderBuildQuoteWithRoutes({
         rampType: RampType.BUY,

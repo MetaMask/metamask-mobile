@@ -15,7 +15,7 @@ import { TAB_BAR_FLOATING_BLUR_INTENSITY } from './TabBarFloating.constants';
 export interface TabBarFloatingSurfaceProps
   extends Pick<UseBlurMaterialResult, 'isBlurAvailable' | 'colorScheme'> {
   children?: React.ReactNode;
-  twClassName?: string;
+  className?: string;
   style?: StyleProp<ViewStyle>;
   pointerEvents?: ViewProps['pointerEvents'];
   testID?: string;
@@ -31,7 +31,7 @@ export interface TabBarFloatingSurfaceProps
  */
 const TabBarFloatingSurface = ({
   children,
-  twClassName = '',
+  className = '',
   style,
   isBlurAvailable,
   colorScheme,
@@ -56,7 +56,7 @@ const TabBarFloatingSurface = ({
         // The blur is a native layer, so it only takes the capsule's corners
         // when the view clips to them.
         style={[
-          tw.style(`${twClassName} overflow-hidden border border-muted`),
+          tw.style(`${className} overflow-hidden border border-muted`),
           style,
         ]}
         {...sharedProps}
@@ -68,7 +68,7 @@ const TabBarFloatingSurface = ({
 
   return (
     <View
-      style={[tw.style(`${twClassName} border border-muted bg-section`), style]}
+      style={[tw.style(`${className} border border-muted bg-section`), style]}
       {...sharedProps}
     >
       {children}

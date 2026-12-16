@@ -249,14 +249,13 @@ describe('BenefitsFullView', () => {
     const { UNSAFE_getByType } = render(<BenefitsFullView />);
 
     const refreshControl = UNSAFE_getByType(RefreshControl);
-    const refreshPromise = refreshControl.props.onRefresh();
+    refreshControl.props.onRefresh();
     await waitFor(() => {
       expect(UNSAFE_getByType(RefreshControl).props.refreshing).toBe(true);
     });
 
     await act(async () => {
       deferred.reject(new Error());
-      await refreshPromise.catch(() => undefined);
     });
 
     await waitFor(() => {

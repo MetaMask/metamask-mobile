@@ -13,6 +13,12 @@ import {
 } from '../../../../util/trace';
 import PerpsConnectionManager from '../services/PerpsConnectionManager';
 import {
+  buildVenueSymbolKey,
+  parseVenueSymbolKey,
+  venueMatchesSubscription,
+} from './venueKeys';
+import {
+  type MarginAdjustmentLimits,
   PERFORMANCE_CONFIG,
   PERPS_CONSTANTS,
   PerpsMeasurementName,
@@ -21,16 +27,15 @@ import {
   type Order,
   type OrderFill,
   type AccountState,
+  type AccountAggregateMetadata,
+  type PerpsProviderAccountStateEntry,
   type PerpsMarketData,
   type PerpsUserDataSnapshot,
   type PerpsProviderType,
   findEvmAccount,
 } from '@metamask/perps-controller';
 import { store } from '../../../../store';
-import {
-  selectHip3ConfigVersion,
-  selectPerpsTerminalBackendEnabledFlag,
-} from '../selectors/featureFlags';
+import { selectHip3ConfigVersion } from '../selectors/featureFlags';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
@@ -55,12 +60,14 @@ import {
   handlePerpsCufOrdersDelivered,
 } from '../utils/perpsCufTrace';
 import { CandleStreamChannel } from './channels/CandleStreamChannel';
+import {
+  claimPriceRows,
+  getPriceRegistrationKey,
+  isPriceRowFrom,
+} from './priceRowSource';
 import { getPreloadedData } from '../hooks/stream/hasCachedPerpsData';
 import { InternalAccount } from '@metamask/keyring-internal-api';
-import {
-  getTerminalGlobalSnapshotUrl,
-  TERMINAL_GLOBAL_SNAPSHOT_DATA_SOURCE,
-} from '../constants/terminalApi';
+import { TERMINAL_GLOBAL_SNAPSHOT_DATA_SOURCE } from '../constants/terminalApi';
 import {
   createPerpsLoadingSessionIdentity,
   getActivePerpsLoadingSessionTraceData,
@@ -144,10 +151,16 @@ interface StreamSubscription<T> {
   // an update only to subscribers registered for the symbols that changed,
   // instead of iterating every subscriber on every tick. Used by the price channel.
   symbols?: string[];
+  // Venue this subscriber wants data for (TAT-4407). Omitted subscribers
+  // follow the active/default venue, which keeps existing callers working.
+  providerId?: PerpsProviderType;
 }
 
 const DYNAMIC_DEX_SNAPSHOT_UNAVAILABLE =
   'User data snapshot DEX identity is not static';
+
+// Expected abort in @metamask/perps-controller@22.0.0 src/PerpsController.ts L1818, L1841, L1864.
+const USER_DATA_SNAPSHOT_CONTEXT_CHANGED = 'User data snapshot context changed';
 
 interface StreamChannelLifecycle {
   onSubscribe?: () => void;
@@ -159,6 +172,36 @@ type PerpsUserDataBundle = Pick<
   PerpsUserDataSnapshot,
   'positions' | 'orders' | 'accountState'
 >;
+
+/**
+ * Whether a cached row matches the venue an action targets (TAT-4407).
+ * Optimistic updates match on providerId and symbol/orderId. A row without
+ * a providerId (direct mode, legacy cache) falls back to the lenient rule:
+ * an untagged side is treated as matching, following the existing pattern in
+ * useHasExistingPosition.
+ */
+const rowMatchesVenue = (
+  rowProviderId: PerpsProviderType | undefined,
+  targetProviderId: PerpsProviderType | undefined,
+): boolean =>
+  !rowProviderId || !targetProviderId || rowProviderId === targetProviderId;
+
+/**
+ * The venue an untagged (default-routed) subscriber follows (TAT-4407).
+ *
+ * `activeProvider` is the mode, not a venue: in two-venue mode it is
+ * `'aggregated'`, which never matches a stamped `hyperliquid`/`lighter` row.
+ * Direct mode uses the single active venue; aggregated mode uses the
+ * controller's routing default.
+ */
+const getRoutingDefaultProvider = (): PerpsProviderType => {
+  const { activeProvider, defaultProvider } =
+    Engine.context.PerpsController.state;
+  if (activeProvider && activeProvider !== 'aggregated') {
+    return activeProvider;
+  }
+  return defaultProvider ?? PROVIDER_CONFIG.DefaultProvider;
+};
 
 // Base class for any stream type
 abstract class StreamChannel<T> {
@@ -251,8 +294,7 @@ abstract class StreamChannel<T> {
     sourceProviderId?: PerpsProviderType,
   ) {
     if (source === 'fresh') {
-      this.providerErrors.delete(sourceProviderId ?? 'default');
-      this.streamError = this.providerErrors.values().next().value ?? null;
+      this.clearProviderError(sourceProviderId);
     }
     this.deliveryRevision += 1;
     // Block emission while any pause is held (WebSocket continues receiving updates)
@@ -263,8 +305,23 @@ abstract class StreamChannel<T> {
 
     this.lastDeliveredAt = Date.now();
     this.subscribers.forEach((subscriber) => {
-      this.deliverToSubscriber(subscriber, updates, source);
+      const payload = this.getPayloadForSubscriber(subscriber, updates);
+      if (payload !== undefined) {
+        this.deliverToSubscriber(subscriber, payload, source);
+      }
     });
+  }
+
+  /**
+   * Payload a broadcast delivers to one subscriber. The base delivers the
+   * broadcast unchanged; venue-scoped channels override this to hand each
+   * subscriber its own venue's data, or `undefined` to skip it (TAT-4407).
+   */
+  protected getPayloadForSubscriber(
+    _subscriber: StreamSubscription<T>,
+    updates: T,
+  ): T | undefined {
+    return updates;
   }
 
   /**
@@ -426,17 +483,23 @@ abstract class StreamChannel<T> {
   /**
    * Register a subscription's symbols into the reverse index so symbol-scoped
    * dispatch can find it. No-op for subscriptions without symbols.
+   *
+   * Index keys are composite `(providerId, symbol)` keys (TAT-4407): a
+   * subscriber asking for a venue is indexed under that venue's key, so a tick
+   * for the same symbol from another venue never reaches it. Untagged
+   * subscribers keep the bare-symbol key.
    */
   private indexSubscriptionSymbols(subscription: StreamSubscription<T>) {
-    const { symbols } = subscription;
+    const { symbols, providerId } = subscription;
     if (!symbols) {
       return;
     }
     symbols.forEach((symbol) => {
-      let ids = this.symbolSubscribers.get(symbol);
+      const key = buildVenueSymbolKey(symbol, providerId);
+      let ids = this.symbolSubscribers.get(key);
       if (!ids) {
         ids = new Set<string>();
-        this.symbolSubscribers.set(symbol, ids);
+        this.symbolSubscribers.set(key, ids);
       }
       ids.add(subscription.id);
     });
@@ -446,18 +509,19 @@ abstract class StreamChannel<T> {
    * Remove a subscription's symbols from the reverse index, pruning empty sets.
    */
   private deindexSubscriptionSymbols(subscription?: StreamSubscription<T>) {
-    const symbols = subscription?.symbols;
+    const { symbols, providerId } = subscription ?? {};
     if (!subscription || !symbols) {
       return;
     }
     symbols.forEach((symbol) => {
-      const ids = this.symbolSubscribers.get(symbol);
+      const key = buildVenueSymbolKey(symbol, providerId);
+      const ids = this.symbolSubscribers.get(key);
       if (!ids) {
         return;
       }
       ids.delete(subscription.id);
       if (ids.size === 0) {
-        this.symbolSubscribers.delete(symbol);
+        this.symbolSubscribers.delete(key);
       }
     });
   }
@@ -468,6 +532,7 @@ abstract class StreamChannel<T> {
     onError?: (error: Error) => void;
     throttleMs?: number;
     symbols?: string[];
+    providerId?: PerpsProviderType;
   }): () => void {
     const id = Math.random().toString(36);
 
@@ -759,38 +824,50 @@ abstract class StreamChannel<T> {
     this.notifySubscribers(data, source);
   }
 
+  /**
+   * Drop a provider's recorded stream error after a fresh delivery proves it
+   * recovered, falling back to any other provider's retained failure.
+   */
+  protected clearProviderError(sourceProviderId?: PerpsProviderType): void {
+    this.providerErrors.delete(sourceProviderId ?? 'default');
+    this.streamError = this.providerErrors.values().next().value ?? null;
+  }
+
   protected notifyError(
     error: Error,
     sourceProviderId?: PerpsProviderType,
+    symbolKey?: string,
   ): void {
     this.providerErrors.set(sourceProviderId ?? 'default', error);
     this.streamError = error;
     this.endOpenFirstDataTrace();
+    // A symbol-scoped error reaches only the subscribers indexed under that
+    // venue-symbol key, as data does through notifySubscribersForSymbols.
+    const scopedIds =
+      symbolKey === undefined
+        ? undefined
+        : this.symbolSubscribers.get(symbolKey);
     // A queued delivery can contain healthy-provider data. Keep its throttle
     // order; hooks read getError() so delivery cannot erase the provider error.
     for (const subscriber of this.subscribers.values()) {
-      subscriber.onError?.(error);
+      if (symbolKey === undefined || scopedIds?.has(subscriber.id)) {
+        subscriber.onError?.(error);
+      }
     }
   }
 
-  public clearCache(): void {
+  /** Drop every recorded stream error, so subscribe() has nothing to replay. */
+  protected clearErrors(): void {
     this.providerErrors.clear();
     this.streamError = null;
+  }
+
+  public clearCache(): void {
+    this.clearErrors();
     this.invalidateSubscriptionContext();
     // End any first-data trace still open, so clearing the cache before first
     // data doesn't leave a span running until the 5-minute auto-clean.
     this.endOpenFirstDataTrace();
-    // This ensures no timers are orphaned during the disconnect/reconnect cycle
-    this.subscribers.forEach((subscriber) => {
-      // Clear any pending updates and timers
-      if (subscriber.timer) {
-        clearTimeout(subscriber.timer);
-        subscriber.timer = undefined;
-      }
-      subscriber.pendingUpdate = undefined;
-      subscriber.hasReceivedFirstFreshUpdate = false;
-    });
-
     // Disconnect the old WebSocket subscription to stop receiving old account data
     if (this.wsSubscription) {
       this.disconnect();
@@ -806,16 +883,37 @@ abstract class StreamChannel<T> {
     this.cache.clear();
     this.#lifecycle?.onClear?.();
 
-    // Notify subscribers with cleared data to trigger loading state
-    // Using getClearedData() ensures type safety while maintaining loading semantics
-    this.subscribers.forEach((subscriber) => {
-      // Send cleared data to indicate "no data yet" (loading state)
+    this.notifyClearedSubscribers();
+  }
+
+  protected notifyClearedSubscribers(): void {
+    this.deliveryRevision += 1;
+    this.lastDeliveredAt = null;
+    for (const subscriber of this.subscribers.values()) {
+      if (subscriber.timer) {
+        clearTimeout(subscriber.timer);
+        subscriber.timer = undefined;
+      }
+      subscriber.pendingUpdate = undefined;
+      subscriber.hasReceivedFirstFreshUpdate = false;
       subscriber.callback(this.getClearedData());
       subscriber.onDelivery?.('cleared');
-    });
+    }
+  }
 
-    // If we have active subscribers, they'll trigger reconnect in their next render
-    // The connect() call will create a new WebSocket with the new account
+  /**
+   * Guards an onReset callback: checks that the subscription context is still
+   * current, clears cached data via `clear()`, and notifies subscribers.
+   * Channels that need extra cleanup (e.g. setting a field to null) pass it in
+   * the `clear` callback.
+   */
+  protected resetForNewContext(
+    context: { generation: number; address: string | null },
+    clear: () => void,
+  ): void {
+    if (!this.isSubscriptionContextCurrent(context)) return;
+    clear();
+    this.notifyClearedSubscribers();
   }
 
   protected abstract getClearedData(): T;
@@ -879,8 +977,9 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
   protected priceCache = new Map<string, PriceUpdate>();
 
   /**
-   * Maps a raw price update to the cached PriceUpdate shape, stamping the
-   * receive time and applying backward-compatible defaults.
+   * Stamps a raw price update with the receive time and applies
+   * backward-compatible defaults. Every controller field is forwarded, so a
+   * field the controller adds reaches subscribers without a change here.
    *
    * Backward-compatible default for `isTradable`: pre-8.3.0 streams don't
    * emit the field, so treat absence as tradable to avoid breaking existing
@@ -888,19 +987,42 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
    */
   private toPriceUpdate(update: PriceUpdate): PriceUpdate {
     return {
-      symbol: update.symbol,
-      price: update.price,
+      // Preserve every controller field, including the venue stamp used by lookups.
+      ...update,
       timestamp: Date.now(),
-      percentChange24h: update.percentChange24h,
-      bestBid: update.bestBid,
-      bestAsk: update.bestAsk,
-      spread: update.spread,
-      markPrice: update.markPrice,
-      funding: update.funding,
-      openInterest: update.openInterest,
-      volume24h: update.volume24h,
       isTradable: update.isTradable ?? true,
     };
+  }
+
+  private deliverPriceUpdates(updates: PriceUpdate[]) {
+    // Update cache and build price map. Cache and dispatch keys are
+    // composite `(providerId, symbol)` keys so updates for the same symbol
+    // from two venues no longer overwrite each other (TAT-4407). Direct
+    // mode updates carry no providerId and keep the bare-symbol key.
+    const priceMap: Record<string, PriceUpdate> = {};
+    const changedKeys = new Set<string>();
+    const defaultProvider = getRoutingDefaultProvider();
+    updates.forEach((update) => {
+      const priceUpdate = this.toPriceUpdate(update);
+      const cacheKey = buildVenueSymbolKey(update.symbol, update.providerId);
+      this.priceCache.set(cacheKey, priceUpdate);
+      priceMap[cacheKey] = priceUpdate;
+      changedKeys.add(cacheKey);
+      if (!update.providerId) {
+        changedKeys.add(buildVenueSymbolKey(update.symbol, defaultProvider));
+      }
+      // Subscribers that name no venue follow the active/default venue:
+      // they are indexed under the bare symbol, so the default venue's
+      // tick (and any direct-mode tick) also dispatches there.
+      if (!update.providerId || update.providerId === defaultProvider) {
+        changedKeys.add(update.symbol);
+      }
+    });
+
+    // Scope dispatch to subscribers registered for the symbols in this tick.
+    if (this.subscribers.size) {
+      this.notifySubscribersForSymbols(priceMap, changedKeys);
+    }
   }
 
   protected connect() {
@@ -945,9 +1067,11 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     const subscriptionContext = this.getSubscriptionContext();
     const deliveryToken = ++this.deliveryToken;
 
+    const registrationKey = getPriceRegistrationKey({ symbols: allSymbols });
     this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
       symbols: allSymbols,
       callback: (updates: PriceUpdate[]) => {
+        claimPriceRows(registrationKey, updates);
         if (
           deliveryToken !== this.deliveryToken ||
           !this.isSubscriptionGenerationCurrent(subscriptionContext)
@@ -965,16 +1089,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
         // Track first price data from WebSocket (only once per connection)
         this.finishFirstDataTrace();
 
-        // Update cache and build price map
-        const priceMap: Record<string, PriceUpdate> = {};
-        updates.forEach((update) => {
-          const priceUpdate = this.toPriceUpdate(update);
-          this.priceCache.set(update.symbol, priceUpdate);
-          priceMap[update.symbol] = priceUpdate;
-        });
-
-        // Scope dispatch to subscribers registered for the symbols in this tick.
-        this.notifySubscribersForSymbols(priceMap, Object.keys(priceMap));
+        this.deliverPriceUpdates(updates);
       },
     });
   }
@@ -989,7 +1104,10 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
   }
 
   protected getCachedDataForSubscription(
-    params: Pick<StreamSubscription<Record<string, PriceUpdate>>, 'symbols'>,
+    params: Pick<
+      StreamSubscription<Record<string, PriceUpdate>>,
+      'symbols' | 'providerId'
+    >,
   ): Record<string, PriceUpdate> | null {
     if (!params.symbols) {
       return this.getCachedData();
@@ -997,8 +1115,9 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
 
     const cached: Record<string, PriceUpdate> = {};
     params.symbols.forEach((symbol) => {
-      const price = this.priceCache.get(symbol);
+      const price = this.getSnapshotForSymbol(symbol, params.providerId);
       if (price) {
+        // Report under the bare symbol so consumers keep their existing shape.
         cached[symbol] = price;
       }
     });
@@ -1014,11 +1133,35 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
   }
 
   /**
-   * Latest cached update for one symbol. Unlike `getSnapshot()` this does not
-   * clone the whole price map, so it is safe to call during render.
+   * Latest cached update for one symbol, optionally scoped to a venue
+   * (TAT-4407). A subscriber that gives no venue gets the default venue's row
+   * when both venues report the symbol, so existing callers keep working.
+   * Unlike `getSnapshot()` this does not clone the whole price map, so it is
+   * safe to call during render.
    */
-  public getSnapshotForSymbol(symbol: string): PriceUpdate | null {
-    return this.priceCache.get(symbol) ?? null;
+  public getSnapshotForSymbol(
+    symbol: string,
+    providerId?: PerpsProviderType,
+  ): PriceUpdate | null {
+    const venuePrice = this.priceCache.get(
+      buildVenueSymbolKey(symbol, providerId),
+    );
+    if (venuePrice) {
+      return venuePrice;
+    }
+    if (providerId && providerId !== getRoutingDefaultProvider()) return null;
+    const bare = this.priceCache.get(symbol);
+    if (bare) {
+      return bare;
+    }
+    if (providerId) return null;
+    // Aggregated mode with both venues stamped and no bare row: prefer the
+    // default venue.
+    return (
+      this.priceCache.get(
+        buildVenueSymbolKey(symbol, getRoutingDefaultProvider()),
+      ) ?? null
+    );
   }
 
   public clearCache(): void {
@@ -1050,6 +1193,11 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
 
   subscribeToSymbols(params: {
     symbols: string[];
+    /**
+     * Venue the prices must come from (TAT-4407). Without one the default
+     * venue's row is delivered, which keeps existing callers working.
+     */
+    providerId?: PerpsProviderType;
     callback: (prices: Record<string, PriceUpdate>) => void;
     throttleMs?: number;
   }): () => void {
@@ -1069,12 +1217,24 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
       // Registering symbols lets the channel scope dispatch to only the
       // subscribers interested in the symbols present in a given tick.
       symbols: params.symbols,
+      providerId: params.providerId,
       callback: (allPrices) => {
-        // Filter to only requested symbols
+        // Filter to only requested symbols. The payload is keyed by composite
+        // `(providerId, symbol)` cache keys (TAT-4407), so resolve each
+        // requested symbol from the subscriber's venue — or the default venue
+        // for untagged subscribers — before delivering the bare-symbol shape.
         const filtered: Record<string, PriceUpdate> = {};
         params.symbols.forEach((symbol) => {
-          if (allPrices?.[symbol]) {
-            filtered[symbol] = allPrices[symbol];
+          const price =
+            allPrices?.[buildVenueSymbolKey(symbol, params.providerId)] ??
+            allPrices?.[symbol] ??
+            (!params.providerId
+              ? allPrices?.[
+                  buildVenueSymbolKey(symbol, getRoutingDefaultProvider())
+                ]
+              : undefined);
+          if (price) {
+            filtered[symbol] = price;
           }
         });
         params.callback(filtered);
@@ -1107,7 +1267,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     // We need the symbols to register subscribers, but we can return immediately
     controller
       .getMarkets({
-        useTerminalApi: selectPerpsTerminalBackendEnabledFlag(store.getState()),
+        useTerminalApi: true,
       })
       .then((markets) => {
         // If this promise is from a stale cycle, don't set up subscription
@@ -1162,10 +1322,15 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
         // per-symbol activeAssetCtx subscriptions (N symbols × N DEXs = N²
         // WebSocket connections). assetCtxs (1 per DEX) is always established
         // by the subscription service regardless of this flag.
+        const registrationKey = getPriceRegistrationKey({
+          symbols: this.allMarketSymbols,
+          includeMarketData: false,
+        });
         const unsub = controller.subscribeToPrices({
           symbols: this.allMarketSymbols,
           includeMarketData: false,
           callback: (updates: PriceUpdate[]) => {
+            claimPriceRows(registrationKey, updates);
             if (
               deliveryToken !== this.deliveryToken ||
               !this.isSubscriptionGenerationCurrent(subscriptionContext)
@@ -1183,17 +1348,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
             // Track first price data from WebSocket (only once per prewarm)
             this.finishFirstDataTrace();
 
-            const priceMap: Record<string, PriceUpdate> = {};
-            updates.forEach((update) => {
-              const priceUpdate = this.toPriceUpdate(update);
-              this.priceCache.set(update.symbol, priceUpdate);
-              priceMap[update.symbol] = priceUpdate;
-            });
-
-            if (this.subscribers.size > 0) {
-              // Scope dispatch to subscribers registered for the symbols in this tick.
-              this.notifySubscribersForSymbols(priceMap, Object.keys(priceMap));
-            }
+            this.deliverPriceUpdates(updates);
           },
         });
 
@@ -1290,6 +1445,11 @@ class OrderStreamChannel extends StreamChannel<Order[] | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrders({
+      onReset: () => {
+        this.resetForNewContext(subscriptionContext, () => {
+          this.cache.set('orders', this.getClearedData());
+        });
+      },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
         if (this.isSubscriptionContextCurrent(subscriptionContext))
           this.notifyError(error, sourceProviderId);
@@ -1383,10 +1543,13 @@ class OrderStreamChannel extends StreamChannel<Order[] | null> {
   /**
    * Apply optimistic price and/or size updates to an open order before the
    * venue confirms the edit. WebSocket delivery reconciles the cache afterward.
+   * @param providerId - Venue the order rests on (TAT-4407): even if both
+   * venues use the same order id, only that venue's order is edited.
    */
   public updateOrderOptimistic(
     orderId: string,
     edit: { limitPrice?: string; size?: string },
+    providerId?: PerpsProviderType,
   ): void {
     const { limitPrice, size } = edit;
     if (limitPrice === undefined && size === undefined) {
@@ -1402,7 +1565,9 @@ class OrderStreamChannel extends StreamChannel<Order[] | null> {
     }
 
     const orderIndex = cachedOrders.findIndex(
-      (order) => order.orderId === orderId,
+      (order) =>
+        order.orderId === orderId &&
+        rowMatchesVenue(order.providerId, providerId),
     );
     if (orderIndex === -1) {
       DevLogger.log(
@@ -1427,6 +1592,7 @@ class OrderStreamChannel extends StreamChannel<Order[] | null> {
 
     DevLogger.log('OrderStreamChannel: Applying optimistic order edit', {
       orderId,
+      providerId,
       limitPrice,
       size,
     });
@@ -1531,6 +1697,11 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToPositions({
+      onReset: () => {
+        this.resetForNewContext(subscriptionContext, () => {
+          this.cache.set('positions', this.getClearedData());
+        });
+      },
       callback: (positions: Position[]) => {
         if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
           return;
@@ -1668,11 +1839,15 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
    * @param coin - The coin/asset symbol
    * @param takeProfitPrice - The new take profit price (undefined to remove)
    * @param stopLossPrice - The new stop loss price (undefined to remove)
+   * @param providerId - Venue the position is held on (TAT-4407); the
+   * optimistic update is applied only to that venue's position, so a same-
+   * symbol position on another venue never shows the edit.
    */
   public updatePositionTPSLOptimistic(
     coin: string,
     takeProfitPrice: string | undefined,
     stopLossPrice: string | undefined,
+    providerId?: PerpsProviderType,
   ): void {
     const cachedPositions = this.cache.get('positions');
     if (!cachedPositions) {
@@ -1682,7 +1857,9 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
       return;
     }
 
-    const positionIndex = cachedPositions.findIndex((p) => p.symbol === coin);
+    const positionIndex = cachedPositions.findIndex(
+      (p) => p.symbol === coin && rowMatchesVenue(p.providerId, providerId),
+    );
     if (positionIndex === -1) {
       DevLogger.log(
         `PositionStreamChannel: Cannot apply optimistic update - position not found for ${coin}`,
@@ -1697,9 +1874,9 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
           ...position,
           takeProfitPrice,
           stopLossPrice,
-          // Update counts based on whether TP/SL is set
-          takeProfitCount: takeProfitPrice ? 1 : 0,
-          stopLossCount: stopLossPrice ? 1 : 0,
+          // takeProfitCount / stopLossCount stay the controller's until the
+          // next stream push: one optimistic price says nothing about how
+          // many trigger legs the position has.
         };
       }
       return position;
@@ -1707,6 +1884,7 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
 
     DevLogger.log('PositionStreamChannel: Applying optimistic TP/SL update', {
       coin,
+      providerId,
       takeProfitPrice,
       stopLossPrice,
     });
@@ -1729,6 +1907,12 @@ class FillStreamChannel extends StreamChannel<OrderFill[]> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrderFills({
+      onReset: () => {
+        this.resetForNewContext(subscriptionContext, () => {
+          // A reset invalidates history; only a replacement update can confirm it is empty.
+          this.cache.delete('fills');
+        });
+      },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
         if (this.isSubscriptionContextCurrent(subscriptionContext))
           this.notifyError(error, sourceProviderId);
@@ -1747,7 +1931,7 @@ class FillStreamChannel extends StreamChannel<OrderFill[]> {
         const incoming = sourceProviderId
           ? fills.map((fill) => ({ ...fill, providerId: sourceProviderId }))
           : fills;
-        const existing = this.cache.get('fills') || [];
+        const existing = this.cache.get('fills') ?? [];
         let updated: OrderFill[];
         if (isSnapshot) {
           // A provider snapshot replaces only that provider's history.
@@ -1835,6 +2019,10 @@ class FillStreamChannel extends StreamChannel<OrderFill[]> {
 class AccountStreamChannel extends StreamChannel<AccountState | null> {
   private prewarmUnsubscribe?: () => void;
   private firstDataTraceId?: string;
+  // Aggregated-stream completeness metadata delivered as the subscribeToAccount
+  // callback's second argument (core 25.x). Null in direct mode or before the
+  // first aggregated update.
+  private aggregateMetadata: AccountAggregateMetadata | null = null;
 
   protected endOpenFirstDataTrace(): void {
     if (this.firstDataTraceId) {
@@ -1872,7 +2060,17 @@ class AccountStreamChannel extends StreamChannel<AccountState | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToAccount({
-      callback: (account: AccountState | null) => {
+      onReset: () => {
+        this.resetForNewContext(subscriptionContext, () => {
+          // Keep the subscription, but never replay the old venue or preload.
+          this.cache.set('account', null);
+          this.aggregateMetadata = null;
+        });
+      },
+      callback: (
+        account: AccountState | null,
+        aggregate?: AccountAggregateMetadata,
+      ) => {
         if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
           return;
         }
@@ -1918,6 +2116,7 @@ class AccountStreamChannel extends StreamChannel<AccountState | null> {
         );
         // Use base cache Map with consistent key
         this.cache.set('account', account);
+        this.aggregateMetadata = aggregate ?? null;
         this.notifySubscribers(account as AccountState | null);
         this.triggerPersist();
       },
@@ -1941,6 +2140,52 @@ class AccountStreamChannel extends StreamChannel<AccountState | null> {
     return this.isAccountContextCurrent()
       ? (this.cache.get('account') ?? null)
       : null;
+  }
+
+  /**
+   * Completeness metadata from the latest aggregated account update
+   * (`status: 'complete' | 'partial'` plus the per-venue lists). Null for
+   * direct-mode streams and user-data snapshots, which have no incompleteness
+   * claim.
+   */
+  public getAggregateMetadata(): AccountAggregateMetadata | null {
+    return this.isAccountContextCurrent() ? this.aggregateMetadata : null;
+  }
+
+  /**
+   * Per-venue account view built from the aggregated state's
+   * `providerStates` (TAT-4407). Each entry carries the venue's stream status:
+   * its own `AccountState` when `available`, or a `pending`/`unavailable`
+   * verdict with no balances — a venue that has not reported or failed to load
+   * is never shown as zero.
+   *
+   * In direct mode there is no `providerStates`; the single state is reported
+   * as the active venue's entry, so the total equals it.
+   */
+  public getVenueAccountStates(): PerpsProviderAccountStateEntry[] {
+    const account = this.getSnapshot();
+    if (!account) {
+      return [];
+    }
+    if (
+      account.providerStates &&
+      Object.keys(account.providerStates).length > 0
+    ) {
+      return Object.values(account.providerStates);
+    }
+    const activeProvider = (Engine.context.PerpsController.state
+      .activeProvider ?? PROVIDER_CONFIG.DefaultProvider) as PerpsProviderType;
+    return [
+      {
+        status: 'available',
+        state: account,
+        providerId: account.providerId ?? activeProvider,
+      },
+    ];
+  }
+
+  public clearAggregateMetadata(): void {
+    this.aggregateMetadata = null;
   }
 
   public disconnect() {
@@ -1995,26 +2240,74 @@ class AccountStreamChannel extends StreamChannel<AccountState | null> {
   }
 }
 
-// Open Interest Cap channel for tracking markets at capacity
+// Open Interest Cap channel for tracking markets at capacity.
+// The controller's OI-cap stream is venue-scoped (subscribeToOICaps takes a
+// providerId but no symbol), so this channel keeps one controller subscription
+// per venue (TAT-4407) and delivers the venue's cap list to symbol-scoped
+// subscribers. "Is this market at its cap?" is answered for (providerId,
+// symbol): a subscriber pinned to Lighter never sees Hyperliquid's cap.
 class OICapStreamChannel extends StreamChannel<string[]> {
   private prewarmUnsubscribe?: () => void;
+  // Venue key -> latest cap list. Venue key is the providerId, or 'default'
+  // for the untagged (default-routed) subscription.
+  private readonly capsByVenue = new Map<string, string[]>();
+  private readonly wsSubscriptionsPerVenue = new Map<string, () => void>();
 
   protected connect() {
-    if (this.wsSubscription) return;
+    // One controller stream per venue that has a subscriber. Untagged
+    // subscribers (including the prewarm) share the default-routed stream.
+    // Base reconnect() calls this after disconnect(), so every venue's stream
+    // is restored, not only the default one.
+    const venues = new Set<PerpsProviderType | undefined>();
+    this.subscribers.forEach((subscriber) => venues.add(subscriber.providerId));
+    venues.forEach((providerId) => this.connectVenue(providerId));
+  }
 
-    if (!this.ensureReady()) return;
-
-    // Subscribe to OI cap updates (zero overhead - extracted from existing webData3)
+  private connectVenue(providerId: PerpsProviderType | undefined): void {
+    const venueKey = providerId ?? 'default';
+    if (this.wsSubscriptionsPerVenue.has(venueKey)) {
+      return;
+    }
+    if (!this.ensureReady()) {
+      return;
+    }
     const subscriptionContext = this.getSubscriptionContext();
-    this.wsSubscription = Engine.context.PerpsController.subscribeToOICaps({
+    const wsUnsubscribe = Engine.context.PerpsController.subscribeToOICaps({
+      ...(providerId ? { providerId } : {}),
       callback: (caps: string[]) => {
-        if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
+        if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
           return;
         }
-        this.cache.set('oiCaps', caps);
-        this.notifySubscribers(caps);
+        this.capsByVenue.set(venueKey, caps);
+        if (venueKey === 'default') {
+          // The generic cache keeps the pre-TAT-4407 shape: the default-routed
+          // venue's caps. Venue caps are never unioned — a Lighter market must
+          // not inherit Hyperliquid's at-cap flag.
+          this.cache.set('oiCaps', caps);
+        }
+        // Cap ticks are low-frequency and venue-wide; each subscriber gets its
+        // own venue's list (see getPayloadForSubscriber) and filters by symbol.
+        this.notifySubscribers(caps, 'fresh', providerId);
       },
     });
+    this.wsSubscriptionsPerVenue.set(venueKey, wsUnsubscribe);
+  }
+
+  protected getPayloadForSubscriber(
+    subscriber: StreamSubscription<string[]>,
+  ): string[] | undefined {
+    const venueCaps = this.capsByVenue.get(subscriber.providerId ?? 'default');
+    if (venueCaps) {
+      return venueCaps;
+    }
+    // A venue that has not reported yet gets nothing rather than another
+    // venue's caps. The broadcast payload may be another venue's tick, so an
+    // untagged subscriber falls back only to the default-venue cache (e.g. a
+    // seeded cache replayed on resume).
+    if (subscriber.providerId) {
+      return undefined;
+    }
+    return this.getCachedData() ?? undefined;
   }
 
   protected getCachedData(): string[] | null {
@@ -2025,6 +2318,42 @@ class OICapStreamChannel extends StreamChannel<string[]> {
 
   protected getClearedData(): string[] {
     return [];
+  }
+
+  protected getCachedDataForSubscription(
+    params: Pick<StreamSubscription<string[]>, 'symbols' | 'providerId'>,
+  ): string[] | null {
+    const venueCaps = this.capsByVenue.get(params.providerId ?? 'default');
+    if (venueCaps) {
+      return venueCaps;
+    }
+    return params.providerId ? null : this.getCachedData();
+  }
+
+  /**
+   * Subscribe to at-cap updates for one market on one venue (TAT-4407). The
+   * first subscription for a venue opens that venue's controller stream.
+   * Without a providerId the subscriber follows the default-routed stream,
+   * which keeps existing callers working.
+   */
+  public subscribeToSymbol(params: {
+    symbol: string;
+    providerId?: PerpsProviderType;
+    callback: (caps: string[]) => void;
+    throttleMs?: number;
+    onError?: (error: Error) => void;
+  }): () => void {
+    const unsubscribe = this.subscribe({
+      symbols: [params.symbol],
+      providerId: params.providerId,
+      callback: params.callback,
+      throttleMs: params.throttleMs,
+      onError: params.onError,
+    });
+
+    this.connectVenue(params.providerId);
+
+    return unsubscribe;
   }
 
   public getSnapshot(): string[] | null {
@@ -2070,19 +2399,29 @@ class OICapStreamChannel extends StreamChannel<string[]> {
   public clearCache(): void {
     // Cleanup pre-warm subscription
     this.cleanupPrewarm();
+    this.wsSubscriptionsPerVenue.forEach((unsubscribe) => unsubscribe());
+    this.wsSubscriptionsPerVenue.clear();
+    this.capsByVenue.clear();
     // Call parent clearCache
     super.clearCache();
+  }
+
+  public disconnect(): void {
+    this.wsSubscriptionsPerVenue.forEach((unsubscribe) => unsubscribe());
+    this.wsSubscriptionsPerVenue.clear();
+    super.disconnect();
   }
 }
 
 // Top of book channel for best bid/ask data
+type PerpsTopOfBook = Pick<PriceUpdate, 'bestBid' | 'bestAsk' | 'spread'>;
+
 class TopOfBookStreamChannel extends StreamChannel<
-  { bestBid?: string; bestAsk?: string; spread?: string } | undefined
+  Record<string, PerpsTopOfBook> | undefined
 > {
   private currentSymbol: string | null = null;
-  private cachedTopOfBook:
-    | { bestBid?: string; bestAsk?: string; spread?: string }
-    | undefined = undefined;
+  private readonly routes = new Map<string, string>();
+  private cachedTopOfBook: Record<string, PerpsTopOfBook> | undefined;
   private firstDataTraceId?: string;
 
   protected endOpenFirstDataTrace(): void {
@@ -2120,15 +2459,22 @@ class TopOfBookStreamChannel extends StreamChannel<
     const subscribedSymbol = this.currentSymbol;
     const subscriptionContext = this.getSubscriptionContext();
 
+    const registrationKey = getPriceRegistrationKey({
+      symbols: [subscribedSymbol],
+      includeOrderBook: true,
+    });
     this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
       symbols: [subscribedSymbol],
       includeOrderBook: true,
       callback: (updates: PriceUpdate[]) => {
+        claimPriceRows(registrationKey, updates);
         if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
           return;
         }
-        const update = updates.find((u) => u.symbol === subscribedSymbol);
-        if (update) {
+        const selectedUpdates = updates.filter(
+          ({ symbol }) => symbol === subscribedSymbol,
+        );
+        if (selectedUpdates.length > 0) {
           // Track first top-of-book data (only once per connection)
           if (
             this.wsConnectionStartTime !== null &&
@@ -2149,35 +2495,67 @@ class TopOfBookStreamChannel extends StreamChannel<
             this.firstDataTraceId = undefined;
           }
 
-          const topOfBook = {
-            bestBid: update.bestBid,
-            bestAsk: update.bestAsk,
-            spread: update.spread,
-          };
-          this.cachedTopOfBook = topOfBook;
-          this.notifySubscribersForSymbols(topOfBook, [subscribedSymbol]);
+          // Books are keyed per venue so one stream serves every venue of the
+          // symbol. An untagged update belongs to the default venue, and only
+          // that venue's book reaches subscribers that name none.
+          const defaultProvider = getRoutingDefaultProvider();
+          const books: Record<string, PerpsTopOfBook> = {};
+          for (const update of selectedUpdates) {
+            const { bestBid, bestAsk, spread } = update;
+            const providerId = update.providerId ?? defaultProvider;
+            const key = buildVenueSymbolKey(subscribedSymbol, providerId);
+            // The venue resends the book on every tick; most ticks leave the
+            // best bid/ask unchanged, so only real changes reach subscribers.
+            const cached = this.cachedTopOfBook?.[key];
+            if (
+              cached?.bestBid === bestBid &&
+              cached?.bestAsk === bestAsk &&
+              cached?.spread === spread
+            ) {
+              continue;
+            }
+            const book = { bestBid, bestAsk, spread };
+            books[key] = book;
+            if (providerId === defaultProvider) {
+              books[subscribedSymbol] = book;
+            }
+          }
+          const changedKeys = Object.keys(books);
+          if (changedKeys.length === 0) {
+            return;
+          }
+          this.cachedTopOfBook = { ...this.cachedTopOfBook, ...books };
+          this.notifySubscribersForSymbols(books, changedKeys);
         }
       },
     });
   }
 
-  protected getCachedData():
-    | { bestBid?: string; bestAsk?: string; spread?: string }
-    | undefined {
-    return this.cachedTopOfBook;
+  protected getCachedData(): Record<string, PerpsTopOfBook> | null {
+    return this.cachedTopOfBook ?? null;
   }
 
-  protected getClearedData():
-    | { bestBid?: string; bestAsk?: string; spread?: string }
-    | undefined {
+  protected getCachedDataForSubscription({
+    symbols,
+    providerId,
+  }: Pick<
+    StreamSubscription<Record<string, PerpsTopOfBook> | undefined>,
+    'symbols' | 'providerId'
+  >): Record<string, PerpsTopOfBook> | null {
+    return symbols?.some(
+      (symbol) =>
+        this.cachedTopOfBook?.[buildVenueSymbolKey(symbol, providerId)],
+    )
+      ? this.getCachedData()
+      : null;
+  }
+
+  protected getClearedData(): undefined {
     return undefined;
   }
 
-  public getSnapshot():
-    | { bestBid?: string; bestAsk?: string; spread?: string }
-    | undefined
-    | null {
-    return this.cachedTopOfBook ?? null;
+  public getSnapshot(): Record<string, PerpsTopOfBook> | null {
+    return this.getCachedData();
   }
 
   public clearCache(): void {
@@ -2189,56 +2567,45 @@ class TopOfBookStreamChannel extends StreamChannel<
 
   subscribeToSymbol(params: {
     symbol: string;
-    callback: (
-      orderBook:
-        | { bestBid?: string; bestAsk?: string; spread?: string }
-        | undefined,
-    ) => void;
+    providerId?: PerpsProviderType;
+    callback: (orderBook: PerpsTopOfBook | undefined) => void;
+    throttleMs?: number;
   }): () => void {
-    if (!params.symbol) {
-      return () => undefined;
-    }
-    if (this.currentSymbol && this.currentSymbol !== params.symbol) {
-      DevLogger.log(
-        'TopOfBookStreamChannel: Warning - different symbol requested, staying on current',
-        {
-          currentSymbol: this.currentSymbol,
-          requestedSymbol: params.symbol,
-        },
-      );
+    const { symbol, providerId, callback, throttleMs } = params;
+    if (!symbol) return () => undefined;
 
-      // Force disconnect to clear old symbol
-      this.disconnect();
-
-      // Set new symbol
-      this.currentSymbol = params.symbol;
-    } else if (!this.currentSymbol) {
-      this.currentSymbol = params.symbol;
+    const key = buildVenueSymbolKey(symbol, providerId);
+    this.routes.set(key, symbol);
+    if (this.currentSymbol !== symbol) {
+      if (this.currentSymbol !== null) this.clearCache();
+      this.currentSymbol = symbol;
     }
 
     const unsubscribe = this.subscribe({
-      symbols: [params.symbol],
-      callback: params.callback,
+      symbols: [symbol],
+      providerId,
+      callback: (books) => callback(books?.[key]),
+      throttleMs,
     });
 
     return () => {
       unsubscribe();
+      if (!this.symbolSubscribers.has(key)) this.routes.delete(key);
       this.refocusToRemainingSymbol();
     };
   }
 
   private refocusToRemainingSymbol(): void {
-    if (this.subscribers.size === 0) {
+    if (this.subscribers.size === 0) return;
+    if (
+      this.currentSymbol &&
+      [...this.routes.values()].includes(this.currentSymbol)
+    ) {
       return;
     }
-    if (this.currentSymbol && this.symbolSubscribers.has(this.currentSymbol)) {
-      return;
-    }
-    const nextSymbol = this.symbolSubscribers.keys().next().value;
-    if (!nextSymbol) {
-      return;
-    }
-    this.disconnect();
+    const nextSymbol = this.routes.values().next().value;
+    if (!nextSymbol) return;
+    this.clearCache();
     this.currentSymbol = nextSymbol;
     this.connect();
   }
@@ -2250,10 +2617,7 @@ class TopOfBookStreamChannel extends StreamChannel<
   }
 
   public reconnect(): void {
-    const symbol =
-      this.currentSymbol && this.symbolSubscribers.has(this.currentSymbol)
-        ? this.currentSymbol
-        : this.symbolSubscribers.keys().next().value;
+    const symbol = this.currentSymbol ?? this.routes.values().next().value;
     this.disconnect();
     super.clearCache();
     if (symbol && this.subscribers.size > 0) {
@@ -2276,6 +2640,9 @@ class TopOfBookStreamChannel extends StreamChannel<
  */
 class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
   private currentSymbol: string | null = null;
+  // Venue the channel is focused on (TAT-4407). Only updates from this venue
+  // are cached and delivered.
+  private currentProviderId: PerpsProviderType | undefined = undefined;
   private cachedPriceUpdate: PriceUpdate | undefined = undefined;
 
   protected connect() {
@@ -2290,26 +2657,84 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
     });
 
     const subscribedSymbol = this.currentSymbol;
+    const subscribedProviderId = this.currentProviderId;
+    // Data and errors both reach only the subscribers of this venue-symbol.
+    const subscribedKey = buildVenueSymbolKey(
+      subscribedSymbol,
+      subscribedProviderId,
+    );
     const subscriptionContext = this.getSubscriptionContext();
-
-    this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
+    const priceParams = {
       symbols: [subscribedSymbol],
       includeMarketData: true,
-      callback: (updates: PriceUpdate[]) => {
-        if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
-          return;
-        }
-        const update = updates.find((u) => u.symbol === subscribedSymbol);
-        if (update) {
-          this.cachedPriceUpdate = update;
-          // Scope dispatch to subscribers registered for this update's symbol.
-          // Prevents a stale subscriber left mounted after navigating to a
-          // different symbol (e.g. React Navigation keeping a prior screen
-          // mounted) from receiving/caching another symbol's price.
-          this.notifySubscribersForSymbols(update, [update.symbol]);
-        }
-      },
-    });
+    };
+    const registrationKey = getPriceRegistrationKey(priceParams);
+
+    try {
+      this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
+        ...priceParams,
+        callback: (updates: PriceUpdate[]) => {
+          claimPriceRows(registrationKey, updates);
+          if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
+            return;
+          }
+          const update = updates.find(
+            (u) =>
+              u.symbol === subscribedSymbol &&
+              venueMatchesSubscription(
+                subscribedProviderId,
+                u.providerId,
+                getRoutingDefaultProvider(),
+              ),
+          );
+          // In aggregated mode every venue's tick re-sends the other venues'
+          // last rows as the same objects. The same row is not new data for
+          // this venue: it must not re-render subscribers.
+          if (update && update !== this.cachedPriceUpdate) {
+            // Only a row this stream received first proves it recovered, so
+            // the error recorded by an earlier failure no longer applies to
+            // new subscribers (base subscribe() replays getError()). A row
+            // another price stream received first is that stream's cached
+            // price: it is shown, but this venue's error stays.
+            if (isPriceRowFrom(registrationKey, update)) {
+              this.clearProviderError(subscribedProviderId);
+            }
+            this.cachedPriceUpdate = update;
+            // Scope dispatch to subscribers registered for this update's symbol.
+            // Prevents a stale subscriber left mounted after navigating to a
+            // different symbol (e.g. React Navigation keeping a prior screen
+            // mounted) from receiving/caching another symbol's price.
+            this.notifySubscribersForSymbols(update, [subscribedKey]);
+          }
+        },
+        // Aggregated mode reports each venue's failure with that venue's id.
+        // Another venue failing leaves the focused venue's market healthy.
+        onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
+          if (
+            this.isSubscriptionGenerationCurrent(subscriptionContext) &&
+            venueMatchesSubscription(
+              subscribedProviderId,
+              sourceProviderId,
+              getRoutingDefaultProvider(),
+            )
+          ) {
+            this.notifyError(error, subscribedProviderId, subscribedKey);
+          }
+        },
+      });
+    } catch (error) {
+      // Base StreamChannel.subscribe() registers the subscriber before calling
+      // connect(), so a throw here would escape subscribe() with the subscriber
+      // still registered: the caller never receives its unsubscribe function
+      // and the entry leaks on every effect re-run. Surface the failure to
+      // subscribers through onError instead; wsSubscription stays unset so the
+      // next subscribe retries the connection.
+      this.notifyError(
+        error instanceof Error ? error : new Error(String(error)),
+        subscribedProviderId,
+        subscribedKey,
+      );
+    }
   }
 
   protected getCachedData(): PriceUpdate | undefined {
@@ -2331,17 +2756,23 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
 
   public subscribeToSymbol(params: {
     symbol: string;
+    providerId?: PerpsProviderType;
     callback: (update: PriceUpdate | undefined) => void;
+    onError?: (error: Error) => void;
   }): () => void {
-    if (this.currentSymbol && this.currentSymbol !== params.symbol) {
+    const focusChanged =
+      this.currentSymbol !== params.symbol ||
+      this.currentProviderId !== params.providerId;
+    if (this.currentSymbol && focusChanged) {
       DevLogger.log('FocusedPriceStreamChannel: Symbol changed, reconnecting', {
         currentSymbol: this.currentSymbol,
         requestedSymbol: params.symbol,
       });
       this.disconnect();
+    }
+    if (!this.currentSymbol || focusChanged) {
       this.currentSymbol = params.symbol;
-    } else if (!this.currentSymbol) {
-      this.currentSymbol = params.symbol;
+      this.currentProviderId = params.providerId;
     }
 
     const unsubscribe = this.subscribe({
@@ -2350,7 +2781,9 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
       // requested it, even while another symbol's subscriber is still
       // mounted and registered on this same channel.
       symbols: [params.symbol],
+      providerId: params.providerId,
       callback: params.callback,
+      onError: params.onError,
     });
 
     return () => {
@@ -2375,41 +2808,166 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
       // called disconnect() when the last one unsubscribed.
       return;
     }
-    if (this.currentSymbol && this.symbolSubscribers.has(this.currentSymbol)) {
+    const currentKey = buildVenueSymbolKey(
+      this.currentSymbol ?? '',
+      this.currentProviderId,
+    );
+    if (this.currentSymbol && this.symbolSubscribers.has(currentKey)) {
       // The focused symbol still has at least one subscriber.
       return;
     }
 
-    const nextSymbol = this.symbolSubscribers.keys().next().value;
-    if (!nextSymbol) {
+    const nextKey = this.symbolSubscribers.keys().next().value;
+    if (!nextKey) {
       return;
     }
 
     DevLogger.log(
       'FocusedPriceStreamChannel: Re-focusing to remaining subscriber symbol',
-      { nextSymbol },
+      { nextSymbol: nextKey },
     );
     this.disconnect();
-    this.currentSymbol = nextSymbol;
+    const parsed = parseVenueSymbolKey(nextKey);
+    this.currentSymbol = parsed.symbol;
+    this.currentProviderId = parsed.providerId;
     this.connect();
   }
 
   public disconnect() {
     this.currentSymbol = null;
+    this.currentProviderId = undefined;
     this.cachedPriceUpdate = undefined;
+    // Errors belong to the stream that raised them. Every focus change and the
+    // final unsubscribe pass through here, so the next market's subscriber is
+    // not handed the previous market's failure by subscribe()'s replay.
+    this.clearErrors();
     super.disconnect();
   }
 
   public reconnect(): void {
-    const symbol =
-      this.currentSymbol ?? this.symbolSubscribers.keys().next().value;
+    const currentKey = buildVenueSymbolKey(
+      this.currentSymbol ?? '',
+      this.currentProviderId,
+    );
+    const nextKey =
+      this.currentSymbol && this.symbolSubscribers.has(currentKey)
+        ? currentKey
+        : this.symbolSubscribers.keys().next().value;
     this.cachedPriceUpdate = undefined;
     this.disconnect();
     super.clearCache();
-    if (symbol && this.subscribers.size > 0) {
-      this.currentSymbol = symbol;
+    if (nextKey && this.subscribers.size > 0) {
+      const parsed = parseVenueSymbolKey(nextKey);
+      this.currentSymbol = parsed.symbol;
+      this.currentProviderId = parsed.providerId;
       this.connect();
     }
+  }
+}
+
+type MarginLimitsByVenueSymbol = Record<
+  string,
+  MarginAdjustmentLimits | undefined
+>;
+
+/**
+ * Margin an isolated position can take in and release, one Core stream per
+ * venue and symbol. `undefined` means unknown: nothing delivered yet, or the
+ * stream reported an error.
+ */
+class MarginLimitsStreamChannel extends StreamChannel<MarginLimitsByVenueSymbol> {
+  private limits: MarginLimitsByVenueSymbol = {};
+  private readonly streams = new Map<string, () => void>();
+  private readonly failedKeys = new Set<string>();
+
+  protected connect() {
+    if (!this.ensureReady()) return;
+
+    const context = this.getSubscriptionContext();
+    for (const key of this.symbolSubscribers.keys()) {
+      if (this.streams.has(key)) continue;
+      const publish = (limits?: MarginAdjustmentLimits) => {
+        if (!this.isSubscriptionContextCurrent(context)) return;
+        this.limits = { ...this.limits, [key]: limits };
+        this.notifySubscribersForSymbols(this.limits, [key]);
+      };
+      this.streams.set(
+        key,
+        Engine.context.PerpsController.subscribeToMarginAdjustmentLimits({
+          ...parseVenueSymbolKey(key),
+          callback: (limits) => {
+            this.failedKeys.delete(key);
+            publish(limits);
+          },
+          onReset: () => publish(undefined),
+          onError: (error) => {
+            DevLogger.log('Margin adjustment limits stream failed:', error);
+            this.failedKeys.add(key);
+            publish(undefined);
+          },
+        }),
+      );
+    }
+  }
+
+  private closeStream(key: string): void {
+    this.streams.get(key)?.();
+    this.streams.delete(key);
+    this.failedKeys.delete(key);
+    this.limits = { ...this.limits, [key]: undefined };
+  }
+
+  /** Open the streams that reported an error again; healthy ones are kept. */
+  public reopenFailed(): void {
+    if (this.failedKeys.size === 0) return;
+    [...this.failedKeys].forEach((key) => this.closeStream(key));
+    this.connect();
+  }
+
+  public subscribeToSymbol(params: {
+    symbol: string;
+    providerId?: PerpsProviderType;
+    callback: (limits: MarginAdjustmentLimits | undefined) => void;
+  }): () => void {
+    const { symbol, providerId, callback } = params;
+    const key = buildVenueSymbolKey(symbol, providerId);
+    const unsubscribe = this.subscribe({
+      symbols: [symbol],
+      providerId,
+      callback: (limits) => callback(limits[key]),
+    });
+    return () => {
+      unsubscribe();
+      if (!this.symbolSubscribers.has(key)) this.closeStream(key);
+    };
+  }
+
+  protected getCachedData(): MarginLimitsByVenueSymbol {
+    return this.limits;
+  }
+
+  protected getClearedData(): MarginLimitsByVenueSymbol {
+    return {};
+  }
+
+  public getSnapshot(): MarginLimitsByVenueSymbol {
+    return this.limits;
+  }
+
+  public disconnect(): void {
+    [...this.streams.keys()].forEach((key) => this.closeStream(key));
+    this.limits = {};
+    super.disconnect();
+  }
+
+  public clearCache(): void {
+    this.disconnect();
+    super.clearCache();
+  }
+
+  public reconnect(): void {
+    this.clearCache();
+    if (this.subscribers.size > 0) this.connect();
   }
 }
 
@@ -2419,14 +2977,8 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
   private fetchPromise: Promise<void> | null = null;
   private fetchGeneration = 0;
   private cachedSourceKey: string | null = null;
-  private readonly terminalGlobalSnapshotUrl: string | undefined;
   private readonly CACHE_DURATION =
     PERFORMANCE_CONFIG.MarketDataCacheDurationMs;
-
-  constructor(onDataPersist?: () => void, terminalGlobalSnapshotUrl?: string) {
-    super(onDataPersist);
-    this.terminalGlobalSnapshotUrl = terminalGlobalSnapshotUrl;
-  }
 
   private isCompleteGlobalSnapshot(data: PerpsMarketData[]): boolean {
     return (
@@ -2437,19 +2989,9 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
     );
   }
 
-  private isGlobalSnapshotActive(): boolean {
-    const { activeProvider = PROVIDER_CONFIG.DefaultProvider } =
-      Engine.context.PerpsController.state;
-    return (
-      Boolean(this.terminalGlobalSnapshotUrl) &&
-      activeProvider === 'hyperliquid'
-    );
-  }
-
   private getCurrentSourceKey(): string {
     const controller = Engine.context.PerpsController;
     const state = store.getState();
-    const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(state);
     const hip3ConfigVersion = selectHip3ConfigVersion(state);
     const activeProvider =
       controller.state.activeProvider ?? PROVIDER_CONFIG.DefaultProvider;
@@ -2457,34 +2999,24 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       activeProvider,
       controller.state.isTestnet,
     );
-    let source = 'direct';
-    if (this.isGlobalSnapshotActive()) {
-      source = 'global-snapshot';
-    } else if (terminalEnabled) {
-      source = 'terminal';
-    }
-    return `${providerNetworkKey}:${hip3ConfigVersion}:${source}`;
+    return `${providerNetworkKey}:${hip3ConfigVersion}`;
   }
 
   protected connect() {
-    const hasGlobalSnapshot = this.isGlobalSnapshotActive();
-    if (!hasGlobalSnapshot && !this.ensureReady()) return;
-
-    // Check if connection manager is still connecting - retry later if so
-    if (!hasGlobalSnapshot && PerpsConnectionManager.isCurrentlyConnecting()) {
-      this.deferConnect(PERPS_CONSTANTS.ConnectRetryDelayMs);
-      return;
-    }
+    // Providers must be built before any fetch: a standalone read before that
+    // falls back to a Hyperliquid-only provider, which would be cached as the
+    // aggregated list.
+    if (!this.ensureReady()) return;
 
     const controller = Engine.context.PerpsController;
     const currentProviderId =
       controller.state?.activeProvider || PROVIDER_CONFIG.DefaultProvider;
     const currentSourceKey = this.getCurrentSourceKey();
 
-    // Invalidate cache if provider, network, OR terminal flag changed
+    // Invalidate cache if provider, network, OR source changed
     if (this.cachedSourceKey && this.cachedSourceKey !== currentSourceKey) {
       DevLogger.log(
-        'PerpsStreamManager: Provider/network/flag changed, invalidating cache',
+        'PerpsStreamManager: Provider/network/source changed, invalidating cache',
         {
           from: this.cachedSourceKey,
           to: currentSourceKey,
@@ -2541,24 +3073,18 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       try {
         const controller = Engine.context.PerpsController;
 
-        // Read terminal flag once at the start of this fetch cycle.
-        const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(
-          store.getState(),
-        );
-        const hasGlobalSnapshot = this.isGlobalSnapshotActive();
         const sourceKey = this.getCurrentSourceKey();
 
         // One-time read of controller-level preloaded cache (REST snapshot).
         // This avoids an HTTP round-trip when the controller already has fresh data.
-        // Include terminal flag in the key so a flag flip forces a fresh fetch.
+        // The key includes the data source so a source change forces a fresh fetch.
         const controllerNetworkKey = sourceKey;
 
         const cachedForProvider =
           controller.getCachedMarketDataForActiveProvider?.();
-        const controllerCacheSourceMatches = hasGlobalSnapshot
-          ? Array.isArray(cachedForProvider) &&
-            this.isCompleteGlobalSnapshot(cachedForProvider)
-          : !terminalEnabled;
+        const controllerCacheSourceMatches =
+          Array.isArray(cachedForProvider) &&
+          this.isCompleteGlobalSnapshot(cachedForProvider);
         if (
           !skipControllerCache &&
           controllerCacheSourceMatches &&
@@ -2591,25 +3117,25 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
           'PerpsStreamManager: Fetching fresh market data from API',
         );
 
-        // Snapshot provider + network + flag BEFORE the async call to avoid race conditions.
-        // If the user switches providers, toggles testnet, or the terminal flag flips while
+        // Snapshot provider + network + source BEFORE the async call to avoid race conditions.
+        // If the user switches providers, toggles testnet, or the data source changes while
         // getMarketDataWithPrices() is in-flight, we must not cache data under the new key.
         const preFetchNetworkKey = sourceKey;
 
         const data = await controller.getMarketDataWithPrices({
-          useTerminalApi: terminalEnabled,
-          ...(hasGlobalSnapshot ? { standalone: true } : {}),
+          useTerminalApi: true,
+          standalone: true,
         });
         const fetchTime = Date.now() - fetchStartTime;
 
-        // If provider, network, or terminal flag changed during fetch, discard stale data
+        // If provider, network, or source changed during fetch, discard stale data
         const postFetchNetworkKey = this.getCurrentSourceKey();
         if (
           preFetchNetworkKey !== postFetchNetworkKey ||
           fetchGeneration !== this.fetchGeneration
         ) {
           DevLogger.log(
-            'PerpsStreamManager: Provider/network/flag changed during fetch, discarding data',
+            'PerpsStreamManager: Provider/network/source changed during fetch, discarding data',
             {
               fetchedFor: preFetchNetworkKey,
               current: postFetchNetworkKey,
@@ -2646,10 +3172,14 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       } catch (error) {
         const fetchTime = Date.now() - fetchStartTime;
         const existing = this.cache.get('markets');
+        const normalizedError = ensureError(
+          error,
+          'PerpsStreamManager.fetchMarketData',
+        );
         const cacheStalenessMs = this.lastFetchTime
           ? Date.now() - this.lastFetchTime
           : null;
-        Logger.error(ensureError(error, 'PerpsStreamManager.fetchMarketData'), {
+        Logger.error(normalizedError, {
           tags: {
             feature: PERPS_CONSTANTS.FeatureName,
           },
@@ -2673,6 +3203,8 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
             },
           );
           this.notifySubscribers(existing, 'cache');
+        } else {
+          this.notifyError(normalizedError);
         }
       }
     })();
@@ -2704,16 +3236,12 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       return cached;
     }
 
-    // Only a source-marked atomic snapshot is safe under the v2 or legacy
-    // Terminal modes. Direct/unknown data must wait for a source-correct fetch.
-    const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(
-      store.getState(),
-    );
+    // Only a source-marked atomic snapshot is safe under the Terminal source.
+    // Direct/unknown data must wait for a source-correct fetch.
     const controller = Engine.context.PerpsController;
     const fromController =
       controller.getCachedMarketDataForActiveProvider?.() ?? null;
     if (
-      (this.isGlobalSnapshotActive() || terminalEnabled) &&
       fromController !== null &&
       !this.isCompleteGlobalSnapshot(fromController)
     ) {
@@ -2818,14 +3346,14 @@ export class PerpsStreamManager {
   public readonly oiCaps = new OICapStreamChannel();
   public readonly topOfBook = new TopOfBookStreamChannel();
   public readonly focusedPrice = new FocusedPriceStreamChannel();
+  public readonly marginLimits = new MarginLimitsStreamChannel();
   public readonly candles = new CandleStreamChannel(
     () => PerpsConnectionManager.getConnectionState().isInitialized,
   );
 
-  constructor(terminalGlobalSnapshotUrl?: string) {
-    this.marketData = new MarketDataChannel(
-      () => this.persistMarketDataToDisk(),
-      terminalGlobalSnapshotUrl,
+  constructor() {
+    this.marketData = new MarketDataChannel(() =>
+      this.persistMarketDataToDisk(),
     );
   }
 
@@ -2861,6 +3389,9 @@ export class PerpsStreamManager {
     this.positions.seedCache('positions', snapshot.positions);
     this.orders.seedCache('orders', snapshot.orders);
     this.account.seedCache('account', snapshot.accountState);
+    // The user-data snapshot is Hyperliquid-only: it carries no aggregate
+    // completeness claim, so drop any stale aggregated-stream metadata.
+    this.account.clearAggregateMetadata();
 
     const proofSource =
       source === 'cache' ? 'memory_cache' : 'provider_snapshot';
@@ -2974,6 +3505,12 @@ export class PerpsStreamManager {
         if (safeError.message === DYNAMIC_DEX_SNAPSHOT_UNAVAILABLE) {
           DevLogger.log(
             'PerpsStreamManager: Atomic user snapshot unavailable for dynamic DEX identity',
+          );
+          return;
+        }
+        if (safeError.message === USER_DATA_SNAPSHOT_CONTEXT_CHANGED) {
+          DevLogger.log(
+            'PerpsStreamManager: User data snapshot aborted because the context changed',
           );
           return;
         }
@@ -3091,13 +3628,14 @@ export class PerpsStreamManager {
     this.oiCaps.reconnect();
     this.topOfBook.reconnect();
     this.focusedPrice.reconnect();
+    this.marginLimits.reconnect();
     this.candles.reconnect();
     this.requestUserDataSnapshot();
   }
 }
 
 // Singleton instance
-const streamManager = new PerpsStreamManager(getTerminalGlobalSnapshotUrl());
+const streamManager = new PerpsStreamManager();
 
 // Export singleton for pre-warming in PerpsConnectionManager
 export const getStreamManagerInstance = () => streamManager;
@@ -3114,7 +3652,7 @@ export const PerpsStreamProvider: React.FC<{
     getE2EMockStreamManager() as PerpsStreamManager | null;
 
   const selectedManager: PerpsStreamManager =
-    testStreamManager || e2eMockStreamManager || streamManager;
+    testStreamManager ?? e2eMockStreamManager ?? streamManager;
 
   DevLogger.log('PerpsStreamProvider: Using stream manager:', {
     isTestManager: !!testStreamManager,

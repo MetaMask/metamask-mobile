@@ -11,15 +11,23 @@ import {
   getNativeSourceToken,
 } from '../../utils/tokenUtils';
 import { selectChainId } from '../../../../../selectors/networkController';
-import { BridgeViewMode, BridgeToken } from '../../types';
+import { BridgeViewMode, BridgeToken, TokenSelectorType } from '../../types';
 import { BtcScope, SolScope } from '@metamask/keyring-api';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
+import { useMoneyAsDefaultDestinationAbTest } from '../useMoneyAsDefaultDestinationAbTest';
+import {
+  MONEY_AS_DEFAULT_DEST_READY_TIMEOUT_MS,
+  useMoneyAsDefaultDestReady,
+} from '../useMoneyAsDefaultDestReady';
+import { useSwapsFeatureId } from '../useSwapsFeatureId';
 
 // Need to pass in the initial source token to avoid a race condition with useInitialSourceToken
 // Can't just use selectSourceToken because of race condition
 export const useInitialDestToken = (
   initialSourceToken?: BridgeToken,
   initialDestToken?: BridgeToken,
+  initializationKey?: string,
 ) => {
   const dispatch = useDispatch();
   const selectedChainId = useSelector(selectChainId);
@@ -27,19 +35,42 @@ export const useInitialDestToken = (
   const destToken = useSelector(selectDestToken);
   const sourceToken = useSelector(selectSourceToken);
   const bip44DefaultPair = useSelector(selectBip44DefaultPair);
+  const featureId = useSwapsFeatureId();
+  const { shouldUseMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const isMoneyDestReady = useMoneyAsDefaultDestReady();
+  const moneyToken = useBridgeMoneyToken({
+    type: TokenSelectorType.Dest,
+    featureId,
+  });
   const hasInitializedRef = useRef(false);
+  const initializationKeyRef = useRef<string | undefined>(undefined);
+  const [hasMoneyDestTimedOut, setHasMoneyDestTimedOut] = useState(false);
 
   const isSwap =
     bridgeViewMode === BridgeViewMode.Swap ||
     bridgeViewMode === BridgeViewMode.Unified;
 
   useEffect(() => {
-    if (hasInitializedRef.current) {
+    if (!isSwap || isMoneyDestReady || hasMoneyDestTimedOut) {
+      return;
+    }
+    const timeoutId = setTimeout(() => {
+      setHasMoneyDestTimedOut(true);
+    }, MONEY_AS_DEFAULT_DEST_READY_TIMEOUT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [isSwap, isMoneyDestReady, hasMoneyDestTimedOut]);
+
+  useEffect(() => {
+    if (
+      hasInitializedRef.current &&
+      initializationKeyRef.current === initializationKey
+    ) {
       return;
     }
 
     if (initialDestToken) {
       hasInitializedRef.current = true;
+      initializationKeyRef.current = initializationKey;
       dispatch(setDestToken(initialDestToken));
       return;
     }
@@ -48,7 +79,12 @@ export const useInitialDestToken = (
       return;
     }
 
+    if (isSwap && !isMoneyDestReady && !hasMoneyDestTimedOut) {
+      return;
+    }
+
     hasInitializedRef.current = true;
+    initializationKeyRef.current = initializationKey;
 
     // If dest token is already set in Redux (pre-populated before navigation), skip initialization
     if (destToken) {
@@ -60,6 +96,16 @@ export const useInitialDestToken = (
     // and fall back to the one already in Redux, e.g. when this view remounts
     // after a sibling Bridge tab anchored the source to a different chain.
     const effectiveSourceToken = initialSourceToken ?? sourceToken;
+
+    if (
+      isSwap &&
+      shouldUseMoneyAsDefaultDest &&
+      moneyToken &&
+      !effectiveSourceToken?.isMoneyToken
+    ) {
+      dispatch(setDestToken(moneyToken));
+      return;
+    }
 
     // Entering Swaps NOT from asset details page or deeplink. The pair's dest
     // asset sits on a fixed chain, so it's only a valid destination while
@@ -111,6 +157,7 @@ export const useInitialDestToken = (
   }, [
     bridgeViewMode,
     initialDestToken,
+    initializationKey,
     dispatch,
     initialSourceToken,
     sourceToken,
@@ -118,5 +165,9 @@ export const useInitialDestToken = (
     destToken,
     isSwap,
     bip44DefaultPair,
+    shouldUseMoneyAsDefaultDest,
+    moneyToken,
+    isMoneyDestReady,
+    hasMoneyDestTimedOut,
   ]);
 };

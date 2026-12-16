@@ -10,6 +10,7 @@ import {
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
+import ProfileVerifiedBadge from '../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import TraderAvatar from '../../../UI/SocialFeed/components/TraderAvatar';
 
 const AVATAR_SIZE_BY_VARIANT = {
@@ -24,7 +25,11 @@ export interface TraderHeaderIdentityProps {
   traderName: string;
   traderImageUrl?: string | null;
   traderAddress?: string;
+  /** Profile id used when `traderAddress` is missing. */
+  traderProfileId?: string;
   avatar?: React.ReactNode;
+  /** Profile API verified this trader. */
+  isVerified?: boolean;
   variant?: TraderHeaderIdentityVariant;
   onPress?: () => void;
   testID?: string;
@@ -44,7 +49,9 @@ const TraderHeaderIdentity: React.FC<TraderHeaderIdentityProps> = ({
   traderName,
   traderImageUrl,
   traderAddress,
+  traderProfileId,
   avatar,
+  isVerified = false,
   variant = 'nav',
   onPress,
   testID,
@@ -65,12 +72,13 @@ const TraderHeaderIdentity: React.FC<TraderHeaderIdentityProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={2}
-      twClassName="max-w-full"
+      className="max-w-full"
     >
       {avatar ?? (
         <TraderAvatar
           imageUrl={traderImageUrl}
           address={traderAddress}
+          profileId={traderProfileId}
           size={avatarSize}
         />
       )}
@@ -79,16 +87,21 @@ const TraderHeaderIdentity: React.FC<TraderHeaderIdentityProps> = ({
         fontWeight={fontWeight}
         color={TextColor.TextDefault}
         numberOfLines={1}
-        twClassName="shrink"
+        className="shrink"
       >
         {traderName}
       </Text>
+      {isVerified ? (
+        <ProfileVerifiedBadge
+          testID={testID ? `${testID}-verified` : undefined}
+        />
+      ) : null}
     </Box>
   );
 
   if (!onPress) {
     return (
-      <Box testID={testID} twClassName="max-w-full">
+      <Box testID={testID} className="max-w-full">
         {content}
       </Box>
     );

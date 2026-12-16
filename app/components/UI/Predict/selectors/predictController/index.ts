@@ -90,7 +90,12 @@ const selectPredictBalances = createSelector(
 
 const selectPredictBalanceByAddress = createSelector(
   [selectPredictBalances, (_state: RootState, address: string) => address],
-  (balances, address) => balances[address]?.balance || 0,
+  (balances, address) => {
+    const balance = balances[address]?.balance;
+    return typeof balance === 'number' && Number.isFinite(balance)
+      ? balance
+      : 0;
+  },
   weakMapMemoizeOptions,
 );
 

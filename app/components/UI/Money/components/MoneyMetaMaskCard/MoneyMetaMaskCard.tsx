@@ -4,6 +4,8 @@ import {
   BannerAlert,
   BannerAlertSeverity,
   Box,
+  Button,
+  ButtonVariant,
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
@@ -14,6 +16,7 @@ import {
   IconSize,
   SensitiveText,
   SensitiveTextLength,
+  Skeleton,
   Spinner,
   Text,
   TextColor,
@@ -35,7 +38,10 @@ import {
 } from '../../../Card/util/metrics';
 
 import { FLAT_BANNER_ALERT_STYLE } from '../../../shared/flatBannerAlertStyle';
-import { MoneyMetaMaskCardMode } from '../../utils/moneyMetaMaskCardMode';
+import {
+  MoneyMetaMaskCardMode,
+  type MoneyCardSetupView,
+} from '../../utils/moneyMetaMaskCardMode';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 interface MoneyMetaMaskCardProps {
@@ -43,8 +49,9 @@ interface MoneyMetaMaskCardProps {
    * 'upsell' (default): virtual/metal card rows.
    * 'link': card-linking CTA layout.
    * 'manage': cardholder management layout with available balance and metal upsell.
+   * 'setup': unfinished card setup.
    */
-  mode?: 'upsell' | 'link' | 'manage' | 'verifying' | 'loading';
+  mode?: MoneyMetaMaskCardMode;
   onGetNowPress: () => void;
   /** Called when the "Link card" button is pressed (link mode only). */
   onLinkPress?: () => void;
@@ -52,14 +59,25 @@ interface MoneyMetaMaskCardProps {
   isLinkDisabled?: boolean;
   /** Called when the "Manage" button is pressed (manage mode only). */
   onManagePress?: () => void;
+  /** Called when the "Log in" button is pressed (sign_in mode only). */
+  onSignInPress?: () => void;
+  setupView?: MoneyCardSetupView;
+  onSetupContinuePress?: () => void;
+  /** True while a Money account funding approval is running in the background. */
+  isSetupContinueLoading?: boolean;
   onHeaderPress?: (mode: MoneyMetaMaskCardMode) => void;
   /**
    * Whether the user holds a Metal card. When true, link/manage layouts use the
-   * Metal card image and 3% cashback copy.
+   * Metal card image.
    */
   showMetalCard?: boolean;
   /** User's available card balance (manage mode only). */
   cardBalance?: string;
+  /**
+   * When true, the spendable amount is still being read. Manage mode shows a
+   * skeleton instead of a balance.
+   */
+  isBalanceLoading?: boolean;
   /** Whether the available card balance should be masked (manage mode only). */
   privacyMode?: boolean;
   /**
@@ -89,12 +107,10 @@ interface MoneyMetaMaskCardProps {
 const CardRow = ({
   isMetalCard,
   cardName,
-  cashbackPercentage,
   testID,
 }: {
   isMetalCard: boolean;
   cardName: string;
-  cashbackPercentage: string;
   testID: string;
 }) => (
   <Box
@@ -102,28 +118,17 @@ const CardRow = ({
     justifyContent={BoxJustifyContent.Between}
     alignItems={BoxAlignItems.Center}
     testID={testID}
-    twClassName="pt-3"
+    className="pt-3"
   >
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-4"
+      className="gap-4"
     >
       <MoneyCardTiltAnimation isMetalCard={isMetalCard} />
-      <Box twClassName="gap-1">
-        <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-          {cardName}
-        </Text>
-        <Text
-          variant={TextVariant.BodySm}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.SuccessDefault}
-        >
-          {strings('money.metamask_card.cashback', {
-            percentage: cashbackPercentage,
-          })}
-        </Text>
-      </Box>
+      <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
+        {cardName}
+      </Text>
     </Box>
   </Box>
 );
@@ -132,7 +137,7 @@ const CheckBullet = ({ text, testID }: { text: string; testID: string }) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
-    twClassName="self-start gap-1"
+    className="gap-1 self-start"
     testID={testID}
   >
     <Icon
@@ -163,14 +168,6 @@ const LinkContent = ({
   const subtitle = hasApy
     ? strings('money.metamask_card.link_subtitle', { apy })
     : strings('money.metamask_card.link_subtitle_no_apy');
-  const cashbackBullet = (
-    <CheckBullet
-      text={strings('money.metamask_card.link_bullet_cashback', {
-        percentage: showMetalCard ? '3' : '1',
-      })}
-      testID={MoneyMetaMaskCardTestIds.LINK_BULLET_CASHBACK}
-    />
-  );
   const apyBullet = hasApy ? (
     <CheckBullet
       text={strings('money.metamask_card.link_bullet_apy', { apy })}
@@ -179,7 +176,7 @@ const LinkContent = ({
   ) : null;
 
   return (
-    <Box twClassName="gap-6">
+    <Box className="gap-6">
       <Text
         variant={TextVariant.BodyMd}
         color={TextColor.TextAlternative}
@@ -188,28 +185,28 @@ const LinkContent = ({
         {subtitle}
       </Text>
       {hideCardImage ? (
-        <Box
-          twClassName="gap-2"
-          testID={MoneyMetaMaskCardTestIds.LINK_CONTAINER}
-        >
-          {cashbackBullet}
-          {apyBullet}
-        </Box>
+        apyBullet ? (
+          <Box
+            className="gap-2"
+            testID={MoneyMetaMaskCardTestIds.LINK_CONTAINER}
+          >
+            {apyBullet}
+          </Box>
+        ) : null
       ) : (
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-4"
+          className="gap-4"
           testID={MoneyMetaMaskCardTestIds.LINK_CONTAINER}
         >
           <MoneyCardTiltAnimation
             isMetalCard={showMetalCard}
             testID={MoneyMetaMaskCardTestIds.LINK_CARD_IMAGE}
           />
-          <Box twClassName="gap-2 flex-1 justify-center">
-            {cashbackBullet}
-            {apyBullet}
-          </Box>
+          {apyBullet ? (
+            <Box className="flex-1 justify-center gap-2">{apyBullet}</Box>
+          ) : null}
         </Box>
       )}
     </Box>
@@ -218,46 +215,47 @@ const LinkContent = ({
 
 const ManageContent = ({
   cardBalance,
+  isBalanceLoading,
   isBalanceStale,
   showMetalCard,
   privacyMode,
 }: {
   cardBalance: string;
+  isBalanceLoading: boolean;
   isBalanceStale: boolean;
   showMetalCard: boolean;
   privacyMode: boolean;
 }) => (
-  <Box twClassName="gap-7" testID={MoneyMetaMaskCardTestIds.MANAGE_CONTAINER}>
+  <Box className="gap-7" testID={MoneyMetaMaskCardTestIds.MANAGE_CONTAINER}>
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName="pt-3 gap-3"
+      className="gap-3 pt-3"
       testID={MoneyMetaMaskCardTestIds.MANAGE_BALANCE_ROW}
     >
       <MoneyCardTiltAnimation isMetalCard={showMetalCard} />
-      <Box alignItems={BoxAlignItems.End} twClassName="gap-1 flex-1">
-        <SensitiveText
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={
-            isBalanceStale ? TextColor.TextAlternative : TextColor.TextDefault
-          }
-          isHidden={privacyMode}
-          length={SensitiveTextLength.Medium}
-          testID={MoneyMetaMaskCardTestIds.MANAGE_BALANCE}
-        >
-          {cardBalance}
-        </SensitiveText>
-        <Text
-          variant={TextVariant.BodySm}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.SuccessDefault}
-        >
-          {strings('money.metamask_card.cashback', {
-            percentage: showMetalCard ? '3' : '1',
-          })}
-        </Text>
+      <Box alignItems={BoxAlignItems.End} className="flex-1 gap-1">
+        {isBalanceLoading ? (
+          <Skeleton
+            height={24}
+            width={100}
+            testID={MoneyMetaMaskCardTestIds.MANAGE_BALANCE_SKELETON}
+          />
+        ) : (
+          <SensitiveText
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={
+              isBalanceStale ? TextColor.TextAlternative : TextColor.TextDefault
+            }
+            isHidden={privacyMode}
+            length={SensitiveTextLength.Medium}
+            testID={MoneyMetaMaskCardTestIds.MANAGE_BALANCE}
+          >
+            {cardBalance}
+          </SensitiveText>
+        )}
       </Box>
     </Box>
   </Box>
@@ -269,17 +267,154 @@ const HEADER_TITLE_KEY_BY_MODE = {
   manage: 'money.metamask_card.title',
   verifying: 'money.metamask_card.title',
   loading: 'money.metamask_card.title',
+  setup: 'money.metamask_card.title',
+  sign_in: 'money.metamask_card.title',
 } as const satisfies Record<MoneyMetaMaskCardMode, string>;
+
+/**
+ * Copy for each pending setup state. The section keeps the default card row
+ * (card art + two lines) and only swaps the copy, instead of a banner.
+ */
+const getSetupCopy = (
+  setupView: Exclude<MoneyCardSetupView, { kind: 'reconciling' }>,
+): { title: string; description: string } => {
+  switch (setupView.kind) {
+    case 'kyc_under_review':
+      return {
+        title: strings('money.metamask_card.setup.reviewing_title'),
+        description: strings('money.metamask_card.setup.reviewing_description'),
+      };
+    case 'provisioning':
+      return {
+        title: strings('money.metamask_card.setup.creating_title'),
+        description: strings('money.metamask_card.setup.creating_description'),
+      };
+    case 'kyc_reverify':
+      return {
+        title: strings('money.metamask_card.setup.reverify_kyc_title'),
+        description: strings(
+          'money.metamask_card.setup.reverify_kyc_description',
+        ),
+      };
+    default:
+      // Only the identity step has its own row copy so far. Other steps
+      // reuse the generic setup copy until they get their own lines.
+      if (setupView.step === 'kyc') {
+        return {
+          title: strings('money.metamask_card.setup.finish_kyc_title'),
+          description: strings(
+            'money.metamask_card.setup.finish_kyc_description',
+          ),
+        };
+      }
+      return {
+        title: strings(
+          setupView.step === 'rejected'
+            ? 'card.card_home.messages.setup_incomplete.rejected_title'
+            : 'card.card_home.messages.setup_incomplete.title',
+        ),
+        description: strings(
+          `card.card_home.messages.setup_incomplete.descriptions.${setupView.step}`,
+        ),
+      };
+  }
+};
+
+const SetupContent = ({
+  setupView,
+  showMetalCard,
+}: {
+  setupView: MoneyCardSetupView;
+  showMetalCard: boolean;
+}) => {
+  if (setupView.kind === 'reconciling') {
+    return (
+      <Box
+        alignItems={BoxAlignItems.Center}
+        justifyContent={BoxJustifyContent.Center}
+        className="py-3"
+        testID={MoneyMetaMaskCardTestIds.SETUP_SPINNER}
+      >
+        <Spinner spinnerIconProps={{ size: IconSize.Lg }} />
+      </Box>
+    );
+  }
+
+  const { title, description } = getSetupCopy(setupView);
+
+  return (
+    <Box testID={MoneyMetaMaskCardTestIds.SETUP_CONTAINER}>
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        className="gap-4 pt-3"
+      >
+        {/* Muted while pending so the card doesn't read as ready to use. */}
+        <Box
+          className="opacity-50"
+          testID={MoneyMetaMaskCardTestIds.SETUP_CARD_ART}
+        >
+          <MoneyCardTiltAnimation isMetalCard={showMetalCard} />
+        </Box>
+        <Box className="flex-1 gap-1">
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            testID={MoneyMetaMaskCardTestIds.SETUP_TITLE}
+          >
+            {title}
+          </Text>
+          <Text
+            variant={TextVariant.BodySm}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.TextAlternative}
+            testID={MoneyMetaMaskCardTestIds.SETUP_DESCRIPTION}
+          >
+            {description}
+          </Text>
+        </Box>
+      </Box>
+    </Box>
+  );
+};
+
+const SignInContent = () => (
+  <Box testID={MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER}>
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      className="gap-4 pt-3"
+    >
+      <Box testID={MoneyMetaMaskCardTestIds.SIGN_IN_CARD_ART}>
+        <MoneyCardTiltAnimation isMetalCard={false} />
+      </Box>
+      <Box className="flex-1 gap-1">
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          testID={MoneyMetaMaskCardTestIds.SIGN_IN_PROMPT}
+        >
+          {strings('money.metamask_card.sign_in_prompt')}
+        </Text>
+      </Box>
+    </Box>
+  </Box>
+);
 
 const MoneyMetaMaskCard = ({
   mode = 'upsell',
   onGetNowPress,
   onLinkPress,
   onManagePress,
+  onSignInPress,
+  onSetupContinuePress,
+  setupView,
+  isSetupContinueLoading = false,
   onHeaderPress,
   showMetalCard = false,
   isLinkDisabled = false,
   cardBalance,
+  isBalanceLoading = false,
   isBalanceStale = false,
   privacyMode = false,
   apy,
@@ -380,8 +515,26 @@ const MoneyMetaMaskCard = ({
     onManagePress?.();
   }, [trackCardButtonClick, onManagePress]);
 
+  const handleSetupSectionPress = useCallback(() => {
+    trackCardButtonClick(CardActions.MONEY_ACCOUNT_METAMASK_CARD_SETUP_BUTTON);
+    onManagePress?.();
+  }, [trackCardButtonClick, onManagePress]);
+
+  const handleSetupContinuePress = useCallback(() => {
+    trackCardButtonClick(CardActions.MONEY_ACCOUNT_METAMASK_CARD_SETUP_BUTTON);
+    onSetupContinuePress?.();
+  }, [trackCardButtonClick, onSetupContinuePress]);
+
+  const handleSignInPress = useCallback(() => {
+    trackCardButtonClick(CardActions.AUTHENTICATION_LOGIN_BUTTON);
+    onSignInPress?.();
+  }, [trackCardButtonClick, onSignInPress]);
+
   const isInteractionDisabled =
-    mode === 'verifying' || mode === 'loading' || isLinkDisabled;
+    mode === 'verifying' ||
+    mode === 'loading' ||
+    isLinkDisabled ||
+    (mode === 'setup' && setupView?.kind === 'reconciling');
 
   const pressHandler = useMemo(
     () =>
@@ -392,12 +545,16 @@ const MoneyMetaMaskCard = ({
               upsell: handleGetNowPress,
               link: handleLinkPress,
               manage: handleManagePress,
+              setup: handleSetupSectionPress,
+              sign_in: handleSignInPress,
             } satisfies Partial<Record<MoneyMetaMaskCardMode, () => void>>
           )[mode],
     [
       handleGetNowPress,
       handleLinkPress,
       handleManagePress,
+      handleSetupSectionPress,
+      handleSignInPress,
       isInteractionDisabled,
       mode,
     ],
@@ -425,14 +582,21 @@ const MoneyMetaMaskCard = ({
     content = (
       <ManageContent
         cardBalance={cardBalance ?? ''}
+        isBalanceLoading={isBalanceLoading}
         isBalanceStale={isBalanceStale}
         showMetalCard={showMetalCard}
         privacyMode={privacyMode}
       />
     );
+  } else if (mode === 'setup') {
+    content = setupView ? (
+      <SetupContent setupView={setupView} showMetalCard={showMetalCard} />
+    ) : null;
+  } else if (mode === 'sign_in') {
+    content = <SignInContent />;
   } else if (mode === 'verifying') {
     content = (
-      <Box twClassName="pt-3">
+      <Box className="pt-3">
         <BannerAlert
           severity={BannerAlertSeverity.Warning}
           description={strings('money.metamask_card.verification_pending')}
@@ -447,7 +611,7 @@ const MoneyMetaMaskCard = ({
       <Box
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
-        twClassName="py-3"
+        className="py-3"
         testID={MoneyMetaMaskCardTestIds.LOADING_SPINNER}
       >
         <Spinner spinnerIconProps={{ size: IconSize.Lg }} />
@@ -467,7 +631,6 @@ const MoneyMetaMaskCard = ({
         <CardRow
           isMetalCard={false}
           cardName={strings('money.metamask_card.virtual_card')}
-          cashbackPercentage="1"
           testID={MoneyMetaMaskCardTestIds.VIRTUAL_CARD_ROW}
         />
       </>
@@ -475,10 +638,33 @@ const MoneyMetaMaskCard = ({
   }
 
   const headerTitleKey = HEADER_TITLE_KEY_BY_MODE[mode];
+  // Continue is its own control. Leaving it inside the row press target makes
+  // VoiceOver treat the whole section as one button, so Continue never gets a
+  // turn, and a tap can fire either action.
+  const showsSetupContinue =
+    mode === 'setup' &&
+    (setupView?.kind === 'action_required' ||
+      setupView?.kind === 'kyc_reverify');
+  const setupContinueLabel = strings(
+    setupView?.kind === 'action_required' && setupView.step === 'rejected'
+      ? 'card.card_home.messages.setup_incomplete.rejected_confirm_button_label'
+      : 'money.metamask_card.setup.continue',
+  );
+  const showsSignIn = mode === 'sign_in';
+
+  const contentPressable = (
+    <Pressable
+      testID={MoneyMetaMaskCardTestIds.CONTENT}
+      style={tw.style('gap-3')}
+      onPress={pressHandler ? handleContentPress : undefined}
+    >
+      {content}
+    </Pressable>
+  );
 
   return (
     <Box
-      twClassName="px-4 py-3 gap-3"
+      className="gap-3 px-4 py-3"
       testID={MoneyMetaMaskCardTestIds.CONTAINER}
     >
       <MoneySectionHeader
@@ -486,13 +672,35 @@ const MoneyMetaMaskCard = ({
         title={strings(headerTitleKey)}
         onPress={pressHandler ? handleHeaderPress : undefined}
       />
-      <Pressable
-        testID={MoneyMetaMaskCardTestIds.CONTENT}
-        style={tw.style('gap-3')}
-        onPress={pressHandler ? handleContentPress : undefined}
-      >
-        {content}
-      </Pressable>
+      {showsSetupContinue ? (
+        <Box className="gap-4">
+          {contentPressable}
+          <Button
+            variant={ButtonVariant.Secondary}
+            isFullWidth
+            onPress={handleSetupContinuePress}
+            isLoading={isSetupContinueLoading}
+            isDisabled={isSetupContinueLoading}
+            testID={MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON}
+          >
+            {setupContinueLabel}
+          </Button>
+        </Box>
+      ) : showsSignIn ? (
+        <Box className="gap-4">
+          {contentPressable}
+          <Button
+            variant={ButtonVariant.Secondary}
+            isFullWidth
+            onPress={handleSignInPress}
+            testID={MoneyMetaMaskCardTestIds.SIGN_IN_BUTTON}
+          >
+            {strings('money.metamask_card.sign_in_cta')}
+          </Button>
+        </Box>
+      ) : (
+        contentPressable
+      )}
     </Box>
   );
 };

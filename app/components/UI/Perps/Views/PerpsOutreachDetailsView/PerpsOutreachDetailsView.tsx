@@ -4,7 +4,6 @@ import { useNavigation } from '@react-navigation/native';
 import {
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   type BottomSheetRef,
   Box,
   BoxAlignItems,
@@ -27,6 +26,9 @@ import ModalSafeAreaProvider from '../../../../../component-library/components-t
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { usePerpsOutreachBanner } from '../../hooks/usePerpsOutreachBanner';
 import { PerpsOutreachDetailsViewSelectorsIDs } from './PerpsOutreachDetailsView.testIds';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 // eslint-disable-next-line import-x/no-commonjs, @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
 const outreachFoxImage = require('../../../../../images/perps-outreach-banner.png');
@@ -43,15 +45,15 @@ const FeatureRow = ({ iconName, title, subtitle, testID }: FeatureRowProps) => (
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Start}
     gap={4}
-    twClassName="py-2"
+    className="py-2"
     testID={testID}
   >
     <Icon
       name={iconName}
       size={IconSize.Md}
-      twClassName="mt-0.5 text-icon-default"
+      className="mt-0.5 text-icon-default"
     />
-    <Box twClassName="min-w-0 flex-1 gap-0.5">
+    <Box className="min-w-0 flex-1 gap-0.5">
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
         {title}
       </Text>
@@ -78,6 +80,7 @@ const FeatureRow = ({ iconName, title, subtitle, testID }: FeatureRowProps) => (
  * without a mobile release.
  */
 const PerpsOutreachDetailsView = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const sheetRef = useRef<BottomSheetRef>(null);
@@ -120,12 +123,9 @@ const PerpsOutreachDetailsView = () => {
     (url: string) => {
       sheetRef.current?.onCloseBottomSheet(() => {
         navigation.navigate(Routes.BROWSER.HOME, {
-          screen: Routes.BROWSER.VIEW,
-          params: {
-            newTabUrl: url,
-            linkType: EXTERNAL_LINK_TYPE,
-            timestamp: Date.now(),
-          },
+          newTabUrl: url,
+          linkType: EXTERNAL_LINK_TYPE,
+          timestamp: Date.now(),
         });
       });
     },
@@ -214,14 +214,15 @@ const PerpsOutreachDetailsView = () => {
         goBack={handleGoBack}
         testID={PerpsOutreachDetailsViewSelectorsIDs.SHEET}
       >
-        <BottomSheetHeader
+        <BottomSheetHeaderGlass
+          isGlass={isGlassHeader}
           onClose={handleClose}
           closeButtonProps={{
             testID: PerpsOutreachDetailsViewSelectorsIDs.CLOSE_BUTTON,
           }}
         />
 
-        <Box alignItems={BoxAlignItems.Center} twClassName="px-4 pb-4">
+        <Box alignItems={BoxAlignItems.Center} className="px-4 pb-4">
           <Image
             source={outreachFoxImage}
             resizeMode="contain"
@@ -233,7 +234,7 @@ const PerpsOutreachDetailsView = () => {
 
           <Text
             variant={TextVariant.HeadingLg}
-            twClassName="mt-4 text-center"
+            className="mt-4 text-center"
             testID={PerpsOutreachDetailsViewSelectorsIDs.TITLE}
           >
             {strings('perps.outreach_details.title')}
@@ -242,13 +243,13 @@ const PerpsOutreachDetailsView = () => {
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="mt-2 text-center"
+            className="mt-2 text-center"
             testID={PerpsOutreachDetailsViewSelectorsIDs.BODY}
           >
             {strings('perps.outreach_details.subtitle')}
           </Text>
 
-          <Box twClassName="mt-6 w-full gap-1">
+          <Box className="mt-6 w-full gap-1">
             <FeatureRow
               iconName={IconName.Trophy}
               title={strings('perps.outreach_details.features.vip.title')}
@@ -285,14 +286,14 @@ const PerpsOutreachDetailsView = () => {
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
-              twClassName="mt-6 text-center"
+              className="mt-6 text-center"
               testID={PerpsOutreachDetailsViewSelectorsIDs.CONTACT_TEXT}
             >
               {contactCopy.before}
               <Text
                 variant={TextVariant.BodySm}
                 color={TextColor.PrimaryDefault}
-                twClassName="underline"
+                className="underline"
                 onPress={handleEmailPress}
                 testID={PerpsOutreachDetailsViewSelectorsIDs.CONTACT_EMAIL}
               >

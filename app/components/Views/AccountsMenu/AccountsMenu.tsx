@@ -1,15 +1,18 @@
 import React, { useCallback, useMemo } from 'react';
-import { ScrollView, Alert } from 'react-native';
+import { ScrollView, Alert, Image, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { BatchSellMetricsLocation } from '@metamask/bridge-controller';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import {
+  FontWeight,
   Icon,
   IconName,
   IconSize,
   IconColor,
+  Tag,
+  TagSeverity,
   TextColor,
   TextVariant,
   Text,
@@ -17,9 +20,9 @@ import {
   ActionListItem,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import MainActionButton from '../../../component-library/components-temp/MainActionButton';
-import { IconName as LocalIconName } from '../../../component-library/components/Icons/Icon';
+import MainActionButtonGlass from '../../../component-library/components-temp/MainActionButtonGlass';
 import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
+import { ActivityScreenEntryPoint } from '../../../core/Analytics/events/activity';
 import { Authentication } from '../../../core/';
 import AppConstants from '../../../core/AppConstants';
 import { useTheme } from '../../../util/theme';
@@ -61,6 +64,9 @@ import { selectSelectedInternalAccountAddress } from '../../../selectors/account
 import { isHardwareAccount } from '../../../util/address';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
+import orangeMenuBannerBackground from '../../../images/orange-menu-banner-background.png';
+import orangeOrbIcon from '../../../images/orange-orb-icon.png';
+import OrangeWordmark from '../../../images/orange-wordmark.svg';
 
 const AccountsMenu = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -98,6 +104,8 @@ const AccountsMenu = () => {
   } = useCardUkMigrationState();
   const {
     showOrangeEntry,
+    isMember,
+    isMembershipActive,
     label: orangeLabel,
     onPress: onPressOrange,
   } = useMetamaskOrangeEntry();
@@ -134,6 +142,14 @@ const AccountsMenu = () => {
     rampGeodetectedRegion,
     rampsButtonClickData,
   ]);
+
+  const onPressActivity = useCallback(() => {
+    trackEvent(createEventBuilder(EVENT_NAME.ACTIVITY_CLICKED).build());
+    navigation.navigate(Routes.TRANSACTIONS_VIEW, {
+      screen: Routes.TRANSACTIONS_VIEW,
+      params: { entryPoint: ActivityScreenEntryPoint.AccountsMenu },
+    });
+  }, [navigation, trackEvent, createEventBuilder]);
 
   const onPressNotifications = useCallback(() => {
     navigation.navigate(Routes.NOTIFICATIONS.VIEW);
@@ -377,12 +393,51 @@ const AccountsMenu = () => {
   ) : null;
 
   const cardRowEndAccessory = cardUpdateBadge ? (
-    <Box twClassName="flex-row items-center gap-2">
+    <Box className="flex-row items-center gap-2">
       {cardUpdateBadge}
       {arrowRightIcon}
     </Box>
   ) : (
     arrowRightIcon
+  );
+
+  const orangeRowEndAccessory = useMemo(
+    () => (
+      <Box className="flex-row items-center gap-2">
+        <Tag
+          severity={
+            isMembershipActive ? TagSeverity.Success : TagSeverity.Neutral
+          }
+          testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE_STATUS_TAG}
+        >
+          {strings(
+            isMembershipActive
+              ? 'pro_hub.membership_status.active'
+              : 'pro_hub.membership_status.deactivated',
+          )}
+        </Tag>
+        {arrowRightIcon}
+      </Box>
+    ),
+    [isMembershipActive, arrowRightIcon],
+  );
+
+  const supportRowEndAccessory = useMemo(
+    () =>
+      isMembershipActive ? (
+        <Box className="flex-row items-center gap-2">
+          <Tag
+            severity={TagSeverity.Success}
+            testID={AccountsMenuSelectorsIDs.SUPPORT_PRIORITY_TAG}
+          >
+            {strings('accounts_menu.priority')}
+          </Tag>
+          {arrowRightIcon}
+        </Box>
+      ) : (
+        arrowRightIcon
+      ),
+    [isMembershipActive, arrowRightIcon],
   );
 
   return (
@@ -404,34 +459,80 @@ const AccountsMenu = () => {
         testID={AccountsMenuSelectorsIDs.ACCOUNTS_MENU_SCROLL_ID}
       >
         {/* Quick Actions Section */}
-        <Box style={tw.style('px-4 py-3 flex-row gap-4 justify-between')}>
+        <Box style={tw.style('px-4 pt-4 pb-3 flex-row gap-4 justify-between')}>
+          <Box style={tw.style('mb-2 flex-1')}>
+            <MainActionButtonGlass
+              iconName={IconName.Activity}
+              label={strings('activity_view.title')}
+              onPress={onPressActivity}
+              testID={AccountsMenuSelectorsIDs.ACTIVITY_BUTTON}
+              isGlass={isGlassHeader}
+            />
+          </Box>
+          <Box style={tw.style('mb-2 flex-1')}>
+            <MainActionButtonGlass
+              iconName={IconName.QrCode}
+              label={strings('accounts_menu.scan')}
+              onPress={openQRScanner}
+              testID={WalletViewSelectorsIDs.WALLET_SCAN_BUTTON}
+              isGlass={isGlassHeader}
+            />
+          </Box>
           <Box style={tw.style('mb-2 flex-1')}>
             {shouldRenderBatchSell ? (
-              <MainActionButton
-                iconName={LocalIconName.BuySell}
+              <MainActionButtonGlass
+                iconName={IconName.BuySell}
                 label={strings('asset_overview.batch_sell')}
                 onPress={onPressBatchSell}
                 isDisabled={!isSwapsEnabled}
                 testID={AccountsMenuSelectorsIDs.BATCH_SELL_BUTTON}
+                isGlass={isGlassHeader}
               />
             ) : (
-              <MainActionButton
-                iconName={LocalIconName.AttachMoney}
+              <MainActionButtonGlass
+                iconName={IconName.AttachMoney}
                 label={strings('accounts_menu.buy')}
                 onPress={onPressDeposit}
                 testID={AccountsMenuSelectorsIDs.BUY_BUTTON}
+                isGlass={isGlassHeader}
               />
             )}
           </Box>
-          <Box style={tw.style('mb-2 flex-1')}>
-            <MainActionButton
-              iconName={LocalIconName.QrCode}
-              label={strings('accounts_menu.scan')}
-              onPress={openQRScanner}
-              testID={WalletViewSelectorsIDs.WALLET_SCAN_BUTTON}
-            />
-          </Box>
         </Box>
+
+        {/* MetaMask Orange Join Banner */}
+        {showOrangeEntry && !isMember ? (
+          <Box className="px-4 pb-3 pt-1">
+            <Pressable
+              onPress={onPressOrange}
+              accessibilityRole="button"
+              accessibilityLabel={`${orangeLabel}. ${strings('accounts_menu.orange_banner_subtitle')}`}
+              testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
+              style={tw`relative h-20 w-full items-center justify-center overflow-hidden`}
+            >
+              <Image
+                source={orangeMenuBannerBackground}
+                resizeMode="stretch"
+                fadeDuration={0}
+                style={tw`absolute inset-0 size-full`}
+              />
+              <Box className="items-center justify-center gap-1.5 px-4">
+                <OrangeWordmark
+                  name="orange-wordmark"
+                  width={171}
+                  height={14}
+                />
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Medium}
+                  className="text-center text-black"
+                >
+                  {strings('accounts_menu.orange_banner_subtitle')}
+                </Text>
+              </Box>
+            </Pressable>
+          </Box>
+        ) : null}
 
         {/* Notifications Row */}
         {isNotificationsFeatureEnabled() && (
@@ -446,13 +547,18 @@ const AccountsMenu = () => {
           />
         )}
 
-        {showOrangeEntry ? (
+        {showOrangeEntry && isMember ? (
           <ActionListItem
             startAccessory={
-              <Icon name={IconName.MetamaskFoxOutline} size={IconSize.Lg} />
+              <Image
+                source={orangeOrbIcon}
+                resizeMode="cover"
+                fadeDuration={0}
+                style={tw`size-6 rounded-full`}
+              />
             }
             label={orangeLabel}
-            endAccessory={arrowRightIcon}
+            endAccessory={orangeRowEndAccessory}
             onPress={onPressOrange}
             testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
           />
@@ -544,6 +650,7 @@ const AccountsMenu = () => {
         <ActionListItem
           startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
           label={strings('app_settings.contact_support')}
+          endAccessory={supportRowEndAccessory}
           onPress={onPressSupport}
           testID={AccountsMenuSelectorsIDs.SUPPORT}
         />

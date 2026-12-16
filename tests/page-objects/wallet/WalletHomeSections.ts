@@ -91,17 +91,16 @@ export class WalletHomeSections {
       await WalletHomeScroll.tapIfAlreadyVisible(
         this.tokensSectionHeader,
         'Tokens section',
+        { clearTabBar: true },
       )
     ) {
       return;
     }
 
-    const getScrollOptions = (scrollDirection: 'up' | 'down') => ({
-      overshootSwipe: {
-        direction:
-          scrollDirection === 'down' ? ('up' as const) : ('down' as const),
-        percentage: 0.15,
-      },
+    // Measure against the floating tab bar instead of a fixed overshoot: the
+    // overshoot can push a just-revealed header off screen on iOS.
+    const getScrollOptions = () => ({
+      clearTabBar: true,
       timeout: 60_000,
     });
 
@@ -110,7 +109,7 @@ export class WalletHomeSections {
         this.tokensSectionHeader,
         'Tokens section',
         direction,
-        getScrollOptions(direction),
+        getScrollOptions(),
       );
     } catch {
       const fallbackDirection = direction === 'down' ? 'up' : 'down';
@@ -118,7 +117,7 @@ export class WalletHomeSections {
         this.tokensSectionHeader,
         'Tokens section',
         fallbackDirection,
-        getScrollOptions(fallbackDirection),
+        getScrollOptions(),
       );
     }
   }
@@ -207,10 +206,22 @@ export class WalletHomeSections {
     } = {},
   ): Promise<void> {
     if (!isPerformanceSuiteActive()) {
+      // Prefer openPredictHomeFromWallet (Trade actions) for smoke entry.
+      // Keep this path for callers that still scroll the homepage section —
+      // match Perps short passes + clearTabBar so taps are not blocked.
+      const clippedHeaderNudge = options.overshootSwipe ?? {
+        direction: 'up' as const,
+        percentage: 0.2,
+      };
       if (
         await WalletHomeScroll.tapIfAlreadyVisible(
           this.predictionsSectionHeader,
           'Predictions section',
+          {
+            tapTimeout: 5_000,
+            overshootSwipe: clippedHeaderNudge,
+            clearTabBar: true,
+          },
         )
       ) {
         return;
@@ -232,7 +243,9 @@ export class WalletHomeSections {
                     : ('down' as const),
                 percentage: 0.15,
               },
-              timeout: 60_000,
+              maxAttempts: 2,
+              tapTimeout: 3_000,
+              clearTabBar: true,
             },
           ),
         [direction, fallbackDirection],
@@ -307,6 +320,7 @@ export class WalletHomeSections {
         if (
           await WalletHomeScroll.tapIfAlreadyVisible(target, description, {
             tapTimeout: tapTimeoutMs,
+            clearTabBar: true,
           })
         ) {
           await assertMarketDetailsOpened();
@@ -322,6 +336,7 @@ export class WalletHomeSections {
         if (
           await WalletHomeScroll.tapIfAlreadyVisible(target, description, {
             tapTimeout: tapTimeoutMs,
+            clearTabBar: true,
           })
         ) {
           await assertMarketDetailsOpened();

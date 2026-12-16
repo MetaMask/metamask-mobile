@@ -3,7 +3,6 @@ import React, { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import { TraceName, TraceOperation } from '../../../../util/trace';
-import type { MoneyDashboardPersona } from '../../../../reducers/rewardsMoney/selectors';
 import { useRewardsTabPerformance } from './useRewardsTabPerformance';
 
 jest.mock('../../../../util/trace', () => ({
@@ -56,12 +55,10 @@ const buildConfig = ({
   isVersionBlocked = false,
   moneyEnabled = false,
   moneyReferralResolved = false,
-  moneyPersona = undefined as MoneyDashboardPersona | undefined,
 } = {}) => ({
   isVersionBlocked,
   moneyEnabled,
   moneyReferralResolved,
-  moneyPersona,
 });
 
 describe('useRewardsTabPerformance', () => {
@@ -86,7 +83,7 @@ describe('useRewardsTabPerformance', () => {
     expect(mockEndTrace).not.toHaveBeenCalled();
   });
 
-  it('ends with onboarding when candidate is already resolved', () => {
+  it('ends with the points dashboard when candidate is already resolved', () => {
     const store = mockStore(buildState({ candidateSubscriptionId: 'error' }));
 
     renderHook(() => useRewardsTabPerformance(buildConfig()), {
@@ -96,7 +93,7 @@ describe('useRewardsTabPerformance', () => {
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         name: TraceName.RewardsTabTimeToContent,
-        data: { success: true, content_state: 'onboarding' },
+        data: { success: true, content_state: 'dashboard' },
       }),
     );
   });
@@ -130,6 +127,28 @@ describe('useRewardsTabPerformance', () => {
       expect.objectContaining({
         name: TraceName.RewardsTabTimeToContent,
         data: { success: true, content_state: 'update_required' },
+      }),
+    );
+  });
+
+  it('ends with money_dashboard once the money referral resolves, for a plain user', () => {
+    const store = mockStore(buildState({ candidateSubscriptionId: 'pending' }));
+
+    renderHook(
+      () =>
+        useRewardsTabPerformance(
+          buildConfig({ moneyEnabled: true, moneyReferralResolved: true }),
+        ),
+      { wrapper: createWrapper(store) },
+    );
+
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: TraceName.RewardsTabTimeToContent,
+        data: expect.objectContaining({
+          success: true,
+          content_state: 'money_dashboard',
+        }),
       }),
     );
   });

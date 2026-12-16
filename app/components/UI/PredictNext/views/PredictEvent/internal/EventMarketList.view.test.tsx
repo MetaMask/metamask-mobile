@@ -3,6 +3,7 @@ import {
   configurePredictNextFeeds,
   makePredictNextCompositeGameEvent,
   makePredictNextLaidOutGameEvent,
+  makePredictNextLaidOutStandardEvent,
   makePredictNextPlayerPropsEvent,
   makePredictNextMultiMarketEvent,
   makePredictNextPosition,
@@ -1488,6 +1489,113 @@ describe('EventMarketList', () => {
       ),
     ).not.toBeOnTheScreen();
   });
+  describe('with a laid-out standard Event', () => {
+    const renderStandard = async () => {
+      const event = makePredictNextLaidOutStandardEvent();
+      const props = {
+        event,
+        onOrder: jest.fn(),
+        onRulesPress: jest.fn(),
+        onCashOut: jest.fn(),
+      };
+      const view = renderEventMarketList(props);
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.section('markets'),
+      );
+      return { event, props, view };
+    };
+    const cardIds = (view: ReturnType<typeof renderEventMarketList>) =>
+      view
+        .getAllByTestId(MarketStandardCardTestIds.TITLE_PATTERN)
+        .map(({ props }) => props.children);
+
+    it('shows the Outcomes tab with a Markets section and its volume', async () => {
+      const { view } = await renderStandard();
+
+      expect(
+        within(
+          view.getByTestId(EventMarketListTestIds.layoutTab('outcomes')),
+        ).getAllByText(strings('predict_next.event.outcomes'))[0],
+      ).toBeOnTheScreen();
+      const section = within(
+        view.getByTestId(EventMarketLayoutSectionTestIds.section('markets')),
+      );
+      expect(
+        section.getByText(strings('predict_next.event.market_layout.markets')),
+      ).toBeOnTheScreen();
+      expect(
+        section.getByTestId(EventMarketSectionTestIds.VOLUME),
+      ).toHaveTextContent('$2M');
+    });
+
+    it('shows the first three cards in backend order, then expands the rest in place with View all', async () => {
+      const { view } = await renderStandard();
+      const viewAll = EventMarketLayoutSectionTestIds.viewAll('markets');
+
+      expect(cardIds(view)).toEqual([
+        'Mike Johnson',
+        'Hakeem Jeffries',
+        'Jim Jordan',
+      ]);
+      expect(view.getByTestId(viewAll)).toHaveTextContent(
+        strings('predict_next.event.view_all_markets', { count: 5 }),
+      );
+
+      fireEvent.press(view.getByTestId(viewAll));
+
+      expect(cardIds(view)).toEqual([
+        'Mike Johnson',
+        'Hakeem Jeffries',
+        'Jim Jordan',
+        'Steve Scalise',
+        'Tom Emmer',
+      ]);
+      expect(view.queryByTestId(viewAll)).not.toBeOnTheScreen();
+    });
+
+    it('shows each card as a Yes and a No row with their prices', async () => {
+      const { view } = await renderStandard();
+      const yesRow = within(
+        view.getByTestId(MarketStandardCardTestIds.row('johnson', 'yes')),
+      );
+      const noRow = within(
+        view.getByTestId(MarketStandardCardTestIds.row('johnson', 'no')),
+      );
+
+      expect(
+        yesRow.getByText(strings('predict_next.portfolio.outcome_side.yes')),
+      ).toBeOnTheScreen();
+      expect(yesRow.getByText('41¢')).toBeOnTheScreen();
+      expect(
+        noRow.getByText(strings('predict_next.portfolio.outcome_side.no')),
+      ).toBeOnTheScreen();
+      expect(noRow.getByText('59¢')).toBeOnTheScreen();
+    });
+
+    it('orders the Outcome of the pressed Yes or No row', async () => {
+      const { event, props, view } = await renderStandard();
+      const market = event.markets[1];
+
+      fireEvent.press(
+        view.getByTestId(MarketStandardCardTestIds.yesButton(market.id)),
+      );
+      fireEvent.press(
+        view.getByTestId(MarketStandardCardTestIds.noButton(market.id)),
+      );
+
+      expect(props.onOrder).toHaveBeenNthCalledWith(
+        1,
+        market,
+        market.outcomes[0],
+      );
+      expect(props.onOrder).toHaveBeenNthCalledWith(
+        2,
+        market,
+        market.outcomes[1],
+      );
+    });
+  });
+
   describe('with a laid-out Game', () => {
     const FULL_GAME_MONEYLINE = 'nfl-composite:moneyline';
     const FIRST_HALF_MONEYLINE = 'nfl-composite-1h:moneyline';
@@ -1839,6 +1947,73 @@ describe('EventMarketList', () => {
       ).toBeGreaterThan(1);
       expect(cardRow).toHaveStyle({ gap: 12 });
     });
+
+    it('keeps FlatList callbacks, separator component, and untouched row items stable on a live quote update', async () => {
+      const event = makePredictNextLaidOutGameEvent();
+      const { props, view } = renderLaidOut(event);
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.card(
+          'total_points',
+          'nfl-total-points',
+        ),
+      );
+      const listBefore = view.UNSAFE_getByType(FlatList);
+      const renderItemBefore = listBefore.props.renderItem;
+      const separatorBefore = listBefore.props.ItemSeparatorComponent;
+      const rowsBefore = listBefore.props.data as readonly unknown[];
+      const keyExtractor = listBefore.props.keyExtractor as (
+        item: unknown,
+      ) => string;
+      const target = event.markets.find(
+        (market) => market.id === 'nfl-total-218-5',
+      );
+      if (!target) {
+        throw new Error('Expected a total market in the fixture');
+      }
+      const updatedMarket: PredictMarket = {
+        ...target,
+        outcomes: [
+          { ...target.outcomes[0], askPrice: '0.31' as PredictDecimal },
+          { ...target.outcomes[1], askPrice: '0.69' as PredictDecimal },
+        ],
+      };
+
+      act(() =>
+        view.updateProps({
+          ...props,
+          event: {
+            ...event,
+            markets: event.markets.map((market) =>
+              market.id === target.id ? updatedMarket : market,
+            ),
+          },
+        }),
+      );
+
+      expect(
+        view.getByTestId(
+          MarketGroupCardTestIds.outcomeButton(
+            'nfl-total-points',
+            target.id,
+            'yes',
+          ),
+        ),
+      ).toHaveTextContent('31¢');
+      const listAfter = view.UNSAFE_getByType(FlatList);
+      expect(listAfter.props.renderItem).toBe(renderItemBefore);
+      expect(listAfter.props.ItemSeparatorComponent).toBe(separatorBefore);
+      const rowsAfter = listAfter.props.data as readonly unknown[];
+      expect(rowsAfter).toHaveLength(rowsBefore.length);
+      rowsBefore.forEach((rowBefore, index) => {
+        const key = keyExtractor(rowBefore);
+        const isTouchedTotalRow = key.includes('"total_points"');
+        if (isTouchedTotalRow) {
+          expect(rowsAfter[index]).not.toBe(rowBefore);
+        } else {
+          expect(rowsAfter[index]).toBe(rowBefore);
+        }
+      });
+    });
   });
 
   describe('with player props', () => {
@@ -2127,6 +2302,87 @@ describe('EventMarketList', () => {
       ).toHaveTextContent('Buy 43¢');
     });
 
+    it('shows an executed average price of 1 as 100¢ in the holding label', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const position = makePredictNextPosition({
+        marketId: market.id,
+        averagePrice: '1',
+      });
+      const { view } = await renderPositions(event, [position]);
+
+      expect(
+        cardOf(view, position).getByLabelText(
+          new RegExp(`${formatSharesAmount(position.shares)} shares at 100¢`),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps a sub-cent ask open in the chance and Buy', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const subCent: PredictEvent = {
+        ...event,
+        markets: [
+          {
+            ...market,
+            outcomes: [
+              { ...market.outcomes[0], askPrice: '0.003' as PredictDecimal },
+              market.outcomes[1],
+            ],
+          },
+          ...event.markets.slice(1),
+        ],
+      };
+      const position = makePredictNextPosition({ marketId: market.id });
+      const { view } = await renderPositions(subCent, [position]);
+      const card = cardOf(view, position);
+
+      expect(
+        card.getByTestId(
+          EventMarketListTestIds.positionChance(position.marketId, 'yes'),
+        ),
+      ).toHaveTextContent('<1% to win');
+      expect(
+        card.getByTestId(
+          EventMarketListTestIds.positionBuy(position.marketId, 'yes'),
+        ),
+      ).toHaveTextContent('Buy <1¢');
+    });
+
+    it('shows the empty-book Ask Price of 1 as unavailable on the Position card', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const emptyBook: PredictEvent = {
+        ...event,
+        markets: [
+          {
+            ...market,
+            outcomes: [
+              { ...market.outcomes[0], askPrice: '1' as PredictDecimal },
+              market.outcomes[1],
+            ],
+          },
+          ...event.markets.slice(1),
+        ],
+      };
+      const position = makePredictNextPosition({ marketId: market.id });
+      const { view } = await renderPositions(emptyBook, [position]);
+      const card = cardOf(view, position);
+      const buy = card.getByTestId(
+        EventMarketListTestIds.positionBuy(position.marketId, 'yes'),
+      );
+
+      expect(
+        card.queryByTestId(
+          EventMarketListTestIds.positionChance(position.marketId, 'yes'),
+        ),
+      ).not.toBeOnTheScreen();
+      expect(buy).toHaveTextContent('Buy –');
+      expect(buy.props.accessibilityLabel).toBe('Buy, price unavailable');
+      expect(buy).toBeDisabled();
+    });
+
     it('shows a losing No Position in red and buys its No side', async () => {
       const event = makePredictNextCompositeGameEvent();
       const [market] = event.markets;
@@ -2166,8 +2422,7 @@ describe('EventMarketList', () => {
     });
 
     // A `choice` card whose outcomes each name a line, titled with its
-    // label (or not). Player prop thresholds are now `threshold` lines;
-    // titling their Positions is PRED-1471.
+    // label (or not). Player prop thresholds are now `threshold` lines.
     const makeChoiceCardEvent = (label?: string): PredictEvent => {
       const event = makePredictNextPlayerPropsEvent();
       return {

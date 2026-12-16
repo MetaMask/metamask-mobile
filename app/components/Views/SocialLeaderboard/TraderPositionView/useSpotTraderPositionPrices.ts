@@ -17,6 +17,30 @@ import { PERIOD_TO_API, type TimePeriod } from './traderPositionData';
  */
 const PRICE_API_V3_BASE_URL = 'https://price.api.cx.metamask.io/v3';
 
+export async function fetchSpotTraderPositionPrices({
+  caipChainId,
+  tokenAddress,
+  period,
+  currency,
+}: {
+  caipChainId: CaipChainId;
+  tokenAddress: string;
+  period: TimePeriod;
+  currency: string;
+}): Promise<TokenPrice[]> {
+  const apiPeriod = PERIOD_TO_API[period];
+  const assetIdentifier = `erc20:${tokenAddress}`;
+  const uri = `${PRICE_API_V3_BASE_URL}/historical-prices/${caipChainId}/${assetIdentifier}?timePeriod=${apiPeriod}&vsCurrency=${currency.toLowerCase()}`;
+  const response = await fetch(uri);
+  if (response.status === 204 || !response.ok) return [];
+
+  const data: { prices: [number, number][] } = await response.json();
+  return (data.prices ?? []).map(([timestamp, price]) => [
+    timestamp.toString(),
+    Number(price),
+  ]);
+}
+
 export interface SpotTraderPositionPricesParams {
   positionParam: Position | undefined;
   caipChainId: CaipChainId | undefined;
@@ -41,12 +65,14 @@ export function useSpotTraderPositionPrices(
     [caipChainId],
   );
 
+  // Live revisions hand over a new `Position` for the same token, so the
+  // fetches key on the address rather than the object.
+  const tokenAddress = positionParam?.tokenAddress;
+
   const allMarketData = useSelector(selectTokenMarketData);
   const currentCurrency = useSelector(selectCurrentCurrency);
   const cachedMarket = hexChainId
-    ? allMarketData?.[hexChainId]?.[
-        positionParam?.tokenAddress?.toLowerCase() as Hex
-      ]
+    ? allMarketData?.[hexChainId]?.[tokenAddress?.toLowerCase() as Hex]
     : undefined;
 
   const [fetchedMarketCap, setFetchedMarketCap] = useState<number>();
@@ -57,12 +83,12 @@ export function useSpotTraderPositionPrices(
     if (
       !enabled ||
       cachedMarket?.marketCap != null ||
-      !positionParam ||
+      tokenAddress === undefined ||
       !caipChainId
     ) {
       return;
     }
-    const assetId = toAssetId(positionParam.tokenAddress, caipChainId);
+    const assetId = toAssetId(tokenAddress, caipChainId);
     if (!assetId) return;
 
     let cancelled = false;
@@ -96,7 +122,7 @@ export function useSpotTraderPositionPrices(
   }, [
     enabled,
     cachedMarket?.marketCap,
-    positionParam,
+    tokenAddress,
     caipChainId,
     currentCurrency,
   ]);
@@ -113,7 +139,7 @@ export function useSpotTraderPositionPrices(
       return;
     }
 
-    if (!positionParam) {
+    if (tokenAddress === undefined) {
       setPricesByPeriod({});
       setIsLoading(false);
       return;
@@ -128,21 +154,14 @@ export function useSpotTraderPositionPrices(
     setIsLoading(true);
     let cancelled = false;
 
-    const assetIdentifier = `erc20:${positionParam.tokenAddress}`;
-    const vsCurrency = currentCurrency.toLowerCase();
-
     const fetchPeriod = async (period: TimePeriod) => {
-      const apiPeriod = PERIOD_TO_API[period];
-      const uri = `${PRICE_API_V3_BASE_URL}/historical-prices/${caipChainId}/${assetIdentifier}?timePeriod=${apiPeriod}&vsCurrency=${vsCurrency}`;
       try {
-        const response = await fetch(uri);
-        if (response.status === 204 || !response.ok)
-          return { period, prices: [] as TokenPrice[] };
-        const data: { prices: [number, number][] } = await response.json();
-        const prices: TokenPrice[] = (data.prices ?? []).map(
-          ([timestamp, price]) =>
-            [timestamp.toString(), Number(price)] as TokenPrice,
-        );
+        const prices = await fetchSpotTraderPositionPrices({
+          caipChainId,
+          tokenAddress,
+          period,
+          currency: currentCurrency,
+        });
         return { period, prices };
       } catch (err) {
         Logger.error(
@@ -169,7 +188,7 @@ export function useSpotTraderPositionPrices(
     return () => {
       cancelled = true;
     };
-  }, [enabled, positionParam, caipChainId, currentCurrency]);
+  }, [enabled, tokenAddress, caipChainId, currentCurrency]);
 
   return {
     pricesByPeriod,

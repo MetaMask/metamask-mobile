@@ -14,7 +14,7 @@ import { getDecimalChainId } from '../../../../util/networks';
 import { playImpact, ImpactMoment } from '../../../../util/haptics';
 import { TabBarIconKey } from '../../../../component-library/components/Navigation/TabBar/TabBar.types';
 import { BOTTOM_NAV_NAME_BY_TAB_BAR_ICON_KEY } from '../../../../component-library/components/Navigation/TabBar/TabBar.constants';
-import { useMoneyNavigation } from '../../../UI/Money/hooks/useMoneyNavigation';
+import { useMoneyHomeNavigation } from '../../../UI/Money/hooks/useMoneyHomeNavigation';
 import TrendingFeedSessionManager from '../../../UI/Trending/services/TrendingFeedSessionManager';
 import { navigateToSocialTab } from '../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
@@ -26,7 +26,6 @@ export interface UseHomeTabDefinitionsParams {
   isMoneyAccountVisible: boolean;
   showSocialTab: boolean;
   isSocialV1Enabled: boolean;
-  canOpenSocialTabDirectly: boolean;
   showSocialTabNewBadge: boolean;
   trackMoneyTabPress: () => void;
 }
@@ -51,12 +50,11 @@ export const useHomeTabDefinitions = ({
   isMoneyAccountVisible,
   showSocialTab,
   isSocialV1Enabled,
-  canOpenSocialTabDirectly,
   showSocialTabNewBadge,
   trackMoneyTabPress,
 }: UseHomeTabDefinitionsParams): UseHomeTabDefinitionsResult => {
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { navigateToMoneyHome } = useMoneyNavigation();
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
   const accountsLength = useSelector(selectAccountsLength);
   const chainId = useSelector(selectChainId);
 
@@ -163,12 +161,6 @@ export const useHomeTabDefinitions = ({
       nativeIcon: NATIVE_TAB_ICONS.social,
       freezeOnBlur: false,
       showNewBadge: showSocialTabNewBadge,
-      // UIKit selects a native tab before `tabPress`. Social V1 refuses that
-      // selection only while a gate has to open instead, because a refused tap
-      // makes the Liquid Glass highlight slide there, back, and there again.
-      ...(isSocialV1Enabled && !canOpenSocialTabDirectly
-        ? { tabBarSelectionEnabled: false }
-        : null),
       ...(isSocialV1Enabled
         ? { initialParams: { source: SocialEvent.Source.NAV_TAB } }
         : null),
@@ -193,7 +185,6 @@ export const useHomeTabDefinitions = ({
     ];
   }, [
     accountsLength,
-    canOpenSocialTabDirectly,
     chainId,
     createEventBuilder,
     isMoneyAccountVisible,
@@ -219,9 +210,9 @@ export const useHomeTabDefinitions = ({
           // opts out, so this listener is what selects that tab after the gate.
           switch (tab.rootScreenName) {
             case Routes.WALLET_VIEW:
-              navigation.navigate(Routes.WALLET.HOME, {
-                screen: Routes.WALLET_VIEW,
-              });
+              // Native tabs replay their captured route params after tabPress.
+              // Queue the bare home request so it remains the final action.
+              queueMicrotask(() => navigation.navigate(Routes.WALLET.HOME));
               break;
             case Routes.TRANSACTIONS_VIEW:
               navigation.navigate(Routes.TRANSACTIONS_VIEW, {

@@ -7,7 +7,6 @@ import { PerpsFlipPositionConfirmSheetSelectorsIDs } from '../../Perps.testIds';
 import {
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   Box,
   ButtonSize,
   ButtonsAlignment,
@@ -47,6 +46,10 @@ import RewardsAnimations, {
 } from '../../../Rewards/components/RewardPointsAnimation';
 import { useVipTier } from '../../../Rewards/hooks/useVipTier';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { toCoreTrackingData } from '../../utils/orderParams';
 
 const PerpsFlipPositionConfirmSheet: React.FC<
   PerpsFlipPositionConfirmSheetProps
@@ -57,6 +60,7 @@ const PerpsFlipPositionConfirmSheet: React.FC<
   onConfirm,
   enableHaptics = false,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const theme = useTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation<AppNavigationProp>();
@@ -74,6 +78,7 @@ const PerpsFlipPositionConfirmSheet: React.FC<
 
   // Get current price
   const prices = usePerpsLivePrices({
+    providerId: position.providerId,
     symbols: [position.symbol],
     throttleMs: 1000,
   });
@@ -90,7 +95,10 @@ const PerpsFlipPositionConfirmSheet: React.FC<
   );
 
   // Get top of book for maker/taker fee determination
-  const topOfBook = usePerpsTopOfBook({ symbol: position.symbol });
+  const topOfBook = usePerpsTopOfBook({
+    symbol: position.symbol,
+    providerId: position.providerId,
+  });
 
   // Calculate estimated fees
   const feeResults = usePerpsOrderFees({
@@ -112,9 +120,12 @@ const PerpsFlipPositionConfirmSheet: React.FC<
   // mid, so the exchange can value it below its mid-price notional.
   const { minimumOrderAmount } = useMinimumOrderAmount({
     asset: position.symbol,
+    providerId: position.providerId,
   });
+  // Unknown minimum: no local check; the venue still validates the order.
   const isBelowMinimum =
     hasValidAmount &&
+    minimumOrderAmount !== undefined &&
     parseFloat(usdAmount) <
       minimumOrderAmount *
         (1 + PERPS_SLIPPAGE_DEFAULT_BPS / BASIS_POINTS_DIVISOR);
@@ -164,21 +175,24 @@ const PerpsFlipPositionConfirmSheet: React.FC<
     if (enableHaptics) {
       playImpact(ImpactMoment.PrimaryCTA).catch(() => undefined);
     }
-    await handleFlipPosition(position, {
-      totalFee: feeResults.totalFee,
-      metamaskFee: feeResults.metamaskFee,
-      metamaskFeeRate: feeResults.metamaskFeeRate,
-      marketPrice: markPrice || price,
-      vipTier: vipTier ?? undefined,
-      vipDiscount: feeResults.feeDiscountPercentage,
-      ...toPerpsEntryAttribution({
+    await handleFlipPosition(
+      position,
+      toCoreTrackingData({
+        totalFee: feeResults.totalFee,
+        metamaskFee: feeResults.metamaskFee,
+        metamaskFeeRate: feeResults.metamaskFeeRate,
+        marketPrice: markPrice || price,
+        vipTier: vipTier ?? undefined,
+        vipDiscount: feeResults.feeDiscountPercentage,
+        ...toPerpsEntryAttribution({
+          source: PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
+        }),
         source: PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
+        ...(feeResults.protocolFeeRate !== undefined
+          ? { hlFeeRate: feeResults.protocolFeeRate }
+          : {}),
       }),
-      source: PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
-      ...(feeResults.protocolFeeRate !== undefined
-        ? { hlFeeRate: feeResults.protocolFeeRate }
-        : {}),
-    });
+    );
   }, [
     position,
     enableHaptics,
@@ -228,9 +242,12 @@ const PerpsFlipPositionConfirmSheet: React.FC<
       onClose={externalSheetRef ? onClose : undefined}
       testID={PerpsFlipPositionConfirmSheetSelectorsIDs.SHEET}
     >
-      <BottomSheetHeader onClose={handleCloseInternal}>
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
+        onClose={handleCloseInternal}
+      >
         {strings('perps.flip_position.title')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
       <View style={styles.contentContainer}>
         {isFlipping ? (
@@ -358,14 +375,14 @@ const PerpsFlipPositionConfirmSheet: React.FC<
                 </View>
               )}
 
-            {isBelowMinimum && (
+            {isBelowMinimum && minimumOrderAmount !== undefined && (
               <PerpsValidationErrors
                 errors={[
                   strings('perps.flip_position.below_minimum', {
                     amount: minimumOrderAmount.toString(),
                   }),
                 ]}
-                twClassName="pt-2"
+                className="pt-2"
                 testID={PerpsFlipPositionConfirmSheetSelectorsIDs.MINIMUM_ERROR}
               />
             )}
@@ -377,7 +394,7 @@ const PerpsFlipPositionConfirmSheet: React.FC<
         coin={position.symbol}
         direction={oppositeDirection}
         notionalUsd={usdAmount}
-        containerTwClassName="px-4 mb-3"
+        containerClassName="px-4 mb-3"
       />
       <BottomSheetFooter
         buttonsAlignment={ButtonsAlignment.Horizontal}

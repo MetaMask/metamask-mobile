@@ -1,8 +1,18 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import PerpsMarketRowItem from './PerpsMarketRowItem';
-import { type PerpsMarketData } from '@metamask/perps-controller';
+import {
+  PERPS_CONSTANTS,
+  type PerpsMarketData,
+} from '@metamask/perps-controller';
 import { getPerpsMarketRowItemSelector } from '../../Perps.testIds';
+import { strings } from '../../../../../../locales/i18n';
+
+// The row's funding description for an unknown rate, built from its message key
+// so a copy change does not break the placeholder assertions.
+const UNKNOWN_FUNDING_DESCRIPTION = `BTC · ${
+  PERPS_CONSTANTS.FallbackPercentageDisplay
+} ${strings('perps.sort.funding_rate_short')}`;
 
 // Mock PerpsTokenLogo
 jest.mock('../PerpsTokenLogo', () => {
@@ -72,6 +82,19 @@ describe('PerpsMarketRowItem', () => {
   });
 
   describe('Component Rendering', () => {
+    it.each(['BTC', 'kPEPE'])(
+      'subscribes a Lighter row to its own venue: %s',
+      (symbol) => {
+        render(
+          <PerpsMarketRowItem
+            market={{ ...mockMarketData, symbol, providerId: 'lighter' }}
+          />,
+        );
+        expect(mockUsePerpsLivePrices).toHaveBeenCalledWith(
+          expect.objectContaining({ symbols: [symbol], providerId: 'lighter' }),
+        );
+      },
+    );
     it('renders all market data correctly', () => {
       render(<PerpsMarketRowItem market={mockMarketData} />);
 
@@ -507,6 +530,17 @@ describe('PerpsMarketRowItem', () => {
       });
     });
 
+    it('opts out of live price subscriptions for constrained watchlist rows', () => {
+      render(
+        <PerpsMarketRowItem market={mockMarketData} enableLivePrices={false} />,
+      );
+
+      expect(mockUsePerpsLivePrices).toHaveBeenCalledWith({
+        symbols: [],
+        throttleMs: 3000,
+      });
+    });
+
     it('updates price when live price is available', () => {
       mockUsePerpsLivePrices.mockReturnValue({
         BTC: {
@@ -813,7 +847,7 @@ describe('PerpsMarketRowItem', () => {
       expect(screen.getByText('BTC · -0.2300% Funding')).toBeOnTheScreen();
     });
 
-    it('displays zero funding rate when fundingRate is undefined', () => {
+    it('displays the funding placeholder when fundingRate is undefined', () => {
       const marketWithoutFundingRate: PerpsMarketData = {
         ...mockMarketData,
         fundingRate: undefined,
@@ -826,11 +860,10 @@ describe('PerpsMarketRowItem', () => {
         />,
       );
 
-      // Should display zero funding rate using formatFundingRate utility
-      expect(screen.getByText('BTC · 0.0000% Funding')).toBeOnTheScreen();
+      expect(screen.getByText(UNKNOWN_FUNDING_DESCRIPTION)).toBeOnTheScreen();
     });
 
-    it('displays zero funding rate when fundingRate is null', () => {
+    it('displays the funding placeholder when fundingRate is null', () => {
       const marketWithNullFundingRate: PerpsMarketData = {
         ...mockMarketData,
         fundingRate: null as unknown as number,
@@ -843,8 +876,7 @@ describe('PerpsMarketRowItem', () => {
         />,
       );
 
-      // Should display zero funding rate
-      expect(screen.getByText('BTC · 0.0000% Funding')).toBeOnTheScreen();
+      expect(screen.getByText(UNKNOWN_FUNDING_DESCRIPTION)).toBeOnTheScreen();
     });
 
     it('displays zero funding rate when fundingRate is 0', () => {
@@ -1089,6 +1121,40 @@ describe('PerpsMarketRowItem', () => {
 
       expect(mockOnAddPress).toHaveBeenCalledTimes(1);
       expect(mockOnPress).not.toHaveBeenCalled();
+    });
+
+    it('renders removeButton instead of addButton when isWatchlisted is true', () => {
+      const mockOnPress = jest.fn();
+      const mockOnWatchlistPress = jest.fn();
+      render(
+        <PerpsMarketRowItem
+          market={mockMarketData}
+          isWatchlisted
+          onPress={mockOnPress}
+          onWatchlistPress={mockOnWatchlistPress}
+        />,
+      );
+
+      expect(
+        screen.queryByTestId(getPerpsMarketRowItemSelector.addButton('BTC')),
+      ).toBeNull();
+      const removeButton = screen.getByTestId(
+        getPerpsMarketRowItemSelector.removeButton('BTC'),
+      );
+      expect(removeButton).toBeOnTheScreen();
+
+      fireEvent.press(removeButton);
+
+      expect(mockOnWatchlistPress).toHaveBeenCalledTimes(1);
+      expect(mockOnWatchlistPress.mock.calls[0][0].symbol).toBe('BTC');
+      expect(mockOnPress).not.toHaveBeenCalled();
+    });
+
+    it('renders the Perp type tag when showTypeTag is true', () => {
+      render(<PerpsMarketRowItem market={mockMarketData} showTypeTag />);
+
+      expect(screen.getByText('Perp')).toBeOnTheScreen();
+      expect(screen.getByText('50x')).toBeOnTheScreen();
     });
   });
 });

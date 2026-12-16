@@ -66,6 +66,11 @@ jest.mock('../../components/PerpsRebateBanner', () => ({
   default: (props: Record<string, unknown>) => mockPerpsRebateBanner(props),
 }));
 
+jest.mock(
+  '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/usePostTradePromptResolver',
+  () => ({ usePostTradePromptResolver: () => () => ({ kind: 'none' }) }),
+);
+
 jest.mock('../../hooks/usePerpsClosePosition', () => ({
   usePerpsCloseInFlight: jest.fn(() => false),
 }));
@@ -76,6 +81,14 @@ jest.mock('../../hooks/stream', () => ({
   usePerpsTopOfBook: jest.fn(),
 }));
 
+jest.mock('../../hooks/usePerpsProvider', () => ({
+  usePerpsProvider: () => ({
+    orderCapabilities: {
+      status: 'ready',
+      orderLimits: { sizeDecimals: 4, maxOraclePriceDeviation: 0.95 },
+    },
+  }),
+}));
 jest.mock('../../hooks/usePerpsEventTracking', () => ({
   usePerpsEventTracking: jest.fn(),
 }));
@@ -241,7 +254,11 @@ describe('PerpsClosePositionBottomSheet', () => {
     });
     usePerpsLivePricesMock.mockReturnValue(defaultPerpsLivePricesMock);
     usePerpsTopOfBookMock.mockReturnValue(defaultPerpsTopOfBookMock);
-    usePerpsOrderFeesMock.mockReturnValue(defaultPerpsOrderFeesMock);
+    // A quoted fee: the close waits for one before it can be confirmed.
+    usePerpsOrderFeesMock.mockReturnValue({
+      ...defaultPerpsOrderFeesMock,
+      totalFeeRate: 0.00045,
+    });
     usePerpsClosePositionValidationMock.mockReturnValue(
       defaultPerpsClosePositionValidationMock,
     );
@@ -343,78 +360,6 @@ describe('PerpsClosePositionBottomSheet', () => {
       expect(
         getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.TOTAL_VALUE),
       ).toBeOnTheScreen();
-    });
-
-    it('shows a gain and its return percentage in the P&L row', () => {
-      const { getByTestId } = renderSheet();
-
-      expect(
-        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.TOTAL_PNL),
-      ).toHaveTextContent('+$150 (+10.34%)');
-    });
-
-    it('shows a loss and its return percentage in the P&L row', () => {
-      const losingPosition = {
-        ...defaultPerpsPositionMock,
-        unrealizedPnl: '-150.00',
-      };
-      useRouteMock.mockReturnValue({ params: { position: losingPosition } });
-      usePerpsLivePositionsMock.mockReturnValue({
-        positions: [losingPosition],
-        isInitialLoading: false,
-      });
-
-      const { getByTestId } = renderSheet();
-
-      expect(
-        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.TOTAL_PNL),
-      ).toHaveTextContent('-$150 (-10.34%)');
-    });
-
-    it('keeps the percentage sign aligned with the loss when a limit price wipes out the effective margin', () => {
-      mockKeypadValue = '1000';
-      const utils = renderSheet();
-
-      toggleOrderType(utils);
-      fireEvent.press(utils.getByTestId('mock-keypad'));
-      fireEvent.press(utils.getByText(strings('perps.deposit.done_button')));
-
-      const pnlRow = utils.getByTestId(
-        PerpsClosePositionBottomSheetSelectorsIDs.TOTAL_PNL,
-      );
-      expect(pnlRow).toHaveTextContent('-$2,850 (-183.87%)');
-    });
-
-    it('omits the percentage when a limit price exhausts the effective margin exactly', () => {
-      const zeroMarginPosition = {
-        ...defaultPerpsPositionMock,
-        entryPrice: '2000.00',
-        size: '1',
-        marginUsed: '500.00',
-        unrealizedPnl: '0.00',
-      };
-      useRouteMock.mockReturnValue({
-        params: { position: zeroMarginPosition },
-      });
-      usePerpsLivePositionsMock.mockReturnValue({
-        positions: [zeroMarginPosition],
-        isInitialLoading: false,
-      });
-      // Effective margin (marginUsed - unrealizedPnl + effectivePnL) lands on
-      // exactly 0 at this limit price, so the true percentage is undefined
-      // (division by zero) rather than actually 0.
-      mockKeypadValue = '1500';
-      const utils = renderSheet();
-
-      toggleOrderType(utils);
-      fireEvent.press(utils.getByTestId('mock-keypad'));
-      fireEvent.press(utils.getByText(strings('perps.deposit.done_button')));
-
-      const pnlRow = utils.getByTestId(
-        PerpsClosePositionBottomSheetSelectorsIDs.TOTAL_PNL,
-      );
-      expect(pnlRow).toHaveTextContent('-$500');
-      expect(pnlRow).not.toHaveTextContent('%');
     });
 
     it('renders the fiat/token display toggle', () => {
@@ -629,6 +574,31 @@ describe('PerpsClosePositionBottomSheet', () => {
       const siblings = input.parent?.children ?? [];
 
       expect(siblings.indexOf(cursor)).toBeLessThan(siblings.indexOf(input));
+    });
+
+    it('places the empty limit price cursor after the currency symbol', () => {
+      const utils = renderSheet();
+
+      toggleOrderType(utils);
+
+      const currency = utils.getByTestId(
+        PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_CURRENCY,
+      );
+      const cursor = utils.getByTestId(
+        PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_CURSOR,
+      );
+      const input = utils.getByTestId(
+        PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_INPUT,
+      );
+      const rowNodes = utils
+        .getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_ROW)
+        .findAll((node) => typeof node.type === 'string');
+
+      expect(currency).toHaveTextContent('$');
+      expect(input).toHaveTextContent('0.00');
+      expect(rowNodes.indexOf(currency)).toBeGreaterThan(-1);
+      expect(rowNodes.indexOf(currency)).toBeLessThan(rowNodes.indexOf(cursor));
+      expect(rowNodes.indexOf(cursor)).toBeLessThan(rowNodes.indexOf(input));
     });
 
     it('keeps the limit price cursor visible after digits are entered', () => {
@@ -911,6 +881,7 @@ describe('PerpsClosePositionBottomSheet', () => {
     it('does not repeat a limit-price error already shown on the field', () => {
       const tooFarError = getLimitPriceTooFarMessage(
         Number.parseFloat(defaultPerpsLivePricesMock.ETH.price),
+        0.95,
       );
       usePerpsClosePositionValidationMock.mockReturnValue({
         ...defaultPerpsClosePositionValidationMock,
@@ -941,7 +912,7 @@ describe('PerpsClosePositionBottomSheet', () => {
   });
 
   describe('fee disclaimer', () => {
-    it('renders the combined fee rate beneath the CTA', () => {
+    it('renders the combined fee rate above the CTA', () => {
       const { getByTestId } = renderSheet();
 
       expect(
@@ -960,6 +931,22 @@ describe('PerpsClosePositionBottomSheet', () => {
         utils.queryByTestId(
           PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER,
         ),
+      ).toBeNull();
+    });
+
+    it('hides the fee rate while an error is showing', () => {
+      usePerpsClosePositionValidationMock.mockReturnValue({
+        ...defaultPerpsClosePositionValidationMock,
+        errors: [
+          strings('perps.order.validation.minimum_amount', { amount: '10' }),
+        ],
+        isValid: false,
+      });
+
+      const { queryByTestId } = renderSheet();
+
+      expect(
+        queryByTestId(PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER),
       ).toBeNull();
     });
 

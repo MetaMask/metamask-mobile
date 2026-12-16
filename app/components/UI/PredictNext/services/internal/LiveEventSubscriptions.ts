@@ -1,6 +1,8 @@
 import Logger from '../../../../../util/Logger';
 import type { PredictLiveDataTopic } from '../../contracts/v1/liveData';
-import { getEventCardLiveMarketIds } from '../../events/cards';
+// Not the cards index: the Up/Down card imports the live-data hooks, which
+// import this service, so the index would load back into this module.
+import { getEventCardLiveMarketIds } from '../../events/cards/getEventCardLiveMarketIds';
 import { isRetryablePredictError } from '../servicePolicy';
 import type {
   PredictEntityId,
@@ -42,13 +44,33 @@ export const PREDICT_LIVE_RESOLVE_RETRY_GAP_MS = 200;
 type TimerId = ReturnType<typeof setTimeout>;
 
 /**
- * Which of an Event's Markets a watcher needs live prices for. `all` is every
- * Market (Event Screen); `card` is only the Markets a Home/Feed card prices,
- * so hidden props and grouped lines stay off the wire until the Event opens.
+ * Markets an Event Screen actually renders, named by id. The ids travel with
+ * the scope, so an empty list means "no Markets", never "every Market". Ids
+ * that are not Markets of the watched Event are ignored.
  */
-export type LiveMarketScope = 'all' | 'card';
+export interface VisibleLiveMarketScope {
+  type: 'visible';
+  marketIds: readonly PredictEntityId[];
+}
 
-const LIVE_MARKET_SCOPES: readonly LiveMarketScope[] = ['all', 'card'];
+/**
+ * Which of an Event's Markets a watcher needs live prices for. `all` is every
+ * Market; `card` is only the Markets a Home/Feed card prices, so hidden props
+ * and grouped lines stay off the wire until the Event opens; `visible` is the
+ * explicit list of Markets the Event Screen shows in its current state.
+ */
+export type LiveMarketScope = 'all' | 'card' | VisibleLiveMarketScope;
+
+type LiveMarketScopeKind = 'all' | 'card' | 'visible';
+
+const LIVE_MARKET_SCOPE_KINDS: readonly LiveMarketScopeKind[] = [
+  'all',
+  'card',
+  'visible',
+];
+
+const scopeKindOf = (scope: LiveMarketScope): LiveMarketScopeKind =>
+  typeof scope === 'string' ? scope : scope.type;
 
 const LIVE_GAME_STATUSES: ReadonlySet<PredictGameStatus> = new Set([
   'in_progress',
@@ -103,24 +125,59 @@ export const msUntilGameWindow = (
   return delay > 0 ? delay : undefined;
 };
 
-/** Market ids one scope needs, in the order they should be subscribed. */
+/**
+ * Market ids one scope needs, in the order they should be subscribed. A
+ * `visible` list is resolved against the Event's own Markets: ids the Event
+ * does not have are dropped, duplicates collapse, and the result follows the
+ * Event's `markets` order whatever order the list came in.
+ */
 export const getScopedMarketIds = (
   event: PredictEvent,
   scope: LiveMarketScope,
-): PredictEntityId[] =>
-  scope === 'card'
-    ? getEventCardLiveMarketIds(event)
-    : [...new Set(event.markets.map(({ id }) => id))];
+): PredictEntityId[] => {
+  if (scope === 'card') {
+    return getEventCardLiveMarketIds(event);
+  }
+  const eventMarketIds = [...new Set(event.markets.map(({ id }) => id))];
+  if (scope === 'all') {
+    return eventMarketIds;
+  }
+  const wanted = new Set(scope.marketIds);
+  return eventMarketIds.filter((marketId) => wanted.has(marketId));
+};
 
 interface ResolvedEventSubscription {
   event: PredictEvent;
   /** Market ids currently held upstream for this Event, in subscribe order. */
   marketIds: readonly PredictEntityId[];
   watchGame: boolean;
+  /**
+   * False when resolved with `allowListSnapshot` for a `card`-only watch:
+   * a Feed Game Event may omit sibling Markets that a later `all` or `visible`
+   * watcher needs from the full detail read.
+   */
+  isFullEvent: boolean;
 }
 
 interface EventSubscriptionEntry {
-  watchers: Record<LiveMarketScope, number>;
+  watchers: Record<LiveMarketScopeKind, number>;
+  /**
+   * Ref counts of the Market ids `visible` watchers asked for. Each `visible`
+   * watch adds its ids and the matching unwatch removes them, so a surface
+   * that re-scopes (watch the new list, then unwatch the old one) changes
+   * only the ids that differ.
+   */
+  visibleMarketIds: Map<PredictEntityId, number>;
+  /**
+   * Visible ids a membership re-read looked for and did not find: they belong
+   * to another Event. Remembered so a re-scope that keeps naming them does
+   * not read the Event again; forgotten once no watcher names them.
+   */
+  absentMarketIds: Set<PredictEntityId>;
+  /** A membership re-read of the resolved Event is in flight. */
+  refreshing: boolean;
+  /** A visible watch named a new unknown id while the re-read was in flight. */
+  refreshAgain: boolean;
   resolving: boolean;
   resolved?: ResolvedEventSubscription;
   /**
@@ -139,11 +196,26 @@ interface EventSubscriptionEntry {
 }
 
 const totalWatchers = (entry: EventSubscriptionEntry): number =>
-  LIVE_MARKET_SCOPES.reduce((sum, scope) => sum + entry.watchers[scope], 0);
+  LIVE_MARKET_SCOPE_KINDS.reduce((sum, kind) => sum + entry.watchers[kind], 0);
+
+/** A `visible` scope's ids, each once, so watch and unwatch count alike. */
+const visibleIdsOf = (scope: LiveMarketScope): readonly PredictEntityId[] =>
+  typeof scope === 'string' ? [] : [...new Set(scope.marketIds)];
+
+export interface ResolveEventOptions {
+  /**
+   * True when only `card` watchers hold the Event, so a fresh Feed or Search
+   * snapshot is enough without issuing a per-Event detail read.
+   */
+  allowListSnapshot?: boolean;
+}
 
 export interface LiveEventSubscriptionsOptions {
   /** Cached REST Event read; the Event's `markets[].id` are what get subscribed. */
-  resolveEvent: (eventId: PredictEntityId) => Promise<PredictEvent>;
+  resolveEvent: (
+    eventId: PredictEntityId,
+    options?: ResolveEventOptions,
+  ) => Promise<PredictEvent>;
   subscribe: (
     topic: PredictLiveDataTopic,
     ids: readonly PredictEntityId[],
@@ -171,11 +243,17 @@ export interface LiveEventSubscriptionsOptions {
  * resolves the Event through the cached REST read, subscribes the Markets its
  * scope needs (in the Event's own `markets` order) and, when
  * {@link shouldWatchGame} says so, the Event's `game` subject. Further
- * watchers only widen the Market set (a `card` Feed row under an `all` Event
- * Screen holds every Market); releasing a watcher narrows it back to what the
- * remaining scopes need, and the last watcher releases everything. Surfaces
- * never see Market ids, so Home and Feed showing the same Event share one
- * upstream subscription per Market.
+ * watchers only widen the Market set (a `card` Feed row under an Event Screen
+ * holds its card Markets plus whatever the screen shows); releasing a watcher
+ * narrows it back to what the remaining scopes need, and the last watcher
+ * releases everything. List surfaces never see Market ids, so Home and Feed
+ * showing the same Event share one upstream subscription per Market. The
+ * Event Screen is the exception: it names the Markets it renders through a
+ * `visible` scope, and changes that list by watching the new scope before
+ * unwatching the old one, so only the difference reaches the transport.
+ * A `visible` watcher that names a Market missing from the resolved snapshot
+ * (added by a later REST refresh) makes the manager read the Event again and
+ * adopt its Markets; ids the fresh Event does not list stay dropped.
  *
  * A watch released before its resolution settles subscribes nothing. A
  * retryable failure is retried with backoff while the Event stays watched,
@@ -219,13 +297,23 @@ export class LiveEventSubscriptions {
       let entry = this.#entries.get(eventId);
       if (!entry) {
         entry = {
-          watchers: { all: 0, card: 0 },
+          watchers: { all: 0, card: 0, visible: 0 },
+          visibleMarketIds: new Map(),
+          absentMarketIds: new Set(),
+          refreshing: false,
+          refreshAgain: false,
           resolving: false,
           resolveFailures: 0,
         };
         this.#entries.set(eventId, entry);
       }
-      entry.watchers[scope] += 1;
+      entry.watchers[scopeKindOf(scope)] += 1;
+      visibleIdsOf(scope).forEach((marketId) => {
+        entry.visibleMarketIds.set(
+          marketId,
+          (entry.visibleMarketIds.get(marketId) ?? 0) + 1,
+        );
+      });
       if (entry.resolved) {
         this.#join(eventId, entry, entry.resolved, scope);
         return;
@@ -242,21 +330,40 @@ export class LiveEventSubscriptions {
   ): void {
     eventIds.forEach((eventId) => {
       const entry = this.#entries.get(eventId);
-      if (!entry || entry.watchers[scope] === 0) {
+      const kind = scopeKindOf(scope);
+      if (!entry || entry.watchers[kind] === 0) {
         // Releasing what was never held is harmless here, but it means a
         // surface's watch/unwatch pairs have drifted apart; the subscription
         // it thinks it dropped belongs to someone else.
         Logger.log(
           'LiveEventSubscriptions: unwatch without a matching watch',
           eventId,
-          scope,
+          kind,
         );
         return;
       }
-      entry.watchers[scope] -= 1;
+      entry.watchers[kind] -= 1;
+      visibleIdsOf(scope).forEach((marketId) => {
+        const held = entry.visibleMarketIds.get(marketId);
+        if (held === undefined) {
+          return;
+        }
+        if (held > 1) {
+          entry.visibleMarketIds.set(marketId, held - 1);
+          return;
+        }
+        entry.visibleMarketIds.delete(marketId);
+        entry.absentMarketIds.delete(marketId);
+      });
       if (totalWatchers(entry) > 0) {
         if (entry.resolved) {
           this.#syncMarkets(entry, entry.resolved);
+          if (
+            entry.watchers.all === 0 &&
+            this.#unknownVisibleIds(entry, entry.resolved).length === 0
+          ) {
+            this.#clearResolveRetry(entry);
+          }
         }
         return;
       }
@@ -285,7 +392,12 @@ export class LiveEventSubscriptions {
   #resolve(eventId: PredictEntityId, entry: EventSubscriptionEntry): void {
     this.#clearResolveRetry(entry);
     entry.resolving = true;
-    this.#resolveEvent(eventId).then(
+    const allowListSnapshot =
+      entry.watchers.all === 0 && entry.watchers.visible === 0;
+    const request = allowListSnapshot
+      ? this.#resolveEvent(eventId, { allowListSnapshot: true })
+      : this.#resolveEvent(eventId);
+    request.then(
       (event) => {
         entry.resolving = false;
         // Released, or replaced by a later watch cycle, while resolving.
@@ -299,14 +411,16 @@ export class LiveEventSubscriptions {
           event,
           marketIds: [],
           watchGame,
+          isFullEvent: !allowListSnapshot,
         };
         entry.resolved = resolved;
         this.#syncMarkets(entry, resolved);
         if (watchGame) {
           this.#subscribe('game', [eventId]);
-          return;
+        } else {
+          this.#armGameWindowTimer(eventId, entry, event);
         }
-        this.#armGameWindowTimer(eventId, entry, event);
+        this.#refreshMembership(eventId, entry, resolved);
       },
       (error: unknown) => {
         entry.resolving = false;
@@ -351,13 +465,18 @@ export class LiveEventSubscriptions {
       entry.resolveRetryTimer = undefined;
       if (
         this.#entries.get(eventId) !== entry ||
-        entry.resolved ||
         entry.resolving ||
         totalWatchers(entry) === 0
       ) {
         return;
       }
-      this.#resolve(eventId, entry);
+      if (!entry.resolved) {
+        this.#resolve(eventId, entry);
+        return;
+      }
+      if (!entry.refreshing) {
+        this.#refreshMembership(eventId, entry, entry.resolved);
+      }
     }, at - now);
   }
 
@@ -414,15 +533,27 @@ export class LiveEventSubscriptions {
     }
   }
 
-  /** Market ids the Event's current watchers need, widest scope first. */
-  #desiredMarketIds(entry: EventSubscriptionEntry, event: PredictEvent) {
+  /**
+   * Market ids the Event's current watchers need. `all` covers everything;
+   * otherwise the union of what `card` and `visible` watchers ask for, in the
+   * Event's `markets` order so cap degradation keeps display order.
+   */
+  #desiredMarketIds(
+    entry: EventSubscriptionEntry,
+    event: PredictEvent,
+  ): PredictEntityId[] {
     if (entry.watchers.all > 0) {
       return getScopedMarketIds(event, 'all');
     }
-    if (entry.watchers.card > 0) {
-      return getScopedMarketIds(event, 'card');
+    const cardIds =
+      entry.watchers.card > 0 ? getScopedMarketIds(event, 'card') : [];
+    if (entry.watchers.visible === 0) {
+      return cardIds;
     }
-    return [];
+    return getScopedMarketIds(event, {
+      type: 'visible',
+      marketIds: [...cardIds, ...entry.visibleMarketIds.keys()],
+    });
   }
 
   /**
@@ -461,6 +592,7 @@ export class LiveEventSubscriptions {
     scope: LiveMarketScope,
   ): void {
     const held = this.#syncMarkets(entry, resolved);
+    this.#refreshMembership(eventId, entry, resolved);
     const replayIds = getScopedMarketIds(resolved.event, scope).filter((id) =>
       held.has(id),
     );
@@ -470,6 +602,105 @@ export class LiveEventSubscriptions {
     if (resolved.watchGame) {
       this.#replay('game', [eventId]);
     }
+  }
+
+  /**
+   * Visible ids the resolved snapshot does not list and no re-read has ruled
+   * out yet.
+   */
+  #unknownVisibleIds(
+    entry: EventSubscriptionEntry,
+    resolved: ResolvedEventSubscription,
+  ): PredictEntityId[] {
+    const known = new Set(resolved.event.markets.map(({ id }) => id));
+    return [...entry.visibleMarketIds.keys()].filter(
+      (marketId) =>
+        !known.has(marketId) && !entry.absentMarketIds.has(marketId),
+    );
+  }
+
+  /**
+   * The resolved snapshot is the Event as the first watcher read it, and later
+   * watchers join without reading it again. When a `visible` watcher names a
+   * Market the snapshot does not list (one a REST refresh added since), read
+   * the Event again through the same cached read the screen renders from,
+   * adopt its Markets and sync. Ids the fresh Event still does not list belong
+   * to another Event: they stay dropped and do not trigger another read.
+   */
+  #refreshMembership(
+    eventId: PredictEntityId,
+    entry: EventSubscriptionEntry,
+    resolved: ResolvedEventSubscription,
+  ): void {
+    const needsFullForAll = !resolved.isFullEvent && entry.watchers.all > 0;
+    const unknownIds = this.#unknownVisibleIds(entry, resolved);
+    if (!needsFullForAll && unknownIds.length === 0) {
+      return;
+    }
+    if (entry.refreshing) {
+      entry.refreshAgain = true;
+      return;
+    }
+    this.#clearResolveRetry(entry);
+    entry.refreshing = true;
+    entry.refreshAgain = false;
+    // Whether the read still applies: the Event was not released or
+    // re-resolved while it was in flight.
+    const settle = (): boolean => {
+      entry.refreshing = false;
+      return (
+        this.#entries.get(eventId) === entry && entry.resolved === resolved
+      );
+    };
+    this.#resolveEvent(eventId).then(
+      (event) => {
+        if (!settle()) {
+          return;
+        }
+        resolved.event = event;
+        resolved.isFullEvent = true;
+        entry.resolveFailures = 0;
+        const known = new Set(event.markets.map(({ id }) => id));
+        unknownIds.forEach((marketId) => {
+          if (!known.has(marketId) && entry.visibleMarketIds.has(marketId)) {
+            entry.absentMarketIds.add(marketId);
+          }
+        });
+        this.#syncMarkets(entry, resolved);
+        if (!resolved.watchGame) {
+          if (shouldWatchGame(event, this.#now())) {
+            this.#clearGameWindowTimer(entry);
+            resolved.watchGame = true;
+            this.#subscribe('game', [eventId]);
+          } else {
+            this.#armGameWindowTimer(eventId, entry, event);
+          }
+        }
+        if (entry.refreshAgain) {
+          this.#refreshMembership(eventId, entry, resolved);
+        }
+      },
+      (error: unknown) => {
+        // The ids stay unknown, so the next visible watch reads again.
+        entry.refreshAgain = false;
+        if (!settle()) {
+          return;
+        }
+        Logger.log(
+          'PredictLiveDataService: could not refresh Event Markets for live data',
+          eventId,
+          error instanceof Error ? error.message : error,
+        );
+        if (
+          !resolved.isFullEvent &&
+          (entry.watchers.all > 0 ||
+            this.#unknownVisibleIds(entry, resolved).length > 0) &&
+          isRetryablePredictError(error)
+        ) {
+          this.#scheduleResolveRetry(eventId, entry);
+        }
+      },
+    );
   }
 
   #release(

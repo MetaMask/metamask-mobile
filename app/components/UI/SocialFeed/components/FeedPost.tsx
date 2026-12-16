@@ -10,7 +10,7 @@ import {
 import React from 'react';
 import TraderAvatar from './TraderAvatar';
 import WinRateTag from './WinRateTag';
-import { formatFeedPostAge } from '../utils/formatters';
+import FeedPostAge from './FeedPostAge';
 import type { SocialV1FeedAuthor } from '../types';
 import PositionCardComment from './PositionCardComment';
 import {
@@ -66,6 +66,7 @@ const FeedPost: React.FC<FeedPostProps> = ({
     <TraderAvatar
       imageUrl={author.avatarUri}
       address={author.address}
+      profileId={author.id}
       size={AVATAR_SIZE}
       recyclingKey={id}
       testID={getSocialFeedPostAvatarTestId(id)}
@@ -73,7 +74,7 @@ const FeedPost: React.FC<FeedPostProps> = ({
 
     {/* `min-w-0` lets the username truncate instead of pushing the post age
       off the right edge. */}
-    <Box twClassName="flex-1 min-w-0 gap-2">
+    <Box className="min-w-0 flex-1 gap-2">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
@@ -83,14 +84,14 @@ const FeedPost: React.FC<FeedPostProps> = ({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={2}
-          twClassName="flex-1 min-w-0"
+          className="min-w-0 flex-1"
         >
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Bold}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
             testID={getSocialFeedPostAuthorTestId(id)}
           >
             {author.username}
@@ -100,15 +101,15 @@ const FeedPost: React.FC<FeedPostProps> = ({
             testID={getSocialFeedPostWinRateTestId(id)}
           />
         </Box>
-        <Text
+        <FeedPostAge
+          timestampMs={timestamp}
+          now={now}
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
           numberOfLines={1}
-          twClassName="shrink-0"
+          className="shrink-0"
           testID={getSocialFeedPostAgeTestId(id)}
-        >
-          {formatFeedPostAge(timestamp, now)}
-        </Text>
+        />
       </Box>
 
       <PositionCardComment

@@ -7,15 +7,13 @@ import {
   type TokenHolding,
 } from '../../../framework/fixtures/mmpay-token-holdings-registry.js';
 import { SmokeConfirmations } from '../../../tags.js';
+import { loginToAppPlaywright } from '../../../flows/wallet.flow.js';
 import {
-  loginToAppPlaywright,
-  waitForWalletHomePlaywright,
-} from '../../../flows/wallet.flow.js';
-import { openPredictWithdrawPayConfirmation } from '../../../flows/predict.flow.js';
-import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
+  openPredictWithdrawPayConfirmation,
+  returnToWalletHomeFromPredictHome,
+} from '../../../flows/predict.flow.js';
 import { Assertions } from '../../../framework/index.js';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
-import PredictHome from '../../../page-objects/Predict/PredictHome.js';
 import TransactionPayConfirmation from '../../../page-objects/Confirmation/TransactionPayConfirmation.js';
 import PayWithModal from '../../../page-objects/Confirmation/PayWithModal.js';
 import PayWithModalTokenPicker from '../../../page-objects/Confirmation/PayWithModalTokenPicker.js';
@@ -42,13 +40,11 @@ const PREDICT_MONEY_HOLDINGS: TokenHolding[] = [
 appiumTest.describe(
   SmokeConfirmations('MM Pay - Predict withdraw to Money account'),
   () => {
-    appiumTest.describe.configure({ timeout: 300_000 });
+    // Passing CI runs take ~270s (p90 ~295s): 3 emulators share one runner and
+    // UiAutomator2 calls stall under that contention, so 300s left no headroom.
+    appiumTest.describe.configure({ timeout: 420_000 });
 
-    // Skipped: fails on main iOS Appium smoke since the core bump in #38688.
-    // After selecting Money account as pay-with, `bridge-fee-row` never
-    // renders. Re-enable once fixed. Android was already skipped (wallet home
-    // readiness after confirming).
-    appiumTest.skip(
+    appiumTest(
       'withdraws Predict balance directly to Money account',
       async ({ driver: _driver, currentDeviceDetails }) => {
         await withFixtures(
@@ -98,15 +94,14 @@ appiumTest.describe(
             await PayWithModal.tapMoneyAccount();
 
             await TransactionPayConfirmation.verifyPayWithSymbol(
-              'Money account',
+              'MetaMask Money',
             );
 
             await TransactionPayConfirmation.verifyTransactionFeeVisible();
 
             await FooterActions.tapConfirmAndExpectConfirmationUnmount();
 
-            await PredictHome.tapBackButton();
-            await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+            await returnToWalletHomeFromPredictHome();
             await TabBarComponent.tapActivity();
 
             await ActivitiesView.tapTypeFilterChip();

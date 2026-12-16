@@ -1,3 +1,4 @@
+import { toPredictVisitEntry } from '../../analytics/visitEntry';
 import { getPredictCampaignVenue } from '../../campaigns/campaignVenues';
 import type {
   PredictConfiguredVenue,
@@ -5,12 +6,15 @@ import type {
 } from '../../implementation';
 import { getVenueImplementation } from '../../implementation/venueImplementations';
 import type { PredictIntent } from './intents';
-import { resolveLegacyIntent } from './internal/legacy/resolveLegacyIntent';
+import {
+  resolveLegacyIntent,
+  type LegacyLinkFeedContext,
+} from './internal/legacy/resolveLegacyIntent';
 import { resolveNextIntent } from './internal/next/resolveNextIntent';
-import { unavailable, type PredictIntentResolution } from './targets';
+import { ready, unavailable, type PredictIntentResolution } from './targets';
 
 /** Whether the implementation serving the Active Venue serves `venue`. */
-const servesVenue = (
+export const servesVenue = (
   implementation: Extract<PredictImplementationResolution, { status: 'ready' }>,
   venue: PredictConfiguredVenue,
 ): boolean =>
@@ -27,17 +31,39 @@ const servesVenue = (
  * intents resolve on that branch too. Every other intent depends on the
  * Venue and opens nothing until it is known. So does an intent a campaign
  * opens: it belongs to the campaign's Venue, and opens nothing on another.
+ * A V1 link's list parameters behave like a feed: while resolving they take
+ * the market list, never a legacy generic feed screen. `legacyLinkFeeds`
+ * carries the legacy flags they depend on once the Venue is known.
  */
 export const resolvePredictIntent = (
   intent: PredictIntent,
   implementation: PredictImplementationResolution,
+  legacyLinkFeeds?: LegacyLinkFeedContext,
 ): PredictIntentResolution => {
   const campaign = intent.type === 'home' ? intent.campaign : undefined;
   if (implementation.status === 'resolving') {
-    return (intent.type === 'home' && campaign === undefined) ||
-      intent.type === 'feed'
-      ? resolveLegacyIntent(intent)
-      : unavailable('resolving');
+    if (
+      (intent.type === 'home' && campaign === undefined) ||
+      intent.type === 'feed' ||
+      intent.type === 'linkList'
+    ) {
+      // Without the link feeds: a legacy generic feed screen exists only on
+      // the legacy stack, so an unresolved link takes the market list,
+      // which serves whichever Venue resolves. The visit entry rides along
+      // for the PredictNext stack, should it mount.
+      const resolution = resolveLegacyIntent(intent);
+      return resolution.status === 'ready' &&
+        resolution.target.kind === 'predict'
+        ? ready({
+            kind: 'predict',
+            params: {
+              ...resolution.target.params,
+              predictEntry: toPredictVisitEntry(intent),
+            },
+          })
+        : resolution;
+    }
+    return unavailable('resolving');
   }
   if (
     campaign !== undefined &&
@@ -46,6 +72,6 @@ export const resolvePredictIntent = (
     return unavailable('venueMismatch');
   }
   return implementation.implementation === 'legacy'
-    ? resolveLegacyIntent(intent)
+    ? resolveLegacyIntent(intent, legacyLinkFeeds)
     : resolveNextIntent(intent, implementation.venueId);
 };

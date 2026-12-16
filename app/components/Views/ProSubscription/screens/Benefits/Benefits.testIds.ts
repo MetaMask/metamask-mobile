@@ -1,17 +1,20 @@
-import { BenefitRowTestIds } from '../../../shared/pro';
-
 export const BenefitsTestIds = {
   CONTAINER: 'benefits-container',
+  CLOSE_BUTTON: 'benefits-close-button',
+  HERO: 'benefits-hero',
+  EYEBROW: 'benefits-eyebrow',
   TITLE: 'benefits-title',
-  PRICE_LINE: 'benefits-price-line',
-  BENEFIT_ROW: BenefitRowTestIds.ROW,
+  BODY: 'benefits-body',
+  BENEFIT_ROW: (benefitId: string) => `benefits-row-${benefitId}`,
   PLAN_CARD: (planId: string) => `benefits-plan-card-${planId}`,
   PLAN_CARD_SKELETON: 'benefits-plan-card-skeleton',
   CTA_BUTTON: 'benefits-cta-button',
-  FREE_TRIAL_DESCRIPTION: 'benefits-free-trial-description',
+  PLAN_SHEET: 'benefits-plan-sheet',
+  PLAN_SHEET_TITLE: 'benefits-plan-sheet-title',
+  PLAN_SHEET_SUBTITLE: 'benefits-plan-sheet-subtitle',
+  PLAN_SHEET_CTA_BUTTON: 'benefits-plan-sheet-cta-button',
   JOIN_ERROR: 'benefits-join-error',
   TEST_CLOCKS_CHECKBOX: 'benefits-test-clocks-checkbox',
-  BENEFIT_DETAILS_CONTAINER: 'benefits-details-container',
   PRICING_LOADING: 'benefits-pricing-loading',
   PRICING_ERROR: 'benefits-pricing-error',
   PRICING_UNAVAILABLE: 'benefits-pricing-unavailable',
@@ -22,6 +25,5 @@ export const BenefitsTestIds = {
     `benefits-plan-card-${planId}-sub-price`,
   PLAN_CARD_SAVINGS_BADGE: (planId: string) =>
     `benefits-plan-card-${planId}-savings-badge`,
-  PLAN_CARD_TRIAL: (planId: string) => `benefits-plan-card-${planId}-trial`,
   PLAN_CARD_RADIO: (planId: string) => `benefits-plan-card-${planId}-radio`,
 } as const;

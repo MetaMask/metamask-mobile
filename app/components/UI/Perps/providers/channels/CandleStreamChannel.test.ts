@@ -1758,6 +1758,48 @@ describe('CandleStreamChannel', () => {
       );
     });
 
+    it('refreshes a stale routed cache from its venue', async () => {
+      let capturedCallback: ((data: CandleData) => void) | undefined;
+      mockSubscribeToCandles.mockImplementation(({ callback }) => {
+        capturedCallback = callback;
+        return jest.fn();
+      });
+      const options = {
+        symbol: 'BTC',
+        interval: CandlePeriod.OneMinute,
+        duration: TimeDuration.OneWeek,
+        providerId: 'lighter' as const,
+      };
+      channel.subscribe({ ...options, callback: jest.fn() });
+      flushConnectDebounce();
+      capturedCallback?.({
+        symbol: 'BTC',
+        interval: CandlePeriod.OneMinute,
+        candles: [
+          {
+            time: 1700000000000,
+            open: '50000',
+            high: '51000',
+            low: '49000',
+            close: '50500',
+            volume: '100',
+          },
+        ],
+      });
+      jest.setSystemTime(new Date(1700000300000));
+      mockFetchHistoricalCandles.mockResolvedValue({
+        symbol: 'BTC',
+        interval: CandlePeriod.OneMinute,
+        candles: [],
+      });
+
+      channel.subscribe({ ...options, callback: jest.fn() });
+
+      expect(mockFetchHistoricalCandles).toHaveBeenCalledWith(
+        expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+      );
+    });
+
     it('logs non-error stale cache refresh rejections triggered by subscribe', async () => {
       const { DevLogger } = jest.requireMock(
         '../../../../../core/SDKConnect/utils/DevLogger',
@@ -2109,6 +2151,38 @@ describe('CandleStreamChannel', () => {
   });
 
   describe('reconnect', () => {
+    it('reconnects an untagged HIP-3 dex named lighter separately from a Lighter listing', () => {
+      mockSubscribeToCandles.mockReturnValue(jest.fn());
+      const options = {
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+        callback: jest.fn(),
+      };
+      channel.subscribe({ ...options, symbol: 'lighter:FOO-USD' });
+      channel.subscribe({
+        ...options,
+        symbol: 'FOO-USD',
+        providerId: 'lighter',
+      });
+      flushConnectDebounce();
+      mockSubscribeToCandles.mockClear();
+      channel.reconnect();
+      flushConnectDebounce();
+      expect(mockSubscribeToCandles).toHaveBeenCalledTimes(2);
+      expect(mockSubscribeToCandles).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbol: 'lighter:FOO-USD',
+          interval: CandlePeriod.OneHour,
+        }),
+      );
+      expect(mockSubscribeToCandles).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbol: 'FOO-USD',
+          providerId: 'lighter',
+          interval: CandlePeriod.OneHour,
+        }),
+      );
+    });
     it('should correctly parse cache keys with coin symbols containing hyphens', () => {
       const mockEthUsdUnsubscribe = jest.fn();
       const mockBtcUnsubscribe = jest.fn();

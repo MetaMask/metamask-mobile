@@ -97,18 +97,52 @@ describe('TransactionDetailsToRow', () => {
     expect(getByText(RECIPIENT_MOCK)).toBeDefined();
   });
 
-  it('renders "Account 1 Perps" label for perpsDeposit', () => {
+  it('renders nothing for a moneyAccountWithdraw whose transfer pays the money account', () => {
+    parseStandardTokenTransactionDataMock.mockReturnValue({
+      args: { _to: '0xSENDER' },
+    } as unknown as ReturnType<typeof parseStandardTokenTransactionData>);
+
     useTransactionDetailsMock.mockReturnValue({
-      transactionMeta: createTransactionMeta(TransactionType.perpsDeposit),
+      transactionMeta: createTransactionMeta(
+        TransactionType.moneyAccountWithdraw,
+      ),
+    });
+
+    const { toJSON } = render();
+    expect(toJSON()).toBeNull();
+  });
+
+  it.each([TransactionType.perpsDeposit, TransactionType.perpsLighterDeposit])(
+    'renders "Account 1 Perps" label for %s',
+    (type) => {
+      useTransactionDetailsMock.mockReturnValue({
+        transactionMeta: createTransactionMeta(type),
+      });
+
+      const { getByText } = render();
+      expect(getByText('Account 1 Perps')).toBeDefined();
+    },
+  );
+
+  it('renders recipient address for batch-wrapped perpsLighterWithdraw', () => {
+    useTransactionDetailsMock.mockReturnValue({
+      transactionMeta: createTransactionMeta(TransactionType.batch, {
+        nestedTransactions: [
+          { type: TransactionType.perpsLighterWithdraw },
+        ] as TransactionMeta['nestedTransactions'],
+      }),
     });
 
     const { getByText } = render();
-    expect(getByText('Account 1 Perps')).toBeDefined();
+    expect(getByText(RECIPIENT_MOCK)).toBeDefined();
   });
 
-  it('renders "Account 1 Predictions" label for predictDeposit', () => {
+  it.each([
+    TransactionType.predictDeposit,
+    TransactionType.predictKalshiDeposit,
+  ])('renders "Account 1 Predictions" label for %s', (type) => {
     useTransactionDetailsMock.mockReturnValue({
-      transactionMeta: createTransactionMeta(TransactionType.predictDeposit),
+      transactionMeta: createTransactionMeta(type),
     });
 
     const { getByText } = render();
@@ -140,17 +174,20 @@ describe('TransactionDetailsToRow', () => {
     expect(getByText('To')).toBeDefined();
   });
 
-  it('renders "Money account" label for perpsWithdraw in money context', () => {
+  it.each([
+    TransactionType.perpsLighterWithdraw,
+    TransactionType.perpsWithdraw,
+  ])('renders "Money account" label for %s in money context', (type) => {
     const { useIsMoneyAccountContext: useIsMoneyAccountContextMock } =
       jest.requireMock('../../../hooks/activity/useIsMoneyAccountContext');
     useIsMoneyAccountContextMock.mockReturnValue(true);
 
     useTransactionDetailsMock.mockReturnValue({
-      transactionMeta: createTransactionMeta(TransactionType.perpsWithdraw),
+      transactionMeta: createTransactionMeta(type),
     });
 
     const { getByText } = render();
-    expect(getByText('Money account')).toBeDefined();
+    expect(getByText('MetaMask Money')).toBeDefined();
   });
 
   it('renders "Money account" label for predictWithdraw in money context', () => {
@@ -163,6 +200,6 @@ describe('TransactionDetailsToRow', () => {
     });
 
     const { getByText } = render();
-    expect(getByText('Money account')).toBeDefined();
+    expect(getByText('MetaMask Money')).toBeDefined();
   });
 });

@@ -55,7 +55,6 @@ const QuickBuyActionFooter: React.FC = () => {
     isBlockingQuoteLoad,
     isPriceImpactError,
     estimatedReceiveFiat,
-    gasFeeDeductionLabel,
     hasNoPayWithFunds,
     setActiveScreen,
     activeQuote,
@@ -84,7 +83,7 @@ const QuickBuyActionFooter: React.FC = () => {
   }, [dispatch, tradeMode, selectedReceiveToken, setActiveScreen]);
 
   return (
-    <Box twClassName="px-4">
+    <Box className="px-4">
       <QuickBuyBanners isHardwareSolanaBlocked={isHardwareSolanaBlocked} />
 
       {/* Everything between the banners and the CTA depends on a quote that can
@@ -100,7 +99,7 @@ const QuickBuyActionFooter: React.FC = () => {
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Between}
-          twClassName="mb-4 min-h-6"
+          className="mb-4 min-h-6"
           testID={QuickBuySheetSelectorsIDs.EST_RECEIVE_ROW}
         >
           {isEstReceiveLoading || estimatedReceiveFiat ? (
@@ -125,19 +124,6 @@ const QuickBuyActionFooter: React.FC = () => {
                     {strings('social_leaderboard.quick_buy.est_receive')}
                   </Text>
                 )}
-                {!isEstReceiveLoading && gasFeeDeductionLabel ? (
-                  <Box
-                    twClassName="rounded-md bg-info-muted px-1.5"
-                    testID={QuickBuySheetSelectorsIDs.GAS_FEE_DEDUCTION}
-                  >
-                    <Text
-                      variant={TextVariant.BodyXs}
-                      color={TextColor.PrimaryDefault}
-                    >
-                      {gasFeeDeductionLabel}
-                    </Text>
-                  </Box>
-                ) : null}
               </Box>
 
               {isEstReceiveLoading ? (
@@ -166,7 +152,7 @@ const QuickBuyActionFooter: React.FC = () => {
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Between}
-          twClassName="pb-5"
+          className="pb-5"
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             {tradeMode === 'sell'
@@ -216,7 +202,7 @@ const QuickBuyActionFooter: React.FC = () => {
         </Box>
       </QuickBuyDisabledSection>
 
-      <SwapsRebateBanner quote={activeQuote?.quote} twClassName="mb-3" />
+      <SwapsRebateBanner quote={activeQuote?.quote} className="mb-3" />
 
       {showQuickAmounts ? (
         <QuickBuyQuickAmounts />

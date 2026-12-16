@@ -1,7 +1,6 @@
 import {
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   Box,
   ButtonSize,
   FilterButton,
@@ -31,7 +30,11 @@ import {
   PerpsSlippageConfigSelectorsIDs,
   getPerpsSlippageConfigSelector,
 } from '../../Perps.testIds';
+import { formatMaxSlippageNumber } from '../../utils/formatUtils';
 import PerpsCustomSlippageBottomSheet from './PerpsCustomSlippageBottomSheet';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface PerpsSlippageBottomSheetProps {
   isVisible: boolean;
@@ -50,6 +53,7 @@ const PerpsSlippageBottomSheet: React.FC<PerpsSlippageBottomSheetProps> = ({
   onClose,
   onSave,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const bottomSheetRef = useRef<BottomSheetRef>(null);
 
   const [selectedBps, setSelectedBps] = useState(currentValueBps);
@@ -123,7 +127,9 @@ const PerpsSlippageBottomSheet: React.FC<PerpsSlippageBottomSheetProps> = ({
     );
   }
 
-  const customLabel = isCustom ? `${bpsToPercent(selectedBps)}%` : null;
+  const customLabel = isCustom
+    ? `${formatMaxSlippageNumber(selectedBps)}%`
+    : null;
 
   return (
     <BottomSheet
@@ -131,21 +137,21 @@ const PerpsSlippageBottomSheet: React.FC<PerpsSlippageBottomSheetProps> = ({
       onClose={onClose}
       testID={PerpsSlippageConfigSelectorsIDs.BOTTOM_SHEET}
     >
-      <BottomSheetHeader onClose={onClose}>
+      <BottomSheetHeaderGlass isGlass={isGlassHeader} onClose={onClose}>
         {strings('perps.slippage.config_title')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
-      <Box twClassName="px-4 pb-4">
+      <Box className="px-4 pb-4">
         <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
           {strings('perps.slippage.config_description')}
         </Text>
 
-        <Box twClassName="mt-4 w-full">
+        <Box className="mt-4 w-full">
           <FilterButtonGroup
             value={groupValue}
             onChange={handleFilterChange}
             variant={FilterButtonVariant.Primary}
-            twClassName="grow justify-center gap-2"
+            className="grow justify-center gap-2"
           >
             {PERPS_SLIPPAGE_QUICK_PICKS_BPS.map((bps) => {
               const pct = bpsToPercent(bps);
@@ -156,7 +162,7 @@ const PerpsSlippageBottomSheet: React.FC<PerpsSlippageBottomSheetProps> = ({
                   size={FilterButtonSize.Lg}
                   testID={getPerpsSlippageConfigSelector.preset(pct)}
                 >
-                  {`${pct}%`}
+                  {`${formatMaxSlippageNumber(bps)}%`}
                 </FilterButton>
               );
             })}

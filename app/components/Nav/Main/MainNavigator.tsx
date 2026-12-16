@@ -6,11 +6,16 @@ import React, {
   useCallback,
 } from 'react';
 import { Keyboard, Platform } from 'react-native';
+import { Box } from '@metamask/design-system-react-native';
 import {
   createNativeStackNavigator,
   type NativeStackNavigationOptions,
 } from '@react-navigation/native-stack';
-import type { ParamListBase, RouteProp } from '@react-navigation/native';
+import {
+  getFocusedRouteNameFromRoute,
+  type ParamListBase,
+  type RouteProp,
+} from '@react-navigation/native';
 import { useSelector, useDispatch } from 'react-redux';
 import { mainNavigatorReady } from '../../../actions/navigation';
 import {
@@ -23,7 +28,6 @@ import AddBookmark from '../../Views/AddBookmark';
 import SimpleWebview from '../../Views/SimpleWebview';
 import AccountsMenu from '../../Views/AccountsMenu';
 import AccountHub from '../../Views/AccountHub';
-import ProfileDrawer from '../../Views/SocialProfile/ProfileDrawer/ProfileDrawer';
 import ManageProfile from '../../Views/SocialProfile/ManageProfile/ManageProfile';
 import ManageProfileField from '../../Views/SocialProfile/ManageProfile/ManageProfileField';
 import ManageProfileXAccount from '../../Views/SocialProfile/ManageProfile/ManageProfileXAccount';
@@ -50,6 +54,8 @@ import Wallet from '../../Views/Wallet';
 import SecurityTrustScreen from '../../UI/SecurityTrust/Views/SecurityTrustScreen';
 import ContractSecurityScreen from '../../UI/TokenDetails/components/V1/ContractSecurityScreen/ContractSecurityScreen';
 import AddAsset from '../../Views/AddAsset/AddAsset';
+import HiddenTokensView from '../../Views/AddAsset/Views/HiddenTokensView/HiddenTokensView';
+import AddCustomTokenView from '../../Views/AddAsset/Views/AddCustomTokenView/AddCustomTokenView';
 import NftFullView from '../../Views/NftFullView';
 import TokensFullView from '../../Views/TokensFullView';
 import DeFiFullView from '../../Views/DeFiFullView';
@@ -57,12 +63,8 @@ import CashTokensFullView from '../../Views/CashTokensFullView';
 import WatchlistFullScreenView from '../../UI/Assets/watchlist/Views/WatchlistFullScreenView';
 import TrendingTokensFullView from '../../UI/Trending/Views/TrendingTokensFullView/TrendingTokensFullView';
 import RWATokensFullView from '../../UI/Trending/Views/RWATokensFullView/RWATokensFullView';
-import { RevealPrivateCredential } from '../../Views/RevealPrivateCredential';
 import WalletConnectSessions from '../../Views/WalletConnectSessions';
 import OfflineMode from '../../Views/OfflineMode';
-import QRTabSwitcher from '../../Views/QRTabSwitcher';
-import AddDeviceToWallet from '../../Views/AddDeviceToWallet';
-import VerificationCodeBottomSheet from '../../Views/AddDeviceToWallet/VerificationCodeBottomSheet';
 import EnterPasswordSimple from '../../Views/EnterPasswordSimple';
 import ChoosePassword from '../../Views/ChoosePassword';
 import ResetPassword from '../../Views/ResetPassword';
@@ -93,7 +95,6 @@ import RewardsUpdateRequired from '../../UI/Rewards/components/RewardsUpdateRequ
 import RewardsNavigator from '../../UI/Rewards/RewardsNavigator';
 import RewardsDashboard from '../../UI/Rewards/Views/RewardsDashboard';
 import RewardsMoneyDashboard from '../../UI/Rewards/Views/RewardsMoneyDashboard';
-import RewardsOnboardingNavigator from '../../UI/Rewards/OnboardingNavigator';
 import { ExploreFeed } from '../../Views/TrendingView/TrendingView';
 import WhatsHappeningDetailView from '../../Views/WhatsHappeningDetailView';
 import ExploreSearchScreen from '../../Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen';
@@ -124,16 +125,15 @@ import TabBarFloating, {
 import { TAB_BAR_FLOATING_HEIGHT } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.constants';
 import { getTabBarFloatingBottomPadding } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.utils';
 import { useHomeNavBarConfig } from '../../Views/Homepage/hooks/useHomeNavBarConfig';
-import {
-  SOCIAL_V1_AB_KEY,
-  SOCIAL_V1_VARIANTS,
-} from '../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
-import { useABTest } from '../../../hooks';
 import { useHomeTabDefinitions } from './HomeTabs/useHomeTabDefinitions';
 import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
-import { useCanOpenSocialTabDirectly } from './HomeTabs/useCanOpenSocialTabDirectly';
+import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
+import {
+  TabSelectionContext,
+  useIsTabRouteSelected,
+} from '../../../contexts/TabSelectionContext';
 import {
   TAB_BAR_VISIBLE_STYLE,
   toJsTabOptions,
@@ -144,20 +144,16 @@ import type {
   HomeTabKey,
   HomeTabRoute,
 } from './HomeTabs/homeTabs.types';
-///: BEGIN:ONLY_INCLUDE_IF(snaps)
 import { SnapsSettingsList } from '../../Views/Snaps/SnapsSettingsList';
 import {
   SnapSettings,
   ALLOWED_CAPABILITIES as SNAPS_SETTINGS_ROUTE_ALLOWED_CAPABILITIES,
 } from '../../Views/Snaps/SnapSettings';
 import { CAN_INSTALL_THIRD_PARTY_SNAPS } from '../../../constants/snaps';
-///: END:ONLY_INCLUDE_IF
 import Routes from '../../../constants/navigation/Routes';
 import {
-  addDeviceVerificationCodeScreenOptions,
   transparentModalStackOptions,
   slideFromRightNativeOptions,
-  slideFromLeftNativeOptions,
   fadeNativeOptions,
   fullScreenModalSlideFromBottomNativeOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
@@ -183,12 +179,18 @@ import {
   MoneyModalGateway,
   MoneyTabScreenStack,
 } from '../../UI/Money/routes';
-import MoneyOnboardingView from '../../UI/Money/Views/MoneyOnboardingView';
+import MoneyMfaIntroView from '../../UI/Money/Views/MoneyMfaIntroView';
+import MoneySplashView from '../../UI/Money/Views/MoneySplashView';
+import MoneyActivityView from '../../UI/Money/Views/MoneyActivityView';
+import MoneyEarningsView from '../../UI/Money/Views/MoneyEarningsView';
 import MoneyPotentialEarningsView from '../../UI/Money/Views/MoneyPotentialEarningsView';
 import MusdRescueSendScreen from '../../UI/Money/components/MusdRescueSendSheet';
 import MusdRescueRecipientScreen from '../../UI/Money/components/MusdRescueSendSheet/MusdRescueRecipientSelector';
 import MoneyFirstTimeDepositView from '../../UI/Money/Views/MoneyFirstTimeDepositView';
-import { selectMoneyEnableMoneyAccountFlag } from '../../UI/Money/selectors/featureFlags';
+import {
+  selectIsMoneyEarningsHistoryEnabledFlag,
+  selectMoneyEnableMoneyAccountFlag,
+} from '../../UI/Money/selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../../UI/Money/selectors/visibility';
 import { BridgeTransactionDetails } from '../../UI/Bridge/components/TransactionDetails/TransactionDetails';
 import { BridgeModalStack, BridgeScreenStack } from '../../UI/Bridge/routes';
@@ -203,6 +205,9 @@ import {
   PredictPreviewSheetProvider,
 } from '../../UI/Predict';
 import { PredictRoot, selectPredictAvailability } from '../../UI/PredictNext';
+import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
+import { CollectiblesLayout } from '../../UI/Collectibles/routes/CollectiblesLayout';
+import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
 import { TrendingQuickBuySheetProvider } from '../../UI/Trending/contexts';
 import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
 import {
@@ -211,40 +216,43 @@ import {
 } from '../../UI/MarketInsights';
 import { selectMarketInsightsPerpsEnabled } from '../../../selectors/featureFlagController/marketInsights';
 import {
-  SocialV0View,
   SocialV1View,
   SocialPostComposerView,
+  SocialPostPage,
+  SocialPostDecisionView,
+  SocialPostAppealView,
   MyProfileView,
   FollowConnectionsView,
   ProfilesToFollowView,
+  TraderSearchView,
   ManageProfileView,
   ManageProfileTextEditorView,
   ManageProfileTradingActivityView,
   ManageProfileLinkedAccountView,
   EditProfileAvatarView,
-  TraderProfileView,
   TraderPositionView,
   PositionDetailsSheet,
-  SocialLeaderboardOnboarding,
   SocialProfileOnboardingView,
   TradingSignalsSetupBottomSheet,
+  TraderPreviewSheet,
+  ProfileGateSheet,
 } from '../../Views/SocialLeaderboard';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
+import { selectIsChartSocialMarkersAvailable } from '../../../selectors/featureFlagController/chartSocialMarkers';
+import SocialMarkersBottomSheet from '../../UI/Charts/socialMarkers/SocialMarkersBottomSheet';
+import { selectSocialPostAppealEnabled } from '../../../selectors/featureFlagController/socialPostAppeal';
 import PerpsPositionTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView';
 import PerpsOrderTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsOrderTransactionView';
 import PerpsFundingTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsFundingTransactionView';
 import DeFiProtocolPositionDetails from '../../UI/DeFiPositions/DeFiProtocolPositionDetails';
 import { withUnmountOnTabBlur } from '../../Views/UnmountOnBlur/UnmountOnTabBlur';
-///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
-import SampleFeature from '../../../features/SampleFeature/components/views/SampleFeature';
-///: END:ONLY_INCLUDE_IF
 import WalletRecovery from '../../Views/WalletRecovery';
 import CardRoutes from '../../UI/Card/routes';
 import { Send } from '../../Views/confirmations/components/send';
 import { TransactionDetails } from '../../Views/confirmations/components/activity/transaction-details/transaction-details';
 import ActivityDetails from '../../Views/ActivityDetails';
 import { MoneyApiActivityDetailsView } from '../../UI/Money/Views/MoneyApiActivityDetailsView';
-import RewardsBottomSheetModal from '../../UI/Rewards/components/RewardsBottomSheetModal';
+import MoneyAccountStatusView from '../../UI/Money/Views/MoneyAccountStatusView';
 import RewardsInfoSheetModal from '../../UI/Rewards/components/RewardsInfoSheetModal';
 import RewardsMoneyClaimsPausedModal from '../../UI/Rewards/components/Money/RewardsMoneyClaimsPausedModal';
 import RewardsClaimBottomSheetModal from '../../UI/Rewards/components/Tabs/LevelsTab/RewardsClaimBottomSheetModal';
@@ -252,7 +260,10 @@ import RewardOptInAccountGroupModal from '../../UI/Rewards/components/Settings/R
 import EndOfSeasonClaimBottomSheet from '../../UI/Rewards/components/EndOfSeasonClaimBottomSheet/EndOfSeasonClaimBottomSheet';
 import RewardsSelectSheet from '../../UI/Rewards/components/RewardsSelectSheet';
 import AcceptInviteSheet from '../../UI/Rewards/components/Money/AcceptInviteSheet';
-import TermsSheet from '../../UI/Rewards/components/Money/TermsSheet';
+import TaxFormQuestionSheet from '../../UI/Rewards/components/Money/TaxFormQuestionSheet';
+import TaxFormOpenFormSheet from '../../UI/Rewards/components/Money/TaxFormOpenFormSheet';
+import TaxFormContactUsSheet from '../../UI/Rewards/components/Money/TaxFormContactUsSheet';
+import RewardsTaxFormView from '../../UI/Rewards/Views/RewardsTaxFormView';
 import RewardsMoneyReferralAcceptedSplashView from '../../UI/Rewards/Views/RewardsMoneyReferralAcceptedSplashView';
 
 import SitesFullView from '../../Views/SitesFullView/SitesFullView';
@@ -264,31 +275,19 @@ import BenefitsFullView from '../../UI/Rewards/Views/BenefitsFullView';
 import MoneyTabPressTracker from '../../UI/Money/components/MoneyTabPressTracker';
 import { withRouteMessenger } from '../../../messengers/helpers/route-messenger-helpers';
 import { ALLOWED_CAPABILITIES as WALLET_ROUTE_ALLOWED_CAPABILITIES } from '../../Views/Wallet/messenger';
-import { ALLOWED_CAPABILITIES as ADD_DEVICE_TO_WALLET_ROUTE_ALLOWED_CAPABILITIES } from '../../Views/AddDeviceToWallet/messenger';
 import { ALLOWED_CAPABILITIES as CHOOSE_PASSWORD_ROUTE_ALLOWED_CAPABILITIES } from '../../Views/ChoosePassword/messenger';
-import { ALLOWED_CAPABILITIES as QR_TAB_SWITCHER_ROUTE_ALLOWED_CAPABILITIES } from '../../Views/QRTabSwitcher/messenger';
 import MoneyDeeplinkModal from '../../UI/Money/components/MoneyDeeplinkModal/MoneyDeeplinkModal';
 import MoneyDepositDeeplinkBridge from '../../UI/Money/components/MoneyDepositDeeplinkBridge/MoneyDepositDeeplinkBridge';
 
 const NativeStack = createNativeStackNavigator();
 const JsTab = createBottomTabNavigator();
 const NativeTab = createNativeBottomTabNavigator();
-const SOCIAL_V1_ASSIGNMENT_OPTIONS = { trackExposure: false };
-
 const WalletWithMessenger = withRouteMessenger(Wallet, {
   capabilities: WALLET_ROUTE_ALLOWED_CAPABILITIES,
 });
 
-const AddDeviceToWalletWithMessenger = withRouteMessenger(AddDeviceToWallet, {
-  capabilities: ADD_DEVICE_TO_WALLET_ROUTE_ALLOWED_CAPABILITIES,
-});
-
 const ChoosePasswordWithMessenger = withRouteMessenger(ChoosePassword, {
   capabilities: CHOOSE_PASSWORD_ROUTE_ALLOWED_CAPABILITIES,
-});
-
-const QRTabSwitcherWithMessenger = withRouteMessenger(QRTabSwitcher, {
-  capabilities: QR_TAB_SWITCHER_ROUTE_ALLOWED_CAPABILITIES,
 });
 
 // Shared defaults for every native stack in this file: no native header (each
@@ -317,6 +316,7 @@ interface ForwardedParamsHostProps {
 /** `Routes.CARD.ROOT` takes an animation override beside its nested params. */
 interface CardRootRouteParams {
   animation?: NativeStackNavigationOptions['animation'];
+  returnToCaller?: boolean;
 }
 
 /**
@@ -360,23 +360,27 @@ const AssetStackFlow = (props: ForwardedParamsHostProps) => (
   </NativeStack.Navigator>
 );
 
-const WalletTabStackFlow = () => {
-  const defaultScreenOptions = useDefaultStackScreenOptions();
+const WalletTabScreen = (
+  props: React.ComponentProps<typeof WalletWithMessenger>,
+): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(props.route.key);
   return (
-    <NativeStack.Navigator
-      initialRouteName={'WalletView'}
-      screenOptions={defaultScreenOptions}
-    >
-      <NativeStack.Screen
-        name="WalletView"
-        component={WalletWithMessenger}
-        options={{ animation: 'none' }}
-      />
-      <NativeStack.Screen
-        name={Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL}
-        component={RevealPrivateCredential}
-      />
-    </NativeStack.Navigator>
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <WalletWithMessenger {...props} />
+    </TabSelectionContext.Provider>
+  );
+};
+
+const MoneyTabHomeHost = ({
+  route,
+}: {
+  route: { key: string };
+}): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(route.key);
+  return (
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <MoneyTabScreenStack />
+    </TabSelectionContext.Provider>
   );
 };
 
@@ -419,7 +423,6 @@ const TransactionsHome = () => {
 const REWARDS_HOME_INITIAL_ROUTE_BY_VARIANT = {
   money_dashboard: Routes.REWARDS_MONEY_DASHBOARD,
   dashboard: Routes.REWARDS_DASHBOARD,
-  onboarding: Routes.REWARDS_ONBOARDING_FLOW,
 } as const;
 
 type RewardsHomeInitialVariant =
@@ -429,11 +432,7 @@ type RewardsHomeInitialVariant =
 function isRewardsHomeInitialVariant(
   variant: RewardsTabContentVariant,
 ): variant is RewardsHomeInitialVariant {
-  return (
-    variant === 'money_dashboard' ||
-    variant === 'dashboard' ||
-    variant === 'onboarding'
-  );
+  return variant === 'money_dashboard' || variant === 'dashboard';
 }
 
 const RewardsHome = () => {
@@ -442,29 +441,25 @@ const RewardsHome = () => {
   const candidateSubscriptionId = useSelector(selectCandidateSubscriptionId);
   const isVersionBlocked = useSelector(selectIsRewardsVersionBlocked);
   // Fetch client version requirements at the Rewards tab entry point, before the
-  // onboarding/dashboard branch below. Both opted-in and onboarding users mount
-  // RewardsHome, so gating here ensures version-blocked clients always see the
-  // update-required screen (and the requirements are always fetched), regardless
-  // of subscription status.
+  // dashboard branch below. Every Rewards visitor mounts RewardsHome, so gating
+  // here ensures version-blocked clients always see the update-required screen
+  // (and the requirements are always fetched), regardless of subscription status.
   useRewardsVersionGuard();
-  // Resolve the candidate subscription ID here for the same reason: both the
-  // dashboard and onboarding branches depend on it (onboarding's OnboardingMainStep
-  // renders a full-screen skeleton until candidateSubscriptionId leaves its initial
-  // 'pending' state). Only RewardsHome mounts for non-opted-in users, so fetching at
-  // this shared entry point prevents the onboarding tab from loading indefinitely.
+  // Resolve the candidate subscription ID here for the same reason: the dashboard
+  // waits while it is pending or retrying. Only RewardsHome mounts for users who
+  // have not joined, so fetching at this shared entry point keeps the tab from
+  // waiting forever.
   useCandidateSubscriptionId();
-  // Same altitude, same reason: the Money referral persona decides which of the
-  // three homes this stack opens on, so it is resolved once here rather than by
-  // whichever screen happened to mount.
-  const { moneyEnabled, moneyReferralResolved, moneyPersona, navigatorKey } =
+  // Same altitude, same reason: with the Money flag on, the stack opens the
+  // Money dashboard once referral-me settles, whatever the persona, so it is
+  // resolved once here rather than by whichever screen happened to mount.
+  const { moneyEnabled, moneyReferralResolved, navigatorKey } =
     useRewardsMoneyTabRouting();
-  // Tab time-to-content: tap Rewards → onboarding content, dashboard shell, or
-  // the Money dashboard.
+  // Tab time-to-content: tap Rewards → the points dashboard or the Money dashboard.
   useRewardsTabPerformance({
     isVersionBlocked,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
 
   // Shared with the time-to-content trace above, so the screen the tab opens on
@@ -475,10 +470,9 @@ const RewardsHome = () => {
     candidateSubscriptionId,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
-  // Both homes share this. A money persona never mounts RewardsDashboard, so a
-  // deeplink read only there would stay on the money home.
+  // Both homes share this. A deeplink read on only one of them would be lost
+  // when the stack opens the other, so the hook runs for either variant.
   useRewardsPendingDeeplink({
     enabled:
       tabContent.status === 'ready' &&
@@ -493,13 +487,9 @@ const RewardsHome = () => {
     return <RewardsUpdateRequired />;
   }
 
-  // Only the Money persona gate holds the whole stack back. Candidate
-  // subscription pending still mounts onboarding as the discovery surface;
-  // OnboardingMainStep owns that skeleton and replace-to-dashboard.
-  if (
-    tabContent.status === 'pending' &&
-    tabContent.reason === 'money_referral'
-  ) {
+  // The screen itself is not behind Rewards opt-in. Wait only until the
+  // money persona or the candidate subscription is known, then open a home.
+  if (tabContent.status === 'pending') {
     return <RewardsTabSkeleton />;
   }
 
@@ -507,7 +497,7 @@ const RewardsHome = () => {
     tabContent.status === 'ready' &&
     isRewardsHomeInitialVariant(tabContent.variant)
       ? REWARDS_HOME_INITIAL_ROUTE_BY_VARIANT[tabContent.variant]
-      : Routes.REWARDS_ONBOARDING_FLOW;
+      : Routes.REWARDS_DASHBOARD;
 
   return (
     <NativeStack.Navigator
@@ -515,10 +505,6 @@ const RewardsHome = () => {
       initialRouteName={initialRouteName}
       screenOptions={{ ...defaultScreenOptions, animation: 'none' }}
     >
-      <NativeStack.Screen
-        name={Routes.REWARDS_ONBOARDING_FLOW}
-        component={RewardsOnboardingNavigator}
-      />
       <NativeStack.Screen
         name={Routes.REWARDS_DASHBOARD}
         component={RewardsDashboard}
@@ -533,40 +519,6 @@ const RewardsHome = () => {
   );
 };
 
-const BrowserFlow = (props: ForwardedParamsHostProps) => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      initialRouteName={Routes.BROWSER.VIEW}
-      screenOptions={{
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-    >
-      <NativeStack.Screen
-        name={Routes.BROWSER.VIEW}
-        component={Browser}
-        options={{ headerShown: false }}
-      />
-      <NativeStack.Screen
-        name={Routes.BROWSER.ASSET_LOADER}
-        component={AssetLoader as ScreenComponent}
-        options={{
-          headerShown: false,
-          animation: 'none',
-          presentation: 'modal',
-        }}
-      />
-      <NativeStack.Screen
-        name={Routes.BROWSER.ASSET_VIEW}
-        component={TokenDetails}
-        initialParams={props.route.params}
-        options={{ presentation: 'modal' }}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
-///: BEGIN:ONLY_INCLUDE_IF(snaps)
 const SnapSettingsWithMessenger = withRouteMessenger(SnapSettings, {
   capabilities: SNAPS_SETTINGS_ROUTE_ALLOWED_CAPABILITIES,
 });
@@ -586,7 +538,6 @@ const SnapsSettingsStack = () => {
     </NativeStack.Navigator>
   );
 };
-///: END:ONLY_INCLUDE_IF
 
 const SettingsFlow = () => {
   const defaultScreenOptions = useDefaultStackScreenOptions();
@@ -667,15 +618,16 @@ const SettingsFlow = () => {
       <NativeStack.Screen name="ContactsSettings" component={Contacts} />
       <NativeStack.Screen name="ContactForm" component={ContactForm} />
       <NativeStack.Screen
-        name={Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL}
-        component={RevealPrivateCredential}
-      />
-      <NativeStack.Screen
         name={Routes.WALLET.WALLET_CONNECT_SESSIONS_VIEW}
         component={WalletConnectSessions}
       />
       <NativeStack.Screen name="ResetPassword" component={ResetPassword} />
       <NativeStack.Screen name="WalletRecovery" component={WalletRecovery} />
+      {/*
+        This stack owns goBack for its backup steps. OnboardingNav,
+        SetPasswordFlow, and SettingsFlow are separate stacks, so each one
+        registers the steps that flow pushes.
+      */}
       <NativeStack.Screen
         name="AccountBackupStep1B"
         component={AccountBackupStep1B}
@@ -712,34 +664,28 @@ const SettingsFlow = () => {
         name={Routes.SETTINGS.REGION_SELECTOR}
         component={RegionSelector}
       />
-      {
-        ///: BEGIN:ONLY_INCLUDE_IF(snaps)
-      }
       {CAN_INSTALL_THIRD_PARTY_SNAPS ? (
         <NativeStack.Screen
           name={Routes.SNAPS.SNAPS_SETTINGS_LIST}
           component={SnapsSettingsStack}
         />
       ) : null}
-      {
-        ///: END:ONLY_INCLUDE_IF
-      }
     </NativeStack.Navigator>
   );
 };
 
 // Replaces `unmountOnBlur` (removed in React Navigation v7).
-const BrowserFlowUnmountOnTabBlur = withUnmountOnTabBlur(BrowserFlow);
+const BrowserUnmountOnTabBlur = withUnmountOnTabBlur(Browser);
 const TransactionsHomeUnmountOnTabBlur = withUnmountOnTabBlur(TransactionsHome);
 
 // `satisfies` keeps each component's own type for `JsTab.Screen` while still
 // requiring an entry for every static tab. Social is chosen at runtime.
 const HOME_TAB_COMPONENTS = {
-  home: WalletTabStackFlow,
+  home: WalletTabScreen,
   explore: ExploreFeed,
-  browser: BrowserFlowUnmountOnTabBlur,
+  browser: BrowserUnmountOnTabBlur,
   activity: TransactionsHomeUnmountOnTabBlur,
-  money: MoneyTabScreenStack,
+  money: MoneyTabHomeHost,
   // Rewards stays mounted. Leaving the tab used to throw the tree away, so
   // every return rebuilt the screen. Data refreshes on focus instead.
   rewards: RewardsHome,
@@ -786,15 +732,6 @@ const HomeTabs = () => {
     (homeNavBarConfig.isSocialTabAllowed && isSocialTabEnabled);
   const isSocialV1Enabled = homeNavBarConfig.isSocialHeader;
   const { showSocialTabNewBadge } = useSocialTabNewBadge(isSocialV1Enabled);
-  const canOpenSocialTabDirectly =
-    useCanOpenSocialTabDirectly(isSocialV1Enabled);
-  // Same TSA-1122 destination as the homepage Top Traders carousel: V1 for
-  // treatment, legacy V0 for control. Exposure is recorded when the surface
-  // itself mounts, not when the tab slot is registered.
-  const socialTabComponent = homeNavBarConfig.isSocialHeader
-    ? SocialV1View
-    : SocialV0View;
-
   const trackMoneyTabPressRef = useRef<(() => void) | null>(null);
 
   const registerMoneyTabPressTracker = useCallback(
@@ -812,7 +749,6 @@ const HomeTabs = () => {
       isMoneyAccountVisible,
       showSocialTab,
       isSocialV1Enabled,
-      canOpenSocialTabDirectly,
       showSocialTabNewBadge,
       trackMoneyTabPress,
     });
@@ -824,6 +760,7 @@ const HomeTabs = () => {
   const tradeOptions: ExtendedBottomTabNavigationOptions = {
     tabBarIconKey: TabBarIconKey.Trade,
     rootScreenName: Routes.MODAL.TRADE_WALLET_ACTIONS,
+    sceneStyle: { backgroundColor: colors.background.default },
   };
 
   useEffect(() => {
@@ -896,18 +833,28 @@ const HomeTabs = () => {
   };
 
   const tabComponentFor = (tab: HomeTabDefinition) =>
-    tab.key === 'social' ? socialTabComponent : HOME_TAB_COMPONENTS[tab.key];
+    tab.key === 'social' ? SocialV1View : HOME_TAB_COMPONENTS[tab.key];
+  const nativeTabs = tabs.filter((tab) => !tab.isHidden);
+  const nativeSocialTabIndex = nativeTabs.findIndex(
+    (tab) => tab.key === 'social',
+  );
 
   const renderJsTabScreen = (tab: HomeTabDefinition) => (
     <JsTab.Screen
       key={tab.name}
       name={tab.name}
-      options={toJsTabOptions(
-        tab,
-        // `TabBar` fires the Navigation Drawer event itself.
-        isFloatingTabBar ? { trackBottomNavPress } : undefined,
-      )}
+      options={{
+        ...toJsTabOptions(
+          tab,
+          // `TabBar` fires the Navigation Drawer event itself.
+          isFloatingTabBar ? { trackBottomNavPress } : undefined,
+        ),
+        ...((tab.key === 'home' || tab.key === 'browser') && {
+          sceneStyle: { backgroundColor: colors.background.default },
+        }),
+      }}
       component={tabComponentFor(tab)}
+      initialParams={tab.initialParams}
     />
   );
 
@@ -918,8 +865,8 @@ const HomeTabs = () => {
       options={
         tab.hidesTabBarFor
           ? ({ route }: { route: HomeTabRoute }) =>
-              toNativeTabOptions(tab, route, colors.success.default)
-          : toNativeTabOptions(tab, undefined, colors.success.default)
+              toNativeTabOptions(tab, route)
+          : toNativeTabOptions(tab)
       }
       listeners={getNativeTabListeners(tab)}
       initialParams={tab.initialParams}
@@ -934,28 +881,37 @@ const HomeTabs = () => {
           <MoneyTabPressTracker onRegister={registerMoneyTabPressTracker} />
         ) : null}
         <FloatingTabBarInsetContext.Provider value={nativeTabBarInset}>
-          <NativeTab.Navigator
-            initialRouteName={Routes.WALLET.HOME}
-            screenOptions={{
-              headerShown: false,
-              // Mount on first visit like the JS navigator; the native
-              // default renders every tab at launch and never freezes them.
-              lazy: true,
-              // UIKit picks the inactive colour.
-              tabBarActiveTintColor: colors.icon.default,
-              tabBarMinimizeBehavior: 'onScrollDown',
-              tabBarStyle: TAB_BAR_VISIBLE_STYLE,
-              overrideScrollViewContentInsetAdjustmentBehavior: false,
-            }}
-          >
-            {tabs.filter((tab) => !tab.isHidden).map(renderNativeTabScreen)}
-            <NativeTab.Screen
-              name={systemSlotTab.name}
-              options={systemSlotTab.options}
-              listeners={systemSlotTab.listeners}
-              component={systemSlotTab.component}
-            />
-          </NativeTab.Navigator>
+          <Box className="flex-1">
+            <NativeTab.Navigator
+              initialRouteName={Routes.WALLET.HOME}
+              screenOptions={{
+                headerShown: false,
+                // Mount on first visit like the JS navigator; the native
+                // default renders every tab at launch and never freezes them.
+                lazy: true,
+                // UIKit picks the inactive colour.
+                tabBarActiveTintColor: colors.icon.default,
+                // UIKit only finds some tabs' scroll views, so collapsing was inconsistent.
+                tabBarMinimizeBehavior: 'none',
+                tabBarStyle: TAB_BAR_VISIBLE_STYLE,
+                overrideScrollViewContentInsetAdjustmentBehavior: false,
+              }}
+            >
+              {nativeTabs.map(renderNativeTabScreen)}
+              <NativeTab.Screen
+                name={systemSlotTab.name}
+                options={systemSlotTab.options}
+                listeners={systemSlotTab.listeners}
+                component={systemSlotTab.component}
+              />
+            </NativeTab.Navigator>
+            {showSocialTabNewBadge && nativeSocialTabIndex >= 0 ? (
+              <NativeSocialTabBadge
+                tabIndex={nativeSocialTabIndex}
+                tabCount={nativeTabs.length}
+              />
+            ) : null}
+          </Box>
         </FloatingTabBarInsetContext.Provider>
       </HomeTabSheetHosts>
     );
@@ -984,7 +940,7 @@ const HomeTabs = () => {
             <JsTab.Screen
               name={Routes.MODAL.TRADE_WALLET_ACTIONS}
               options={tradeOptions}
-              component={WalletTabStackFlow}
+              component={WalletTabScreen}
             />
           )}
 
@@ -1025,6 +981,11 @@ const NotificationsModeView = () => (
 
 const SetPasswordFlow = () => (
   <NativeStack.Navigator screenOptions={{ headerShown: false }}>
+    {/*
+      This stack owns goBack for ChoosePassword, the backup steps, and
+      OptinMetrics. OnboardingNav, SetPasswordFlow, and SettingsFlow are
+      separate stacks, so each one registers the steps that flow pushes.
+    */}
     <NativeStack.Screen
       name="ChoosePassword"
       component={ChoosePasswordWithMessenger}
@@ -1054,6 +1015,15 @@ const SetPasswordFlow = () => (
   </NativeStack.Navigator>
 );
 
+// Only enabled when bundled with `INCLUDE_SAMPLE_FEATURE=true` (a local opt-in;
+// no build in builds.yml sets it); otherwise this is dead-code-eliminated.
+const SampleFeature =
+  process.env.INCLUDE_SAMPLE_FEATURE === 'true'
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the sample feature out of prod bundles
+      require('../../../features/SampleFeature/components/views/SampleFeature')
+        .default
+    : null;
+
 const MainNavigator = () => {
   const dispatch = useDispatch();
   // Announce to the saga layer (deeplink pipeline) that post-login screens
@@ -1066,12 +1036,16 @@ const MainNavigator = () => {
 
   // Get feature flag state for conditional Money home screen registration
   const isMoneyAccountEnabled = useSelector(selectMoneyEnableMoneyAccountFlag);
+  const isEarningsHistoryEnabled = useSelector(
+    selectIsMoneyEarningsHistoryEnabledFlag,
+  );
   // Get feature flag state for conditional Perps screen registration
   const perpsEnabledFlag = useSelector(selectPerpsEnabledFlag);
   const isPerpsEnabled = useMemo(() => perpsEnabledFlag, [perpsEnabledFlag]);
   // Predict routes are registered while Predict is available for the
   // Active Venue, the same gate its entry points use.
   const isPredictEnabled = useSelector(selectPredictAvailability);
+  const isCollectiblesEnabled = useSelector(selectCollectiblesEnabled);
   // Get feature flag state for conditional Market Insights screen registration.
   // The screen must be registered when either the token or perps insights flag is
   // on — both entry points navigate to the same screen.
@@ -1080,17 +1054,10 @@ const MainNavigator = () => {
     selectMarketInsightsPerpsEnabled,
   );
   const defaultScreenOptions = useDefaultStackScreenOptions();
-  const isSocialLeaderboardEnabled = useSelector(
-    selectSocialLeaderboardEnabled,
+  const isSocialPostAppealEnabled = useSelector(selectSocialPostAppealEnabled);
+  const isChartSocialMarkersAvailable = useSelector(
+    selectIsChartSocialMarkersAvailable,
   );
-  const { variant: socialV1Variant } = useABTest(
-    SOCIAL_V1_AB_KEY,
-    SOCIAL_V1_VARIANTS,
-    SOCIAL_V1_ASSIGNMENT_OPTIONS,
-  );
-  const isSocialV1Enabled = socialV1Variant.useSocialV1;
-  const isSocialExperienceEnabled =
-    isSocialV1Enabled || isSocialLeaderboardEnabled;
   return (
     <NativeStack.Navigator
       screenOptions={defaultScreenOptions}
@@ -1119,17 +1086,13 @@ const MainNavigator = () => {
       />
       {/*
        * Rewards sheets are registered on the root MainNavigator so they are
-       * reachable from both the Rewards tab (dashboard/onboarding) and
+       * reachable from both the Rewards tab (dashboard) and
        * REWARDS_FLOW sub-pages. transparentModalStackOptions carries
        * animation: 'none' so only the BottomSheet's internal slide runs —
        * without it the native stack slides the entire screen (overlay
        * included) from the bottom.
        */}
       <NativeStack.Group screenOptions={transparentModalStackOptions}>
-        <NativeStack.Screen
-          name={Routes.MODAL.REWARDS_BOTTOM_SHEET_MODAL}
-          component={RewardsBottomSheetModal as ScreenComponent}
-        />
         <NativeStack.Screen
           name={Routes.MODAL.REWARDS_INFO_SHEET_MODAL}
           component={RewardsInfoSheetModal as ScreenComponent}
@@ -1159,14 +1122,27 @@ const MainNavigator = () => {
           component={AcceptInviteSheet}
         />
         <NativeStack.Screen
-          name={Routes.MODAL.REWARDS_MONEY_TERMS_SHEET}
-          component={TermsSheet}
+          name={Routes.MODAL.REWARDS_TAX_QUESTION_SHEET}
+          component={TaxFormQuestionSheet}
+        />
+        <NativeStack.Screen
+          name={Routes.MODAL.REWARDS_TAX_OPEN_FORM_SHEET}
+          component={TaxFormOpenFormSheet}
+        />
+        <NativeStack.Screen
+          name={Routes.MODAL.REWARDS_TAX_CONTACT_SHEET}
+          component={TaxFormContactUsSheet}
         />
       </NativeStack.Group>
+      <NativeStack.Screen
+        name={Routes.REWARDS_TAX_FORM_VIEW}
+        component={RewardsTaxFormView}
+        options={{ headerShown: false }}
+      />
       {/*
        * Post-accept confirmation. Registered on the root stack (not inside
        * RewardsNavigator) so it can fade over the Money dashboard after the
-       * invite sheet dismisses — same pattern as Money onboarding.
+       * invite sheet dismisses — same pattern as the Money splash.
        */}
       <NativeStack.Screen
         name={Routes.REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_VIEW}
@@ -1201,6 +1177,16 @@ const MainNavigator = () => {
       </NativeStack.Group>
       <NativeStack.Screen name="AddAsset" component={AddAsset} />
       <NativeStack.Screen
+        name={Routes.WALLET.ADD_CUSTOM_TOKEN}
+        component={AddCustomTokenView}
+        options={slideFromRightNativeOptions}
+      />
+      <NativeStack.Screen
+        name={Routes.WALLET.HIDDEN_TOKENS}
+        component={HiddenTokensView}
+        options={slideFromRightNativeOptions}
+      />
+      <NativeStack.Screen
         name="ConfirmAddAsset"
         component={ConfirmAddAsset}
         options={slideFromRightNativeOptions}
@@ -1211,13 +1197,6 @@ const MainNavigator = () => {
         options={slideFromRightNativeOptions}
       />
       <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
-        {isSocialV1Enabled && (
-          <NativeStack.Screen
-            name={Routes.SOCIAL_PROFILE.DRAWER}
-            component={ProfileDrawer}
-            options={slideFromLeftNativeOptions}
-          />
-        )}
         <NativeStack.Screen
           name={Routes.SOCIAL_PROFILE.MANAGE_PROFILE}
           component={ManageProfile}
@@ -1282,19 +1261,6 @@ const MainNavigator = () => {
         name={Routes.NOTIFICATIONS.VIEW}
         component={NotificationsModeView}
       />
-      <NativeStack.Screen
-        name={Routes.QR_TAB_SWITCHER}
-        component={QRTabSwitcherWithMessenger}
-      />
-      <NativeStack.Screen
-        name={Routes.SHEET.ADD_DEVICE_VERIFICATION_CODE}
-        component={VerificationCodeBottomSheet}
-        options={addDeviceVerificationCodeScreenOptions}
-      />
-      <NativeStack.Screen
-        name={Routes.ONBOARDING.ADD_DEVICE_TO_WALLET}
-        component={AddDeviceToWalletWithMessenger}
-      />
       <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
         <NativeStack.Screen name="NftDetails" component={NftDetails} />
         <NativeStack.Screen
@@ -1347,7 +1313,18 @@ const MainNavigator = () => {
       <NativeStack.Screen
         name={Routes.BRIDGE.ROOT}
         component={BridgeScreenStack}
-        options={{ ...slideFromRightNativeOptions, gestureEnabled: false }}
+        options={({ route }) => {
+          const focusedBridgeRouteName =
+            getFocusedRouteNameFromRoute(route) ?? Routes.BRIDGE.BRIDGE_VIEW;
+          return {
+            ...slideFromRightNativeOptions,
+            // On iOS a full screen gesture here also catches swipes on pushed
+            // Bridge screens and pops the whole Bridge stack instead of them.
+            ...(focusedBridgeRouteName === Routes.BRIDGE.BRIDGE_VIEW
+              ? { fullScreenGestureEnabled: true }
+              : null),
+          };
+        }}
       />
       <NativeStack.Screen
         name={Routes.BRIDGE.MODALS.ROOT}
@@ -1377,6 +1354,10 @@ const MainNavigator = () => {
               component={MoneyTabScreenStack}
             />
             <NativeStack.Screen
+              name={Routes.MONEY.ACTIVITY}
+              component={MoneyActivityView}
+            />
+            <NativeStack.Screen
               name={Routes.MONEY.CONFIRMATIONS_ROOT}
               component={MoneyConfirmationScreenStack}
             />
@@ -1384,6 +1365,13 @@ const MainNavigator = () => {
               name={Routes.MONEY.POTENTIAL_EARNINGS}
               component={MoneyPotentialEarningsView}
             />
+            {isEarningsHistoryEnabled && (
+              <NativeStack.Screen
+                name={Routes.MONEY.EARNINGS}
+                component={MoneyEarningsView}
+                options={{ gestureEnabled: false }}
+              />
+            )}
             <NativeStack.Screen
               name={Routes.MONEY.MUSD_RESCUE_SEND}
               component={MusdRescueSendScreen}
@@ -1400,11 +1388,20 @@ const MainNavigator = () => {
               name={Routes.MONEY.CARD_TRANSACTION_DETAILS}
               component={MoneyApiActivityDetailsView}
             />
+            <NativeStack.Screen
+              name={Routes.MONEY.ACCOUNT_STATUS}
+              component={MoneyAccountStatusView}
+            />
           </NativeStack.Group>
           <NativeStack.Screen
-            name={Routes.MONEY.ONBOARDING}
-            component={MoneyOnboardingView}
+            name={Routes.MONEY.MFA_INTRO}
+            component={MoneyMfaIntroView}
             options={fadeNativeOptions}
+          />
+          <NativeStack.Screen
+            name={Routes.MONEY.SPLASH}
+            component={MoneySplashView}
+            options={{ ...fadeNativeOptions, gestureEnabled: false }}
           />
           <NativeStack.Screen
             name={Routes.MONEY.FIRST_TIME_DEPOSIT}
@@ -1501,6 +1498,13 @@ const MainNavigator = () => {
           />
         </>
       )}
+      {isCollectiblesEnabled && (
+        <NativeStack.Screen
+          name={collectiblesRoutes.root}
+          component={CollectiblesLayout}
+          options={slideFromRightNativeOptions}
+        />
+      )}
       {(isMarketInsightsEnabled || isMarketInsightsPerpsEnabled) && (
         <NativeStack.Screen
           name={Routes.MARKET_INSIGHTS.VIEW}
@@ -1508,100 +1512,126 @@ const MainNavigator = () => {
           options={slideFromRightNativeOptions}
         />
       )}
-      {isSocialV1Enabled && (
+      <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
+        <NativeStack.Screen
+          name={Routes.SOCIAL.V1}
+          component={SocialV1View}
+          options={{
+            // `enableFreeze(true)` is global (index.js). The feed must keep
+            // reacting to the composed-post store while the composer sits on
+            // top, otherwise the posting banner and the committed post are
+            // both swallowed by the frozen subtree.
+            freezeOnBlur: false,
+          }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POST_COMPOSER}
+          component={SocialPostComposerView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POST_PAGE}
+          component={SocialPostPage}
+        />
+        {isSocialPostAppealEnabled && (
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_DECISION}
+            component={SocialPostDecisionView}
+          />
+        )}
+        {isSocialPostAppealEnabled && (
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_APPEAL}
+            component={SocialPostAppealView}
+          />
+        )}
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MY_PROFILE}
+          component={MyProfileView}
+          options={{
+            // A push replace would bring this screen in from the right. Pop
+            // uses the screen being replaced, so onboarding can leave to the left.
+            animationTypeForReplace: 'pop',
+          }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.V1_PROFILE}
+          component={MyProfileView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.FOLLOW_CONNECTIONS}
+          component={FollowConnectionsView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
+          component={ProfilesToFollowView}
+          options={{ headerShown: false, ...slideFromRightNativeOptions }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADER_SEARCH}
+          component={TraderSearchView}
+          options={{ headerShown: false, ...slideFromRightNativeOptions }}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE}
+          component={ManageProfileView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR}
+          component={ManageProfileTextEditorView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY}
+          component={ManageProfileTradingActivityView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT}
+          component={ManageProfileLinkedAccountView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.EDIT_AVATAR}
+          component={EditProfileAvatarView}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILE_ONBOARDING}
+          component={SocialProfileOnboardingView}
+        />
+      </NativeStack.Group>
+      <>
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
+          component={TraderPreviewSheet}
+          options={transparentModalStackOptions}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.PROFILE_GATE_SHEET}
+          component={ProfileGateSheet}
+          options={transparentModalStackOptions}
+        />
+      </>
+      <>
         <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
           <NativeStack.Screen
-            name={Routes.SOCIAL.V1}
-            component={SocialV1View}
-            options={{
-              // `enableFreeze(true)` is global (index.js). The feed must keep
-              // reacting to the composed-post store while the composer sits on
-              // top, otherwise the posting banner and the committed post are
-              // both swallowed by the frozen subtree.
-              freezeOnBlur: false,
-            }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POST_COMPOSER}
-            component={SocialPostComposerView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MY_PROFILE}
-            component={MyProfileView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.V1_PROFILE}
-            component={MyProfileView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.FOLLOW_CONNECTIONS}
-            component={FollowConnectionsView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
-            component={ProfilesToFollowView}
-            options={{ headerShown: false, ...slideFromRightNativeOptions }}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE}
-            component={ManageProfileView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR}
-            component={ManageProfileTextEditorView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY}
-            component={ManageProfileTradingActivityView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT}
-            component={ManageProfileLinkedAccountView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.EDIT_AVATAR}
-            component={EditProfileAvatarView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.PROFILE_ONBOARDING}
-            component={SocialProfileOnboardingView}
+            name={Routes.SOCIAL.POSITION}
+            component={TraderPositionView}
           />
         </NativeStack.Group>
-      )}
-      {isSocialExperienceEnabled && (
-        <>
-          {isSocialLeaderboardEnabled && (
-            <NativeStack.Screen
-              name={Routes.SOCIAL.V0}
-              component={SocialV0View}
-              options={slideFromRightNativeOptions}
-            />
-          )}
-          <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
-            <NativeStack.Screen
-              name={Routes.SOCIAL.PROFILE}
-              component={TraderProfileView}
-            />
-            <NativeStack.Screen
-              name={Routes.SOCIAL.POSITION}
-              component={TraderPositionView}
-            />
-            <NativeStack.Screen
-              name={Routes.SOCIAL.ONBOARDING}
-              component={SocialLeaderboardOnboarding}
-            />
-          </NativeStack.Group>
-          <NativeStack.Screen
-            name={Routes.SOCIAL.TRADING_SIGNALS_SETUP}
-            component={TradingSignalsSetupBottomSheet}
-            options={transparentModalStackOptions}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POSITION_SHEET}
-            component={PositionDetailsSheet}
-            options={transparentModalStackOptions}
-          />
-        </>
+        <NativeStack.Screen
+          name={Routes.SOCIAL.TRADING_SIGNALS_SETUP}
+          component={TradingSignalsSetupBottomSheet}
+          options={transparentModalStackOptions}
+        />
+        <NativeStack.Screen
+          name={Routes.SOCIAL.POSITION_SHEET}
+          component={PositionDetailsSheet}
+          options={transparentModalStackOptions}
+        />
+      </>
+      {isChartSocialMarkersAvailable && (
+        <NativeStack.Screen
+          name={Routes.SOCIAL.CHART_MARKERS_SHEET}
+          component={SocialMarkersBottomSheet}
+          options={transparentModalStackOptions}
+        />
       )}
       <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
         <NativeStack.Screen
@@ -1627,8 +1657,22 @@ const MainNavigator = () => {
       </NativeStack.Group>
       <NativeStack.Screen
         name={Routes.BROWSER.HOME}
-        component={BrowserFlow}
-        options={slideFromRightNativeOptions}
+        component={Browser}
+        options={{ ...slideFromRightNativeOptions, headerShown: false }}
+      />
+      <NativeStack.Screen
+        name={Routes.BROWSER.ASSET_LOADER}
+        component={AssetLoader as ScreenComponent}
+        options={{
+          headerShown: false,
+          animation: 'none',
+          presentation: 'modal',
+        }}
+      />
+      <NativeStack.Screen
+        name={Routes.BROWSER.ASSET_VIEW}
+        component={TokenDetails}
+        options={{ headerShown: true, presentation: 'modal' }}
       />
       <NativeStack.Screen name="SetPasswordFlow" component={SetPasswordFlow} />
       {/* TODO: This is added to support slide 4 in the carousel - once changed this can be safely removed*/}
@@ -1644,16 +1688,12 @@ const MainNavigator = () => {
         component={DeFiProtocolPositionDetails}
         options={slideFromRightNativeOptions}
       />
-      {
-        ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
-      }
-      <NativeStack.Screen
-        name={Routes.SAMPLE_FEATURE}
-        component={SampleFeature}
-      />
-      {
-        ///: END:ONLY_INCLUDE_IF
-      }
+      {SampleFeature && (
+        <NativeStack.Screen
+          name={Routes.SAMPLE_FEATURE}
+          component={SampleFeature}
+        />
+      )}
       <NativeStack.Screen
         name={Routes.CARD.ROOT}
         component={CardRoutes}

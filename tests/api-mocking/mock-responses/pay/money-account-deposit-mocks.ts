@@ -11,6 +11,7 @@ import {
 import { USDC_MAINNET } from '../../../constants/musd-mainnet';
 import { DEFAULT_FIXTURE_ACCOUNT } from '../../../framework/fixtures/FixtureBuilder';
 import { toWeiHex } from '../../../framework/fixtures/mmpay-token-holdings-registry';
+import { mockAccountsApiTransactionRoutes } from './accounts-api-transactions-mock';
 
 const MAINNET_SPOT_PRICES = {
   'eip155:1/slip44:60': {
@@ -84,6 +85,75 @@ export async function mockMoneyAccountApis(mockServer: Mockttp) {
     }));
 }
 
+const MONEY_API_HOST = 'money.api.cx.metamask.io';
+const VBA_SIWE_NONCE = 'a'.repeat(64);
+const VBA_SIWE_CHALLENGE_TTL_MS = 300_000;
+
+function buildVbaSiweMessage(address: string, issuedAtMs: number): string {
+  return [
+    `${MONEY_API_HOST} wants you to sign in with your Ethereum account:`,
+    address.toLowerCase(),
+    '',
+    'Sign in to view your VBA transfers.',
+    '',
+    `URI: https://${MONEY_API_HOST}`,
+    'Version: 1',
+    'Chain ID: 143',
+    `Nonce: ${VBA_SIWE_NONCE}`,
+    `Issued At: ${new Date(issuedAtMs).toISOString()}`,
+    `Expiration Time: ${new Date(issuedAtMs + VBA_SIWE_CHALLENGE_TTL_MS).toISOString()}`,
+  ].join('\n');
+}
+
+export async function mockMoneyVbaTransfers(mockServer: Mockttp) {
+  const matchesVbaPath = (requestUrl: string, path: string) => {
+    const url = new URL(requestUrl).searchParams.get('url') ?? '';
+    return url.includes(`${MONEY_API_HOST}${path}`);
+  };
+
+  await mockServer
+    .forPost('/proxy')
+    .asPriority(1001)
+    .matching((request) =>
+      matchesVbaPath(request.url, '/v1/vba/auth/challenge'),
+    )
+    .thenCallback(async (request) => {
+      const body = (await request.body.getJson()) as { address?: string };
+      return {
+        statusCode: 200,
+        json: {
+          nonce: VBA_SIWE_NONCE,
+          message: buildVbaSiweMessage(
+            body?.address ?? DEFAULT_FIXTURE_ACCOUNT,
+            Date.now(),
+          ),
+        },
+      };
+    });
+
+  await mockServer
+    .forPost('/proxy')
+    .asPriority(1001)
+    .matching((request) => matchesVbaPath(request.url, '/v1/vba/auth/verify'))
+    .thenCallback(() => ({
+      statusCode: 200,
+      json: {
+        token_type: 'bearer',
+        access_token: 'e2e-vba-token',
+        expires_in: 3600,
+      },
+    }));
+
+  await mockServer
+    .forGet('/proxy')
+    .asPriority(1001)
+    .matching((request) => matchesVbaPath(request.url, '/v1/vba/transfers'))
+    .thenCallback(() => ({
+      statusCode: 200,
+      json: { transfers: [] },
+    }));
+}
+
 export async function MONEY_ACCOUNT_DEPOSIT_MOCKS(
   mockServer: Mockttp,
   sourceToken: 'usdc' | 'eth' = 'usdc',
@@ -104,6 +174,7 @@ export async function MONEY_ACCOUNT_DEPOSIT_MOCKS(
   await mockAccountsApiTransactions(mockServer);
   await mockAccountsApiActiveNetworks(mockServer);
   await mockMoneyAccountApis(mockServer);
+  await mockMoneyVbaTransfers(mockServer);
 
   const isEthSource = sourceToken === 'eth';
   const quote = buildRelayQuoteMock({
@@ -1148,26 +1219,7 @@ async function mockAccountsApiTransactions(mockServer: Mockttp) {
     },
   });
 
-  await mockServer
-    .forGet('/proxy')
-    .asPriority(1001)
-    .matching((request) => {
-      const url = new URL(request.url).searchParams.get('url') || '';
-      return Boolean(
-        url.includes('accounts.api.cx.metamask.io') &&
-          (url.includes('multi-account/transactions') ||
-            url.includes('multiaccount/transactions') ||
-            url.includes('transactions')),
-      );
-    })
-    .thenCallback(handler);
-
-  await mockServer
-    .forGet(
-      /^https:\/\/accounts\.api\.cx\.metamask\.io\/v4\/multi-account\/transactions(\?.*)?$/,
-    )
-    .asPriority(1001)
-    .thenCallback(handler);
+  await mockAccountsApiTransactionRoutes(mockServer, handler);
 }
 
 async function mockAccountsApiActiveNetworks(mockServer: Mockttp) {

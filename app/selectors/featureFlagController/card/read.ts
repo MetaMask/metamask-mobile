@@ -5,6 +5,7 @@ import {
 } from '../../../core/Engine/controllers/card-controller/provider-types';
 import { immersveNetworkToFundingToken } from '../../../components/UI/Card/util/immersveFunding';
 import Logger from '../../../util/Logger';
+import { readSubscriptionMoneyAccountOrangeRemotelyEnabled } from '../moneyAccount/readOrange';
 import {
   hasMinimumRequiredVersion,
   validatedVersionGatedFeatureFlag,
@@ -112,6 +113,27 @@ export function readCardLinkApiEnabled(flags: CardRemoteFeatureFlags): boolean {
     return gated;
   }
   return process.env.MM_CARD_LINK_API_ENABLED === 'true';
+}
+
+/**
+ * Countries where Apple Pay is not available for Card (ISO 3166-1 alpha-2).
+ *
+ * In these regions the Apple Pay-only entry points are hidden and copy that
+ * mentions both wallets falls back to a Google Pay-only variant. Absent,
+ * empty, or malformed values change nothing, so the default stays Apple
+ * Pay-inclusive copy.
+ */
+export function readCardApplePayUnavailableCountries(
+  flags: CardRemoteFeatureFlags,
+): string[] {
+  const raw = flags?.cardApplePayUnavailableCountries;
+  if (
+    Array.isArray(raw) &&
+    raw.every((entry): entry is string => typeof entry === 'string')
+  ) {
+    return raw.map((country) => country.toUpperCase());
+  }
+  return [];
 }
 
 /**
@@ -551,15 +573,29 @@ export function readImmersveCountryFunding(
   );
 }
 
+/**
+ * Looks up a country in an already-built funding map. Callers that already
+ * hold the memoized map should use this instead of rebuilding it.
+ */
+export function immersveFundingChannelForCountry(
+  countryFunding: Record<string, ImmersveFundingChannel> | null | undefined,
+  country: string | null | undefined,
+): ImmersveFundingChannel | null {
+  if (!country || !countryFunding) {
+    return null;
+  }
+  return countryFunding[country.toUpperCase()] ?? null;
+}
+
 /** Funding channel for `country`, or null when Immersve does not claim it. */
 export function resolveImmersveFundingChannel(
   flags: CardRemoteFeatureFlags,
   country: string | null | undefined,
 ): ImmersveFundingChannel | null {
-  if (!country) {
-    return null;
-  }
-  return readImmersveCountryFunding(flags)[country.toUpperCase()] ?? null;
+  return immersveFundingChannelForCountry(
+    readImmersveCountryFunding(flags),
+    country,
+  );
 }
 
 /**
@@ -1025,4 +1061,109 @@ export function resolveCardProvisioningWallets(
   }
 
   return kept.length > 0 ? kept : NO_PROVISIONING_WALLETS;
+}
+
+/**
+ * LaunchDarkly key `card-orange-enabled`, served as `cardOrangeEnabled`.
+ *
+ * New Orange card behavior requires the remote Orange flag, this object,
+ * a native version at or above `minimumVersion`, and the provider set to
+ * true. A missing flag, a bare boolean, or a malformed version stays closed.
+ * The floor is whatever `minimumVersion` the flag carries: set it to the
+ * first production binary that contains this reader before enabling.
+ *
+ * Closing the flag stops new links, premium approvals, prompts, boost
+ * opt-in and physical-card ordering. It does not revoke allowances or
+ * change the funding source of a card that has already moved.
+ */
+export const CARD_ORANGE_ENABLED_FLAG_KEY = 'cardOrangeEnabled' as const;
+
+interface CardOrangeFlag {
+  enabled: boolean;
+  minimumVersion: string;
+  providers: {
+    immersve: boolean;
+    baanx: boolean;
+  };
+}
+
+const asCardOrangeFlag = (raw: unknown): CardOrangeFlag | undefined => {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  if (typeof raw.enabled !== 'boolean') {
+    return undefined;
+  }
+  if (
+    typeof raw.minimumVersion !== 'string' ||
+    raw.minimumVersion.trim() === ''
+  ) {
+    return undefined;
+  }
+  if (!isRecord(raw.providers)) {
+    return undefined;
+  }
+  const { immersve, baanx } = raw.providers;
+  if (typeof immersve !== 'boolean' || typeof baanx !== 'boolean') {
+    return undefined;
+  }
+  return {
+    enabled: raw.enabled,
+    minimumVersion: raw.minimumVersion,
+    providers: { immersve, baanx },
+  };
+};
+
+const unwrapCardOrangeFlag = (raw: unknown): CardOrangeFlag | undefined => {
+  const direct = asCardOrangeFlag(raw);
+  if (direct) {
+    return direct;
+  }
+  if (!isRecord(raw) || !('value' in raw)) {
+    return undefined;
+  }
+  return asCardOrangeFlag(raw.value);
+};
+
+const cardOrangeVersionAllows = (flag: CardOrangeFlag): boolean => {
+  try {
+    return (
+      validatedVersionGatedFeatureFlag({
+        enabled: flag.enabled,
+        minimumVersion: flag.minimumVersion,
+      }) === true
+    );
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Whether this binary may start new Orange behavior for one card provider.
+ *
+ * Remote Orange and the Card flag must both allow the work. The Card flag
+ * must specify both Immersve and Baanx. Other providers stay closed.
+ *
+ * @param flags - Resolved remote flag bag.
+ * @param providerId - Active card provider.
+ * @returns True when new Orange work may be attempted for that provider.
+ */
+export function readCardOrangeAdmission(
+  flags: CardRemoteFeatureFlags,
+  providerId: string,
+): boolean {
+  if (!readSubscriptionMoneyAccountOrangeRemotelyEnabled(flags)) {
+    return false;
+  }
+  const flag = unwrapCardOrangeFlag(flags?.[CARD_ORANGE_ENABLED_FLAG_KEY]);
+  if (!flag || !cardOrangeVersionAllows(flag)) {
+    return false;
+  }
+  if (providerId === CardProviderIds.Immersve) {
+    return flag.providers.immersve;
+  }
+  if (providerId === CardProviderIds.Baanx) {
+    return flag.providers.baanx;
+  }
+  return false;
 }

@@ -1,3 +1,5 @@
+import type { FeatureFlags } from '@metamask/remote-feature-flag-controller';
+import type { Json } from '@metamask/utils';
 import { getVersion } from 'react-native-device-info';
 import { BASE_USDC_TOKEN_ADDRESS } from '../../../components/UI/Card/constants';
 import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';
@@ -16,6 +18,8 @@ import {
   isCardUkMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
+  CARD_ORANGE_ENABLED_FLAG_KEY,
   readCardProviderChains,
   readCardProviderConfig,
   readCardProviderCountries,
@@ -28,9 +32,11 @@ import {
   resolveCardProviderForCountry,
   resolveCardProvisioningWallets,
   resolveCardUkMigrationState,
+  immersveFundingChannelForCountry,
   resolveImmersveFundingChannel,
 } from './read';
-import type { ProvisioningWallet } from './types';
+import type { ImmersveFundingChannel, ProvisioningWallet } from './types';
+import { selectCardOrangeEnabledByProvider } from './index';
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '10.0.0'),
@@ -1624,5 +1630,161 @@ describe('resolveCardProvisioningWallets', () => {
       { wallet: 'google_wallet' },
       { wallet: 'samsung_pay', devices: ['watch'] },
     ]);
+  });
+});
+
+describe('immersveFundingChannelForCountry', () => {
+  const moneyChannel = {
+    source: 'moneyAccount',
+    fundingChannelId: 'money-channel',
+  } as ImmersveFundingChannel;
+  const countryFunding = { NZ: moneyChannel };
+
+  it('matches a lowercase country', () => {
+    expect(immersveFundingChannelForCountry(countryFunding, 'nz')).toBe(
+      moneyChannel,
+    );
+  });
+
+  it('returns null for an unknown country', () => {
+    expect(immersveFundingChannelForCountry(countryFunding, 'FR')).toBeNull();
+  });
+
+  it('returns null when the country or the map is missing', () => {
+    expect(immersveFundingChannelForCountry(countryFunding, null)).toBeNull();
+    expect(immersveFundingChannelForCountry(undefined, 'NZ')).toBeNull();
+  });
+});
+
+const openCardOrangeFlag = {
+  enabled: true,
+  minimumVersion: '10.0.0',
+  providers: { immersve: true, baanx: false },
+};
+
+describe('readCardOrangeAdmission', () => {
+  const originalLocalOverride = process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED;
+
+  beforeEach(() => {
+    mockGetVersion.mockReturnValue('10.0.0');
+    mockVersionGate.mockImplementation(actualVersionGate);
+    delete process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED;
+  });
+
+  afterEach(() => {
+    if (originalLocalOverride === undefined) {
+      delete process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED;
+    } else {
+      process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = originalLocalOverride;
+    }
+  });
+
+  const flags = (cardOrange: Json, orange = true): FeatureFlags => ({
+    subscriptionMoneyAccountOrangeEnabled: orange,
+    [CARD_ORANGE_ENABLED_FLAG_KEY]: cardOrange,
+  });
+
+  it('keeps Baanx closed when only Immersve is enabled', () => {
+    const remoteFlags = flags(openCardOrangeFlag);
+
+    const allowed = readCardOrangeAdmission(remoteFlags, 'baanx');
+
+    expect(allowed).toBe(false);
+  });
+
+  it('stays closed when Orange is off, even if Card is on', () => {
+    const remoteFlags = flags(openCardOrangeFlag, false);
+
+    const allowed = readCardOrangeAdmission(remoteFlags, IMMERSVE);
+
+    expect(allowed).toBe(false);
+  });
+
+  it('ignores the Subscriptions local override', () => {
+    process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
+
+    const allowed = readCardOrangeAdmission(
+      flags(openCardOrangeFlag, false),
+      IMMERSVE,
+    );
+
+    expect(allowed).toBe(false);
+  });
+
+  it.each([
+    { version: '9.9.0', expected: false },
+    { version: '10.0.0', expected: true },
+    { version: '10.1.0', expected: true },
+  ])(
+    'returns $expected for native version $version with a 10.0.0 floor',
+    ({ version, expected }) => {
+      mockGetVersion.mockReturnValue(version);
+
+      const allowed = readCardOrangeAdmission(
+        flags(openCardOrangeFlag),
+        IMMERSVE,
+      );
+
+      expect(allowed).toBe(expected);
+    },
+  );
+
+  it.each<[string, FeatureFlags]>([
+    ['a bare boolean', flags(true)],
+    ['a missing Card flag', { subscriptionMoneyAccountOrangeEnabled: true }],
+    ['a disabled Card flag', flags({ ...openCardOrangeFlag, enabled: false })],
+    [
+      'a malformed version',
+      flags({ ...openCardOrangeFlag, minimumVersion: 'not-a-version' }),
+    ],
+    [
+      'an unresolved rollout',
+      flags([{ name: 'cohort', value: openCardOrangeFlag }]),
+    ],
+  ])('fails closed for %s', (_, remoteFlags) => {
+    const allowed = readCardOrangeAdmission(remoteFlags, IMMERSVE);
+
+    expect(allowed).toBe(false);
+  });
+
+  it('reads a resolved progressive value', () => {
+    const remoteFlags = flags({ name: 'treatment', value: openCardOrangeFlag });
+
+    const allowed = readCardOrangeAdmission(remoteFlags, IMMERSVE);
+
+    expect(allowed).toBe(true);
+  });
+
+  it('fails closed when the version helper has no opinion', () => {
+    mockVersionGate.mockReturnValue(undefined);
+
+    const allowed = readCardOrangeAdmission(
+      flags(openCardOrangeFlag),
+      IMMERSVE,
+    );
+
+    expect(allowed).toBe(false);
+  });
+
+  it('rejects an unknown provider', () => {
+    const remoteFlags = flags(openCardOrangeFlag);
+
+    const allowed = readCardOrangeAdmission(remoteFlags, 'other');
+
+    expect(allowed).toBe(false);
+  });
+
+  it('exposes both providers from the selector', () => {
+    const remoteFlags = flags(openCardOrangeFlag);
+
+    const providers = selectCardOrangeEnabledByProvider.resultFunc(remoteFlags);
+
+    expect(providers).toEqual({ immersve: true, baanx: false });
+  });
+
+  it('keeps both providers closed when the selector receives no flags', () => {
+    const providers = selectCardOrangeEnabledByProvider.resultFunc({});
+
+    expect(providers).toEqual({ immersve: false, baanx: false });
   });
 });

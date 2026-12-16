@@ -1,6 +1,5 @@
 import {
   BottomSheet,
-  BottomSheetHeader,
   BottomSheetRef,
   Button,
   ButtonVariant,
@@ -8,8 +7,6 @@ import {
   ButtonBaseSize,
   ButtonIcon,
   ButtonIconSize,
-  ButtonSemantic,
-  ButtonSemanticSeverity,
   FilterButton,
   IconColor,
   IconName,
@@ -59,10 +56,12 @@ import PerpsOrderBookTable, {
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
+  calculateOrderBookAggregationParams,
   getPerpsDisplaySymbol,
 } from '@metamask/perps-controller';
 import {
   usePerpsMarkets,
+  usePerpsMarketData,
   usePerpsNavigation,
   usePositionManagement,
 } from '../../hooks';
@@ -74,29 +73,24 @@ import { usePerpsTopOfBook } from '../../hooks/stream/usePerpsTopOfBook';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
 import { usePerpsOrderBookGrouping } from '../../hooks/usePerpsOrderBookGrouping';
-import { usePerpsScreenVsBottomSheetAbTest } from '../../hooks/usePerpsScreenVsBottomSheetAbTest';
 import {
   selectPerpsEligibility,
   selectPerpsProvider,
 } from '../../selectors/perpsController';
 import { useComplianceGate } from '../../../Compliance';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
-import { useABTest } from '../../../../../hooks/useABTest';
-import {
-  BUTTON_COLOR_VARIANTS,
-  PERPS_BUTTON_COLOR_AB_TEST_KEY,
-} from '../../abTestConfig';
+import PerpsDirectionButton from '../../components/PerpsDirectionButton';
 import {
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
 import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
 import {
-  calculateAggregationParams,
   calculateGroupingOptions,
+  selectDefaultGrouping,
   FAST_ORDER_BOOK_LEVELS,
   formatGroupingLabel,
-  selectDefaultGrouping,
+  formatSpreadPercent,
 } from '../../utils/orderBookGrouping';
 import PerpsSelectModifyActionView from '../PerpsSelectModifyActionView';
 import styleSheet from './PerpsOrderBookView.styles';
@@ -105,10 +99,13 @@ import type {
   OrderBookRouteParams,
   PerpsOrderBookViewProps,
 } from './PerpsOrderBookView.types';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
   testID = PerpsOrderBookViewSelectorsIDs.CONTAINER,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const route =
@@ -117,20 +114,9 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
   const displaySymbol = getPerpsDisplaySymbol(symbol || '');
   const { styles } = useStyles(styleSheet, {});
   const { navigateToOrder, navigateToClosePosition } = usePerpsNavigation();
-  const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest();
   const { track } = usePerpsEventTracking();
   const insets = useSafeAreaInsets();
   const activeProvider = useSelector(selectPerpsProvider);
-
-  // A/B Testing: Button color test (TAT-1937)
-  const { variantName: buttonColorVariant } = useABTest(
-    PERPS_BUTTON_COLOR_AB_TEST_KEY,
-    BUTTON_COLOR_VARIANTS,
-    {
-      experimentName: 'Long/Short Button Color Test',
-      variationNames: { control: 'White/White', colors: 'Green/Red' },
-    },
-  );
 
   // Geo-restriction eligibility check
   const isEligible = useSelector(selectPerpsEligibility);
@@ -142,7 +128,12 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
   const { gate } = useComplianceGate(selectedAddress ?? '');
 
   // Get market data for the header
-  const { markets } = usePerpsMarkets();
+  const { markets } = usePerpsMarkets({ fullCatalog: true });
+  // Venue size precision for base-currency order book totals.
+  const { marketData: marketMetadata } = usePerpsMarketData({
+    asset: symbol || '',
+    providerId: routeMarketData?.providerId,
+  });
   const market = useMemo(() => {
     if (!symbol) {
       return undefined;
@@ -238,16 +229,21 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
 
   // Subscribe to top-of-book (best bid/ask) for spread display.
   // This is intentionally independent from order book aggregation/grouping.
-  const topOfBook = usePerpsTopOfBook({ symbol: symbol || '' });
+  const topOfBook = usePerpsTopOfBook({
+    symbol: symbol || '',
+    providerId: market?.providerId,
+  });
 
   // Fast focused price via activeAssetCtx projection (~0.5 s, TAT-3334)
   const focusedPrice = usePerpsLiveFocusedPrice({
+    providerId: market?.providerId,
     symbol: symbol || '',
     enabled: Boolean(symbol),
   });
 
   // allMids baseline as first-render fallback (~2 s)
   const livePrices = usePerpsLivePrices({
+    providerId: market?.providerId,
     symbols: symbol ? [symbol] : [],
     throttleMs: 1000,
   });
@@ -267,7 +263,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
     if (Number.isFinite(baselineParsed) && baselineParsed > 0) {
       return baselineParsed;
     }
-    return marketPrice ?? 0;
+    return marketPrice ?? undefined;
   }, [focusedPrice, livePrices, symbol, marketPrice]);
 
   const spreadMetrics = useMemo(() => {
@@ -289,7 +285,9 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
     // Round to eliminate floating point artifacts (e.g., 0.09999999999990905 → 0.1)
     const spread = Number((ask - bid).toPrecision(10));
     const mid = (ask + bid) / 2;
-    const spreadPercentage = mid > 0 ? ((spread / mid) * 100).toFixed(3) : '0';
+    const spreadPercentage = formatSpreadPercent(
+      mid > 0 ? (spread / mid) * 100 : 0,
+    );
 
     return {
       spread,
@@ -300,7 +298,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
   // Calculate aggregation params (nSigFigs + mantissa) based on grouping
   const aggregationParams = useMemo(() => {
     if (!marketPrice || !currentGrouping) return { nSigFigs: 5 as const };
-    return calculateAggregationParams(currentGrouping, marketPrice);
+    return calculateOrderBookAggregationParams(currentGrouping, marketPrice);
   }, [currentGrouping, marketPrice]);
 
   // Subscribe to live order book data with dynamic nSigFigs and mantissa
@@ -315,6 +313,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
     error,
   } = usePerpsLiveOrderBook({
     symbol: symbol || '',
+    providerId: market?.providerId,
     levels: FAST_ORDER_BOOK_LEVELS,
     nSigFigs: aggregationParams.nSigFigs,
     mantissa: aggregationParams.mantissa,
@@ -385,7 +384,6 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
             : SelectButtonVariant.Primary
         }
         size={SelectButtonSize.Md}
-        placeholder={currentGroupingLabel}
         value={currentGroupingLabel}
         onPress={handleDepthBandPress}
       />
@@ -427,7 +425,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
         isGlass={isBrandRefresh}
         isFloating={false}
         includesTopInset
-        twClassName="min-h-14 h-auto bg-default justify-center"
+        className="h-auto min-h-14 justify-center bg-default"
         onBack={handleBack}
         backButtonProps={{
           testID: PerpsOrderBookViewSelectorsIDs.BACK_BUTTON,
@@ -443,7 +441,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
         title={`${displaySymbol}-USD`}
         titleProps={{ testID: PerpsMarketHeaderSelectorsIDs.ASSET_NAME }}
         description={
-          currentPrice > 0 ? (
+          currentPrice !== undefined && currentPrice > 0 ? (
             <LivePriceHeader
               symbol={symbol}
               testIDPrice={PerpsMarketHeaderSelectorsIDs.PRICE}
@@ -558,18 +556,9 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
           asset: symbol || '',
           ...(market?.providerId ? { providerId: market.providerId } : {}),
           source: PERPS_EVENT_VALUE.SOURCE.ORDER_BOOK_LONG_BUTTON,
-          ...(useBottomSheet ? { useBottomSheet: true } : {}),
         });
       }),
-    [
-      gate,
-      isEligible,
-      symbol,
-      market?.providerId,
-      navigateToOrder,
-      track,
-      useBottomSheet,
-    ],
+    [gate, isEligible, symbol, market?.providerId, navigateToOrder, track],
   );
 
   // Handle Short button press
@@ -602,18 +591,9 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
           asset: symbol || '',
           ...(market?.providerId ? { providerId: market.providerId } : {}),
           source: PERPS_EVENT_VALUE.SOURCE.ORDER_BOOK_SHORT_BUTTON,
-          ...(useBottomSheet ? { useBottomSheet: true } : {}),
         });
       }),
-    [
-      gate,
-      isEligible,
-      symbol,
-      market?.providerId,
-      navigateToOrder,
-      track,
-      useBottomSheet,
-    ],
+    [gate, isEligible, symbol, market?.providerId, navigateToOrder, track],
   );
 
   // Handle Close position button press
@@ -729,6 +709,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
             orderBook={orderBook}
             symbol={symbol || ''}
             unit={unitDisplay}
+            szDecimals={marketMetadata?.szDecimals}
             isLoading={isLoading}
             testID={PerpsOrderBookViewSelectorsIDs.TABLE}
           />
@@ -755,7 +736,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
             >
-              ({spreadMetrics.spreadPercentage}%)
+              ({spreadMetrics.spreadPercentage})
             </Text>
             <ButtonIcon
               iconName={IconName.Info}
@@ -794,49 +775,25 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
           </View>
         ) : (
           <View style={styles.actionsContainer} accessible={false}>
-            {buttonColorVariant === 'colors' ? (
-              <ButtonSemantic
-                severity={ButtonSemanticSeverity.Success}
-                onPress={handleLongPress}
-                size={ButtonSize.Lg}
-                style={styles.actionButtonWrapper}
-                testID={PerpsOrderBookViewSelectorsIDs.LONG_BUTTON}
-              >
-                {strings('perps.market.long')}
-              </ButtonSemantic>
-            ) : (
-              <Button
-                variant={ButtonVariant.Primary}
-                size={ButtonSize.Lg}
-                onPress={handleLongPress}
-                style={styles.actionButtonWrapper}
-                testID={PerpsOrderBookViewSelectorsIDs.LONG_BUTTON}
-              >
-                {strings('perps.market.long')}
-              </Button>
-            )}
+            <PerpsDirectionButton
+              direction="long"
+              onPress={handleLongPress}
+              size={ButtonSize.Lg}
+              style={styles.actionButtonWrapper}
+              testID={PerpsOrderBookViewSelectorsIDs.LONG_BUTTON}
+            >
+              {strings('perps.market.long')}
+            </PerpsDirectionButton>
 
-            {buttonColorVariant === 'colors' ? (
-              <ButtonSemantic
-                severity={ButtonSemanticSeverity.Danger}
-                onPress={handleShortPress}
-                size={ButtonSize.Lg}
-                style={styles.actionButtonWrapper}
-                testID={PerpsOrderBookViewSelectorsIDs.SHORT_BUTTON}
-              >
-                {strings('perps.market.short')}
-              </ButtonSemantic>
-            ) : (
-              <Button
-                variant={ButtonVariant.Primary}
-                size={ButtonSize.Lg}
-                onPress={handleShortPress}
-                style={styles.actionButtonWrapper}
-                testID={PerpsOrderBookViewSelectorsIDs.SHORT_BUTTON}
-              >
-                {strings('perps.market.short')}
-              </Button>
-            )}
+            <PerpsDirectionButton
+              direction="short"
+              onPress={handleShortPress}
+              size={ButtonSize.Lg}
+              style={styles.actionButtonWrapper}
+              testID={PerpsOrderBookViewSelectorsIDs.SHORT_BUTTON}
+            >
+              {strings('perps.market.short')}
+            </PerpsDirectionButton>
           </View>
         )}
       </View>
@@ -848,7 +805,8 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
           onClose={handleDepthBandSheetClose}
           testID={PerpsOrderBookViewSelectorsIDs.DEPTH_BAND_SHEET}
         >
-          <BottomSheetHeader
+          <BottomSheetHeaderGlass
+            isGlass={isGlassHeader}
             onClose={() =>
               depthBandSheetRef.current?.onCloseBottomSheet(
                 handleDepthBandSheetClose,
@@ -859,7 +817,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
             }}
           >
             {strings('perps.order_book.depth_band.title')}
-          </BottomSheetHeader>
+          </BottomSheetHeaderGlass>
           {groupingOptions.map((value) => (
             <ListItemSelect
               key={value}
@@ -899,7 +857,6 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
           onClose={closeModifySheet}
           onReversePosition={handleReversePosition}
           testID={PerpsOrderBookViewSelectorsIDs.MODIFY_ACTION_SHEET}
-          useBottomSheet={useBottomSheet}
         />
       )}
 

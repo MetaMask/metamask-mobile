@@ -18,11 +18,14 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
+import { PERPS_DISPLAY_PRECISION } from '@metamask/perps-controller';
 import { formatPercentage, formatPnl } from '../../../utils/formatUtils';
 
 interface PerpsProUnrealizedPnlProps {
-  unrealizedPnl: string;
-  returnOnEquity: string;
+  /** Aggregate PnL; `undefined` while unknown renders the placeholder */
+  unrealizedPnl?: string;
+  /** Aggregate ROE in percent; `undefined` while unknown renders the placeholder */
+  returnOnEquity?: string;
   positionCount: number;
   isFiltered?: boolean;
   onCloseAll?: () => void;
@@ -39,25 +42,28 @@ const PerpsProUnrealizedPnl = ({
   onCloseAll,
 }: PerpsProUnrealizedPnlProps) => {
   const privacyMode = useSelector(selectPrivacyMode);
-  const pnl = parseFloat(unrealizedPnl) || 0;
-  const roe = parseFloat(returnOnEquity) || 0;
-  const valueColor = privacyMode
-    ? TextColor.TextDefault
-    : pnl > 0
-      ? TextColor.SuccessDefault
-      : pnl < 0
-        ? TextColor.ErrorDefault
-        : TextColor.TextDefault;
+  const pnl =
+    unrealizedPnl === undefined ? undefined : parseFloat(unrealizedPnl);
+  const roe =
+    returnOnEquity === undefined ? undefined : parseFloat(returnOnEquity);
+  const valueColor =
+    privacyMode || pnl === undefined
+      ? TextColor.TextDefault
+      : pnl > 0
+        ? TextColor.SuccessDefault
+        : pnl < 0
+          ? TextColor.ErrorDefault
+          : TextColor.TextDefault;
 
   return (
-    <Box twClassName="px-2 py-3">
+    <Box className="px-2 py-3">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="gap-4 rounded-xl bg-muted px-4 py-3"
+        className="gap-4 rounded-xl bg-muted px-4 py-3"
       >
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <Text
             variant={TextVariant.BodyXs}
             fontWeight={FontWeight.Medium}
@@ -70,13 +76,13 @@ const PerpsProUnrealizedPnl = ({
             color={valueColor}
             isHidden={privacyMode}
             length={SensitiveTextLength.Short}
-          >{`${formatPnl(pnl)} (${formatPercentage(roe, 1)})`}</SensitiveText>
+          >{`${formatPnl(unrealizedPnl)} (${formatPercentage(roe, PERPS_DISPLAY_PRECISION.RoePercent)})`}</SensitiveText>
         </Box>
         <Button
           variant={ButtonVariant.Tertiary}
           size={ButtonSize.Sm}
           isDanger
-          twClassName="self-center"
+          className="self-center"
           onPress={onCloseAll}
           testID={PerpsProMarketViewSelectorsIDs.POSITIONS_CLOSE_ALL}
         >

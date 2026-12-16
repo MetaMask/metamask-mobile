@@ -24,6 +24,7 @@ import { strings } from '../../../../../../locales/i18n';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
+  type PerpsProviderType,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
   PERPS_CONSTANTS,
@@ -34,6 +35,8 @@ import {
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsLiquidationPrice } from '../../hooks/usePerpsLiquidationPrice';
 import {
+  formatLeverage,
+  formatLiquidationDistance,
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
@@ -43,18 +46,12 @@ import {
   PerpsLeverageBottomSheetSelectorsIDs,
 } from '../../Perps.testIds';
 import { getProspectiveExecutionPrice } from '../../utils/orderSizing';
-import { LIQUIDATION_DISTANCE_DECIMALS } from '../../constants/perpsConfig';
-import {
-  calculateLiquidationDistance,
-  clampLiquidationDistance,
-} from '../../utils/liquidationDistance';
 import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   BottomSheetRef,
   ButtonSize,
   FontWeight,
@@ -70,6 +67,9 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface PerpsLeverageBottomSheetProps {
   isVisible: boolean;
@@ -84,6 +84,7 @@ interface PerpsLeverageBottomSheetProps {
   currentPrice: number;
   direction: 'long' | 'short';
   asset?: string;
+  providerId?: PerpsProviderType;
   limitPrice?: string;
   triggerPrice?: string;
   orderType?: OrderType;
@@ -118,12 +119,14 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
   currentPrice: initialCurrentPrice,
   direction,
   asset = '',
+  providerId,
   limitPrice,
   triggerPrice,
   orderType = 'market',
   marginMode = 'isolated',
   enableConfirmHaptics = false,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const bottomSheetRef = useRef<BottomSheetRef>(null);
   const pickerRef = useRef<ScrollView>(null);
@@ -160,6 +163,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
   const leverageChangeTime = useRef<number>(0);
 
   const currentLivePrice = usePerpsLivePrices({
+    providerId,
     symbols: [asset],
     throttleMs: 1000,
   });
@@ -191,13 +195,17 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
         leverage: tempLeverage, // Final leverage value for API calls
         direction,
         asset,
+        providerId,
       },
       {
         debounceMs: PERFORMANCE_CONFIG.LiquidationPriceDebounceMs, // Debounced for performance
       },
     );
 
-  const dynamicLiquidationPrice = Number.parseFloat(apiLiquidationPrice);
+  const dynamicLiquidationPrice =
+    apiLiquidationPrice === undefined
+      ? Number.NaN
+      : Number.parseFloat(apiLiquidationPrice);
 
   // Cache last valid liquidation price so the UI always shows a value
   // instead of blinking a skeleton loader during passive price updates.
@@ -272,28 +280,12 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
     },
   });
 
-  const liquidationDropPercentage = useMemo(() => {
-    if (currentPrice === 0 || !currentPrice) return 0;
-
-    if (tempLeverage === 1) {
-      return 100;
-    }
-
-    if (!dynamicLiquidationPrice || dynamicLiquidationPrice === 0) {
-      return clampLiquidationDistance((1 / tempLeverage) * 100);
-    }
-
-    return clampLiquidationDistance(
-      calculateLiquidationDistance(currentPrice, dynamicLiquidationPrice),
-    );
-  }, [currentPrice, dynamicLiquidationPrice, tempLeverage]);
-
   const isRecalculating = marginMode !== 'cross' && leverageChanged;
 
   const hasValidApiPrice =
     !Number.isNaN(dynamicLiquidationPrice) && dynamicLiquidationPrice > 0;
 
-  // The cached estimate and leverage-based distance are isolated-only.
+  // The cached estimate is isolated-only.
   const displayLiquidationPrice =
     marginMode === 'cross' || isRecalculating
       ? null
@@ -301,9 +293,11 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
         ? dynamicLiquidationPrice
         : lastValidLiquidationPrice.current;
 
+  // Core distance from the displayed quote; undefined without one, so the
+  // sheet never shows an invented 100% or 1/leverage figure.
   const displayLiquidationPercentage = isRecalculating
-    ? null
-    : `${liquidationDropPercentage.toFixed(LIQUIDATION_DISTANCE_DECIMALS)}%`;
+    ? undefined
+    : formatLiquidationDistance(currentPrice, displayLiquidationPrice);
 
   const leverageOptions = useMemo(
     () =>
@@ -449,7 +443,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
   const fadeMask = (
     <Box
       flexDirection={BoxFlexDirection.Row}
-      twClassName="flex-1"
+      className="flex-1"
       accessible={false}
     >
       <LinearGradient
@@ -458,7 +452,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
         end={{ x: 1, y: 0 }}
         style={tw.style(`w-[${LEVERAGE_PICKER_FADE_WIDTH}px]`)}
       />
-      <Box twClassName="flex-1 bg-black" />
+      <Box className="flex-1 bg-black" />
       <LinearGradient
         colors={['black', 'transparent']}
         start={{ x: 0, y: 0 }}
@@ -477,12 +471,13 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
 
   const content = (
     <>
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onBack={isNestedScreen ? onBack : undefined}
         onClose={isNestedScreen ? undefined : onClose}
       >
         {strings('perps.order.leverage_modal.title')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
       <Box paddingTop={3} accessible={false}>
         {currentPrice ? (
@@ -533,35 +528,32 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
                           })
                         : PERPS_CONSTANTS.FallbackDataDisplay}
                     </Text>
-                    {marginMode !== 'cross' &&
-                      (tempLeverage === 1 ||
-                        displayLiquidationPrice !== null) &&
-                      displayLiquidationPercentage && (
-                        <>
-                          <Icon
-                            name={
-                              direction === 'long'
-                                ? IconName.TrendDown
-                                : IconName.TrendUp
-                            }
-                            size={IconSize.Sm}
-                            color={IconColor.IconAlternative}
-                            twClassName="ml-1"
-                            testID={
-                              PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_TREND_ICON
-                            }
-                          />
-                          <Text
-                            variant={TextVariant.BodyMd}
-                            color={TextColor.TextAlternative}
-                            testID={
-                              PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_DISTANCE_VALUE
-                            }
-                          >
-                            {displayLiquidationPercentage}
-                          </Text>
-                        </>
-                      )}
+                    {marginMode !== 'cross' && displayLiquidationPercentage && (
+                      <>
+                        <Icon
+                          name={
+                            direction === 'long'
+                              ? IconName.TrendDown
+                              : IconName.TrendUp
+                          }
+                          size={IconSize.Sm}
+                          color={IconColor.IconAlternative}
+                          className="ml-1"
+                          testID={
+                            PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_TREND_ICON
+                          }
+                        />
+                        <Text
+                          variant={TextVariant.BodyMd}
+                          color={TextColor.TextAlternative}
+                          testID={
+                            PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_DISTANCE_VALUE
+                          }
+                        >
+                          {displayLiquidationPercentage}
+                        </Text>
+                      </>
+                    )}
                   </Box>
                 )
               }
@@ -571,7 +563,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center px-4 py-4"
+            className="p-4 text-center"
           >
             {strings('perps.order.leverage_modal.price_unavailable')}
           </Text>
@@ -582,7 +574,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
         <Box
           paddingTop={3}
           paddingBottom={6}
-          twClassName={`h-[${LEVERAGE_PICKER_CONTAINER_HEIGHT}px]`}
+          style={{ height: LEVERAGE_PICKER_CONTAINER_HEIGHT }}
           accessible={false}
         >
           <MaskedView
@@ -629,7 +621,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
                   <Pressable
                     key={value}
                     accessibilityRole="button"
-                    accessibilityLabel={`${value}x`}
+                    accessibilityLabel={formatLeverage(value)}
                     accessibilityState={{ selected: isSelected }}
                     onPress={() => handleLeveragePress(value)}
                     testID={getPerpsLeveragePickerItemTestId(value)}
@@ -647,7 +639,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
                       fontWeight={FontWeight.Medium}
                       color={isSelected ? TextColor.TextDefault : textColor}
                     >
-                      {value}x
+                      {formatLeverage(value)}
                     </Text>
                   </Pressable>
                 );
@@ -660,11 +652,11 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
           <>
             {/* SectionDivider defaults to 20px vertical margin; drop the bottom
                 one so the explainer sits 16px below the rule. */}
-            <SectionDivider twClassName="mb-0" />
+            <SectionDivider className="mb-0" />
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
-              twClassName="px-4 pt-4 pb-3"
+              className="px-4 pb-3 pt-4"
               testID={PerpsLeverageBottomSheetSelectorsIDs.DESCRIPTION}
             >
               {strings('perps.order.leverage_modal.description')}
@@ -679,7 +671,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
           onPress: handleConfirm,
           children: strings('perps.order.leverage_modal.set'),
           testID: PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON,
-          twClassName: 'mb-4',
+          className: 'mb-4',
         }}
       />
     </>

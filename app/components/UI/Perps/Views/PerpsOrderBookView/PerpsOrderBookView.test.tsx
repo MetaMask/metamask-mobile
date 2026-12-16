@@ -184,6 +184,13 @@ jest.mock('../../hooks', () => ({
     isLoading: false,
     error: null,
   })),
+  usePerpsMarketData: jest.fn(() => ({
+    marketData: { szDecimals: 5 },
+    isLoading: false,
+    isProviderMetadataAvailable: true,
+    error: null,
+    refetch: jest.fn(),
+  })),
   usePositionManagement: jest.fn(() => ({
     showModifyActionSheet: false,
     modifyActionSheetRef: mockModifyActionSheetRef,
@@ -212,14 +219,14 @@ jest.mock('../../hooks/usePerpsOrderBookGrouping', () => ({
 }));
 
 // Mock usePerpsTopOfBook
-const mockUsePerpsTopOfBook = jest.fn(() => ({
+const mockUsePerpsTopOfBook = jest.fn((_params?: unknown) => ({
   bestBid: '50000',
   bestAsk: '50001',
   spread: '1.00000',
 }));
 
 jest.mock('../../hooks/stream/usePerpsTopOfBook', () => ({
-  usePerpsTopOfBook: () => mockUsePerpsTopOfBook(),
+  usePerpsTopOfBook: (params: unknown) => mockUsePerpsTopOfBook(params),
 }));
 
 // Mock usePerpsEventTracking
@@ -232,16 +239,6 @@ jest.mock('../../hooks/usePerpsEventTracking', () => ({
     }
     return { track: mockTrack };
   }),
-}));
-
-// Mock useABTest to return default control variant (controllable per-test)
-const mockUseABTest = jest.fn(() => ({
-  variantName: 'control',
-  variant: { long: 'white', short: 'white' },
-  isActive: false,
-}));
-jest.mock('../../../../../hooks/useABTest', () => ({
-  useABTest: () => mockUseABTest(),
 }));
 
 // Mock components
@@ -453,6 +450,31 @@ describe('PerpsOrderBookView', () => {
         getByTestId(PerpsOrderBookViewSelectorsIDs.CONTAINER),
       ).toBeOnTheScreen();
       expect(getByText('Order Book')).toBeOnTheScreen();
+    });
+
+    it('reads top of book and the book from the market venue', () => {
+      const lighterMarket = {
+        ...mockRouteMarketData,
+        providerId: 'lighter' as const,
+      };
+      mockUseRoute.mockReturnValue({
+        params: { symbol: 'BTC', marketData: lighterMarket },
+      });
+      const { usePerpsMarkets } = jest.requireMock('../../hooks');
+      usePerpsMarkets.mockReturnValue({
+        markets: [lighterMarket],
+        isLoading: false,
+        error: null,
+      });
+
+      renderWithProvider(<PerpsOrderBookView />, { state: initialState });
+
+      expect(mockUsePerpsTopOfBook).toHaveBeenLastCalledWith(
+        expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+      );
+      expect(mockUsePerpsLiveOrderBook).toHaveBeenLastCalledWith(
+        expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+      );
     });
 
     it('renders with custom testID', () => {
@@ -1612,6 +1634,22 @@ describe('PerpsOrderBookView', () => {
       expect(
         getByTestId(PerpsOrderBookViewSelectorsIDs.CONTAINER),
       ).toBeOnTheScreen();
+    });
+  });
+
+  describe('spread percentage', () => {
+    it('renders the spread percentage through the shared formatter', () => {
+      mockUsePerpsTopOfBook.mockReturnValue({
+        bestBid: '99.9',
+        bestAsk: '100.1',
+        spread: '0.2',
+      });
+
+      const { getByText } = renderWithProvider(<PerpsOrderBookView />, {
+        state: initialState,
+      });
+
+      expect(getByText('(0.2%)')).toBeOnTheScreen();
     });
   });
 

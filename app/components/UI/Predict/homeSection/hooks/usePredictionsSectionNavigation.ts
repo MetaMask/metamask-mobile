@@ -1,14 +1,12 @@
 import { useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../../constants/navigation/Routes';
 import { selectPredictEnabledFlag } from '../../selectors/featureFlags';
+import { usePredictEdgeBlocked } from '../../hooks/usePredictEdgeBlocked';
 import type { PredictNavigationParamList } from '../../types/navigation';
 import { PredictEventValues } from '../../constants/eventNames';
 import type { PredictPosition } from '../../types';
-import { predictQueries } from '../../queries';
-import { getEvmAccountFromSelectedAccountGroup } from '../../utils/accounts';
 import { HomeSectionNames } from '../../../../Views/Homepage/hooks/useHomeViewedEvent';
 import { strings } from '../../../../../../locales/i18n';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
@@ -71,8 +69,11 @@ export const usePredictNavigationHandlers = (): {
 };
 
 export const usePredictionsCommonSetup = () => {
-  const isPredictEnabled = useSelector(selectPredictEnabledFlag);
-  const queryClient = useQueryClient();
+  const isPredictFlagEnabled = useSelector(selectPredictEnabledFlag);
+  // After an edge block the homepage section stops its Polymarket reads
+  // (positions, markets, live prices): each would fail the same way.
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const isPredictEnabled = isPredictFlagEnabled && !isEdgeBlocked;
   const title = strings('homepage.sections.predictions');
   const analyticsName = HomeSectionNames.PREDICT;
   const {
@@ -83,7 +84,6 @@ export const usePredictionsCommonSetup = () => {
 
   return {
     isPredictEnabled,
-    queryClient,
     title,
     analyticsName,
     handleViewAllPredictions,
@@ -93,18 +93,10 @@ export const usePredictionsCommonSetup = () => {
 };
 
 export const useRefreshPredictPositions = ({
-  queryClient,
   refetchPositions,
 }: {
-  queryClient: ReturnType<typeof useQueryClient>;
   refetchPositions: () => Promise<unknown>;
 }) =>
   useCallback(async () => {
-    const addr = getEvmAccountFromSelectedAccountGroup()?.address;
-    const invalidatePnl = addr
-      ? queryClient.invalidateQueries({
-          queryKey: predictQueries.unrealizedPnL.keys.byAddress(addr),
-        })
-      : Promise.resolve();
-    await Promise.all([refetchPositions(), invalidatePnl]);
-  }, [queryClient, refetchPositions]);
+    await refetchPositions();
+  }, [refetchPositions]);

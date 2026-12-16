@@ -1,3 +1,6 @@
+import type { SearchRequestPerformance } from '../../../../util/searchPerformance';
+import type { PredictVenueAnalyticsProperties } from '../analytics';
+
 declare const predictTrendingMarketBrand: unique symbol;
 
 /**
@@ -22,13 +25,15 @@ export type PredictTrendingVariant =
  * a Feed key (`PREDICT_SURFACE_FEED_KEYS.exploreTabs`); a tab whose key the
  * Active Venue does not support shows no Predictions section.
  */
-export type PredictTrendingTab = 'now' | 'macro' | 'rwas' | 'crypto' | 'sports';
+export type PredictTrendingTab = 'now' | 'rwas' | 'crypto' | 'sports';
 
 export interface UsePredictTrendingFeedOptions {
   /** @default 'now' */
   tab?: PredictTrendingTab;
   /** A non-empty query searches instead of listing the tab's feed. */
   query?: string;
+  /** Search request performance observer for query results. */
+  performance?: SearchRequestPerformance;
   /** Explore's pull-to-refresh trigger. */
   refresh?: { trigger: number; silentRefresh: boolean };
   /** @default true */
@@ -73,6 +78,17 @@ export interface PredictSportsMarketsFeed {
   active: PredictSportsMarketsPage;
   isLoading: boolean;
   refetch: () => Promise<void>;
+}
+
+/**
+ * The venue of a market shown in Explore, from the market itself. A next
+ * Venue's Event also reports its id and title. Empty for a market whose
+ * venue is not known.
+ */
+export interface PredictTrendingMarketVenueProperties
+  extends PredictVenueAnalyticsProperties {
+  event_id?: string;
+  event_title?: string;
 }
 
 /** Predict market identity for Explore search analytics. */

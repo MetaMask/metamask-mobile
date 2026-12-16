@@ -60,8 +60,14 @@ const PERPS_PRO_MODE_FLAGS = {
   },
 };
 
-export const setupPerpsSmokeMocks = async (mockServer: Mockttp) => {
-  await setupRemoteFeatureFlagsMock(mockServer, PERPS_PRO_MODE_FLAGS);
+export const setupPerpsSmokeMocks = async (
+  mockServer: Mockttp,
+  extraFlags: Record<string, unknown> = {},
+) => {
+  await setupRemoteFeatureFlagsMock(mockServer, {
+    ...PERPS_PRO_MODE_FLAGS,
+    ...extraFlags,
+  });
   await PERPS_ARBITRUM_MOCKS(mockServer);
   await mockPerpsGeolocation(mockServer, RampsRegions[RampsRegionsEnum.SPAIN]);
 };

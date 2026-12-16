@@ -113,8 +113,20 @@ class TransactionPayConfirmation {
     return Matchers.getElementByID(ConfirmationRowComponentIDs.TOTAL);
   }
 
+  get totalRow(): Promise<AppiumElement> {
+    return Matchers.getElementByID('total-row');
+  }
+
   get receive(): Promise<AppiumElement> {
     return Matchers.getElementByID(ConfirmationRowComponentIDs.RECEIVE);
+  }
+
+  get receiveRow(): Promise<AppiumElement> {
+    return Matchers.getElementByID('receive-row');
+  }
+
+  get totalRowSkeleton(): Promise<AppiumElement> {
+    return Matchers.getElementByID('total-row-skeleton');
   }
 
   get availableBalance(): Promise<AppiumElement> {
@@ -304,8 +316,9 @@ class TransactionPayConfirmation {
   }
 
   // Wait until the continue button stays enabled across consecutive checks.
-  private async waitForKeyboardContinueButtonInteractive(): Promise<void> {
-    const timeout = 30_000;
+  private async waitForKeyboardContinueButtonInteractive(
+    timeout = 30_000,
+  ): Promise<void> {
     const pollIntervalMs = 250;
     const requiredStableReads = 4;
     const settleMs = 400;
@@ -331,15 +344,25 @@ class TransactionPayConfirmation {
     );
   }
 
-  async tapKeyboardContinueButton(): Promise<void> {
+  async tapKeyboardContinueButton(
+    options: { timeout?: number } = {},
+  ): Promise<void> {
+    const timeout = options.timeout ?? 30_000;
+    const hasCustomTimeout = options.timeout !== undefined;
+    const startedAt = Date.now();
+    const stepTimeout = (): number =>
+      hasCustomTimeout
+        ? Math.max(timeout - (Date.now() - startedAt), 1)
+        : timeout;
+
     await Assertions.expectElementToBeVisible(this.keyboardContinueButton, {
-      timeout: 30_000,
+      timeout: stepTimeout(),
       description: 'Keyboard Continue Button should be visible',
     });
-    await this.waitForKeyboardContinueButtonInteractive();
+    await this.waitForKeyboardContinueButtonInteractive(stepTimeout());
     await Gestures.waitAndTap(this.keyboardContinueButton, {
       elemDescription: 'Keyboard Continue Button',
-      timeout: 30_000,
+      timeout: stepTimeout(),
       checkForDisplayed: true,
       checkEnabled: false,
     });

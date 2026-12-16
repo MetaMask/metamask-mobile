@@ -1,19 +1,25 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import VbaEmailAdapter from '../../../KYC/Views/EmailAdapter';
-import VbaIdentityVerified from '../../../KYC/Views/Status/IdentityVerified';
-import VbaIdentityVerificationModule from '../../../KYC/Views/SumSub/IdentityVerification';
+import KycEmailAdapter from '../../../KYC/Views/EmailAdapter';
 import {
   VbaAccountProvisioningErrorAdapter,
   VbaErrorAdapter,
+  VbaIdentityVerificationAdapter,
+  VbaIdentityVerifiedAdapter,
   VbaKycPendingAdapter,
   VbaKycRejectedAdapter,
 } from './modules/VbaStatusAdapters';
 import VbaAccountCreateErrorAdapter from './modules/AccountCreateErrorAdapter';
 import VbaVendorTermsAdapter from './modules/VbaVendorTermsAdapter';
+import VbaSplashAdapter from './modules/VbaSplashAdapter';
 import VbaOnboardingLoading from './VbaOnboardingLoading';
 import VbaChooseCurrency from './VbaChooseCurrency';
-import { VbaOnboardingRoutes, type VbaOnboardingParamList } from './routes';
+import {
+  VbaOnboardingRoutes,
+  type VbaOnboardingParamList,
+  type VbaOnboardingRootParams,
+} from './routes';
+import { useFocusMoneyTabBelow } from './hooks/useFocusMoneyTabBelow';
 import { withScreenPerformance } from '../../../../../hooks/useScreenPerformance';
 import {
   VBA_SCREEN_CONTENT_STATE,
@@ -23,13 +29,13 @@ import {
 
 const Stack = createNativeStackNavigator<VbaOnboardingParamList>();
 
-const InstrumentedLoading = withScreenPerformance(
-  VbaOnboardingLoading,
+const InstrumentedSplash = withScreenPerformance(
+  VbaSplashAdapter,
   VBA_SCREEN_PERFORMANCE_CONFIG,
-  VBA_SCREEN_ID.ONBOARDING_LOADING,
+  VBA_SCREEN_ID.SPLASH,
 );
 const InstrumentedEmail = withScreenPerformance(
-  VbaEmailAdapter,
+  KycEmailAdapter,
   VBA_SCREEN_PERFORMANCE_CONFIG,
   VBA_SCREEN_ID.EMAIL_VERIFICATION,
 );
@@ -39,7 +45,7 @@ const InstrumentedKycPending = withScreenPerformance(
   VBA_SCREEN_ID.KYC_PENDING,
 );
 const InstrumentedIdentityVerified = withScreenPerformance(
-  VbaIdentityVerified,
+  VbaIdentityVerifiedAdapter,
   VBA_SCREEN_PERFORMANCE_CONFIG,
   VBA_SCREEN_ID.IDENTITY_VERIFIED,
 );
@@ -66,15 +72,23 @@ const InstrumentedOnboardingError = withScreenPerformance(
   VBA_SCREEN_CONTENT_STATE.ERROR,
 );
 
-const VbaOnboardingNavigator = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
+const VbaOnboardingStack = () => (
+  <Stack.Navigator
+    initialRouteName={VbaOnboardingRoutes.LOADING}
+    screenOptions={{ headerShown: false, animation: 'none' }}
+  >
+    <Stack.Screen
+      name={VbaOnboardingRoutes.SPLASH}
+      component={InstrumentedSplash}
+    />
     <Stack.Screen
       name={VbaOnboardingRoutes.VENDOR_TERMS}
       component={VbaVendorTermsAdapter}
     />
+    {/* Records its own screen id, which is the splash while it shows one. */}
     <Stack.Screen
       name={VbaOnboardingRoutes.LOADING}
-      component={InstrumentedLoading}
+      component={VbaOnboardingLoading}
     />
     <Stack.Screen
       name={VbaOnboardingRoutes.EMAIL}
@@ -82,7 +96,7 @@ const VbaOnboardingNavigator = () => (
     />
     <Stack.Screen
       name={VbaOnboardingRoutes.IDENTITY_VERIFICATION}
-      component={VbaIdentityVerificationModule}
+      component={VbaIdentityVerificationAdapter}
     />
     <Stack.Screen
       name={VbaOnboardingRoutes.KYC_PENDING}
@@ -114,5 +128,28 @@ const VbaOnboardingNavigator = () => (
     />
   </Stack.Navigator>
 );
+
+const FocusMoneyTabBelow = () => {
+  useFocusMoneyTabBelow();
+  return null;
+};
+
+interface VbaOnboardingNavigatorProps {
+  route?: { params?: VbaOnboardingRootParams };
+}
+
+const VbaOnboardingNavigator = ({ route }: VbaOnboardingNavigatorProps) => {
+  // Read once on open, so a later reset of this route cannot drop the request.
+  const [focusMoneyTabBelow] = useState(
+    Boolean(route?.params?.focusMoneyTabBelow),
+  );
+
+  return (
+    <>
+      {focusMoneyTabBelow ? <FocusMoneyTabBelow /> : null}
+      <VbaOnboardingStack />
+    </>
+  );
+};
 
 export default VbaOnboardingNavigator;

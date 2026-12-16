@@ -19,41 +19,42 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
+import { fireImpact, ImpactMoment } from '../../../../util/haptics';
 
-export const VbaOnboardingErrorSelectorsIDs = {
-  CONTAINER: 'vba-onboarding-error-container',
-  BACK_BUTTON: 'vba-onboarding-error-back-button',
-  LIST: 'vba-onboarding-error-list',
-  ITEM: 'vba-onboarding-error-item',
-  PRIMARY_BUTTON: 'vba-onboarding-error-primary-button',
-  SECONDARY_BUTTON: 'vba-onboarding-error-secondary-button',
+export const KycOnboardingErrorSelectorsIDs = {
+  CONTAINER: 'kyc-onboarding-error-container',
+  BACK_BUTTON: 'kyc-onboarding-error-back-button',
+  LIST: 'kyc-onboarding-error-list',
+  ITEM: 'kyc-onboarding-error-item',
+  PRIMARY_BUTTON: 'kyc-onboarding-error-primary-button',
+  SECONDARY_BUTTON: 'kyc-onboarding-error-secondary-button',
 } as const;
 
-export interface VbaOnboardingErrorItem {
+export interface KycOnboardingErrorItem {
   id: string;
   icon: IconName;
   title: string;
   description: string;
 }
 
-export interface VbaOnboardingErrorAction {
+export interface KycOnboardingErrorAction {
   label: string;
   onPress: () => void | Promise<void>;
   testID?: string;
 }
 
-export interface VbaOnboardingErrorProps {
+export interface KycOnboardingErrorProps {
   title: string;
   description: string;
   /**
    * Checklist rows shown under the title. Omit this when the view has no rows.
    */
-  items?: VbaOnboardingErrorItem[];
-  primaryAction: VbaOnboardingErrorAction;
+  items?: KycOnboardingErrorItem[];
+  primaryAction: KycOnboardingErrorAction;
   /**
    * Optional second button, such as a help action under the primary button.
    */
-  secondaryAction?: VbaOnboardingErrorAction;
+  secondaryAction?: KycOnboardingErrorAction;
   /**
    * Overrides the scroll container testID when an existing screen keeps its own id.
    */
@@ -70,10 +71,10 @@ export interface VbaOnboardingErrorProps {
 
 type PendingAction = 'primary' | 'secondary';
 
-const VbaOnboardingErrorItemRow = ({
+const KycOnboardingErrorItemRow = ({
   item,
 }: {
-  item: VbaOnboardingErrorItem;
+  item: KycOnboardingErrorItem;
 }) => (
   <ListItem
     variant={ListItemVariant.TwoLines}
@@ -82,24 +83,24 @@ const VbaOnboardingErrorItemRow = ({
     }
     title={item.title}
     description={item.description}
-    testID={`${VbaOnboardingErrorSelectorsIDs.ITEM}-${item.id}`}
+    testID={`${KycOnboardingErrorSelectorsIDs.ITEM}-${item.id}`}
   />
 );
 
 /**
- * VBA onboarding action screen. Callers supply the copy, optional checklist,
- * and one or two buttons. Centered status copy stays on VbaOnboardingStatusScreen.
+ * KYC error screen. Callers supply the copy, optional checklist, and one or
+ * two buttons.
  */
-const VbaOnboardingError = ({
+const KycOnboardingError = ({
   title,
   description,
   items = [],
   primaryAction,
   secondaryAction,
-  testID = VbaOnboardingErrorSelectorsIDs.CONTAINER,
-  backButtonTestID = VbaOnboardingErrorSelectorsIDs.BACK_BUTTON,
+  testID = KycOnboardingErrorSelectorsIDs.CONTAINER,
+  backButtonTestID = KycOnboardingErrorSelectorsIDs.BACK_BUTTON,
   onBack,
-}: VbaOnboardingErrorProps) => {
+}: KycOnboardingErrorProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
@@ -122,6 +123,11 @@ const VbaOnboardingError = ({
         return;
       }
 
+      fireImpact(
+        action === 'primary'
+          ? ImpactMoment.PrimaryCTA
+          : ImpactMoment.SecondaryCTA,
+      );
       setPendingAction(action);
       try {
         await onPress();
@@ -168,27 +174,31 @@ const VbaOnboardingError = ({
         <TitleStandard
           title={title}
           bottomLabel={description}
-          twClassName="px-4 pb-4"
+          className="px-4 pb-4"
         />
         {items.length > 0 ? (
-          <Box testID={VbaOnboardingErrorSelectorsIDs.LIST}>
+          <Box testID={KycOnboardingErrorSelectorsIDs.LIST}>
             {items.map((item) => (
-              <VbaOnboardingErrorItemRow key={item.id} item={item} />
+              <KycOnboardingErrorItemRow key={item.id} item={item} />
             ))}
           </Box>
         ) : null}
       </ScrollView>
-      <Box twClassName="gap-2 px-4 pb-2 pt-4">
+      <Box className="gap-2 px-4 pb-2 pt-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
           isFullWidth
           isLoading={pendingAction === 'primary'}
+          // The loading state toggles whether Fabric flattens this row. If that
+          // lands in the same commit that removes the screen, Android crashes
+          // ("addViewAt: ... View already has a parent").
+          contentWrapperProps={{ collapsable: false }}
           isDisabled={isBusy}
           onPress={handlePrimaryPress}
           testID={
             primaryAction.testID ??
-            VbaOnboardingErrorSelectorsIDs.PRIMARY_BUTTON
+            KycOnboardingErrorSelectorsIDs.PRIMARY_BUTTON
           }
         >
           {primaryAction.label}
@@ -199,11 +209,14 @@ const VbaOnboardingError = ({
             size={ButtonSize.Lg}
             isFullWidth
             isLoading={pendingAction === 'secondary'}
+            // See the primary button: avoids the Android "addViewAt: ... View
+            // already has a parent" crash when navigating away while loading.
+            contentWrapperProps={{ collapsable: false }}
             isDisabled={isBusy}
             onPress={handleSecondaryPress}
             testID={
               secondaryAction.testID ??
-              VbaOnboardingErrorSelectorsIDs.SECONDARY_BUTTON
+              KycOnboardingErrorSelectorsIDs.SECONDARY_BUTTON
             }
           >
             {secondaryAction.label}
@@ -214,4 +227,4 @@ const VbaOnboardingError = ({
   );
 };
 
-export default VbaOnboardingError;
+export default KycOnboardingError;

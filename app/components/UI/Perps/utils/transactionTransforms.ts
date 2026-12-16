@@ -1,18 +1,27 @@
 import { BigNumber } from 'bignumber.js';
+import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
   TransactionMeta,
-  TransactionType,
+  hasTransactionType,
 } from '@metamask/transaction-controller';
+import type { CaipChainId } from '@metamask/utils';
 import { strings } from '../../../../../locales/i18n';
 import {
   Funding,
   Order,
   OrderFill,
+  PERPS_ORDER_TYPE_LABELS,
   UserHistoryItem,
+  adaptTriggerOrderTypeFromSDK,
+  calculateNetClosedPnl,
+  getFillAggregationKey,
+  getOrderFillKey,
   getPerpsDisplaySymbol,
+  getTriggerDirection,
   isLimitExecutionOrderType,
   isTriggerOrderType,
   type OrderType,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import {
   FillType,
@@ -20,6 +29,12 @@ import {
   PerpsOrderTransactionStatusType,
   PerpsTransaction,
 } from '../types/transactionHistory';
+import {
+  formatFundingPayment,
+  formatFundingRate,
+  formatPerpsUsdCents,
+  formatPnl,
+} from './formatUtils';
 import {
   formatOrderLabel,
   getInlineOrderLabelDirection,
@@ -29,47 +44,15 @@ import {
 import { getTokenTransferData } from '../../../Views/confirmations/utils/transaction-pay';
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
 import { calcTokenAmount } from '../../../../util/transactions';
+import {
+  PERPS_LIGHTER_DEPOSIT_TYPES,
+  PERPS_LIGHTER_WITHDRAW_TYPES,
+} from '../../../../util/transactions/perps';
 import { ARBITRUM_USDC } from '../../../Views/confirmations/constants/perps';
-
-/**
- * Determines the direction category for aggregation purposes.
- * Returns a normalized direction string for grouping fills that should be aggregated together.
- * Opens, closes and flips all qualify: a single order that HyperLiquid filled in several
- * pieces must be shown as one trade whichever way it moved the position.
- *
- * @param direction - The fill direction string (e.g., "Close Long", "Open Short", "Long > Short")
- * @returns A normalized direction for grouping, or null when the direction is unknown
- */
-function getDirectionForAggregation(
-  direction: string | undefined,
-): string | null {
-  if (!direction) return null;
-
-  const [part1, part2] = direction.split(' ');
-
-  // Handle standard open and close directions
-  if (part1 === 'Open' || part1 === 'Close') {
-    return `${part1} ${part2}`; // e.g. "Open Long" or "Close Short"
-  }
-
-  // Handle position flips, which HyperLiquid reports as "Long > Short"
-  if (part2 === '>') {
-    return direction;
-  }
-
-  // Handle spot-perps and prelaunch markets that use "Buy"/"Sell"
-  if (direction === 'Buy' || direction === 'Sell') {
-    return direction;
-  }
-
-  // Handle auto-deleveraging as a closeable position
-  if (direction === 'Auto-Deleveraging') {
-    return 'Auto-Deleveraging';
-  }
-
-  // Unknown direction - don't aggregate
-  return null;
-}
+import {
+  LIGHTER_USDC_DECIMALS,
+  getLighterUsdcDepositCalldataAmount,
+} from '../../../Views/confirmations/temp-lighter/lighter-usdc-deposit';
 
 interface FillSeed {
   /** `${symbol}-${direction}` - the partition every grouping rule is scoped to. */
@@ -87,24 +70,24 @@ interface FillSeed {
  * @returns Its grouping keys, or null when the direction is not aggregatable
  */
 function getFillSeedKey(fill: OrderFill): FillSeed | null {
-  const direction = getDirectionForAggregation(fill.direction);
+  const seedKey = getFillAggregationKey(fill);
 
-  if (direction === null) {
+  if (seedKey === undefined) {
     return null;
   }
 
-  const bucket = `${fill.symbol}-${direction}`;
-  const isCloseCategory =
-    direction.startsWith('Close ') ||
-    direction === 'Sell' ||
-    direction === 'Auto-Deleveraging';
+  // Core scopes the seed to `symbol-direction`, then to a second (closes) or
+  // an order (everything else).
+  const closeSuffix = `-second-${Math.floor(fill.timestamp / 1000)}`;
+  const isCloseCategory = seedKey.endsWith(closeSuffix);
+  const suffix = isCloseCategory
+    ? closeSuffix
+    : `-order-${fill.orderId || `solo-${fill.timestamp}`}`;
 
   return {
-    bucket,
+    bucket: seedKey.slice(0, -suffix.length),
     isCloseCategory,
-    seedKey: isCloseCategory
-      ? `${bucket}-second-${Math.floor(fill.timestamp / 1000)}`
-      : `${bucket}-order-${fill.orderId || `solo-${fill.timestamp}`}`,
+    seedKey,
   };
 }
 
@@ -356,7 +339,9 @@ export function aggregateFillsByOrderWithIds(
     // Sum sizes, PnLs, and fees
     let totalSize = BigNumber(0);
     let totalPnl: BigNumber | undefined = BigNumber(0);
-    let totalFee = BigNumber(0);
+    // Stays undefined once one fill's fee is unknown, so a missing fee is never
+    // read as 0 and netted from the order's PnL.
+    let totalFee: BigNumber | undefined = BigNumber(0);
     let totalNotional = BigNumber(0); // For VWAP calculation: sum of (size * price)
 
     // Preserve detailedOrderType and liquidation from any fill in the group
@@ -367,13 +352,14 @@ export function aggregateFillsByOrderWithIds(
     for (const fill of fillsOldestFirst) {
       const size = BigNumber(fill.size);
       const price = BigNumber(fill.price);
-      const fee = BigNumber(fill.fee || '0');
 
       totalSize = totalSize.plus(size);
-      const reportedPnl = parseReportedFillPnl(fill.pnl);
+      const reportedPnl = parseReportedFillAmount(fill.pnl);
       totalPnl =
         reportedPnl === undefined ? undefined : totalPnl?.plus(reportedPnl);
-      totalFee = totalFee.plus(fee);
+      const reportedFee = parseReportedFillAmount(fill.fee);
+      totalFee =
+        reportedFee === undefined ? undefined : totalFee?.plus(reportedFee);
       totalNotional = totalNotional.plus(size.times(price));
 
       // Preserve detailedOrderType from any fill that has it
@@ -401,7 +387,8 @@ export function aggregateFillsByOrderWithIds(
       price: vwapPrice.toString(),
       pnl: totalPnl?.toString(),
       direction: latestFill.direction,
-      fee: totalFee.toString(),
+      // `OrderFill.fee` is a string; an empty one marks the total as unknown.
+      fee: totalFee?.toString() ?? '',
       feeToken: latestFill.feeToken,
       timestamp: latestFill.timestamp, // Order is complete at its last fill
       startPosition: aggregatedStartPosition,
@@ -409,6 +396,7 @@ export function aggregateFillsByOrderWithIds(
       liquidation: aggregatedLiquidation,
       orderType: latestFill.orderType,
       detailedOrderType: aggregatedDetailedOrderType,
+      ...(latestFill.providerId && { providerId: latestFill.providerId }),
     };
 
     aggregatedFills.push({ fill: aggregatedFill, id });
@@ -438,7 +426,7 @@ export function aggregateFillsByOrder(fills: OrderFill[]): OrderFill[] {
  * When a WS fill lacks `detailedOrderType` or `liquidation` that the REST fill has,
  * the REST metadata is preserved so TP/SL pills remain visible on all screens.
  *
- * Dedup key: `orderId-timestamp-size-price`
+ * Dedup key: Core `getOrderFillKey`
  *
  * @param restFills - Historical fills from the REST API
  * @param liveFills - Real-time fills from the WebSocket
@@ -451,12 +439,12 @@ export function mergeOrderFills(
   const fillsMap = new Map<string, OrderFill>();
 
   for (const fill of restFills) {
-    const key = `${fill.orderId}-${fill.timestamp}-${fill.size}-${fill.price}`;
+    const key = getOrderFillKey(fill);
     fillsMap.set(key, fill);
   }
 
   for (const fill of liveFills) {
-    const key = `${fill.orderId}-${fill.timestamp}-${fill.size}-${fill.price}`;
+    const key = getOrderFillKey(fill);
     const existing = fillsMap.get(key);
     if (existing?.detailedOrderType && !fill.detailedOrderType) {
       fillsMap.set(key, {
@@ -480,6 +468,7 @@ export interface WithdrawalRequest {
   timestamp: number;
   amount: string;
   asset: string;
+  chainId?: CaipChainId;
   txHash?: string;
   status: 'pending' | 'bridging' | 'completed' | 'failed';
   destination?: string;
@@ -534,9 +523,11 @@ export interface TransformFillsToTransactionsOptions {
 }
 
 /** Parse a reported amount without treating empty or non-finite values as zero. */
-function parseReportedFillPnl(pnl: string | undefined): BigNumber | undefined {
-  if (pnl === undefined || pnl.trim() === '') return undefined;
-  const value = BigNumber(pnl);
+function parseReportedFillAmount(
+  amount: string | undefined,
+): BigNumber | undefined {
+  if (amount === undefined || amount.trim() === '') return undefined;
+  const value = BigNumber(amount);
   return value.isFinite() ? value : undefined;
 }
 
@@ -579,8 +570,8 @@ export function transformFillsToTransactions(
       liquidation,
       detailedOrderType,
     } = fill;
-    const reportedPnl = parseReportedFillPnl(rawPnl);
-    const pnl = reportedPnl?.toString();
+    const pnl = parseReportedFillAmount(rawPnl)?.toString();
+    const netClosedPnl = calculateNetClosedPnl({ pnl: rawPnl, fee });
     const [part1, part2] = direction ? direction.split(' ') : [];
     const isOpened = part1 === 'Open';
     const isClosed = part1 === 'Close';
@@ -629,43 +620,48 @@ export function transformFillsToTransactions(
     // Calculate display amount based on action type
     if (isOpened || isBuy) {
       // For opening positions or buying: show fee paid (negative)
-      amountBN = BigNumber(fill.fee || 0);
-      displayAmount = `-$${Math.abs(amountBN.toNumber()).toFixed(2)}`;
-      isPositive = false; // Fee is always a cost
+      const openingFee = parseReportedFillAmount(fee);
+      if (openingFee === undefined) {
+        // A missing or invalid fee (also a grouped order with one) stays unknown, not $0.
+        displayAmount = strings('perps.transactions.unknown_pnl');
+      } else {
+        amountBN = openingFee;
+        displayAmount = formatPerpsUsdCents(amountBN.absoluteValue().negated());
+        isPositive = false; // Fee is always a cost
+      }
     } else if (
       (isClosed || isSell || isFlipped || isAutoDeleveraging) &&
-      reportedPnl === undefined
+      netClosedPnl === undefined
     ) {
+      // The venue's PnL or the fee is unknown, so the net is unknown too.
       displayAmount = strings('perps.transactions.unknown_pnl');
     } else if (
-      reportedPnl !== undefined &&
+      netClosedPnl !== undefined &&
       (isClosed || isSell || isFlipped || isAutoDeleveraging)
     ) {
-      // For closing positions: show reported PnL minus fee
-      const feeValue = BigNumber(fill.fee || 0);
-      amountBN = reportedPnl.minus(feeValue);
-      const netPnL = amountBN.toNumber();
-      // For display, show + for positive, - for negative, nothing for 0
-      if (netPnL > 0) {
-        displayAmount = `+$${Math.abs(netPnL).toFixed(2)}`;
-        isPositive = true;
-      } else if (netPnL < 0) {
-        displayAmount = `-$${Math.abs(netPnL).toFixed(2)}`;
-        isPositive = false;
-      } else {
-        displayAmount = `$${Math.abs(netPnL).toFixed(2)}`;
-        isPositive = true; // Treat break-even as positive (green)
-      }
+      // For closing positions: reported PnL net of the fee, from Core
+      amountBN = BigNumber(netClosedPnl);
+      const netPnL = netClosedPnl;
+      // + for positive, - for negative, nothing for 0
+      displayAmount = formatPnl(netPnL, { sign: 'exceptZero' });
+      // Treat break-even as positive (green)
+      isPositive = netPnL >= 0;
     } else {
       // Fallback: show order size value
       amountBN = BigNumber(fill.size).times(fill.price);
-      displayAmount = `$${Math.abs(amountBN.toNumber()).toFixed(2)}`;
+      displayAmount = formatPerpsUsdCents(amountBN.absoluteValue());
       isPositive = false; // Default to false for unknown cases
     }
 
     const isLiquidation = Boolean(liquidation);
-    const isTakeProfit = Boolean(detailedOrderType?.includes('Take Profit'));
-    const isStopLoss = Boolean(detailedOrderType?.includes('Stop'));
+    const fillTriggerType = adaptTriggerOrderTypeFromSDK(detailedOrderType);
+    const fillTriggerDirection =
+      fillTriggerType && getTriggerDirection(fillTriggerType);
+    const isTakeProfit =
+      fill.orderType === 'take_profit' ||
+      fillTriggerDirection === 'take_profit';
+    const isStopLoss =
+      fill.orderType === 'stop_loss' || fillTriggerDirection === 'stop';
 
     let title = '';
 
@@ -705,6 +701,7 @@ export function transformFillsToTransactions(
       subtitle: `${size} ${getPerpsDisplaySymbol(symbol)}`,
       timestamp,
       asset: symbol,
+      ...(fill.providerId && { providerId: fill.providerId }),
       fill: {
         shortTitle:
           isBuy || isSell
@@ -760,40 +757,67 @@ function resolveOrderExecutionType(
 }
 
 /**
- * Restores the user-facing conditional order type from provider terminology
- * and preserves the order's opening/closing direction.
+ * Labels a conditional order from its normalized type (Core
+ * `PERPS_ORDER_TYPE_LABELS`) and keeps its opening/closing direction.
  */
-function formatTriggeredOrderLabel(
-  order: Order,
-  executionType: NonNullable<PerpsTransaction['order']>['type'],
-): string {
-  const detailedOrderType = order.detailedOrderType?.toLowerCase() ?? '';
-  const isLimit = executionType === 'limit';
-  let typeLabel: string;
+function formatTriggeredOrderLabel(order: Order, orderType: OrderType): string {
+  return `${strings(PERPS_ORDER_TYPE_LABELS[orderType].key)} ${getInlineOrderLabelDirection(order)}`;
+}
 
-  if (detailedOrderType.includes('take')) {
-    typeLabel = strings(
-      isLimit
-        ? 'perps.order.type.take_profit_limit.title'
-        : 'perps.order.type.take_profit_market.title',
+/**
+ * Order identity across venues: `orderId` is only unique within a provider,
+ * so aggregated lists key orders and fills by `providerId` + `orderId`.
+ *
+ * @param item - An order or a fill.
+ * @param item.providerId - Venue of the order, when tagged.
+ * @param item.orderId - Venue-local order id.
+ * @returns The provider-scoped order key.
+ */
+export const getProviderOrderKey = ({
+  providerId,
+  orderId,
+}: {
+  providerId?: PerpsProviderType;
+  orderId: string;
+}): string => `${providerId ?? ''}:${orderId}`;
+
+/**
+ * Total filled size per order (keyed by `getProviderOrderKey`). An order with
+ * a fill of unknown size gets no entry, so its fill is not under-counted.
+ *
+ * @param fills - Order fills.
+ * @returns Map of provider-scoped order key to total filled size.
+ */
+export function buildFillSizeByOrderKey(
+  fills: OrderFill[],
+): Map<string, BigNumber> {
+  const fillSizeByOrderKey = new Map<string, BigNumber>();
+  const unknownSizeKeys = new Set<string>();
+  for (const fill of fills) {
+    if (!fill.orderId) {
+      continue;
+    }
+    const key = getProviderOrderKey(fill);
+    const size = new BigNumber(fill.size);
+    if (!size.isFinite()) {
+      unknownSizeKeys.add(key);
+      continue;
+    }
+    fillSizeByOrderKey.set(
+      key,
+      (fillSizeByOrderKey.get(key) ?? new BigNumber(0)).plus(size),
     );
-  } else if (detailedOrderType.includes('stop')) {
-    typeLabel = strings(
-      isLimit
-        ? 'perps.order.type.stop_limit.title'
-        : 'perps.order.type.stop_market.title',
-    );
-  } else {
-    typeLabel = strings(isLimit ? 'perps.order.limit' : 'perps.order.market');
   }
-
-  return `${typeLabel} ${getInlineOrderLabelDirection(order)}`;
+  for (const key of unknownSizeKeys) {
+    fillSizeByOrderKey.delete(key);
+  }
+  return fillSizeByOrderKey;
 }
 
 /**
  * Transform abstract Order objects to PerpsTransaction format
  * @param orders - Array of abstract Order objects
- * @param fillSizeByOrderId - Optional map of orderId to total filled size (from actual fills).
+ * @param fillSizeByOrderKey - Optional map of `getProviderOrderKey` to total filled size (from actual fills).
  * When provided, uses actual fill data to calculate accurate filled percentages.
  * This is important because HyperLiquid's historical orders API returns sz=0 for all
  * completed orders, making it impossible to calculate partial fill percentages without fill data.
@@ -801,7 +825,7 @@ function formatTriggeredOrderLabel(
  */
 export function transformOrdersToTransactions(
   orders: Order[],
-  fillSizeByOrderId?: Map<string, BigNumber>,
+  fillSizeByOrderKey?: Map<string, BigNumber>,
 ): PerpsTransaction[] {
   return orders.map((order) => {
     const {
@@ -845,7 +869,7 @@ export function transformOrdersToTransactions(
         : undefined;
 
     const title = isTrigger
-      ? formatTriggeredOrderLabel(order, executionType)
+      ? formatTriggeredOrderLabel(order, normalizedOrderType)
       : formatOrderLabel(order);
     const subtitle = `${originalSize || '0'} ${getPerpsDisplaySymbol(symbol)}`;
 
@@ -874,7 +898,9 @@ export function transformOrdersToTransactions(
 
     // Calculate filled percentage - prefer actual fill data when available
     let filledPercent: string;
-    const actualFilledSize = fillSizeByOrderId?.get(orderId);
+    const actualFilledSize = fillSizeByOrderKey?.get(
+      getProviderOrderKey(order),
+    );
 
     if (actualFilledSize !== undefined) {
       // Use actual fill data for accurate percentage
@@ -925,6 +951,7 @@ export function transformOrdersToTransactions(
       subtitle,
       timestamp,
       asset: symbol,
+      ...(order.providerId && { providerId: order.providerId }),
       order: {
         orderId,
         text: statusText,
@@ -955,11 +982,7 @@ export function transformFundingToTransactions(
   return funding.map((fundingItem) => {
     const { symbol, amountUsd, rate, timestamp } = fundingItem;
 
-    // Create safe amount strings
     const isPositive = BigNumber(amountUsd).isGreaterThan(0);
-    const amountUSDC = `${isPositive ? '+' : '-'}$${BigNumber(amountUsd)
-      .absoluteValue()
-      .toString()}`;
 
     return {
       id: `funding-${timestamp}-${symbol}`,
@@ -971,11 +994,9 @@ export function transformFundingToTransactions(
       asset: symbol,
       fundingAmount: {
         isPositive,
-        fee: amountUSDC,
+        fee: formatFundingPayment(amountUsd),
         feeNumber: parseFloat(amountUsd),
-        rate: `${BigNumber(rate ?? '0')
-          .multipliedBy(100)
-          .toString()}%`,
+        rate: formatFundingRate(rate),
       },
     };
   });
@@ -999,7 +1020,10 @@ export function transformUserHistoryToTransactions(
 
       // Format amount with appropriate sign
       const amountBN = BigNumber(amount);
-      const displayAmount = `${isDeposit ? '+' : '-'}$${amountBN.toFixed(2)}`;
+      const displayAmount = formatPerpsUsdCents(
+        isDeposit ? amountBN : amountBN.negated(),
+        'always',
+      );
 
       // For completed transactions, status is always positive (green)
       const statusText = strings(
@@ -1052,6 +1076,55 @@ const WALLET_STATUS_TO_DEPOSIT_STATUS: Record<
   pending: 'pending',
 };
 
+function getErc20TransferAmount(tx: TransactionMeta): BigNumber {
+  const tokenData = getTokenTransferData(tx);
+  const decoded = tokenData?.data
+    ? parseStandardTokenTransactionData(tokenData.data)
+    : undefined;
+  const amountWei = decoded?.args?._value?.toString?.();
+  if (amountWei === undefined) {
+    return new BigNumber(0);
+  }
+
+  return new BigNumber(
+    calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
+  );
+}
+
+function resolveLighterDepositAmount(tx: TransactionMeta): BigNumber {
+  const calldataAmount = getLighterUsdcDepositCalldataAmount(tx);
+  if (calldataAmount) {
+    const amount = new BigNumber(
+      calcTokenAmount(calldataAmount, LIGHTER_USDC_DECIMALS).toString(),
+    );
+    if (amount.isFinite() && amount.gt(0)) {
+      return amount;
+    }
+  }
+
+  const requiredAmount = tx.requiredAssets?.[0]?.amount;
+  if (requiredAmount) {
+    const amount = new BigNumber(
+      calcTokenAmount(requiredAmount, LIGHTER_USDC_DECIMALS).toString(),
+    );
+    if (amount.isFinite() && amount.gt(0)) {
+      return amount;
+    }
+  }
+
+  // targetFiat is in USD; fall back to it for USDC amount assuming USDC ≈ $1.
+  const targetFiat = tx.metamaskPay?.targetFiat;
+  if (targetFiat) {
+    const fiatAmount = new BigNumber(targetFiat);
+    if (fiatAmount.isFinite() && fiatAmount.gt(0)) {
+      return fiatAmount;
+    }
+  }
+
+  const amountBN = getErc20TransferAmount(tx);
+  return amountBN.isFinite() && amountBN.gt(0) ? amountBN : new BigNumber(0);
+}
+
 /**
  * Transform wallet TransactionMeta (perpsDeposit / perpsDepositAndOrder) to PerpsTransaction format.
  * Ensures wallet-originated perps deposits appear in the Perps activity Deposits tab.
@@ -1062,19 +1135,14 @@ export function transformWalletPerpsDepositsToTransactions(
   transactions: TransactionMeta[],
 ): PerpsTransaction[] {
   return transactions.map((tx) => {
-    const tokenData = getTokenTransferData(tx);
-    const decoded = tokenData?.data
-      ? parseStandardTokenTransactionData(tokenData.data)
-      : undefined;
-    const amountWei = decoded?.args?._value?.toString?.();
-    const amountBN =
-      amountWei !== undefined
-        ? new BigNumber(
-            calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
-          )
-        : new BigNumber(0);
+    const isLighter = hasTransactionType(tx, PERPS_LIGHTER_DEPOSIT_TYPES);
+    const amountBN = isLighter
+      ? resolveLighterDepositAmount(tx)
+      : getErc20TransferAmount(tx);
+    const chainId =
+      isLighter && tx.chainId ? toEvmCaipChainId(tx.chainId) : undefined;
 
-    const displayAmount = `+$${amountBN.toFixed(2)}`;
+    const displayAmount = formatPerpsUsdCents(amountBN, 'always');
     const status = WALLET_STATUS_TO_DEPOSIT_STATUS[tx.status] ?? 'pending';
     const statusText =
       status === 'completed'
@@ -1083,13 +1151,12 @@ export function transformWalletPerpsDepositsToTransactions(
           ? strings('perps.transactions.activity.status_failed')
           : strings('perps.transactions.activity.status_pending');
 
-    const title =
-      amountBN.isZero() || !amountWei
-        ? strings('perps.transactions.activity.deposit_title')
-        : strings('perps.transactions.activity.deposited_amount', {
-            amount: amountBN.toFixed(2),
-            symbol: ARBITRUM_USDC.symbol,
-          });
+    const title = amountBN.isZero()
+      ? strings('perps.transactions.activity.deposit_title')
+      : strings('perps.transactions.activity.deposited_amount', {
+          amount: amountBN.toFixed(2),
+          symbol: ARBITRUM_USDC.symbol,
+        });
 
     return {
       id: `wallet-deposit-${tx.id}`,
@@ -1099,6 +1166,7 @@ export function transformWalletPerpsDepositsToTransactions(
       subtitle: statusText,
       timestamp: tx.time ?? 0,
       asset: ARBITRUM_USDC.symbol,
+      ...(chainId ? { chainId } : {}),
       depositWithdrawal: {
         amount: displayAmount,
         amountNumber: amountBN.toNumber(),
@@ -1121,10 +1189,10 @@ export function transformWithdrawalRequestsToTransactions(
   withdrawalRequests: WithdrawalRequest[],
 ): PerpsTransaction[] {
   return withdrawalRequests.map((request) => {
-    const { id, timestamp, amount, asset, txHash, status } = request;
+    const { id, timestamp, amount, asset, chainId, txHash, status } = request;
 
     const amountBN = BigNumber(amount);
-    const displayAmount = `-$${amountBN.toFixed(2)}`;
+    const displayAmount = formatPerpsUsdCents(amountBN.negated(), 'always');
 
     const statusText =
       status === 'completed'
@@ -1148,6 +1216,7 @@ export function transformWithdrawalRequestsToTransactions(
       subtitle: statusText,
       timestamp,
       asset,
+      ...(chainId ? { chainId } : {}),
       depositWithdrawal: {
         amount: displayAmount,
         amountNumber: -amountBN.toNumber(),
@@ -1182,12 +1251,17 @@ export function walletPerpsWithdrawalsToRequests(
             calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
           )
         : new BigNumber(0);
+    const chainId =
+      tx.chainId && hasTransactionType(tx, PERPS_LIGHTER_WITHDRAW_TYPES)
+        ? toEvmCaipChainId(tx.chainId)
+        : undefined;
 
     return {
       id: `wallet-withdrawal-${tx.id}`,
       timestamp: tx.time ?? 0,
       amount: amountBN.toFixed(2),
       asset: ARBITRUM_USDC.symbol,
+      ...(chainId ? { chainId } : {}),
       txHash: tx.hash,
       status: WALLET_STATUS_TO_DEPOSIT_STATUS[tx.status] ?? 'pending',
     };
@@ -1210,7 +1284,7 @@ export function transformDepositRequestsToTransactions(
 
       // Format amount with positive sign for deposits
       const amountBN = BigNumber(amount);
-      const displayAmount = `+$${amountBN.toFixed(2)}`;
+      const displayAmount = formatPerpsUsdCents(amountBN, 'always');
 
       // For completed deposits, status is always positive (green)
       const statusText = strings(

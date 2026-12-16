@@ -16,6 +16,8 @@ import Animated from 'react-native-reanimated';
 import { useRankChangeAnimation } from './useRankChangeAnimation';
 /* eslint-disable import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog */
 import TraderAvatar from '../../../../UI/SocialFeed/components/TraderAvatar';
+import XTrustMark from '../../../../UI/SocialFeed/components/XTrustMark';
+import ProfileVerifiedBadge from '../../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import {
   RankMedal,
   isTopRank,
@@ -36,6 +38,8 @@ import { SocialV1TraderRowSelectorsIDs } from './SocialV1TraderRow.testIds';
 const AVATAR_SIZE = 40;
 const MEDAL_SIZE = 24;
 const RANK_COLUMN_WIDTH = 32;
+/** Shown in the position column when the viewer's rank is unknown. */
+const UNRANKED_POSITION_LABEL = '-';
 /**
  * Single-line row: rank, avatar, name + badges, PnL. Locked so the skeleton
  * occupies the same vertical space. Perps home and any caller that does not
@@ -135,7 +139,7 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={3}
-      style={highlighted ? undefined : { height: rowHeight }}
+      style={{ height: rowHeight }}
     >
       {showRankColumn ? (
         <Box
@@ -144,7 +148,7 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
           style={{ width: RANK_COLUMN_WIDTH }}
           testID={SocialV1TraderRowSelectorsIDs.RANK}
         >
-          {hideRank ? null : showMedal ? (
+          {showMedal ? (
             <RankMedal rank={trader.rank} size={MEDAL_SIZE} />
           ) : (
             <Text
@@ -154,7 +158,7 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
                 highlighted ? TextColor.TextAlternative : TextColor.TextMuted
               }
             >
-              {trader.rank}
+              {hideRank ? UNRANKED_POSITION_LABEL : trader.rank}
             </Text>
           )}
         </Box>
@@ -162,14 +166,13 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
 
       <TraderAvatar
         imageUrl={trader.avatarUri}
-        // Profile id seeds the Maskicon. A trader with no wallet address
-        // would otherwise share one empty-address icon.
-        address={trader.id}
+        address={trader.address}
+        profileId={trader.id}
         size={AVATAR_SIZE}
         recyclingKey={trader.id}
       />
 
-      <Box twClassName="flex-1 min-w-0">
+      <Box className="min-w-0 flex-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
@@ -180,16 +183,22 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
           >
             {trader.username}
           </Text>
+          {trader.verified ? (
+            <ProfileVerifiedBadge
+              testID={SocialV1TraderRowSelectorsIDs.VERIFIED_BADGE}
+            />
+          ) : null}
+          {trader.xHandle ? <XTrustMark /> : null}
           {nameTag ? (
             <Tag
               severity={
                 nameTag.isPositive ? TagSeverity.Success : TagSeverity.Danger
               }
-              twClassName="shrink-0"
+              className="shrink-0"
               testID={SocialV1TraderRowSelectorsIDs.NAME_TAG}
             >
               {nameTag.label}
@@ -212,12 +221,12 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
         ) : null}
       </Box>
 
-      <Box alignItems={BoxAlignItems.End} twClassName="shrink-0">
+      <Box alignItems={BoxAlignItems.End} className="shrink-0">
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
           numberOfLines={1}
-          twClassName={`${metricColorClass(resolvedMetric)} shrink-0`}
+          className={`${metricColorClass(resolvedMetric)} shrink-0`}
           testID={SocialV1TraderRowSelectorsIDs.METRIC}
         >
           {resolvedMetric.label}
@@ -232,7 +241,7 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}
                 numberOfLines={1}
-                twClassName={metricColorClass(subMetric)}
+                className={metricColorClass(subMetric)}
                 testID={SocialV1TraderRowSelectorsIDs.PERCENTAGE}
               >
                 {subMetric.label}
@@ -257,18 +266,21 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
         disabled={!onTraderPress}
         testID={testID ?? getTraderRowTestId(trader.id)}
       >
-        <Box twClassName={highlighted ? 'px-2 py-1' : 'px-4'}>
-          {highlighted ? (
+        {highlighted ? (
+          <Box
+            testID={SocialV1TraderRowSelectorsIDs.HIGHLIGHT}
+            className="bg-muted"
+            style={{ height: rowHeight }}
+          >
             <Box
-              testID={SocialV1TraderRowSelectorsIDs.HIGHLIGHT}
-              twClassName="rounded-2xl border border-muted bg-muted px-2 py-3"
-            >
-              {rowBody}
-            </Box>
-          ) : (
-            rowBody
-          )}
-        </Box>
+              testID={SocialV1TraderRowSelectorsIDs.HIGHLIGHT_BAR}
+              className="absolute inset-y-0 left-0 w-0.5 bg-success-default"
+            />
+            <Box className="px-4">{rowBody}</Box>
+          </Box>
+        ) : (
+          <Box className="px-4">{rowBody}</Box>
+        )}
       </TouchableOpacity>
     </Animated.View>
   );

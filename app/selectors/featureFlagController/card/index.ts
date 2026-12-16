@@ -2,27 +2,28 @@ import { createSelector } from 'reselect';
 import { Platform } from 'react-native';
 import { selectRemoteFeatureFlags } from '..';
 import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';
-import { CardProviderIds } from '../../../core/Engine/controllers/card-controller/provider-types';
+import {
+  CardProviderIds,
+  type CardProviderId,
+} from '../../../core/Engine/controllers/card-controller/provider-types';
 import {
   NO_PROVISIONING_WALLETS,
+  readCardApplePayUnavailableCountries,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
   findImmersveFundingChannelById,
-  readCardProviderChains,
   readCardProviderConfig,
   readCardProviderCountries,
   readCardProviderEnabled,
   readCardImmersveMfaEnabled,
-  readCardUkMigrationSignInRoutingEnabled,
   readImmersveCountryFunding,
   resolveCardProvisioningWallets,
   resolveCardUkMigrationState,
   type CardRemoteFeatureFlags,
 } from './read';
 import type {
-  CardFeatureFlag,
   CardProvisioningFacts,
-  CardProviderChains,
   CardUkMigrationState,
   GateVersionedFeatureFlag,
   ImmersveFundingChannel,
@@ -42,6 +43,9 @@ export {
   isCardUkMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
+  CARD_ORANGE_ENABLED_FLAG_KEY,
+  readCardApplePayUnavailableCountries,
   findImmersveFundingChannelById,
   isMoneyAccountFundingChannel,
   readCardProviderChains,
@@ -58,26 +62,26 @@ export {
   readImmersveFundingChannels,
   resolveCardProviderForCountry,
   resolveCardProvisioningWallets,
+  immersveFundingChannelForCountry,
   resolveImmersveFundingChannel,
   resolveCardUkMigrationState,
   type CardRemoteFeatureFlags,
   type CardUkMigrationUpdateBadgeSeverity,
 } from './read';
 
-/**
- * Resolves an already-extracted `cardFeature` value against the built-in
- * default. Prefer `readCardFeatureFlag(remoteFeatureFlags)` when you hold the
- * whole flag bag.
- */
-export const resolveCardFeatureFlag = (
-  cardFeatureFlag?: CardFeatureFlag | null,
-): CardFeatureFlag =>
-  readCardFeatureFlag({ cardFeature: cardFeatureFlag ?? undefined });
-
 export const selectCardFeatureFlag = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags) =>
     readCardFeatureFlag(remoteFeatureFlags as CardRemoteFeatureFlags),
+);
+
+/** ISO 3166-1 alpha-2 codes where Apple Pay is not available for Card. */
+export const selectCardApplePayUnavailableCountries = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): string[] =>
+    readCardApplePayUnavailableCountries(
+      remoteFeatureFlags as CardRemoteFeatureFlags,
+    ),
 );
 
 /** Used when `cardFeature.constants.applePayLearnMoreUrl` is missing or blank. */
@@ -99,6 +103,23 @@ const selectBasicFunctionalityForCardLink = (state: {
   if (!('settings' in state) || state.settings == null) return true;
   return Boolean(state.settings.basicFunctionalityEnabled);
 };
+
+export const selectCardOrangeEnabledByProvider = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): Record<CardProviderId, boolean> => {
+    const flags = remoteFeatureFlags as CardRemoteFeatureFlags;
+    return {
+      [CardProviderIds.Immersve]: readCardOrangeAdmission(
+        flags,
+        CardProviderIds.Immersve,
+      ),
+      [CardProviderIds.Baanx]: readCardOrangeAdmission(
+        flags,
+        CardProviderIds.Baanx,
+      ),
+    };
+  },
+);
 
 export const selectCardLinkApiEnabled = createSelector(
   selectRemoteFeatureFlags,
@@ -126,15 +147,6 @@ export const selectCardImmersveConfig = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags): ImmersveProgramConfig =>
     readCardProviderConfig<ImmersveProgramConfig>(
-      remoteFeatureFlags as CardRemoteFeatureFlags,
-      CardProviderIds.Immersve,
-    ),
-);
-
-export const selectCardImmersveChains = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags): CardProviderChains =>
-    readCardProviderChains(
       remoteFeatureFlags as CardRemoteFeatureFlags,
       CardProviderIds.Immersve,
     ),
@@ -239,6 +251,19 @@ export const selectCardForgotPasswordFeatureEnabled = createSelector(
   },
 );
 
+/** Selects the Baanx email-code sign-in flow. Off keeps email and password. */
+export const selectCardBaanxPasswordlessLoginEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag =
+      process.env.MM_CARD_BAANX_PASSWORDLESS_LOGIN_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.cardBaanxPasswordlessLogin as unknown as GateVersionedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
 export const selectCardFiatCreditFeatureEnabled = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags) => {
@@ -273,24 +298,6 @@ export const selectCardUkMigrationState = createSelector(
     resolveCardUkMigrationState(remoteFeatureFlags as CardRemoteFeatureFlags),
 );
 
-export const selectCardUkMigrationPhase = createSelector(
-  selectCardUkMigrationState,
-  (state) => state.phase,
-);
-
-export const selectIsCardUkMigrationActive = createSelector(
-  selectCardUkMigrationState,
-  (state) => state.isActive,
-);
-
-export const selectCardUkMigrationSignInRoutingEnabled = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags) =>
-    readCardUkMigrationSignInRoutingEnabled(
-      remoteFeatureFlags as CardRemoteFeatureFlags,
-    ),
-);
-
 export const selectCardImmersveMfaEnabled = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags) =>
@@ -303,6 +310,18 @@ export const selectCardIntercomSupportEnabled = createSelector(
     const localFlag = process.env.MM_CARD_INTERCOM_SUPPORT_ENABLED === 'true';
     const remoteFlag =
       remoteFeatureFlags?.cardIntercomSupport as unknown as GateVersionedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
+/** Shows the MetaMask travel row on Card home. Off unless enabled. */
+export const selectCardTravelEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_CARD_TRAVEL_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.cardTravelEnabled as unknown as GateVersionedFeatureFlag;
 
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
   },

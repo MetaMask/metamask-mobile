@@ -68,6 +68,17 @@ import { PREDICT_BALANCE_PLACEHOLDER_ADDRESS } from '../constants/transactions';
 import { PolymarketProvider } from '../providers/polymarket/PolymarketProvider';
 import { calculateFees } from '../providers/polymarket/utils';
 import { isExpectedPolymarketRequestAbort } from '../providers/polymarket/fetchWithTimeout';
+import { AppState } from 'react-native';
+import ReduxService from '../../../../core/redux';
+import {
+  isPolymarketEdgeBlockedError,
+  isPolymarketPauseError,
+  setPolymarketUnavailable,
+  canRetryPolymarket,
+  beginPolymarketSession,
+  isPredictWalletLocked,
+  setPredictWalletLocked,
+} from '../providers/polymarket/edgeBlock';
 import {
   COLLATERAL_ONRAMP_ADDRESS,
   COLLATERAL_TOKEN_DECIMALS,
@@ -102,6 +113,7 @@ import {
   OrderPreview,
   PendingOrderPreview,
   PlaceOrderParams,
+  PredictPositionStatus,
   PredictAccountMeta,
   PredictActivityPage,
   PredictBalance,
@@ -139,13 +151,14 @@ import { PredictFeatureFlags, PredictHiddenMarketsFlag } from '../types/flags';
 import {
   classifyPredictBuyFailure,
   mapClaimFailureReason,
+  sanitizePredictFailureReason,
 } from '../utils/analytics';
 import { resolveCryptoTargetPrice } from '../utils/cryptoUpDown';
 import { validateMarketBettable } from '../utils/marketState';
 import { getPredictClaimOutcomeVersion } from '../utils/marketVersion';
 import { generateOrderId } from '../utils/orders';
 import { isActionableClaimablePosition } from '../utils/positions';
-import { ensureError } from '../utils/predictErrorHandler';
+import { ensureError, reportPredictError } from '../utils/predictErrorHandler';
 import {
   resolvePredictFeePolicy,
   syncPreviewWithFeePolicy,
@@ -485,6 +498,7 @@ const MESSENGER_EXPOSED_METHODS = [
   'clearWithdrawTransaction',
   'confirmClaim',
   'depositWithConfirmation',
+  'enterPayWithAnyToken',
   'getAccountState',
   'getActivity',
   'getBalance',
@@ -578,6 +592,16 @@ export class PredictController extends BaseController<
   private provider: PolymarketProvider;
   private eligibilityRefreshPromise: Promise<PredictEligibility> | null = null;
 
+  /**
+   * In-flight `getPrices` calls keyed by sorted outcome token ids. Concurrent
+   * callers share one provider request and its trace; the entry is removed
+   * when the request settles so later refreshes always hit the provider.
+   */
+  private readonly inFlightPriceRequests = new Map<
+    string,
+    Promise<GetPriceResponse>
+  >();
+
   private pendingOrderPreviews: {
     [transactionId: string]: PendingOrderPreview;
   } = {};
@@ -613,6 +637,29 @@ export class PredictController extends BaseController<
 
   private retryablePredictBuyAttemptIdsByAddress = new Map<string, string>();
 
+  /**
+   * Claims that reached the relayer as more than one batch. Their transaction
+   * carries only the last batch's hash, so its receipt under-reports the payout
+   * and the amount has to come from the claimed positions instead.
+   */
+  private readonly chunkedClaimTransactionIds = new Set<string>();
+
+  /** Settled losers from the original claim snapshot, keyed by lowercase address. */
+  private readonly pendingClaimLosers = new Map<string, PredictPosition[]>();
+
+  private readonly claimLoserSweepsInFlight = new Set<string>();
+
+  private readonly queuedClaimLosers = new Map<
+    string,
+    Map<string, PredictPosition>
+  >();
+
+  /**
+   * Accounts whose last claim failed, keyed by lowercased address. Their next
+   * claim refetches positions instead of trusting the cached snapshot.
+   */
+  private readonly claimablePositionsToRefetch = new Set<string>();
+
   private readonly traceable: TraceableController = {
     update: (updater) => this.update(updater),
     getErrorContext: (method, extra) => this.getErrorContext(method, extra),
@@ -635,6 +682,7 @@ export class PredictController extends BaseController<
 
     this.provider = new PolymarketProvider({
       getFeatureFlags: () => this.resolveFeatureFlags(),
+      getSelectedAddress: () => this.getEvmAccountAddress(),
     });
 
     this.analytics = new PredictAnalytics({
@@ -646,8 +694,78 @@ export class PredictController extends BaseController<
       this.handleTransactionStatusUpdate.bind(this),
     );
 
-    // refreshEligibility owns failure state and logging.
-    this.refreshEligibility().catch(() => undefined);
+    // Remote flags can load or change after the crypto price socket opens,
+    // and the Chainlink key in them only takes effect on a new connection.
+    this.messenger.subscribe(
+      'RemoteFeatureFlagController:stateChange',
+      () => this.provider.refreshCryptoPriceFeedCredentials(),
+      (flagState) =>
+        JSON.stringify(
+          flagState.remoteFeatureFlags?.predictCryptoPriceFeed ?? null,
+        ),
+    );
+
+    // Login can cover a still-mounted Predict screen. Pause before foreground
+    // refetches, including the interval while a timed lock is being resolved.
+    beginPolymarketSession();
+    const { store } = ReduxService;
+    const unlocked = (): boolean =>
+      Boolean(
+        store.getState().engine.backgroundState.KeyringController?.isUnlocked,
+      );
+    let started = false;
+    let wasUnlocked = unlocked();
+    let pendingLock: (() => boolean) | undefined;
+    let backgrounded = AppState.currentState === 'background';
+    const resume = (): void => {
+      setPredictWalletLocked(backgrounded || !wasUnlocked);
+      if (!isPredictWalletLocked() && (!started || canRetryPolymarket())) {
+        started = true;
+        this.refreshEligibility().catch(() => undefined);
+      }
+    };
+    const unsubscribe = store.subscribe(() => {
+      const next = unlocked();
+      // AppLock dispatches checkForDeeplink after clearing its pending flag
+      // even when the lock was skipped and isUnlocked never changed.
+      if (pendingLock?.()) return;
+      if (pendingLock || next !== wasUnlocked) {
+        pendingLock = undefined;
+        wasUnlocked = next;
+        resume();
+      }
+    });
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background') {
+        backgrounded = true;
+        setPredictWalletLocked(true);
+      } else if (nextState === 'active') {
+        backgrounded = false;
+        // AppLock imports Engine, so resolve it only after Engine construction.
+        const { default: appLock } =
+          // eslint-disable-next-line @typescript-eslint/no-require-imports -- synchronous guard before foreground refetches
+          require('../../../../core/AppLock/AppLockService') as typeof import('../../../../core/AppLock/AppLockService');
+        pendingLock = appLock.isAutoLockPending()
+          ? appLock.isAutoLockPending
+          : undefined;
+        if (!pendingLock) {
+          wasUnlocked = unlocked();
+          resume();
+        }
+      }
+    });
+    this.cleanupEligibility = (): void => {
+      unsubscribe();
+      subscription.remove();
+    };
+    resume();
+  }
+
+  private readonly cleanupEligibility: () => void;
+
+  override destroy(): void {
+    this.cleanupEligibility();
+    super.destroy();
   }
 
   /**
@@ -842,8 +960,8 @@ export class PredictController extends BaseController<
         error: error instanceof Error ? error.message : 'Unknown error',
         timestamp: new Date().toISOString(),
       });
-      Logger.error(
-        ensureError(error),
+      reportPredictError(
+        error,
         this.getErrorContext('invalidateQueryCache', {
           chainId,
         }),
@@ -1316,7 +1434,19 @@ export class PredictController extends BaseController<
   }
 
   async getPrices(params: GetPriceParams): Promise<GetPriceResponse> {
-    return withTrace(
+    const requestKey = JSON.stringify(
+      params.queries
+        .map((query) => query.outcomeTokenId)
+        .sort((a, b) => a.localeCompare(b)),
+    );
+    const inFlightRequest = this.inFlightPriceRequests.get(requestKey);
+
+    if (inFlightRequest) {
+      const response = await inFlightRequest;
+      return this.mapPriceResponseToQueries(response, params.queries);
+    }
+
+    const request = withTrace(
       this.traceable,
       {
         method: 'getPrices',
@@ -1342,6 +1472,51 @@ export class PredictController extends BaseController<
       },
       async () => this.provider.getPrices({ queries: params.queries }),
     );
+
+    this.inFlightPriceRequests.set(requestKey, request);
+
+    const clearInFlightRequest = (): void => {
+      if (this.inFlightPriceRequests.get(requestKey) === request) {
+        this.inFlightPriceRequests.delete(requestKey);
+      }
+    };
+    // Handle rejection here too so the cleanup chain never surfaces as an
+    // unhandled rejection; callers still receive the shared rejection.
+    request
+      .then(clearInFlightRequest, clearInFlightRequest)
+      .catch(() => undefined);
+
+    const response = await request;
+    return this.mapPriceResponseToQueries(response, params.queries);
+  }
+
+  private mapPriceResponseToQueries(
+    response: GetPriceResponse,
+    queries: GetPriceParams['queries'],
+  ): GetPriceResponse {
+    if (!Array.isArray(response.results) || response.results.length === 0) {
+      return response;
+    }
+
+    const resultByTokenId = new Map(
+      response.results.map((result) => [result.outcomeTokenId, result]),
+    );
+    const results: GetPriceResponse['results'] = [];
+
+    for (const query of queries) {
+      const result = resultByTokenId.get(query.outcomeTokenId);
+      if (!result) {
+        continue;
+      }
+      results.push({
+        marketId: query.marketId,
+        outcomeId: query.outcomeId,
+        outcomeTokenId: query.outcomeTokenId,
+        entry: { ...result.entry },
+      });
+    }
+
+    return { ...response, results };
   }
 
   async getPositions(params: GetPositionsParams): Promise<PredictPosition[]> {
@@ -1542,6 +1717,52 @@ export class PredictController extends BaseController<
     return attempt;
   }
 
+  /**
+   * Clears the cached balance entry for `address` (or the selected EVM account)
+   * so the next `getBalance` read fetches from the provider instead of
+   * returning a cached or optimistic value.
+   *
+   * @param address - Account whose cached balance should be cleared; defaults
+   * to the selected EVM account.
+   */
+  public invalidateBalanceCache(address?: string): void {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return;
+    }
+
+    const normalizedTarget = targetAddress.toLowerCase();
+    const hasCachedBalance = Object.keys(this.state.balances).some(
+      (key) => key.toLowerCase() === normalizedTarget,
+    );
+    if (!hasCachedBalance) {
+      return;
+    }
+
+    this.update((state) => {
+      for (const key of Object.keys(state.balances)) {
+        if (key.toLowerCase() === normalizedTarget) {
+          delete state.balances[key];
+        }
+      }
+    });
+  }
+
+  /**
+   * Whether an order is still waiting for the positions API to reflect it.
+   * Position readers poll while this is true.
+   *
+   * @param address - Account to check; defaults to the selected EVM account.
+   * @returns True while an order's position change hasn't shown up yet.
+   */
+  public isPositionsSettling(address?: string): boolean {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return false;
+    }
+    return this.provider.isPositionsSettling(targetAddress);
+  }
+
   public getRetryablePredictBuyAttempt(): PredictBuyAttempt | undefined {
     const address = this.getEvmAccountAddress()?.toLowerCase();
     if (!address) {
@@ -1727,7 +1948,7 @@ export class PredictController extends BaseController<
       status: isUserCancelled
         ? PredictTradeStatus.CANCELLED
         : PredictTradeStatus.FAILED,
-      failureReason: ensureError(error).message,
+      failureReason: sanitizePredictFailureReason(ensureError(error)),
     });
 
     return isUserCancelled;
@@ -1781,7 +2002,7 @@ export class PredictController extends BaseController<
         status: isUserCancelled
           ? PredictTradeStatus.CANCELLED
           : PredictTradeStatus.FAILED,
-        failureReason: e.message,
+        failureReason: sanitizePredictFailureReason(e),
       });
 
       throw error;
@@ -1942,16 +2163,18 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      // Log to Sentry with preview context (no sensitive amounts)
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: params.side,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketPauseError(error)) {
+        // Log to Sentry with preview context (no sensitive amounts)
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: params.side,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1971,15 +2194,17 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewMaxBuyOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: Side.BUY,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewMaxBuyOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: Side.BUY,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -2351,10 +2576,16 @@ export class PredictController extends BaseController<
 
       const cachedBalanceEntry = this.state.balances[signer.address];
       const cachedBalance = cachedBalanceEntry?.balance ?? 0;
-      // Without a known baseline, an optimistic delta would produce a bogus
-      // (possibly negative) balance — leave the cache empty so the next read
-      // fetches the real value from chain instead.
-      const hasBalanceBaseline = cachedBalanceEntry !== undefined;
+      // Without a known finite baseline, leave the cache untouched so the next
+      // read fetches from chain. When a finite entry already exists and an
+      // optimistic write is skipped (e.g. non-finite/zero fill or non-finite
+      // fee), `getBalance` keeps serving that pre-trade balance until its
+      // `validUntil` expires (~1s for a real fetch, or up to
+      // OPTIMISTIC_BALANCE_MAX_AGE_MS after an earlier optimistic write) rather
+      // than risking a `NaN` write that renders as `$0.00`.
+      const hasBalanceBaseline =
+        cachedBalanceEntry !== undefined &&
+        Number.isFinite(cachedBalanceEntry.balance);
       let realAmountUsd = amountUsd;
       let realSharePrice = sharePrice;
       try {
@@ -2362,17 +2593,22 @@ export class PredictController extends BaseController<
           const totalFee = previewWithFeePolicy.fees?.totalFee ?? 0;
           realAmountUsd = parseFloat(spentAmount);
           realSharePrice = parseFloat(spentAmount) / parseFloat(receivedAmount);
+          const rawNextBalance = cachedBalance - (realAmountUsd + totalFee);
+          const nextBalance = Math.max(0, rawNextBalance);
 
-          if (hasBalanceBaseline) {
+          if (
+            hasBalanceBaseline &&
+            Number.isFinite(realAmountUsd) &&
+            realAmountUsd > 0 &&
+            Number.isFinite(rawNextBalance) &&
+            Number.isFinite(nextBalance)
+          ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
             this.update((state) => {
               state.balances[signer.address] = {
-                balance: Math.max(
-                  0,
-                  cachedBalance - (realAmountUsd + totalFee),
-                ),
+                balance: nextBalance,
                 validUntil: Date.now() + OPTIMISTIC_BALANCE_MAX_AGE_MS,
               };
             });
@@ -2382,18 +2618,24 @@ export class PredictController extends BaseController<
           const marketFee = previewWithFeePolicy.fees?.marketFee ?? 0;
           realAmountUsd = parseFloat(receivedAmount);
           realSharePrice = parseFloat(receivedAmount) / parseFloat(spentAmount);
-          const netAmountUsd = Math.max(
-            0,
-            realAmountUsd - serviceFee - marketFee,
-          );
+          const rawNetAmountUsd = realAmountUsd - serviceFee - marketFee;
+          const netAmountUsd = Math.max(0, rawNetAmountUsd);
+          const nextBalance = cachedBalance + netAmountUsd;
 
-          if (hasBalanceBaseline) {
+          if (
+            hasBalanceBaseline &&
+            Number.isFinite(realAmountUsd) &&
+            realAmountUsd > 0 &&
+            Number.isFinite(rawNetAmountUsd) &&
+            Number.isFinite(netAmountUsd) &&
+            Number.isFinite(nextBalance)
+          ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
             this.update((state) => {
               state.balances[signer.address] = {
-                balance: cachedBalance + netAmountUsd,
+                balance: nextBalance,
                 validUntil: Date.now() + OPTIMISTIC_BALANCE_MAX_AGE_MS,
               };
             });
@@ -2658,19 +2900,28 @@ export class PredictController extends BaseController<
       // refresh once before deciding there is nothing to claim: controller
       // state is not persisted, so the map can be empty or stale even though
       // the CTA that brought us here was correct (PRED-1321).
-      let claimablePositions = this.getClaimablePositionsByAddress(
-        signer.address,
-      );
+      const refetchKey = signer.address.toLowerCase();
+      let claimablePositions = this.claimablePositionsToRefetch.has(refetchKey)
+        ? undefined
+        : this.getClaimablePositionsByAddress(signer.address);
 
       if (!claimablePositions?.some(isActionableClaimablePosition)) {
         claimablePositions = await this.getPositions({
           address: signer.address,
           claimable: true,
         });
+        this.claimablePositionsToRefetch.delete(refetchKey);
       }
 
       if (!claimablePositions?.some(isActionableClaimablePosition)) {
         throw new Error('No claimable positions found');
+      }
+
+      const losers = claimablePositions.filter(
+        ({ status }) => status === PredictPositionStatus.LOST,
+      );
+      if (losers.length > 0) {
+        this.pendingClaimLosers.set(refetchKey, losers);
       }
 
       // Stash claim analytics context so the terminal-status handler can fire
@@ -2711,10 +2962,8 @@ export class PredictController extends BaseController<
         throw new Error('Chain ID not provided by claim preparation');
       }
 
-      // The provider can skip positions (Protocol V2 ones while the kill
-      // switch is on). Keep only the claimed ones, so the confirmation,
-      // beforeSign, publish, and confirmClaim leave the skipped positions
-      // claimable.
+      // Keep only the positions the provider prepared for payout. Skipped
+      // positions are picked up by the refresh after the claim confirms.
       const claimedPositions = prepareClaimResult.positions;
       if (
         claimedPositions &&
@@ -2961,11 +3210,16 @@ export class PredictController extends BaseController<
         analyticsProperties,
       });
     } else {
+      const errorMessage = transactionMeta.error?.message;
       this.trackPredictOrderEvent({
         status: PredictTradeStatus.FAILED,
         amountUsd: amount,
         analyticsProperties,
-        failureReason: mapClaimFailureReason(transactionMeta.error?.message),
+        failureReason: mapClaimFailureReason(errorMessage),
+        ...(typeof errorMessage === 'string' &&
+          errorMessage.length > 0 && {
+            errorMessage: sanitizePredictFailureReason(errorMessage),
+          }),
       });
     }
 
@@ -3051,7 +3305,7 @@ export class PredictController extends BaseController<
     transactionMeta: TransactionMeta;
   }): string {
     if (transactionMeta.error?.message) {
-      return transactionMeta.error.message;
+      return sanitizePredictFailureReason(transactionMeta.error.message);
     }
 
     switch (type) {
@@ -3150,6 +3404,9 @@ export class PredictController extends BaseController<
    * `unavailable` so they are never described as a geo-restriction.
    */
   public async refreshEligibility(): Promise<PredictEligibility> {
+    if (isPredictWalletLocked()) {
+      return this.state.eligibility;
+    }
     if (this.eligibilityRefreshPromise) {
       return this.eligibilityRefreshPromise;
     }
@@ -3182,6 +3439,7 @@ export class PredictController extends BaseController<
       this.update((state) => {
         state.eligibility = eligibility;
       });
+      setPolymarketUnavailable(false);
       return eligibility;
     }
 
@@ -3204,8 +3462,33 @@ export class PredictController extends BaseController<
       this.update((state) => {
         state.eligibility = eligibility;
       });
+      setPolymarketUnavailable(false);
       return eligibility;
     } catch (error) {
+      if (isPolymarketEdgeBlockedError(error)) {
+        setPolymarketUnavailable(false);
+        // Polymarket's edge rejected the region before the geoblock API could
+        // answer. That is a definitive "cannot trade here", not an outage, so
+        // it must not be retried. The country is not known; 'UNKNOWN' matches
+        // Perps' geolocation convention. `reportPredictError` downgrades this
+        // error to a breadcrumb, so it never opens a Sentry issue.
+        const eligibility: PredictEligibility = {
+          status: 'ineligible',
+          country: 'UNKNOWN',
+          eligible: false,
+        };
+        this.update((state) => {
+          state.eligibility = eligibility;
+        });
+        reportPredictError(
+          error,
+          this.getErrorContext('refreshEligibility.provider', {
+            providerId: POLYMARKET_PROVIDER_ID,
+          }),
+        );
+        return eligibility;
+      }
+
       const eligibility: PredictEligibility = {
         status: 'unavailable',
         eligible: false,
@@ -3213,6 +3496,7 @@ export class PredictController extends BaseController<
       this.update((state) => {
         state.eligibility = eligibility;
       });
+      setPolymarketUnavailable(true);
       this.reportEligibilityRefreshFailure(error);
       return eligibility;
     }
@@ -3240,7 +3524,7 @@ export class PredictController extends BaseController<
       return;
     }
 
-    Logger.error(ensureError(error), errorContext);
+    reportPredictError(error, errorContext);
   }
 
   /**
@@ -3451,6 +3735,56 @@ export class PredictController extends BaseController<
       if (isBalanceToken) {
         return;
       }
+      this.update((state) => {
+        if (state.activeBuyOrders[address]) {
+          state.activeBuyOrders[address].state =
+            ActiveOrderState.PAY_WITH_ANY_TOKEN;
+        }
+      });
+    }
+  }
+
+  /**
+   * Moves an active buy order from `PREVIEW` to `PAY_WITH_ANY_TOKEN` without
+   * setting an ERC-20 `selectedPaymentToken` (used when funding from Money
+   * Account, whose pay token lives on `TransactionPayController`).
+   *
+   * Also clears any stale ERC-20 `selectedPaymentToken` so subsequent order
+   * analytics and failure banners do not attribute the buy to a previous token.
+   */
+  public enterPayWithAnyToken({
+    clearError = true,
+  }: { clearError?: boolean } = {}): void {
+    const address = this.getEvmAccountAddress();
+    const activeOrder = address
+      ? this.state.activeBuyOrders[address]
+      : undefined;
+    const shouldClearToken = this.state.selectedPaymentToken !== null;
+    const shouldTransition = activeOrder?.state === ActiveOrderState.PREVIEW;
+
+    if (!shouldClearToken && !shouldTransition) {
+      return;
+    }
+
+    if (clearError) {
+      this.cancelRetryablePredictBuyAttempt(
+        'User changed payment method after a retryable order failure',
+      );
+    }
+
+    if (shouldClearToken) {
+      this.setSelectedPaymentToken(null);
+    }
+
+    if (!address || !activeOrder) {
+      return;
+    }
+
+    if (clearError) {
+      this.clearOrderError();
+    }
+
+    if (shouldTransition) {
       this.update((state) => {
         if (state.activeBuyOrders[address]) {
           state.activeBuyOrders[address].state =
@@ -3812,6 +4146,7 @@ export class PredictController extends BaseController<
 
   private clearPendingClaimForAddress({ address }: { address: string }): void {
     const normalizedAddress = address.toLowerCase();
+    this.pendingClaimLosers.delete(normalizedAddress);
     this.update((state) => {
       const matchedAddress = Object.keys(state.pendingClaims).find(
         (addressKey) => addressKey.toLowerCase() === normalizedAddress,
@@ -4225,12 +4560,26 @@ export class PredictController extends BaseController<
       }
     }
 
+    let claimLosers: PredictPosition[] | undefined;
     if (type === 'claim' && isTerminal) {
+      claimLosers = this.pendingClaimLosers.get(address);
       this.clearPendingClaimForAddress({ address });
     }
 
     if (type === 'claim' && status === 'confirmed') {
       this.confirmClaim({ address });
+      this.getPositions({ address, claimable: true }).catch(() => undefined);
+      if (claimLosers?.length) {
+        this.sweepClaimLosers(address, claimLosers).catch(() => undefined);
+      }
+    }
+
+    if (type === 'claim' && status === 'failed') {
+      // A claim can go out as several relayer batches, so a later batch can
+      // fail after an earlier one redeemed its positions. Any refetch can
+      // write the cache back before the API catches up, so dropping it is not
+      // enough: flag the account and make the retry read positions itself.
+      this.claimablePositionsToRefetch.add(address.toLowerCase());
       this.getPositions({ address, claimable: true }).catch(() => undefined);
     }
 
@@ -4238,8 +4587,64 @@ export class PredictController extends BaseController<
       this.clearWithdrawTransaction();
     }
 
+    if (isTerminal) {
+      this.chunkedClaimTransactionIds.delete(transactionMeta.id);
+    }
+
     if (status === 'confirmed') {
       this.getBalance({ address }).catch(() => undefined);
+    }
+  }
+
+  /** Remove confirmed sweep IDs from this account before refreshing its claimable list. */
+  private async sweepClaimLosers(
+    address: string,
+    positions: PredictPosition[],
+  ): Promise<void> {
+    // Transaction status updates already normalize the sender address.
+    if (this.claimLoserSweepsInFlight.has(address)) {
+      const queued =
+        this.queuedClaimLosers.get(address) ??
+        new Map<string, PredictPosition>();
+      positions.forEach((position) => queued.set(position.id, position));
+      this.queuedClaimLosers.set(address, queued);
+      return;
+    }
+
+    this.claimLoserSweepsInFlight.add(address);
+    let sweptIds: string[] | undefined;
+    try {
+      sweptIds = await this.provider.sweepClaimLosers?.({
+        positions,
+        signer: this.getSigner(address),
+      });
+      if (!sweptIds?.length) {
+        return;
+      }
+
+      const sweptIdSet = new Set(sweptIds);
+      const addressKey = this.findClaimablePositionsAddress(address);
+      if (addressKey) {
+        this.update((state) => {
+          state.claimablePositions[addressKey] = state.claimablePositions[
+            addressKey
+          ].filter(({ id }) => !sweptIdSet.has(id));
+        });
+      }
+      await this.getPositions({ address, claimable: true });
+    } finally {
+      this.claimLoserSweepsInFlight.delete(address);
+      const queued = this.queuedClaimLosers.get(address);
+      if (queued?.size) {
+        this.queuedClaimLosers.delete(address);
+        const sweptIdSet = new Set(sweptIds ?? []);
+        const remaining = [...queued.values()].filter(
+          ({ id }) => !sweptIdSet.has(id),
+        );
+        if (remaining.length) {
+          this.sweepClaimLosers(address, remaining).catch(() => undefined);
+        }
+      }
     }
   }
 
@@ -4494,6 +4899,15 @@ export class PredictController extends BaseController<
     }
 
     if (type === 'claim') {
+      // A chunked claim's receipt only covers the final batch, so read the
+      // positions it redeemed instead of a fraction of the payout.
+      if (
+        status === 'confirmed' &&
+        this.chunkedClaimTransactionIds.has(transactionMeta.id)
+      ) {
+        return this.getClaimAmountByAddress(address);
+      }
+
       const actualClaimAmount = this.getActualClaimAmount(transactionMeta, {
         treatMissingRelevantTokenChangesAsZero: status === 'confirmed',
       });
@@ -4598,7 +5012,7 @@ export class PredictController extends BaseController<
         updateErrorState: false,
         traceData: () => ({ cached: wasCached }),
         onSuccess: (balance) => {
-          if (wasCached) {
+          if (wasCached || !Number.isFinite(balance)) {
             return;
           }
 
@@ -4612,17 +5026,29 @@ export class PredictController extends BaseController<
       },
       async () => {
         const cachedBalance = this.state.balances[address];
-        if (cachedBalance && cachedBalance.validUntil > Date.now()) {
+        if (
+          cachedBalance &&
+          cachedBalance.validUntil > Date.now() &&
+          Number.isFinite(cachedBalance.balance)
+        ) {
           wasCached = true;
           return cachedBalance.balance;
         }
 
         await this.invalidateQueryCache(this.provider.chainId);
-        return withTimeout(
+        const balance = await withTimeout(
           this.provider.getBalance({ ...params, address }),
           PREDICT_PORTFOLIO_REQUEST_TIMEOUT_MS,
           `Predict balance request timed out after ${PREDICT_PORTFOLIO_REQUEST_TIMEOUT_MS}ms`,
         );
+
+        if (!Number.isFinite(balance)) {
+          throw new Error(
+            `Invalid Predict balance returned by provider: ${balance}`,
+          );
+        }
+
+        return balance;
       },
     );
   }
@@ -4976,8 +5402,7 @@ export class PredictController extends BaseController<
       to: activeWithdrawTransaction.predictAddress as Hex,
     };
 
-    // Attempt to estimate gas for the updated transaction
-    let updatedGas: Hex | undefined;
+    let updatedGas: Hex;
     try {
       const estimateResult = await this.messenger.call(
         'TransactionController:estimateGas',
@@ -4986,13 +5411,20 @@ export class PredictController extends BaseController<
       );
       updatedGas = estimateResult.gas as Hex;
     } catch (error) {
-      // Log the error but continue - we'll use the original gas values
-      DevLogger.log(
-        'PredictController: Gas estimation failed in beforeSign, using original gas values',
-        {
-          error: error instanceof Error ? error.message : 'Unknown error',
-          timestamp: new Date().toISOString(),
-        },
+      // Fail the withdraw before signing. Returning without the swap would
+      // leave the EOA `pUSD.transfer`, which the EOA can't fund, and swapping
+      // without a new estimate would broadcast the Safe call with a gas limit
+      // that was never estimated for it.
+      DevLogger.log('PredictController: Gas estimation failed in beforeSign', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        timestamp: new Date().toISOString(),
+      });
+      Logger.error(
+        ensureError(error),
+        this.getErrorContext('beforeSignWithdrawIfNeeded', {
+          operation: 'estimate_withdraw_gas',
+          transactionId: request.transactionMeta.id,
+        }),
       );
       this.update((state) => {
         if (state.withdrawTransaction) {
@@ -5000,7 +5432,7 @@ export class PredictController extends BaseController<
         }
       });
 
-      return;
+      throw error;
     }
 
     this.update((state) => {
@@ -5019,13 +5451,10 @@ export class PredictController extends BaseController<
           ...transaction.assetsFiatValues,
           receiving: String(amount),
         };
-        // Only update gas if estimation succeeded
-        if (updatedGas) {
-          transaction.txParams.gas = updatedGas;
-          // Keep the legacy field synchronized for existing transaction consumers.
-          // eslint-disable-next-line @typescript-eslint/no-deprecated
-          transaction.txParams.gasLimit = updatedGas;
-        }
+        transaction.txParams.gas = updatedGas;
+        // Keep the legacy field synchronized for existing transaction consumers.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        transaction.txParams.gasLimit = updatedGas;
       },
     };
   }
@@ -5068,11 +5497,17 @@ export class PredictController extends BaseController<
       return { transactionHash: undefined };
     }
 
-    return this.provider.publishClaim({
+    const result = await this.provider.publishClaim({
       transactionMeta: request.transactionMeta,
       signer: claimContext.signer,
       positions: claimContext.positions,
     });
+
+    if ((result.batchCount ?? 0) > 1) {
+      this.chunkedClaimTransactionIds.add(request.transactionMeta.id);
+    }
+
+    return { transactionHash: result.transactionHash };
   }
 
   public clearWithdrawTransaction(): void {

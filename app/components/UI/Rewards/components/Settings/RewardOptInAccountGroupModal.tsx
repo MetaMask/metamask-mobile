@@ -11,7 +11,6 @@ import {
   Button,
   ButtonVariant,
   ButtonSize,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 import BottomSheet, {
   BottomSheetRef,
@@ -28,6 +27,8 @@ import { CaipChainId } from '@metamask/utils';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import { isTestNet } from '../../../../../util/networks';
 import { MultichainAddressRow } from '../../../../../component-library/components-temp/MultichainAccounts';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface RouteParams {
   accountGroupId: AccountGroupId;
@@ -50,6 +51,7 @@ interface FlattenedAddressItem {
 }
 
 const RewardOptInAccountGroupModal: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
   const { accountGroupId, addressData } = route.params as RouteParams;
@@ -277,11 +279,11 @@ const RewardOptInAccountGroupModal: React.FC = () => {
     }) => {
       if (itemCtx.type === 'header') {
         return (
-          <Box twClassName="px-4 py-2">
+          <Box className="px-4 py-2">
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Medium}
-              twClassName="text-alternative"
+              className="text-alternative"
             >
               {itemCtx.title}
             </Text>
@@ -374,7 +376,9 @@ const RewardOptInAccountGroupModal: React.FC = () => {
       onClose={handleDismiss}
     >
       {Boolean(accountGroupContext?.metadata?.name) && (
-        <HeaderStandard
+        <HeaderStandardGlass
+          isFloating={false}
+          isGlass={isGlassHeader}
           title={accountGroupContext?.metadata.name}
           onClose={() => sheetRef.current?.onCloseBottomSheet()}
           closeButtonProps={{ testID: 'header-close-button' }}
@@ -397,14 +401,14 @@ const RewardOptInAccountGroupModal: React.FC = () => {
       )}
 
       {canOptInAddresses.length > 0 && (
-        <Box twClassName="px-4 gap-2 pt-2">
+        <Box className="gap-2 px-4 pt-2">
           <Button
             testID="link-account-group-button"
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
             isLoading={isLoading}
             onPress={handleLinkAccountGroup}
-            twClassName="w-full"
+            className="w-full"
           >
             {strings('rewards.link_account_group.link_account')}
           </Button>

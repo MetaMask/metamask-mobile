@@ -18,16 +18,22 @@ import { PositionDetailsSheetSelectorsIDs } from '../PositionDetailsSheet.testId
 
 export interface PositionSheetTradeSummaryProps {
   title: string;
-  /** `40x Long` / `40x Short`. Spot cards have no tag. */
+  /** `40x Long` / `Closed 40x Short` / `Sold`. Open spot has no tag. */
   tagLabel?: string;
   direction?: PerpDirection | null;
+  /** Closed tags are neutral. Open tags follow the direction. */
+  isClosed?: boolean;
   subtitle: string;
   pnlPercentLabel: string;
   pnlValueLabel: string;
   isPnlPositive: boolean;
 }
 
-const tagSeverity = (direction: PerpDirection | null | undefined) => {
+const tagSeverity = (
+  isClosed: boolean,
+  direction: PerpDirection | null | undefined,
+) => {
+  if (isClosed) return TagSeverity.Neutral;
   if (direction === 'long') return TagSeverity.Success;
   if (direction === 'short') return TagSeverity.Danger;
   return TagSeverity.Neutral;
@@ -38,13 +44,14 @@ const pnlClassName = (isPnlPositive: boolean) =>
 
 /**
  * The position under the chart. Same type, tag, and wash as the feed card
- * header, without the token avatar. The card radius comes from
- * `PositionCardShell` (`rounded-2xl`, 16px).
+ * header, without the token avatar. A closed card uses a neutral tag. The
+ * card radius comes from `PositionCardShell` (`rounded-2xl`, 16px).
  */
 const PositionSheetTradeSummary = ({
   title,
   tagLabel,
   direction,
+  isClosed = false,
   subtitle,
   pnlPercentLabel,
   pnlValueLabel,
@@ -60,7 +67,7 @@ const PositionSheetTradeSummary = ({
         alignItems={BoxAlignItems.Center}
         gap={2}
       >
-        <Box twClassName="flex-1 min-w-0">
+        <Box className="min-w-0 flex-1">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
@@ -70,13 +77,15 @@ const PositionSheetTradeSummary = ({
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
               numberOfLines={1}
-              twClassName="shrink"
+              className="shrink"
             >
               {title}
             </Text>
             {tagLabel ? (
               <Box alignItems={BoxAlignItems.Center}>
-                <Tag severity={tagSeverity(direction)}>{tagLabel}</Tag>
+                <Tag severity={tagSeverity(isClosed, direction)}>
+                  {tagLabel}
+                </Tag>
               </Box>
             ) : null}
           </Box>
@@ -93,12 +102,12 @@ const PositionSheetTradeSummary = ({
         </Box>
         <Box
           alignItems={BoxAlignItems.End}
-          twClassName="shrink-0 max-w-[45%] min-w-0"
+          className="min-w-0 max-w-[45%] shrink-0"
         >
           <Text
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Medium}
-            twClassName={pnlClassName(isPnlPositive)}
+            className={pnlClassName(isPnlPositive)}
             numberOfLines={1}
           >
             {pnlValueLabel}
@@ -106,7 +115,7 @@ const PositionSheetTradeSummary = ({
           <Text
             variant={TextVariant.BodyXs}
             fontWeight={FontWeight.Medium}
-            twClassName={pnlClassName(isPnlPositive)}
+            className={pnlClassName(isPnlPositive)}
             numberOfLines={1}
           >
             {pnlPercentLabel}

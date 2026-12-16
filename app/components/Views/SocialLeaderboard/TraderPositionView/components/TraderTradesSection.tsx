@@ -85,6 +85,7 @@ export interface TraderTradesSectionProps {
   tradeActions: (TradeAction | undefined)[];
   traderImageUrl?: string;
   traderAddress?: string;
+  traderProfileId?: string;
   /** When provided, each row is tappable (e.g. to slide the chart to the trade). */
   onTradePress?: (trade: Trade) => void;
   /**
@@ -137,6 +138,7 @@ const TraderTradesSection = forwardRef<
       tradeActions,
       traderImageUrl,
       traderAddress,
+      traderProfileId,
       onTradePress,
       emphasizedTradeId,
       refreshControl,
@@ -291,14 +293,14 @@ const TraderTradesSection = forwardRef<
         return (
           <View onLayout={handleSectionHeaderLayout}>
             <Box
-              twClassName="bg-default px-4 pt-3"
+              className="bg-default px-4 pt-3"
               style={
                 isHiddenBySticky
                   ? sectionHeaderStyles.hiddenBySticky
                   : undefined
               }
             >
-              <Box twClassName="self-start pb-2">
+              <Box className="self-start pb-2">
                 <Text
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Bold}
@@ -307,7 +309,7 @@ const TraderTradesSection = forwardRef<
                   {section.dayLabel}
                 </Text>
               </Box>
-              <Box twClassName="h-px bg-muted" />
+              <Box className="h-px bg-muted" />
             </Box>
           </View>
         );
@@ -323,6 +325,7 @@ const TraderTradesSection = forwardRef<
             action={item.action}
             traderImageUrl={traderImageUrl}
             traderAddress={traderAddress}
+            traderProfileId={traderProfileId}
             onPress={onTradePress}
             isEmphasized={item.trade.transactionHash === emphasizedTradeId}
           />
@@ -331,6 +334,7 @@ const TraderTradesSection = forwardRef<
       [
         traderImageUrl,
         traderAddress,
+        traderProfileId,
         onTradePress,
         emphasizedTradeId,
         handleRowLayout,
@@ -362,7 +366,7 @@ const TraderTradesSection = forwardRef<
         scrollEventThrottle={onScroll ? 16 : undefined}
         onScrollToIndexFailed={handleScrollToIndexFailed}
         ListEmptyComponent={
-          <Box twClassName="px-4 py-6 items-center">
+          <Box className="items-center px-4 py-6">
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
