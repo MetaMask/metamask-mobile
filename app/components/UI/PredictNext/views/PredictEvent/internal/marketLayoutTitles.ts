@@ -23,6 +23,10 @@ const KNOWN_TITLES: ReadonlyMap<string, string> = new Map(
     q2: 'predict_next.event.market_layout.q2',
     q3: 'predict_next.event.market_layout.q3',
     q4: 'predict_next.event.market_layout.q4',
+    match_lines: 'predict_next.event.market_layout.match_lines',
+    sets: 'predict_next.event.market_layout.sets',
+    games: 'predict_next.event.market_layout.games',
+    match_winner: 'predict_next.event.market_layout.match_winner',
   }),
 );
 

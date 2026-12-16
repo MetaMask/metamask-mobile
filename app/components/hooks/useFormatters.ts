@@ -9,12 +9,11 @@ const FALLBACK_LOCALE = 'en';
  * an unsupported language (Persian, say) never shows Persian digits on English
  * screens.
  */
-export const getAppLocale = (): string =>
-  I18n.translations?.[I18n.locale.split('-')[0]]
-    ? I18n.locale
-    : FALLBACK_LOCALE;
+export const getAppLocale = (locale: string = I18n.locale): string =>
+  I18n.translations?.[locale.split('-')[0]] ? locale : FALLBACK_LOCALE;
 
-export const getLocaleLanguageCode = () => getAppLocale().split('-')[0];
+export const getLocaleLanguageCode = (locale?: string) =>
+  getAppLocale(locale).split('-')[0];
 
 const formattersByLocale = new Map<string, Formatters>();
 

@@ -11,9 +11,28 @@ import { PredictHomeTestIds } from '../PredictHome.testIds';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { resetPredictAccountSetupForTesting } from '../../../analytics/accountSetup';
 import { resetPredictSessionForTesting } from '../../../analytics/predictSession';
+import type { KalshiActivationSetup } from '../../../walletActivation/useKalshiActivationSetup';
+import type { KalshiActivationStatusRead } from '../../../walletActivation/useKalshiActivationStatus';
 import { GetStartedBanner } from './GetStartedBanner';
 
 const mockNavigate = jest.fn();
+
+let mockSetup: KalshiActivationSetup | undefined;
+
+jest.mock('../../../walletActivation/useKalshiActivationSetup', () => ({
+  useKalshiActivationSetup: () => mockSetup,
+}));
+
+// The activation card's own behaviour is covered on its own; here only which
+// card Home shows matters.
+jest.mock('../../../walletActivation/KalshiWalletActivationCard', () => {
+  const { createElement } = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    KalshiWalletActivationCard: () =>
+      createElement(View, { testID: 'kalshi-wallet-activation-card' }),
+  };
+});
 
 jest.mock('@react-navigation/native', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -68,12 +87,59 @@ const controller = Engine.context.VendorOnboardingController as unknown as {
 const runAction = (_: string, action: () => void) => action();
 const mockGuard = jest.fn(runAction);
 
+const activeStatus: KalshiActivationStatusRead = {
+  status: 'active',
+  source: 'focus',
+  refresh: jest.fn(),
+  confirmActive: jest.fn(),
+};
+
+const activationSetup: KalshiActivationSetup = {
+  client: { activate: jest.fn(), getStatus: jest.fn() },
+  walletAddress: '0xcDe7CE585799F1FCA8a37C7599935ea275819B9c',
+  mode: {
+    kind: 'demo',
+    address: '0xcDe7CE585799F1FCA8a37C7599935ea275819B9c',
+    network: 'base',
+  },
+};
+
+const banner = (
+  setupGuard = { guard: mockGuard },
+  activationStatus: KalshiActivationStatusRead = activeStatus,
+) => (
+  <GetStartedBanner
+    setupGuard={setupGuard}
+    activationStatus={activationStatus}
+  />
+);
+
+const ACTIVATION_CARD = 'kalshi-wallet-activation-card';
+
+/** Home once kyc-api says the identity is verified, with `dismissed` closed. */
+const renderVerified = (
+  activationStatus: KalshiActivationStatusRead,
+  dismissed: string[] = [],
+) =>
+  renderWithProvider(banner(undefined, activationStatus), {
+    state: {
+      banners: { dismissedBanners: dismissed },
+      engine: {
+        backgroundState: {
+          VendorOnboardingController: {
+            vendors: { kalshi: { status: 'approved', reasons: [] } },
+          },
+        },
+      },
+    },
+  });
+
 const render = (
   status?: KycStepStatus | null,
   reasons: string[] = [],
   step?: KycStepObject,
 ) =>
-  renderWithProvider(<GetStartedBanner setupGuard={{ guard: mockGuard }} />, {
+  renderWithProvider(banner(), {
     state: {
       engine: {
         backgroundState: {
@@ -85,6 +151,7 @@ const render = (
     },
   });
 
+const HIDDEN = { includeHiddenElements: true };
 const copy = (key: string, field: 'title' | 'description' | 'action') =>
   strings(`predict_next.get_started_banner.${key}.${field}`);
 
@@ -111,6 +178,7 @@ describe('GetStartedBanner', () => {
     resetPredictAccountSetupForTesting();
     resetPredictSessionForTesting();
     controller.state = undefined;
+    mockSetup = undefined;
     mockGuard.mockImplementation(runAction);
     refreshStep.mockResolvedValue({ id: 'terms' });
   });
@@ -132,7 +200,11 @@ describe('GetStartedBanner', () => {
     const screen = render();
 
     expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
-    expect(screen.getByText(copy('get_started', 'action'))).toBeOnTheScreen();
+    // The action shows inside the row but stays out of the accessibility tree,
+    // so the row is not announced as two buttons.
+    expect(
+      screen.getByText(copy('get_started', 'action'), HIDDEN),
+    ).toBeOnTheScreen();
   });
 
   it('opens Kalshi onboarding from the get-started card', () => {
@@ -212,7 +284,9 @@ describe('GetStartedBanner', () => {
 
       expect(screen.getByText(copy(copyKey, 'title'))).toBeOnTheScreen();
       expect(screen.getByText(copy(copyKey, 'description'))).toBeOnTheScreen();
-      expect(screen.getByText(copy(copyKey, 'action'))).toBeOnTheScreen();
+      expect(
+        screen.getByText(copy(copyKey, 'action'), HIDDEN),
+      ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
       ).toBeNull();
@@ -333,21 +407,18 @@ describe('GetStartedBanner', () => {
   });
 
   it('shows the can-not-verify card despite a stored dismissal of it', () => {
-    const screen = renderWithProvider(
-      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
-      {
-        state: {
-          banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
-          engine: {
-            backgroundState: {
-              VendorOnboardingController: {
-                vendors: { kalshi: { status: 'rejected', reasons: [] } },
-              },
+    const screen = renderWithProvider(banner(), {
+      state: {
+        banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
+        engine: {
+          backgroundState: {
+            VendorOnboardingController: {
+              vendors: { kalshi: { status: 'rejected', reasons: [] } },
             },
           },
         },
       },
-    );
+    });
 
     expect(
       screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
@@ -387,34 +458,87 @@ describe('GetStartedBanner', () => {
     const persistedState = firstVisit.store.getState();
     firstVisit.unmount();
 
-    const secondVisit = renderWithProvider(
-      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
-      { state: persistedState },
-    );
+    const secondVisit = renderWithProvider(banner(), { state: persistedState });
 
     expect(secondVisit.toJSON()).toBeNull();
   });
 
   it('shows a different state after an earlier one was closed', () => {
-    const screen = renderWithProvider(
-      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
-      {
-        state: {
-          banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
-          engine: {
-            backgroundState: {
-              VendorOnboardingController: {
-                vendors: {
-                  kalshi: { status: 'approved', reasons: [] },
-                },
+    const screen = renderWithProvider(banner(), {
+      state: {
+        banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
+        engine: {
+          backgroundState: {
+            VendorOnboardingController: {
+              vendors: {
+                kalshi: { status: 'approved', reasons: [] },
               },
             },
           },
         },
       },
-    );
+    });
 
     expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
+  });
+
+  describe('while the payout wallet is not active', () => {
+    const approvedStatus: KalshiActivationStatusRead = {
+      ...activeStatus,
+      status: 'approved',
+    };
+
+    it('replaces the verified card with the activation card', () => {
+      mockSetup = activationSetup;
+
+      const screen = renderVerified(approvedStatus);
+
+      expect(screen.getByTestId(ACTIVATION_CARD)).toBeOnTheScreen();
+      expect(
+        screen.queryByText(copy('verified', 'title')),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the activation card despite a stored dismissal of the verified card', () => {
+      mockSetup = activationSetup;
+
+      const screen = renderVerified(approvedStatus, [
+        'predict-kalshi-kyc-verified',
+      ]);
+
+      expect(screen.getByTestId(ACTIVATION_CARD)).toBeOnTheScreen();
+    });
+
+    it('leaves the verified card alone until the setup is known', () => {
+      const screen = renderVerified(approvedStatus);
+
+      expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
+      expect(screen.queryByTestId(ACTIVATION_CARD)).not.toBeOnTheScreen();
+    });
+
+    it('shows the verified card once the wallet is active', () => {
+      mockSetup = activationSetup;
+
+      const screen = renderVerified(activeStatus);
+
+      expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
+      expect(screen.queryByTestId(ACTIVATION_CARD)).not.toBeOnTheScreen();
+    });
+
+    it('still reports the verified card as prompted', async () => {
+      mockSetup = activationSetup;
+      renderVerified(approvedStatus);
+
+      await waitFor(() =>
+        expect(mockTrackEvent).toHaveBeenCalledWith(
+          MetaMetricsEvents.PREDICT_ACCOUNT_SETUP,
+          expect.objectContaining({
+            status: 'prompted',
+            banner_state: 'verified',
+          }),
+        ),
+      );
+    });
   });
 
   it('logs, and still shows, when kyc-api cannot be reached', async () => {
@@ -433,29 +557,26 @@ describe('GetStartedBanner', () => {
       status?: KycStepStatus | null,
       reasons: string[] = [],
     ) =>
-      renderWithProvider(
-        <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
-        {
-          state: {
-            engine: {
-              backgroundState: {
-                VendorOnboardingController: {
-                  vendors:
-                    step || status
-                      ? {
-                          kalshi: {
-                            ...(step ? { step: { id: step } } : {}),
-                            ...(status ? { status } : {}),
-                            reasons,
-                          },
-                        }
-                      : {},
-                },
+      renderWithProvider(banner(), {
+        state: {
+          engine: {
+            backgroundState: {
+              VendorOnboardingController: {
+                vendors:
+                  step || status
+                    ? {
+                        kalshi: {
+                          ...(step ? { step: { id: step } } : {}),
+                          ...(status ? { status } : {}),
+                          reasons,
+                        },
+                      }
+                    : {},
               },
             },
           },
         },
-      );
+      });
 
     const setupEvents = () =>
       mockTrackEvent.mock.calls.filter(

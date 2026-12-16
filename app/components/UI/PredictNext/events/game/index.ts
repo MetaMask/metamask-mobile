@@ -38,3 +38,10 @@ export {
   isSoccerEvent,
   SOCCER_SPORT_ID,
 } from './soccer';
+export {
+  getEventTeamLogoVariant,
+  getTennisSetCells,
+  getTennisTournamentLabel,
+  isTennisEvent,
+  type TennisSetCell,
+} from './tennis';

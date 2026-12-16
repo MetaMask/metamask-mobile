@@ -32,6 +32,7 @@ describe('getHomeCategoryIcon', () => {
     ['football', IconName.Football],
     ['soccer', IconName.SoccerBall],
     ['basketball', IconName.Basketball],
+    ['tennis', IconName.TennisBall],
     ['politics', IconName.Global],
     ['sports', IconName.Trophy],
     ['crypto', IconName.MoneyBag],

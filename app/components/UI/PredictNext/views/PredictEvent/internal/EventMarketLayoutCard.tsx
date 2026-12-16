@@ -17,11 +17,14 @@ import type {
   PredictMarket,
   PredictOutcome,
 } from '../../../types';
+import type { TeamLogoVariant } from '../../../events/shared/ui';
 import type { MarketLayoutCard } from './createMarketLayoutProjection';
 
 export interface EventMarketLayoutCardProps {
   card: MarketLayoutCard;
   game?: PredictGame;
+  /** `flag` for tennis Players. Defaults to Team logos. */
+  logoVariant?: TeamLogoVariant;
   /** The line chosen in this card's picker, if any. */
   selectedMarketId?: PredictMarket['id'];
   onSelectMarket: (groupKey: string, marketId: PredictMarket['id']) => void;
@@ -179,6 +182,7 @@ export const EventMarketLayoutCard = React.memo(
   ({
     card,
     game,
+    logoVariant,
     selectedMarketId,
     onSelectMarket,
     onOrder,
@@ -212,6 +216,7 @@ export const EventMarketLayoutCard = React.memo(
             groupKey={card.key}
             markets={card.markets}
             game={game}
+            logoVariant={logoVariant}
             onOrder={onOrder}
           />
         );

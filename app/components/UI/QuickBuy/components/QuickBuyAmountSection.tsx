@@ -25,7 +25,6 @@ import { Skeleton } from '../../../../component-library/components-temp/Skeleton
 import useCurrency from '../../../Base/Keypad/useCurrency';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
-import { useTheme } from '../../../../util/theme';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { formatAmountWithLocaleSeparators } from '../../Bridge/utils/formatAmountWithLocaleSeparators';
 import { QuickBuySheetSelectorsIDs } from '../QuickBuySheet.testIds';
@@ -110,7 +109,6 @@ const QuickBuyAmountSection: React.FC<QuickBuyAmountSectionProps> = ({
   onAmountAreaPress,
 }) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
   const formatters = useFormatters();
   const hardwareTier = useMemo(() => getHardwareTier(), []);
   const networkTier = useNetworkTier();
@@ -219,14 +217,6 @@ const QuickBuyAmountSection: React.FC<QuickBuyAmountSectionProps> = ({
     fontSize: amountFontSize,
     lineHeight: amountFontSize,
   };
-  // Same caret treatment as the confirmation custom amount: muted, 95% of the
-  // font size, and a slight upward shift so it sits with the glyphs.
-  const cursorStyle = {
-    width: 1,
-    height: Math.round(amountFontSize * 0.95),
-    backgroundColor: colors.text.muted,
-    transform: [{ translateY: Math.round(amountFontSize * -0.04) }],
-  };
 
   const content = (
     <Box
@@ -246,7 +236,6 @@ const QuickBuyAmountSection: React.FC<QuickBuyAmountSectionProps> = ({
           showCursor
             ? {
                 animated: animateAmount,
-                style: cursorStyle,
                 testID: QuickBuySheetSelectorsIDs.AMOUNT_CURSOR,
               }
             : false

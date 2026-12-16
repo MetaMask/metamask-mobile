@@ -11,10 +11,13 @@ import {
 import type { Hex } from '@metamask/utils';
 import {
   buildMoneyAccountDepositBatch,
-  buildMoneyAccountWithdrawBatch,
+  buildMoneyAccountMultiVaultWithdrawBatch,
 } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
 import ReduxService from '../../../../core/redux/ReduxService';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { getProviderByChainId } from '../../../../util/notifications/methods/common';
 import { calcTokenValue } from '../../../../util/transactions';
@@ -66,13 +69,15 @@ const MOCK_VAULT_CONFIG = {
 const MOCK_PROVIDER = {} as never;
 
 const MOCK_WITHDRAW_BATCH = {
-  withdrawTx: {
-    params: {
-      to: '0xTeller' as Hex,
-      data: '0xwithdraw' as Hex,
-      value: '0x0' as Hex,
+  withdrawTxs: [
+    {
+      params: {
+        to: '0xTeller' as Hex,
+        data: '0xwithdraw' as Hex,
+        value: '0x0' as Hex,
+      },
     },
-  },
+  ],
   transferTx: {
     params: {
       to: '0xMusd' as Hex,
@@ -130,10 +135,13 @@ const selectPrimaryMoneyAccountMock = jest.mocked(selectPrimaryMoneyAccount);
 const selectMoneyAccountVaultConfigMock = jest.mocked(
   selectMoneyAccountVaultConfig,
 );
+const selectMoneyAccountPremiumVaultConfigMock = jest.mocked(
+  selectMoneyAccountPremiumVaultConfig,
+);
 const getProviderByChainIdMock = jest.mocked(getProviderByChainId);
 const calcTokenValueMock = jest.mocked(calcTokenValue);
-const buildMoneyAccountWithdrawBatchMock = jest.mocked(
-  buildMoneyAccountWithdrawBatch,
+const buildMoneyAccountMultiVaultWithdrawBatchMock = jest.mocked(
+  buildMoneyAccountMultiVaultWithdrawBatch,
 );
 const buildMoneyAccountDepositBatchMock = jest.mocked(
   buildMoneyAccountDepositBatch,
@@ -150,13 +158,14 @@ describe('getPaymentOverrideData', () => {
     selectMoneyAccountVaultConfigMock.mockReturnValue(
       MOCK_VAULT_CONFIG as never,
     );
+    selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(undefined);
     getProviderByChainIdMock.mockReturnValue(MOCK_PROVIDER);
     calcTokenValueMock.mockReturnValue({
       decimalPlaces: jest.fn().mockReturnValue({
         toFixed: jest.fn().mockReturnValue(MOCK_AMOUNT_RAW),
       }),
     } as never);
-    buildMoneyAccountWithdrawBatchMock.mockResolvedValue(
+    buildMoneyAccountMultiVaultWithdrawBatchMock.mockResolvedValue(
       MOCK_WITHDRAW_BATCH as never,
     );
     buildMoneyAccountDepositBatchMock.mockResolvedValue(
@@ -182,7 +191,7 @@ describe('getPaymentOverrideData', () => {
     );
 
     expect(result).toStrictEqual({ calls: [] });
-    expect(buildMoneyAccountWithdrawBatchMock).not.toHaveBeenCalled();
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
   it('returns empty array when transaction data is undefined', async () => {
@@ -203,7 +212,7 @@ describe('getPaymentOverrideData', () => {
     const result = await getPaymentOverrideData(buildRequest(), mockMessenger);
 
     expect(result).toStrictEqual({ calls: [] });
-    expect(buildMoneyAccountWithdrawBatchMock).not.toHaveBeenCalled();
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
   it('returns empty array when money account has no address', async () => {
@@ -233,17 +242,62 @@ describe('getPaymentOverrideData', () => {
     expect(result).toStrictEqual({ calls: [] });
   });
 
-  it('calls buildMoneyAccountWithdrawBatch with correct params', async () => {
+  it('calls buildMoneyAccountMultiVaultWithdrawBatch with correct params', async () => {
     await getPaymentOverrideData(buildRequest(), mockMessenger);
 
-    expect(buildMoneyAccountWithdrawBatchMock).toHaveBeenCalledWith(
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: BigInt(MOCK_AMOUNT_RAW),
         chainId: CHAIN_IDS.MONAD,
-        tellerAddress: MOCK_VAULT_CONFIG.tellerAddress,
-        accountantAddress: MOCK_VAULT_CONFIG.accountantAddress,
+        baseVaultConfig: MOCK_VAULT_CONFIG,
+        premiumVaultConfig: undefined,
         moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
         recipient: USER_EOA,
+      }),
+    );
+  });
+
+  it('passes split withdraw calls followed by one transfer into delegation', async () => {
+    const premiumConfig = {
+      tellerAddress: '0xPremiumTeller',
+      accountantAddress: '0xPremiumAccountant',
+      boringVault: '0xPremiumVault',
+      lensAddress: '0xPremiumLens',
+      chainId: CHAIN_IDS.MONAD,
+    };
+    selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(
+      premiumConfig as never,
+    );
+    buildMoneyAccountMultiVaultWithdrawBatchMock.mockResolvedValue({
+      withdrawTxs: [
+        {
+          params: {
+            to: '0xTeller' as Hex,
+            data: '0xwithdraw-base' as Hex,
+            value: '0x0' as Hex,
+          },
+        },
+        {
+          params: {
+            to: '0xPremiumTeller' as Hex,
+            data: '0xwithdraw-premium' as Hex,
+            value: '0x0' as Hex,
+          },
+        },
+      ],
+      transferTx: MOCK_WITHDRAW_BATCH.transferTx,
+    } as never);
+
+    await getPaymentOverrideData(buildRequest(), mockMessenger);
+
+    expect(getDelegationTransactionMock).toHaveBeenCalledWith(
+      mockMessenger,
+      expect.objectContaining({
+        nestedTransactions: [
+          { to: '0xTeller', data: '0xwithdraw-base', value: '0x0' },
+          { to: '0xPremiumTeller', data: '0xwithdraw-premium', value: '0x0' },
+          { to: '0xMusd', data: '0xtransfer', value: '0x0' },
+        ],
       }),
     );
   });
@@ -347,7 +401,9 @@ describe('getPaymentOverrideData', () => {
     it('does not call withdraw functions', async () => {
       await getPaymentOverrideData(buildPostQuoteRequest(), mockMessenger);
 
-      expect(buildMoneyAccountWithdrawBatchMock).not.toHaveBeenCalled();
+      expect(
+        buildMoneyAccountMultiVaultWithdrawBatchMock,
+      ).not.toHaveBeenCalled();
     });
 
     it('returns deposit transaction params with delegation data', async () => {

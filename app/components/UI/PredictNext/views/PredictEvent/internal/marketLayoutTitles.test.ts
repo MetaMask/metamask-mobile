@@ -17,6 +17,10 @@ describe('getMarketLayoutTitle', () => {
     ['player_props', 'predict_next.event.market_layout.player_props'],
     ['anytime_touchdown', 'predict_next.event.market_layout.anytime_touchdown'],
     ['passing_yards', 'predict_next.event.market_layout.passing_yards'],
+    ['match_lines', 'predict_next.event.market_layout.match_lines'],
+    ['sets', 'predict_next.event.market_layout.sets'],
+    ['games', 'predict_next.event.market_layout.games'],
+    ['match_winner', 'predict_next.event.market_layout.match_winner'],
   ])('translates the known key %s', (key, titleId) => {
     expect(getMarketLayoutTitle(key)).toBe(strings(titleId));
   });

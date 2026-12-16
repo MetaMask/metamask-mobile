@@ -235,7 +235,7 @@ describe('MoneylineMarketGroupCard', () => {
     renderCard([unpriced, home]);
 
     expect(screen.getByTestId(TestIds.price(GROUP, away.id))).toHaveTextContent(
-      '—',
+      '-',
     );
     expect(
       screen.getByLabelText('Carolina Panthers, price unavailable'),
@@ -255,7 +255,7 @@ describe('MoneylineMarketGroupCard', () => {
 
     expect(
       screen.getByTestId(TestIds.price(GROUP, emptyBook.id)),
-    ).toHaveTextContent('—');
+    ).toHaveTextContent('-');
     expect(
       screen.getByLabelText('Carolina Panthers, price unavailable'),
     ).toBeOnTheScreen();

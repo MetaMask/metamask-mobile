@@ -7,6 +7,8 @@
       <key>io.metamask.MetaMask</key>
       <string>development-metamask</string>
     </dict>
+    <key>signingStyle</key>
+    <string>manual</string>
     <key>uploadSymbols</key>
     <true/>
     <key>teamID</key>

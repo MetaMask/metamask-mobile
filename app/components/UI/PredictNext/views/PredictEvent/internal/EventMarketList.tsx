@@ -21,7 +21,7 @@ import { selectPrivacyMode } from '../../../../../../selectors/preferencesContro
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { strings } from '../../../../../../../locales/i18n';
 import { PREDICT_MARKET_TYPES } from '../../../constants';
-import { getEventGame } from '../../../events/game';
+import { getEventGame, getEventTeamLogoVariant } from '../../../events/game';
 import {
   MarketList,
   MarketStandardCard,
@@ -828,6 +828,7 @@ const EventMarketListContent = ({
   );
   const game = getEventGame(event);
   const sportId = event.sports?.sport.id;
+  const logoVariant = getEventTeamLogoVariant(event);
   const renderMarket = useCallback(
     (projection: Exclude<ContentRow, { type: 'position' }>) => {
       if (projection.type === 'sectionHeader') {
@@ -881,6 +882,7 @@ const EventMarketListContent = ({
             <EventMarketLayoutCard
               card={card}
               game={game}
+              logoVariant={logoVariant}
               selectedMarketId={
                 card.type === 'standard'
                   ? undefined
@@ -940,6 +942,7 @@ const EventMarketListContent = ({
       handlePeriodSelect,
       handleSectionToggle,
       handleViewAll,
+      logoVariant,
       onOrder,
       onRulesPress,
       onSelectMarketInGroup,
@@ -954,6 +957,7 @@ const EventMarketListContent = ({
           position={row.position}
           market={row.market}
           game={game}
+          logoVariant={logoVariant}
           isPrivacyMode={isPrivacyMode}
           onOrder={onOrder}
           onCashOut={onCashOut}
@@ -962,7 +966,7 @@ const EventMarketListContent = ({
       ) : (
         renderMarket(row)
       ),
-    [game, isPrivacyMode, onCashOut, onOrder, renderMarket],
+    [game, isPrivacyMode, logoVariant, onCashOut, onOrder, renderMarket],
   );
 
   return (

@@ -1676,6 +1676,36 @@ describe('PredictController', () => {
       'token-2': { BUY: 0.35, SELL: 0.34 },
     };
 
+    const createPriceQuery = (outcomeTokenId: string) => ({
+      marketId: `market-${outcomeTokenId}`,
+      outcomeId: `outcome-${outcomeTokenId}`,
+      outcomeTokenId,
+    });
+
+    const createPriceResponse = (outcomeTokenIds: string[]) => ({
+      providerId: POLYMARKET_PROVIDER_ID,
+      results: outcomeTokenIds.map((outcomeTokenId) => ({
+        marketId: `market-${outcomeTokenId}`,
+        outcomeId: `outcome-${outcomeTokenId}`,
+        outcomeTokenId,
+        entry: { buy: 0.65, sell: 0.64 },
+      })),
+    });
+
+    type GetPricesMock = jest.Mock<
+      ReturnType<PolymarketProvider['getPrices']>,
+      Parameters<PolymarketProvider['getPrices']>
+    >;
+
+    const mockGetPrices = (): GetPricesMock => {
+      const getPrices = jest.fn<
+        ReturnType<PolymarketProvider['getPrices']>,
+        Parameters<PolymarketProvider['getPrices']>
+      >();
+      mockPolymarketProvider.getPrices = getPrices;
+      return getPrices;
+    };
+
     it('get prices successfully with single provider', async () => {
       await withController(async ({ controller }) => {
         mockPolymarketProvider.getPrices = jest
@@ -1888,6 +1918,246 @@ describe('PredictController', () => {
         });
 
         expect(controller.state.lastError).toBeNull();
+      });
+    });
+
+    it('shares one provider request while keeping each caller query order and ids', async () => {
+      await withController(async ({ controller }) => {
+        const firstQueries = [
+          {
+            marketId: 'market-first-1',
+            outcomeId: 'outcome-first-1',
+            outcomeTokenId: 'token-1',
+          },
+          {
+            marketId: 'market-first-2',
+            outcomeId: 'outcome-first-2',
+            outcomeTokenId: 'token-2',
+          },
+        ];
+        const secondQueries = [
+          {
+            marketId: 'market-second-2',
+            outcomeId: 'outcome-second-2',
+            outcomeTokenId: 'token-2',
+          },
+          {
+            marketId: 'market-second-1',
+            outcomeId: 'outcome-second-1',
+            outcomeTokenId: 'token-1',
+          },
+        ];
+        const response = {
+          providerId: POLYMARKET_PROVIDER_ID,
+          results: [
+            {
+              marketId: 'market-first-1',
+              outcomeId: 'outcome-first-1',
+              outcomeTokenId: 'token-1',
+              entry: { buy: 0.65, sell: 0.64 },
+            },
+            {
+              marketId: 'market-first-2',
+              outcomeId: 'outcome-first-2',
+              outcomeTokenId: 'token-2',
+              entry: { buy: 0.35, sell: 0.34 },
+            },
+          ],
+        };
+        let resolvePrices: (value: typeof response) => void = () => undefined;
+        const pendingPrices = new Promise<typeof response>((resolve) => {
+          resolvePrices = resolve;
+        });
+        const getPrices = mockGetPrices();
+        getPrices.mockImplementation(async () => pendingPrices);
+
+        const firstCall = controller.getPrices({ queries: firstQueries });
+        const secondCall = controller.getPrices({ queries: secondQueries });
+        resolvePrices(response);
+
+        const [firstResult, secondResult] = await Promise.all([
+          firstCall,
+          secondCall,
+        ]);
+
+        expect(firstResult).toEqual(response);
+        expect(secondResult).toEqual({
+          providerId: POLYMARKET_PROVIDER_ID,
+          results: [
+            {
+              marketId: 'market-second-2',
+              outcomeId: 'outcome-second-2',
+              outcomeTokenId: 'token-2',
+              entry: { buy: 0.35, sell: 0.34 },
+            },
+            {
+              marketId: 'market-second-1',
+              outcomeId: 'outcome-second-1',
+              outcomeTokenId: 'token-1',
+              entry: { buy: 0.65, sell: 0.64 },
+            },
+          ],
+        });
+        expect(getPrices).toHaveBeenCalledTimes(1);
+        expect(getPrices).toHaveBeenCalledWith({ queries: firstQueries });
+      });
+    });
+
+    it('emits one price trace for concurrent calls sharing a provider request', async () => {
+      await withController(async ({ controller }) => {
+        const response = createPriceResponse(['token-1']);
+        let resolvePrices: (value: typeof response) => void = () => undefined;
+        const pendingPrices = new Promise<typeof response>((resolve) => {
+          resolvePrices = resolve;
+        });
+        const getPrices = mockGetPrices();
+        getPrices.mockImplementation(async () => pendingPrices);
+
+        const firstCall = controller.getPrices({
+          queries: [createPriceQuery('token-1')],
+        });
+        const secondCall = controller.getPrices({
+          queries: [createPriceQuery('token-1')],
+        });
+        resolvePrices(response);
+        await Promise.all([firstCall, secondCall]);
+
+        const mockTrace = trace as jest.Mock;
+        const mockEndTrace = endTrace as jest.Mock;
+        const priceTraceStarts = mockTrace.mock.calls.filter(
+          ([config]) => config?.name === TraceName.PredictGetPrices,
+        );
+        const priceTraceEnds = mockEndTrace.mock.calls.filter(
+          ([config]) => config?.name === TraceName.PredictGetPrices,
+        );
+
+        expect(priceTraceStarts).toHaveLength(1);
+        expect(priceTraceEnds).toHaveLength(1);
+      });
+    });
+
+    it('keeps concurrent calls with different token ids separate', async () => {
+      await withController(async ({ controller }) => {
+        const firstResponse = createPriceResponse(['token-1']);
+        const secondResponse = createPriceResponse(['token-2']);
+        const getPrices = mockGetPrices();
+        getPrices
+          .mockResolvedValueOnce(firstResponse)
+          .mockResolvedValueOnce(secondResponse);
+
+        const firstCall = controller.getPrices({
+          queries: [createPriceQuery('token-1')],
+        });
+        const secondCall = controller.getPrices({
+          queries: [createPriceQuery('token-2')],
+        });
+        const [firstResult, secondResult] = await Promise.all([
+          firstCall,
+          secondCall,
+        ]);
+
+        expect(firstResult).toEqual(firstResponse);
+        expect(secondResult).toEqual(secondResponse);
+        expect(getPrices).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it('starts a new provider request after a successful call settles', async () => {
+      await withController(async ({ controller }) => {
+        const response = createPriceResponse(['token-1']);
+        const getPrices = mockGetPrices();
+        getPrices.mockResolvedValue(response);
+        const queries = [createPriceQuery('token-1')];
+
+        await controller.getPrices({ queries });
+        await controller.getPrices({ queries });
+
+        expect(getPrices).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it('shares an empty provider response across concurrent callers', async () => {
+      await withController(async ({ controller }) => {
+        const emptyResponse = {
+          providerId: POLYMARKET_PROVIDER_ID,
+          results: [],
+        };
+        const getPrices = mockGetPrices();
+        getPrices.mockResolvedValue(emptyResponse);
+        const queries = [createPriceQuery('token-1')];
+
+        const [firstResult, secondResult] = await Promise.all([
+          controller.getPrices({ queries }),
+          controller.getPrices({ queries }),
+        ]);
+
+        expect(firstResult).toEqual(emptyResponse);
+        expect(secondResult).toEqual(emptyResponse);
+        expect(getPrices).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('starts a new provider request after an empty response settles', async () => {
+      await withController(async ({ controller }) => {
+        const emptyResponse = {
+          providerId: POLYMARKET_PROVIDER_ID,
+          results: [],
+        };
+        const recoveryResponse = createPriceResponse(['token-1']);
+        const getPrices = mockGetPrices();
+        getPrices
+          .mockResolvedValueOnce(emptyResponse)
+          .mockResolvedValueOnce(recoveryResponse);
+        const queries = [createPriceQuery('token-1')];
+
+        await expect(controller.getPrices({ queries })).resolves.toEqual(
+          emptyResponse,
+        );
+        await expect(controller.getPrices({ queries })).resolves.toEqual(
+          recoveryResponse,
+        );
+
+        expect(getPrices).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it('shares a provider rejection across concurrent calls', async () => {
+      await withController(async ({ controller }) => {
+        const error = new Error('Failed to fetch prices');
+        let rejectPrices: (reason: Error) => void = () => undefined;
+        const pendingPrices = new Promise<never>((_resolve, reject) => {
+          rejectPrices = reject;
+        });
+        const getPrices = mockGetPrices();
+        getPrices.mockImplementation(async () => pendingPrices);
+        const queries = [createPriceQuery('token-1')];
+
+        const firstCall = controller.getPrices({ queries });
+        const secondCall = controller.getPrices({ queries });
+        rejectPrices(error);
+
+        await expect(firstCall).rejects.toBe(error);
+        await expect(secondCall).rejects.toBe(error);
+        expect(getPrices).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('starts a new provider request after a rejected call settles', async () => {
+      await withController(async ({ controller }) => {
+        const error = new Error('Failed to fetch prices');
+        const recoveryResponse = createPriceResponse(['token-1']);
+        const getPrices = mockGetPrices();
+        getPrices
+          .mockRejectedValueOnce(error)
+          .mockResolvedValueOnce(recoveryResponse);
+        const queries = [createPriceQuery('token-1')];
+
+        await expect(controller.getPrices({ queries })).rejects.toBe(error);
+        await expect(controller.getPrices({ queries })).resolves.toEqual(
+          recoveryResponse,
+        );
+
+        expect(getPrices).toHaveBeenCalledTimes(2);
       });
     });
   });
