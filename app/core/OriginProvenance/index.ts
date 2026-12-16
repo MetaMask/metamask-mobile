@@ -138,9 +138,9 @@ export function getOriginProvenance(
  */
 const CONNECTION_ORIGIN_DOMAIN = 'connection.invalid';
 
-// TODO: Switch MetaMask Connect to the raw channel id once Solana and Tron
-// Snaps consume originMetadata and SnapController.handleRequest accepts
-// non-URL origins for protocol Snaps.
+// TODO(MCWP-1265): Switch MetaMask Connect to the raw channel id once Solana
+// and Tron Snaps consume originMetadata and SnapController.handleRequest
+// accepts non-URL origins for protocol Snaps. Then remove this function.
 /**
  * URL-shaped request origin derived from a UUID connection id, for consumers
  * that require the origin to be a URL (for example Snaps). Rejects non-UUID
