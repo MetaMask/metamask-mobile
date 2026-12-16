@@ -65,17 +65,10 @@ import TokenDetailsV1TabBar, {
   useTokenDetailsV1Tabs,
 } from '../components/TokenDetailsV1TabBar';
 import SecurityTab from '../components/V1/SecurityTab/SecurityTab';
-import { useQuoteTokensQuery } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery';
-import { isTokenDetailsQuoteAsset } from '../utils/isTokenDetailsQuoteAsset';
+import { useTokenDetailsSocialTabs } from '../hooks/useTokenDetailsSocialTabs';
 import TokenDetailsFeedTab from '../components/tabs/FeedTab';
 import TokenSecurityHoldersTab from '../components/tabs/TokenSecurityHoldersTab';
 import { TokenStatKey } from '../constants/tokenStats';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
-import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
-import {
-  FEED_CAIP2_CHAINS,
-  HYPERLIQUID_CAIP2_CHAIN_ID,
-} from '../../SocialFeed/data/feed-constants';
 import { Text, TextVariant } from '@metamask/design-system-react-native';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 import type { SecurityRowKey } from '../components/V1/SecurityTab/SecurityTab.types';
@@ -109,13 +102,11 @@ import { isTronNativeToken } from '../utils/isTronNativeToken';
 import { useTokenDetailsActionTracking } from '../hooks/useTokenDetailsActionTracking';
 import { useTokenDetailsVariant } from '../hooks/useTokenDetailsVariant';
 import { useTraderPositionPnl } from '../TraderPositionPnl/useTraderPositionPnl';
-import {
-  selectAssetsMemecoinTdpV1Enabled,
-  selectMemecoinTdpV1TabConfigOrder,
-} from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
+import { selectAssetsMemecoinTdpV1Enabled } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { PriceApiHostProvider } from '../context/PriceApiHostProvider';
 import { usePrefetchTokenDetails } from '../queries/prefetchTokenDetailsQueries';
 import { useTokenPrice } from '../hooks/useTokenPrice';
+import { useMarketStatsSubscription } from '../../../../hooks/assets/market-stats';
 import { useFreshTronAssets } from '../hooks/useFreshTronAssets';
 import { useTokenSecurityData } from '../hooks/useTokenSecurityData';
 import Routes from '../../../../constants/navigation/Routes';
@@ -155,6 +146,7 @@ const styleSheet = (params: { theme: Theme }) => {
       isolation: 'isolate',
     },
     contentScroll: { flex: 1 },
+    scrollArea: { flex: 1 },
     pinnedTabBar: {
       position: 'absolute',
       top: 0,
@@ -297,6 +289,14 @@ const TokenDetailsStickyFooterWithTraderPosition: React.FC<
   );
 };
 
+const isOrderLookupEnabledForChain = (
+  flags: { enabled?: boolean; enabledChainIds?: string[] } | undefined,
+  chainId: string | undefined,
+): boolean =>
+  Boolean(
+    flags?.enabled && chainId && flags.enabledChainIds?.includes(chainId),
+  );
+
 /**
  * TokenDetails component - Clean orchestrator that fetches data and sets layout.
  * All business logic is delegated to hooks and presentation to AssetOverviewContent.
@@ -371,15 +371,13 @@ const TokenDetails: React.FC<{
       return undefined;
     }
   }, [caip19AssetId]);
-  const isLimitOrderLookupEnabled = Boolean(
-    limitOrderFeatureFlags?.enabled &&
-      orderAssetChainId &&
-      limitOrderFeatureFlags.enabledChainIds?.includes(orderAssetChainId),
+  const isLimitOrderLookupEnabled = isOrderLookupEnabledForChain(
+    limitOrderFeatureFlags,
+    orderAssetChainId,
   );
-  const isRecurringOrderLookupEnabled = Boolean(
-    recurringBuyFeatureFlags?.enabled &&
-      orderAssetChainId &&
-      recurringBuyFeatureFlags.enabledChainIds?.includes(orderAssetChainId),
+  const isRecurringOrderLookupEnabled = isOrderLookupEnabledForChain(
+    recurringBuyFeatureFlags,
+    orderAssetChainId,
   );
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
@@ -432,6 +430,16 @@ const TokenDetails: React.FC<{
   );
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
 
+  // The polled price drives the line chart and everything outside the balance
+  // row and the candle header, exactly as on main. Streamed stats reach those
+  // two through `marketStatsAssetId`.
+  // The price poll only opens channels for holdings. The details page also
+  // opens tokens from Explore, Trending, and Search.
+  const marketStatsAssetIds = useMemo(
+    () => (caip19AssetId ? [caip19AssetId] : []),
+    [caip19AssetId],
+  );
+  useMarketStatsSubscription(marketStatsAssetIds);
   const {
     currentPrice,
     priceDiff,
@@ -508,41 +516,16 @@ const TokenDetails: React.FC<{
     [handleTabBarLayout, headerInset, onTabBarOffsetY],
   );
 
-  const tabConfigOrder = useSelector(selectMemecoinTdpV1TabConfigOrder);
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
-  const feedEnabled = useSelector(selectSocialLeaderboardEnabled);
-  const feedAsset = caip19AssetId && parseCaipAssetType(caip19AssetId);
-  const canCheckFeedEligibility =
-    socialEnabled &&
-    feedEnabled &&
-    tabConfigOrder.includes('feed') &&
-    !token.isNative &&
-    !token.isETH &&
-    Boolean(
-      feedAsset &&
-        FEED_CAIP2_CHAINS.includes(feedAsset.chainId) &&
-        feedAsset.chainId !== HYPERLIQUID_CAIP2_CHAIN_ID &&
-        ((feedAsset.chain.namespace === 'eip155' &&
-          feedAsset.assetNamespace === 'erc20') ||
-          (feedAsset.chain.namespace === 'solana' &&
-            feedAsset.assetNamespace === 'token')),
-    );
   const { handleFeedCopyTrade, feedCopyTradeSheet } =
     useTokenDetailsFeedCopyTrade();
-  const quoteTokens = useQuoteTokensQuery(canCheckFeedEligibility);
-  const quoteTokensError = quoteTokens.error;
-  useEffect(() => {
-    if (canCheckFeedEligibility && quoteTokensError) {
-      Logger.error(quoteTokensError, 'TokenDetails: quote-token list failed');
-    }
-  }, [canCheckFeedEligibility, quoteTokensError]);
-  const showFeedTab =
-    canCheckFeedEligibility &&
-    caip19AssetId !== null &&
-    quoteTokens.isSuccess &&
-    !isTokenDetailsQuoteAsset(caip19AssetId, quoteTokens.data);
   const topHolders = securityData?.financialStats?.topHolders;
-  const showHoldersTab = socialEnabled && Boolean(topHolders?.length);
+  const { tabConfigOrder, showFeedTab, showHoldersTab } =
+    useTokenDetailsSocialTabs({
+      caip19AssetId,
+      orderAssetChainId,
+      topHolders,
+      symbol: token.symbol,
+    });
   const tabs = useMemo<TokenDetailsV1TabKey[]>(() => {
     const visibleTabs = tabConfigOrder.filter((tab) => {
       if (tab === 'feed') return showFeedTab;
@@ -698,6 +681,7 @@ const TokenDetails: React.FC<{
 
   const {
     balance,
+    balanceAmount,
     fiatBalance,
     balanceFiatUsd,
     tokenFormattedBalance,
@@ -869,13 +853,13 @@ const TokenDetails: React.FC<{
             {overview}
             <ActivitySection token={token} includeNonEvm showEvmFooter />
           </View>
-          {showFeedTab && Boolean(caip19AssetId) && mountedTabs.has('feed') && (
+          {showFeedTab && caip19AssetId !== null && mountedTabs.has('feed') && (
             <View
               style={isFeedActive ? undefined : HIDDEN_TAB_PAGE_STYLE}
               testID={TokenDetailsIds.tabPage('feed')}
             >
               {isOffline ? (
-                <Text variant={TextVariant.BodyMd} twClassName="p-4">
+                <Text variant={TextVariant.BodyMd} className="p-4">
                   {strings('offline_mode.title')}
                 </Text>
               ) : (
@@ -894,7 +878,7 @@ const TokenDetails: React.FC<{
           {selectedTab === 'holders' && topHolders && (
             <View testID={TokenDetailsIds.tabPage('holders')}>
               <TokenSecurityHoldersTab
-                chainId={feedAsset?.chainId ?? token.chainId}
+                chainId={orderAssetChainId ?? token.chainId}
                 holders={topHolders}
                 holdersCount={tokenStats[TokenStatKey.Holders]?.value}
                 topTen={tokenStats[TokenStatKey.Top10]?.value}
@@ -938,6 +922,8 @@ const TokenDetails: React.FC<{
           : undefined
       }
       mainBalance={fiatBalance ?? ''}
+      balanceAmount={balanceAmount}
+      marketStatsAssetId={caip19AssetId ?? undefined}
       secondaryBalance={tokenFormattedBalance}
       currentPrice={currentPrice}
       priceDiff={priceDiff}
@@ -997,36 +983,38 @@ const TokenDetails: React.FC<{
         />
 
         <PriceChartProvider>
-          <PriceChartContext.Consumer>
-            {({ isChartBeingTouched }) => (
-              <ScrollView
-                ref={scrollViewRef}
-                style={styles.contentScroll}
-                contentContainerStyle={{ paddingBottom: footerHeight }}
-                onScroll={onScroll}
-                onLayout={handleScrollLayout}
-                scrollEnabled={!isChartBeingTouched}
-                scrollEventThrottle={16}
-                showsVerticalScrollIndicator={false}
-                testID={ActivitiesViewSelectorsIDs.CONTAINER}
-              >
-                {overviewContent}
-              </ScrollView>
-            )}
-          </PriceChartContext.Consumer>
-          <Animated.View
-            style={[styles.pinnedTabBar, pinnedTabBar.pinnedStyle]}
-            {...pinnedTabBar.pinnedProps}
-            testID={TokenDetailsIds.pinnedTabBarOverlay}
-          >
-            <TokenDetailsV1TabBar
-              activeTab={selectedTab}
-              onTabPress={handleTabPress}
-              tabs={tabs}
-              topInset={headerInset}
-              isPinnedCopy
-            />
-          </Animated.View>
+          <View style={styles.scrollArea}>
+            <PriceChartContext.Consumer>
+              {({ isChartBeingTouched }) => (
+                <ScrollView
+                  ref={scrollViewRef}
+                  style={styles.contentScroll}
+                  contentContainerStyle={{ paddingBottom: footerHeight }}
+                  onScroll={onScroll}
+                  onLayout={handleScrollLayout}
+                  scrollEnabled={!isChartBeingTouched}
+                  scrollEventThrottle={16}
+                  showsVerticalScrollIndicator={false}
+                  testID={ActivitiesViewSelectorsIDs.CONTAINER}
+                >
+                  {overviewContent}
+                </ScrollView>
+              )}
+            </PriceChartContext.Consumer>
+            <Animated.View
+              style={[styles.pinnedTabBar, pinnedTabBar.pinnedStyle]}
+              {...pinnedTabBar.pinnedProps}
+              testID={TokenDetailsIds.pinnedTabBarOverlay}
+            >
+              <TokenDetailsV1TabBar
+                activeTab={selectedTab}
+                onTabPress={handleTabPress}
+                tabs={tabs}
+                topInset={headerInset}
+                isPinnedCopy
+              />
+            </Animated.View>
+          </View>
         </PriceChartProvider>
       </View>
       {/* Outside the isolated content, so its sheets open above the glass header. */}
@@ -1310,8 +1298,9 @@ export const TokenDetailsLegacyRouteWrapper: React.FC = () => {
 export const TokenDetailsRouteWrapper: React.FC = () => {
   const route = useRoute();
   const token = route.params as TokenDetailsRouteParams;
-  const { variant, isLoading } = useTokenDetailsVariant(token);
+  const { variant, isLoading, asset } = useTokenDetailsVariant(token);
   usePrefetchTokenDetails(token);
+  const pageToken = { ...token, ...asset };
 
   if (isLoading) {
     return <TokenDetailsPagePending token={token} />;
@@ -1322,10 +1311,10 @@ export const TokenDetailsRouteWrapper: React.FC = () => {
   // needing to read the flag or pass anything down.
   return variant ? (
     <PriceApiHostProvider>
-      <TokenDetailsV1 token={token} variant={variant} />
+      <TokenDetailsV1 token={pageToken} variant={variant} />
     </PriceApiHostProvider>
   ) : (
-    <TokenDetailsLegacy token={token} />
+    <TokenDetailsLegacy token={pageToken} />
   );
 };
 

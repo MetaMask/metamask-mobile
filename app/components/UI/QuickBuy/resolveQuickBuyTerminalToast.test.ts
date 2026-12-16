@@ -608,6 +608,7 @@ describe('resolveQuickBuyTerminalToast', () => {
         expect(NavigationService.navigation.navigate).toHaveBeenCalledWith(
           'SocialPostComposerView',
           {
+            postTrigger: 'fill_toast',
             tradeInFlight: {
               transactionHash: '0xsource-hash',
               chain: 'robinhood',
@@ -772,6 +773,7 @@ describe('resolveQuickBuyTerminalToast', () => {
       expect(NavigationService.navigation.navigate).toHaveBeenCalledWith(
         'SocialPostComposerView',
         {
+          postTrigger: 'fill_toast',
           tradeInFlight: {
             transactionHash: '0xhash',
             chain: 'ethereum',

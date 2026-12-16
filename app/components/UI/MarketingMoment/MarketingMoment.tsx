@@ -72,21 +72,26 @@ const MarketingMomentContent = ({
   const { className: _artworkClassName, ...artworkBoxSpreadProps } =
     artworkBoxProps;
   const {
-    twClassName: titleClassName,
+    className: titleClassName,
     style: titleStyle,
     ...titleTextProps
   } = titleProps ?? {};
+  const { className: descriptionClassName, ...descriptionTextProps } =
+    descriptionProps ?? {};
+  const resolvedDescriptionClassName = ['text-center', descriptionClassName]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <Box
       testID={testID}
       flexDirection={BoxFlexDirection.Column}
-      twClassName={`relative min-h-0 w-full flex-1 ${
+      className={`relative min-h-0 w-full flex-1 ${
         background ? 'bg-transparent' : 'bg-default'
       }`}
     >
       {background ? (
-        <Box pointerEvents="none" twClassName="absolute inset-0">
+        <Box pointerEvents="none" className="absolute inset-0">
           {background}
         </Box>
       ) : null}
@@ -99,7 +104,7 @@ const MarketingMomentContent = ({
           flexDirection={BoxFlexDirection.Column}
           gap={4}
           paddingHorizontal={6}
-          twClassName={`${copyClassName ?? 'mt-12'} shrink-0`}
+          className={`${copyClassName ?? 'mt-12'} shrink-0`}
         >
           {title ? (
             <Animated.View
@@ -109,7 +114,7 @@ const MarketingMomentContent = ({
               {typeof title === 'string' ? (
                 <MarketingMomentTitle
                   {...titleTextProps}
-                  twClassName="w-full text-center"
+                  className="w-full text-center"
                   style={[
                     titleClassName ? tw.style(titleClassName) : undefined,
                     titleStyle,
@@ -128,8 +133,8 @@ const MarketingMomentContent = ({
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
-                  twClassName="text-center"
-                  {...descriptionProps}
+                  {...descriptionTextProps}
+                  className={resolvedDescriptionClassName}
                 >
                   {description}
                 </Text>
@@ -159,7 +164,7 @@ const MarketingMomentContent = ({
               justifyContent={BoxJustifyContent.Center}
               paddingHorizontal={6}
               {...artworkBoxSpreadProps}
-              twClassName={`min-h-0 w-full flex-1 overflow-hidden${
+              className={`min-h-0 w-full flex-1 overflow-hidden${
                 artworkBoxProps.className ? ` ${artworkBoxProps.className}` : ''
               }`}
             >
@@ -167,7 +172,7 @@ const MarketingMomentContent = ({
             </Box>
           </Animated.View>
         ) : (
-          <Box twClassName="flex-1" />
+          <Box className="flex-1" />
         )}
 
         {primaryAction || secondaryAction ? (
@@ -176,7 +181,7 @@ const MarketingMomentContent = ({
               flexDirection={BoxFlexDirection.Column}
               gap={2}
               paddingHorizontal={4}
-              twClassName="shrink-0"
+              className="shrink-0"
             >
               {primaryAction ? (
                 <Button

@@ -20,16 +20,16 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { RootState } from '../../../../../../reducers';
 import {
-  refereeMoneySections,
+  moneyEarnSections,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
   type MoneyDashboardPersona,
-  type RefereeMoneySections,
 } from '../../../../../../reducers/rewardsMoney/selectors';
 import type {
   EarningsSummaryDto,
   ReferralLocalizedText,
+  ReferralRole,
 } from '../../../../../../core/Engine/controllers/rewards-money-controller/types';
 import Routes from '../../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
@@ -71,51 +71,55 @@ interface BreakdownRow {
   amount: string;
 }
 
+/**
+ * The Your earnings rows. Referrals follow `REFERRER`, trading follows the
+ * rebate roles and social follows a referrer or a social role, so a dual-role
+ * user gets referrals and trading together. The persona only gates the plain
+ * user, who sees no breakdown.
+ */
 function breakdownRows(
   persona: MoneyDashboardPersona,
+  roles: readonly ReferralRole[],
   summary: EarningsSummaryDto | null,
   localizedText: ReferralLocalizedText,
-  sections: RefereeMoneySections,
   socialEnabled: boolean,
 ): BreakdownRow[] {
   if (persona === 'plain') {
     return [];
   }
 
-  const trading: BreakdownRow = {
-    key: 'trading',
-    iconName: IconName.SwapVertical,
-    label: localizedText.breakdownTrading,
-    description: localizedText.breakdownTradingDescription,
-    amount: musdAmount(
-      selfEarnedLifetime(summary, 'REFERRAL_TRADE_FEE_CASHBACK'),
-    ),
-  };
-  const referrals: BreakdownRow = {
-    key: 'referrals',
-    iconName: IconName.UserCircleAdd,
-    label: localizedText.referrals,
-    description: localizedText.breakdownReferralsDescription,
-    amount: musdAmount(earnedByOthersLifetime(summary, 'REFERRAL_REV_SHARE')),
-  };
-  const social: BreakdownRow = {
-    key: 'social',
-    iconName: IconName.People,
-    label: localizedText.tradingCommissionsSection,
-    description: localizedText.breakdownSocialDescription,
-    amount: musdAmount(earnedByOthersLifetime(summary, 'SOCIAL_FOLLOW_TRADE')),
-  };
-
-  if (persona === 'referrer') {
-    return socialEnabled ? [referrals, social] : [referrals];
-  }
-
+  const sections = moneyEarnSections(roles);
   const rows: BreakdownRow[] = [];
-  if (sections.tradingRebates) {
-    rows.push(trading);
+  if (sections.referrals) {
+    rows.push({
+      key: 'referrals',
+      iconName: IconName.UserCircleAdd,
+      label: localizedText.referrals,
+      description: localizedText.breakdownReferralsDescription,
+      amount: musdAmount(earnedByOthersLifetime(summary, 'REFERRAL_REV_SHARE')),
+    });
   }
-  if (sections.socialRewards && socialEnabled) {
-    rows.push(social);
+  if (sections.tradingRebates) {
+    rows.push({
+      key: 'trading',
+      iconName: IconName.SwapVertical,
+      label: localizedText.breakdownTrading,
+      description: localizedText.breakdownTradingDescription,
+      amount: musdAmount(
+        selfEarnedLifetime(summary, 'REFERRAL_TRADE_FEE_CASHBACK'),
+      ),
+    });
+  }
+  if ((sections.referrals || sections.socialRewards) && socialEnabled) {
+    rows.push({
+      key: 'social',
+      iconName: IconName.People,
+      label: localizedText.tradingCommissionsSection,
+      description: localizedText.breakdownSocialDescription,
+      amount: musdAmount(
+        earnedByOthersLifetime(summary, 'SOCIAL_FOLLOW_TRADE'),
+      ),
+    });
   }
   return rows;
 }
@@ -124,13 +128,13 @@ const BreakdownSkeleton: React.FC<{ rows: number }> = ({ rows }) => {
   const tw = useTailwind();
 
   return (
-    <Box twClassName="gap-4" testID={EARNINGS_TAB_TEST_IDS.BREAKDOWN_SKELETON}>
+    <Box className="gap-4" testID={EARNINGS_TAB_TEST_IDS.BREAKDOWN_SKELETON}>
       {Array.from({ length: rows }, (_, index) => (
         <Box
           key={index}
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-3"
+          className="gap-3"
         >
           <Skeleton style={tw.style('h-10 w-10 rounded-full')} />
           <Skeleton style={tw.style('h-4 w-28 flex-1 rounded-md')} />
@@ -171,20 +175,20 @@ const BreakdownSection: React.FC<{
     <SectionHeader
       // A payload cached before the server added the key has no yourEarnings.
       title={localizedText.yourEarnings ?? localizedText.breakdown}
-      twClassName={followsSection ? 'pt-0 pb-4' : 'pt-4 pb-4'}
+      className={followsSection ? 'pb-4 pt-0' : 'py-4'}
       testID={EARNINGS_TAB_TEST_IDS.BREAKDOWN_HEADER}
     />
-    <Box twClassName="px-4 pb-8">
+    <Box className="px-4 pb-8">
       {loading ? (
         <BreakdownSkeleton rows={rows.length} />
       ) : (
-        <Box twClassName="gap-4" testID={EARNINGS_TAB_TEST_IDS.BREAKDOWN}>
+        <Box className="gap-4" testID={EARNINGS_TAB_TEST_IDS.BREAKDOWN}>
           {rows.map((row) => (
             <Box
               key={row.key}
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="gap-3"
+              className="gap-3"
               testID={`${EARNINGS_TAB_TEST_IDS.BREAKDOWN_ROW}-${row.key}`}
             >
               <AvatarIcon
@@ -193,7 +197,7 @@ const BreakdownSection: React.FC<{
                 severity={AvatarIconSeverity.Neutral}
                 iconProps={{ color: IconColor.IconAlternative }}
               />
-              <Box twClassName="flex-1">
+              <Box className="flex-1">
                 <Text variant={TextVariant.BodyMd}>{row.label}</Text>
                 <Text
                   variant={TextVariant.BodySm}
@@ -212,7 +216,7 @@ const BreakdownSection: React.FC<{
           ))}
         </Box>
       )}
-      {errorBanner ? <Box twClassName="pt-4">{errorBanner}</Box> : null}
+      {errorBanner ? <Box className="pt-4">{errorBanner}</Box> : null}
     </Box>
   </>
 );
@@ -234,7 +238,6 @@ const EarningsTab: React.FC<EarningsTabProps> = ({ profileId, persona }) => {
   const roles = useSelector(
     (state: RootState) => selectReferralMeEntry(state, profileId)?.data?.roles,
   );
-  const sections = refereeMoneySections(roles);
   const earningsSummaryEntry = useSelector((state: RootState) =>
     selectEarningsSummaryEntry(state, profileId),
   );
@@ -262,15 +265,14 @@ const EarningsTab: React.FC<EarningsTabProps> = ({ profileId, persona }) => {
   const errorSource = deriveBreakdownErrorSource(summary.failed, false);
   const rows = breakdownRows(
     persona,
+    roles ?? [],
     summary.data,
     localizedText,
-    sections,
     isSocialV1Enabled,
   );
   const waysToEarnRows = earnActionRows(
-    persona,
+    roles ?? [],
     localizedText,
-    sections,
     isSocialV1Enabled,
   );
   const showWaysToEarn = waysToEarnRows.length > 0;
@@ -310,7 +312,7 @@ const EarningsTab: React.FC<EarningsTabProps> = ({ profileId, persona }) => {
         />
       ) : null}
       {!showBreakdown && errorSource ? (
-        <Box twClassName="px-4 pt-4">
+        <Box className="px-4 pt-4">
           <SummaryErrorBanner
             refreshing={summary.refreshing}
             onRetry={retrySummary}

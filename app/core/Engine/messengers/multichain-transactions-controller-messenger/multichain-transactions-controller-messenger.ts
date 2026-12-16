@@ -32,6 +32,7 @@ export function getMultichainTransactionsControllerMessenger(
       'AccountsController:accountAdded',
       'AccountsController:accountRemoved',
       'AccountsController:accountTransactionsUpdated',
+      'AccountActivityService:transactionUpdated',
     ],
     messenger,
   });

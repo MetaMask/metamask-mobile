@@ -706,6 +706,40 @@ describe('Activity utils :: filterByAddressAndNetwork', () => {
     expect(result).toEqual(true);
   });
 
+  it('keeps a predictKalshiDeposit parent and hides its same-batch companion', () => {
+    const kalshiDeposit = {
+      id: 'kalshi-deposit',
+      batchId: '0x456',
+      chainId: '0x2105',
+      status: TX_SUBMITTED,
+      type: TransactionType.predictKalshiDeposit,
+      txParams: {
+        from: TEST_ADDRESS_ONE,
+        to: TEST_ADDRESS_TWO,
+      },
+      isTransfer: false,
+      transferInformation: undefined,
+    } as Partial<TransactionMeta> as TransactionMeta;
+    const companion = {
+      ...kalshiDeposit,
+      id: 'kalshi-deposit-companion',
+      type: TransactionType.tokenMethodApprove,
+    } as TransactionMeta;
+    const allTransactions = [kalshiDeposit, companion];
+
+    const isShown = (transaction: TransactionMeta) =>
+      filterByAddressAndNetwork(
+        transaction,
+        [],
+        TEST_ADDRESS_ONE,
+        { '0x2105': true },
+        allTransactions,
+      );
+
+    expect(isShown(kalshiDeposit)).toBe(true);
+    expect(isShown(companion)).toBe(false);
+  });
+
   it('returns false if matches bridge destination hash and source is required transaction', () => {
     const transaction = {
       id: '456-123',

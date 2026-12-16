@@ -46,7 +46,6 @@ import {
   selectCurrentCurrency,
 } from '../../../../selectors/currencyRateController';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import Price from '../../AssetOverview/Price/Price';
 import { useTokenDetailsFeedCopyTrade } from '../hooks/useTokenDetailsFeedCopyTrade';
 import PriceChartContext, {
@@ -97,6 +96,10 @@ import { getTdpAnalyticsBase } from '../analytics/getTdpAnalyticsBase';
 import { useLivePriceHeaderDescription } from '../hooks/useLivePriceHeaderDescription';
 import { useTokenCaipAssetId } from '../hooks/useTokenCaipAssetId';
 import { useTokenPrice } from '../hooks/useTokenPrice';
+import {
+  readLiveQuotes,
+  useMarketStats,
+} from '../../../../hooks/assets/market-stats';
 import { useElapsedTime } from '../hooks/useElapsedTime';
 import { useSecurityFacts } from '../hooks/useSecurityFacts';
 import { useTokenSecurityQuery } from '../../Tokens/hooks/useTokenSecurityQuery';
@@ -145,13 +148,13 @@ const TokenDetailsV1TabPlaceholder = ({
   <Box
     flexDirection={BoxFlexDirection.Column}
     alignItems={BoxAlignItems.Center}
-    twClassName="py-8"
+    className="py-8"
     testID={`${TokenDetailsIds.tabPanelPrefix}-${tab}`}
   >
     <Text
       variant={TextVariant.BodyMd}
       color={TextColor.TextAlternative}
-      twClassName="text-center"
+      className="text-center"
     >
       {strings('token_details_v1.tab_placeholder')}
     </Text>
@@ -408,17 +411,28 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   );
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
 
+  const quotedPrice = useTokenPrice({ token });
+  const [liveQuote] = useMarketStats((quotes) =>
+    readLiveQuotes(quotes, [caip19AssetId ?? undefined]),
+  );
+  const currentPrice = liveQuote?.price ?? quotedPrice.currentPrice;
+  let { priceDiff, comparePrice } = quotedPrice;
+  if (
+    liveQuote?.pricePercentChange1d !== undefined &&
+    quotedPrice.timePeriod === '1d' &&
+    currentPrice > 0
+  ) {
+    comparePrice = currentPrice / (1 + liveQuote.pricePercentChange1d / 100);
+    priceDiff = currentPrice - comparePrice;
+  }
   const {
-    currentPrice,
-    priceDiff,
-    comparePrice,
     prices,
     isLoading: isPriceLoading,
     timePeriod,
     setTimePeriod,
     currentCurrency,
     hasInsufficientCoverage,
-  } = useTokenPrice({ token });
+  } = quotedPrice;
 
   const { description: headerDescription, onScrollOffset } =
     useLivePriceHeaderDescription({ currentPrice, currentCurrency });
@@ -495,9 +509,6 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   }, [viewportHeight, tabBarHeight, footerHeight]);
 
   const socialEnabled = useSelector(selectIsSocialV1Enabled);
-  const isTechnicalIndicatorsEnabled = useSelector(
-    selectTokenDetailsTechnicalIndicatorsEnabled,
-  );
   const showSocialTabs = socialEnabled && Boolean(caip19AssetId);
 
   const { handleFeedCopyTrade, feedCopyTradeSheet } =
@@ -831,7 +842,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                   >
                     <Price.Header showPeriodLabel={false} />
 
-                    <Box twClassName="px-4">
+                    <Box className="px-4">
                       <SecuritySocialSection
                         securityVerdict={securityFacts.verdict}
                         securityRiskCount={securityFacts.risks.length}
@@ -845,11 +856,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                       />
                     </Box>
                     {/* The interval bar above the chart adds 8px of its own top padding. */}
-                    <Box
-                      twClassName={
-                        isTechnicalIndicatorsEnabled ? 'pt-4 pb-2' : 'py-4'
-                      }
-                    >
+                    <Box className="pb-2 pt-4">
                       <StatBar
                         variant={variant}
                         stats={tokenStats}

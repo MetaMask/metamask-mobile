@@ -11,6 +11,12 @@ import Engine from '../../../../core/Engine';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { reportPredictError } from '../utils/predictErrorHandler';
+import {
+  arePolymarketReadsBlocked,
+  isPolymarketPauseError,
+  polymarketPauseError,
+} from '../providers/polymarket/edgeBlock';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { PredictCategory, PredictMarket } from '../types';
 import { filterStandaloneMarkets } from '../utils/feed';
 import { getVisiblePredictMarkets } from '../utils/marketStaleness';
@@ -56,6 +62,8 @@ export const usePredictMarketData = (
 
   const nextCursorRef = useRef<string | null>(null);
   const prevEnabledRef = useRef(enabled);
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const prevEdgeBlockedRef = useRef(isEdgeBlocked);
 
   /**
    * When `enabled` goes from false → true (e.g. All Sports pill), avoid one painted frame
@@ -91,6 +99,14 @@ export const usePredictMarketData = (
 
         if (isLoadMore && !afterCursor) {
           setHasMore(false);
+          return;
+        }
+
+        if (arePolymarketReadsBlocked()) {
+          setError(polymarketPauseError().message);
+          if (!isLoadMore) {
+            setMarketData([]);
+          }
           return;
         }
 
@@ -163,6 +179,9 @@ export const usePredictMarketData = (
             // Success - break out of retry loop
             break;
           } catch (engineError) {
+            if (isPolymarketPauseError(engineError)) {
+              throw engineError;
+            }
             retryCount++;
             if (retryCount >= maxRetries) {
               throw engineError;
@@ -239,6 +258,15 @@ export const usePredictMarketData = (
     }
     void fetchMarketData(false);
   }, [category, customQueryParams, fetchMarketData, enabled]);
+
+  useEffect(() => {
+    const wasEdgeBlocked = prevEdgeBlockedRef.current;
+    prevEdgeBlockedRef.current = isEdgeBlocked;
+
+    if (wasEdgeBlocked && !isEdgeBlocked && enabled) {
+      void fetchMarketData(false);
+    }
+  }, [enabled, fetchMarketData, isEdgeBlocked]);
 
   return {
     marketData,

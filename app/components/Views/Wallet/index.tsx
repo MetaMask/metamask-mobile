@@ -90,8 +90,7 @@ import {
   useRoute,
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import type { WalletTabHomeParams } from '../../Nav/Main/types/navigation';
-import { replaceWalletHomeParentParams } from '../../Nav/Main/homeTabFlatParamsBridge';
+import type { HomeTabsParamList } from '../../Nav/Main/types/navigation';
 import { WalletViewSelectorsIDs } from './WalletView.testIds';
 import { useIsGlassSurfaceEnabled } from '../../hooks/useIsGlassSurfaceEnabled';
 import { selectHomeBrandRefreshSurfacesEnabled } from '../../../selectors/featureFlagController/homeBrandRefreshSurfaces';
@@ -110,6 +109,7 @@ import { RootState } from '../../../reducers';
 import { selectSelectedInternalAccount } from '../../../selectors/accountsController';
 import {
   selectChainId,
+  selectEvmChainId,
   selectProviderConfig,
 } from '../../../selectors/networkController';
 import { selectSelectedAccountGroupId } from '../../../selectors/multichainAccounts/accountTreeController';
@@ -117,8 +117,17 @@ import {
   selectShouldShowWalletHomeOnboardingSteps,
   selectWalletHomeOnboardingSteps,
 } from '../../../selectors/onboarding';
-import { selectIsAccountGroupFunded } from '../../../selectors/assets/balances';
+import {
+  selectAccountGroupBalanceForEmptyState,
+  selectIsAccountGroupFunded,
+} from '../../../selectors/assets/balances';
 import { selectAvatarAccountType } from '../../../selectors/settings';
+import { TEST_NETWORK_IDS } from '../../../constants/network';
+import {
+  HOME_FUNDING_LIST_AB_KEY,
+  HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
+  HOME_FUNDING_LIST_VARIANTS,
+} from '../../UI/WalletHomeFundingList/abTestConfig';
 import NotificationsService from '../../../util/notifications/services/NotificationService';
 import { useTheme } from '../../../util/theme';
 import { useAccountGroupName } from '../../hooks/multichainAccounts/useAccountGroupName';
@@ -160,7 +169,7 @@ import { navigateToExploreSearch } from './walletSearchNavigation';
 import { useABTest } from '../../../hooks';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { HomepageScrollContext } from '../Homepage/context/HomepageScrollContext';
-import PullToRefresh from './components/PullToRefresh/PullToRefresh';
+import { PullToRefreshScrollView } from '../../../component-library/components-temp/PullToRefresh';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import type { HomeSectionName } from '../Homepage/hooks/useHomeViewedEvent';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -290,8 +299,7 @@ export const useHomeDeepLinkEffects = (opts: {
     navigation,
   } = opts;
 
-  const route =
-    useRoute<RouteProp<{ params: WalletTabHomeParams }, 'params'>>();
+  const route = useRoute<RouteProp<HomeTabsParamList, 'WalletTabHome'>>();
 
   // Handle tab selection from navigation params (e.g., from deeplinks)
   // This uses useFocusEffect to ensure the tab selection happens when the screen receives focus
@@ -300,16 +308,18 @@ export const useHomeDeepLinkEffects = (opts: {
       const params = route.params;
 
       const clearParams = () => {
-        if (navigation?.setParams && params) {
-          // React-Navigation shallow merges params, so we need to set each param to null to clear them
-          const nullParams: Record<string, null> = {};
-          Object.keys(params).forEach((key) => {
-            nullParams[key] = null;
+        if (params) {
+          // Clear consumed deeplink params before Wallet receives focus again.
+          navigation.setParams({
+            ...('initialTab' in params && { initialTab: null }),
+            ...('shouldSelectPerpsTab' in params && {
+              shouldSelectPerpsTab: null,
+            }),
+            ...('openNetworkSelector' in params && {
+              openNetworkSelector: null,
+            }),
           });
-          navigation.setParams(nullParams);
         }
-
-        replaceWalletHomeParentParams(navigation);
       };
 
       const handleDelayedDeeplinkAction = (action: () => void) => {
@@ -381,8 +391,6 @@ const Wallet = ({
 
   const inWalletHomePostOnboardingFlow = shouldShowWalletHomeOnboardingSteps;
 
-  const showWalletHomeMainActions = !inWalletHomePostOnboardingFlow;
-
   const [refreshing, setRefreshing] = useState(false);
   /** Pauses checklist Rive while Wallet finishes the coordinated post-onboarding handoff. */
   const [postOnboardingExitAnimating, setPostOnboardingExitAnimating] =
@@ -435,10 +443,12 @@ const Wallet = ({
     selectIsMoneyDepositBrazeCampaignEnabledFlag,
   );
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
-  const showMoneyBalanceCard =
-    isMoneyAccountEnabled && !inWalletHomePostOnboardingFlow;
 
   const chainId = useSelector(selectChainId);
+  const selectedEvmChainId = useSelector(selectEvmChainId);
+  const accountGroupBalanceForEmptyState = useSelector(
+    selectAccountGroupBalanceForEmptyState,
+  );
 
   const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
 
@@ -652,7 +662,9 @@ const Wallet = ({
       actionButtonOnPress: () => {
         storePrivacyPolicyClickedOrClosed();
         toast.dismiss();
-        void Linking.openURL(CONSENSYS_PRIVACY_POLICY);
+        Linking.openURL(CONSENSYS_PRIVACY_POLICY).catch((error) =>
+          Logger.error(error as Error, 'Error opening privacy policy URL'),
+        );
       },
     });
   }, [
@@ -722,6 +734,34 @@ const Wallet = ({
       isBalanceBreakdownEnabled,
       balanceBreakdownVariantName,
     );
+  // Assignment only — exposure stays on the funding-list surfaces.
+  const { variant: homeFundingListVariant } = useABTest(
+    HOME_FUNDING_LIST_AB_KEY,
+    HOME_FUNDING_LIST_VARIANTS,
+    {
+      ...HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
+      trackExposure: false,
+    },
+  );
+  // Non-breakdown path only; HomepageBalanceBreakdown hides chrome when enabled.
+  // Wait for the latched load (same signal as AccountGroupBalance) so treatment
+  // does not hide actions while the balance row is still a loading skeleton.
+  const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedEvmChainId);
+  const shouldShowZeroBalanceEmpty =
+    assetsHaveLoaded &&
+    accountGroupBalanceForEmptyState?.totalBalanceInUserCurrency === 0 &&
+    !isCurrentNetworkTestnet;
+  const hideChromeForZeroBalanceFundingList =
+    !inWalletHomePostOnboardingFlow &&
+    !isBalanceBreakdownEnabled &&
+    shouldShowZeroBalanceEmpty &&
+    homeFundingListVariant.showFundingList;
+  const showWalletHomeMainActions =
+    !inWalletHomePostOnboardingFlow && !hideChromeForZeroBalanceFundingList;
+  const showMoneyBalanceCard =
+    isMoneyAccountEnabled &&
+    !inWalletHomePostOnboardingFlow &&
+    !hideChromeForZeroBalanceFundingList;
 
   const {
     isCompactHeader,
@@ -1081,7 +1121,11 @@ const Wallet = ({
       useSearchHeaderLayout={isSearchHeaderEnabled}
       isSearchReturnTransitionActive={Boolean(homepageSearchReturnTransition)}
       showSearchPastePill={showPastePill}
-      handleSearchPastePress={handlePastePress}
+      handleSearchPastePress={(origin) => {
+        handlePastePress(origin).catch((error) =>
+          Logger.error(error as Error, 'Error handling homepage search paste'),
+        );
+      }}
       handleActivityPress={handleActivityPress}
       handleCardPress={handleCardPress}
       handleHamburgerPress={handleHamburgerPress}
@@ -1188,7 +1232,11 @@ const Wallet = ({
   const walletHomeMainAssetDetailsActions = showWalletHomeMainActions ? (
     actionButtonsGridVariant.layout === 'eightCircular' ? (
       <HomepageActionButtonsGrid
-        onSend={onSendWithoutTracking}
+        onSend={() => {
+          onSendWithoutTracking().catch((error) =>
+            Logger.error(error as Error, 'Error initiating send flow'),
+          );
+        }}
         onReceive={onReceiveWithoutTracking}
         rowOrder={actionButtonsGridVariant.rowOrder}
       />
@@ -1197,7 +1245,11 @@ const Wallet = ({
         displayBuyButton={displayBuyButton}
         displaySwapsButton={displaySwapsButton}
         onReceive={onReceive}
-        onSend={onSend}
+        onSend={() => {
+          onSend().catch((error) =>
+            Logger.error(error as Error, 'Error initiating send flow'),
+          );
+        }}
         buyButtonActionID={WalletViewSelectorsIDs.WALLET_BUY_BUTTON}
         swapButtonActionID={WalletViewSelectorsIDs.WALLET_SWAP_BUTTON}
         sendButtonActionID={WalletViewSelectorsIDs.WALLET_SEND_BUTTON}
@@ -1208,18 +1260,22 @@ const Wallet = ({
     )
   ) : null;
 
-  const homepageDiscoveryPills = showDiscoveryPills ? (
-    <HomepageDiscoveryPills iconStyle={discoveryPillsIconStyle} />
-  ) : null;
+  // Match breakdown treatment: hide discovery pills with the funding list.
+  const homepageDiscoveryPills =
+    showDiscoveryPills && !hideChromeForZeroBalanceFundingList ? (
+      <HomepageDiscoveryPills iconStyle={discoveryPillsIconStyle} />
+    ) : null;
 
   // The fund step can outlast incoming funds, so check both (TMCU-1264).
   const hideGrowthBannerForChecklist =
     inWalletHomePostOnboardingFlow &&
     (walletHomeOnboardingStepIndex === 0 || !isAccountGroupFunded);
 
-  // Hide growth banners when money account is enabled but user is geo-blocked.
+  // Hide growth banners when money account is enabled but user is geo-blocked,
+  // and match breakdown treatment by clearing them for the zero-balance list.
   const growthBanner =
     !hideGrowthBannerForChecklist &&
+    !hideChromeForZeroBalanceFundingList &&
     (!isMoneyAccountEnabled || isMoneyAccountVisible)
       ? homeGrowthBannerContent
       : null;
@@ -1252,13 +1308,13 @@ const Wallet = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-1"
+          className="gap-1"
         >
           <CustomText
             variant={TextVariant.HeadingSm}
             fontWeight={FontWeight.Regular}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
             testID={WalletViewSelectorsIDs.WALLET_ACCOUNT_NAME_HEADING}
           >
             {displayName}
@@ -1286,7 +1342,7 @@ const Wallet = ({
       ) : null}
       {compactHeaderAccountName}
       {isSearchHeaderEnabled && inWalletHomePostOnboardingFlow && (
-        <Box paddingTop={4} twClassName="flex-none" />
+        <Box paddingTop={4} className="flex-none" />
       )}
     </>
   ) : (
@@ -1306,7 +1362,9 @@ const Wallet = ({
         {walletHomeMainAssetDetailsActions}
         {growthBanner}
         {homepageDiscoveryPills}
-        {showMoneyBalanceCard && <MoneyBalanceCard isGlass={isHomeGlass} />}
+        {showMoneyBalanceCard && (
+          <MoneyBalanceCard isGlass={isHomeGlass} pollingEnabled={isFocused} />
+        )}
       </Box>
     </>
   );
@@ -1365,7 +1423,14 @@ const Wallet = ({
                     homepageSearchReturnTransition,
                   )}
                   showSearchPastePill={showPastePill}
-                  handleSearchPastePress={handlePastePress}
+                  handleSearchPastePress={() => {
+                    handlePastePress().catch((error) =>
+                      Logger.error(
+                        error as Error,
+                        'Error handling homepage search paste',
+                      ),
+                    );
+                  }}
                   touchAreaSlop={touchAreaSlop}
                   scrollY={homepageScrollY}
                   titleSectionHeight={accountNameSectionBottom}
@@ -1403,10 +1468,11 @@ const Wallet = ({
                 <HomepageScrollContext.Provider
                   value={homepageScrollContextValue}
                 >
-                  <PullToRefresh
+                  <PullToRefreshScrollView
                     ref={scrollViewRef}
                     refreshing={refreshing}
                     onRefresh={handleRefresh}
+                    isActive={isFocused}
                     indicatorTopInset={viewportTopInset}
                     refreshControlTopInset={floatingHeaderInset}
                     indicatorBottomInset={
@@ -1432,7 +1498,7 @@ const Wallet = ({
                         balanceBreakdownSectionProps
                       }
                     />
-                  </PullToRefresh>
+                  </PullToRefreshScrollView>
                 </HomepageScrollContext.Provider>
               </View>
             </>

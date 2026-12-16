@@ -4,7 +4,6 @@ import Logger from '../../../util/Logger';
 export interface MoneyMfaStoreState {
   // Stands in for the MPC account state.
   isMoneyAccountMfaEnabled: boolean;
-  isMigrationBannerDismissed: boolean;
   isHomePromptDismissed: boolean;
   hasUnseenEnabledConfirmation: boolean;
 }
@@ -13,7 +12,6 @@ export const MONEY_MFA_STORAGE_KEY = '@MetaMask:moneyMfa';
 
 const initialState: MoneyMfaStoreState = {
   isMoneyAccountMfaEnabled: false,
-  isMigrationBannerDismissed: false,
   isHomePromptDismissed: false,
   hasUnseenEnabledConfirmation: false,
 };
@@ -26,13 +24,11 @@ const readPersisted = (): Partial<MoneyMfaStoreState> => {
     }
     const {
       isMoneyAccountMfaEnabled,
-      isMigrationBannerDismissed,
       isHomePromptDismissed,
       hasUnseenEnabledConfirmation,
     } = JSON.parse(raw);
     return {
       isMoneyAccountMfaEnabled: Boolean(isMoneyAccountMfaEnabled),
-      isMigrationBannerDismissed: Boolean(isMigrationBannerDismissed),
       isHomePromptDismissed: Boolean(isHomePromptDismissed),
       hasUnseenEnabledConfirmation: Boolean(hasUnseenEnabledConfirmation),
     };

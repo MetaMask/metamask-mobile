@@ -1,37 +1,19 @@
-import { IconColor } from '@metamask/design-system-react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { IconName } from '../../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../../component-library/components/Toast/Toast.types';
-import ToastService from '../../../../../core/ToastService';
 
 export function showRecurringOrderCreatedToast(): void {
-  ToastService.showToast({
-    variant: ToastVariants.Icon,
-    iconName: IconName.Confirmation,
-    iconColor: IconColor.SuccessDefault,
-    hasNoTimeout: false,
-    labelOptions: [
-      {
-        label: strings('bridge.recurring.order_created_toast_title'),
-        isBold: true,
-      },
-      { label: '\n' },
-      { label: strings('bridge.recurring.order_created_toast_body') },
-    ],
+  toast({
+    severity: ToastSeverity.Success,
+    title: strings('bridge.recurring.order_created_toast_title'),
+    description: strings('bridge.recurring.order_created_toast_body'),
+    showCloseButton: false,
   });
 }
 
 export function showRecurringOrderCanceledToast(): void {
-  ToastService.showToast({
-    variant: ToastVariants.Icon,
-    iconName: IconName.Error,
-    iconColor: IconColor.ErrorDefault,
-    hasNoTimeout: false,
-    labelOptions: [
-      {
-        label: strings('bridge.recurring.order_canceled_toast_title'),
-        isBold: true,
-      },
-    ],
+  toast({
+    severity: ToastSeverity.Danger,
+    title: strings('bridge.recurring.order_canceled_toast_title'),
+    showCloseButton: false,
   });
 }

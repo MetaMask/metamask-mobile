@@ -3,6 +3,7 @@ export {
   formatGameStartShort,
   getEventGame,
   getGameTeamOrder,
+  getGameTeamPresentation,
   getTeamAbbreviation,
 } from './createGamePresentation';
 export {
@@ -13,7 +14,6 @@ export { getGameMoneylineMarkets } from './getGameMoneylineMarkets';
 export {
   findGameTradingQuote,
   findWinnerMarketQuotes,
-  toGameTradingQuote,
   type WinnerMarketQuotes,
 } from './findWinnerMarketQuotes';
 export type {

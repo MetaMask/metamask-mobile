@@ -2,6 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import { createLogger } from '../../framework/logger';
+import { summarizeApiCallsByStep } from '../utils/attributeApiCallsToSteps';
 import type {
   ReportData,
   MetricsEntry,
@@ -100,6 +101,21 @@ export class JsonReportGenerator {
       }
 
       const profilingPath = path.join(profilingDir, `${baseName}.json`);
+
+      let rawHarFile: string | null = null;
+      if (metric.rawNetworkHar != null) {
+        const harsDir = path.join(reportsDir, 'network-hars');
+        if (!fs.existsSync(harsDir)) {
+          fs.mkdirSync(harsDir, { recursive: true });
+        }
+        const harFileName = `${baseName.replace(/^app-profiling-/, 'network-har-')}.har`;
+        const harPath = path.join(harsDir, harFileName);
+        fs.writeFileSync(harPath, JSON.stringify(metric.rawNetworkHar));
+        rawHarFile = path.posix.join('network-hars', harFileName);
+        logger.info(`Raw network HAR saved: ${harPath}`);
+        writtenFiles.push(harPath);
+      }
+
       const artifact: AppProfilingArtifact = {
         testName: metric.testName,
         projectName: metric.projectName ?? null,
@@ -111,6 +127,17 @@ export class JsonReportGenerator {
         profilingData: metric.profilingData ?? null,
         apiCalls: metric.apiCalls ?? null,
         apiCallsError: metric.apiCallsError ?? null,
+        rawHarFile,
+        testStartedAt: metric.testStartedAt ?? null,
+        testEndedAt: metric.testEndedAt ?? null,
+        stepWindows: (metric.steps ?? []).map(
+          ({ name, startedAt, endedAt }) => ({
+            name,
+            startedAt,
+            endedAt,
+          }),
+        ),
+        apiCallsSummary: summarizeApiCallsByStep(metric),
       };
 
       fs.writeFileSync(profilingPath, JSON.stringify(artifact, null, 2));
@@ -165,7 +192,10 @@ export class JsonReportGenerator {
         reportsDir,
         `performance-metrics-${testName}-${safeDeviceName}-${deviceData.device.osVersion}${providerSuffix}.json`,
       );
-      fs.writeFileSync(jsonPath, JSON.stringify(deviceData.metrics, null, 2));
+      const serializableMetrics = deviceData.metrics.map(
+        ({ rawNetworkHar: _rawNetworkHar, ...rest }) => rest,
+      );
+      fs.writeFileSync(jsonPath, JSON.stringify(serializableMetrics, null, 2));
       logger.info(`Device-specific report saved: ${jsonPath}`);
       writtenFiles.push(jsonPath);
     });

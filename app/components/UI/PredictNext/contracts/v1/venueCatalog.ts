@@ -4,6 +4,8 @@ import {
   enums,
   is,
   literal,
+  number,
+  object,
   optional,
   record,
   refine,
@@ -25,6 +27,7 @@ import {
   type PredictVenueFeedScreenTab,
   type PredictVenueHome,
   type PredictVenueId,
+  type PredictVenueRestriction,
 } from '../../types';
 
 const nonEmptyString = refine(
@@ -54,7 +57,39 @@ const venueCatalogSchema = type({
   searchSupported: boolean(),
   screens: optional(unknown()),
   home: optional(unknown()),
+  restrictions: optional(unknown()),
+  funding: optional(unknown()),
 });
+
+const depositPolicySchema = type({
+  minimumAmount: string(),
+  amountCurrency: literal('USD'),
+  amountDecimals: refine(
+    number(),
+    'DepositRequestScale',
+    (value) => Number.isInteger(value) && value >= 0 && value <= 6,
+  ),
+});
+
+const fundingSchema = type({ deposit: depositPolicySchema });
+
+const parseFunding = (value: unknown): PredictVenueCatalog['funding'] => {
+  if (!is(value, fundingSchema)) {
+    return undefined;
+  }
+  const { minimumAmount, amountCurrency, amountDecimals } = value.deposit;
+  if (
+    !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,6})?$/u.test(minimumAmount) ||
+    !/[1-9]/u.test(minimumAmount)
+  ) {
+    return undefined;
+  }
+  const [, fraction = ''] = minimumAmount.split('.');
+  if (/[1-9]/u.test(fraction.slice(amountDecimals))) {
+    return undefined;
+  }
+  return { deposit: { minimumAmount, amountCurrency, amountDecimals } };
+};
 
 const feedScreenTabSchema = type({
   id: kebabCase,
@@ -169,8 +204,8 @@ const parseOptionalField = <Field extends string, Value>(
  * The Categories whose entry is a Feed key in the parsed `feeds`, in catalog
  * order, without repeats. Anything else is dropped and logged, never thrown:
  * a non-string entry, a key that is not in `feeds`, a repeat, or a
- * `categories` that is not an array. A missing field is a catalog from before
- * PRED-1485 and means no Categories.
+ * `categories` that is not an array. A missing field is an older catalog
+ * and means no Categories.
  */
 const parseCategories = (
   value: unknown,
@@ -199,7 +234,7 @@ const parseCategories = (
 };
 
 /**
- * Feed ID by Feed key. The Predict API owns the vocabulary (PRED-1522), so
+ * Feed ID by Feed key. The Predict API owns the vocabulary, so
  * any kebab-case key is kept. A key that is not kebab-case, or has no Feed
  * ID, is dropped and logged, never thrown: one bad entry must not take every
  * Predict surface down with the catalog.
@@ -246,12 +281,12 @@ const parseFeedScreenTabs = (
 };
 
 /**
- * The Feed Screens, in catalog order (PRED-1525). A malformed or repeated
+ * The Feed Screens, in catalog order. A malformed or repeated
  * screen, a malformed tab, a tab on a Feed key missing from `feeds`, and a
  * screen left without tabs are dropped and logged, never thrown. A
  * `subtitle` or `icon` that is not a non-empty string is dropped and logged,
- * and its screen kept. A missing field is a catalog from before PRED-1525 and
- * means no screens.
+ * and its screen kept. A missing field is an older catalog and means no
+ * screens.
  */
 const parseFeedScreens = (
   value: unknown,
@@ -437,7 +472,7 @@ const fitHomeFeedReads = (
 };
 
 /**
- * PredictNext Home's sections in catalog order (PRED-1527). The API adds
+ * PredictNext Home's sections in catalog order. The API adds
  * section kinds and fields after a build ships, so nothing here rejects the
  * catalog. A section is dropped and logged when it is malformed, of an
  * unknown kind, reads a Feed key missing from `feeds`, repeats an earlier
@@ -447,9 +482,9 @@ const fitHomeFeedReads = (
  * `feeds`, or repeated, is dropped and logged and the section kept. A `screen` is kept even when
  * `screens` lacks it: the header looks it up and opens nothing without it.
  * Trending's `title` must be a non-empty string, and a Trending or preview
- * `limit` an integer, clamped into 1 to 10 (PRED-1606); an unusable one is
+ * `limit` an integer, clamped into 1 to 10; an unusable one is
  * dropped and logged, and its section kept.
- * A missing field is a catalog from before PRED-1527 and means no Home
+ * A missing field is an older catalog and means no Home
  * sections; so does a `home` that is not an object with a `sections` array,
  * which is logged.
  */
@@ -512,13 +547,106 @@ const optionalHome = (
   home: PredictVenueHome | undefined,
 ): { home?: PredictVenueHome } => (home ? { home } : {});
 
+const COUNTRY_CODE = /^[A-Z]{2}$/;
+const REGION_CODE = /^[A-Z]{2}-[A-Z0-9]{1,3}$/;
+
+const countryCode = refine(string(), 'CountryCode', (value) =>
+  COUNTRY_CODE.test(value),
+);
+
+// `object` refuses unknown fields: every optional field narrows a deny rule,
+// so a rule read without one would block more than its author meant.
+const allowRestrictionSchema = object({
+  effect: literal('allow'),
+  country: countryCode,
+});
+
+const denyRestrictionSchema = object({
+  effect: literal('deny'),
+  country: countryCode,
+  region: optional(
+    refine(string(), 'RegionCode', (value) => REGION_CODE.test(value)),
+  ),
+  categories: optional(array(nonEmptyString)),
+});
+
+/**
+ * One location rule, or undefined when mobile can't read it: an unknown
+ * effect or field, a malformed code, a `region` outside its `country`, an
+ * allow rule with a region or categories, or empty categories (contract:
+ * va-mmcx-predict-api `docs/VENUE_RESTRICTIONS.md`).
+ */
+const parseRestriction = (
+  entry: unknown,
+): PredictVenueRestriction | undefined => {
+  if (is(entry, allowRestrictionSchema)) {
+    return { effect: 'allow', country: entry.country };
+  }
+  if (!is(entry, denyRestrictionSchema)) {
+    return undefined;
+  }
+  const { country, region, categories } = entry;
+  if (region !== undefined && !region.startsWith(`${country}-`)) {
+    return undefined;
+  }
+  if (categories?.length === 0) {
+    return undefined;
+  }
+  return {
+    effect: 'deny',
+    country,
+    ...(region === undefined ? {} : { region }),
+    ...(categories === undefined
+      ? {}
+      : { categories: [...new Set(categories)] }),
+  };
+};
+
+const isAllowEntry = (entry: unknown): boolean =>
+  (entry as { effect?: unknown } | null | undefined)?.effect === 'allow';
+
+/**
+ * The Venue's location rules, in catalog order. A rule mobile can't read is
+ * dropped and logged, never thrown, and so is a `restrictions` that is not an
+ * array; a dropped allow rule also drops the other allow rules. A missing
+ * field means no rules. Dropping can only open the Venue wider, and Kalshi
+ * still decides at order time.
+ */
+const parseRestrictions = (
+  value: unknown,
+  venueId: PredictVenueId,
+): PredictVenueRestriction[] => {
+  if (value === undefined) {
+    return [];
+  }
+  const restrictions: PredictVenueRestriction[] = [];
+  const dropped: unknown[] = Array.isArray(value) ? [] : [value];
+  const entries: unknown[] = Array.isArray(value) ? value : [];
+  let droppedAllowRule = false;
+  for (const entry of entries) {
+    const restriction = parseRestriction(entry);
+    if (restriction) {
+      restrictions.push(restriction);
+    } else {
+      dropped.push(entry);
+      droppedAllowRule ||= isAllowEntry(entry);
+    }
+  }
+  logDropped(venueId, dropped, ['restriction', 'restrictions']);
+  // Without the allow rule it couldn't read, the others would shrink the
+  // allowed area, so the Venue keeps no allow rules. Deny rules still apply.
+  return droppedAllowRule
+    ? restrictions.filter(({ effect }) => effect !== 'allow')
+    : restrictions;
+};
+
 /**
  * Parses a Venue catalog for `expectedVenueId`. Unknown actions are dropped.
- * Feed entries, Categories, Feed Screens, Home sections and their optional
- * fields are checked one by one, and a bad one is dropped and logged (see
- * their parsers). Anything else structurally
- * wrong, or a catalog for another Venue, throws `INVALID_RESPONSE`, so a
- * caller that fails closed enables nothing.
+ * Feed entries, Categories, Feed Screens, Home sections, restrictions and
+ * their optional fields are checked one by one, and a bad one is dropped and
+ * logged (see their parsers). Anything else structurally wrong, or a catalog
+ * for another Venue, throws `INVALID_RESPONSE`, so a caller that fails closed
+ * enables nothing.
  */
 export const parsePredictVenueCatalog = (
   value: unknown,
@@ -536,6 +664,9 @@ export const parsePredictVenueCatalog = (
   ] as PredictVenueAction[];
 
   const feeds = parseFeeds(value.feeds, expectedVenueId);
+  const funding = actions.includes('deposit')
+    ? parseFunding(value.funding)
+    : undefined;
 
   return {
     venueId: expectedVenueId,
@@ -543,10 +674,12 @@ export const parsePredictVenueCatalog = (
       ? { environment: value.environment }
       : {}),
     actions,
+    ...(funding ? { funding } : {}),
     feeds,
     categories: parseCategories(value.categories, feeds, expectedVenueId),
     searchSupported: value.searchSupported,
     screens: parseFeedScreens(value.screens, feeds, expectedVenueId),
     ...optionalHome(parseHome(value.home, feeds, expectedVenueId)),
+    restrictions: parseRestrictions(value.restrictions, expectedVenueId),
   };
 };

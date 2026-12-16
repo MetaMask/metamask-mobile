@@ -2,6 +2,7 @@ import React from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet } from 'react-native';
 import {
+  BadgeNetwork,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
@@ -52,23 +53,108 @@ const markStyle = StyleSheet.create({
   clip: { overflow: 'hidden' as const },
 });
 
+/**
+ * Outer size of a BadgeNetwork: the 16px Xs avatar plus its 1px
+ * background-default ring on each side.
+ */
+const BADGE_OUTER_SIZE_PX = 18;
+
 /** Later marks paint above earlier ones. Two logos is the maximum. */
 const STACKED_LOGO_Z_CLASS = ['z-10', 'z-20'] as const;
 
+interface StackedLogoProps {
+  providerId: PerpsProviderLogoId;
+  /** Stacking class; later logos paint above earlier ones. */
+  zClass: string;
+  /** True when the next logo overlaps this one from the right. */
+  isCoveredByNextLogo: boolean;
+}
+
 /**
- * One exchange mark, or the Hyperliquid and Lighter marks overlapped.
- * Marks are squared with a hairline border, per the designs (2px radius on
- * a 12px badge, 8px on 40px). The accessible name is the exchange names
- * from PROVIDER_DISPLAY_INFO.
+ * A squared venue mark with a hairline border (2px radius on a 12px mark,
+ * 8px on 40px).
  */
-const PerpsProviderLogos: React.FC<PerpsProviderLogosProps> = ({
-  providerIds,
-  size = PERPS_AVAILABLE_BALANCE_LOGO_SIZE,
-  isDecorative = false,
-  testID = PerpsProviderLogosSelectorsIDs.CONTAINER,
-  twClassName,
+const ProviderMark: React.FC<StackedLogoProps & { size: number }> = ({
+  providerId,
+  zClass,
+  isCoveredByNextLogo,
+  size,
 }) => {
   const { colors } = useTheme();
+  return (
+    <Box
+      accessible={false}
+      testID={PROVIDER_LOGO_TEST_IDS[providerId]}
+      className={zClass}
+      style={[
+        markStyle.clip,
+        {
+          width: size,
+          height: size,
+          borderRadius: markRadiusPx(size),
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: colors.border.muted,
+          ...(isCoveredByNextLogo
+            ? { marginRight: -stackedOverlapPx(size) }
+            : {}),
+        },
+      ]}
+    >
+      <Image
+        source={VENUE_DISPLAY[providerId].logo}
+        style={markStyle.fill}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        allowDownscaling={false}
+        transition={0}
+        placeholder={null}
+        autoplay={false}
+      />
+    </Box>
+  );
+};
+
+/**
+ * The same BadgeNetwork as the token-row venue badge (PerpsTokenLogo): 6px
+ * radius and a 1px background-default ring, so the market-count stack
+ * matches the badges in the list below.
+ */
+const ProviderBadge: React.FC<StackedLogoProps> = ({
+  providerId,
+  zClass,
+  isCoveredByNextLogo,
+}) => (
+  <Box
+    accessible={false}
+    testID={PROVIDER_LOGO_TEST_IDS[providerId]}
+    className={zClass}
+    style={
+      isCoveredByNextLogo
+        ? { marginRight: -stackedOverlapPx(BADGE_OUTER_SIZE_PX) }
+        : undefined
+    }
+  >
+    <BadgeNetwork
+      src={VENUE_DISPLAY[providerId].logo}
+      name={PROVIDER_DISPLAY_INFO[providerId].name}
+      accessible={false}
+    />
+  </Box>
+);
+
+/**
+ * One exchange mark, or the Hyperliquid and Lighter marks overlapped.
+ * `appearance="mark"` (default) draws squared marks at `size`;
+ * `appearance="badge"` draws the fixed-size BadgeNetwork used by the token
+ * rows. The accessible name is the exchange names from PROVIDER_DISPLAY_INFO.
+ */
+const PerpsProviderLogos: React.FC<PerpsProviderLogosProps> = (props) => {
+  const {
+    providerIds,
+    isDecorative = false,
+    testID = PerpsProviderLogosSelectorsIDs.CONTAINER,
+    className,
+  } = props;
   const drawableIds = providerIds.filter(isDrawableLogoId);
   if (drawableIds.length === 0) {
     return null;
@@ -88,45 +174,25 @@ const PerpsProviderLogos: React.FC<PerpsProviderLogosProps> = ({
       importantForAccessibility={isDecorative ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={isDecorative}
       testID={testID}
-      twClassName={twClassName}
+      className={className}
     >
       {drawableIds.map((providerId, index) => {
-        const isCoveredByNextLogo = index < drawableIds.length - 1;
-        const zClass =
-          STACKED_LOGO_Z_CLASS[
-            Math.min(index, STACKED_LOGO_Z_CLASS.length - 1)
-          ];
-        return (
-          <Box
+        const logoProps: StackedLogoProps = {
+          providerId,
+          zClass:
+            STACKED_LOGO_Z_CLASS[
+              Math.min(index, STACKED_LOGO_Z_CLASS.length - 1)
+            ],
+          isCoveredByNextLogo: index < drawableIds.length - 1,
+        };
+        return props.appearance === 'badge' ? (
+          <ProviderBadge key={providerId} {...logoProps} />
+        ) : (
+          <ProviderMark
             key={providerId}
-            accessible={false}
-            testID={PROVIDER_LOGO_TEST_IDS[providerId]}
-            twClassName={zClass}
-            style={[
-              markStyle.clip,
-              {
-                width: size,
-                height: size,
-                borderRadius: markRadiusPx(size),
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: colors.border.muted,
-                ...(isCoveredByNextLogo
-                  ? { marginRight: -stackedOverlapPx(size) }
-                  : {}),
-              },
-            ]}
-          >
-            <Image
-              source={VENUE_DISPLAY[providerId].logo}
-              style={markStyle.fill}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-              allowDownscaling={false}
-              transition={0}
-              placeholder={null}
-              autoplay={false}
-            />
-          </Box>
+            {...logoProps}
+            size={props.size ?? PERPS_AVAILABLE_BALANCE_LOGO_SIZE}
+          />
         );
       })}
     </Box>

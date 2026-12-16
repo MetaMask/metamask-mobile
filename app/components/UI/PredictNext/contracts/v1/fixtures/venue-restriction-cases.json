@@ -1,0 +1,183 @@
+{
+  "description": "How a Venue's restrictions combine for a user location and a market category (docs/VENUE_RESTRICTIONS.md). Shared with the PRED-1687 mobile tests. `restrictions` null means the field is missing; `location` null means unknown; a location without `region` is known only by its country. `result` is `allowed`, `blocked_venue` (every market) or `blocked_category` (this market's category).",
+  "cases": [
+    {
+      "name": "allow US, a US state",
+      "restrictions": [{ "effect": "allow", "country": "US" }],
+      "location": { "country": "US", "region": "US-CA" },
+      "category": "sports",
+      "result": "allowed"
+    },
+    {
+      "name": "allow US, another country",
+      "restrictions": [{ "effect": "allow", "country": "US" }],
+      "location": { "country": "PT" },
+      "category": "politics",
+      "result": "blocked_venue"
+    },
+    {
+      "name": "allow US, unknown location",
+      "restrictions": [{ "effect": "allow", "country": "US" }],
+      "location": null,
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "allow US, the US with an unknown region",
+      "restrictions": [{ "effect": "allow", "country": "US" }],
+      "location": { "country": "US" },
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "no rules",
+      "restrictions": [],
+      "location": { "country": "PT" },
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "field missing",
+      "restrictions": null,
+      "location": { "country": "PT" },
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "allow US, deny US-UT, in Utah",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        { "effect": "deny", "country": "US", "region": "US-UT" }
+      ],
+      "location": { "country": "US", "region": "US-UT" },
+      "category": "politics",
+      "result": "blocked_venue"
+    },
+    {
+      "name": "allow US, deny US-UT, the US with an unknown region",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        { "effect": "deny", "country": "US", "region": "US-UT" }
+      ],
+      "location": { "country": "US" },
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "allow US, deny US-MI sports, a sports market in Michigan",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        {
+          "effect": "deny",
+          "country": "US",
+          "region": "US-MI",
+          "categories": ["sports"]
+        }
+      ],
+      "location": { "country": "US", "region": "US-MI" },
+      "category": "sports",
+      "result": "blocked_category"
+    },
+    {
+      "name": "allow US, deny US-MI sports, another market in Michigan",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        {
+          "effect": "deny",
+          "country": "US",
+          "region": "US-MI",
+          "categories": ["sports"]
+        }
+      ],
+      "location": { "country": "US", "region": "US-MI" },
+      "category": "financials",
+      "result": "allowed"
+    },
+    {
+      "name": "allow US, deny US-MI sports, a sports market in another state",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        {
+          "effect": "deny",
+          "country": "US",
+          "region": "US-MI",
+          "categories": ["sports"]
+        }
+      ],
+      "location": { "country": "US", "region": "US-OH" },
+      "category": "sports",
+      "result": "allowed"
+    },
+    {
+      "name": "deny PT, in Portugal",
+      "restrictions": [{ "effect": "deny", "country": "PT" }],
+      "location": { "country": "PT" },
+      "category": "politics",
+      "result": "blocked_venue"
+    },
+    {
+      "name": "deny PT, in Spain",
+      "restrictions": [{ "effect": "deny", "country": "PT" }],
+      "location": { "country": "ES" },
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "deny wins over allow",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        { "effect": "deny", "country": "US" }
+      ],
+      "location": { "country": "US", "region": "US-CA" },
+      "category": "politics",
+      "result": "blocked_venue"
+    },
+    {
+      "name": "a rule with an unknown effect is skipped",
+      "restrictions": [{ "effect": "block", "country": "PT" }],
+      "location": { "country": "PT" },
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "a deny rule with an unknown field is skipped whole, not widened",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        { "effect": "deny", "country": "US", "region": "US-NY", "minAge": 21 }
+      ],
+      "location": { "country": "US", "region": "US-NY" },
+      "category": "sports",
+      "result": "allowed"
+    },
+    {
+      "name": "an unreadable allow rule opens the Venue",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        { "effect": "allow", "country": "usa" }
+      ],
+      "location": { "country": "PT" },
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "an allow rule with a region is unreadable and opens the Venue",
+      "restrictions": [
+        { "effect": "allow", "country": "US", "region": "US-CA" }
+      ],
+      "location": { "country": "PT" },
+      "category": "politics",
+      "result": "allowed"
+    },
+    {
+      "name": "an unreadable allow rule leaves the deny rules in force",
+      "restrictions": [
+        { "effect": "allow", "country": "US" },
+        { "effect": "allow", "country": "GB", "note": "unknown field" },
+        { "effect": "deny", "country": "PT" }
+      ],
+      "location": { "country": "PT" },
+      "category": "politics",
+      "result": "blocked_venue"
+    }
+  ]
+}

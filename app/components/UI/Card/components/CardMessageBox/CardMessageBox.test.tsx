@@ -36,14 +36,14 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.cashback_screen.funding_required.confirm_button_label':
         'Set up funding',
       'card.cashback_screen.money_account_required.title':
-        'Set up Money Account',
+        'Set up MetaMask Money',
       'card.cashback_screen.money_account_required.description':
-        'You need a linked Money Account before redeeming cashback.',
+        'Link MetaMask Money to redeem your mUSD back.',
       'card.cashback_screen.money_account_required.confirm_button_label':
-        'Set up Money Account',
+        'Set up MetaMask Money',
       'card.credit_banner.title': 'Refund balance: {{amount}}',
       'card.credit_banner.description':
-        'Spend it or move it to your Money account to keep earning on your balance.',
+        'Spend it or move it to MetaMask Money to keep earning on your balance.',
       'card.credit_banner.confirm_button_label': 'Move funds',
       'card.uk_migration_soft.title': 'Update your MetaMask Card',
       'card.uk_migration_soft.description':
@@ -73,9 +73,11 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_home.messages.setup_incomplete.descriptions.funding':
         'Approve funding so you can start spending.',
       'card.card_home.messages.setup_incomplete.descriptions.rejected':
-        'Continue to see details or contact support.',
+        'See details or contact support if you have questions.',
       'card.card_home.messages.setup_incomplete.confirm_button_label':
         'Continue',
+      'card.card_home.messages.setup_incomplete.rejected_confirm_button_label':
+        'See details',
     };
     let value = mockStrings[key] || key;
     if (params) {
@@ -281,9 +283,9 @@ describe('CardMessageBox', () => {
         />
       ));
 
-      expect(getByText('Set up Money Account')).toBeOnTheScreen();
+      expect(getByText('Set up MetaMask Money')).toBeOnTheScreen();
       expect(
-        getByText('You need a linked Money Account before redeeming cashback.'),
+        getByText('Link MetaMask Money to redeem your mUSD back.'),
       ).toBeOnTheScreen();
     });
 
@@ -312,7 +314,7 @@ describe('CardMessageBox', () => {
       expect(getByText('Refund balance: $10.86')).toBeOnTheScreen();
       expect(
         getByText(
-          'Spend it or move it to your Money account to keep earning on your balance.',
+          'Spend it or move it to MetaMask Money to keep earning on your balance.',
         ),
       ).toBeOnTheScreen();
     });
@@ -430,22 +432,34 @@ describe('CardMessageBox', () => {
   describe('SetupIncomplete warning', () => {
     const finishTitle = 'Finish setting up your card';
     it.each([
-      ['contact', finishTitle, 'Add your contact details to continue.'],
-      ['kyc', finishTitle, 'Verify your identity to continue.'],
+      [
+        'contact',
+        finishTitle,
+        'Add your contact details to continue.',
+        'Continue',
+      ],
+      ['kyc', finishTitle, 'Verify your identity to continue.', 'Continue'],
       [
         'expected_spend',
         finishTitle,
         'Tell us how you plan to use your card to continue.',
+        'Continue',
       ],
-      ['funding', finishTitle, 'Approve funding so you can start spending.'],
+      [
+        'funding',
+        finishTitle,
+        'Approve funding so you can start spending.',
+        'Continue',
+      ],
       [
         'rejected',
         "We couldn't complete your card application",
-        'Continue to see details or contact support.',
+        'See details or contact support if you have questions.',
+        'See details',
       ],
     ] as const)(
       'describes the %s setup step and continues',
-      (step, title, description) => {
+      (step, title, description, buttonLabel) => {
         const { getByText, getByTestId } = renderWithProvider(() => (
           <CardMessageBox
             messageType={CardMessageBoxType.SetupIncomplete}
@@ -456,6 +470,7 @@ describe('CardMessageBox', () => {
 
         expect(getByText(title)).toBeOnTheScreen();
         expect(getByText(description)).toBeOnTheScreen();
+        expect(getByTestId('confirm-button')).toHaveTextContent(buttonLabel);
 
         fireEvent.press(getByTestId('confirm-button'));
         expect(mockOnConfirm).toHaveBeenCalledTimes(1);

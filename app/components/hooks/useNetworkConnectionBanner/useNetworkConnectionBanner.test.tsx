@@ -4,6 +4,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { legacy_createStore as createStore } from 'redux';
 import { Provider } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 
 import useNetworkConnectionBanner, {
   SLOW_NETWORK_BANNER_SNOOZE_MS,
@@ -22,11 +23,7 @@ import {
 } from '../../../selectors/networkConnectionBanner';
 import Routes from '../../../constants/navigation/Routes';
 import { isPublicEndpointUrl } from '../../../core/Engine/controllers/network-controller/utils';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../component-library/components/Toast';
-import { IconName } from '../../../component-library/components/Icons/Icon';
+import { strings } from '../../../../locales/i18n';
 import { selectSlowNetworkBannerEnabled } from '../../../selectors/featureFlagController/slowNetworkBanner';
 import {
   getHardwareTier,
@@ -34,6 +31,10 @@ import {
 } from '../../../util/deviceCapability';
 import { AppStateEventProcessor } from '../../../core/AppStateEventListener';
 
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+}));
 jest.mock('@react-navigation/native');
 jest.mock('../useAnalytics/useAnalytics');
 jest.mock('../../../selectors/networkConnectionBanner');
@@ -73,10 +74,6 @@ const storeReducer = (
 };
 
 const mockNavigate = jest.fn();
-const mockShowToast = jest.fn();
-const mockToastRef = {
-  current: { showToast: mockShowToast, closeToast: jest.fn() },
-};
 
 const statusMock = jest.mocked(selectNetworkConnectionBannerStatus);
 const networkMock = jest.mocked(selectNetworkConnectionBannerNetwork);
@@ -148,15 +145,7 @@ describe('useNetworkConnectionBanner', () => {
       wrapper: ({ children }) => (
         <Provider store={store}>
           <RouteMessengerContext.Provider value={routeMessenger}>
-            <ToastContext.Provider
-              value={
-                { toastRef: mockToastRef } as unknown as React.ContextType<
-                  typeof ToastContext
-                >
-              }
-            >
-              {children}
-            </ToastContext.Provider>
+            {children}
           </RouteMessengerContext.Provider>
         </Provider>
       ),
@@ -868,12 +857,12 @@ describe('useNetworkConnectionBanner', () => {
       expect(mockCreateEventBuilder).toHaveBeenCalledWith(
         MetaMetricsEvents.NETWORK_CONNECTION_BANNER_SWITCH_TO_METAMASK_DEFAULT_RPC_CLICKED,
       );
-      expect(mockShowToast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          variant: ToastVariants.Icon,
-          iconName: IconName.Confirmation,
-        }),
-      );
+      expect(toast).toHaveBeenCalledWith({
+        title: strings('network_connection_banner.updated_to_metamask_default'),
+        severity: ToastSeverity.Success,
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
     });
 
     it('does not show the toast when the controller rejects', async () => {
@@ -900,7 +889,7 @@ describe('useNetworkConnectionBanner', () => {
         await result.current.switchToInfura();
       });
 
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
     });
   });

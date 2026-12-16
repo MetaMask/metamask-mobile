@@ -27,6 +27,8 @@ import { selectProfileControllerProfile } from '../../../../../../selectors/prof
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
 import { useOpenSocialPostComposer } from '../../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import CampaignOptInSheet from '../CampaignOptInSheet';
+import { CampaignOptInError } from '../../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
+import { hasCampaignOptInRefusalMessage } from '../../../utils/campaignOptInErrorMessage';
 import {
   CAMPAIGN_CTA_TEST_IDS,
   shouldOpenSocialTabBeforeCampaignOptIn,
@@ -138,6 +140,17 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
       setIsOptInSheetOpen(false);
       return false;
     }
+    const refusal = result.refusal;
+    if (
+      result.reason === 'refused' &&
+      refusal &&
+      hasCampaignOptInRefusalMessage(refusal.code)
+    ) {
+      // The sheet explains a refusal with its own message. An unknown or
+      // missing code returns false instead, so the sheet keeps the generic
+      // banner.
+      throw new CampaignOptInError(refusal.status, refusal.code);
+    }
     return result.success;
   }, [ensureOptedIn, showBindingConflictToast]);
 
@@ -198,7 +211,7 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
 
   return (
     <>
-      <Box twClassName={inline ? 'pt-1' : 'mb-2 gap-2 px-4 pb-2 pt-4'}>
+      <Box className={inline ? 'pt-1' : 'mb-2 gap-2 px-4 pb-2 pt-4'}>
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

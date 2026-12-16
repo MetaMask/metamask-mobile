@@ -19,19 +19,15 @@ import {
 import {
   MarketCategory,
   PERPS_EVENT_VALUE,
-  PerpsMode,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
-import type { Json } from '@metamask/utils';
-import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
-import { clearTrackedABTestExposureForTests } from '../../../../../hooks/useABTest';
-import { analytics } from '../../../../../util/analytics/analytics';
-import { PERPS_MODE_SELECTION_COMPLETED } from '../../../../../constants/storage';
-import StorageWrapper from '../../../../../store/storage-wrapper';
 import { strings } from '../../../../../../locales/i18n';
-import { formatPerpsBalance } from '../../utils/formatUtils';
+import {
+  formatCrossMarginRatio,
+  formatPerpsBalance,
+} from '../../utils/formatUtils';
 import { createActiveABTestAssignment } from '../../../../../util/analytics/activeABTestAssignments';
 import {
   createBtcMarketForViews,
@@ -43,15 +39,21 @@ import {
 } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
-import { renderPerpsHomeView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import {
+  renderPerpsHomeView,
+  type PerpsStreamControls,
+} from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
+import { buildActivityCvPerpsOverviewOrderFill } from '../../../../../../tests/component-view/presets/activity';
 import {
   getPerpsCrossMarginSummaryLabelSelector,
+  getPerpsBalanceVenueSelector,
+  getPerpsHomePositionCardVenueBadgeSelector,
   getPerpsLiveTradeRowSelector,
   getPerpsMarketRowItemSelector,
   PerpsBalanceBottomSheetSelectorsIDs,
   PerpsHomeViewSelectorsIDs,
   PerpsMarketBalanceActionsSelectorsIDs,
-  PerpsModeToggleSelectorsIDs,
   PerpsProviderLogosSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
   PerpsWatchlistSelectorsIDs,
@@ -59,10 +61,8 @@ import {
 import { clearExploreSessionTab } from '../../components/PerpsExploreSection/exploreSessionTab';
 import { EXPLORE_WATCHLIST_TAB_ID } from '../../components/PerpsExploreSection/PerpsExploreSection.types';
 import {
-  PERPS_HEADER_AB_TEST_KEY,
   PERPS_HOME_EXPLORE_AB_TEST_KEY,
   PERPS_LIVE_TRADES_AB_TEST_KEY,
-  PerpsHeaderNavVariant,
   PerpsHomeExploreVariant,
   PerpsLiveTradesVariant,
 } from '../../abTestConfig';
@@ -94,7 +94,11 @@ import {
   SOCIAL_FEED_ERROR_TEST_ID,
   SOCIAL_FEED_RETRY_TEST_ID,
 } from '../../../SocialFeed/components/SocialFeedStates.testIds';
-import { wirePerpsControllerForStore } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
+import {
+  perpsProviderState,
+  wirePerpsControllerForStore,
+  withLighterBuildEnabled,
+} from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
   acceptSocialTerms,
@@ -131,9 +135,18 @@ afterEach(async () => {
   await resetSocialTermsAcceptance();
 });
 
+// Clears call history only for the controller mocks these tests assert on.
+// jest.clearAllMocks() would also drop implementations set elsewhere in the file.
+const clearPerpsControllerCallHistory = () => {
+  jest
+    .mocked(Engine.context.PerpsController.depositWithConfirmation)
+    .mockClear();
+  jest.mocked(Engine.context.PerpsController.toggleWatchlistMarket).mockClear();
+};
+
 describe('PerpsHomeView', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearPerpsControllerCallHistory();
     clearExploreSessionTab();
     setupPerpsOutreachApiMock();
   });
@@ -169,6 +182,57 @@ describe('PerpsHomeView', () => {
       expect(
         screen.queryByTestId(PerpsOutreachBannerSelectorsIDs.BANNER),
       ).not.toBeOnTheScreen();
+    });
+  });
+
+  it('opens the perps tutorial from Learn more with the home source', async () => {
+    renderPerpsHomeView({
+      overrides: eligibleOverrides,
+      extraRoutes: [
+        {
+          name: Routes.PERPS.TUTORIAL,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.TUTORIAL,
+          ) as ComponentType<unknown>,
+        },
+      ],
+    });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsHomeViewSelectorsIDs.LEARN_MORE_BUTTON),
+    );
+
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.TUTORIAL),
+    );
+    expect(JSON.parse(probe.props.children as string)).toEqual({
+      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+    });
+  });
+
+  it('opens the Activity screen from the header Activity button', async () => {
+    renderPerpsHomeView({
+      overrides: eligibleOverrides,
+      extraRoutes: [
+        {
+          name: Routes.PERPS.ACTIVITY,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.ACTIVITY,
+          ) as ComponentType<unknown>,
+        },
+      ],
+    });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON),
+    );
+
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.ACTIVITY),
+    );
+    expect(JSON.parse(probe.props.children as string)).toEqual({
+      redirectToPerpsTransactions: true,
+      showBackButton: true,
     });
   });
 
@@ -233,49 +297,6 @@ describe('PerpsHomeView', () => {
     });
   });
 
-  it('retries an activity authentication failure and accepts an empty snapshot', async () => {
-    const { stream } = renderPerpsHomeView({ overrides: eligibleOverrides });
-    await screen.findByTestId(PerpsHomeViewSelectorsIDs.HOME_HEADING);
-
-    act(() => {
-      stream.emitFillsError(new Error('Trading key unavailable'));
-    });
-
-    const activityError = await screen.findByTestId(
-      PerpsHomeViewSelectorsIDs.ACTIVITY_ERROR,
-    );
-    expect(
-      screen.getByText(strings('perps.home.recent_activity')),
-    ).toBeOnTheScreen();
-    expect(
-      within(activityError).getByText(
-        strings('perps.home.activity_load_error'),
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      within(activityError).getByTestId(
-        PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY,
-      ),
-    ).toBeOnTheScreen();
-    fireEvent.press(
-      screen.getByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY),
-    );
-    expect(stream.getFillsReconnectCount()).toBe(1);
-    expect(stream.getOrdersReconnectCount()).toBe(1);
-    act(() => {
-      stream.emitFills([]);
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.queryByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_ERROR),
-      ).not.toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY),
-      ).not.toBeOnTheScreen();
-    });
-  });
-
   it('deposits from Add funds and reflects the updated Perps balance from the account stream', async () => {
     const depositWithConfirmation = Engine.context.PerpsController
       .depositWithConfirmation as jest.Mock;
@@ -320,8 +341,54 @@ describe('PerpsHomeView', () => {
     });
   });
 
+  it('withholds the portfolio subtotal until all enabled venues report', async () => {
+    const { stream } = renderPerpsHomeView({
+      overrides: eligibleOverrides,
+      streamOverrides: {
+        account: {
+          ...createFundedAccountForViews('100'),
+          aggregate: {
+            status: 'partial',
+            availableProviders: ['hyperliquid'],
+            unavailableProviders: [],
+            pendingProviders: ['lighter'],
+          },
+        },
+        positions: [createLongPositionForViews()],
+        orders: [],
+        marketData: [createEthMarketForViews()],
+      },
+    });
+
+    const balance = await screen.findByTestId(
+      PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
+    );
+    expect(balance).toHaveTextContent('$---');
+    expect(
+      screen.queryByTestId(
+        PerpsMarketBalanceActionsSelectorsIDs.AVAILABLE_BALANCE_TEXT,
+      ),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId(PerpsHomeViewSelectorsIDs.POSITIONS_PNL_VALUE),
+    ).toBeNull();
+
+    act(() => {
+      stream.emitAccount({
+        ...createFundedAccountForViews('150'),
+        aggregate: {
+          status: 'complete',
+          availableProviders: ['hyperliquid', 'lighter'],
+          unavailableProviders: [],
+        },
+      });
+    });
+
+    await waitFor(() => expect(balance).toHaveTextContent('$150'));
+  });
+
   describe('exchange logos beside the available balance', () => {
-    const previousLighterFlag = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
+    withLighterBuildEnabled();
 
     const lighterEnabledOverrides = (
       activeProvider: 'hyperliquid' | 'lighter' | 'aggregated',
@@ -361,18 +428,6 @@ describe('PerpsHomeView', () => {
           marketData: [createEthMarketForViews()],
         },
       });
-
-    beforeEach(() => {
-      process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
-    });
-
-    afterEach(() => {
-      if (previousLighterFlag === undefined) {
-        delete process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
-      } else {
-        process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = previousLighterFlag;
-      }
-    });
 
     it('keeps the available line free of exchange logos when Lighter is disabled', async () => {
       process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'false';
@@ -500,9 +555,500 @@ describe('PerpsHomeView', () => {
     });
   });
 
+  describe('per-exchange balance sheet', () => {
+    withLighterBuildEnabled();
+
+    const openBreakdown = async () => {
+      fireEvent.press(
+        await screen.findByTestId(PerpsHomeViewSelectorsIDs.BALANCE_BUTTON),
+      );
+    };
+
+    it('shows one total, both logos, and a default tag on the default exchange', async () => {
+      renderPerpsHomeView(perpsTwoExchangeState('bothFunded'));
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
+          ),
+        ).toHaveTextContent(formatPerpsBalance('150'));
+      });
+      expect(
+        screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER),
+      ).toBeOnTheScreen();
+
+      await openBreakdown();
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        screen.getByTestId(
+          getPerpsBalanceVenueSelector.defaultTag('hyperliquid'),
+        ),
+      ).toHaveTextContent(strings('perps.trade_on.default_tag'));
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
+      ).toHaveTextContent(formatPerpsBalance('100'));
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
+      ).toHaveTextContent(formatPerpsBalance('50'));
+      expect(
+        screen.getByTestId(
+          getPerpsBalanceVenueSelector.withdraw('hyperliquid'),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.deposit('lighter')),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows a zero balance for an exchange that loaded empty', async () => {
+      renderPerpsHomeView(perpsTwoExchangeState('oneFunded'));
+      await openBreakdown();
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
+        ).toHaveTextContent(formatPerpsBalance('0'));
+      });
+      expect(
+        screen.queryByTestId(getPerpsBalanceVenueSelector.error('lighter')),
+      ).toBeNull();
+    });
+
+    it('keeps the loaded exchange and shows an error for the one that failed', async () => {
+      renderPerpsHomeView(perpsTwoExchangeState('lighterDown'));
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
+          ),
+        ).toHaveTextContent(formatPerpsBalance('100'));
+      });
+
+      await openBreakdown();
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            getPerpsBalanceVenueSelector.balance('hyperliquid'),
+          ),
+        ).toHaveTextContent(formatPerpsBalance('100'));
+      });
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.error('lighter')),
+      ).toHaveTextContent(
+        strings('perps.balance_bottom_sheet.venue_unavailable'),
+      );
+      expect(
+        screen.queryByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
+      ).toBeNull();
+    });
+
+    it('keeps the sheet to venue rows when two exchanges report without cross exposure', async () => {
+      // Cross margin is off and no venue holds a cross position, so there is
+      // no cross margin summary to show next to the venue rows.
+      renderPerpsHomeView(perpsTwoExchangeState('bothFunded'));
+      await openBreakdown();
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY,
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON,
+        ),
+      ).toBeNull();
+    });
+
+    it('shows the default exchange cross margin next to the venue rows', async () => {
+      // Perps home passes no venue, so the summary follows the default
+      // exchange, Hyperliquid, which holds the cross position.
+      renderPerpsHomeView({
+        ...perpsTwoExchangeState('crossOnHyperliquid'),
+        crossMarginEnabled: true,
+      });
+      await openBreakdown();
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_VENUE,
+          ),
+        ).toHaveTextContent('HyperLiquid');
+      });
+      expect(
+        screen.getByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_RATIO_VALUE,
+        ),
+      ).toHaveTextContent(formatCrossMarginRatio(0.25));
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the full single-pool sheet when only one exchange reports', async () => {
+      renderPerpsHomeView({
+        ...perpsTwoExchangeState('hyperliquidOnly'),
+        // One exchange has no balance button; the sheet opens from the
+        // available balance, which Cross margin makes tappable.
+        crossMarginEnabled: true,
+      });
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON,
+        ),
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        screen.getByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
+      ).toBeNull();
+    });
+
+    it('shows one position row per exchange, including the same market on both', async () => {
+      const sameMarket = perpsTwoExchangeState('sameMarketOnBoth');
+      renderPerpsHomeView({
+        ...sameMarket,
+        streamOverrides: {
+          ...sameMarket.streamOverrides,
+          positions: [
+            ...(sameMarket.streamOverrides.positions ?? []),
+            createLongPositionForViews({
+              providerId: 'hyperliquid',
+              size: '0.02',
+            }),
+          ],
+        },
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsHomePositionCardVenueBadgeSelector(0)),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        screen.getByTestId(getPerpsHomePositionCardVenueBadgeSelector(1)),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps today home when Lighter is disabled', async () => {
+      process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'false';
+      renderPerpsHomeView({
+        overrides: eligibleOverrides,
+        streamOverrides: {
+          account: createFundedAccountForViews('100'),
+          positions: [createLongPositionForViews()],
+          orders: [],
+          marketData: [createEthMarketForViews()],
+        },
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
+          ),
+        ).toHaveTextContent(formatPerpsBalance('100'));
+      });
+      expect(
+        screen.queryByTestId(PerpsHomeViewSelectorsIDs.BALANCE_BUTTON),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(getPerpsHomePositionCardVenueBadgeSelector(0)),
+      ).toBeNull();
+    });
+  });
+
+  describe('default exchange', () => {
+    withLighterBuildEnabled();
+
+    // The confirmation and the legacy withdraw screen open as screens nested
+    // in the Perps root stack.
+    const confirmationProbe = [
+      {
+        name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        mount: 'perps-root' as const,
+        Component: createRouteParamsProbe(
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        ) as ComponentType<unknown>,
+      },
+      { name: Routes.PERPS.WITHDRAW, mount: 'perps-root' as const },
+    ];
+
+    const lighterUnavailableOverrides = (): DeepPartial<RootState> => ({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            activeProvider: 'aggregated' as const,
+            defaultProvider: 'lighter' as const,
+          },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              perpsLighterProviderEnabled: {
+                enabled: false,
+                minimumVersion: '0.0.0',
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const renderFunded = (overrides: DeepPartial<RootState>) =>
+      renderPerpsHomeView({
+        overrides: {
+          ...eligibleOverrides,
+          engine: {
+            backgroundState: {
+              ...eligibleOverrides.engine.backgroundState,
+              ...overrides.engine?.backgroundState,
+              // The preset seeds a pending confirmation transaction. Clear it
+              // so the deposit and withdraw navigate immediately.
+              TransactionController: { transactions: [] },
+              PerpsController: {
+                ...eligibleOverrides.engine.backgroundState.PerpsController,
+                ...overrides.engine?.backgroundState?.PerpsController,
+              },
+            },
+          },
+        },
+        extraRoutes: confirmationProbe,
+        streamOverrides: {
+          account: createFundedAccountForViews('100'),
+          positions: [],
+          orders: [],
+          marketData: [createEthMarketForViews()],
+        },
+      });
+
+    const readConfirmationParams = async (): Promise<{
+      perpsProvider?: string;
+    }> =>
+      JSON.parse(
+        (
+          await screen.findByTestId(
+            getRouteParamsProbeTestId(
+              Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            ),
+          )
+        ).props.children as string,
+      );
+
+    it('opens the Lighter deposit when Lighter is the saved default exchange', async () => {
+      renderFunded(perpsProviderState('aggregated', 'lighter'));
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      );
+
+      const params = await readConfirmationParams();
+      expect(params.perpsProvider).toBe('lighter');
+    });
+
+    it('withdraws from Lighter when Lighter is the saved default exchange', async () => {
+      renderFunded(perpsProviderState('aggregated', 'lighter'));
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
+        ),
+      );
+
+      const params = await readConfirmationParams();
+      expect(params.perpsProvider).toBe('lighter');
+    });
+
+    it('keeps the controller routing for a deposit when Hyperliquid is the saved default exchange', async () => {
+      renderFunded(perpsProviderState('aggregated', 'hyperliquid'));
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      );
+
+      const params = await readConfirmationParams();
+      expect(params.perpsProvider).toBeUndefined();
+    });
+
+    it('keeps the legacy withdraw screen when Hyperliquid is the saved default exchange', async () => {
+      renderFunded(perpsProviderState('aggregated', 'hyperliquid'));
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(`route-${Routes.PERPS.WITHDRAW}`),
+      ).toBeOnTheScreen();
+    });
+
+    it('falls back to Hyperliquid for a deposit when the saved Lighter default is unavailable', async () => {
+      renderFunded(lighterUnavailableOverrides());
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      );
+
+      const params = await readConfirmationParams();
+      expect(params.perpsProvider).toBeUndefined();
+    });
+
+    it('falls back to the Hyperliquid withdraw when the saved Lighter default is unavailable', async () => {
+      renderFunded(lighterUnavailableOverrides());
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(`route-${Routes.PERPS.WITHDRAW}`),
+      ).toBeOnTheScreen();
+    });
+  });
+
   // ─────────────────────────────────────────────────────────────────────────
   // Geo-block: ineligible user flows
   // ─────────────────────────────────────────────────────────────────────────
+
+  describe('market sections with one market on both exchanges', () => {
+    withLighterBuildEnabled();
+
+    // ETH is listed on both exchanges, newly listed, moving, and watchlisted.
+    const renderSharedEthHome = () => {
+      const sameMarket = perpsTwoExchangeState('sameMarketOnBoth');
+      const listedAt = Date.now() - 60_000;
+      const enabled = { enabled: true, minimumVersion: '0.0.0' };
+      renderPerpsHomeView({
+        ...sameMarket,
+        overrides: {
+          engine: {
+            backgroundState: {
+              ...sameMarket.overrides.engine?.backgroundState,
+              PerpsController: {
+                ...sameMarket.overrides.engine?.backgroundState
+                  ?.PerpsController,
+                watchlistMarkets: { testnet: [], mainnet: ['ETH'] },
+              },
+              RemoteFeatureFlagController: {
+                remoteFeatureFlags: {
+                  ...sameMarket.overrides.engine?.backgroundState
+                    ?.RemoteFeatureFlagController?.remoteFeatureFlags,
+                  [PERPS_HOME_EXPLORE_AB_TEST_KEY]:
+                    PerpsHomeExploreVariant.Control,
+                  perpsTopMoversEnabled: enabled,
+                  perpsRecentlyAddedEnabled: enabled,
+                  perpsWatchlistV2Enabled: enabled,
+                },
+              },
+            },
+          },
+        },
+        streamOverrides: {
+          ...sameMarket.streamOverrides,
+          marketData: [
+            createEthMarketForViews({ providerId: 'hyperliquid', listedAt }),
+            createEthMarketForViews({ providerId: 'lighter', listedAt }),
+          ],
+        },
+      });
+    };
+
+    it('shows one watchlist row per exchange', async () => {
+      renderSharedEthHome();
+
+      const watchlist = await screen.findByTestId(
+        PerpsWatchlistSelectorsIDs.SECTION,
+      );
+
+      await waitFor(() =>
+        expect(
+          within(watchlist).getAllByTestId('perps-market-row-item-ETH'),
+        ).toHaveLength(2),
+      );
+    });
+
+    it('shows one top mover per exchange', async () => {
+      renderSharedEthHome();
+
+      const topMovers = await screen.findByTestId(
+        PerpsHomeViewSelectorsIDs.TOP_MOVERS_LIST,
+      );
+
+      await waitFor(() =>
+        expect(
+          within(topMovers).getAllByTestId('perps-market-tile-card-ETH'),
+        ).toHaveLength(2),
+      );
+    });
+
+    it('shows one recently added tile per exchange', async () => {
+      renderSharedEthHome();
+
+      const recentlyAdded = await screen.findByTestId(
+        PerpsHomeViewSelectorsIDs.RECENTLY_ADDED_SECTION,
+      );
+
+      await waitFor(() =>
+        expect(
+          within(recentlyAdded).getAllByTestId('perps-recently-added-tile-ETH'),
+        ).toHaveLength(2),
+      );
+    });
+  });
 
   describe('Geo-block: ineligible user flows', () => {
     let originalShowHeaderActionButtons: boolean;
@@ -731,6 +1277,31 @@ describe('PerpsHomeView', () => {
         expect(
           screen.getByTestId(PerpsHomeViewSelectorsIDs.POSITIONS_PNL_VALUE),
         ).toHaveTextContent(/^-/);
+      });
+    });
+
+    it('positions section PnL subtitle shows the placeholder while the account is unknown', async () => {
+      // Arrange – positions are known, the account is not
+      const { stream } = renderPerpsHomeView({
+        overrides: eligibleOverrides,
+        streamOverrides: {
+          positions: [createLongPositionForViews()],
+          orders: [],
+          marketData: [createEthMarketForViews()],
+        },
+      });
+      await screen.findByTestId(`${PerpsHomeViewSelectorsIDs.POSITION_CARD}-0`);
+
+      // Act
+      act(() => {
+        stream.emitAccount(null);
+      });
+
+      // Assert – not a settled "+$0.00 (+0.0%)"
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(PerpsHomeViewSelectorsIDs.POSITIONS_PNL_VALUE),
+        ).toHaveTextContent('$--- (--%)');
       });
     });
 
@@ -1206,7 +1777,7 @@ describe('PerpsHomeView', () => {
           },
         ],
       });
-      // shouldShowSocialLeaderboardOnboarding reads ReduxService.store directly.
+      // navigateToSocialLeaderboard (via isSocialV1Treatment) reads ReduxService.store directly.
       const unwire = wirePerpsControllerForStore(store);
       try {
         await openTopTraders();
@@ -1812,7 +2383,6 @@ describe('PerpsHomeView', () => {
       watchlistSymbols = [],
       productsEnabled = false,
       watchlistEnabled = true,
-      terminalEnabled = false,
       deferMarkets = false,
       withRoutes = false,
       forwardAbTests = false,
@@ -1822,7 +2392,6 @@ describe('PerpsHomeView', () => {
       watchlistSymbols?: string[];
       productsEnabled?: boolean;
       watchlistEnabled?: boolean;
-      terminalEnabled?: boolean;
       deferMarkets?: boolean;
       withRoutes?: boolean;
       forwardAbTests?: boolean;
@@ -1846,7 +2415,6 @@ describe('PerpsHomeView', () => {
                     .remoteFeatureFlags,
                   perpsProductsEnabled: enabledFlag(productsEnabled),
                   perpsWatchlistV2Enabled: enabledFlag(watchlistEnabled),
-                  perpsTerminalBackendEnabled: enabledFlag(terminalEnabled),
                 },
               },
             },
@@ -2012,7 +2580,9 @@ describe('PerpsHomeView', () => {
 
       expect(
         Engine.context.PerpsController.toggleWatchlistMarket,
-      ).toHaveBeenCalledWith(btcMarket.symbol);
+      ).toHaveBeenCalledWith(btcMarket.symbol, undefined, [
+        expect.objectContaining({ symbol: btcMarket.symbol }),
+      ]);
     });
 
     it('hides suggestions once the watchlist has five markets', async () => {
@@ -2376,7 +2946,6 @@ describe('PerpsHomeView', () => {
         variant: PerpsHomeExploreVariant.Treatment,
         markets: [btcMarket, recentUnflagged, flaggedButOld],
         productsEnabled: true,
-        terminalEnabled: true,
       });
 
       await userEvent.press(await screen.findByTestId(exploreTab(NEW_TAB_ID)));
@@ -2420,254 +2989,11 @@ describe('PerpsHomeView', () => {
       ).toBeNull();
     });
   });
-
-  describe('Lite pill treatment reset', () => {
-    const marketListProbe = createRouteParamsProbe(Routes.PERPS.MARKET_LIST);
-    const marketDetailsProbe = createRouteParamsProbe(
-      Routes.PERPS.MARKET_DETAILS,
-    );
-    const modeSelectionProbe = createRouteParamsProbe(Routes.PERPS.MODALS.ROOT);
-    let trackEventSpy: jest.SpyInstance;
-
-    beforeEach(async () => {
-      clearTrackedABTestExposureForTests();
-      trackEventSpy = jest.spyOn(analytics, 'trackEvent');
-      await StorageWrapper.setItem(PERPS_MODE_SELECTION_COMPLETED, 'true');
-    });
-
-    afterEach(async () => {
-      trackEventSpy.mockRestore();
-      clearTrackedABTestExposureForTests();
-      await StorageWrapper.removeItem(PERPS_MODE_SELECTION_COMPLETED);
-    });
-
-    const renderLiteHome = (
-      watchlistSymbols: string[],
-      options: {
-        headerFlag?: 'treatment' | 'control' | 'absent';
-        lastViewedSymbol?: string;
-      } = {},
-    ) => {
-      const headerFlag = options.headerFlag ?? 'treatment';
-      const remoteFeatureFlags: Record<string, Json> = {
-        perpsProModeEnabled: {
-          enabled: true,
-          minimumVersion: '0.0.0',
-        },
-      };
-      if (headerFlag === 'treatment') {
-        remoteFeatureFlags[PERPS_HEADER_AB_TEST_KEY] =
-          PerpsHeaderNavVariant.Treatment;
-      } else if (headerFlag === 'control') {
-        remoteFeatureFlags[PERPS_HEADER_AB_TEST_KEY] =
-          PerpsHeaderNavVariant.Control;
-      }
-
-      return renderPerpsHomeView({
-        overrides: {
-          engine: {
-            backgroundState: {
-              ...eligibleOverrides.engine.backgroundState,
-              PerpsController: {
-                ...eligibleOverrides.engine.backgroundState.PerpsController,
-                mode: PerpsMode.Lite,
-                watchlistMarkets: { testnet: [], mainnet: watchlistSymbols },
-                ...(options.lastViewedSymbol
-                  ? {
-                      recentlyViewedMarkets: {
-                        testnet: [],
-                        mainnet: [
-                          {
-                            symbol: options.lastViewedSymbol,
-                            viewedAt: Date.now(),
-                          },
-                        ],
-                      },
-                    }
-                  : {}),
-              },
-              RemoteFeatureFlagController: {
-                remoteFeatureFlags,
-              },
-            },
-          },
-        },
-        streamOverrides: {
-          account: createFundedAccountForViews('100'),
-          positions: [],
-          orders: [],
-          marketData: [createBtcMarketForViews()],
-        },
-        extraRoutes: [
-          {
-            name: Routes.PERPS.MARKET_LIST,
-            Component: marketListProbe as ComponentType<unknown>,
-          },
-          {
-            name: Routes.PERPS.MARKET_DETAILS,
-            Component: marketDetailsProbe as ComponentType<unknown>,
-          },
-          {
-            name: Routes.PERPS.MODALS.ROOT,
-            Component: modeSelectionProbe as ComponentType<unknown>,
-          },
-        ],
-      });
-    };
-
-    const openProFromLitePill = async () => {
-      fireEvent.press(
-        await screen.findByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT),
-      );
-    };
-
-    const readRouteParams = async (routeName: string) => {
-      const probe = await screen.findByTestId(
-        getRouteParamsProbeTestId(routeName),
-      );
-
-      return JSON.parse(String(probe.props.children)) as Record<
-        string,
-        unknown
-      >;
-    };
-
-    const headerExposureEvents = () =>
-      trackEventSpy.mock.calls
-        .map(
-          ([event]) =>
-            event as {
-              name?: string;
-              properties?: Record<string, unknown>;
-            },
-        )
-        .filter(
-          (event) =>
-            event.name === MetaMetricsEvents.EXPERIMENT_VIEWED.category &&
-            event.properties?.experiment_id === PERPS_HEADER_AB_TEST_KEY,
-        );
-
-    const expectPerpsHomeGone = () => {
-      expect(
-        screen.queryByTestId(PerpsHomeViewSelectorsIDs.HOME_HEADING, {
-          includeHiddenElements: true,
-        }),
-      ).toBeNull();
-    };
-
-    it('resets onto Watchlist when the watchlist has a symbol', async () => {
-      renderLiteHome(['ETH']);
-
-      await openProFromLitePill();
-
-      expect(await readRouteParams(Routes.PERPS.MARKET_LIST)).toEqual(
-        expect.objectContaining({
-          showWatchlistOnly: true,
-          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          homeDroppedFromHistory: true,
-        }),
-      );
-      expectPerpsHomeGone();
-      expect(headerExposureEvents()).toEqual([
-        expect.objectContaining({
-          properties: expect.objectContaining({
-            experiment_id: PERPS_HEADER_AB_TEST_KEY,
-            variation_id: PerpsHeaderNavVariant.Treatment,
-          }),
-        }),
-      ]);
-    });
-
-    it('resets onto All when the watchlist is empty', async () => {
-      renderLiteHome([]);
-
-      await openProFromLitePill();
-
-      expect(await readRouteParams(Routes.PERPS.MARKET_LIST)).toEqual(
-        expect.objectContaining({
-          showWatchlistOnly: false,
-          defaultMarketTypeFilter: 'all',
-          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          homeDroppedFromHistory: true,
-        }),
-      );
-      expectPerpsHomeGone();
-    });
-
-    it('resets onto the last-viewed market in control and emits Experiment Viewed', async () => {
-      renderLiteHome([], {
-        headerFlag: 'control',
-        lastViewedSymbol: 'ETH',
-      });
-
-      await openProFromLitePill();
-
-      expect(await readRouteParams(Routes.PERPS.MARKET_DETAILS)).toEqual(
-        expect.objectContaining({
-          market: expect.objectContaining({ symbol: 'ETH' }),
-          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          homeDroppedFromHistory: true,
-        }),
-      );
-      expectPerpsHomeGone();
-      expect(headerExposureEvents()).toEqual([
-        expect.objectContaining({
-          properties: expect.objectContaining({
-            experiment_id: PERPS_HEADER_AB_TEST_KEY,
-            variation_id: PerpsHeaderNavVariant.Control,
-          }),
-        }),
-      ]);
-    });
-
-    it('falls back to the last-viewed market when the flag is absent and does not emit Experiment Viewed', async () => {
-      renderLiteHome([], {
-        headerFlag: 'absent',
-        lastViewedSymbol: 'ETH',
-      });
-
-      await openProFromLitePill();
-
-      expect(await readRouteParams(Routes.PERPS.MARKET_DETAILS)).toEqual(
-        expect.objectContaining({
-          market: expect.objectContaining({ symbol: 'ETH' }),
-          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          homeDroppedFromHistory: true,
-        }),
-      );
-      expectPerpsHomeGone();
-      expect(headerExposureEvents()).toEqual([]);
-    });
-
-    it('does not emit Experiment Viewed when the chooser opens and the user stays on Lite', async () => {
-      await StorageWrapper.removeItem(PERPS_MODE_SELECTION_COMPLETED);
-      renderLiteHome(['ETH']);
-
-      await openProFromLitePill();
-
-      expect(await readRouteParams(Routes.PERPS.MODALS.ROOT)).toEqual(
-        expect.objectContaining({
-          screen: Routes.PERPS.MODALS.MODE_SELECTION,
-        }),
-      );
-      expect(
-        screen.getByTestId(PerpsHomeViewSelectorsIDs.HOME_HEADING, {
-          includeHiddenElements: true,
-        }),
-      ).toBeTruthy();
-      expect(
-        screen.queryByTestId(
-          getRouteParamsProbeTestId(Routes.PERPS.MARKET_LIST),
-        ),
-      ).toBeNull();
-      expect(headerExposureEvents()).toEqual([]);
-    });
-  });
 });
 
 describe('Perps home cross margin risk', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearPerpsControllerCallHistory();
     clearExploreSessionTab();
     setupPerpsOutreachApiMock();
   });

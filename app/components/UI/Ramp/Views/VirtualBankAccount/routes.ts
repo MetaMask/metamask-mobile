@@ -9,6 +9,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import type { NavigationBranchState } from '../../../../../core/DeeplinkManager/utils/resetToHomeNav';
 
 export const VbaOnboardingRoutes = {
+  SPLASH: 'VbaSplash',
   VENDOR_TERMS: 'VbaVendorTerms',
   LOADING: 'VbaOnboardingLoading',
   EMAIL: 'VbaEmail',
@@ -25,6 +26,7 @@ export const VbaOnboardingRoutes = {
 // React Navigation param lists must remain type aliases for strict route keys.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type VbaOnboardingParamList = {
+  [VbaOnboardingRoutes.SPLASH]: undefined;
   VbaVendorTerms: undefined;
   VbaOnboardingLoading: { source?: string } | undefined;
   VbaEmail: undefined;

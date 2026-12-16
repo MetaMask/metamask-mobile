@@ -28,6 +28,7 @@ import {
   ProvisionalPaymentTransition,
   getProvisionalSubscriptionPollIntervalMs,
   resolveProvisionalPaymentTransition,
+  type PaymentFailedSheetTransition,
 } from '../utils/proSubscriptionPaymentStatus';
 import { useProSubscriptionPaymentToasts } from './useProSubscriptionPaymentToasts';
 
@@ -56,10 +57,10 @@ const UNSEEN_STATUS = Symbol('unseen-subscription-status');
  * skips this extra poll. The query stays gated on sign-in and unlock, same
  * as `useSubscriptions`.
  *
- * @returns Whether the payment-failed sheet is open, and how to close it.
+ * @returns The open sheet's transition, if any, and how to close it.
  */
 export function useProSubscriptionPaymentMonitor(): {
-  isPaymentFailedSheetOpen: boolean;
+  paymentFailedSheetTransition: PaymentFailedSheetTransition | null;
   closePaymentFailedSheet: () => void;
 } {
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
@@ -67,8 +68,8 @@ export function useProSubscriptionPaymentMonitor(): {
   const isUnlocked = Boolean(useSelector(selectIsUnlocked));
   const { showActiveToast, dismissPaymentToast } =
     useProSubscriptionPaymentToasts();
-  const [isPaymentFailedSheetOpen, setIsPaymentFailedSheetOpen] =
-    useState(false);
+  const [paymentFailedSheetTransition, setPaymentFailedSheetTransition] =
+    useState<PaymentFailedSheetTransition | null>(null);
   const [sawProvisionalCheckout, setSawProvisionalCheckout] = useState(false);
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
@@ -94,7 +95,7 @@ export function useProSubscriptionPaymentMonitor(): {
   >(UNSEEN_STATUS);
 
   const closePaymentFailedSheet = useCallback(() => {
-    setIsPaymentFailedSheetOpen(false);
+    setPaymentFailedSheetTransition(null);
   }, []);
 
   useQuery({
@@ -135,22 +136,29 @@ export function useProSubscriptionPaymentMonitor(): {
     }
 
     if (
-      transition === ProvisionalPaymentTransition.Failed &&
-      observedThisCheckout
+      observedThisCheckout &&
+      (transition === ProvisionalPaymentTransition.Failed ||
+        transition === ProvisionalPaymentTransition.Ended)
     ) {
       clearActivationToastDebt();
       dismissPaymentToast();
-      setIsPaymentFailedSheetOpen(true);
+      setPaymentFailedSheetTransition(transition);
+    } else if (
+      paymentFailedSheetTransition === ProvisionalPaymentTransition.Failed &&
+      transition === ProvisionalPaymentTransition.Ended
+    ) {
+      setPaymentFailedSheetTransition(transition);
     }
   }, [
     activationToastOwed,
     dismissPaymentToast,
     isProvisional,
     ownsCheckout,
+    paymentFailedSheetTransition,
     sawProvisionalCheckout,
     showActiveToast,
     status,
   ]);
 
-  return { isPaymentFailedSheetOpen, closePaymentFailedSheet };
+  return { paymentFailedSheetTransition, closePaymentFailedSheet };
 }

@@ -14,6 +14,7 @@ export function getQuickBuyEntryPoint(
     case 'social_trending':
     case 'social_following':
     case 'social_live_trades':
+    case 'token_details_chart':
       return MetaMetricsSwapsEventSource.FollowTradingFeedScreen;
     case 'notification':
     case 'profile_position':

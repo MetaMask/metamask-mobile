@@ -223,6 +223,7 @@ export const useSectionPerformance = ({
         endTrace({
           name: TraceName.HomepageSectionTimeToContent,
           id: ttcTraceId.current,
+          status: 'cancelled',
           data: {
             ...tagsRef.current,
             ...dataRef.current,
@@ -248,6 +249,7 @@ export const useSectionPerformance = ({
         endTrace({
           name: TraceName.HomepageSectionDataFetch,
           id: fetchTraceId.current,
+          status: 'cancelled',
           data: {
             ...tagsRef.current,
             ...dataRef.current,
@@ -318,6 +320,7 @@ export const useSectionPerformance = ({
       endTrace({
         name: TraceName.HomepageSectionTimeToContent,
         id: ttcTraceId.current,
+        status: 'cancelled',
         data: {
           ...tagsRef.current,
           ...dataRef.current,
@@ -348,6 +351,7 @@ export const useSectionPerformance = ({
         endTrace({
           name: TraceName.HomepageSectionTimeToContent,
           id: ttcTraceId.current,
+          status: 'error',
           data: {
             ...tagsRef.current,
             ...dataRef.current,
@@ -510,6 +514,7 @@ export const useSectionPerformance = ({
       endTrace({
         name: TraceName.HomepageSectionDataFetch,
         id: fetchTraceId.current,
+        ...(contentError ? { status: 'error' } : {}),
         data: {
           ...tagsRef.current,
           ...dataRef.current,

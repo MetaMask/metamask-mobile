@@ -1,5 +1,5 @@
 /* eslint-disable react/no-children-prop */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import type { AnyAction } from 'redux';
@@ -11,12 +11,14 @@ import { usePerpsLiveAccount } from './stream/usePerpsLiveAccount';
 import { usePerpsLivePrices } from './stream/usePerpsLivePrices';
 import { usePerpsLivePositions } from './stream/usePerpsLivePositions';
 import { usePerpsMarketData } from './usePerpsMarketData';
+import { useMinimumOrderAmount } from './useMinimumOrderAmount';
 import {
   TRADING_DEFAULTS,
   PerpsMode,
   type Position,
 } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
+import { PERPS_SLIPPAGE_DEFAULT_BPS } from '../constants/slippageConfig';
 import {
   PerpsStreamProvider,
   PerpsStreamManager,
@@ -27,9 +29,10 @@ jest.mock('./stream/usePerpsLiveAccount');
 jest.mock('./stream/usePerpsLivePrices');
 jest.mock('./stream/usePerpsLivePositions');
 jest.mock('./usePerpsMarketData');
+jest.mock('./useMinimumOrderAmount');
+
 let mockAvailableToTradeSides: { long: string; short: string } | null = null;
 let mockHoldAvailableToTrade = false;
-
 jest.mock('../../../../core/Engine', () => ({
   context: {
     PerpsController: {
@@ -38,8 +41,9 @@ jest.mock('../../../../core/Engine', () => ({
       subscribeToAvailableToTrade: jest.fn(
         (params: {
           symbol: string;
+          providerId?: 'hyperliquid' | 'lighter';
           callback: (update: {
-            providerId: 'hyperliquid';
+            providerId: 'hyperliquid' | 'lighter';
             symbol: string;
             long: string;
             short: string;
@@ -60,7 +64,7 @@ jest.mock('../../../../core/Engine', () => ({
             short: String(spendable),
           };
           params.callback({
-            providerId: 'hyperliquid',
+            providerId: params.providerId ?? 'hyperliquid',
             symbol: params.symbol,
             long: sides.long,
             short: sides.short,
@@ -218,6 +222,21 @@ const createMockPosition = (
   stopLossCount: 0,
 });
 
+/**
+ * The form once the screen has reserved a fee quote (0 unless a test sets
+ * another), as `usePerpsQuotedFeeReservation` does on the order screens.
+ */
+const useQuotedOrderForm = (
+  ...args: Parameters<typeof usePerpsOrderForm>
+): ReturnType<typeof usePerpsOrderForm> => {
+  const form = usePerpsOrderForm(...args);
+  const { setEstimatedFeeRate } = form;
+  useEffect(() => {
+    setEstimatedFeeRate(0);
+  }, [setEstimatedFeeRate]);
+  return form;
+};
+
 describe('usePerpsOrderForm', () => {
   const mockUsePerpsNetwork = usePerpsNetwork as jest.MockedFunction<
     typeof usePerpsNetwork
@@ -233,9 +252,19 @@ describe('usePerpsOrderForm', () => {
   const mockUsePerpsMarketData = usePerpsMarketData as jest.MockedFunction<
     typeof usePerpsMarketData
   >;
+  const mockUseMinimumOrderAmount =
+    useMinimumOrderAmount as jest.MockedFunction<typeof useMinimumOrderAmount>;
+  const mockMinimumOrderAmount = (minimumOrderAmount: number | undefined) =>
+    mockUseMinimumOrderAmount.mockReturnValue({
+      minimumOrderAmount,
+      maxOraclePriceDeviation: undefined,
+      isLoading: false,
+      error: null,
+    });
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockMinimumOrderAmount(TRADING_DEFAULTS.amount.mainnet);
     mockAvailableToTradeSides = null;
     mockHoldAvailableToTrade = false;
     mockUsePerpsNetwork.mockReturnValue('mainnet');
@@ -284,7 +313,7 @@ describe('usePerpsOrderForm', () => {
 
   describe('initialization', () => {
     it('initializes with default values', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -304,7 +333,7 @@ describe('usePerpsOrderForm', () => {
     it('skips the market lookup when route precision is available', () => {
       renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'ETH',
             initialSzDecimals: 4,
           }),
@@ -318,6 +347,27 @@ describe('usePerpsOrderForm', () => {
       );
     });
 
+    it('keeps the balance unknown while the account is unresolved', () => {
+      // Arrange
+      mockHoldAvailableToTrade = true;
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: null,
+        isInitialLoading: true,
+      });
+
+      // Act
+      const { result } = renderHook(() => useQuotedOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      // Assert: an unknown account is not an empty one
+      expect(result.current.perpsAvailableToTrade).toBeUndefined();
+      expect(result.current.isAvailableToTradeLoading).toBe(true);
+      expect(result.current.orderForm.amount).toBe(
+        TRADING_DEFAULTS.amount.mainnet.toString(),
+      );
+    });
+
     it('reads market data and existing leverage from the requested venue', () => {
       mockUsePerpsLivePositions.mockReturnValue({
         positions: [
@@ -328,7 +378,8 @@ describe('usePerpsOrderForm', () => {
       });
 
       const { result } = renderHook(
-        () => usePerpsOrderForm({ initialAsset: 'ETH', providerId: 'lighter' }),
+        () =>
+          useQuotedOrderForm({ initialAsset: 'ETH', providerId: 'lighter' }),
         { wrapper: createWrapper() },
       );
 
@@ -341,7 +392,7 @@ describe('usePerpsOrderForm', () => {
 
     it('keeps an empty surface fallback empty', () => {
       const { result } = renderHook(
-        () => usePerpsOrderForm({ fallbackAmount: '' }),
+        () => useQuotedOrderForm({ fallbackAmount: '' }),
         {
           wrapper: createWrapper(),
         },
@@ -354,7 +405,7 @@ describe('usePerpsOrderForm', () => {
     it('prioritizes a pending amount over an empty surface fallback', () => {
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             fallbackAmount: '',
           }),
@@ -386,7 +437,7 @@ describe('usePerpsOrderForm', () => {
     it('restores a pending short direction with the draft amount', () => {
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             fallbackAmount: '',
           }),
@@ -420,7 +471,7 @@ describe('usePerpsOrderForm', () => {
     it('prefers a navigation direction over a pending draft direction', () => {
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialDirection: 'long',
             fallbackAmount: '',
@@ -453,7 +504,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('uses the persisted market-agnostic order type when no pending or navigation type exists', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(
           createPerpsControllerStore({ selectedOrderType: 'limit' }),
         ),
@@ -463,7 +514,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('prefers the persisted global order type over a stale per-market pending type', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(
           createPerpsControllerStore({
             isTestnet: false,
@@ -491,7 +542,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('ignores a persisted Pro-only order type when hydrating Lite', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(
           createPerpsControllerStore({
             mode: PerpsMode.Lite,
@@ -507,7 +558,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('ignores a persisted stop-market type when hydrating Lite', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(
           createPerpsControllerStore({
             mode: PerpsMode.Lite,
@@ -523,7 +574,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('restores a persisted TWAP order type on Pro', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(
           createPerpsControllerStore({
             mode: PerpsMode.Pro,
@@ -584,7 +635,7 @@ describe('usePerpsOrderForm', () => {
       // Render hook - should use existing position leverage from mocked positions
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
           }),
         { wrapper: WrapperWithSavedConfig },
@@ -637,7 +688,7 @@ describe('usePerpsOrderForm', () => {
       // Render without existing position leverage
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
           }),
         { wrapper: WrapperWithSavedConfig },
@@ -657,7 +708,7 @@ describe('usePerpsOrderForm', () => {
       // Render with both navigation param (12x) and existing position leverage (10x)
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialLeverage: 12,
           }),
@@ -677,7 +728,7 @@ describe('usePerpsOrderForm', () => {
 
       const { result, rerender } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
           }),
         { wrapper: createWrapper() },
@@ -710,7 +761,7 @@ describe('usePerpsOrderForm', () => {
 
       const { result, rerender } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialLeverage: 12, // explicit navigation param
           }),
@@ -736,7 +787,7 @@ describe('usePerpsOrderForm', () => {
     it('initializes with provided values', () => {
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'ETH',
             initialDirection: 'short',
             initialAmount: '500',
@@ -762,7 +813,7 @@ describe('usePerpsOrderForm', () => {
     it('uses testnet defaults when on testnet', () => {
       mockUsePerpsNetwork.mockReturnValue('testnet');
 
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -783,13 +834,13 @@ describe('usePerpsOrderForm', () => {
         },
         isInitialLoading: false,
       });
-      const withdrawableForm = renderHook(() => usePerpsOrderForm(), {
+      const withdrawableForm = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
       mockAvailableToTradeSides = { long: '800', short: '150' };
       const { result } = renderHook(
-        () => usePerpsOrderForm({ initialDirection: 'long' }),
+        () => useQuotedOrderForm({ initialDirection: 'long' }),
         { wrapper: createWrapper() },
       );
 
@@ -810,7 +861,7 @@ describe('usePerpsOrderForm', () => {
 
     it('raises available to trade when the venue stream updates', () => {
       mockAvailableToTradeSides = { long: '800', short: '800' };
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -869,7 +920,7 @@ describe('usePerpsOrderForm', () => {
 
     it('keeps the balance unknown, and sizes nothing from it, until the venue reports', () => {
       mockHoldAvailableToTrade = true;
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       const initialAmount = result.current.orderForm.amount;
@@ -889,7 +940,7 @@ describe('usePerpsOrderForm', () => {
     it('leaves loading and uses the account spendable balance when the stream errors before a value', () => {
       mockHoldAvailableToTrade = true;
       mockUsePerpsLiveAccount.mockReturnValue(accountWithSpendable('400'));
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       expect(result.current.isAvailableToTradeLoading).toBe(true);
@@ -912,7 +963,7 @@ describe('usePerpsOrderForm', () => {
         account: null,
         isInitialLoading: true,
       });
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -929,7 +980,7 @@ describe('usePerpsOrderForm', () => {
     it('falls back to the account spendable balance when the stream errors after a value', () => {
       mockUsePerpsLiveAccount.mockReturnValue(accountWithSpendable('400'));
       mockAvailableToTradeSides = { long: '800', short: '800' };
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       expect(result.current.balanceForValidation).toBe(800);
@@ -947,7 +998,7 @@ describe('usePerpsOrderForm', () => {
     it('returns to the venue figure when the stream reports again after an error', () => {
       mockHoldAvailableToTrade = true;
       mockUsePerpsLiveAccount.mockReturnValue(accountWithSpendable('400'));
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       act(() => {
@@ -973,7 +1024,7 @@ describe('usePerpsOrderForm', () => {
     it('does not treat an unknown Perps balance as zero while a payment balance caps the order', () => {
       mockHoldAvailableToTrade = true;
       const { result } = renderHook(
-        () => usePerpsOrderForm({ effectiveAvailableBalance: 125 }),
+        () => useQuotedOrderForm({ effectiveAvailableBalance: 125 }),
         { wrapper: createWrapper() },
       );
 
@@ -984,7 +1035,7 @@ describe('usePerpsOrderForm', () => {
 
     it('keeps a typed amount when available to trade arrives later', () => {
       mockHoldAvailableToTrade = true;
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       const subscription = (
@@ -1017,7 +1068,7 @@ describe('usePerpsOrderForm', () => {
     it('replaces the default amount with zero when available to trade is zero', () => {
       mockAvailableToTradeSides = { long: '0', short: '0' };
 
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1045,7 +1096,7 @@ describe('usePerpsOrderForm', () => {
       });
 
       const { result } = renderHook(
-        () => usePerpsOrderForm({ effectiveAvailableBalance: 125 }),
+        () => useQuotedOrderForm({ effectiveAvailableBalance: 125 }),
         { wrapper: createWrapper() },
       );
 
@@ -1067,7 +1118,7 @@ describe('usePerpsOrderForm', () => {
       });
 
       // Act
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1092,7 +1143,7 @@ describe('usePerpsOrderForm', () => {
       });
 
       // Act
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1120,7 +1171,7 @@ describe('usePerpsOrderForm', () => {
       };
       mockUsePerpsLiveAccount.mockReturnValue(mockAccount);
 
-      const { result, rerender } = renderHook(() => usePerpsOrderForm(), {
+      const { result, rerender } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1180,7 +1231,7 @@ describe('usePerpsOrderForm', () => {
         isInitialLoading: false,
       });
 
-      const { result: result1 } = renderHook(() => usePerpsOrderForm(), {
+      const { result: result1 } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1199,7 +1250,7 @@ describe('usePerpsOrderForm', () => {
         isInitialLoading: false,
       });
 
-      const { result: result2 } = renderHook(() => usePerpsOrderForm(), {
+      const { result: result2 } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1211,7 +1262,7 @@ describe('usePerpsOrderForm', () => {
 
   describe('form updates', () => {
     it('updates amount', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1223,7 +1274,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('updates leverage', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1235,7 +1286,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('updates direction', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1247,7 +1298,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('updates asset and clears asset-specific price drafts', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1275,7 +1326,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('updates take profit price', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1287,7 +1338,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('updates stop loss price', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1299,7 +1350,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('updates limit price', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1311,7 +1362,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('updates trigger price independently of OrderFormState', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1324,7 +1375,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('resets price interaction state without clearing price values', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1346,7 +1397,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('updates order type', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1363,7 +1414,7 @@ describe('usePerpsOrderForm', () => {
     it('clears the active price field when the order type changes', () => {
       // A field tied to the previous type (e.g. a Scale rung) no longer
       // exists once the type changes, so a stale selection must not persist.
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1380,7 +1431,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('clears the active price field when the asset changes', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1397,7 +1448,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('commits an order-book price to the limit field without a registered handler', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1412,7 +1463,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('commits an order-book price to the trigger field without a registered handler', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1429,7 +1480,7 @@ describe('usePerpsOrderForm', () => {
     it('returns false for a Pro-only field with no registered handler', () => {
       // Lite never registers Scale/Chase handlers, so the caller (an
       // order-book tap) knows to fall back to its own default field.
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1442,7 +1493,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('routes to a handler registered for a Pro-only field', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1463,7 +1514,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('persists leverage via saveTradeConfiguration', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1473,11 +1524,26 @@ describe('usePerpsOrderForm', () => {
 
       expect(
         Engine.context.PerpsController.saveTradeConfiguration,
-      ).toHaveBeenCalledWith('BTC', 15);
+      ).toHaveBeenCalledWith('BTC', 15, undefined);
+    });
+
+    it('persists leverage under the order venue', () => {
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.setLeverage(30);
+      });
+
+      expect(
+        Engine.context.PerpsController.saveTradeConfiguration,
+      ).toHaveBeenCalledWith('BTC', 30, 'lighter');
     });
 
     it('updates multiple fields at once', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1497,7 +1563,7 @@ describe('usePerpsOrderForm', () => {
 
   describe('percentage handlers', () => {
     it('handles percentage amount', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1509,7 +1575,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('handles max amount', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1522,7 +1588,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('handles min amount for mainnet', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1537,7 +1603,7 @@ describe('usePerpsOrderForm', () => {
 
     it('handles min amount for testnet', () => {
       mockUsePerpsNetwork.mockReturnValue('testnet');
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1550,8 +1616,76 @@ describe('usePerpsOrderForm', () => {
       );
     });
 
+    it("uses the venue's minimum for Min and the default amount", () => {
+      // Arrange: Lighter reports a $1 minimum, not Hyperliquid's $10
+      mockMinimumOrderAmount(1);
+
+      // Act
+      const { result } = renderHook(
+        () => useQuotedOrderForm({ providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+      const defaultAmount = result.current.orderForm.amount;
+      act(() => {
+        result.current.setAmount('50');
+      });
+      act(() => {
+        result.current.handleMinAmount();
+      });
+
+      // Assert
+      expect(mockUseMinimumOrderAmount).toHaveBeenCalledWith({
+        asset: 'BTC',
+        providerId: 'lighter',
+      });
+      expect(defaultAmount).toBe('1');
+      expect(result.current.orderForm.amount).toBe('1');
+    });
+
+    it('waits for the venue minimum before setting the default amount', () => {
+      // Arrange: minimum unknown while capabilities load
+      mockMinimumOrderAmount(undefined);
+      const { result, rerender } = renderHook(
+        () => useQuotedOrderForm({ providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+      const amountWhileUnknown = result.current.orderForm.amount;
+      act(() => {
+        result.current.handleMinAmount();
+      });
+      const amountAfterMinWhileUnknown = result.current.orderForm.amount;
+
+      // Act: the venue minimum resolves
+      mockMinimumOrderAmount(1);
+      rerender({});
+
+      // Assert
+      expect(amountWhileUnknown).toBe('');
+      expect(amountAfterMinWhileUnknown).toBe('');
+      expect(result.current.orderForm.amount).toBe('1');
+    });
+
+    it('keeps a user-entered amount when the venue minimum resolves', () => {
+      // Arrange
+      mockMinimumOrderAmount(undefined);
+      const { result, rerender } = renderHook(
+        () => useQuotedOrderForm({ providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+      act(() => {
+        result.current.setAmount('25');
+      });
+
+      // Act
+      mockMinimumOrderAmount(1);
+      rerender({});
+
+      // Assert
+      expect(result.current.orderForm.amount).toBe('25');
+    });
+
     it('clamps near-100% amounts to maxPossibleAmount', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1573,7 +1707,7 @@ describe('usePerpsOrderForm', () => {
 
     it('caps an amount set above the margin max at that max', () => {
       // The Pro order-book size fill (TAT-4085) relies on this cap.
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       const marginMax = result.current.maxPossibleAmount;
@@ -1589,7 +1723,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('does not clamp typed amounts while a max override is set', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1603,7 +1737,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('restores the margin-based max when the override is cleared', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       const marginMax = result.current.maxPossibleAmount;
@@ -1631,7 +1765,7 @@ describe('usePerpsOrderForm', () => {
         isInitialLoading: false,
       });
 
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       const initialAmount = result.current.orderForm.amount;
@@ -1648,7 +1782,7 @@ describe('usePerpsOrderForm', () => {
     const feeRate = 0.0045;
 
     it('reserves the trading fee so margin plus fee fits the balance at 100%', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       const unreservedMax = result.current.maxPossibleAmount;
@@ -1670,7 +1804,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('lowers an amount held at max when the quoted fee rate rises', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
       act(() => {
@@ -1691,20 +1825,141 @@ describe('usePerpsOrderForm', () => {
       );
     });
 
-    it('restores the unreserved max when the quote is cleared', () => {
+    it('keeps the max unavailable until the fee quote arrives', () => {
       const { result } = renderHook(() => usePerpsOrderForm(), {
         wrapper: createWrapper(),
       });
-      const unreservedMax = result.current.maxPossibleAmount;
+
+      expect(result.current.maxPossibleAmount).toBe(0);
+      expect(result.current.isMaxAmountKnown).toBe(false);
+
+      act(() => {
+        result.current.setEstimatedFeeRate(feeRate);
+      });
+
+      expect(result.current.maxPossibleAmount).toBeGreaterThan(0);
+      expect(result.current.isMaxAmountKnown).toBe(true);
+    });
+
+    it('leaves the amount alone when Max or a percentage is picked before the fee quote', () => {
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      const amountBefore = result.current.orderForm.amount;
+
+      act(() => {
+        result.current.handleMaxAmount();
+      });
+      act(() => {
+        result.current.handlePercentageAmount(0.5);
+      });
+
+      expect(result.current.orderForm.amount).toBe(amountBefore);
+    });
+
+    it('drops the max again when the quote is cleared', () => {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
+        wrapper: createWrapper(),
+      });
 
       act(() => {
         result.current.setEstimatedFeeRate(feeRate);
       });
       act(() => {
-        result.current.setEstimatedFeeRate(0);
+        result.current.setEstimatedFeeRate(undefined);
       });
 
-      expect(result.current.maxPossibleAmount).toBe(unreservedMax);
+      expect(result.current.maxPossibleAmount).toBe(0);
+      expect(result.current.isMaxAmountKnown).toBe(false);
+    });
+  });
+
+  describe('pay-with-token max amount', () => {
+    const paymentBalance = 1000;
+    // Market orders deposit margin plus the max slippage, so the default
+    // slippage must fit the balance on top of margin and fees.
+    const defaultSlippageRate = PERPS_SLIPPAGE_DEFAULT_BPS / 10_000;
+
+    it('reserves slippage so the buffered deposit fits the payment balance at 100%', () => {
+      const { result } = renderHook(
+        () => useQuotedOrderForm({ effectiveAvailableBalance: paymentBalance }),
+        { wrapper: createWrapper() },
+      );
+      const feeRate = 0.0045;
+      act(() => {
+        result.current.setEstimatedFeeRate(feeRate);
+      });
+      act(() => {
+        result.current.handlePercentageAmount(1);
+      });
+
+      const notional = Number(result.current.orderForm.amount);
+      const { leverage } = result.current.orderForm;
+      const margin = notional / leverage;
+      const deposit = margin * (1 + defaultSlippageRate) + notional * feeRate;
+      expect(notional).toBe(result.current.maxPossibleAmount);
+      expect(deposit).toBeLessThanOrEqual(paymentBalance);
+    });
+
+    it('fits the mark-priced deposit in the payment balance when mark is above mid', () => {
+      const midPrice = 50000;
+      const markPrice = 50500;
+      mockUsePerpsLivePrices.mockReturnValue({
+        BTC: {
+          price: String(midPrice),
+          markPrice: String(markPrice),
+          timestamp: Date.now(),
+          symbol: 'BTC',
+          isTradable: true,
+        },
+      });
+      const { result } = renderHook(
+        () => useQuotedOrderForm({ effectiveAvailableBalance: paymentBalance }),
+        { wrapper: createWrapper() },
+      );
+      const feeRate = 0.0045;
+      act(() => {
+        result.current.setEstimatedFeeRate(feeRate);
+      });
+      act(() => {
+        result.current.handlePercentageAmount(1);
+      });
+
+      const notional = Number(result.current.orderForm.amount);
+      const { leverage } = result.current.orderForm;
+      const markMargin = ((notional / midPrice) * markPrice) / leverage;
+      const deposit =
+        markMargin * (1 + defaultSlippageRate) + notional * feeRate;
+      expect(notional).toBeGreaterThan(0);
+      expect(deposit).toBeLessThanOrEqual(paymentBalance);
+    });
+
+    it('does not reserve slippage when paying from the Perps balance', () => {
+      const { result: perpsBalance } = renderHook(() => useQuotedOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      const { result: paymentToken } = renderHook(
+        () => useQuotedOrderForm({ effectiveAvailableBalance: 1000 }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(paymentToken.current.maxPossibleAmount).toBeLessThan(
+        perpsBalance.current.maxPossibleAmount,
+      );
+    });
+
+    it('does not reserve slippage for limit orders', () => {
+      const { result } = renderHook(
+        () => useQuotedOrderForm({ effectiveAvailableBalance: paymentBalance }),
+        { wrapper: createWrapper() },
+      );
+      const marketMax = result.current.maxPossibleAmount;
+
+      act(() => {
+        result.current.setOrderType('limit');
+      });
+
+      expect(result.current.maxPossibleAmount).toBeGreaterThan(marketMax);
     });
   });
 
@@ -1749,7 +2004,7 @@ describe('usePerpsOrderForm', () => {
 
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialType: 'limit',
           }),
@@ -1772,7 +2027,7 @@ describe('usePerpsOrderForm', () => {
     it('falls back to market price when limit price is empty', () => {
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialType: 'limit',
           }),
@@ -1817,7 +2072,7 @@ describe('usePerpsOrderForm', () => {
 
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialType: 'limit',
           }),
@@ -1844,7 +2099,7 @@ describe('usePerpsOrderForm', () => {
     it('uses market price for maxPossibleAmount when order type is market', () => {
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialType: 'market',
           }),
@@ -1866,7 +2121,7 @@ describe('usePerpsOrderForm', () => {
     it('uses the TP/SL default cap when calculating the maximum buy amount', () => {
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialType: 'stop_market',
           }),
@@ -1894,7 +2149,7 @@ describe('usePerpsOrderForm', () => {
       const store = createPerpsStore(300, { mode: PerpsMode.Pro });
       const { result } = renderHook(
         () =>
-          usePerpsOrderForm({
+          useQuotedOrderForm({
             initialAsset: 'BTC',
             initialType: 'stop_market',
           }),
@@ -1917,7 +2172,7 @@ describe('usePerpsOrderForm', () => {
 
   describe('empty amount handling', () => {
     it('converts empty string to 0', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1950,7 +2205,7 @@ describe('usePerpsOrderForm', () => {
     ] as const;
 
     it('keeps callback identities stable across re-renders with no state changes', () => {
-      const { result, rerender } = renderHook(() => usePerpsOrderForm(), {
+      const { result, rerender } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1964,7 +2219,7 @@ describe('usePerpsOrderForm', () => {
     });
 
     it('keeps state-independent setter identities stable after a state change', () => {
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 
@@ -1998,7 +2253,7 @@ describe('usePerpsOrderForm', () => {
     it('preserves setStopLossPrice DevLogger side effect and clearing behavior', () => {
       const devLoggerSpy = jest.spyOn(DevLogger, 'log').mockImplementation();
 
-      const { result } = renderHook(() => usePerpsOrderForm(), {
+      const { result } = renderHook(() => useQuotedOrderForm(), {
         wrapper: createWrapper(),
       });
 

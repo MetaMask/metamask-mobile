@@ -1,6 +1,6 @@
 import React from 'react';
+import { Skeleton } from '@metamask/design-system-react-native';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { Skeleton } from '../../primitives/Skeleton';
 import { View } from '../../primitives/View';
 
 const chipKeys = ['c1', 'c2', 'c3', 'c4'];

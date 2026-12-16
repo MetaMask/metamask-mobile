@@ -86,6 +86,20 @@ describe('useScreenTransitionComplete', () => {
     expect(result.current).toBe(true);
   });
 
+  it('waits for the native event only when the fallback is disabled', () => {
+    const { result } = renderHook(() =>
+      useScreenTransitionComplete({ fallbackMs: null }),
+    );
+
+    act(() => {
+      jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS * 10);
+    });
+    expect(result.current).toBe(false);
+
+    act(() => transitionListener?.({ data: { closing: false } }));
+    expect(result.current).toBe(true);
+  });
+
   it('stays false when the fallback fires after the screen lost focus', () => {
     const { result } = renderHook(() => useScreenTransitionComplete());
 

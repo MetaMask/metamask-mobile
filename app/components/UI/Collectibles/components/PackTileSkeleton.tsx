@@ -1,6 +1,6 @@
 import React from 'react';
+import { Skeleton } from '@metamask/design-system-react-native';
 import { View } from '../../primitives/View';
-import { Skeleton } from '../../primitives/Skeleton';
 
 /** Loading placeholder with the same footprint as PackTile. */
 export function PackTileSkeleton() {

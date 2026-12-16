@@ -5,16 +5,26 @@ import { PORTFOLIO_PAGE_LIMIT } from '../../../queries/portfolioQueries';
 import type { PredictEvent, PredictMarket } from '../../../types';
 import { dedupeLatestPositions } from '../../../utils/positions';
 
-const PAGE_PARAMS = { limit: PORTFOLIO_PAGE_LIMIT };
+export const EVENT_POSITIONS_PAGE_PARAMS = { limit: PORTFOLIO_PAGE_LIMIT };
 /** Includes the initial page, matching the existing Event Screen discovery bound. */
 const MAX_DISCOVERY_PAGES = 5;
 
-/** Discovers available Event holdings through the shared venue-wide cache. */
-export const useEventPositions = (event: PredictEvent) => {
+/**
+ * Discovers available Event holdings through the shared venue-wide cache.
+ * Only open holdings, which can be cashed out, unless `includeResolved`: an
+ * Up/Down window keeps its claimable and settled holdings too, as the
+ * Polymarket Up/Down page does, so a closed window still shows how it ended.
+ */
+export const useEventPositions = (
+  event: PredictEvent,
+  includeResolved = false,
+) => {
   const networkTier = useNetworkTier();
   const canFetch = networkTier !== 'NONE';
   const { data, isError, isFetching, hasNextPage, fetchNextPage } =
-    usePositions(event.venueId, PAGE_PARAMS, { enabled: canFetch });
+    usePositions(event.venueId, EVENT_POSITIONS_PAGE_PARAMS, {
+      enabled: canFetch,
+    });
 
   useEffect(() => {
     if (
@@ -60,7 +70,7 @@ export const useEventPositions = (event: PredictEvent) => {
     // The bound limits discovery, not usable pages already in the shared cache.
     // A repeated Position keeps its later copy: status and size can advance
     // across pages. Resolved holdings cannot be cashed out, so they stay on
-    // Portfolio.
+    // Portfolio, except where the caller asks for them.
     const latest = dedupeLatestPositions(
       (data?.pages ?? []).map((page) => ({
         positions: page.positions.filter(
@@ -70,6 +80,8 @@ export const useEventPositions = (event: PredictEvent) => {
         ),
       })),
     );
-    return latest.filter((position) => position.status === 'open');
-  }, [data, event.venueId, marketIdSet]);
+    return includeResolved
+      ? latest
+      : latest.filter((position) => position.status === 'open');
+  }, [data, event.venueId, includeResolved, marketIdSet]);
 };

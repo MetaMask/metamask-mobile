@@ -50,6 +50,8 @@ export function getBridgeStatusControllerMessenger(
       'TransactionPayController:updatePaymentToken',
     ],
     events: [
+      'MultichainTransactionsController:transactionConfirmed',
+      'MultichainTransactionsController:transactionFailed',
       'TransactionController:transactionStatusUpdated',
       'TransactionController:unapprovedTransactionAdded',
       'TransactionPayController:stateChange',

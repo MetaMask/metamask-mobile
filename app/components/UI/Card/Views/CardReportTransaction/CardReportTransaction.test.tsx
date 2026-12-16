@@ -65,19 +65,10 @@ jest.mock('react-redux', () => ({
   useSelector: (selector: unknown) => mockUseSelector(selector),
 }));
 
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const ReactActual = jest.requireActual('react');
-  return {
-    ToastContext: ReactActual.createContext({
-      toastRef: {
-        current: {
-          showToast: (...args: unknown[]) => mockShowToast(...args),
-        },
-      },
-    }),
-    ToastVariants: { Icon: 'Icon' },
-  };
-});
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: (...args: unknown[]) => mockShowToast(...args),
+}));
 
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: (key: string, params?: { transactionId?: string }) => {
@@ -327,7 +318,7 @@ describe('CardReportTransaction', () => {
     await waitFor(() => {
       expect(mockShowToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'card.transactions.report_open_error' }],
+          title: 'card.transactions.report_open_error',
         }),
       );
     });

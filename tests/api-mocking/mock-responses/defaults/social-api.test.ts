@@ -62,4 +62,33 @@ describe('SOCIAL_API_MOCKS', () => {
     expect(listOpenPositionMocks).toHaveLength(1);
     expect(listOpenPositionMocks[0]?.response).toEqual({ positions: [] });
   });
+
+  it.each([
+    [
+      'https://social.api.cx.metamask.io/api/v1/feed?scope=all&chains=eip155%3A1&limit=30',
+      { items: [], pagination: { olderCursor: null, newerCursor: null } },
+    ],
+    [
+      'https://social.api.cx.metamask.io/api/v1/tokens/quote-tokens',
+      { natives: [], stablecoins: [] },
+    ],
+    [
+      'https://social.api.cx.metamask.io/api/v1/positions/eip155%3A999%2Fperp%3AETH',
+      { items: [], pagination: { hasMore: false } },
+    ],
+    [
+      'https://social.api.cx.metamask.io/api/v1/positions/eip155%3A999%2Fperp%3ABTC?page=2',
+      { items: [], pagination: { hasMore: false } },
+    ],
+  ])('mocks %s', (url, response) => {
+    const matches = (SOCIAL_API_MOCKS.GET ?? []).filter(
+      (mock) =>
+        mock.urlEndpoint instanceof RegExp && mock.urlEndpoint.test(url),
+    );
+
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toEqual(
+      expect.objectContaining({ responseCode: 200, response }),
+    );
+  });
 });

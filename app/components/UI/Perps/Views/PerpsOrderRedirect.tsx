@@ -16,16 +16,15 @@ import {
 import Routes from '../../../../constants/navigation/Routes';
 import { usePerpsConnection } from '../hooks/usePerpsConnection';
 import { usePerpsTrading } from '../hooks/usePerpsTrading';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import { selectPerpsOrderProvider } from '../selectors/perpsController';
 import usePerpsToasts from '../hooks/usePerpsToasts';
 import PerpsLoader from '../components/PerpsLoader';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
 import { PERPS_CONSTANTS, PERPS_EVENT_VALUE } from '@metamask/perps-controller';
-import { CONFIRMATION_HEADER_CONFIG } from '../constants/perpsConfig';
+import { isVenueBalanceFunded } from '../utils/venueFunding';
 import type { PerpsNavigationParamList } from '../types/navigation';
 import { withPendingTransactionActiveAbTests } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
-import { usePerpsScreenVsBottomSheetAbTest } from '../hooks/usePerpsScreenVsBottomSheetAbTest';
 import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
@@ -56,9 +55,7 @@ const PerpsOrderRedirect: React.FC = () => {
     direction,
     asset,
     leverage,
-    fromTokenDetails,
     transactionActiveAbTests,
-    useBottomSheet: useBottomSheetParam,
     stayOnCurrentScreen,
     source,
     copyTradeOrigin,
@@ -68,16 +65,13 @@ const PerpsOrderRedirect: React.FC = () => {
 
   const { isConnected, isInitialized } = usePerpsConnection();
   const { depositWithOrder } = usePerpsTrading();
-  const activeProvider = useSelector(selectPerpsProvider);
+  const orderProvider = useSelector(selectPerpsOrderProvider);
   const { showToast, PerpsToastOptions } = usePerpsToasts();
-  const { useBottomSheet: isBottomSheetExperiment } =
-    usePerpsScreenVsBottomSheetAbTest();
-  const useBottomSheet = useBottomSheetParam ?? isBottomSheetExperiment;
 
   const hasStartedRef = useRef(false);
 
   useEffect(() => {
-    if (!useBottomSheetParam || isConnected) {
+    if (!stayOnCurrentScreen || isConnected) {
       return;
     }
     const timeoutId = setTimeout(() => {
@@ -95,7 +89,7 @@ const PerpsOrderRedirect: React.FC = () => {
     navigation,
     showToast,
     PerpsToastOptions,
-    useBottomSheetParam,
+    stayOnCurrentScreen,
   ]);
 
   useEffect(() => {
@@ -105,32 +99,23 @@ const PerpsOrderRedirect: React.FC = () => {
     if (hasStartedRef.current) return;
     hasStartedRef.current = true;
 
-    if (activeProvider === 'lighter') {
-      const balanceOrderParams = {
-        direction,
-        asset,
-        leverage,
-        fromTokenDetails,
-        source: orderSource,
-        transactionActiveAbTests,
-        ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
-        ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
-        ...(isCopyTrade ? { isCopyTrade: true } : {}),
-      };
-      // Lighter has no sheet. From the transparent modal stack, the full
-      // order screen lives in the Perps stack, so leave the modal first.
-      if (useBottomSheetParam) {
-        if (navigation.canGoBack()) {
-          navigation.goBack();
-        }
-        navigation.navigate(Routes.PERPS.ROOT, {
-          screen: Routes.PERPS.BALANCE_ORDER,
-          params: balanceOrderParams,
-        });
-        return;
-      }
+    startPerpsTradeSheetInteractiveTrace(orderSource);
+
+    // Venue-balance orders (Lighter) have no deposit transaction; they open the
+    // same sheet, funded from the venue.
+    if (isVenueBalanceFunded(orderProvider)) {
       navigation.dispatch(
-        StackActions.replace(Routes.PERPS.BALANCE_ORDER, balanceOrderParams),
+        StackActions.replace(Routes.PERPS.BALANCE_ORDER, {
+          direction,
+          asset,
+          leverage,
+          providerId: orderProvider,
+          source: orderSource,
+          transactionActiveAbTests,
+          ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
+          ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
+          ...(isCopyTrade ? { isCopyTrade: true } : {}),
+        }),
       );
       return;
     }
@@ -141,9 +126,6 @@ const PerpsOrderRedirect: React.FC = () => {
     });
 
     const runDepositFlow = async (): Promise<void> => {
-      if (useBottomSheet) {
-        startPerpsTradeSheetInteractiveTrace(orderSource);
-      }
       try {
         await withPendingTransactionActiveAbTests(
           transactionActiveAbTests,
@@ -158,22 +140,16 @@ const PerpsOrderRedirect: React.FC = () => {
             direction,
             asset,
             leverage,
-            fromTokenDetails,
             source: orderSource,
-            ...(useBottomSheet
-              ? { useBottomSheet: true, forceBottomSheet: true }
-              : {}),
+            useBottomSheet: true,
+            forceBottomSheet: true,
             ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
             ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
             ...(isCopyTrade ? { isCopyTrade: true } : {}),
-            showPerpsHeader:
-              CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
           }),
         );
       } catch (error: unknown) {
-        if (useBottomSheet) {
-          failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
-        }
+        failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
         const err = ensureError(error, 'PerpsOrderRedirect.depositWithOrder');
         Logger.error(err, {
           tags: {
@@ -209,27 +185,25 @@ const PerpsOrderRedirect: React.FC = () => {
     direction,
     asset,
     leverage,
-    fromTokenDetails,
     stayOnCurrentScreen,
     copyTradeOrigin,
     isCopyTrade,
     orderSource,
     transactionActiveAbTests,
-    useBottomSheet,
-    useBottomSheetParam,
     depositWithOrder,
-    activeProvider,
+    orderProvider,
     navigation,
     showToast,
     PerpsToastOptions,
   ]);
 
-  // An explicit sheet request arrives through the transparent Perps modal
-  // stack. The pending indicator does not fill the page, and it does not take
-  // touches, so the feed stays usable until the sheet replaces this screen.
-  if (useBottomSheetParam) {
+  // Staying on the presenting screen means the redirect arrives through the
+  // transparent Perps modal stack. The pending indicator does not fill the
+  // page, and it does not take touches, so the feed stays usable until the
+  // sheet replaces this screen.
+  if (stayOnCurrentScreen) {
     return (
-      <Box twClassName="flex-1 items-center pt-20" pointerEvents="box-none">
+      <Box className="flex-1 items-center pt-20" pointerEvents="box-none">
         <Box pointerEvents="none">
           <PerpsLoader message="Preparing order..." fullScreen={false} />
         </Box>
@@ -240,7 +214,7 @@ const PerpsOrderRedirect: React.FC = () => {
   // Match PerpsLoader connecting layout so both loaders look the same: top-aligned, centered, pt-20
   return (
     <Box
-      twClassName="flex-1 bg-default pt-20"
+      className="flex-1 bg-default pt-20"
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Start}
     >

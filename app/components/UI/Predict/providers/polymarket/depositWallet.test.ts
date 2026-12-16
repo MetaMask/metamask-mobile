@@ -3,6 +3,12 @@ import { query } from '@metamask/controller-utils';
 import type { Hex } from '@metamask/utils';
 import type { Signer } from '../types';
 import {
+  batchDepositWalletClaimCalls,
+  CLAIM_MAX_CALLS_PER_BATCH,
+  CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+  DepositWalletBatchSubmissionDeadlineError,
+  DepositWalletTransactionWaitTimeoutError,
+  type DepositWalletCall,
   DEPOSIT_WALLET_FACTORY_ADDRESS,
   deriveDepositWalletBeaconAddress,
   deriveDepositWalletAddress,
@@ -144,13 +150,13 @@ describe('depositWallet', () => {
     let resolveBeacon: (value: Hex | undefined) => void = () => undefined;
     let resolveDeployed: (value: boolean) => void = () => undefined;
     const readFactoryBeacon = jest.fn(
-      () =>
+      async () =>
         new Promise<Hex | undefined>((resolve) => {
           resolveBeacon = resolve;
         }),
     );
     const isWalletDeployed = jest.fn(
-      () =>
+      async () =>
         new Promise<boolean>((resolve) => {
           resolveDeployed = resolve;
         }),
@@ -175,7 +181,7 @@ describe('depositWallet', () => {
     const readFactoryBeacon = jest.fn().mockResolvedValue(undefined);
     let resolveDeployed: (value: boolean) => void = () => undefined;
     const isWalletDeployed = jest.fn(
-      () =>
+      async () =>
         new Promise<boolean>((resolve) => {
           resolveDeployed = resolve;
         }),
@@ -334,6 +340,145 @@ describe('depositWallet', () => {
     ]);
   });
 
+  describe('batchDepositWalletClaimCalls', () => {
+    const createCalls = (
+      target: string,
+      count: number,
+      prefix: string,
+    ): DepositWalletCall[] =>
+      Array.from({ length: count }, (_unused, index) => ({
+        target,
+        value: '0',
+        data: `0x${prefix}${index}`,
+      }));
+    const countRouterCalls = (batch: DepositWalletCall[]): number =>
+      batch.filter(
+        (call) =>
+          call.target === POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+      ).length;
+
+    it('keeps a claim within both caps in a single batch', () => {
+      const calls = [
+        ...createCalls(POLYMARKET_V2_PROTOCOL.collateral.tradingToken, 5, 'a'),
+        ...createCalls(
+          POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+          CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+          'b',
+        ),
+      ];
+
+      const batches = batchDepositWalletClaimCalls(calls);
+
+      expect(batches).toEqual([calls]);
+    });
+
+    it('starts a new batch once a batch reaches the Router call cap', () => {
+      const overflow = 4;
+      const calls = [
+        ...createCalls(POLYMARKET_V2_PROTOCOL.collateral.tradingToken, 5, 'a'),
+        ...createCalls(POLYMARKET_V2_PROTOCOL.claim.standardTarget, 18, 'c'),
+        ...createCalls(
+          POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+          CLAIM_MAX_ROUTER_CALLS_PER_BATCH + overflow,
+          'b',
+        ),
+      ];
+
+      const batches = batchDepositWalletClaimCalls(calls);
+
+      expect(batches.map((batch) => batch.length)).toEqual([
+        5 + 18 + CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        overflow,
+      ]);
+      expect(batches.map(countRouterCalls)).toEqual([
+        CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        overflow,
+      ]);
+      expect(batches.flat()).toEqual(calls);
+    });
+
+    it('starts a new batch once a batch reaches the total call cap', () => {
+      const calls = createCalls(
+        POLYMARKET_V2_PROTOCOL.claim.standardTarget,
+        3 * CLAIM_MAX_CALLS_PER_BATCH + 8,
+        'c',
+      );
+
+      const batches = batchDepositWalletClaimCalls(calls);
+
+      expect(batches.map((batch) => batch.length)).toEqual([
+        CLAIM_MAX_CALLS_PER_BATCH,
+        CLAIM_MAX_CALLS_PER_BATCH,
+        CLAIM_MAX_CALLS_PER_BATCH,
+        8,
+      ]);
+      expect(batches.flat()).toEqual(calls);
+    });
+
+    it.each([
+      {
+        name: 'both caps are reached together',
+        nonRouterCount:
+          CLAIM_MAX_CALLS_PER_BATCH - CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        routerCount: CLAIM_MAX_ROUTER_CALLS_PER_BATCH + 1,
+        expectedRouterCounts: [CLAIM_MAX_ROUTER_CALLS_PER_BATCH, 1],
+      },
+      {
+        name: 'the total cap is reached before the Router cap',
+        nonRouterCount: 50,
+        routerCount: 30,
+        expectedRouterCounts: [
+          CLAIM_MAX_CALLS_PER_BATCH - 50,
+          80 - CLAIM_MAX_CALLS_PER_BATCH,
+        ],
+      },
+    ])(
+      'preserves order when $name',
+      ({ nonRouterCount, routerCount, expectedRouterCounts }) => {
+        const calls = [
+          ...createCalls(
+            POLYMARKET_V2_PROTOCOL.claim.standardTarget,
+            nonRouterCount,
+            'c',
+          ),
+          ...createCalls(
+            POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+            routerCount,
+            'b',
+          ),
+        ];
+
+        const batches = batchDepositWalletClaimCalls(calls);
+
+        expect(batches.map((batch) => batch.length)).toEqual([
+          CLAIM_MAX_CALLS_PER_BATCH,
+          nonRouterCount + routerCount - CLAIM_MAX_CALLS_PER_BATCH,
+        ]);
+        expect(batches.map(countRouterCalls)).toEqual(expectedRouterCounts);
+        expect(batches.flat()).toEqual(calls);
+      },
+    );
+
+    it('matches the Router address regardless of case', () => {
+      const calls = createCalls(
+        POLYMARKET_POSITIONS_PROTOCOL.contracts.router.toLowerCase(),
+        CLAIM_MAX_ROUTER_CALLS_PER_BATCH + 1,
+        'b',
+      );
+
+      const batches = batchDepositWalletClaimCalls(calls);
+
+      expect(batches.map((batch) => batch.length)).toEqual([
+        CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        1,
+      ]);
+    });
+
+    it('returns no batches for no calls', () => {
+      expect(batchDepositWalletClaimCalls([])).toEqual([]);
+    });
+  });
+
   it('requests wallet creation through the relayer proxy envelope', async () => {
     mockFetch.mockResolvedValue(mockResponse({ transactionID: 'relayer-1' }));
 
@@ -460,6 +605,25 @@ describe('depositWallet', () => {
 
     afterEach(() => {
       dateNowSpy.mockRestore();
+    });
+
+    it('does not post a signed batch when signing runs past the submission cutoff', async () => {
+      const submitByMs = Date.now() + 100;
+      mockFetch.mockResolvedValueOnce(mockResponse({ nonce: '9' }));
+      jest.mocked(signer.signTypedMessage).mockImplementationOnce(async () => {
+        dateNowSpy.mockReturnValue(submitByMs + 1);
+        return '0xsignature';
+      });
+
+      await expect(
+        executeDepositWalletBatch({
+          signer,
+          walletAddress: deriveDepositWalletAddress(ownerAddress),
+          calls,
+          submitByMs,
+        }),
+      ).rejects.toThrow(DepositWalletBatchSubmissionDeadlineError);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
     it('counts 600s from the latest Polygon block when the device clock is behind', async () => {
@@ -626,7 +790,55 @@ describe('depositWallet', () => {
         maxPolls: 2,
         pollIntervalMs: 0,
       }),
-    ).rejects.toThrow('Timed out');
+    ).rejects.toThrow(DepositWalletTransactionWaitTimeoutError);
+  });
+
+  it('stops waiting for an in-flight relayer response at the deadline', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetch.mockImplementationOnce(
+        async (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new Error('aborted')),
+            );
+          }),
+      );
+
+      const result = waitForDepositWalletTransaction({
+        transactionID: 'relayer-slow',
+        deadlineMs: Date.now() + 250,
+      });
+      await Promise.all([
+        expect(result).rejects.toThrow(
+          DepositWalletTransactionWaitTimeoutError,
+        ),
+        jest.advanceTimersByTimeAsync(250),
+      ]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('returns a confirmation that arrives after the deadline', async () => {
+    jest.useFakeTimers();
+    const transactionHash = `0x${'f'.repeat(64)}`;
+    try {
+      mockFetch.mockImplementationOnce(async () => {
+        jest.setSystemTime(Date.now() + 300);
+        return mockResponse({ state: 'STATE_CONFIRMED', transactionHash });
+      });
+
+      await expect(
+        waitForDepositWalletTransaction({
+          transactionID: 'relayer-late',
+          deadlineMs: Date.now() + 250,
+        }),
+      ).resolves.toBe(transactionHash);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('executes a wallet batch and waits for relayer completion', async () => {

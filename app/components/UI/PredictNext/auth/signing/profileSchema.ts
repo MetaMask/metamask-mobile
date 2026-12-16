@@ -1,6 +1,6 @@
 /**
  * Plain-TS mirror of predict-api's `venue-profile/profile-schema.ts` zod
- * types (plan §5: the shared contract). The document is schema-validated
+ * types, the contract both sides share. The document is schema-validated
  * here by small structural checks in `venueSigningProfiles.ts` — the DSL
  * itself (`profileTemplates.ts`) refuses anything a template cannot render,
  * so the two layers stay in step. Keep in sync with the api schema.

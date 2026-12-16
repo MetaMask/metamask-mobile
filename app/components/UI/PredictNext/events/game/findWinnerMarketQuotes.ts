@@ -15,7 +15,7 @@ export interface WinnerMarketQuotes {
  * Market. The chart quote may tag the No side. That tag is chart association,
  * not the traded side. A winner Market without a Yes Outcome yields no quote.
  */
-export const toGameTradingQuote = (
+const toGameTradingQuote = (
   quote: GameSelectionQuote,
 ): GameSelectionQuote | undefined => {
   const yesOutcome = quote.market.outcomes.find(

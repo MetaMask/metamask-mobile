@@ -82,6 +82,49 @@ describe('useAccountNoFundsAlert', () => {
     ]);
   });
 
+  it('returns alert when all available tokens are disabled and fiat is unavailable', () => {
+    useTransactionPayAvailableTokensMock.mockReturnValue({
+      availableTokens: [{ address: '0x123', disabled: true } as never],
+      hasTokens: false,
+    });
+
+    const { result } = runHook();
+
+    expect(result.current).toStrictEqual([
+      {
+        key: AlertKeys.AccountNoFunds,
+        title: strings('alert_system.account_no_funds.title'),
+        message: strings('alert_system.account_no_funds.message'),
+        severity: Severity.Danger,
+        isBlocking: true,
+      },
+    ]);
+  });
+
+  it('returns alert for membershipSubscription with no available tokens and no fiat', () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.membershipSubscription,
+      txParams: { from: '0xabc' },
+    } as TransactionMeta);
+
+    useTransactionPayAvailableTokensMock.mockReturnValue({
+      availableTokens: [],
+      hasTokens: false,
+    });
+
+    const { result } = runHook();
+
+    expect(result.current).toStrictEqual([
+      {
+        key: AlertKeys.AccountNoFunds,
+        title: strings('alert_system.account_no_funds.title'),
+        message: strings('alert_system.account_no_funds.message'),
+        severity: Severity.Danger,
+        isBlocking: true,
+      },
+    ]);
+  });
+
   it('returns no alert for moneyAccountDeposit with available tokens', () => {
     const { result } = runHook();
 

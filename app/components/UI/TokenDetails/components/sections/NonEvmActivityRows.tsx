@@ -125,7 +125,7 @@ const NonEvmActivityRows = ({
     const arrival = arrivalByItem.get(item);
     if (arrival) {
       return (
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <ActivityListItemRow
             item={item}
             index={index}

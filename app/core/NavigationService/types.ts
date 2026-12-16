@@ -6,7 +6,10 @@ import type {
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Position } from '@metamask/social-controllers';
 import type { SocialPostComposerViewParams } from '../../components/Views/SocialLeaderboard/SocialPostComposerView/SocialPostComposerView.types';
+import type { SocialPostAppealViewParams } from '../../components/Views/SocialLeaderboard/SocialPostAppealView/SocialPostAppealView.types';
+import type { SocialPostDecisionViewParams } from '../../components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
 import type { SocialShellTab } from '../../components/Views/SocialLeaderboard/shell/types';
+import type { SocialOnboardingTrigger } from '../../components/Views/SocialLeaderboard/analytics/socialEvents';
 import type { NavigationAnalyticsRouteParams } from '../../util/analytics/navigationAnalyticsAttribution';
 
 // ============================================================================
@@ -20,8 +23,6 @@ import type { LedgerTransactionModalParams } from '../../components/UI/LedgerMod
 // MFA params
 import type { MfaMethodDetailsParams } from '../../components/Views/Mfa/MfaMethodDetails/MfaMethodDetails';
 
-// Browser params
-import type { BrowserParams } from '../../components/Views/Browser/Browser.types';
 import type { ActivityDetailsParams } from '../../components/Views/ActivityDetails/ActivityDetails.types';
 import type {
   ConfirmationParams,
@@ -37,7 +38,6 @@ import type {
   SocialLeaderboardTabParams,
   SettingsStackParamList,
   SetPasswordFlowParamList,
-  WalletTabStackParamList,
   WebviewStackParamList,
 } from '../../components/Nav/Main/types/navigation';
 import type { Collectible } from '../../components/UI/CollectibleMedia/CollectibleMedia.types';
@@ -75,6 +75,7 @@ import type { DeepLinkModalParams } from '../../components/UI/DeepLinkModal/type
 import type { DeleteWalletModalParams } from '../../components/UI/DeleteWalletModal/DeleteWalletModal.types';
 import type { OptinMetricsRouteParams } from '../../components/UI/OptinMetrics/OptinMetrics.types';
 import type { OnboardingInterestQuestionnaireRouteParams } from '../../components/Views/OnboardingInterestQuestionnaire/OnboardingInterestQuestionnaire.types.ts';
+import type { OnboardingNotificationPermissionRouteParams } from '../../components/Views/OnboardingNotificationPermission/OnboardingNotificationPermission.types.ts';
 import type { OnboardingCryptoExperienceQuestionnaireRouteParams } from '../../components/Views/OnboardingCryptoExperienceQuestionnaire/OnboardingCryptoExperienceQuestionnaire.types.ts';
 import type { QRTabSwitcherParams } from '../../components/Views/QRTabSwitcher/QRTabSwitcher';
 import type {
@@ -115,6 +116,7 @@ import type { AgenticCliDashboardWebviewParams } from '../../components/Views/Ag
 import type { MoneyDeeplinkModalParams } from '../../components/UI/Money/components/MoneyDeeplinkModal/MoneyDeeplinkModal';
 import type { TradingSignalsSetupParams } from '../../components/Views/SocialLeaderboard/components/TradingSignalsSetupBottomSheet/TradingSignalsSetupBottomSheet';
 import type { PositionDetailsSheetParams } from '../../components/Views/SocialLeaderboard/PositionDetailsSheet/PositionDetailsSheet.types';
+import type { SocialMarkersBottomSheetParams } from '../../components/UI/Charts/socialMarkers/SocialMarkersBottomSheet/SocialMarkersBottomSheet.types';
 import type { ExploreSearchRouteParams } from '../../components/Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen.types';
 import type { ExploreFeedRouteParams } from '../../components/Views/TrendingView/TrendingView';
 
@@ -280,7 +282,6 @@ import type {
   OptionsSheetParams,
   SelectSRPParams,
   SeedphraseModalParams,
-  TransactionDetailsSheetParams,
   ShowNftDisplayMediaParams,
   OriginSpamModalParams,
   RegionSelectorParams,
@@ -339,7 +340,7 @@ type TraderPositionViewParams =
   | {
       traderId: string;
       tokenSymbol: string;
-      /** Fast path: passed from TraderProfileView row-tap. No fetch fires. */
+      /** Fast path: passed from the trader row tap. No fetch fires. */
       position: Position;
       positionId?: string;
       /** Optional — fetched via useTraderProfile when absent. */
@@ -464,7 +465,6 @@ export type RootModalFlowParamList = {
   Pna25BottomSheet: undefined;
   ReturnToDappToast: ReturnToDappNotificationParams | undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
   ImportWalletTipSheet: undefined;
   SimpleWebview: WebviewStackParamList['SimpleWebview'];
 };
@@ -499,9 +499,7 @@ export interface SocialV1ProfileViewParams {
 export type RootStackParamList = {
   // Top-level routes
   ReviewModal: undefined;
-  WalletView: undefined;
   BrowserTabHome: HomeTabsParamList['BrowserTabHome'];
-  BrowserView: BrowserParams | undefined;
   AddBookmarkView: AddBookmarkParams;
   SettingsView: NavigatorScreenParams<SettingsStackParamList> | undefined;
   AccountHubView: undefined;
@@ -568,6 +566,9 @@ export type RootStackParamList = {
   RampKycProcessing: RampNavigationParamList['RampKycProcessing'];
   RampAdditionalVerification: RampNavigationParamList['RampAdditionalVerification'];
   RampKycWebview: RampNavigationParamList['RampKycWebview'];
+  RampMicaConsent: RampNavigationParamList['RampMicaConsent'];
+  RampSourceOfIncome: RampNavigationParamList['RampSourceOfIncome'];
+  RampAdditionalDetailsNationality: RampNavigationParamList['RampAdditionalDetailsNationality'];
   RampPaymentSelectionModal: RampNavigationParamList['RampPaymentSelectionModal'];
   RampTokenNotAvailableModal: RampNavigationParamList['RampTokenNotAvailableModal'];
   RampProviderSelectionModal: RampNavigationParamList['RampProviderSelectionModal'];
@@ -576,6 +577,7 @@ export type RootStackParamList = {
   RampSsnInfoModal: RampNavigationParamList['RampSsnInfoModal'];
   RampStateSelectorModal: RampNavigationParamList['RampStateSelectorModal'];
   RampUnsupportedStateModal: RampNavigationParamList['RampUnsupportedStateModal'];
+  RampOptionSelectorModal: RampNavigationParamList['RampOptionSelectorModal'];
   RampsServiceDisruptionModal: undefined;
 
   // Virtual Bank Account (Brazil neobank MVP) flow — Iron KYC, not Transak.
@@ -757,6 +759,7 @@ export type RootStackParamList = {
     | undefined;
   ChoosePassword: ChoosePasswordRouteParams | undefined;
   OptinMetrics: OptinMetricsRouteParams | undefined;
+  OnboardingNotificationPermission: OnboardingNotificationPermissionRouteParams;
   OnboardingInterestQuestionnaire: OnboardingInterestQuestionnaireRouteParams;
   OnboardingCryptoExperienceQuestionnaire: OnboardingCryptoExperienceQuestionnaireRouteParams;
   AccountAlreadyExists: AccountStatusParams | undefined;
@@ -857,7 +860,6 @@ export type RootStackParamList = {
   EligibilityFailedModal: undefined;
   UnsupportedRegionModal: undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
 
   // Multichain account details sheet routes
   MultichainAccountActions: MultichainAccountActionsParams | undefined;
@@ -883,9 +885,6 @@ export type RootStackParamList = {
 
   // Wallet routes
   WalletTabHome: HomeTabsParamList['WalletTabHome'];
-  WalletTabStackFlow:
-    | NavigatorScreenParams<WalletTabStackParamList>
-    | undefined;
   WalletConnectSessionsView: undefined;
   DeFiFullView: NavigationAnalyticsRouteParams | undefined;
   NftFullView: undefined;
@@ -1001,12 +1000,12 @@ export type RootStackParamList = {
   PerpsTPSL: PerpsNavigationParamList['PerpsTPSL'];
   PerpsAdjustMargin: PerpsNavigationParamList['PerpsAdjustMargin'];
   PerpsSelectModifyAction: PerpsNavigationParamList['PerpsSelectModifyAction'];
-  PerpsSelectAdjustMarginAction: PerpsNavigationParamList['PerpsSelectAdjustMarginAction'];
   PerpsSelectOrderType: PerpsNavigationParamList['PerpsSelectOrderType'];
   PerpsOrderDetailsView: PerpsNavigationParamList['PerpsOrderDetails'];
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];
   PerpsActivity: PerpsNavigationParamList['PerpsActivity'];
   PerpsOrderBook: PerpsNavigationParamList['PerpsOrderBook'];
+  PerpsSettings: PerpsNavigationParamList['PerpsSettings'];
   PerpsModals: PerpsNavigationParamList['PerpsModals'];
   PerpsClosePositionModals: PerpsNavigationParamList['PerpsClosePositionModals'];
   PerpsQuoteExpiredModal: undefined;
@@ -1015,7 +1014,6 @@ export type RootStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: PerpsNavigationParamList['PerpsSelectProvider'];
   PerpsPositionTransaction: PerpsNavigationParamList['PerpsPositionTransaction'];
   PerpsOrderTransaction: PerpsNavigationParamList['PerpsOrderTransaction'];
   PerpsFundingTransaction: PerpsNavigationParamList['PerpsFundingTransaction'];
@@ -1037,28 +1035,9 @@ export type RootStackParamList = {
   PredictAddFundsSheet: PredictAppRouteParamList['PredictAddFundsSheet'];
 
   // Social Leaderboard routes
-  SocialV0View:
-    | {
-        /** Analytics entry-point that opened the leaderboard. Narrowed at the
-         * receiver to LeaderboardScreenViewedSource. */
-        source?: string;
-        /** Set by onboarding when the user tapped "Allow notifications" but the
-         * OS denied permission. Shows a one-shot, auto-dismissing nudge banner
-         * on the leaderboard with a CTA to open device settings. */
-        showNotificationsBanner?: boolean;
-        /** Tab the Follow Trading surface should open on. Set by the homepage
-         * Top Traders entry points from the TSA-1042 landing A/B test; absent
-         * for every other entry point, which keeps the leaderboard landing. */
-        landingTab?: 'leaderboard' | 'feed';
-        /** Audience preselected on the Feed tab when `landingTab` is `feed`. */
-        landingFeedAudience?: 'all' | 'following';
-      }
-    | undefined;
   /**
-   * Social tab root (SOCIAL.TAB). Mounts SocialV1View or SocialV0View from
-   * TSA-1122, matching `getFollowTradingHomeRoute()`. Params are the V0
-   * shape plus `initialTab`; V1 reads `source` / `showNotificationsBanner` /
-   * `initialTab`.
+   * Social tab root (SOCIAL.TAB). Mounts SocialV1View. Params are `source`,
+   * `showNotificationsBanner`, and `initialTab`.
    */
   SocialLeaderboardTab: SocialLeaderboardTabParams | undefined;
   SocialV1View:
@@ -1069,12 +1048,35 @@ export type RootStackParamList = {
       }
     | undefined;
   SocialPostComposerView: SocialPostComposerViewParams | undefined;
+  SocialPostPage: { commentId: string; traderId?: string };
+  SocialPostDecisionView: SocialPostDecisionViewParams;
+  SocialPostAppealView: SocialPostAppealViewParams;
   SocialProfileOnboardingView:
     | {
         /** Opens only the terms sheet for users with an existing profile. */
         termsOnly?: boolean;
+        /**
+         * The gated action that opened onboarding. Analytics only: it is sent
+         * as `onboarding_trigger` and never changes the flow.
+         */
+        trigger?: SocialOnboardingTrigger;
+        /**
+         * Set when the contextual gate sheet (TSA-1925, Variant B) sent the
+         * user here. `path` is the choice made on the sheet: onboarding opens
+         * on the username step, or starts X sign-in straight away. Going back
+         * from X returns to the sheet.
+         */
+        entry?: 'gate_sheet';
+        path?: 'manual' | 'x';
+        /** The trader the tapped action targets, to reopen the sheet. */
+        targetUsername?: string;
       }
     | undefined;
+  SocialProfileGateSheet: {
+    trigger: SocialOnboardingTrigger;
+    /** Handle without the `@`. Worded generically when absent. */
+    targetUsername?: string;
+  };
   MyProfileView: SocialV1ProfileViewParams | undefined;
   SocialV1ProfileView: SocialV1ProfileViewParams | undefined;
   FollowConnectionsView: {
@@ -1083,6 +1085,7 @@ export type RootStackParamList = {
     addressOrId?: string;
   };
   ProfilesToFollowView: undefined;
+  TraderSearchView: undefined;
   ManageProfileView: undefined;
   ManageProfileTextEditorView: {
     field: 'displayName' | 'handle' | 'bio' | 'socials';
@@ -1090,22 +1093,11 @@ export type RootStackParamList = {
   ManageProfileTradingActivityView: undefined;
   ManageProfileLinkedAccountView: undefined;
   EditProfileAvatarView: undefined;
-  TraderProfileView: {
-    traderId: string;
-    traderName: string;
-    /** Wallet address (LeaderboardEntry.addresses[0]); used as analytics key. */
-    traderAddress?: string;
-    /** Analytics entry-point that opened the profile. Narrowed at the
-     * receiver to TraderProfileScreenViewedSource. */
-    source?: string;
-    /** Leaderboard rank when arriving from leaderboard / home carousel. */
-    traderRank?: number;
-  };
   TraderPositionView: TraderPositionViewParams;
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
-  SocialLeaderboardOnboarding: { returnToTab?: boolean } | undefined;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
   SocialTraderPreviewSheet: { traderId: string; positionId?: string };
+  SocialChartMarkersSheet: SocialMarkersBottomSheetParams;
 
   // Misc routes
   MoreTokenActionsMenu: MoreTokenActionsMenuParams;
@@ -1132,7 +1124,19 @@ export type RootStackParamList = {
   ProHub: { source?: string } | undefined;
   ProHubMembership: undefined;
   ProHubEarned: undefined;
+  /** Money sheets over Pro Hub. Same gateway as `MoneyModals`, at the root. */
+  ProHubMoneyModals:
+    | NavigatorScreenParams<MoneyModalsNavigationParamList>
+    | undefined;
   ProHubCancelMembership: undefined;
+  ProHubMembershipValue: undefined;
+  ProHubMoneyEarnings: undefined;
+  ProHubCardEarnings: undefined;
+  ProHubSwapsEarnings: undefined;
+  ProHubPredictEarnings: undefined;
+  ProHubPerpsEarnings: undefined;
+  ProHubPrioritySupport: undefined;
+  ProHubTransactionProtection: undefined;
 
   // Notification routes
   NotificationsView: undefined;

@@ -2,8 +2,14 @@ import type { Position } from '@metamask/social-controllers';
 import {
   CLOSED_SORT_CYCLE,
   OPEN_SORT_CYCLE,
+  getPositionOpenedAt,
   sortPositions,
 } from './sortPositions';
+
+const withFirstTradeAt = (
+  position: Position,
+  firstTradeAt: number | null | undefined,
+): Position => ({ ...position, firstTradeAt }) as Position;
 
 const makeOpen = (overrides: Partial<Position> = {}): Position => ({
   positionId: 'p',
@@ -37,13 +43,39 @@ const makeClosed = (overrides: Partial<Position> = {}): Position =>
 
 describe('sortPositions', () => {
   describe('cycles', () => {
-    it('exposes the Open tab cycle as [value, pnl, recent]', () => {
-      expect(OPEN_SORT_CYCLE).toEqual(['value', 'pnl', 'recent']);
+    it('exposes the Open tab cycle as [recent, value, pnl] so Recent is the default', () => {
+      expect(OPEN_SORT_CYCLE).toEqual(['recent', 'value', 'pnl']);
     });
 
-    it('exposes the Closed tab cycle as [value, pnl, recent]', () => {
-      expect(CLOSED_SORT_CYCLE).toEqual(['value', 'pnl', 'recent']);
+    it('exposes the Closed tab cycle as [recent, value, pnl] so Recent is the default', () => {
+      expect(CLOSED_SORT_CYCLE).toEqual(['recent', 'value', 'pnl']);
     });
+  });
+
+  describe('getPositionOpenedAt', () => {
+    it('returns firstTradeAt when the API sends it', () => {
+      const position = withFirstTradeAt(
+        makeOpen({ lastTradeAt: 5_000 }),
+        1_000,
+      );
+
+      expect(getPositionOpenedAt(position)).toBe(1_000);
+    });
+
+    it.each([
+      ['is absent', undefined],
+      ['is null', null],
+    ])(
+      'falls back to lastTradeAt when firstTradeAt %s',
+      (_label, firstTradeAt) => {
+        const position = withFirstTradeAt(
+          makeOpen({ lastTradeAt: 5_000 }),
+          firstTradeAt,
+        );
+
+        expect(getPositionOpenedAt(position)).toBe(5_000);
+      },
+    );
   });
 
   describe('open tab', () => {
@@ -78,10 +110,21 @@ describe('sortPositions', () => {
       expect(result.map((p) => p.positionId)).toEqual(['c', 'a', 'b']);
     });
 
-    it('sorts by lastTradeAt descending when sortKey is recent', () => {
+    it('sorts by lastTradeAt descending when sortKey is recent and firstTradeAt is absent', () => {
       const result = sortPositions([a, b, c], 'recent', 'open');
 
       expect(result.map((p) => p.positionId)).toEqual(['b', 'c', 'a']);
+    });
+
+    it('sorts by firstTradeAt (open time) descending when sortKey is recent', () => {
+      // The position traded most recently is not the one opened most recently.
+      const opened = withFirstTradeAt(a, 9_000);
+      const traded = withFirstTradeAt(b, 2_000);
+      const middle = withFirstTradeAt(c, 5_000);
+
+      const result = sortPositions([traded, opened, middle], 'recent', 'open');
+
+      expect(result.map((p) => p.positionId)).toEqual(['a', 'c', 'b']);
     });
 
     it('treats null currentValueUSD as 0 for value sort', () => {
@@ -145,8 +188,17 @@ describe('sortPositions', () => {
       expect(result.map((p) => p.positionId)).toEqual(['c', 'a', 'b']);
     });
 
-    it('sorts by lastTradeAt descending when sortKey is recent', () => {
+    it('sorts by lastTradeAt (close time) descending when sortKey is recent', () => {
       const result = sortPositions([a, b, c], 'recent', 'closed');
+
+      expect(result.map((p) => p.positionId)).toEqual(['b', 'c', 'a']);
+    });
+
+    it('ignores firstTradeAt on the closed tab', () => {
+      // `a` opened latest, but closed earliest, so it sorts last.
+      const openedLatest = withFirstTradeAt(a, 9_000);
+
+      const result = sortPositions([openedLatest, b, c], 'recent', 'closed');
 
       expect(result.map((p) => p.positionId)).toEqual(['b', 'c', 'a']);
     });

@@ -112,6 +112,10 @@ export interface AssetOverviewContentProps {
   balancePriceChangeOverride?: string;
   balancePriceChangeOverrideColor?: ComponentLibraryTextColor;
   mainBalance: string;
+  /** Unformatted token amount, repriced from the streamed quote. */
+  balanceAmount?: number;
+  /** CAIP-19 id whose streamed market stats drive the balance and the candle header. */
+  marketStatsAssetId?: string;
   secondaryBalance: string | undefined;
 
   // Price data
@@ -179,6 +183,8 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   balancePriceChangeOverride,
   balancePriceChangeOverrideColor,
   mainBalance,
+  balanceAmount,
+  marketStatsAssetId,
   secondaryBalance,
   currentPrice,
   priceDiff,
@@ -236,13 +242,13 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
     handlePerpsAction,
   } = usePerpsActions({
     symbol: token.symbol,
-    fromTokenDetails: true,
+    token,
     transactionActiveAbTests: token.transactionActiveAbTests,
   });
 
   // Check if user has a position for this asset (only if market exists)
   const { position: perpsPosition, isLoading: isPerpsPositionLoading } =
-    usePerpsPositionForAsset(hasPerpsMarket ? token.symbol : null);
+    usePerpsPositionForAsset(marketData?.symbol ?? null);
 
   const isTokenTrustworthy = isTokenTrustworthyForPerps(token);
 
@@ -266,10 +272,13 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
         params: {
           market: marketData,
           source: PERPS_EVENT_VALUE.SOURCE.ASSET_DETAIL_SCREEN,
+          ...(perpsPosition?.providerId && {
+            providerId: perpsPosition.providerId,
+          }),
         },
       });
     }
-  }, [marketData, navigation]);
+  }, [marketData, navigation, perpsPosition?.providerId]);
 
   const handleRecurringOrderPress = useCallback(
     (order: RecurringOrder) => {
@@ -375,6 +384,9 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             balanceCta={balanceCta}
             balanceDescription={balanceDescription}
             mainBalance={mainBalance}
+            balanceAmount={balanceAmount}
+            fiatCurrency={currentCurrency}
+            marketStatsAssetId={marketStatsAssetId}
             priceChangeOverride={balancePriceChangeOverride}
             priceChangeOverrideColor={balancePriceChangeOverrideColor}
             secondaryBalance={secondaryBalance}
@@ -392,7 +404,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
       )}
       {showPerpsSection && perpsPosition && (
         <View style={styles.perpsPositionCardContainer}>
-          <Text variant={TextVariant.HeadingMd} twClassName="mb-2 px-4">
+          <Text variant={TextVariant.HeadingMd} className="mb-2 px-4">
             {strings('asset_overview.perps_position')}
           </Text>
           <PerpsCard
@@ -429,7 +441,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   );
 
   return (
-    <Box twClassName="pt-[2px]" testID={TokenOverviewSelectorsIDs.CONTAINER}>
+    <Box className="pt-[2px]" testID={TokenOverviewSelectorsIDs.CONTAINER}>
       {headerSpacer}
       {token.hasBalanceError ? (
         renderWarning()
@@ -483,6 +495,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             comparePrice={comparePrice}
             isLoading={isLoading}
             hasInsufficientCoverage={hasInsufficientCoverage}
+            marketStatsAssetId={marketStatsAssetId}
             isGlass={isGlass}
           />
           {!isTokenTradable(token as BridgeToken) && (

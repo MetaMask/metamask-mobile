@@ -61,6 +61,7 @@ import {
   TX_SENTINEL_NETWORKS_MAP,
   mockTxSentinelNetworks,
 } from '../tx-sentinel-networks-map.ts';
+import { recordSentinelMockHit } from '../../mock-request-log.ts';
 
 /**
  * Mock for Polymarket API returning 500 error
@@ -1765,6 +1766,10 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
         const body = bodyText ? JSON.parse(bodyText) : {};
 
         if (body?.method === 'eth_sendRelayTransaction') {
+          recordSentinelMockHit({
+            jsonRpcMethod: 'eth_sendRelayTransaction',
+            hasTokenFees: false,
+          });
           return {
             statusCode: 200,
             json: {
@@ -1787,18 +1792,30 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
 
         // Return a mock simulation response similar to the HAR file
         // The response includes gas estimates and state diffs
+        const transactions = txList.map(
+          (tx: Record<string, unknown>) =>
+            createTransactionSentinelResponse(
+              ((tx.from as string) || fromAddress) as string,
+              ((tx.data as string) || '0x') as string,
+            ).result.transactions[0],
+        );
+        const hasTokenFees = transactions.some(
+          (tx: { fees?: { tokenFees?: unknown[] }[] }) =>
+            Array.isArray(tx.fees?.[0]?.tokenFees) &&
+            (tx.fees?.[0]?.tokenFees?.length ?? 0) > 0,
+        );
+        recordSentinelMockHit({
+          jsonRpcMethod:
+            typeof body?.method === 'string' ? body.method : undefined,
+          hasTokenFees,
+        });
+
         return {
           statusCode: 200,
           json: {
             jsonrpc: '2.0',
             result: {
-              transactions: txList.map(
-                (tx: Record<string, unknown>) =>
-                  createTransactionSentinelResponse(
-                    ((tx.from as string) || fromAddress) as string,
-                    ((tx.data as string) || '0x') as string,
-                  ).result.transactions[0],
-              ),
+              transactions,
               blockNumber: '0x4a9637e',
               id: 'd1574ab9-ecba-4e33-bf48-b04388a25589',
             },
@@ -1806,6 +1823,10 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
           },
         };
       } catch (error) {
+        recordSentinelMockHit({
+          jsonRpcMethod: undefined,
+          hasTokenFees: false,
+        });
         // Return a basic success response if parsing fails
         return {
           statusCode: 200,

@@ -25,8 +25,8 @@ interface WatchlistSuggestedSectionProps {
   hasWatchlist: boolean;
   onAddPress: (token: WatchlistTokenWithBalance) => void;
   tokenDetailsSource?: TokenDetailsSource;
-  rowTwClassName?: string;
-  headerTwClassName?: string;
+  rowClassName?: string;
+  headerClassName?: string;
   onPerpPress?: (market: PerpsMarketData) => void;
   onAddPerpPress?: (market: PerpsMarketData) => void;
   canUseLivePerpsPrices?: boolean;
@@ -40,14 +40,16 @@ const WatchlistSuggestedSection: React.FC<WatchlistSuggestedSectionProps> = ({
   hasWatchlist,
   onAddPress,
   tokenDetailsSource = TokenDetailsSource.WatchlistHomepage,
-  rowTwClassName = '-mx-4 w-auto px-4',
-  headerTwClassName = 'mb-1',
+  rowClassName,
+  headerClassName,
   onPerpPress,
   onAddPerpPress,
   canUseLivePerpsPrices = false,
   enableMotion = true,
   showTypeTag = false,
 }) => {
+  const resolvedRowClassName = rowClassName ?? '-mx-4 w-auto px-4';
+  const resolvedHeaderClassName = headerClassName ?? 'mb-1';
   const suggestedRows: SuggestedWatchlistRow[] =
     rows ??
     (tokens ?? []).map((token) => ({
@@ -67,7 +69,7 @@ const WatchlistSuggestedSection: React.FC<WatchlistSuggestedSectionProps> = ({
           showBadge={false}
           showTypeTag={showTypeTag}
           enableLivePrices={canUseLivePerpsPrices}
-          twClassName={rowTwClassName}
+          className={resolvedRowClassName}
           onPress={onPerpPress}
           onAddPress={onAddPerpPress}
         />
@@ -80,7 +82,7 @@ const WatchlistSuggestedSection: React.FC<WatchlistSuggestedSectionProps> = ({
         <WatchlistTokenRowItem
           token={token}
           tokenDetailsSource={tokenDetailsSource}
-          twClassName={rowTwClassName}
+          className={resolvedRowClassName}
           showTypeTag
           onAddPress={() => onAddPress(suggestion.token)}
         />
@@ -91,7 +93,7 @@ const WatchlistSuggestedSection: React.FC<WatchlistSuggestedSectionProps> = ({
       <TrendingTokenRowItem
         token={token}
         tokenDetailsSource={tokenDetailsSource}
-        twClassName={rowTwClassName}
+        className={resolvedRowClassName}
         endAction={{
           type: 'watchlist',
           onPress: () => onAddPress(suggestion.token),
@@ -106,7 +108,7 @@ const WatchlistSuggestedSection: React.FC<WatchlistSuggestedSectionProps> = ({
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
-          twClassName={headerTwClassName}
+          className={resolvedHeaderClassName}
           testID="watchlist-suggested-header"
         >
           {strings('token_watchlist.suggested')}

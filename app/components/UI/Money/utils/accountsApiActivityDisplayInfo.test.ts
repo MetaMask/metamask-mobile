@@ -68,8 +68,8 @@ describe('accountsApiActivityDisplayInfo', () => {
     expect(info.icon).toBe(IconName.Card);
     expect(info.label).toBe('Purchase');
     expect(info.description).toBe('Card');
-    expect(info.primaryAmount).toBe('-5.38 mUSD');
-    expect(info.fiatAmount).toBe('-$5.38');
+    expect(info.primaryAmount).toBe('-$5.38');
+    expect(info.fiatAmount).toBe('');
   });
 
   it('renders a cashback credit as an incoming row (positive)', () => {
@@ -79,7 +79,7 @@ describe('accountsApiActivityDisplayInfo', () => {
     expect(info.icon).toBe(IconName.Card);
     expect(info.label).toBe('mUSD back');
     expect(info.description).toBe('Card');
-    expect(info.primaryAmount).toBe('+0.30 mUSD');
+    expect(info.primaryAmount).toBe('+$0.30');
     expect(info.fiatAmount).toBe('+$0.30');
   });
 
@@ -90,11 +90,11 @@ describe('accountsApiActivityDisplayInfo', () => {
     expect(info.icon).toBe(IconName.Card);
     expect(info.label).toBe('Refund');
     expect(info.description).toBe('Card');
-    expect(info.primaryAmount).toBe('+10.00 mUSD');
+    expect(info.primaryAmount).toBe('+$10.00');
     expect(info.fiatAmount).toBe('+$10.00');
   });
 
-  it('renders a resolved historical mUSD amount in both amount lines', () => {
+  it('renders a resolved historical amount on the big line', () => {
     const info = accountsApiActivityDisplayInfo({
       ...card,
       displayAmount: {
@@ -104,8 +104,8 @@ describe('accountsApiActivityDisplayInfo', () => {
       },
     });
 
-    expect(info.primaryAmount).toBe('-968.40 mUSD');
-    expect(info.fiatAmount).toBe('-$968.40');
+    expect(info.primaryAmount).toBe('-$968.40');
+    expect(info.fiatAmount).toBe('');
     expect(info.showPrimaryAmount).toBe(true);
   });
 
@@ -119,7 +119,7 @@ describe('accountsApiActivityDisplayInfo', () => {
       },
     });
 
-    expect(info.primaryAmount).toBe('≈+0.30 mUSD');
+    expect(info.primaryAmount).toBe('≈+$0.30');
     expect(info.fiatAmount).toBe('≈+$0.30');
     expect(info.showPrimaryAmount).toBe(true);
   });
@@ -157,10 +157,10 @@ describe('accountsApiActivityDisplayInfo', () => {
       },
     });
 
-    expect(info.primaryAmount).toBe('+10.00 mUSD');
+    expect(info.primaryAmount).toBe('+$10.00');
   });
 
-  it('keeps the mUSD primary line alongside a non-USD merchant amount', () => {
+  it('keeps the dollar primary line alongside a non-USD merchant amount', () => {
     const enrichment: CardTransaction = {
       id: 'baanx-1',
       providerId: 'baanx',
@@ -186,7 +186,7 @@ describe('accountsApiActivityDisplayInfo', () => {
       enrichment,
     );
 
-    expect(info.primaryAmount).toBe('-968.40 mUSD');
+    expect(info.primaryAmount).toBe('-$968.40');
     expect(info.fiatAmount).toBe('-R$27.50');
     expect(info.showPrimaryAmount).toBe(true);
   });
@@ -195,7 +195,7 @@ describe('accountsApiActivityDisplayInfo', () => {
     // mUSD is USD-pegged; the fiat line is dollars with proper $ formatting.
     const info = accountsApiActivityDisplayInfo(cashback);
 
-    expect(info.primaryAmount).toBe('+0.30 mUSD');
+    expect(info.primaryAmount).toBe('+$0.30');
     expect(info.fiatAmount).toBe('+$0.30');
   });
 
@@ -306,7 +306,7 @@ describe('accountsApiActivityListDisplayInfo', () => {
     expect(info.fiatAmount).toBe('-$5.38');
     expect(info.showPrimaryAmount).toBe(false);
     expect(info.isFiatAmountMuted).toBe(false);
-    expect(info.primaryAmount).toBe('-5.38 mUSD');
+    expect(info.primaryAmount).toBe('-$5.38');
   });
 
   it('shows a historical card valuation as dollars, not the mUSD line', () => {
@@ -322,7 +322,7 @@ describe('accountsApiActivityListDisplayInfo', () => {
     expect(info.fiatAmount).toBe('-$968.40');
     expect(info.showPrimaryAmount).toBe(false);
     expect(info.isFiatAmountMuted).toBe(false);
-    expect(info.primaryAmount).toBe('-968.40 mUSD');
+    expect(info.primaryAmount).toBe('-$968.40');
   });
 
   it('keeps the approximate marker on the dollar line', () => {
@@ -356,13 +356,13 @@ describe('accountsApiActivityListDisplayInfo', () => {
   it('shows a bank transfer as a single incoming dollar amount', () => {
     const info = accountsApiActivityListDisplayInfo(bankTransfer);
 
-    expect(info.label).toBe('Deposited');
+    expect(info.label).toBe('Added');
     expect(info.description).toBe('Bank transfer');
     expect(info.isIncoming).toBe(true);
     expect(info.fiatAmount).toBe('+$15.00');
     expect(info.showPrimaryAmount).toBe(false);
     expect(info.isFiatAmountMuted).toBe(false);
-    expect(info.primaryAmount).toBe('+15.00 mUSD');
+    expect(info.primaryAmount).toBe('+$15.00');
   });
 
   it('shows the dollar amount for a non-USD merchant and leaves merchant currency on details', () => {
@@ -394,7 +394,7 @@ describe('accountsApiActivityListDisplayInfo', () => {
     expect(list.fiatAmount).toBe('-$968.40');
     expect(list.showPrimaryAmount).toBe(false);
     expect(list.isFiatAmountMuted).toBe(false);
-    expect(details.primaryAmount).toBe('-968.40 mUSD');
+    expect(details.primaryAmount).toBe('-$968.40');
     expect(details.fiatAmount).toBe('-R$27.50');
   });
 
@@ -471,5 +471,108 @@ describe('accountsApiActivityListDisplayInfo', () => {
     expect(info.fiatAmount).toBe('-$5.38');
     expect(info.showPrimaryAmount).toBe(false);
     expect(info.isFiatAmountMuted).toBe(false);
+  });
+});
+
+describe('details and list amount parity', () => {
+  const foreignEnrichment: CardTransaction = {
+    id: 'baanx-1',
+    providerId: 'baanx',
+    timestamp: card.time,
+    status: CardTransactionStatus.Completed,
+    type: CardTransactionType.Purchase,
+    isDebit: true,
+    billingAmount: { value: '968.40', currency: 'USD' },
+    originalAmount: { value: '27.50', currency: 'BRL' },
+    merchant: { name: 'Coffee Shop' },
+    fundingSources: [],
+  };
+
+  const cases: {
+    label: string;
+    activity: AccountsApiActivity;
+    enrichment?: CardTransaction;
+  }[] = [
+    { label: 'settled USD card', activity: card },
+    {
+      label: 'settled foreign card',
+      activity: {
+        ...card,
+        displayAmount: { type: 'historical', value: '968399999', decimals: 6 },
+      },
+      enrichment: foreignEnrichment,
+    },
+    {
+      label: 'historical',
+      activity: {
+        ...card,
+        displayAmount: { type: 'historical', value: '968399999', decimals: 6 },
+      },
+    },
+    {
+      label: 'approximate',
+      activity: {
+        ...cashback,
+        displayAmount: { type: 'approximate', value: '300000', decimals: 6 },
+      },
+    },
+    { label: 'cashback', activity: cashback },
+    { label: 'refund', activity: refund },
+  ];
+
+  it.each(cases)(
+    'shows $label details in the list dollar amount',
+    ({ activity, enrichment }) => {
+      const details = accountsApiActivityDisplayInfo(activity, enrichment);
+      const list = accountsApiActivityListDisplayInfo(activity, enrichment);
+
+      expect(details.primaryAmount).toBe(list.fiatAmount);
+      expect(details.primaryAmount).not.toContain('mUSD');
+    },
+  );
+
+  it.each(['pending', 'unavailable'] as const)(
+    'keeps the %s placeholder in details and list',
+    (type) => {
+      const activity: AccountsApiActivity = {
+        ...card,
+        displayAmount: { type },
+      };
+
+      const details = accountsApiActivityDisplayInfo(activity);
+      const list = accountsApiActivityListDisplayInfo(activity);
+
+      expect(list.primaryAmount).toBe(details.primaryAmount);
+      expect(list.fiatAmount).toBe('');
+    },
+  );
+
+  it('formats subscription payment and refund rows', () => {
+    const subscription: AccountsApiActivity = {
+      ...card,
+      kind: 'subscription',
+      displayAmount: { type: 'historical', value: '4990000', decimals: 6 },
+    };
+    const subRefund: AccountsApiActivity = {
+      ...refund,
+      kind: 'subscription_refund',
+      amount: '4990000',
+    };
+
+    const paymentInfo = accountsApiActivityDisplayInfo(subscription);
+    expect(paymentInfo).toMatchObject({
+      description: 'MetaMask',
+      label: 'Membership',
+      primaryAmount: '-$4.99',
+      isIncoming: false,
+    });
+
+    const refundInfo = accountsApiActivityDisplayInfo(subRefund);
+    expect(refundInfo).toMatchObject({
+      description: 'MetaMask',
+      label: 'Membership refund',
+      primaryAmount: '+$4.99',
+      isIncoming: true,
+    });
   });
 });

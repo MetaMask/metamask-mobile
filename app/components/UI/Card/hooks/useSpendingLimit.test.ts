@@ -1,4 +1,3 @@
-import React from 'react';
 import { renderHook, act } from '@testing-library/react-hooks';
 import {
   useNavigation,
@@ -12,8 +11,8 @@ import { useCardSDK } from '../sdk';
 import { FundingStatus, CardFundingToken, CardType } from '../types';
 import { BAANX_MAX_LIMIT } from '../constants';
 import { LINEA_CAIP_CHAIN_ID } from '../util/buildTokenList';
+import { toast } from '@metamask/design-system-react-native';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
-import { ToastContext } from '../../../../component-library/components/Toast';
 import Logger from '../../../../util/Logger';
 import { createAssetSelectionModalNavigationDetails } from '../components/AssetSelectionBottomSheet';
 import Routes from '../../../../constants/navigation/Routes';
@@ -72,6 +71,14 @@ jest.mock('../../../../util/theme', () => {
   return {
     ...actual,
     useTheme: jest.fn(() => actual.mockTheme),
+  };
+});
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
   };
 });
 
@@ -280,8 +287,6 @@ describe('useSpendingLimit', () => {
   let mockCreateEventBuilder: jest.Mock;
   let mockBuild: jest.Mock;
   let mockAddProperties: jest.Mock;
-  let mockShowToast: jest.Mock;
-  let mockToastRef: { current: { showToast: jest.Mock } };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -333,18 +338,6 @@ describe('useSpendingLimit', () => {
       trackEvent: mockTrackEvent,
       createEventBuilder: mockCreateEventBuilder,
     } as never);
-
-    // Setup toast mock
-    mockShowToast = jest.fn();
-    mockToastRef = { current: { showToast: mockShowToast } };
-
-    // Mock React.useContext for ToastContext
-    jest.spyOn(React, 'useContext').mockImplementation((context) => {
-      if (context === ToastContext) {
-        return { toastRef: mockToastRef };
-      }
-      return undefined;
-    });
 
     // Setup asset selection navigation details mock
     mockCreateAssetSelectionModalNavigationDetails.mockReturnValue([
@@ -789,7 +782,7 @@ describe('useSpendingLimit', () => {
       });
 
       expect(Logger.error).toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalled();
+      expect(toast).toHaveBeenCalled();
     });
 
     it('shows error toast when no token is available', async () => {
@@ -805,7 +798,7 @@ describe('useSpendingLimit', () => {
         await submitPromise;
       });
 
-      expect(mockShowToast).toHaveBeenCalled();
+      expect(toast).toHaveBeenCalled();
     });
 
     it('calls submitDelegation with full limit amount', async () => {
@@ -878,7 +871,7 @@ describe('useSpendingLimit', () => {
         await submitPromise;
       });
 
-      expect(mockShowToast).toHaveBeenCalled();
+      expect(toast).toHaveBeenCalled();
     });
 
     it('navigates back for non-onboarding flow', async () => {
@@ -935,7 +928,7 @@ describe('useSpendingLimit', () => {
       expect(Logger.log).toHaveBeenCalledWith(
         'User cancelled the delegation transaction',
       );
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     });
 
     it('shows error toast on submission failure', async () => {
@@ -950,7 +943,7 @@ describe('useSpendingLimit', () => {
       });
 
       expect(Logger.error).toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalled();
+      expect(toast).toHaveBeenCalled();
     });
 
     it('tracks button click event', async () => {
@@ -1408,6 +1401,143 @@ describe('useSpendingLimit', () => {
 
       // User's selection should NOT be overwritten by mUSD fallback
       expect(result.current.selectedToken).toEqual(userSelectedToken);
+    });
+
+    it('routes a returned Money Account token to the Money Account wallet at full access', () => {
+      const returnedToken = createMockToken({
+        symbol: 'veda',
+        address: '0xvedaRow',
+        caipChainId: 'eip155:143',
+        walletAddress: '0xregularwallet',
+        isMoneyAccountEntry: true,
+        fundingStatus: FundingStatus.Limited,
+        spendingCap: '10',
+        originalSpendingCap: '10',
+      });
+      const canonicalToken = createMockToken({
+        symbol: 'veda',
+        address: '0xcanonical',
+        caipChainId: 'eip155:143',
+        walletAddress: undefined,
+        fundingStatus: FundingStatus.NotEnabled,
+      });
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        buildLinkageReturn({
+          moneyAccountCardToken: canonicalToken,
+          primaryMoneyAccount: { address: '0xmoneyaccount' } as never,
+        }),
+      );
+
+      let focusCallback: (() => void) | null = null;
+      mockUseFocusEffect.mockImplementation((callback) => {
+        focusCallback ??= callback;
+      });
+
+      const { result } = renderHook(() =>
+        useSpendingLimit(
+          createDefaultParams({
+            flow: 'enable',
+            initialToken: createMockToken({ symbol: 'USDC' }),
+            routeParams: { returnedSelectedToken: returnedToken },
+          }),
+        ),
+      );
+
+      act(() => {
+        focusCallback?.();
+      });
+
+      expect(result.current.isMoneyAccountSource).toBe(true);
+      expect(result.current.selectedToken).toEqual(canonicalToken);
+      expect(result.current.limitType).toBe('full');
+      expect(result.current.customLimit).toBe('');
+    });
+
+    it('submits a returned Money Account token through Money Account linkage, not the selected wallet', async () => {
+      const returnedToken = createMockToken({
+        symbol: 'veda',
+        address: '0xvedaRow',
+        caipChainId: 'eip155:143',
+        walletAddress: '0xregularwallet',
+        isMoneyAccountEntry: true,
+      });
+      const canonicalToken = createMockToken({
+        symbol: 'veda',
+        address: '0xcanonical',
+        caipChainId: 'eip155:143',
+        walletAddress: undefined,
+      });
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        buildLinkageReturn({
+          moneyAccountCardToken: canonicalToken,
+          primaryMoneyAccount: { address: '0xmoneyaccount' } as never,
+        }),
+      );
+
+      let focusCallback: (() => void) | null = null;
+      mockUseFocusEffect.mockImplementation((callback) => {
+        focusCallback ??= callback;
+      });
+
+      const { result } = renderHook(() =>
+        useSpendingLimit(
+          createDefaultParams({
+            flow: 'enable',
+            routeParams: { returnedSelectedToken: returnedToken },
+          }),
+        ),
+      );
+
+      act(() => {
+        focusCallback?.();
+      });
+
+      await act(async () => {
+        await result.current.submit();
+      });
+
+      expect(mockConfirmLinkInBackground).toHaveBeenCalledWith({
+        delegationAmountHuman: BAANX_MAX_LIMIT,
+      });
+      expect(mockSubmitDelegation).not.toHaveBeenCalled();
+    });
+
+    it('keeps the previous token when a returned Money Account token cannot be linked', () => {
+      const previousToken = createMockToken({ symbol: 'USDC' });
+      const returnedToken = createMockToken({
+        symbol: 'veda',
+        address: '0xvedaRow',
+        caipChainId: 'eip155:143',
+        isMoneyAccountEntry: true,
+      });
+      mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+
+      let focusCallback: (() => void) | null = null;
+      mockUseFocusEffect.mockImplementation((callback) => {
+        focusCallback ??= callback;
+      });
+
+      const { result } = renderHook(() =>
+        useSpendingLimit(
+          createDefaultParams({
+            flow: 'enable',
+            initialToken: previousToken,
+            routeParams: { returnedSelectedToken: returnedToken },
+          }),
+        ),
+      );
+
+      act(() => {
+        focusCallback?.();
+      });
+
+      expect(result.current.isMoneyAccountSource).toBe(false);
+      expect(result.current.selectedToken).toEqual(previousToken);
+      expect(toast).toHaveBeenCalled();
+      expect(mockNavigation.setParams).toHaveBeenCalledWith({
+        returnedSelectedToken: undefined,
+        selectedToken: undefined,
+      });
     });
   });
 
@@ -2233,7 +2363,7 @@ describe('useSpendingLimit', () => {
       expect(result.current.selectedToken).toEqual(initialToken);
     });
 
-    it('exits Money Account mode when the user changes account from the picker in the manage flow (CTA stays hidden on manage)', () => {
+    it('keeps the Money Account as the source when the selected account changes in a locked manage flow', () => {
       setupFunded();
       const priorityToken = createMockToken({
         symbol: 'mUSD',
@@ -2255,8 +2385,10 @@ describe('useSpendingLimit', () => {
       });
       rerender();
 
-      expect(result.current.isMoneyAccountSource).toBe(false);
+      expect(result.current.isMoneyAccountSource).toBe(true);
+      expect(result.current.isMoneyAccountLocked).toBe(true);
       expect(result.current.canShowMoneyAccountCta).toBe(false);
+      expect(mockSubmitDelegation).not.toHaveBeenCalled();
     });
 
     it('exits Money Account mode when the picker invokes onSelectAccount, even with the same already-selected account', () => {
@@ -2526,7 +2658,7 @@ describe('useSpendingLimit', () => {
       expect(mockNavigation.goBack).not.toHaveBeenCalled();
     });
 
-    it('submit forwards a restricted custom limit through to confirmLinkInBackground', async () => {
+    it('submit ignores a restricted custom limit and links the Money Account at full access', async () => {
       setupFunded();
 
       const { result } = renderHook(() =>
@@ -2545,8 +2677,9 @@ describe('useSpendingLimit', () => {
       });
 
       expect(mockConfirmLinkInBackground).toHaveBeenCalledWith({
-        delegationAmountHuman: '250',
+        delegationAmountHuman: BAANX_MAX_LIMIT,
       });
+      expect(mockSubmitDelegation).not.toHaveBeenCalled();
     });
 
     it('submit goes through the wallet submitDelegation path when Money Account is NOT the source', async () => {
@@ -2649,6 +2782,247 @@ describe('useSpendingLimit', () => {
       );
 
       expect(noCardResult.current.hasMetalCard).toBe(false);
+    });
+
+    it('routes an initial VEDA placeholder to the Money Account wallet', () => {
+      const placeholder = createMockToken({
+        symbol: 'veda',
+        address: '0xvedaRow',
+        caipChainId: 'eip155:143',
+        walletAddress: '0xselectedevm',
+        isMoneyAccountEntry: true,
+        fundingStatus: FundingStatus.Limited,
+        spendingCap: '25',
+      });
+      const canonicalToken = createMockToken({
+        symbol: 'veda',
+        address: '0xcanonical',
+        caipChainId: 'eip155:143',
+        walletAddress: undefined,
+        fundingStatus: FundingStatus.NotEnabled,
+      });
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        buildLinkageReturn({
+          moneyAccountCardToken: canonicalToken,
+          primaryMoneyAccount: { address: '0xmoneyaccount' } as never,
+        }),
+      );
+
+      const { result } = renderHook(() =>
+        useSpendingLimit(
+          createDefaultParams({ flow: 'enable', initialToken: placeholder }),
+        ),
+      );
+
+      expect(result.current.isMoneyAccountSource).toBe(true);
+      expect(result.current.selectedToken).toEqual(canonicalToken);
+      expect(result.current.limitType).toBe('full');
+      expect(result.current.selectedToken?.walletAddress).toBeUndefined();
+    });
+
+    describe('initial VEDA token while the Money Account linkage is still loading', () => {
+      const placeholder = createMockToken({
+        symbol: 'veda',
+        address: '0xvedaRow',
+        caipChainId: 'eip155:143',
+        walletAddress: '0xselectedevm',
+        isMoneyAccountEntry: true,
+        fundingStatus: FundingStatus.Limited,
+        spendingCap: '25',
+        originalSpendingCap: '25',
+      });
+      const canonicalToken = createMockToken({
+        symbol: 'veda',
+        address: '0xcanonical',
+        caipChainId: 'eip155:143',
+        walletAddress: undefined,
+        fundingStatus: FundingStatus.NotEnabled,
+      });
+
+      it('keeps the Money Account as the source from the first render without an error toast', () => {
+        mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+
+        const { result } = renderHook(() =>
+          useSpendingLimit(
+            createDefaultParams({ flow: 'enable', initialToken: placeholder }),
+          ),
+        );
+
+        expect(result.current.isMoneyAccountSource).toBe(true);
+        expect(result.current.limitType).toBe('full');
+        expect(result.current.customLimit).toBe('');
+        expect(toast).not.toHaveBeenCalled();
+      });
+
+      it('switches to the canonical Money Account token once the linkage resolves', () => {
+        mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+
+        const { result, rerender } = renderHook(
+          (props: UseSpendingLimitParams) => useSpendingLimit(props),
+          {
+            initialProps: createDefaultParams({
+              flow: 'enable',
+              initialToken: placeholder,
+            }),
+          },
+        );
+
+        expect(result.current.selectedToken).toEqual(placeholder);
+
+        mockUseMoneyAccountCardLinkage.mockReturnValue(
+          buildLinkageReturn({
+            moneyAccountCardToken: canonicalToken,
+            primaryMoneyAccount: { address: '0xmoneyaccount' } as never,
+          }),
+        );
+        rerender(
+          createDefaultParams({ flow: 'enable', initialToken: placeholder }),
+        );
+
+        expect(result.current.isMoneyAccountSource).toBe(true);
+        expect(result.current.selectedToken).toEqual(canonicalToken);
+      });
+
+      it('submits through Money Account linkage, never the selected wallet', async () => {
+        mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+
+        const { result } = renderHook(() =>
+          useSpendingLimit(
+            createDefaultParams({ flow: 'enable', initialToken: placeholder }),
+          ),
+        );
+
+        await act(async () => {
+          await result.current.submit();
+        });
+
+        expect(mockConfirmLinkInBackground).toHaveBeenCalledWith({
+          delegationAmountHuman: BAANX_MAX_LIMIT,
+        });
+        expect(mockSubmitDelegation).not.toHaveBeenCalled();
+      });
+
+      it('falls back to a regular token when the user leaves Money Account mode', () => {
+        mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+        const usdcToken = createMockToken({
+          symbol: 'USDC',
+          address: '0xusdc',
+          fundingStatus: FundingStatus.NotEnabled,
+        });
+
+        const { result } = renderHook(() =>
+          useSpendingLimit(
+            createDefaultParams({
+              flow: 'enable',
+              initialToken: placeholder,
+              allTokens: [placeholder, usdcToken],
+            }),
+          ),
+        );
+
+        act(() => {
+          result.current.handleAccountSelect();
+        });
+        const { onSelectAccount } = mockCreateAccountSelectorNavDetails.mock
+          .calls[0][0] as {
+          onSelectAccount: (accountGroup: unknown) => void;
+        };
+
+        act(() => {
+          onSelectAccount({ id: 'keyring:wallet1/group1' });
+        });
+
+        expect(result.current.isMoneyAccountSource).toBe(false);
+        expect(result.current.selectedToken?.symbol).toBe('USDC');
+      });
+    });
+
+    it('does not fall back to VEDA after the user exits Money Account source', () => {
+      const vedaToken = createMockToken({
+        symbol: 'veda',
+        address: '0xveda',
+        caipChainId: 'eip155:143',
+        isMoneyAccountEntry: true,
+        fundingStatus: FundingStatus.NotEnabled,
+      });
+      const usdcToken = createMockToken({
+        symbol: 'USDC',
+        address: '0xusdc',
+        fundingStatus: FundingStatus.NotEnabled,
+      });
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        buildLinkageReturn({
+          moneyAccountCardToken: vedaToken,
+        }),
+      );
+
+      const { result } = renderHook(() =>
+        useSpendingLimit(
+          createDefaultParams({
+            flow: 'manage',
+            priorityToken: vedaToken,
+            allTokens: [vedaToken, usdcToken],
+          }),
+        ),
+      );
+
+      expect(result.current.isMoneyAccountSource).toBe(true);
+
+      act(() => {
+        result.current.handleAccountSelect();
+      });
+      const { onSelectAccount } = mockCreateAccountSelectorNavDetails.mock
+        .calls[0][0] as {
+        onSelectAccount: (accountGroup: unknown) => void;
+      };
+
+      act(() => {
+        onSelectAccount({ id: 'keyring:wallet1/group1' });
+      });
+
+      expect(result.current.isMoneyAccountSource).toBe(false);
+      expect(result.current.selectedToken?.symbol).toBe('USDC');
+      expect(result.current.selectedToken?.isMoneyAccountEntry).not.toBe(true);
+    });
+
+    it('refuses to submit VEDA through the regular wallet delegation path', async () => {
+      const vedaToken = createMockToken({
+        symbol: 'veda',
+        address: '0xveda',
+        caipChainId: 'eip155:143',
+        isMoneyAccountEntry: true,
+        walletAddress: '0xregularwallet',
+      });
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        buildLinkageReturn({
+          canLink: false,
+          moneyAccountCardToken: null,
+        }),
+      );
+
+      const { result } = renderHook(() =>
+        useSpendingLimit(
+          createDefaultParams({
+            flow: 'onboarding',
+            priorityToken: vedaToken,
+            allTokens: [],
+            delegationSettings: null,
+          }),
+        ),
+      );
+
+      expect(result.current.isMoneyAccountSource).toBe(false);
+
+      await act(async () => {
+        await result.current.submit();
+      });
+
+      expect(mockSubmitDelegation).not.toHaveBeenCalled();
+      expect(mockConfirmLinkInBackground).not.toHaveBeenCalled();
+      expect(Logger.error).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.stringContaining('refused VEDA'),
+      );
     });
   });
 });

@@ -8,8 +8,10 @@ import { loadVenueProfile } from '../../auth/venueSigningProfiles';
 import {
   kalshiOrderSigningInput,
   loadFeeCeilingCentsPerContract,
+  loadMinimumOrderContracts,
 } from './kalshiOrderSigning';
 import { installVenueProfileFixture } from '../../../../../../tests/helpers/predict/venueProfile';
+import { TEST_VENUE_PROFILE_V2_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
 
 beforeEach(() => {
   installVenueProfileFixture();
@@ -115,12 +117,12 @@ describe('kalshiOrderSigningInput', () => {
 
     const result = kalshiOrderSigningInput(params, preview, FEE_CEILING_CENTS);
 
-    // 43 x (47 + 2) cents is 21.07 and overspends 20.00. 40 x 49 is 19.60.
-    expect(result?.values).toEqual({ count: '40.00', price: '0.4700' });
+    // 2000 cents / 49 cents per contract is 40.816..., floored to 40.81.
+    expect(result?.values).toEqual({ count: '40.81', price: '0.4700' });
     expect(result?.inputs).toMatchObject({ amountCents: 2000 });
   });
 
-  it('renders under the registry profile invariant for an ordinary buy', async () => {
+  it('renders the hundredths spend cap under the registry profile invariant', async () => {
     const feeCeiling = await loadFeeCeilingCentsPerContract();
     const profile = await loadVenueProfile();
     const payload = profile?.payloads.create_order;
@@ -152,7 +154,8 @@ describe('kalshiOrderSigningInput', () => {
     );
 
     expect(feeCeiling).toBe(2);
-    expect(rendered.display?.maxCost).toBe('19.60');
+    expect(rendered.display?.contracts).toBe('40.81');
+    expect(rendered.display?.maxCost).toBe('20.00');
   });
 
   it('downloads the first profile before sizing a buy', async () => {
@@ -186,8 +189,8 @@ describe('kalshiOrderSigningInput', () => {
 
     const result = kalshiOrderSigningInput(params, preview, FEE_CEILING_CENTS);
 
-    // 500 cents covers 10 contracts at 44 + 2 cents (4.60), not 11 (5.06).
-    expect(result?.values).toEqual({ count: '10.00', price: '0.5600' });
+    // 500 cents / 46 cents per contract is 10.869..., floored to 10.86.
+    expect(result?.values).toEqual({ count: '10.86', price: '0.5600' });
   });
 
   it('never signs more contracts than the quote offered', () => {
@@ -199,6 +202,120 @@ describe('kalshiOrderSigningInput', () => {
     const result = kalshiOrderSigningInput(params, preview, FEE_CEILING_CENTS);
 
     expect(result?.values.count).toBe('10.00');
+  });
+
+  describe('fractional buy quotes', () => {
+    it('signs an affordable quoted count unchanged, even below what the spend covers', () => {
+      const params = buyParams({
+        amount: '20' as BuyParams['amount'],
+      });
+      // The backend's cent-rounded fees step 40.81 down to 40.80.
+      const preview = buyPreview({
+        estimatedContracts: 40.8,
+        limitPrice: '0.4700' as PredictBuyOrderPreview['limitPrice'],
+        requestedAmount: '20.00' as PredictBuyOrderPreview['requestedAmount'],
+      });
+
+      const result = kalshiOrderSigningInput(
+        params,
+        preview,
+        FEE_CEILING_CENTS,
+      );
+
+      // The phone's bound allows 40.81; the commit route requires the
+      // signed count to equal the quoted 40.80.
+      expect(result?.values).toEqual({ count: '40.80', price: '0.4700' });
+    });
+
+    it('signs a fractional quoted count the spend covers', () => {
+      const params = buyParams({
+        amount: '50' as BuyParams['amount'],
+      });
+      const preview = buyPreview({
+        estimatedContracts: 12.5,
+        requestedAmount: '50.00' as PredictBuyOrderPreview['requestedAmount'],
+      });
+
+      const result = kalshiOrderSigningInput(
+        params,
+        preview,
+        FEE_CEILING_CENTS,
+      );
+
+      expect(result?.values.count).toBe('12.50');
+    });
+
+    it('signs a quoted count whose float product is inexact without drift', () => {
+      // 1.29 * 100 is 129.00000000000003 in IEEE-754.
+      const params = buyParams({
+        amount: '50' as BuyParams['amount'],
+      });
+      const preview = buyPreview({
+        estimatedContracts: 1.29,
+        requestedAmount: '50.00' as PredictBuyOrderPreview['requestedAmount'],
+      });
+
+      const result = kalshiOrderSigningInput(
+        params,
+        preview,
+        FEE_CEILING_CENTS,
+      );
+
+      expect(result?.values.count).toBe('1.29');
+    });
+
+    it('renders under the registry profile invariant', async () => {
+      const feeCeiling = await loadFeeCeilingCentsPerContract();
+      const profile = await loadVenueProfile();
+      const payload = profile?.payloads.create_order;
+      if (payload?.kind !== 'http-rfc9421' || !payload.body) {
+        throw new Error('create_order is not a bodied http-rfc9421 payload');
+      }
+      const params = buyParams({
+        amount: '20' as BuyParams['amount'],
+      });
+      const preview = buyPreview({
+        estimatedContracts: 40.8,
+        limitPrice: '0.4700' as PredictBuyOrderPreview['limitPrice'],
+        requestedAmount: '20.00' as PredictBuyOrderPreview['requestedAmount'],
+      });
+      const signing = kalshiOrderSigningInput(params, preview, feeCeiling);
+      if (!signing) {
+        throw new Error('expected a signing input');
+      }
+
+      const rendered = renderRequest(
+        'create_order',
+        {
+          class: 'mutation',
+          method: payload.method,
+          path: payload.path,
+          body: payload.body,
+          idempotencyKey: payload.idempotencyKey,
+          invariants: payload.invariants,
+        },
+        { ...signing, nowMs: 1_700_000_000_000 },
+      );
+
+      // 40.80 x 0.49 is 19.992, which the display rounds up to 20.00.
+      expect(rendered.display?.contracts).toBe('40.80');
+      expect(rendered.display?.maxCost).toBe('20.00');
+    });
+  });
+
+  it('signs a whole quote from an older API as a two-decimal count', () => {
+    const params = buyParams({
+      amount: '10' as BuyParams['amount'],
+    });
+    const preview = buyPreview({
+      estimatedContracts: 13,
+      limitPrice: '0.7300' as PredictBuyOrderPreview['limitPrice'],
+      requestedAmount: '10.00' as PredictBuyOrderPreview['requestedAmount'],
+    });
+
+    const result = kalshiOrderSigningInput(params, preview, FEE_CEILING_CENTS);
+
+    expect(result?.values.count).toBe('13.00');
   });
 
   it('refuses a buy the fee ceiling is unknown for, or the spend cannot cover one contract', () => {
@@ -276,7 +393,7 @@ describe('kalshiOrderSigningInput', () => {
     },
   );
 
-  it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])(
+  it.each([0, -1, 0.5, 1.555, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
     'refuses quoted contract count %s',
     (estimatedContracts) => {
       const params = buyParams();
@@ -319,8 +436,26 @@ describe('kalshiOrderSigningInput', () => {
     expect(result).toBeUndefined();
   });
 
-  it.each(['6', '7.0', '0', 'NaN'])(
-    'refuses offered contracts %s that differ from the quote or whole-count shape',
+  it.each([
+    ['6.45', 6.45, '6.45'],
+    ['0.45', 0.45, '0.45'],
+    ['0.5', 0.5, '0.50'],
+    ['7.0', 7, '7.00'],
+  ])(
+    'signs the offered fractional count %s in hundredths (PRED-1664)',
+    (contracts, requestedContracts, count) => {
+      const result = kalshiOrderSigningInput(
+        sellParams({ contracts: contracts as SellParams['contracts'] }),
+        sellPreview({ requestedContracts }),
+      );
+
+      expect(result?.inputs.contracts).toBe(contracts);
+      expect(result?.values.count).toBe(count);
+    },
+  );
+
+  it.each(['6', '6.9', '0', '0.001', '07', 'NaN'])(
+    'refuses offered contracts %s that differ from the quote or the hundredths shape',
     (contracts) => {
       const params = sellParams({
         contracts: contracts as SellParams['contracts'],
@@ -351,5 +486,28 @@ describe('kalshiOrderSigningInput', () => {
     const result = kalshiOrderSigningInput(params, preview, FEE_CEILING_CENTS);
 
     expect(result).toBeUndefined();
+  });
+});
+
+describe('loadMinimumOrderContracts', () => {
+  it("reads one whole contract from profile v1's count minimum", async () => {
+    await expect(loadMinimumOrderContracts()).resolves.toBe('1');
+  });
+
+  it('reads 0.01 from a profile whose count minimum is the venue granularity', async () => {
+    installVenueProfileFixture({ profileRaw: TEST_VENUE_PROFILE_V2_RAW });
+
+    await expect(loadMinimumOrderContracts()).resolves.toBe('0.01');
+  });
+
+  it('answers undefined when no profile can be acquired', async () => {
+    installVenueProfileFixture({
+      cached: false,
+      getSigningProfile: async () => {
+        throw new Error('offline');
+      },
+    });
+
+    await expect(loadMinimumOrderContracts()).resolves.toBeUndefined();
   });
 });

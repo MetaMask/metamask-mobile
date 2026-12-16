@@ -79,7 +79,7 @@ const ActivityRows = ({
   return (
     <Box
       testID={TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID}
-      twClassName={
+      className={
         showSectionRule ? 'mt-6 border-t border-muted pt-6' : undefined
       }
     >
@@ -98,7 +98,7 @@ const ActivityRows = ({
         </React.Fragment>
       ))}
       {hasMore && (
-        <Box alignItems={BoxAlignItems.Center} twClassName="pt-2 px-4">
+        <Box alignItems={BoxAlignItems.Center} className="px-4 pt-2">
           <Button
             variant={ButtonVariant.Tertiary}
             onPress={handleShowMore}

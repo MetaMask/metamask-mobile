@@ -18,15 +18,15 @@ import {
 } from '@metamask/design-system-react-native';
 import {
   PERPS_CONSTANTS,
+  type CrossMarginRatioTone,
   type PerpsAccountSummary,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import {
-  formatAccountLeverage,
   formatCrossMarginRatio,
+  formatLeverage,
   formatPerpsFiat,
 } from '../../utils/formatUtils';
-import type { CrossMarginRatioTone } from '../../utils/crossMarginSummary';
 import { PERPS_INFO_BUTTON_HIT_SLOP } from '../../constants/perpsConfig';
 import {
   getPerpsCrossMarginSummaryLabelSelector,
@@ -45,6 +45,8 @@ export type PerpsCrossMarginSummaryTooltipKey = Extract<
 interface PerpsCrossMarginSummaryProps extends PerpsAccountSummary {
   /** Risk tone of the account ratio, from `usePerpsCrossMarginSummary`. */
   accountRatioTone?: CrossMarginRatioTone;
+  /** Exchange the metrics belong to, shown when the sheet lists several. */
+  venueName?: string;
   privacyMode: boolean;
   onInfoPress: (key: PerpsCrossMarginSummaryTooltipKey) => void;
 }
@@ -159,14 +161,24 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
   accountLeverage,
   crossMarginUsage,
   accountRatioTone,
+  venueName,
   privacyMode,
   onInfoPress,
 }) => (
   <Box
-    twClassName="mx-4 mb-3 rounded-xl bg-muted p-4"
+    className="mx-4 mb-3 rounded-xl bg-muted p-4"
     gap={3}
     testID={PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY}
   >
+    {venueName ? (
+      <Text
+        variant={TextVariant.BodySm}
+        fontWeight={FontWeight.Medium}
+        testID={PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_VENUE}
+      >
+        {venueName}
+      </Text>
+    ) : null}
     <SummaryRow
       tooltipKey="account_ratio"
       value={
@@ -192,11 +204,7 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
     />
     <SummaryRow
       tooltipKey="account_leverage"
-      value={
-        accountLeverage === undefined
-          ? PERPS_CONSTANTS.FallbackDataDisplay
-          : formatAccountLeverage(accountLeverage)
-      }
+      value={formatLeverage(accountLeverage)}
       privacyMode={privacyMode}
       testID={PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_LEVERAGE_VALUE}
       onInfoPress={onInfoPress}

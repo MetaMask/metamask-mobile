@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { shouldIgnoreSpan } from '@sentry/core';
 import {
   Scope,
   captureFeedback,
@@ -24,12 +25,13 @@ import {
   isSentryEnabled,
   getNavIntegration,
   setupSentry,
+  EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
 } from './utils';
 import { DeepPartial } from '../test/renderWithProvider';
 import { RootState } from '../../reducers';
 import { NetworkStatus } from '@metamask/network-controller';
 import { EthScope } from '@metamask/keyring-api';
-import { TraceName } from '../trace';
+import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
 import { resetOutgoingRequestAnnotationForTesting } from './outgoingRequestContext';
 import { store } from '../../store';
@@ -40,6 +42,7 @@ import { Platform } from 'react-native';
 import { getTraceTags } from './tags';
 import { AvatarAccountType } from '../../component-library/components/Avatars/Avatar';
 import { OTA_VERSION } from '../../constants/ota';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import type { Json } from '@metamask/utils';
 import { getInvalidMockedFeatureFlag } from '../../selectors/featureFlagController/mocks';
 const mockedCaptureFeedback = jest.mocked(captureFeedback);
@@ -63,6 +66,10 @@ jest.mock('../../core/Performance', () => ({
   },
 }));
 
+jest.mock('../../core/Performance/startupStageSpans', () => ({
+  flushStartupStageSpans: jest.fn(),
+}));
+
 jest.mock('../device', () => ({
   __esModule: true,
   default: {
@@ -75,6 +82,7 @@ jest.mock('./tags', () => ({
 }));
 
 jest.mock('../trace', () => ({
+  flushBufferedTraces: jest.fn().mockResolvedValue(undefined),
   hasMetricsConsent: jest.fn().mockResolvedValue(true),
   TraceName: {
     UIStartup: 'UIStartup',
@@ -348,6 +356,23 @@ describe('excludeEvents', () => {
 
     expect(result).toBeTruthy();
     expect(result.start_timestamp).toBe(1234567890);
+  });
+
+  it('keeps UIStartup events on Android when appLaunchTime is not yet set', () => {
+    const previousAppLaunchTime = mockPerformance.appLaunchTime;
+    mockDevice.isAndroid.mockReturnValue(true);
+    mockPerformance.appLaunchTime = undefined as unknown as number;
+
+    const event = {
+      transaction: TraceName.UIStartup,
+      start_timestamp: 1234567890,
+    };
+
+    const result = excludeEvents(event) as unknown as Record<string, unknown>;
+
+    expect(result).toBeTruthy();
+    expect(result.start_timestamp).toBe(1234567890);
+    mockPerformance.appLaunchTime = previousAppLaunchTime;
   });
 
   it('drops event when trace.timed_out flag is true', () => {
@@ -1474,6 +1499,53 @@ describe('getNavIntegration', () => {
   });
 });
 
+describe('EXPECTED_USER_STORAGE_404_IGNORE_SPANS', () => {
+  const WATCHLIST =
+    'https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist';
+  const CUSTOM_TOKENS =
+    'https://user-storage.api.cx.metamask.io/api/v1/preferences/custom-tokens';
+  const OTHER_HOST =
+    'https://other-storage.example.com/api/v1/preferences/assets-watchlist';
+
+  const isIgnored = ({
+    op,
+    name,
+    status,
+  }: {
+    op: string;
+    name: string;
+    status: number;
+  }): boolean =>
+    shouldIgnoreSpan(
+      {
+        description: name,
+        op,
+        attributes: { 'http.response.status_code': status },
+      },
+      EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+    );
+
+  it.each([
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 404 },
+    { op: 'http.client', name: `GET ${CUSTOM_TOKENS}`, status: 404 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 404 },
+  ])('ignores $op $name $status', (span) => {
+    expect(isIgnored(span)).toBe(true);
+  });
+
+  it.each([
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 200 },
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 500 },
+    { op: 'http.client', name: `PUT ${WATCHLIST}`, status: 404 },
+    { op: 'http.client', name: `GET ${OTHER_HOST}`, status: 404 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 200 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 500 },
+    { op: 'http.request', name: `GET ${OTHER_HOST}`, status: 404 },
+  ])('keeps $op $name $status', (span) => {
+    expect(isIgnored(span)).toBe(false);
+  });
+});
+
 describe('setupSentry', () => {
   const mockedInit = jest.mocked(sentryInit);
   const mockedSetTag = jest.mocked(sentrySetTag);
@@ -1484,6 +1556,8 @@ describe('setupSentry', () => {
     mockedInit.mockClear();
     mockedSetTag.mockClear();
     jest.mocked(beginNavigationInitializationAppStart).mockClear();
+    jest.mocked(flushBufferedTraces).mockClear();
+    jest.mocked(hasMetricsConsent).mockResolvedValue(true);
     process.env.MM_SENTRY_DSN = 'https://test@sentry.io/1';
   });
 
@@ -1508,6 +1582,56 @@ describe('setupSentry', () => {
     expect(integrationNames).toContain('ReactNativeTracing');
     expect(reactNativeTracingIntegration).toHaveBeenCalledWith({
       traceFetch: true,
+      shouldCreateSpanForRequest: expect.any(Function),
+    });
+  });
+
+  it('skips request spans for the NetInfo ping only', async () => {
+    await setupSentry();
+
+    const { shouldCreateSpanForRequest } = (
+      reactNativeTracingIntegration as jest.Mock
+    ).mock.calls[0][0] as {
+      shouldCreateSpanForRequest: (url: string) => boolean;
+    };
+
+    expect(
+      shouldCreateSpanForRequest('https://clients3.google.com/generate_204'),
+    ).toBe(false);
+    expect(shouldCreateSpanForRequest('https://example.com/price')).toBe(true);
+    expect(
+      shouldCreateSpanForRequest('http://localhost:8081/index.bundle'),
+    ).toBe(true);
+  });
+
+  describe('buffered startup traces', () => {
+    const mockedHasMetricsConsent = jest.mocked(hasMetricsConsent);
+    const mockedFlushBufferedTraces = jest.mocked(flushBufferedTraces);
+
+    beforeEach(() => {
+      mockedFlushBufferedTraces.mockClear();
+    });
+
+    afterEach(() => {
+      mockedHasMetricsConsent.mockResolvedValue(true);
+    });
+
+    it('flushes buffered traces after Sentry.init when the user has consented', async () => {
+      await setupSentry();
+
+      expect(mockedFlushBufferedTraces).toHaveBeenCalledTimes(1);
+      // The flush needs the client that init creates.
+      expect(mockedInit.mock.invocationCallOrder[0]).toBeLessThan(
+        mockedFlushBufferedTraces.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('does not flush buffered traces when the user has not consented', async () => {
+      mockedHasMetricsConsent.mockResolvedValue(false);
+
+      await setupSentry();
+
+      expect(mockedFlushBufferedTraces).not.toHaveBeenCalled();
     });
   });
 
@@ -1573,6 +1697,17 @@ describe('setupSentry', () => {
     });
   });
 
+  it('sends a startup held for Sentry once Sentry is initialised', async () => {
+    jest.mocked(flushStartupStageSpans).mockClear();
+
+    await setupSentry();
+
+    expect(flushStartupStageSpans).toHaveBeenCalledTimes(1);
+    expect(
+      jest.mocked(flushStartupStageSpans).mock.invocationCallOrder[0],
+    ).toBeGreaterThan(mockedInit.mock.invocationCallOrder[0]);
+  });
+
   it('stamps perf_fix tag on transactions via beforeSendTransaction, not as a global tag', async () => {
     await setupSentry();
 
@@ -1592,6 +1727,51 @@ describe('setupSentry', () => {
     expect((result as { tags?: Record<string, string> }).tags?.perf_fix).toBe(
       'nav-tracing-v1',
     );
+  });
+
+  it.each([
+    ['WalletTabHome', 'WalletView', 'navigation'],
+    ['BrowserTabHome', 'BrowserView', 'navigation'],
+    ['SettingsView', 'SettingsView', 'navigation'],
+    ['WalletTabHome', 'WalletTabHome', 'task'],
+  ])('exports %s as %s for %s transactions', async (route, expected, op) => {
+    await setupSentry();
+    const data = {
+      'route.name': route,
+      'previous_route.name': 'BrowserTabHome',
+      'route.key': 'screen-key',
+    };
+
+    const result = mockedInit.mock.calls[0][0]?.beforeSendTransaction?.(
+      {
+        type: 'transaction',
+        transaction: route,
+        contexts: {
+          trace: {
+            op,
+            origin: 'auto.navigation.react_navigation',
+            trace_id: 'a'.repeat(32),
+            span_id: 'b'.repeat(16),
+            data,
+          },
+        },
+      },
+      {},
+    );
+
+    expect(result).toMatchObject({
+      transaction: expected,
+      contexts: {
+        trace: {
+          data: {
+            'route.name': expected,
+            'previous_route.name':
+              op === 'navigation' ? 'BrowserView' : 'BrowserTabHome',
+            'route.key': 'screen-key',
+          },
+        },
+      },
+    });
   });
 
   it('returns null from beforeSendTransaction when excludeEvents filters the event', async () => {

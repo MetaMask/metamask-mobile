@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, RefreshControl, ScrollView } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -26,7 +26,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import ClipboardManager from '../../../../../core/ClipboardManager';
-import { useTheme } from '../../../../../util/theme';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { selectPrimaryMoneyAccountUpgradeRecord } from '../../../../../selectors/moneyAccountUpgradeController';
 import { selectChompApiBaseUrl } from '../../../../../selectors/featureFlagController/chompApi';
@@ -150,7 +150,7 @@ const CopyableValueRow = ({
           testID={testID}
           variant={TextVariant.BodyMd}
           color={value ? TextColor.TextDefault : TextColor.TextAlternative}
-          twClassName="flex-1"
+          className="flex-1"
           selectable
         >
           {value ?? placeholder}
@@ -188,7 +188,6 @@ const getProfileIdPlaceholder = (
 
 const MoneyAccountStatusContent = () => {
   const tw = useTailwind();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
@@ -227,7 +226,7 @@ const MoneyAccountStatusContent = () => {
   return (
     <Box
       testID={MoneyAccountStatusViewTestIds.CONTAINER}
-      twClassName="flex-1 bg-default"
+      className="flex-1 bg-default"
       style={{ paddingTop: insets.top }}
     >
       <HeaderStandard
@@ -235,21 +234,16 @@ const MoneyAccountStatusContent = () => {
         onBack={navigation.goBack}
         backButtonProps={{ testID: MoneyAccountStatusViewTestIds.BACK_BUTTON }}
       />
-      <ScrollView
-        testID={MoneyAccountStatusViewTestIds.SCROLL_VIEW}
-        contentContainerStyle={tw.style('px-4 gap-4', {
-          paddingBottom: insets.bottom + 16,
-        })}
-        refreshControl={
-          address ? (
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={refresh}
-              tintColor={colors.icon.default}
-              colors={[colors.primary.default]}
-            />
-          ) : undefined
-        }
+      <PullToRefreshScrollView
+        isActive={Boolean(address)}
+        refreshing={isRefreshing}
+        onRefresh={refresh}
+        scrollViewProps={{
+          testID: MoneyAccountStatusViewTestIds.SCROLL_VIEW,
+          contentContainerStyle: tw.style('px-4 gap-4', {
+            paddingBottom: insets.bottom + 16,
+          }),
+        }}
       >
         {!address ? (
           <BannerAlert
@@ -422,7 +416,7 @@ const MoneyAccountStatusContent = () => {
             }
           />
         </Box>
-      </ScrollView>
+      </PullToRefreshScrollView>
     </Box>
   );
 };

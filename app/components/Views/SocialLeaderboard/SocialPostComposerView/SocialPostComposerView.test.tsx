@@ -1,6 +1,16 @@
-import { Icon, IconSize } from '@metamask/design-system-react-native';
+import {
+  Icon,
+  IconSize,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import React from 'react';
-import { Keyboard, Platform, StyleSheet, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  TextInput,
+} from 'react-native';
 import {
   act,
   fireEvent,
@@ -11,7 +21,6 @@ import {
 import { StackActions } from '@react-navigation/native';
 import type { Position } from '@metamask/social-controllers';
 import Routes from '../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../component-library/components/Toast';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import SocialPostComposerView from './SocialPostComposerView';
 import { SocialPostComposerViewSelectorsIDs } from './SocialPostComposerView.testIds';
@@ -28,6 +37,15 @@ import type { NetworkTier } from '../../../../hooks/useNetworkTier';
 jest.mock('../../../hooks/useScreenTransitionComplete', () => ({
   __esModule: true,
   default: () => true,
+}));
+
+const mockDsToast = jest.fn();
+const mockDsToastDismiss = jest.fn();
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: Object.assign((options: unknown) => mockDsToast(options), {
+    dismiss: () => mockDsToastDismiss(),
+  }),
 }));
 
 const mockTrackComposerInteraction = jest.fn();
@@ -96,6 +114,9 @@ jest.mock('../../../UI/SocialFeed/utils/perp', () => ({
     position.chain === 'hyperliquid',
   isClosedPosition: () => false,
   getPerpPositionDirection: () => null,
+  getSupportedXyzPerpMarketSymbol: (symbol: string) => ({
+    targetSymbol: symbol === 'NVDA' ? 'xyz:NVDA' : symbol,
+  }),
 }));
 
 jest.mock('../../../UI/SocialFeed/utils/formatters', () => ({
@@ -129,10 +150,6 @@ let mockNavigationState: unknown;
 const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockCreateSwapComment = jest.fn();
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
-const mockShowToast = jest.fn();
-const mockToastRef = {
-  current: { showToast: mockShowToast, closeToast: jest.fn() },
-};
 const mockUseMyProfile = jest.fn();
 const linkedProfile = {
   profileId: 'current-user',
@@ -304,34 +321,76 @@ describe('SocialPostComposerView', () => {
     jest.useRealTimers();
   });
 
-  it('keeps Post disabled until a position is selected', () => {
+  const expectToast = (title: string) =>
+    expect(mockDsToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title, severity: 'danger' }),
+    );
+
+  it('enables Post by default', () => {
     renderWithProvider(<SocialPostComposerView />);
 
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
-    ).toBeDisabled();
+    ).toBeEnabled();
+  });
 
+  it('shows the position toast when Post is tapped without a position', () => {
+    renderWithProvider(<SocialPostComposerView />);
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       'this is alpha',
     );
 
-    expect(
+    fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
-    ).toBeDisabled();
+    );
+
+    expectToast('social_leaderboard.composer.toast_add_position');
+    expect(mockCreateSwapComment).not.toHaveBeenCalled();
   });
 
-  it('disables the Post button while the comment is empty', () => {
+  it('shows the words toast when Post is tapped with a position but no text', () => {
     renderWithProvider(<SocialPostComposerView />);
-
     fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
     );
     fireEvent.press(screen.getByTestId('position-row-ETH'));
 
-    expect(
+    fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
-    ).toBeDisabled();
+    );
+
+    expectToast('social_leaderboard.composer.toast_add_words');
+    expect(mockCreateSwapComment).not.toHaveBeenCalled();
+  });
+
+  it('prioritizes the position toast when both position and text are missing', () => {
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
+
+    expect(mockDsToast).toHaveBeenCalledTimes(1);
+    expectToast('social_leaderboard.composer.toast_add_position');
+  });
+
+  it('does not show a validation toast when the post is valid', () => {
+    renderWithProvider(<SocialPostComposerView />);
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'this is alpha',
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
+    );
+    fireEvent.press(screen.getByTestId('position-row-ETH'));
+
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
+
+    expect(mockDsToast).not.toHaveBeenCalled();
   });
 
   it('keeps text past 2500 characters and disables Post', () => {
@@ -425,7 +484,7 @@ describe('SocialPostComposerView', () => {
     ).toBeEnabled();
   });
 
-  it('disables the Post button when the comment is only whitespace', () => {
+  it('shows the words toast when the comment is only whitespace', () => {
     renderWithProvider(<SocialPostComposerView />);
     fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
@@ -436,10 +495,12 @@ describe('SocialPostComposerView', () => {
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       '   \n  ',
     );
-
-    expect(
+    fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
-    ).toBeDisabled();
+    );
+
+    expectToast('social_leaderboard.composer.toast_add_words');
+    expect(mockCreateSwapComment).not.toHaveBeenCalled();
   });
 
   const pressBlockedPost = () =>
@@ -456,7 +517,9 @@ describe('SocialPostComposerView', () => {
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       'this is alpha',
     );
-    pressBlockedPost();
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
 
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'submit_blocked',
@@ -471,7 +534,9 @@ describe('SocialPostComposerView', () => {
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
     );
     fireEvent.press(screen.getByTestId('position-row-ETH'));
-    pressBlockedPost();
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
 
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'submit_blocked',
@@ -515,7 +580,7 @@ describe('SocialPostComposerView', () => {
     ).toBeEnabled();
   });
 
-  it('keeps Post disabled for a GIF-only comment', () => {
+  it('shows the words toast for a GIF-only comment', () => {
     renderWithProvider(<SocialPostComposerView />);
     fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
@@ -526,10 +591,12 @@ describe('SocialPostComposerView', () => {
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.GIF_CHIP),
     );
     fireEvent.press(screen.getByTestId('gif-picker-select'));
-
-    expect(
+    fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
-    ).toBeDisabled();
+    );
+
+    expectToast('social_leaderboard.composer.toast_add_words');
+    expect(mockCreateSwapComment).not.toHaveBeenCalled();
   });
 
   it('enables the Post button for written text with a GIF', () => {
@@ -553,7 +620,7 @@ describe('SocialPostComposerView', () => {
     ).toBeEnabled();
   });
 
-  it('disables the Post button for a non-KLIPY image with no text', () => {
+  it('shows the words toast for a non-KLIPY image with no text', () => {
     renderWithProvider(<SocialPostComposerView />);
     fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
@@ -565,10 +632,12 @@ describe('SocialPostComposerView', () => {
       'onImageChange',
       { nativeEvent: { uri: 'https://media.test/party.gif' } },
     );
-
-    expect(
+    fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
-    ).toBeDisabled();
+    );
+
+    expectToast('social_leaderboard.composer.toast_add_words');
+    expect(mockCreateSwapComment).not.toHaveBeenCalled();
   });
 
   it('does not submit a comment when the text is empty and no GIF is attached', () => {
@@ -756,6 +825,7 @@ describe('SocialPostComposerView', () => {
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_submitted',
       expect.objectContaining({
+        asset: 'ETH',
         post_id: 'comment-1',
         author_trader_id: 'current-user',
         has_thesis: true,
@@ -895,11 +965,7 @@ describe('SocialPostComposerView', () => {
       Object.assign(new Error('forbidden'), { httpStatus: 403 }),
     );
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       'this is alpha',
@@ -915,17 +981,14 @@ describe('SocialPostComposerView', () => {
     await waitFor(() => {
       expect(mockInvalidateModerationStatus).toHaveBeenCalled();
     });
-    expect(mockShowToast).toHaveBeenCalled();
+    expect(mockDsToast).toHaveBeenCalled();
   });
 
   it('stays on the composer and shows a toast when createSwapComment fails', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockCreateSwapComment.mockRejectedValue(new Error('409'));
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
@@ -940,15 +1003,18 @@ describe('SocialPostComposerView', () => {
     );
 
     await waitFor(() => {
-      expect(mockShowToast).toHaveBeenCalled();
+      expect(mockDsToast).toHaveBeenCalled();
     });
 
+    expect(announce).toHaveBeenCalledWith(
+      'social_leaderboard.composer.post_failed_announcement',
+    );
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(getPendingPostsSnapshot()).toHaveLength(0);
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_failed',
-      expect.objectContaining({ failure_reason: 'unknown' }),
+      expect.objectContaining({ asset: 'ETH', failure_reason: 'unknown' }),
     );
     expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
       expect.any(Error),
@@ -962,15 +1028,12 @@ describe('SocialPostComposerView', () => {
   });
 
   it('shows the post failure toast and reports to Sentry when creating a post takes longer than 7 seconds', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockCreateSwapComment.mockImplementation(
       () => new Promise(() => undefined),
     );
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       'this is alpha',
@@ -986,17 +1049,21 @@ describe('SocialPostComposerView', () => {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(6999);
     });
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockDsToast).not.toHaveBeenCalled();
     expect(mockReportSocialServiceFailure).not.toHaveBeenCalled();
 
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1);
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockDsToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'social_leaderboard.composer.post_failed' }],
+        severity: ToastSeverity.Danger,
+        title: 'social_leaderboard.composer.post_failed',
       }),
+    );
+    expect(announce).toHaveBeenCalledWith(
+      'social_leaderboard.composer.post_failed_announcement',
     );
     expect(mockReportSocialServiceFailure).toHaveBeenCalledTimes(1);
     expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
@@ -1546,11 +1613,7 @@ describe('SocialPostComposerView', () => {
       },
     };
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
@@ -1596,7 +1659,7 @@ describe('SocialPostComposerView', () => {
         item: expect.objectContaining({ variant: 'spotShare' }),
       }),
     });
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockDsToast).not.toHaveBeenCalled();
   });
 
   it('posts a Hyperliquid order id without a transaction hash', async () => {
@@ -1616,11 +1679,7 @@ describe('SocialPostComposerView', () => {
       },
     };
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
@@ -1640,6 +1699,82 @@ describe('SocialPostComposerView', () => {
         },
         source: 'metamask-mobile',
       });
+    });
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'post_submitted',
+      expect.objectContaining({
+        trade_type: 'perps',
+        asset: 'ETH',
+      }),
+    );
+  });
+
+  it('sends the remapped HIP-3 perp symbol as asset when posting a selected perps position', async () => {
+    mockRouteParams = {
+      position: {
+        ...openSpot,
+        positionId: 'nvda-perp',
+        chain: 'hyperliquid',
+        tokenSymbol: 'NVDA',
+      },
+    };
+
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'long nvda',
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+        'post_submitted',
+        expect.objectContaining({
+          trade_type: 'perps',
+          asset: 'xyz:NVDA',
+        }),
+      );
+    });
+  });
+
+  it('sends tradeSymbol as asset when posting a HIP-3 perps trade in flight', async () => {
+    mockRouteParams = {
+      tradeInFlight: {
+        orderId: '99',
+        chain: 'hyperliquid',
+        tokenAddress: 'xyz:NVDA',
+      },
+      preview: {
+        product: 'perps',
+        tokenSymbol: 'NVDA',
+        tradeSymbol: 'xyz:NVDA',
+        tokenAddress: 'xyz:NVDA',
+        direction: 'long',
+        leverageLabel: '10x',
+      },
+    };
+
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'in flight nvda',
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+        'post_submitted',
+        expect.objectContaining({
+          trade_type: 'perps',
+          asset: 'xyz:NVDA',
+        }),
+      );
     });
   });
 

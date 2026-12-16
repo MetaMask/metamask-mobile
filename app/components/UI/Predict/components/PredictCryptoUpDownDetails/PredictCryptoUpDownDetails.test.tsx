@@ -6,6 +6,7 @@ import {
   act,
   waitFor,
 } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import PredictCryptoUpDownDetails from './PredictCryptoUpDownDetails';
 import {
   PredictCryptoUpDownDetailsSelectorsIDs,
@@ -54,6 +55,11 @@ jest.mock('../../../../../util/theme', () => {
     useTheme: jest.fn(() => mockTheme),
   };
 });
+
+const mockUseBottomSafeAreaInset = jest.fn(() => 0);
+jest.mock('../../../../hooks/useBottomSafeAreaInset', () => ({
+  useBottomSafeAreaInset: () => mockUseBottomSafeAreaInset(),
+}));
 
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
@@ -930,11 +936,74 @@ describe('PredictCryptoUpDownDetails', () => {
     expect(onClaimPress).toHaveBeenCalledTimes(1);
   });
 
-  it('attaches pull-to-refresh props to the scroll view', () => {
-    const market = createMockMarket();
-    const onRefresh = jest.fn();
+  describe('actions bottom padding', () => {
+    const getActionsPaddingBottom = () =>
+      StyleSheet.flatten(
+        screen.getByTestId(
+          PredictCryptoUpDownDetailsSelectorsIDs.ACTIONS_CONTAINER,
+        ).props.style,
+      ).paddingBottom;
 
-    const { UNSAFE_getByType } = render(
+    let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined;
+
+    afterEach(() => {
+      platform?.restore();
+      mockUseBottomSafeAreaInset.mockReturnValue(0);
+    });
+
+    it('keeps the fixed footer padding on iOS', () => {
+      platform = jest.replaceProperty(Platform, 'OS', 'ios');
+      mockUseBottomSafeAreaInset.mockReturnValue(34);
+
+      render(
+        <PredictCryptoUpDownDetails
+          market={createMockMarket()}
+          onBack={mockOnBack}
+          onBetPress={jest.fn()}
+        />,
+      );
+
+      expect(getActionsPaddingBottom()).toBe(32);
+    });
+
+    it('clears a three-button Android navigation bar', () => {
+      platform = jest.replaceProperty(Platform, 'OS', 'android');
+      mockUseBottomSafeAreaInset.mockReturnValue(48);
+
+      render(
+        <PredictCryptoUpDownDetails
+          market={createMockMarket()}
+          onBack={mockOnBack}
+          onBetPress={jest.fn()}
+        />,
+      );
+
+      expect(getActionsPaddingBottom()).toBe(72);
+    });
+  });
+
+  it('leaves refresh unavailable when no refresh handler is provided', () => {
+    render(
+      <PredictCryptoUpDownDetails
+        market={createMockMarket()}
+        onBack={mockOnBack}
+      />,
+    );
+
+    const scrollView = screen.getByTestId(
+      PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
+    );
+    expect(scrollView.props.refreshControl).toBeUndefined();
+    expect(scrollView.props.accessibilityActions).toBeUndefined();
+  });
+
+  it('shows native refresh feedback and refreshes when a handler is provided', async () => {
+    jest
+      .mocked(AccessibilityInfo.isScreenReaderEnabled)
+      .mockResolvedValueOnce(true);
+    const market = createMockMarket();
+    const onRefresh = jest.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
       <PredictCryptoUpDownDetails
         market={market}
         onBack={mockOnBack}
@@ -942,14 +1011,27 @@ describe('PredictCryptoUpDownDetails', () => {
         refreshing
       />,
     );
+    const getControl = () =>
+      screen.getByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW)
+        .props.refreshControl;
+    await waitFor(() => expect(getControl()?.props.enabled).toBe(true));
+    expect(getControl().props.refreshing).toBe(true);
 
-    const { ScrollView } = jest.requireActual('react-native');
-    const scrollView = UNSAFE_getByType(ScrollView);
-    expect(scrollView.props.testID).toBe(
-      PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
+    rerender(
+      <PredictCryptoUpDownDetails
+        market={market}
+        onBack={mockOnBack}
+        onRefresh={onRefresh}
+      />,
     );
-    expect(scrollView.props.refreshControl.props.refreshing).toBe(true);
-    expect(scrollView.props.refreshControl.props.onRefresh).toBe(onRefresh);
+    act(() => {
+      getControl().props.onRefresh();
+    });
+
+    await waitFor(() => {
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+      expect(getControl().props.refreshing).toBe(false);
+    });
   });
 
   it('renders the target price summary above the chart', () => {

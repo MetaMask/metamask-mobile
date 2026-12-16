@@ -31,6 +31,7 @@ import { MoneyAccountAccessBlockedError } from '../../../UI/Money/utils/moneyAcc
 import { createMoneyAccountBatchId } from '../../../UI/Money/utils/createMoneyAccountBatchId';
 import type { ConfirmMembershipRequestData } from '../../../Approvals/ConfirmMembershipApproval/ConfirmMembershipApproval.types';
 import I18n, { strings } from '../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../util/intl';
 import type { SelectedPlusPlan } from '../screens/Benefits/utils/getSelectedPlusPlan';
 import {
   clearMoneyAccountPlusTrialEligibilityCache,
@@ -99,45 +100,54 @@ async function topUpMembershipShortfall(
   return await promise;
 }
 
+// UTC, not the device time zone. Your plan and Pro Hub show the subscription
+// period end as a UTC day, so the day the member agrees to here must be that
+// same day.
 const MEMBERSHIP_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
+  timeZone: 'UTC',
 };
 
 /**
- * Formats a membership billing or renew date with the device locale.
+ * Formats a membership billing or renew date as a UTC calendar day, in the
+ * device locale.
  *
  * @param date - Date to format.
  * @returns Localized date string (e.g. "Nov 5, 2026").
  */
 function formatMembershipDate(date: Date): string {
-  return date.toLocaleDateString(I18n.locale, MEMBERSHIP_DATE_FORMAT);
+  return getIntlDateTimeFormatter(I18n.locale, MEMBERSHIP_DATE_FORMAT).format(
+    date,
+  );
 }
 
 /**
- * Adds calendar months on the local calendar and clamps the day to the last
+ * Adds calendar months on the UTC calendar and clamps the day to the last
  * day of the target month. January 31 plus one month is February 28 or 29.
  *
  * @param date - Starting date.
  * @param months - Number of calendar months to add.
- * @returns A new date in the target month, keeping the original time of day.
+ * @returns A new date in the target month, keeping the original UTC time of day.
  */
 function addCalendarMonths(date: Date, months: number): Date {
-  const monthIndex = date.getMonth() + months;
-  const year = date.getFullYear() + Math.floor(monthIndex / 12);
+  const monthIndex = date.getUTCMonth() + months;
+  const year = date.getUTCFullYear() + Math.floor(monthIndex / 12);
   const month = monthIndex % 12;
-  const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
-  const day = Math.min(date.getDate(), lastDayOfMonth);
+  const lastDayOfMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const day = Math.min(date.getUTCDate(), lastDayOfMonth);
 
   return new Date(
-    year,
-    month,
-    day,
-    date.getHours(),
-    date.getMinutes(),
-    date.getSeconds(),
-    date.getMilliseconds(),
+    Date.UTC(
+      year,
+      month,
+      day,
+      date.getUTCHours(),
+      date.getUTCMinutes(),
+      date.getUTCSeconds(),
+      date.getUTCMilliseconds(),
+    ),
   );
 }
 
@@ -167,7 +177,7 @@ export function buildConfirmMembershipRequestData(
   const { trialPeriodDays } = plan;
   if (isTrial && trialPeriodDays !== undefined && trialPeriodDays > 0) {
     const billedOnDate = new Date(now);
-    billedOnDate.setDate(billedOnDate.getDate() + trialPeriodDays);
+    billedOnDate.setUTCDate(billedOnDate.getUTCDate() + trialPeriodDays);
     const billedOn = formatMembershipDate(billedOnDate);
 
     return {
