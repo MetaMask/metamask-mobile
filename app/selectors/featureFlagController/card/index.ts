@@ -2,12 +2,16 @@ import { createSelector } from 'reselect';
 import { Platform } from 'react-native';
 import { selectRemoteFeatureFlags } from '..';
 import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';
-import { CardProviderIds } from '../../../core/Engine/controllers/card-controller/provider-types';
+import {
+  CardProviderIds,
+  type CardProviderId,
+} from '../../../core/Engine/controllers/card-controller/provider-types';
 import {
   NO_PROVISIONING_WALLETS,
   readCardApplePayUnavailableCountries,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
   findImmersveFundingChannelById,
   readCardProviderConfig,
   readCardProviderCountries,
@@ -39,6 +43,8 @@ export {
   isCardUkMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
+  CARD_ORANGE_ENABLED_FLAG_KEY,
   readCardApplePayUnavailableCountries,
   findImmersveFundingChannelById,
   isMoneyAccountFundingChannel,
@@ -97,6 +103,23 @@ const selectBasicFunctionalityForCardLink = (state: {
   if (!('settings' in state) || state.settings == null) return true;
   return Boolean(state.settings.basicFunctionalityEnabled);
 };
+
+export const selectCardOrangeEnabledByProvider = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): Record<CardProviderId, boolean> => {
+    const flags = remoteFeatureFlags as CardRemoteFeatureFlags;
+    return {
+      [CardProviderIds.Immersve]: readCardOrangeAdmission(
+        flags,
+        CardProviderIds.Immersve,
+      ),
+      [CardProviderIds.Baanx]: readCardOrangeAdmission(
+        flags,
+        CardProviderIds.Baanx,
+      ),
+    };
+  },
+);
 
 export const selectCardLinkApiEnabled = createSelector(
   selectRemoteFeatureFlags,
