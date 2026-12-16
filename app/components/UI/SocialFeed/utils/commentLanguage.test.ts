@@ -57,6 +57,13 @@ describe('commentLanguage', () => {
       expect(detectCommentLanguage('no me gusta')).toBe('es');
     });
 
+    it.each(['Shorts will die', 'I told her', 'She was at war'])(
+      'detects English comment %p as en despite words shared with other languages',
+      (text) => {
+        expect(detectCommentLanguage(text)).toBe('en');
+      },
+    );
+
     it('returns null when Latin scores tie or only shared short words remain', () => {
       expect(detectCommentLanguage('a la luna')).toBeNull();
     });

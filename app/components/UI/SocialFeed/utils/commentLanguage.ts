@@ -48,57 +48,79 @@ const SHARED_DIACRITIC_HINTS: readonly {
  */
 const UNIQUE_LANGUAGE_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
   en: new Set(
-    'about after all already amazing and any are awesome back bearish been best big bullish but buy buying call can could dip down dump english entry exit for from get going good great had has have hello here high hold holding how into just keep let like long look looking looks loss low market moon more new nice not now one only original our out over position price profit pump really right see sell selling short should some still strong take target thanks that the their there they think this time today token trade very what when where who why with world would you your'.split(
+    'about after all already also amazing and any are awesome back bearish been best big bullish but buy buying call can comment could die dip down dump english entry exit for from get going good great had has hat have hello her here high him his hold holding how into just keep let like long look looking looks loss low market moon more new nice not now one only original our out over position price profit pump really right see sell selling she short shorts should some still strong take target thanks that the their there they think this time today token told trade very war was what when where who why will with world would you your'.split(
       ' ',
     ),
   ),
   fr: new Set(
-    'alors avec avoir beau beaucoup bon bonjour bonne cela ces cette chez comme dans donc elle elles encore est faire fait ici ils jour leur merci mes moi mon monde notre nous par pas peu peut plus pour quand rien salut sans ses sont suis sur tes toi ton toujours tous tout toute trop très une vais vers vos votre vous être'.split(
+    'alors avec avoir beaucoup bonjour bonne cela ces cette chez comme dans donc elle elles est faire fait ici ils jour leur merci mes moi monde notre nous pas peu peut quand rien salut ses sont suis tes toi toujours tous toute trop très une vais vers vos votre vous être'.split(
       ' ',
     ),
   ),
   es: new Set(
-    'ahora algo alguien amigos aquí así buen buena bueno creo cuando cómo desde donde dónde ella ellas ellos eres esa ese eso esto estoy están fue gracias gusta gusto hace hacer hasta hola hoy las los mejor mis mucho muy más nada nosotros nuestro pero poco puede quien qué siempre sin solo soy sus también tan tengo tiene unos vez'.split(
+    'ahora algo alguien amigos aquí así buen buena bueno creo cuando cómo desde donde dónde ella ellas ellos eres esa ese eso esto estoy están fue gracias gusta hace hacer hasta hola las los mejor mis mucho muy más nada nosotros nuestro pero puede quien qué siempre sus también tengo tiene unos vez'.split(
       ' ',
     ),
   ),
   pt: new Set(
-    'agora ainda aqui assim bem boa bom com dela dele depois dos ela elas ele eles essa esse estou estão fazer foi hoje isso isto mas melhor meu meus minha muito nas nem nosso num numa não nós obrigado olá onde pela pelo pode pouco pra quem sem seu seus sim sou sua suas são também tem tenho ter toda tudo tão têm uma vai você vocês'.split(
+    'agora ainda aqui assim bem boa bom com dela dele depois ela elas ele eles essa esse estou estão fazer foi hoje isso isto melhor meu meus minha muito nas nem nosso num numa não nós obrigado olá onde pela pelo pode pouco pra quem sem seu seus sua suas são também tem tenho ter toda tudo tão têm uma você vocês'.split(
       ' ',
     ),
   ),
   de: new Set(
-    'aber alle als auch auf aus bei bin bis bist danke dann dass dein dem den der dich die dies diese dieser dieses dir doch durch ein eine einem einen einer eines etwas euch für ganz geht gut gute guten haben hallo hat hier ich ihm ihn ihr ihre immer ist jetzt kann kein keine komme machen mehr mein meine mich mir mit nach nicht nichts noch nun nur oder schon sehr sein seine sich sie sind und uns unser unter viel vom von vor war weil weiter wenn wer werden wie wieder wir wird zum zur über'.split(
+    'aber als auch auf aus bei bist danke dann dass dein dem der dich dies diese dieser dieses doch durch ein eine einem einen einer eines etwas euch für ganz geht gute guten haben hallo hier ich ihm ihn ihr ihre immer ist jetzt kann kein keine komme machen mehr meine mich mir mit nach nicht nichts noch nur oder schon sehr sein seine sich sie sind und uns unser unter viel vom von vor weil weiter wenn werden wie wieder wir wird zum zur über'.split(
       ' ',
     ),
   ),
   it: new Set(
-    'alla anche bene buono che chi ciao come cosa così dal degli dei della delle dello dove fare grazie hanno lei loro meglio mio molto nel nella noi non oggi per perché più poi può quale questa questi questo sei senza siamo sono sul suo tra tutti tutto voi'.split(
+    'alla anche bene buono che ciao cosa così degli dei della delle dello grazie hanno loro meglio mio molto nel nella noi oggi perché più può quale questa questi questo sei senza siamo sono sul suo tra tutti tutto voi'.split(
       ' ',
     ),
   ),
   tr: new Set(
-    'ama ben bir daha değil evet gibi güzel hayır hem her hiç ile iyi için kadar merhaba nasıl neden olarak oldu olur sen siz teşekkürler var veya yani yok zaman çok'.split(
+    'ama bir daha değil evet gibi güzel hayır hem hiç ile iyi için kadar merhaba nasıl neden olarak oldu olur siz teşekkürler var veya yani yok zaman çok'.split(
       ' ',
     ),
   ),
   id: new Set(
-    'ada adalah akan aku apa atau bagus banyak beli bisa dan dari dengan dia halo hari ini itu jadi jangan jual juga kalau kami kamu karena kita lagi lebih mau mereka naik nya pada sama sangat saya sekarang semua sudah tapi terima tidak turun untuk yang'.split(
+    'adalah akan aku apa atau bagus banyak beli bisa dari dengan dia hari ini itu jadi jangan jual juga kalau kami kamu karena kita lagi lebih mereka naik nya pada sama sangat saya sekarang semua sudah tapi terima tidak turun untuk yang'.split(
       ' ',
     ),
   ),
   vi: new Set(
-    'anh bây bạn cho chưa cái cũng của giờ khi không làm lên mua người nhiều như nhưng này nếu rất rồi trong tôi tốt vào với xin đang đây được'.split(
+    'anh bây bạn chưa cái cũng của giờ khi không làm lên mua người nhiều như nhưng này nếu rất rồi trong tôi tốt vào với xin đang đây được'.split(
       ' ',
     ),
   ),
 };
 
-const WORD_TO_LANGUAGE = new Map<string, string>(
-  Object.entries(UNIQUE_LANGUAGE_WORDS).flatMap(([lang, words]) =>
-    [...words].map((word) => [word, lang] as const),
-  ),
-);
+/**
+ * Maps a word to the one language that owns it. English wins any overlap so a
+ * common English token never scores for another language; words claimed by
+ * several non-English languages are dropped as ambiguous.
+ */
+const buildWordToLanguage = (): ReadonlyMap<string, string> => {
+  const owners = new Map<string, Set<string>>();
+  for (const [lang, words] of Object.entries(UNIQUE_LANGUAGE_WORDS)) {
+    for (const word of words) {
+      const langs = owners.get(word) ?? new Set<string>();
+      langs.add(lang);
+      owners.set(word, langs);
+    }
+  }
+
+  const wordToLanguage = new Map<string, string>();
+  for (const [word, langs] of owners) {
+    if (langs.has('en')) {
+      wordToLanguage.set(word, 'en');
+    } else if (langs.size === 1) {
+      wordToLanguage.set(word, [...langs][0]);
+    }
+  }
+  return wordToLanguage;
+};
+
+const WORD_TO_LANGUAGE = buildWordToLanguage();
 
 const LATIN_LANGUAGE_CODES = Object.keys(UNIQUE_LANGUAGE_WORDS);
 
