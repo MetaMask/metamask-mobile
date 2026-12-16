@@ -1822,13 +1822,18 @@ describe('App', () => {
             ],
           });
 
-        it('inherits AppFlow presentation and returns to the same picker on Back', () => {
+        it('inherits AppFlow presentation', () => {
           const { navigationRef } = openDevice();
+
           expect(navigationRef.getCurrentRoute()?.name).toBe(name);
           expect(navigationRef.getCurrentOptions()).toMatchObject({
             presentation: 'transparentModal',
             animation: 'none',
           });
+        });
+
+        it('returns to the same picker on Back', () => {
+          const { navigationRef } = openDevice();
 
           act(() => navigationRef.goBack());
 
@@ -1837,7 +1842,6 @@ describe('App', () => {
 
         it('returns to the original caller on completion', () => {
           const { navigationRef } = openDevice();
-          expect(navigationRef.getCurrentRoute()?.name).toBe(name);
 
           act(() => navigationRef.dispatch(StackActions.pop(2)));
 
