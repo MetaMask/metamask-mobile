@@ -9866,7 +9866,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/design-system-react-native@npm:^0.63.0":
+"@metamask/design-system-react-native@npm:0.63.0":
   version: 0.63.0
   resolution: "@metamask/design-system-react-native@npm:0.63.0"
   dependencies:
@@ -9886,6 +9886,29 @@ __metadata:
     react-native-screens: ">=4.11.0"
     react-native-worklets: ">=0.7.4"
   checksum: 10/9dd6c72b64ee1d6f9c26335221cde5a4526a9f1d8589cd3a970a72e2d1e49894548de3f145f6cd8fb69ca8f4513bf1124f5b0545ff3e6a7f0fd39daff1b76d11
+  languageName: node
+  linkType: hard
+
+"@metamask/design-system-react-native@patch:@metamask/design-system-react-native@npm%3A0.63.0#~/.yarn/patches/@metamask-design-system-react-native-npm-0.63.0-34d5378eb8.patch":
+  version: 0.63.0
+  resolution: "@metamask/design-system-react-native@patch:@metamask/design-system-react-native@npm%3A0.63.0#~/.yarn/patches/@metamask-design-system-react-native-npm-0.63.0-34d5378eb8.patch::version=0.63.0&hash=d5e688"
+  dependencies:
+    "@metamask/design-system-shared": "npm:^0.49.0"
+    react-native-jazzicon: "npm:^0.1.2"
+  peerDependencies:
+    "@metamask/design-system-twrnc-preset": ^0.14.0
+    "@metamask/design-tokens": ^13.0.0
+    "@metamask/utils": ^11.12.1
+    expo-image: ">=3.0.0"
+    lodash: ^4.17.21
+    react: ">=18.2.0"
+    react-native: ">=0.76.0"
+    react-native-gesture-handler: ">=2.25.0"
+    react-native-reanimated: ">=4.2.0"
+    react-native-safe-area-context: ">=5.0.0"
+    react-native-screens: ">=4.11.0"
+    react-native-worklets: ">=0.7.4"
+  checksum: 10/097228f232aeb4880c8c74b331b855ef430f6087fbdce0fd724de8e2760497804342ab60f3282752c43a25acfa8f06b5e2fb10de2aa5f81d1137503a1fb15e0a
   languageName: node
   linkType: hard
 

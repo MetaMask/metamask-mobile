@@ -1,0 +1,26 @@
+diff --git a/dist/components/ButtonIcon/ButtonIcon.cjs b/dist/components/ButtonIcon/ButtonIcon.cjs
+index b47c58aadc31a30a7a825cb64999f4df1917eb24..feca567eac76f7d231674499d9d971555e98a072 100644
+--- a/dist/components/ButtonIcon/ButtonIcon.cjs
++++ b/dist/components/ButtonIcon/ButtonIcon.cjs
+@@ -64,7 +64,7 @@ const ButtonIcon = ({ size = design_system_shared_1.ButtonIconSize.Md, iconName,
+         setIsPressed(false);
+         onPressOut?.(event);
+     };
+-    return (<ButtonAnimated_1.ButtonAnimated disabled={isDisabled} onPressIn={onPressInHandler} onPressOut={onPressOutHandler} accessible testID="button-icon" {...props} style={[
++    return (<ButtonAnimated_1.ButtonAnimated disabled={isDisabled} onPressIn={onPressInHandler} onPressOut={onPressOutHandler} accessible accessibilityRole="button" testID="button-icon" {...props} style={[
+             tw.style('items-center justify-center rounded-full', ButtonIcon_constants_1.TWCLASSMAP_BUTTONICON_SIZE_DIMENSION[size], backgroundColor, isDisabled ? 'opacity-50' : 'opacity-100', className),
+             style,
+         ]}>
+diff --git a/dist/components/ButtonIcon/ButtonIcon.mjs b/dist/components/ButtonIcon/ButtonIcon.mjs
+index 0e6f4378054381123d91aee571947f63e3d501f7..5755cb60f366bd2f876eb17909a8aaf1373c4b5c 100644
+--- a/dist/components/ButtonIcon/ButtonIcon.mjs
++++ b/dist/components/ButtonIcon/ButtonIcon.mjs
+@@ -35,7 +35,7 @@ export const ButtonIcon = ({ size = ButtonIconSize.Md, iconName, iconProps, isDi
+         setIsPressed(false);
+         onPressOut?.(event);
+     };
+-    return (<ButtonAnimated disabled={isDisabled} onPressIn={onPressInHandler} onPressOut={onPressOutHandler} accessible testID="button-icon" {...props} style={[
++    return (<ButtonAnimated disabled={isDisabled} onPressIn={onPressInHandler} onPressOut={onPressOutHandler} accessible accessibilityRole="button" testID="button-icon" {...props} style={[
+             tw.style('items-center justify-center rounded-full', TWCLASSMAP_BUTTONICON_SIZE_DIMENSION[size], backgroundColor, isDisabled ? 'opacity-50' : 'opacity-100', className),
+             style,
+         ]}>
