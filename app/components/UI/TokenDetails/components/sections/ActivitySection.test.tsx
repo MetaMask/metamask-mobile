@@ -1137,6 +1137,29 @@ describe('ActivitySection', () => {
     expect(mockFetchNextVisiblePage).toHaveBeenCalledTimes(2);
   });
 
+  it('shows the first 3 rows again after an account switch', () => {
+    const txs = Array.from({ length: 12 }, (_, i) =>
+      makeTransaction(`tx-${i}`, i * 60),
+    );
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({ transactions: txs }),
+    );
+    const { getByTestId, queryByTestId, rerender } = render(
+      <ActivitySection token={token} />,
+    );
+    fireEvent.press(getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID));
+    expect(getByTestId('mock-activity-item-tx-7')).toBeOnTheScreen();
+
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({ transactions: txs, selectedAddress: '0x456' }),
+    );
+    // New props object: the component is memoized.
+    rerender(<ActivitySection token={{ ...token }} />);
+
+    expect(getByTestId('mock-activity-item-tx-2')).toBeOnTheScreen();
+    expect(queryByTestId('mock-activity-item-tx-3')).not.toBeOnTheScreen();
+  });
+
   it('sizes the first-screen fill from rows left after dedupe', () => {
     const mockFetchNextVisiblePage = jest.fn();
     mockUseTransactionsQuery.mockReturnValue({

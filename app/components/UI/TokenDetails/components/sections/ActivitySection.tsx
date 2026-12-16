@@ -82,6 +82,8 @@ const ActivitySection: React.FC<ActivitySectionProps> = ({
 
   return (
     <ActivityRows
+      // A new account or token starts from the first screen of rows.
+      key={`${selectedAddress}:${caipAssetId}`}
       token={token}
       transactions={transactions}
       submittedTxs={submittedTxs}
