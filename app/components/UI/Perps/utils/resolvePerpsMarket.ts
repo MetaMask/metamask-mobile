@@ -48,6 +48,27 @@ export const needsPerpsMarketCatalog = (
 };
 
 /**
+ * The catalog row for the routed market on the effective exchange, if any.
+ * Symbols match case-insensitively and rows without a `providerId` count as
+ * the caller's default exchange.
+ */
+export const findPerpsMarketRow = (
+  params: PerpsMarketLookupParams & {
+    markets: readonly PerpsMarketData[];
+  },
+): PerpsMarketData | undefined => {
+  const { routeMarket, defaultProviderId, markets } = params;
+  const effectiveProviderId = getEffectiveProviderId(params);
+  const routeSymbol = routeMarket?.symbol?.toLowerCase();
+
+  return markets.find(
+    (candidate) =>
+      candidate.symbol.toLowerCase() === routeSymbol &&
+      (candidate.providerId ?? defaultProviderId) === effectiveProviderId,
+  );
+};
+
+/**
  * Resolves the market shown on the market details screen (Lite and Pro) from
  * the route and the markets catalog.
  *
@@ -63,16 +84,11 @@ export const resolvePerpsMarket = <
     markets: readonly PerpsMarketData[];
   },
 ): TRouteMarket | PerpsMarketData => {
-  const { routeMarket, defaultProviderId, markets } = params;
+  const { routeMarket } = params;
   const effectiveProviderId = getEffectiveProviderId(params);
-  const routeSymbol = routeMarket?.symbol?.toLowerCase();
 
   const resolved = needsPerpsMarketCatalog(params)
-    ? (markets.find(
-        (candidate) =>
-          candidate.symbol.toLowerCase() === routeSymbol &&
-          (candidate.providerId ?? defaultProviderId) === effectiveProviderId,
-      ) ?? routeMarket)
+    ? (findPerpsMarketRow(params) ?? routeMarket)
     : routeMarket;
   const withLighterFallback =
     resolved &&

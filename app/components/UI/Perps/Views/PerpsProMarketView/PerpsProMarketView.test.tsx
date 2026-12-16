@@ -1119,6 +1119,31 @@ describe('PerpsProMarketView', () => {
     expect(getByText('40x')).toBeOnTheScreen();
   });
 
+  it('reports the market ready when the route symbol differs in case from the catalog', () => {
+    mockRouteParams = {
+      market: { symbol: 'KPEPE', name: 'kPEPE', providerId: 'hyperliquid' },
+    };
+    mockUsePerpsMarketsImpl.mockReturnValue({
+      markets: [
+        { symbol: 'kPEPE', maxLeverage: '10x', providerId: 'hyperliquid' },
+      ],
+      isLoading: false,
+      error: null,
+      hasResolvedInitialData: true,
+      refresh: jest.fn(),
+      isRefreshing: false,
+    });
+
+    renderView();
+
+    expect(mockUsePerpsMarketDetailSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        marketSource: expect.not.stringMatching(/^unknown$/),
+        sections: expect.objectContaining({ market: 'content' }),
+      }),
+    );
+  });
+
   it('keeps market readiness loading until the current stream resolves', () => {
     mockRouteParams = { market: { symbol: 'BTC', name: 'Bitcoin' } };
     mockUsePerpsMarketsImpl.mockReturnValue({

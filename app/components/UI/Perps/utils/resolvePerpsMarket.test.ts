@@ -4,6 +4,7 @@ import type {
 } from '@metamask/perps-controller';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
 import {
+  findPerpsMarketRow,
   needsPerpsMarketCatalog,
   resolvePerpsMarket,
 } from './resolvePerpsMarket';
@@ -170,5 +171,55 @@ describe('resolvePerpsMarket', () => {
     });
 
     expect(market).toBeUndefined();
+  });
+});
+
+describe('findPerpsMarketRow', () => {
+  it('returns the catalog row for a differently cased symbol', () => {
+    const catalogRow = buildMarket({ symbol: 'kPEPE' });
+
+    expect(
+      findPerpsMarketRow({
+        routeMarket: { symbol: 'KPEPE' },
+        defaultProviderId: HYPERLIQUID,
+        markets: [catalogRow],
+      }),
+    ).toBe(catalogRow);
+  });
+
+  it('returns the row of the exchange named by the route', () => {
+    const hyperliquidRow = buildMarket();
+    const lighterRow = buildMarket({ providerId: LIGHTER });
+
+    expect(
+      findPerpsMarketRow({
+        routeMarket: hyperliquidRow,
+        routeProviderId: LIGHTER,
+        defaultProviderId: HYPERLIQUID,
+        markets: [hyperliquidRow, lighterRow],
+      }),
+    ).toBe(lighterRow);
+  });
+
+  it('counts rows without providerId as the default exchange', () => {
+    const catalogRow = buildMarket({ providerId: undefined });
+
+    expect(
+      findPerpsMarketRow({
+        routeMarket: { symbol: 'BTC' },
+        defaultProviderId: HYPERLIQUID,
+        markets: [catalogRow],
+      }),
+    ).toBe(catalogRow);
+  });
+
+  it('returns undefined when no row matches', () => {
+    expect(
+      findPerpsMarketRow({
+        routeMarket: { symbol: 'ETH' },
+        defaultProviderId: HYPERLIQUID,
+        markets: [buildMarket()],
+      }),
+    ).toBeUndefined();
   });
 });

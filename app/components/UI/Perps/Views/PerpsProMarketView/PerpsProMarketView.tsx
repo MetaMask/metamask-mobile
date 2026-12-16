@@ -65,6 +65,7 @@ import { usePerpsMarkets } from '../../hooks/usePerpsMarkets';
 import { usePerpsMarketHeaderActions } from '../../hooks/usePerpsMarketHeaderActions';
 import type { PerpsOrderPriceField } from '../../hooks/usePerpsOrderForm';
 import {
+  findPerpsMarketRow,
   needsPerpsMarketCatalog,
   resolvePerpsMarket,
 } from '../../utils/resolvePerpsMarket';
@@ -81,7 +82,6 @@ import { selectPerpsChartPreferredCandlePeriod } from '../../selectors/chartPref
 import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../selectors/featureFlags';
 import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccountAddress';
 import { selectPerpsOrderProvider } from '../../selectors/perpsController';
-import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
 import type { PerpsStackParamList } from '../../types/navigation';
 import {
   getPerpsChartAnalyticsProperties,
@@ -330,12 +330,13 @@ const PerpsProMarketView = ({
   });
   const enrichedMarket = useMemo(
     () =>
-      markets.find(
-        (item) =>
-          item.symbol === routeMarket?.symbol &&
-          (item.providerId ?? defaultProviderId) === routeProviderId,
-      ),
-    [defaultProviderId, markets, routeMarket?.symbol, routeProviderId],
+      findPerpsMarketRow({
+        routeMarket,
+        routeProviderId,
+        defaultProviderId,
+        markets,
+      }),
+    [defaultProviderId, markets, routeMarket, routeProviderId],
   );
   const market = useMemo(
     () =>
