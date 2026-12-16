@@ -38,8 +38,13 @@ import {
 import {
   renderMoneyEarningsView,
   renderMoneyEarningsViewWithBackRoute,
+  renderMoneyEarningsViewWithRoutes,
 } from '../../../../../../tests/component-view/renderers/moneyEarnings';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import {
+  createRouteNameAndParamsProbe,
+  findRouteParams,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import { MoneyVaultCompositionChartTestIds } from './components/MoneyVaultCompositionChart/MoneyVaultCompositionChart.testIds';
 import { MoneyVaultCompositionHeroTestIds } from './components/MoneyVaultCompositionHero/MoneyVaultCompositionHero.testIds';
@@ -521,6 +526,33 @@ describe('MoneyEarningsView', () => {
       );
     });
 
+    it('tracks button clicked when retrying earnings history', async () => {
+      setupMoneyEarningsApiMock({ status: 500 });
+      const { findByTestId, getByText } = renderMoneyEarningsView();
+
+      await findByTestId(MoneyEarningsViewTestIds.ERROR);
+      trackEventSpy.mockClear();
+
+      setupMoneyEarningsApiMock();
+      fireEvent.press(getByText(strings('money.earnings.retry')));
+
+      await waitFor(() =>
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.MONEY_BUTTON_CLICKED.category,
+            properties: expect.objectContaining({
+              screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+              component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_EARNINGS,
+              button_type: MONEY_BUTTON_TYPES.TEXT,
+              button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+              label_en: strings('money.earnings.retry', { locale: 'en' }),
+              label_localized: strings('money.earnings.retry'),
+            }),
+          }),
+        ),
+      );
+    });
+
     it('tracks chart interaction surface clicked only once on earnings chart', async () => {
       const { findByTestId, getByTestId } = renderMoneyEarningsView();
 
@@ -635,6 +667,34 @@ describe('MoneyEarningsView', () => {
         );
       });
 
+      it('tracks button clicked when retrying APY history', async () => {
+        const { findByTestId, getByTestId } = renderApyWithFailedLoad();
+
+        await findByTestId(MoneyEarningsViewTestIds.APY_ERROR);
+        trackEventSpy.mockClear();
+
+        setupMoneyAllocationApiMock();
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.APY_RETRY));
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: MetaMetricsEvents.MONEY_BUTTON_CLICKED.category,
+              properties: expect.objectContaining({
+                screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+                component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY,
+                button_type: MONEY_BUTTON_TYPES.TEXT,
+                button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+                label_en: strings('money.earnings.apy_retry', {
+                  locale: 'en',
+                }),
+                label_localized: strings('money.earnings.apy_retry'),
+              }),
+            }),
+          ),
+        );
+      });
+
       it('tracks chart interaction surface clicked only once on APY chart scrub', async () => {
         const { findByTestId, getByTestId } = renderMoneyEarningsView({
           initialParams: { activeTab: 'apy' },
@@ -729,6 +789,39 @@ describe('MoneyEarningsView', () => {
               surface_type: MONEY_SURFACE_TYPES.COMPONENT,
             }),
           }),
+        );
+      });
+
+      it('tracks button clicked when retrying allocation composition', async () => {
+        setupMoneyAllocationApiMock({ compositionStatus: 500 });
+        const { findByTestId, getByTestId, getByText } =
+          renderMoneyEarningsView();
+
+        await findByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL);
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+        await findByTestId(MoneyEarningsViewTestIds.ALLOCATION_ERROR);
+        trackEventSpy.mockClear();
+
+        setupMoneyAllocationApiMock();
+        fireEvent.press(getByText(strings('money.earnings.allocation_retry')));
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: MetaMetricsEvents.MONEY_BUTTON_CLICKED.category,
+              properties: expect.objectContaining({
+                screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+                component_name:
+                  COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+                button_type: MONEY_BUTTON_TYPES.TEXT,
+                button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+                label_en: strings('money.earnings.allocation_retry', {
+                  locale: 'en',
+                }),
+                label_localized: strings('money.earnings.allocation_retry'),
+              }),
+            }),
+          ),
         );
       });
 
@@ -1393,6 +1486,27 @@ describe('MoneyEarningsView', () => {
         }),
       );
       expect(
+        getByTestId(AllocationDetailsTestIds.VALUE('incentives-rate')),
+      ).toHaveTextContent(
+        strings('money.earnings.allocation_details.incentives_rate_value', {
+          value: 1,
+        }),
+      );
+      expect(
+        getByTestId(AllocationDetailsTestIds.VALUE('platform-fee')),
+      ).toHaveTextContent(
+        strings('money.earnings.allocation_details.platform_fee_value', {
+          value: 1,
+        }),
+      );
+      expect(
+        getByTestId(AllocationDetailsTestIds.VALUE('performance-fee')),
+      ).toHaveTextContent(
+        strings('money.earnings.allocation_details.performance_fee_value', {
+          value: 9.1,
+        }),
+      );
+      expect(
         getByTestId(MoneyEarningsViewTestIds.ALLOCATION_RISKS_DIVIDER),
       ).toBeOnTheScreen();
       expect(
@@ -1402,6 +1516,54 @@ describe('MoneyEarningsView', () => {
         'https://money.api.cx.metamask.io/v1/vaults/0xb4563bcd3b7764ccbf497f515585f70b6c3ea5ae/composition?chain_id=143',
       );
     });
+
+    it.each([
+      {
+        feeKey: 'platform-fee',
+        variant: 'platform',
+      },
+      {
+        feeKey: 'performance-fee',
+        variant: 'performance',
+      },
+      {
+        feeKey: 'incentives-rate',
+        variant: 'incentives',
+      },
+    ])(
+      'opens the $feeKey tooltip sheet on press',
+      async ({ feeKey, variant }) => {
+        const { findByTestId, getByTestId } = renderMoneyEarningsViewWithRoutes(
+          {
+            extraRoutes: [
+              {
+                name: Routes.MONEY.MODALS.ROOT,
+                Component: createRouteNameAndParamsProbe(
+                  Routes.MONEY.MODALS.ROOT,
+                ),
+              },
+            ],
+          },
+        );
+
+        await findByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL);
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+        await waitFor(() =>
+          expect(
+            getByTestId(AllocationDetailsTestIds.LABEL(feeKey)),
+          ).toBeOnTheScreen(),
+        );
+
+        fireEvent.press(getByTestId(AllocationDetailsTestIds.LABEL(feeKey)));
+
+        await expect(
+          findRouteParams(findByTestId, Routes.MONEY.MODALS.ROOT),
+        ).resolves.toEqual({
+          screen: Routes.MONEY.MODALS.TOOLTIP_SHEET,
+          params: { variant },
+        });
+      },
+    );
 
     it('updates the allocation hero while a segment is held and resets it on release', async () => {
       const { findByTestId, getByTestId, getByText } =
