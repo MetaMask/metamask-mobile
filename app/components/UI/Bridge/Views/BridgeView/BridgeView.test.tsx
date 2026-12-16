@@ -242,13 +242,14 @@ jest.mock('../../../../../selectors/bridge', () => ({
 
 jest.mock(
   '../../../../../selectors/featureFlagController/gasFeesSponsored',
-  () => ({
-    getGasFeesSponsoredNetworkEnabled: jest.fn(
-      () => (chainId: string) =>
-        // Return true for Polygon (0x89) to test sponsored quotes
-        chainId === '0x89',
-    ),
-  }),
+  () => {
+    const isEnabled = (chainId: string) =>
+      // Return true for Polygon (0x89) to test sponsored quotes
+      chainId === '0x89';
+    return {
+      getGasFeesSponsoredNetworkEnabled: jest.fn(() => isEnabled),
+    };
+  },
 );
 
 const mockNavigate = jest.fn();
@@ -1705,6 +1706,9 @@ describe('BridgeView', () => {
           isExpired: false,
           needsNewQuote: false,
         };
+        jest
+          .mocked(useBridgeQuoteData as unknown as jest.Mock)
+          .mockImplementation(() => quoteData);
         Object.assign(Engine, {
           state: {
             BridgeController: createBridgeTestState({
