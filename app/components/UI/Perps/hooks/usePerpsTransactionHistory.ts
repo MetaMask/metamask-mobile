@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import usePrevious from '../../../hooks/usePrevious';
-import { BigNumber } from 'bignumber.js';
 import {
   TransactionMeta,
-  TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { type OrderFill } from '@metamask/perps-controller';
@@ -14,6 +12,10 @@ import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import type { CaipAccountId } from '@metamask/utils';
 import { settleHistoryLegs } from '../utils/settleHistoryLegs';
 import { areAddressesEqual } from '../../../../util/address';
+import {
+  PERPS_ALL_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../util/transactions/perps';
 import { selectNonReplacedTransactions } from '../../../../selectors/transactionController';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
@@ -23,6 +25,8 @@ import {
 import { useUserHistory } from './useUserHistory';
 import { usePerpsLiveFills } from './stream/usePerpsLiveFills';
 import {
+  buildFillSizeByOrderKey,
+  getProviderOrderKey,
   transformFillsToTransactions,
   transformOrdersToTransactions,
   transformFundingToTransactions,
@@ -129,14 +133,9 @@ export const usePerpsTransactionHistory = ({
         if (!areAddressesEqual(tx.txParams?.from ?? '', selectedAddress)) {
           continue;
         }
-        if (
-          hasTransactionType(tx, [
-            TransactionType.perpsDeposit,
-            TransactionType.perpsDepositAndOrder,
-          ])
-        ) {
+        if (hasTransactionType(tx, PERPS_ALL_DEPOSIT_TYPES)) {
           deposits.push(tx);
-        } else if (hasTransactionType(tx, [TransactionType.perpsWithdraw])) {
+        } else if (hasTransactionType(tx, PERPS_WITHDRAW_TYPES)) {
           withdrawals.push(tx);
         }
       }
@@ -200,24 +199,23 @@ export const usePerpsTransactionHistory = ({
           'Perps history',
         );
 
-        const orderMap = new Map(orders.map((order) => [order.orderId, order]));
+        // Keyed by providerId + orderId: venue-local order ids can collide
+        // in aggregated mode.
+        const orderMap = new Map(
+          orders.map((order) => [getProviderOrderKey(order), order]),
+        );
 
         // Attaching detailedOrderType allows us to display the TP/SL pill in the trades history list.
         const enrichedFills = fills.map((fill) => ({
           ...fill,
-          detailedOrderType: orderMap.get(fill.orderId)?.detailedOrderType,
+          detailedOrderType: orderMap.get(getProviderOrderKey(fill))
+            ?.detailedOrderType,
         }));
 
-        // Build fill size map: orderId -> total filled size
+        // Build fill size map: order key -> total filled size
         // This allows accurate filled percentage calculation for historical orders,
         // since HyperLiquid's historical orders API returns sz=0 for all completed orders
-        const fillSizeByOrderId = new Map<string, BigNumber>();
-        for (const fill of fills) {
-          if (fill.orderId) {
-            const current = fillSizeByOrderId.get(fill.orderId) || BigNumber(0);
-            fillSizeByOrderId.set(fill.orderId, current.plus(fill.size || '0'));
-          }
-        }
+        const fillSizeByOrderKey = buildFillSizeByOrderKey(fills);
 
         // Store raw enriched fills so mergedTransactions can merge at fill level
         // (prevents WS partial-snapshot from overwriting correctly aggregated REST data)
@@ -228,7 +226,7 @@ export const usePerpsTransactionHistory = ({
         // so we only need orders, funding, and user history here.
         const orderTransactions = transformOrdersToTransactions(
           orders,
-          fillSizeByOrderId,
+          fillSizeByOrderKey,
         );
         const fundingTransactions = transformFundingToTransactions(funding);
         const userHistoryTransactions = transformUserHistoryToTransactions(

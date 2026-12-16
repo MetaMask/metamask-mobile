@@ -1501,6 +1501,23 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  // Not in production yet. Stays closed until the verified native release is
+  // written into minimumVersion and the LaunchDarkly flag is created.
+  cardOrangeEnabled: {
+    name: 'cardOrangeEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: false,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.25.0',
+      providers: {
+        immersve: false,
+        baanx: false,
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   carouselBanners: {
     name: 'carouselBanners',
     type: FeatureFlagType.Remote,
@@ -9250,37 +9267,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: [],
-    status: FeatureFlagStatus.Active,
-  },
-
-  perpsTAT4021AbtestPerpsHeaderMarketList: {
-    name: 'perpsTAT4021AbtestPerpsHeaderMarketList',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      versions: {
-        '8.20.0': [
-          {
-            scope: {
-              type: 'threshold',
-              value: 1,
-            },
-            thresholdName: 'control',
-            thresholdVersion: 2,
-            value: 'control',
-          },
-          {
-            scope: {
-              type: 'threshold',
-              value: 0,
-            },
-            thresholdName: 'treatment',
-            thresholdVersion: 2,
-            value: 'treatment',
-          },
-        ],
-      },
-    },
     status: FeatureFlagStatus.Active,
   },
 
