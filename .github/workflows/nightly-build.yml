@@ -187,7 +187,7 @@ jobs:
 
   collect-metadata:
     name: Collect nightly build metadata
-    needs: [ios-exp, ios-rc, android-exp, android-rc]
+    needs: [ios-exp, ios-rc, android-exp, android-rc, android-exp-internal, android-rc-internal]
     # Always run, even if a build failed, so the Slack notification workflow
     # can still report which builds succeeded/failed instead of finding no
     # artifact at all. nightly-build-slack-notification.yml reads this.
@@ -201,11 +201,12 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TRIGGERED_SHA: ${{ github.sha }}
-          IOS_EXP_RESULT: ${{ needs.ios-exp.result }}
+          # main_result is empty when the iOS workflow never started; fall back to the job result.
+          IOS_EXP_RESULT: ${{ needs.ios-exp.outputs.main_result || needs.ios-exp.result }}
           IOS_EXP_VERSION: ${{ needs.ios-exp.outputs.semantic_version }}
           IOS_EXP_BUILD_NUMBER: ${{ needs.ios-exp.outputs.ios_version_code }}
           IOS_EXP_COMMIT_SHA: ${{ needs.ios-exp.outputs.built_commit_sha }}
-          IOS_RC_RESULT: ${{ needs.ios-rc.result }}
+          IOS_RC_RESULT: ${{ needs.ios-rc.outputs.main_result || needs.ios-rc.result }}
           IOS_RC_VERSION: ${{ needs.ios-rc.outputs.semantic_version }}
           IOS_RC_BUILD_NUMBER: ${{ needs.ios-rc.outputs.ios_version_code }}
           IOS_RC_COMMIT_SHA: ${{ needs.ios-rc.outputs.built_commit_sha }}
@@ -217,40 +218,45 @@ jobs:
           ANDROID_RC_VERSION: ${{ needs.android-rc.outputs.semantic_version }}
           ANDROID_RC_BUILD_NUMBER: ${{ needs.android-rc.outputs.android_version_code }}
           ANDROID_RC_COMMIT_SHA: ${{ needs.android-rc.outputs.built_commit_sha }}
+          IOS_EXP_INTERNAL_RESULT: ${{ needs.ios-exp.outputs.internal_result }}
+          IOS_EXP_INTERNAL_VERSION: ${{ needs.ios-exp.outputs.internal_semantic_version }}
+          IOS_EXP_INTERNAL_BUILD_NUMBER: ${{ needs.ios-exp.outputs.internal_ios_version_code }}
+          IOS_EXP_INTERNAL_COMMIT_SHA: ${{ needs.ios-exp.outputs.internal_built_commit_sha }}
+          IOS_RC_INTERNAL_RESULT: ${{ needs.ios-rc.outputs.internal_result }}
+          IOS_RC_INTERNAL_VERSION: ${{ needs.ios-rc.outputs.internal_semantic_version }}
+          IOS_RC_INTERNAL_BUILD_NUMBER: ${{ needs.ios-rc.outputs.internal_ios_version_code }}
+          IOS_RC_INTERNAL_COMMIT_SHA: ${{ needs.ios-rc.outputs.internal_built_commit_sha }}
+          ANDROID_EXP_INTERNAL_RESULT: ${{ needs.android-exp-internal.result }}
+          ANDROID_EXP_INTERNAL_VERSION: ${{ needs.android-exp-internal.outputs.semantic_version }}
+          ANDROID_EXP_INTERNAL_BUILD_NUMBER: ${{ needs.android-exp-internal.outputs.android_version_code }}
+          ANDROID_EXP_INTERNAL_COMMIT_SHA: ${{ needs.android-exp-internal.outputs.built_commit_sha }}
+          ANDROID_RC_INTERNAL_RESULT: ${{ needs.android-rc-internal.result }}
+          ANDROID_RC_INTERNAL_VERSION: ${{ needs.android-rc-internal.outputs.semantic_version }}
+          ANDROID_RC_INTERNAL_BUILD_NUMBER: ${{ needs.android-rc-internal.outputs.android_version_code }}
+          ANDROID_RC_INTERNAL_COMMIT_SHA: ${{ needs.android-rc-internal.outputs.built_commit_sha }}
         run: |
           node -e '
             const fs = require("fs");
+            const keys = [
+              "ios-exp", "ios-rc", "android-exp", "android-rc",
+              "ios-exp-internal", "ios-rc-internal", "android-exp-internal", "android-rc-internal",
+            ];
+            const builds = {};
+            for (const key of keys) {
+              const prefix = key.toUpperCase().replace(/-/g, "_");
+              builds[key] = {
+                result: process.env[prefix + "_RESULT"] || null,
+                version: process.env[prefix + "_VERSION"] || null,
+                build_number: process.env[prefix + "_BUILD_NUMBER"] || null,
+                commit_sha: process.env[prefix + "_COMMIT_SHA"] || null,
+              };
+            }
             const metadata = {
               run_id: process.env.RUN_ID,
               run_url: process.env.RUN_URL,
               triggered_sha: process.env.TRIGGERED_SHA,
               generated_at: new Date().toISOString(),
-              builds: {
-                "ios-exp": {
-                  result: process.env.IOS_EXP_RESULT || null,
-                  version: process.env.IOS_EXP_VERSION || null,
-                  build_number: process.env.IOS_EXP_BUILD_NUMBER || null,
-                  commit_sha: process.env.IOS_EXP_COMMIT_SHA || null,
-                },
-                "ios-rc": {
-                  result: process.env.IOS_RC_RESULT || null,
-                  version: process.env.IOS_RC_VERSION || null,
-                  build_number: process.env.IOS_RC_BUILD_NUMBER || null,
-                  commit_sha: process.env.IOS_RC_COMMIT_SHA || null,
-                },
-                "android-exp": {
-                  result: process.env.ANDROID_EXP_RESULT || null,
-                  version: process.env.ANDROID_EXP_VERSION || null,
-                  build_number: process.env.ANDROID_EXP_BUILD_NUMBER || null,
-                  commit_sha: process.env.ANDROID_EXP_COMMIT_SHA || null,
-                },
-                "android-rc": {
-                  result: process.env.ANDROID_RC_RESULT || null,
-                  version: process.env.ANDROID_RC_VERSION || null,
-                  build_number: process.env.ANDROID_RC_BUILD_NUMBER || null,
-                  commit_sha: process.env.ANDROID_RC_COMMIT_SHA || null,
-                },
-              },
+              builds,
             };
             fs.writeFileSync("nightly-build-metadata.json", JSON.stringify(metadata, null, 2));
           '
