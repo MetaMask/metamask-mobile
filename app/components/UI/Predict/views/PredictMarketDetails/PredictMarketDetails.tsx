@@ -246,11 +246,17 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   // The game branch (PredictGameDetailsContent) does not consume openOutcomes /
   // yesPercentage and runs its own live price subscriptions internally. Keeping
   // this hook live for game markets only adds a redundant high-frequency price
-  // subscription that re-renders this whole screen on every tick.
+  // subscription that re-renders this whole screen on every tick. The crypto
+  // up/down branch (PredictCryptoUpDownDetails) also mounts its own
+  // useOpenOutcomes for the selected market, so keeping this one live would
+  // request the same token prices twice.
+  const isCryptoUpDownDetail =
+    upDownEnabled && market !== null && isCryptoUpDown(market);
   const shouldRefreshOpenOutcomePrices =
     market?.status === PredictMarketStatus.OPEN &&
     !isBuySheetOpen &&
-    !market?.game;
+    !market?.game &&
+    !isCryptoUpDownDetail;
 
   const { closedOutcomes, openOutcomes } = useOpenOutcomes({
     market,
