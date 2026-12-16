@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Test } from '@jest/test-result';
 import DurationTestSequencer from './jest-duration-sequencer.js';
 import {
   binPackByDuration,
@@ -9,6 +8,14 @@ import {
   loadTimings,
   toRepoRelativePath,
 } from './jest-shard-plan.mjs';
+
+interface Test {
+  path: string;
+  context: {
+    config: { rootDir: string };
+    hasteFS?: { getSize(p: string): number | null };
+  };
+}
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -19,7 +26,7 @@ function makeTest(relativePath: string, fileSize?: number): Test {
       config: { rootDir: REPO_ROOT },
       hasteFS: { getSize: () => fileSize ?? null },
     },
-  } as unknown as Test;
+  };
 }
 
 let tmpDir: string;
