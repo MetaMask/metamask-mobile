@@ -19,8 +19,23 @@ import TrendingFeedSessionManager from '../../../UI/Trending/services/TrendingFe
 import { navigateToSocialTab } from '../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import { NATIVE_TAB_ICONS } from './homeTabs.icons';
+import { setTradeMenuReturnTo, toggleTradeMenu } from './tradeTabSnapshot';
 import { shouldHideRewardsTabBar } from './homeTabs.mappers';
 import type { HomeTabDefinition } from './homeTabs.types';
+
+export const TRADE_TAB_ROUTE = 'PrototypeTradeTab';
+
+// TMCU-1969 prototype: UIKit selects Trade itself, so its glass highlight
+// slides over natively; the scene opens the menu when it gains focus.
+const onTradeTabPress = (navigation: NativeTabNavigation) => {
+  if (navigation.isFocused()) {
+    toggleTradeMenu();
+    return;
+  }
+  // JS state still names the tab the user is leaving.
+  const state = navigation.getState();
+  setTradeMenuReturnTo(state.routes[state.index]?.name);
+};
 
 export interface UseHomeTabDefinitionsParams {
   isMoneyAccountVisible: boolean;
@@ -125,15 +140,6 @@ export const useHomeTabDefinitions = ({
       freezeOnBlur: false,
     };
 
-    const activity: HomeTabDefinition = {
-      key: 'activity',
-      name: Routes.TRANSACTIONS_VIEW,
-      iconKey: TabBarIconKey.Activity,
-      rootScreenName: Routes.TRANSACTIONS_VIEW,
-      nativeIcon: NATIVE_TAB_ICONS.activity,
-      freezeOnBlur: false,
-    };
-
     const money: HomeTabDefinition = {
       key: 'money',
       name: Routes.MONEY.ROOT,
@@ -141,6 +147,15 @@ export const useHomeTabDefinitions = ({
       rootScreenName: Routes.MONEY.HOME,
       nativeIcon: NATIVE_TAB_ICONS.money,
       onPress: trackMoneyTabPress,
+    };
+
+    // TMCU-1969 prototype: opens the trade menu instead of switching tabs.
+    const trade: HomeTabDefinition = {
+      key: 'trade',
+      name: TRADE_TAB_ROUTE,
+      iconKey: TabBarIconKey.Actions,
+      rootScreenName: Routes.MODAL.TRADE_WALLET_ACTIONS,
+      nativeIcon: NATIVE_TAB_ICONS.trade,
     };
 
     const rewards: HomeTabDefinition = {
@@ -171,8 +186,10 @@ export const useHomeTabDefinitions = ({
         home,
         explore,
         browser,
-        isMoneyAccountVisible ? money : activity,
+        // TMCU-1969 prototype: Trade sits in the middle; Money ends the bar.
+        trade,
         social,
+        ...(isMoneyAccountVisible ? [money] : []),
       ];
     }
 
@@ -180,8 +197,9 @@ export const useHomeTabDefinitions = ({
       home,
       explore,
       browser,
-      isMoneyAccountVisible ? money : activity,
+      trade,
       ...(showSocialTab ? [social] : [rewards]),
+      ...(isMoneyAccountVisible ? [money] : []),
     ];
   }, [
     accountsLength,
@@ -222,6 +240,9 @@ export const useHomeTabDefinitions = ({
               break;
             case Routes.MONEY.HOME:
               navigateToMoneyHome();
+              break;
+            case Routes.MODAL.TRADE_WALLET_ACTIONS:
+              onTradeTabPress(navigation);
               break;
             case Routes.SOCIAL.TAB:
               navigateToSocialTab(navigation.navigate, {

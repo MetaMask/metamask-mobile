@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTheme } from '../../../../util/theme';
+import ArrowsDownUpIcon from './ArrowsDownUpIcon';
 import {
   BadgeStatus,
   BadgeStatusStatus,
@@ -24,6 +26,8 @@ import {
 
 export interface TabBarFloatingItemProps {
   iconName: IconName;
+  /** TMCU-1969 prototype: draw the Phosphor arrows-down-up glyph instead. */
+  usesArrowsDownUpIcon?: boolean;
   label: string;
   isActive: boolean;
   onPress: () => void;
@@ -34,6 +38,7 @@ export interface TabBarFloatingItemProps {
 
 const TabBarFloatingItem = ({
   iconName,
+  usesArrowsDownUpIcon = false,
   label,
   isActive,
   onPress,
@@ -42,6 +47,7 @@ const TabBarFloatingItem = ({
   newBadgeTestID,
 }: TabBarFloatingItemProps) => {
   const tw = useTailwind();
+  const { colors } = useTheme();
 
   return (
     <ButtonAnimated
@@ -70,11 +76,18 @@ const TabBarFloatingItem = ({
           ) : null
         }
       >
-        <Icon
-          name={iconName}
-          size={TAB_BAR_FLOATING_ICON_SIZE}
-          color={isActive ? IconColor.IconDefault : IconColor.IconAlternative}
-        />
+        {usesArrowsDownUpIcon ? (
+          <ArrowsDownUpIcon
+            size={24}
+            color={isActive ? colors.icon.default : colors.icon.alternative}
+          />
+        ) : (
+          <Icon
+            name={iconName}
+            size={TAB_BAR_FLOATING_ICON_SIZE}
+            color={isActive ? IconColor.IconDefault : IconColor.IconAlternative}
+          />
+        )}
       </BadgeWrapper>
       <Text
         variant={TextVariant.BodyXs}

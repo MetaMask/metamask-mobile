@@ -18,6 +18,8 @@ export interface ExploreSearchRouteParams {
   };
   /** Keeps the homepage Paste pill visible during the initial handoff. */
   pastePillVisible?: boolean;
+  /** TMCU-1969 prototype: the field sits above the keyboard, not in a header. */
+  composerAtBottom?: boolean;
 }
 
 export const getTrimmedInitialQuery = (initialQuery: unknown): string =>

@@ -18,8 +18,6 @@ import {
   Box,
   Button,
   ButtonVariant,
-  HeaderSearch,
-  HeaderSearchVariant,
   Text,
   TextColor,
 } from '@metamask/design-system-react-native';
@@ -37,6 +35,9 @@ import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
 import { strings } from '../../../../../../locales/i18n';
 import { PredictSearchScreenTestIds } from './PredictSearchScreen.testIds';
+import PrototypeSearchComposer, {
+  PROTOTYPE_SEARCH_COMPOSER_HEIGHT,
+} from '../../../../Nav/Main/HomeTabs/PrototypeSearchComposer';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { usePredictAnalytics } from '../../analytics';
 import type { PredictSearchInteractionType } from '../../analytics/discovery';
@@ -233,12 +234,12 @@ export const PredictSearchScreen = () => {
       }),
     [navigation, trackSearch],
   );
-  const handleClear = useCallback(() => {
-    trackSearch('cleared');
-    setQuery('');
-  }, [trackSearch]);
+  // TMCU-1969 prototype: results scroll clear of the bottom search field.
   const listContentContainerStyle = useMemo(
-    () => tw.style('px-3', { paddingBottom: insets.bottom + 24 }),
+    () =>
+      tw.style('px-3', {
+        paddingBottom: insets.bottom + PROTOTYPE_SEARCH_COMPOSER_HEIGHT + 24,
+      }),
     [tw, insets.bottom],
   );
 
@@ -321,28 +322,18 @@ export const PredictSearchScreen = () => {
       className="flex-1 bg-default"
       style={{ paddingTop: insets.top }}
     >
-      <HeaderSearch
-        variant={HeaderSearchVariant.Inline}
-        className="px-4"
-        onPressCancelButton={handleClose}
-        cancelButtonProps={{ testID: PredictSearchScreenTestIds.CANCEL }}
-        textFieldSearchProps={{
-          value: query,
-          onChangeText: setQuery,
-          onPressClearButton: handleClear,
-          placeholder: strings('predict_next.search.placeholder'),
-          inputAccessibilityLabel: strings('predict_next.search.placeholder'),
-          autoFocus: true,
-          inputProps: {
-            autoCorrect: false,
-            maxLength: SEARCH_QUERY_MAX_LENGTH,
-            returnKeyType: 'search',
-            testID: PredictSearchScreenTestIds.INPUT,
-          },
-          clearButtonProps: { testID: PredictSearchScreenTestIds.CLEAR },
-        }}
-      />
       <Box className="flex-1 pt-2">{content}</Box>
+      {/* TMCU-1969 prototype: the field sits above the keyboard, like Home search. */}
+      <PrototypeSearchComposer
+        value={query}
+        onChangeText={setQuery}
+        onClose={handleClose}
+        autoFocus
+        placeholder={strings('predict_next.search.placeholder')}
+        maxLength={SEARCH_QUERY_MAX_LENGTH}
+        inputTestID={PredictSearchScreenTestIds.INPUT}
+        closeTestID={PredictSearchScreenTestIds.CANCEL}
+      />
     </Box>
   );
 };

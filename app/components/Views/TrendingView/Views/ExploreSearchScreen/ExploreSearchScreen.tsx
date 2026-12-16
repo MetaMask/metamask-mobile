@@ -67,7 +67,10 @@ import {
 } from '../../search/useExploreSearch';
 import PerpsSectionProvider from '../../feeds/perps/PerpsSectionProvider';
 import SitesSearchFooter from '../../../../UI/Sites/components/SitesSearchFooter/SitesSearchFooter';
-import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
+import {
+  FloatingTabBarInsetContext,
+  useFloatingTabBarInset,
+} from '../../../../../component-library/components/Navigation/TabBarFloating';
 import { strings } from '../../../../../../locales/i18n';
 import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import { MAX_ITEMS_PER_SECTION } from '../../search/viewMoreLabel';
@@ -85,6 +88,10 @@ import {
   getTrimmedInitialQuery,
   type ExploreSearchRouteParams,
 } from './ExploreSearchScreen.types';
+// eslint-disable-next-line import-x/no-restricted-paths -- TMCU-1969 prototype
+import PrototypeSearchComposer, {
+  PROTOTYPE_SEARCH_COMPOSER_HEIGHT,
+} from '../../../../Nav/Main/HomeTabs/PrototypeSearchComposer';
 import { useHomepageSearchPaste } from '../../search/useHomepageSearchPaste';
 import {
   HOME_SEARCH_TRANSITION_DURATION,
@@ -809,6 +816,8 @@ const ExploreSearchScreen: React.FC = () => {
     />
   );
 
+  const composerAtBottom = routeParams?.composerAtBottom === true;
+
   const shouldMountSearchContent = shouldMountExploreSearchContent({
     isHomeSearchAnimationComplete,
     isHomepageSearch,
@@ -825,32 +834,51 @@ const ExploreSearchScreen: React.FC = () => {
         }}
         className="flex-1 bg-default"
       >
-        <ExploreSearchHeader
-          browserTabsCount={browserTabsCount}
-          exploreSearchBar={exploreSearchBar}
-          homeSearchAnimatedStyle={homeSearchAnimatedStyle}
-          isGlass={isSearchGlass}
-          isHomepageSearch={isHomepageSearch}
-          onBrowserTabsPress={handleBrowserTabsPress}
-          searchOrigin={searchOrigin}
-          showBrowserTabsButton={showBrowserTabsButton}
-        />
+        {composerAtBottom ? null : (
+          <ExploreSearchHeader
+            browserTabsCount={browserTabsCount}
+            exploreSearchBar={exploreSearchBar}
+            homeSearchAnimatedStyle={homeSearchAnimatedStyle}
+            isGlass={isSearchGlass}
+            isHomepageSearch={isHomepageSearch}
+            onBrowserTabsPress={handleBrowserTabsPress}
+            searchOrigin={searchOrigin}
+            showBrowserTabsButton={showBrowserTabsButton}
+          />
+        )}
 
         {isBasicFunctionalityEnabled ? (
-          <PerpsSectionProvider>
-            {shouldMountSearchContent ? (
-              <ExploreSearchContent
-                searchQuery={searchQuery}
-                redactSearchQuery={isClipboardQuery}
-                entryPoint={routeParams?.entryPoint}
-              />
-            ) : (
-              <ExploreSearchLoadingContent />
-            )}
-          </PerpsSectionProvider>
+          <FloatingTabBarInsetContext.Provider
+            value={
+              composerAtBottom
+                ? insets.bottom + PROTOTYPE_SEARCH_COMPOSER_HEIGHT + 24
+                : 0
+            }
+          >
+            <PerpsSectionProvider>
+              {shouldMountSearchContent ? (
+                <ExploreSearchContent
+                  searchQuery={searchQuery}
+                  redactSearchQuery={isClipboardQuery}
+                  entryPoint={routeParams?.entryPoint}
+                />
+              ) : (
+                <ExploreSearchLoadingContent />
+              )}
+            </PerpsSectionProvider>
+          </FloatingTabBarInsetContext.Provider>
         ) : (
           <BasicFunctionalityEmptyState />
         )}
+        {composerAtBottom ? (
+          <PrototypeSearchComposer
+            value={searchQuery}
+            onChangeText={handleSearchChange}
+            onClose={handleSearchCancel}
+            autoFocus={isBasicFunctionalityEnabled}
+            startsAtSearchBar
+          />
+        ) : null}
       </Box>
     </Box>
   );

@@ -4,16 +4,23 @@ import { act } from '@testing-library/react-native';
 
 import Routes from '../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
-import { ActivityScreenEntryPoint } from '../../../../core/Analytics/events/activity';
 import { playImpact, ImpactMoment } from '../../../../util/haptics';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
 import initialRootState from '../../../../util/test/initial-root-state';
 import { TabBarIconKey } from '../../../../component-library/components/Navigation/TabBar/TabBar.types';
 import TrendingFeedSessionManager from '../../../UI/Trending/services/TrendingFeedSessionManager';
 import { navigateToSocialTab } from '../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
-import { useHomeTabDefinitions } from './useHomeTabDefinitions';
+import { setTradeMenuReturnTo, toggleTradeMenu } from './tradeTabSnapshot';
+import {
+  TRADE_TAB_ROUTE,
+  useHomeTabDefinitions,
+} from './useHomeTabDefinitions';
 
 jest.mock('../../../../util/haptics');
+jest.mock('./tradeTabSnapshot', () => ({
+  setTradeMenuReturnTo: jest.fn(),
+  toggleTradeMenu: jest.fn(),
+}));
 
 const mockTrackEvent = jest.fn();
 const mockBuild = jest.fn();
@@ -53,6 +60,11 @@ jest.mock('../../../UI/Trending/services/TrendingFeedSessionManager', () => ({
 
 const mockNavigation = {
   navigate: jest.fn(),
+  isFocused: jest.fn(() => false),
+  getState: jest.fn(() => ({
+    index: 0,
+    routes: [{ name: Routes.WALLET.HOME }],
+  })),
 } as unknown as NativeBottomTabNavigationProp<ParamListBase>;
 
 const renderDefinitions = (
@@ -90,14 +102,14 @@ describe('useHomeTabDefinitions', () => {
       );
   });
 
-  it('lists Home, Explore, hidden Browser, Activity and Rewards by default', () => {
+  it('lists Home, Explore, hidden Browser, Trade and Rewards by default', () => {
     const { result } = renderDefinitions();
 
     expect(result.current.tabs.map((tab) => tab.name)).toEqual([
       Routes.WALLET.HOME,
       Routes.TRENDING_VIEW,
       Routes.BROWSER.HOME,
-      Routes.TRANSACTIONS_VIEW,
+      TRADE_TAB_ROUTE,
       Routes.REWARDS_VIEW,
     ]);
     expect(result.current.tabs[2]).toMatchObject({
@@ -107,7 +119,7 @@ describe('useHomeTabDefinitions', () => {
     expect(result.current.tabs[2].nativeIcon).toBeUndefined();
   });
 
-  it('orders Home, Explore, Money and Social when Social V1 is enabled', () => {
+  it('orders Home, Explore, Trade, Social and Money when Social V1 is enabled', () => {
     const { result } = renderDefinitions({
       isMoneyAccountVisible: true,
       showSocialTab: true,
@@ -118,8 +130,9 @@ describe('useHomeTabDefinitions', () => {
       Routes.WALLET.HOME,
       Routes.TRENDING_VIEW,
       Routes.BROWSER.HOME,
-      Routes.MONEY.ROOT,
+      TRADE_TAB_ROUTE,
       Routes.SOCIAL.TAB,
+      Routes.MONEY.ROOT,
     ]);
   });
 
@@ -135,7 +148,7 @@ describe('useHomeTabDefinitions', () => {
     expect(social.showNewBadge).toBe(true);
   });
 
-  it('keeps the legacy Social tab in its existing position', () => {
+  it('keeps the legacy Social tab after Trade', () => {
     const { result } = renderDefinitions({
       showSocialTab: true,
       isSocialV1Enabled: false,
@@ -145,7 +158,7 @@ describe('useHomeTabDefinitions', () => {
       Routes.WALLET.HOME,
       Routes.TRENDING_VIEW,
       Routes.BROWSER.HOME,
-      Routes.TRANSACTIONS_VIEW,
+      TRADE_TAB_ROUTE,
       Routes.SOCIAL.TAB,
     ]);
   });
@@ -192,7 +205,8 @@ describe('useHomeTabDefinitions', () => {
       trackMoneyTabPress,
     });
 
-    result.current.tabs[3].onPress?.();
+    // TMCU-1969 prototype: Money sits at the end, after Trade and Rewards.
+    result.current.tabs[5].onPress?.();
 
     expect(trackMoneyTabPress).toHaveBeenCalledTimes(1);
   });
@@ -266,26 +280,39 @@ describe('useHomeTabDefinitions', () => {
       );
     });
 
-    it('opens Activity with the bottom nav entry point', () => {
+    it('opens the Trade menu from the center tab', () => {
       const { result } = renderDefinitions();
-      const activity = result.current.tabs[3];
+      const trade = result.current.tabs[3];
 
       result.current
-        .getNativeTabListeners(activity)({ navigation: mockNavigation })
+        .getNativeTabListeners(trade)({ navigation: mockNavigation })
         .tabPress?.();
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(
-        Routes.TRANSACTIONS_VIEW,
-        {
-          screen: Routes.TRANSACTIONS_VIEW,
-          params: { entryPoint: ActivityScreenEntryPoint.BottomNavClick },
-        },
-      );
+      // TMCU-1969 prototype: tapping Trade records the tab being left so the
+      // menu can return to it; UIKit performs the tab switch itself.
+      expect(setTradeMenuReturnTo).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(toggleTradeMenu).not.toHaveBeenCalled();
+    });
+
+    it('toggles the Trade menu when Trade is already focused', () => {
+      const { result } = renderDefinitions();
+      const trade = result.current.tabs[3];
+      const focusedNavigation = {
+        ...mockNavigation,
+        isFocused: () => true,
+      } as unknown as NativeBottomTabNavigationProp<ParamListBase>;
+
+      result.current
+        .getNativeTabListeners(trade)({ navigation: focusedNavigation })
+        .tabPress?.();
+
+      expect(toggleTradeMenu).toHaveBeenCalledTimes(1);
+      expect(setTradeMenuReturnTo).not.toHaveBeenCalled();
     });
 
     it('sends Money through its onboarding-aware navigation', () => {
       const { result } = renderDefinitions({ isMoneyAccountVisible: true });
-      const money = result.current.tabs[3];
+      const money = result.current.tabs[5];
 
       result.current
         .getNativeTabListeners(money)({ navigation: mockNavigation })
