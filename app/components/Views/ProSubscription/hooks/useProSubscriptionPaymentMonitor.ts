@@ -60,8 +60,8 @@ const UNSEEN_STATUS = Symbol('unseen-subscription-status');
  * While that checkout is still funding, subscriptions refresh faster than
  * the five-minute access poll. The interval follows the device and network
  * tiers in `getProvisionalSubscriptionPollIntervalMs`. No usable network
- * skips this extra poll. The query stays gated on sign-in and unlock, same
- * as `useSubscriptions`.
+ * skips this extra poll. The query and the Orange admission request stay
+ * gated on sign-in and unlock, same as `useSubscriptions`.
  *
  * @returns The open sheet's transition, if any, and how to close it.
  */
@@ -94,6 +94,7 @@ export function useProSubscriptionPaymentMonitor(): {
   const isCheckoutInFlight =
     isProvisional ||
     (status === SUBSCRIPTION_STATUSES.awaitingFunds && ownsCheckout);
+  const isSessionActive = isSignedIn && isUnlocked;
   const pollInterval = getProvisionalSubscriptionPollIntervalMs(
     hardwareTier,
     networkTier,
@@ -109,8 +110,7 @@ export function useProSubscriptionPaymentMonitor(): {
   useQuery({
     queryKey: SUBSCRIPTIONS_QUERY_KEY,
     queryFn: () => Engine.context.SubscriptionController.getSubscriptions(),
-    enabled:
-      isCheckoutInFlight && pollInterval !== false && isSignedIn && isUnlocked,
+    enabled: isCheckoutInFlight && pollInterval !== false && isSessionActive,
     refetchInterval: pollInterval === false ? false : pollInterval,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -173,14 +173,18 @@ export function useProSubscriptionPaymentMonitor(): {
   );
 
   useEffect(() => {
-    if (!cardOrangeOpen || !isConfirmedSubscriptionStatus(status)) {
+    if (
+      !isSessionActive ||
+      !cardOrangeOpen ||
+      !isConfirmedSubscriptionStatus(status)
+    ) {
       return;
     }
     requestCardOrangePremiumApproval({
       subscriptionId: subscription?.id,
       status,
     });
-  }, [cardOrangeOpen, status, subscription?.id]);
+  }, [cardOrangeOpen, isSessionActive, status, subscription?.id]);
 
   return { paymentFailedSheetTransition, closePaymentFailedSheet };
 }

@@ -7120,6 +7120,10 @@ describe('CardController — sign-in resolution and migration', () => {
 
     function buildOrangeController(
       remoteFeatureFlags: Record<string, Json> = openFlags,
+      options: {
+        isBasicFunctionalityEnabled?: () => boolean;
+        cardLinkApiBlocked?: boolean;
+      } = {},
     ) {
       const getOrangeAdmission: jest.MockedFunction<
         CardService['getOrangeAdmission']
@@ -7150,12 +7154,18 @@ describe('CardController — sign-in resolution and migration', () => {
       });
       const controller = new CardController({
         ...hostOptions,
+        isBasicFunctionalityEnabled:
+          options.isBasicFunctionalityEnabled ??
+          hostOptions.isBasicFunctionalityEnabled,
         messenger,
         providers: { baanx: buildMockProvider() },
         cardService: buildMockCardService({ getOrangeAdmission }),
-        state: { activeProviderId: 'baanx' },
+        state: {
+          activeProviderId: 'baanx',
+          cardLinkApiBlocked: options.cardLinkApiBlocked ?? false,
+        },
       });
-      return { controller, getOrangeAdmission };
+      return { controller, getOrangeAdmission, messenger };
     }
 
     it('does not call card-api while the remote policy is closed', async () => {
@@ -7210,6 +7220,85 @@ describe('CardController — sign-in resolution and migration', () => {
 
       expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
       expect(allowed).toBe(false);
+    });
+
+    it('does not request admission when basic functionality is off', async () => {
+      const { controller, getOrangeAdmission, messenger } =
+        buildOrangeController(openFlags, {
+          isBasicFunctionalityEnabled: () => false,
+        });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(false);
+      expect(getOrangeAdmission).not.toHaveBeenCalled();
+      expect(messenger.call).not.toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
+    });
+
+    it('does not request admission when basic functionality cannot be read', async () => {
+      const { controller, getOrangeAdmission, messenger } =
+        buildOrangeController(openFlags, {
+          isBasicFunctionalityEnabled: () => {
+            throw new Error('basic functionality unreadable');
+          },
+        });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(false);
+      expect(getOrangeAdmission).not.toHaveBeenCalled();
+      expect(messenger.call).not.toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
+    });
+
+    it('still requests admission when the card-link switch is closed', async () => {
+      const { controller, getOrangeAdmission, messenger } =
+        buildOrangeController({
+          ...openFlags,
+          cardLinkApi: { enabled: false, minimumVersion: '0.0.0' },
+        });
+      getOrangeAdmission.mockResolvedValue({
+        admitNewIntegrations: true,
+        executeSwitches: false,
+        acceptBoostOptIns: false,
+      });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(true);
+      expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
+      expect(messenger.call).toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
+    });
+
+    it('still requests admission when card links are blocked for this session', async () => {
+      const { controller, getOrangeAdmission, messenger } =
+        buildOrangeController(openFlags, { cardLinkApiBlocked: true });
+      getOrangeAdmission.mockResolvedValue({
+        admitNewIntegrations: true,
+        executeSwitches: false,
+        acceptBoostOptIns: false,
+      });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(true);
+      expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
+      expect(messenger.call).toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
     });
   });
 });

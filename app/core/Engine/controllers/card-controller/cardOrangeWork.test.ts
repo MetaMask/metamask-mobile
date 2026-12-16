@@ -51,6 +51,38 @@ describe('mayStartCardOrangeWork', () => {
     },
   );
 
+  it('blocks premium approval when the checkout status is missing', () => {
+    const allowed = mayStartCardOrangeWork({
+      work: CardOrangeWork.PremiumApproval,
+      server: openServer,
+    });
+
+    expect(allowed).toBe(false);
+  });
+
+  it.each([SUBSCRIPTION_STATUSES.active, SUBSCRIPTION_STATUSES.trialing])(
+    'blocks premium approval on a %s checkout when new integrations are closed',
+    (subscriptionStatus) => {
+      const allowed = mayStartCardOrangeWork({
+        work: CardOrangeWork.PremiumApproval,
+        server: { ...openServer, admitNewIntegrations: false },
+        subscriptionStatus,
+      });
+
+      expect(allowed).toBe(false);
+    },
+  );
+
+  it.each([
+    CardOrangeWork.NewLink,
+    CardOrangeWork.Promotion,
+    CardOrangeWork.PhysicalOrder,
+  ])('allows %s when new integrations are open', (work) => {
+    const allowed = mayStartCardOrangeWork({ work, server: openServer });
+
+    expect(allowed).toBe(true);
+  });
+
   it('blocks boost opt-in when only boost is closed', () => {
     const server = { ...openServer, acceptBoostOptIns: false };
 

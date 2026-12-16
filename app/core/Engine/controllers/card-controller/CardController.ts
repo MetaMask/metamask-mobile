@@ -671,9 +671,10 @@ export class CardController extends BaseController<
   // -- Card links --
 
   /**
-   * Rechecks remote flags and card-api before new Orange work. A closed flag
-   * skips the network. An unavailable or malformed admission defers the work.
-   * Standard links do not call this.
+   * Rechecks remote flags, Basic Functionality, and card-api before new
+   * Orange work. A closed flag or disabled Basic Functionality skips the
+   * network. Card Links keeps its own switch. An unavailable or malformed
+   * admission defers the work. Standard links do not call this.
    */
   async resolveCardOrangeWork(params: {
     work: CardOrangeWork;
@@ -688,6 +689,9 @@ export class CardController extends BaseController<
         'RemoteFeatureFlagController:getState',
       );
       if (!readCardOrangeAdmission(remoteFeatureFlags, providerId)) {
+        return false;
+      }
+      if (!this.#isBasicFunctionalityEnabled()) {
         return false;
       }
       const server: CardOrangeServerAdmission = await this.#withCardLinkBearer(
