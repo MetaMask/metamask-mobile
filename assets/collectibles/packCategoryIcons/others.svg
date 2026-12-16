@@ -1,0 +1,17 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#A3AAB5"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <!-- Tabler Icons v3.44.0, category-2, MIT. See LICENSE-Tabler.txt. -->
+  <path d="M14 4h6v6h-6l0 -6" />
+  <path d="M4 14h6v6h-6l0 -6" />
+  <path d="M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+  <path d="M4 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+</svg>
