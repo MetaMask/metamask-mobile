@@ -277,30 +277,30 @@ jobs:
     needs:
       - validate-pr
       - verify-release-branch
-      - setup-dependencies
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
       rollback_unsafe: ${{ steps.report.outputs.rollback_unsafe || steps.fallback.outputs.rollback_unsafe }}
-    env:
-      ARTIFACT_NAME: ${{ needs.setup-dependencies.outputs.artifact-name }}
     steps:
-      - name: Checkout target commit
+      # Checks out this workflow's own commit, not the OTA commit. The OTA and base commits are
+      # only read as git objects, so no code from them runs in this job.
+      - name: Checkout rollback safety script
         id: checkout
         continue-on-error: true
         uses: actions/checkout@v6
         with:
-          ref: ${{ needs.validate-pr.outputs.commit_sha }}
           fetch-depth: 1
           persist-credentials: false
+          sparse-checkout: .github/scripts/ota-rollback-safety
 
       - name: Prepare comparison
         id: prepare
         continue-on-error: true
         env:
           CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          OTA_COMMIT: ${{ needs.validate-pr.outputs.commit_sha }}
         run: |
           set -uo pipefail
           fail() {
@@ -309,17 +309,26 @@ jobs:
           }
 
           if [[ "$CHECKOUT_OUTCOME" != "success" ]]; then
-            fail "Could not check out the OTA commit."
+            fail "Could not check out the rollback safety script."
+          fi
+          if [[ ! "$OTA_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            fail "The OTA commit is not a commit SHA."
           fi
           if [[ -z "$BASE_BRANCH_REF" || "$BASE_BRANCH_REF" == -* ]]; then
             fail "The base ref is empty or not a ref name."
           fi
+          git fetch --depth=1 --no-tags origin "$OTA_COMMIT" ||
+            fail "Could not fetch the OTA commit."
           git fetch --depth=1 --no-tags origin "$BASE_BRANCH_REF" ||
             fail "Could not fetch the base ref."
-          git diff --name-only --no-renames FETCH_HEAD HEAD > "$RUNNER_TEMP/changed-files.txt" ||
+          base_commit=$(git rev-parse FETCH_HEAD) ||
+            fail "Could not resolve the base ref."
+          git diff --name-only --no-renames "$base_commit" "$OTA_COMMIT" > "$RUNNER_TEMP/changed-files.txt" ||
             fail "Could not diff the base ref with the OTA commit."
-          git show FETCH_HEAD:yarn.lock > "$RUNNER_TEMP/base-yarn.lock" ||
+          git show "${base_commit}:yarn.lock" > "$RUNNER_TEMP/base-yarn.lock" ||
             fail "Could not read yarn.lock at the base ref."
+          git show "${OTA_COMMIT}:yarn.lock" > "$RUNNER_TEMP/ota-yarn.lock" ||
+            fail "Could not read yarn.lock at the OTA commit."
 
       - name: Setup Node.js
         id: node
@@ -328,41 +337,18 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
-      - name: Validate artifact compatibility
-        id: validate-artifact
-        continue-on-error: true
-        uses: ./.github/actions/validate-artifact-compatibility
-        with:
-          artifact-name: ${{ env.ARTIFACT_NAME }}
-          artifact-prefix: node-modules-eas-update-pr
-          validation-context: PR commit
-
-      - name: Download node_modules artifact
-        id: download
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ${{ env.ARTIFACT_NAME }}
-
-      - name: Restore executable permissions
-        id: permissions
-        continue-on-error: true
-        uses: ./.github/actions/restore-node-modules-permissions
-
+      # Node runs the TypeScript file directly. The script only imports node:fs, so it needs
+      # no node_modules.
       - name: Report rollback safety
         id: report
         continue-on-error: true
-        if: >
-          steps.checkout.outcome == 'success' &&
-          steps.node.outcome == 'success' &&
-          steps.validate-artifact.outcome == 'success' &&
-          steps.download.outcome == 'success' &&
-          steps.permissions.outcome == 'success'
+        if: steps.checkout.outcome == 'success' && steps.node.outcome == 'success'
         env:
           CHECK_ERROR: ${{ steps.prepare.outcome != 'success' && 'The comparison step failed.' || steps.prepare.outputs.error }}
           CHANGED_FILES_PATH: ${{ runner.temp }}/changed-files.txt
           BASE_YARN_LOCK_PATH: ${{ runner.temp }}/base-yarn.lock
-        run: yarn tsx .github/scripts/ota-rollback-safety/rollback-unsafe-changes.ts publish-report
+          HEAD_YARN_LOCK_PATH: ${{ runner.temp }}/ota-yarn.lock
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .github/scripts/ota-rollback-safety/rollback-unsafe-changes.ts publish-report
 
       - name: Report that the check could not run
         id: fallback

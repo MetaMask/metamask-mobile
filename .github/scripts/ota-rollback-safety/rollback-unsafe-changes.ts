@@ -1,3 +1,6 @@
+// CI runs this file with plain `node` (built-in TypeScript type stripping) and no
+// node_modules, so it must import only Node built-ins and use only erasable
+// TypeScript syntax: no enums, namespaces, or constructor parameter properties.
 import { appendFileSync, readFileSync } from 'node:fs';
 
 /**
@@ -359,7 +362,7 @@ export function runPublishReport(env: Env = process.env): 0 {
 }
 
 /**
- * CLI entry: `yarn tsx .github/scripts/ota-rollback-safety/rollback-unsafe-changes.ts publish-report`.
+ * CLI entry: `node .github/scripts/ota-rollback-safety/rollback-unsafe-changes.ts publish-report`.
  *
  * @param argv - Process arguments.
  * @param env - Process environment.
