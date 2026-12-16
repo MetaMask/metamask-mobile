@@ -4,7 +4,11 @@ import {
   MpcMoneyKeyring as MpcMoneyKeyringV2,
   type MpcMoneyKeyringOptions,
 } from '@metamask/eth-money-mpc-keyring/v2';
-import { MpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
+import {
+  MpcMoneyKeyring,
+  type MpcApprovalOperation,
+  type ProfileTokenOpts,
+} from '@metamask/eth-money-mpc-keyring';
 
 // Only dev is deployed so far.
 export const MPC_CLOUD_URL =
@@ -46,56 +50,49 @@ export interface MpcMoneyKeyringBuilderOptions {
   getBearerToken: () => Promise<string>;
   /** Returns the wallet's primary mnemonic as UTF-8 byte values. */
   getPrimaryMnemonic: () => Promise<number[]>;
-  /** Returns a one-time 2FA approval for a signature hash. */
-  getTwoFactorApproval?: (hash: Uint8Array) => Promise<string>;
-  /** Returns a 2FA-verified profile token, for 2FA calls without a hash. */
-  getTwoFactorToken?: () => Promise<string>;
+  /** Returns a 2FA approval bound to the supplied challenge. */
+  getTwoFactorApproval?: (
+    hash: Uint8Array,
+    operation: MpcApprovalOperation,
+  ) => Promise<string>;
 }
 
 /**
  * Build the V1 keyring builder for the Money MPC keyring, backed by the
  * DKLS23/CL24 libraries from `@metamask/mpc-react-native` and the MPC service.
  *
- * Calls that need 2FA use `getTwoFactorApproval` (with a signature hash) or
- * `getTwoFactorToken` (without one); otherwise they use the bearer token.
+ * Calls that need 2FA use `getTwoFactorApproval`; others use the bearer token.
  *
  * @param options - Builder options.
  * @param options.getBearerToken - Returns the profile access token.
  * @param options.getPrimaryMnemonic - Returns the primary mnemonic as UTF-8 bytes.
- * @param options.getTwoFactorApproval - Returns a 2FA approval for a hash.
- * @param options.getTwoFactorToken - Returns a 2FA-verified profile token.
+ * @param options.getTwoFactorApproval - Returns a 2FA approval for a scoped challenge.
  * @returns The Money MPC keyring builder.
  */
 export function buildMpcMoneyKeyringBuilder({
   getBearerToken,
   getPrimaryMnemonic,
   getTwoFactorApproval,
-  getTwoFactorToken,
 }: MpcMoneyKeyringBuilderOptions): LegacyKeyringBuilder {
   const builder: LegacyKeyringBuilder = () => {
     // Loaded lazily so builds without the MPC keyring never load the native
     // module.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { cl24Lib, dkls23Lib } = require('@metamask/mpc-react-native');
-    const getProfileToken = async (options?: {
-      twoFactor?: boolean;
-      challenge?: Uint8Array;
-    }) => {
+    const getProfileToken = async (
+      options?: ProfileTokenOpts,
+    ): Promise<string> => {
       if (!options?.twoFactor) {
         return getBearerToken();
       }
-      if (options.challenge && getTwoFactorApproval) {
-        return getTwoFactorApproval(options.challenge);
+      if (options.challenge && options.operation && getTwoFactorApproval) {
+        return getTwoFactorApproval(options.challenge, options.operation);
       }
-      if (!options.challenge && getTwoFactorToken) {
-        return getTwoFactorToken();
-      }
-      throw new Error(
-        'MPC Money keyring: 2-step verification provider not configured',
-      );
+      throw new Error('MPC Money keyring: scoped 2-step approval unavailable');
     };
 
     return new MpcMoneyKeyring({
+      isMfaAvailable: getTwoFactorApproval !== undefined,
       cl24Lib,
       dkls23Lib,
       cloudURL: MPC_CLOUD_URL,

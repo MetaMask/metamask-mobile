@@ -1,5 +1,8 @@
 import { MpcMoneyKeyring as RealMpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
-import { buildMpcMoneyKeyringBuilder } from './mpc-money-keyring-builder';
+import {
+  buildMpcMoneyKeyringBuilder,
+  type MpcMoneyKeyringBuilderOptions,
+} from './mpc-money-keyring-builder';
 
 jest.mock('@metamask/eth-money-mpc-keyring', () => ({
   MpcMoneyKeyring: Object.assign(
@@ -17,8 +20,7 @@ const TOKEN = 'profile-token';
 
 const buildKeyring = (
   build = buildMpcMoneyKeyringBuilder,
-  getTwoFactorApproval?: (hash: Uint8Array) => Promise<string>,
-  getTwoFactorToken?: () => Promise<string>,
+  getTwoFactorApproval?: MpcMoneyKeyringBuilderOptions['getTwoFactorApproval'],
 ): {
   options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
   getBearerToken: jest.Mock<Promise<string>>;
@@ -30,7 +32,6 @@ const buildKeyring = (
     getBearerToken,
     getPrimaryMnemonic,
     getTwoFactorApproval,
-    getTwoFactorToken,
   })() as unknown as {
     options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
   };
@@ -55,12 +56,21 @@ describe('buildMpcMoneyKeyringBuilder', () => {
     const { options } = buildKeyring();
 
     expect(options).toMatchObject({
+      isMfaAvailable: false,
       cl24Lib: { name: 'cl24' },
       dkls23Lib: { name: 'dkls23' },
       cloudURL: 'https://mpc-service.dev-api.cx.metamask.io/v1',
       relayerURL:
         'wss://mfa-relayer.dev-api.cx.metamask.io/connection/websocket',
     });
+  });
+
+  it('enables MFA when a scoped approval provider is configured', () => {
+    const getTwoFactorApproval = jest.fn();
+
+    const { options } = buildKeyring(undefined, getTwoFactorApproval);
+
+    expect(options.isMfaAvailable).toBe(true);
   });
 
   it.each([
@@ -121,83 +131,63 @@ describe('buildMpcMoneyKeyringBuilder', () => {
     expect(getBearerToken).toHaveBeenCalled();
   });
 
-  it('uses a 2FA approval for the signature hash when the call needs 2FA', async () => {
-    const getTwoFactorApproval = jest.fn().mockResolvedValue('approval');
-    const { options, getBearerToken } = buildKeyring(
-      undefined,
-      getTwoFactorApproval,
-    );
-    const challenge = new Uint8Array(32).fill(1);
+  it.each([
+    'sign',
+    'import-key-share',
+    'sync-key-share',
+    'rotate-key-shares',
+  ] as const)(
+    'forwards the scoped challenge and operation for %s',
+    async (operation) => {
+      const getTwoFactorApproval = jest.fn().mockResolvedValue('approval');
+      const { options } = buildKeyring(undefined, getTwoFactorApproval);
+      const challenge = new Uint8Array(32).fill(1);
 
-    expect(await options.getProfileToken({ twoFactor: true, challenge })).toBe(
-      'approval',
-    );
-    expect(getTwoFactorApproval).toHaveBeenCalledWith(challenge);
-    expect(await options.getProfileToken()).toBe(TOKEN);
-    expect(getBearerToken).toHaveBeenCalledTimes(1);
-  });
-
-  it('uses a 2FA-verified profile token when the call needs 2FA without a hash', async () => {
-    const getTwoFactorApproval = jest.fn();
-    const getTwoFactorToken = jest.fn().mockResolvedValue('aal2-token');
-    const { options, getBearerToken } = buildKeyring(
-      undefined,
-      getTwoFactorApproval,
-      getTwoFactorToken,
-    );
-
-    expect(await options.getProfileToken({ twoFactor: true })).toBe(
-      'aal2-token',
-    );
-    expect(getTwoFactorApproval).not.toHaveBeenCalled();
-    expect(getBearerToken).not.toHaveBeenCalled();
-  });
-
-  it('uses the approval, not the 2FA-verified token, when the call has a hash', async () => {
-    const getTwoFactorApproval = jest.fn().mockResolvedValue('approval');
-    const getTwoFactorToken = jest.fn();
-    const { options } = buildKeyring(
-      undefined,
-      getTwoFactorApproval,
-      getTwoFactorToken,
-    );
-
-    expect(
-      await options.getProfileToken({
+      const token = await options.getProfileToken({
         twoFactor: true,
-        challenge: new Uint8Array(32),
-      }),
-    ).toBe('approval');
-    expect(getTwoFactorToken).not.toHaveBeenCalled();
-  });
+        challenge,
+        operation,
+      });
 
-  it('throws instead of using the bearer token when a 2FA call with a hash has no approval provider', async () => {
+      expect(token).toBe('approval');
+      expect(getTwoFactorApproval).toHaveBeenCalledWith(challenge, operation);
+    },
+  );
+
+  it('throws instead of using the bearer token when a 2FA call has no approval provider', async () => {
     const { options, getBearerToken } = buildKeyring();
 
     await expect(
       options.getProfileToken({
         twoFactor: true,
         challenge: new Uint8Array(32),
+        operation: 'sign',
       }),
-    ).rejects.toThrow(
-      'MPC Money keyring: 2-step verification provider not configured',
-    );
+    ).rejects.toThrow('MPC Money keyring: scoped 2-step approval unavailable');
     expect(getBearerToken).not.toHaveBeenCalled();
   });
 
-  it('throws instead of using the bearer token when a 2FA call without a hash has no token provider', async () => {
-    const getTwoFactorApproval = jest.fn();
-    const { options, getBearerToken } = buildKeyring(
-      undefined,
-      getTwoFactorApproval,
-    );
+  it.each([
+    ['challenge', { operation: 'sign' }],
+    ['operation', { challenge: new Uint8Array(32) }],
+  ] as const)(
+    'rejects a 2FA request without the %s',
+    async (_missing, request) => {
+      const getTwoFactorApproval = jest.fn();
+      const { options, getBearerToken } = buildKeyring(
+        undefined,
+        getTwoFactorApproval,
+      );
 
-    await expect(options.getProfileToken({ twoFactor: true })).rejects.toThrow(
-      'MPC Money keyring: 2-step verification provider not configured',
-    );
-    expect(getTwoFactorApproval).not.toHaveBeenCalled();
-    expect(getBearerToken).not.toHaveBeenCalled();
-  });
+      await expect(
+        options.getProfileToken({ twoFactor: true, ...request }),
+      ).rejects.toThrow(
+        'MPC Money keyring: scoped 2-step approval unavailable',
+      );
+      expect(getTwoFactorApproval).not.toHaveBeenCalled();
+      expect(getBearerToken).not.toHaveBeenCalled();
+    },
+  );
 
   it('leaves MFA decisions to the backend', () => {
     const { options } = buildKeyring();

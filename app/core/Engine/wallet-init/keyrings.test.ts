@@ -76,7 +76,8 @@ function getRootMessenger() {
   return new Messenger<
     MockAnyNamespace,
     | KeyringControllerWithKeyringV2UnsafeAction
-    | AuthenticationController.AuthenticationControllerGetBearerTokenAction,
+    | AuthenticationController.AuthenticationControllerGetBearerTokenAction
+    | AuthenticationController.AuthenticationControllerRequestMfaApprovalAction,
     never
   >({ namespace: MOCK_ANY_NAMESPACE });
 }
@@ -457,15 +458,23 @@ describe('wallet-init/keyrings', () => {
       MM_MONEY_MPC_KEYRING_ENABLED: process.env.MM_MONEY_MPC_KEYRING_ENABLED,
     };
 
-    const getTwoFactorToken = () => {
+    const requestApproval = () => {
+      const messenger = getRootMessenger();
+      messenger.registerActionHandler(
+        'AuthenticationController:requestMfaApproval',
+        async () => ({ approval: 'approval-token', expiresIn: 60 }),
+      );
       const build = jest
         .mocked(buildMpcMoneyKeyringBuilder)
         .mockReturnValueOnce(
           Object.assign(() => ({}), { type: MpcMoneyKeyring.type }) as never,
         );
-      getKeyringBuilders(getRootMessenger(), false);
+      getKeyringBuilders(messenger, false);
       const [options] = build.mock.calls[0];
-      return options.getTwoFactorToken?.();
+      return options.getTwoFactorApproval?.(
+        new Uint8Array(32),
+        'import-key-share',
+      );
     };
 
     beforeEach(() => {
@@ -488,7 +497,7 @@ describe('wallet-init/keyrings', () => {
         .mocked(verifyOrEnroll)
         .mockResolvedValue({ token: { accessToken: 'token' } } as never);
 
-      await getTwoFactorToken();
+      await expect(requestApproval()).resolves.toBe('approval-token');
 
       expect(verifyOrEnroll).toHaveBeenCalledWith(
         expect.objectContaining({ verifyOnly: true }),
@@ -500,14 +509,14 @@ describe('wallet-init/keyrings', () => {
         .mocked(verifyOrEnroll)
         .mockRejectedValue(new MfaFlowError('flow_cancelled'));
 
-      await expect(getTwoFactorToken()).rejects.toMatchObject({ code: 4001 });
+      await expect(requestApproval()).rejects.toMatchObject({ code: 4001 });
     });
 
     it('passes other verification errors through', async () => {
       const error = new MfaFlowError('too_many_attempts');
       jest.mocked(verifyOrEnroll).mockRejectedValue(error);
 
-      await expect(getTwoFactorToken()).rejects.toBe(error);
+      await expect(requestApproval()).rejects.toBe(error);
     });
   });
 });

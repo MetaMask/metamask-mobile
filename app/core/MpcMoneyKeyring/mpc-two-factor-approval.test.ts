@@ -49,12 +49,39 @@ describe('createMpcTwoFactorApproval', () => {
     const approval = await createMpcTwoFactorApproval({
       requestMfaApproval,
       verify,
-    })(HASH);
+    })(HASH, 'sign');
 
     expect(approval).toBe('approval-token');
+    expect(verify).toHaveBeenCalledWith('money.mpcSign', 0);
     expect(requestMfaApproval).toHaveBeenCalledWith(expectedRequest);
     expect(calls).toStrictEqual(['verify', 'approval']);
   });
+
+  it.each([
+    ['import-key-share', 'money.mpc.import-key-share'],
+    ['sync-key-share', 'money.mpc.sync-key-share'],
+    ['rotate-key-shares', 'money.mpc.rotate-key-shares'],
+  ] as const)(
+    'requests an approval for %s with verification reuse',
+    async (operation, reason) => {
+      const verify = jest.fn().mockResolvedValue(undefined);
+      const requestMfaApproval = jest
+        .fn()
+        .mockResolvedValue({ approval: 'approval-token', expiresIn: 60 });
+      const approve = createMpcTwoFactorApproval({
+        requestMfaApproval,
+        verify,
+      });
+
+      await approve(HASH, operation);
+
+      expect(verify).toHaveBeenCalledWith(reason, 120_000);
+      expect(requestMfaApproval).toHaveBeenCalledWith({
+        ...expectedRequest,
+        reason: { operation: reason },
+      });
+    },
+  );
 
   it('verifies again for every signature', async () => {
     const verify = jest.fn().mockResolvedValue(undefined);
@@ -63,8 +90,8 @@ describe('createMpcTwoFactorApproval', () => {
       .mockResolvedValue({ approval: 'approval-token', expiresIn: 60 });
     const approve = createMpcTwoFactorApproval({ requestMfaApproval, verify });
 
-    await approve(HASH);
-    await approve(HASH);
+    await approve(HASH, 'sign');
+    await approve(HASH, 'sign');
 
     expect(verify).toHaveBeenCalledTimes(2);
   });
@@ -74,7 +101,7 @@ describe('createMpcTwoFactorApproval', () => {
     const requestMfaApproval = jest.fn();
 
     await expect(
-      createMpcTwoFactorApproval({ requestMfaApproval, verify })(HASH),
+      createMpcTwoFactorApproval({ requestMfaApproval, verify })(HASH, 'sign'),
     ).rejects.toThrow('flow_cancelled');
     expect(requestMfaApproval).not.toHaveBeenCalled();
   });

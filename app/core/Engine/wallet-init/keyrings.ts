@@ -41,7 +41,6 @@ import {
 } from '../../MpcMoneyKeyring/mpc-money-keyring-builder';
 import { isMpcMoneyKeyringBuildEnabled } from '../../../constants/featureFlags';
 import { createMpcTwoFactorApproval } from '../../MpcMoneyKeyring/mpc-two-factor-approval';
-import { MONEY_MPC_SIGN_OPERATION } from '../../MpcMoneyKeyring/constants';
 import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
 // eslint-disable-next-line import-x/no-namespace
 import type * as WatchOnlyKeyringBuilderModule from '../../WatchOnly/watch-only-keyring-builder';
@@ -71,20 +70,16 @@ export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
   },
 });
 
-// Restore follows turning on 2FA, so it reuses a verification this recent.
-const MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS = 2 * 60_000;
-
 /**
  * Prompts for 2-step verification before a Money MPC call that needs it.
  *
  * @param operation - The operation shown in the verification reason.
  * @param maxSessionAgeMs - How old a reused verification may be; 0 always prompts.
- * @returns The 2FA-verified profile token.
  */
 async function verifyMoneyMpc(
   operation: string,
   maxSessionAgeMs: number,
-): Promise<string> {
+): Promise<void> {
   // Loaded lazily: the MFA flow pulls in UI and store modules that import the Engine.
   /* eslint-disable @typescript-eslint/no-require-imports */
   const { verifyMoneyMfa } = require('../../../lib/Money/mfa/verifyMoneyMfa');
@@ -109,7 +104,6 @@ async function verifyMoneyMpc(
   if (!token) {
     throw new Error('Money MPC needs 2-step verification');
   }
-  return token.accessToken;
 }
 
 /**
@@ -146,13 +140,8 @@ function getMpcMoneyKeyringBuilder(
     getTwoFactorApproval: createMpcTwoFactorApproval({
       requestMfaApproval: async (request) =>
         messenger.call('AuthenticationController:requestMfaApproval', request),
-      verify: async () => {
-        // Every transfer needs its own verification.
-        await verifyMoneyMpc(MONEY_MPC_SIGN_OPERATION, 0);
-      },
+      verify: verifyMoneyMpc,
     }),
-    getTwoFactorToken: async () =>
-      verifyMoneyMpc('money.mpcRestore', MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS),
   });
 }
 
