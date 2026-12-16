@@ -5423,7 +5423,7 @@
   },
   "app/components/UI/Money/utils/moneyAccountTransactions.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 16
+      "count": 12
     }
   },
   "app/components/UI/Money/utils/moneyActivityFiat.test.ts": {

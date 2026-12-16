@@ -1,3 +1,4 @@
+import { buildMoneyAccountMultiVaultWithdrawBatch } from '@metamask/money-account-utils';
 import {
   CHAIN_IDS,
   TransactionMeta,
@@ -12,10 +13,7 @@ import {
 } from '@metamask/transaction-pay-controller';
 import type { Hex } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
-import {
-  buildMoneyAccountDepositBatch,
-  buildMoneyAccountMultiVaultWithdrawBatch,
-} from '../../../../components/UI/Money/utils/moneyAccountTransactions';
+import { buildMoneyAccountDepositBatch } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
 import { MUSD_DECIMALS } from '../../../../components/UI/Earn/constants/musd';
 import Engine from '../../../../core/Engine';
 import ReduxService from '../../../../core/redux/ReduxService';
@@ -44,14 +42,15 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
   const baseVaultConfig = selectMoneyAccountVaultConfig(state);
   const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
+  const chainId = CHAIN_IDS.MONAD as Hex;
   if (
     !primaryMoneyAccount?.address ||
-    (!baseVaultConfig && !premiumVaultConfig)
+    !baseVaultConfig ||
+    baseVaultConfig.chainId.toLowerCase() !== chainId.toLowerCase()
   )
     return [];
 
   const moneyAccountAddress = primaryMoneyAccount.address as Hex;
-  const chainId = CHAIN_IDS.MONAD as Hex;
 
   const provider = getProviderByChainId(chainId);
   if (!provider) return [];
@@ -63,11 +62,11 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
       .decimalPlaces(0, BigNumber.ROUND_DOWN)
       .toFixed(0),
   );
+  if (amount <= 0n) return [];
 
   const { withdrawTxs, transferTx } =
     await buildMoneyAccountMultiVaultWithdrawBatch({
       amount,
-      chainId,
       baseVaultConfig,
       premiumVaultConfig,
       moneyAccountAddress,

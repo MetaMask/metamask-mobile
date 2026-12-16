@@ -1,4 +1,5 @@
 import { ethers } from 'ethers';
+import { buildMoneyAccountMultiVaultWithdrawBatch } from '@metamask/money-account-utils';
 import {
   TransactionMeta,
   TransactionType,
@@ -12,12 +13,10 @@ import {
   applySlippage,
   getSharesForWithdrawal,
   buildMoneyAccountDepositBatch,
-  buildMoneyAccountMultiVaultWithdrawBatch,
   buildMoneyAccountWithdrawBatch,
   updateMoneyAccountDepositTokenAmount,
   updateMoneyAccountWithdrawTokenAmount,
   getMoneyAccountDepositTransactionsData,
-  getMoneyAccountWithdrawTransactionsData,
   getMoneyAccountDepositAssetId,
   syncMoneyAccountWithdrawTransfer,
 } from './moneyAccountTransactions';
@@ -95,9 +94,17 @@ jest.mock('../../../../util/notifications/methods/common');
 jest.mock('../../../../core/redux');
 jest.mock('../../../../selectors/featureFlagController/moneyAccount');
 
+jest.mock('@metamask/money-account-utils', () => ({
+  ...jest.requireActual('@metamask/money-account-utils'),
+  buildMoneyAccountMultiVaultWithdrawBatch: jest.fn(),
+}));
+
+const mockBuildMultiVaultWithdrawBatch = jest.mocked(
+  buildMoneyAccountMultiVaultWithdrawBatch,
+);
+
 const mockPreviewDeposit = jest.fn();
 const mockGetRate = jest.fn();
-const mockBalanceOf = jest.fn();
 
 jest.mock('ethers', () => {
   const actualEthers = jest.requireActual('ethers');
@@ -113,12 +120,6 @@ jest.mock('ethers', () => {
         if (abiStr.includes('getRate')) {
           return {
             getRate: (overrides?: unknown) => mockGetRate(address, overrides),
-          };
-        }
-        if (abiStr.includes('balanceOf')) {
-          return {
-            balanceOf: (account: string, overrides?: unknown) =>
-              mockBalanceOf(address, account, overrides),
           };
         }
         return {};
@@ -590,6 +591,27 @@ describe('moneyAccountTransactions', () => {
       txParams: { from: MOCK_MONEY_ACCOUNT_ADDRESS },
     } as unknown as TransactionMeta;
 
+    const MOCK_MULTI_VAULT_WITHDRAW_BATCH = {
+      withdrawTxs: [
+        {
+          params: {
+            to: MOCK_TELLER,
+            data: '0xwithdraw' as Hex,
+            value: '0x0' as Hex,
+          },
+          type: TransactionType.moneyAccountWithdraw,
+        },
+      ],
+      transferTx: {
+        params: {
+          to: MOCK_MUSD_ADDRESS,
+          data: '0xtransfer' as Hex,
+          value: '0x0' as Hex,
+        },
+        type: TransactionType.tokenMethodTransfer,
+      },
+    };
+
     beforeEach(() => {
       mockGetState.mockReturnValue({});
       mockSelectVaultConfig.mockReturnValue(MOCK_VAULT_CONFIG);
@@ -601,11 +623,27 @@ describe('moneyAccountTransactions', () => {
       mockGetProviderByChainId.mockReturnValue(
         MOCK_PROVIDER as ReturnType<typeof getProviderByChainId>,
       );
-      mockGetRate.mockResolvedValue(ethers.BigNumber.from('1000000'));
-      mockBalanceOf.mockResolvedValue(ethers.BigNumber.from('1000000000'));
+      mockGetRate.mockReset();
+      mockBuildMultiVaultWithdrawBatch.mockReset();
+      mockBuildMultiVaultWithdrawBatch.mockResolvedValue(
+        MOCK_MULTI_VAULT_WITHDRAW_BATCH,
+      );
       jest
         .mocked(selectMoneyAccountPremiumVaultConfig)
         .mockReturnValue(undefined);
+    });
+
+    it('calls Core buildMoneyAccountMultiVaultWithdrawBatch without chainId', async () => {
+      await updateMoneyAccountWithdrawTokenAmount(MOCK_TX_META, '1');
+
+      expect(mockBuildMultiVaultWithdrawBatch).toHaveBeenCalledWith({
+        amount: 1_000_000n,
+        baseVaultConfig: MOCK_VAULT_CONFIG,
+        premiumVaultConfig: undefined,
+        moneyAccountAddress: MOCK_MONEY_ACCOUNT_ADDRESS,
+        recipient: MOCK_RECIPIENT,
+        provider: MOCK_PROVIDER,
+      });
     });
 
     it('returns two UpdateTransactionPayAmountCall entries with nestedTransactionIndex 0 and 1', async () => {
@@ -636,6 +674,30 @@ describe('moneyAccountTransactions', () => {
       expect(result[1].transactionData.startsWith('0x')).toBe(true);
     });
 
+    it('returns zero-amount placeholder calls for "0" without calling Core builder or RPC reads', async () => {
+      const result = await updateMoneyAccountWithdrawTokenAmount(
+        MOCK_TX_META,
+        '0',
+      );
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toMatchObject({
+        nestedTransactionIndex: 0,
+        type: TransactionType.moneyAccountWithdraw,
+        to: MOCK_TELLER,
+        value: '0x0',
+      });
+      expect(result[1]).toMatchObject({
+        nestedTransactionIndex: 1,
+        type: TransactionType.tokenMethodTransfer,
+        to: MOCK_MUSD_ADDRESS,
+        transactionData: encodeTransfer(MOCK_RECIPIENT, 0n),
+        value: '0x0',
+      });
+      expect(mockBuildMultiVaultWithdrawBatch).not.toHaveBeenCalled();
+      expect(mockGetRate).not.toHaveBeenCalled();
+    });
+
     it('returns empty array when vaultConfig is missing', async () => {
       mockSelectVaultConfig.mockReturnValue(undefined);
 
@@ -645,6 +707,22 @@ describe('moneyAccountTransactions', () => {
       );
 
       expect(result).toEqual([]);
+      expect(mockBuildMultiVaultWithdrawBatch).not.toHaveBeenCalled();
+    });
+
+    it('returns empty array when baseVaultConfig chainId does not match the transaction chain', async () => {
+      mockSelectVaultConfig.mockReturnValue({
+        ...MOCK_VAULT_CONFIG,
+        chainId: '0x1',
+      });
+
+      const result = await updateMoneyAccountWithdrawTokenAmount(
+        MOCK_TX_META,
+        '1',
+      );
+
+      expect(result).toEqual([]);
+      expect(mockBuildMultiVaultWithdrawBatch).not.toHaveBeenCalled();
     });
 
     it('returns empty array when primaryMoneyAccount is missing', async () => {
@@ -754,11 +832,11 @@ describe('moneyAccountTransactions', () => {
     });
 
     it('uses the receive token selected while the rate loads', async () => {
-      mockGetRate.mockImplementation(async () => {
+      mockBuildMultiVaultWithdrawBatch.mockImplementation(async () => {
         mockSelectPaymentToken.mockReturnValue({
           assetId: `eip155:${parseInt(MOCK_CHAIN_ID, 16)}/erc20:${MOCK_OTHER_TOKEN_ADDRESS}`,
         } as ReturnType<typeof selectTransactionPaymentTokenByTransactionId>);
-        return ethers.BigNumber.from('1000000');
+        return MOCK_MULTI_VAULT_WITHDRAW_BATCH;
       });
 
       const result = await updateMoneyAccountWithdrawTokenAmount(
@@ -1110,323 +1188,6 @@ describe('moneyAccountTransactions', () => {
       await expect(
         getMoneyAccountDepositTransactionsData(MOCK_CHAIN_ID, '1.0'),
       ).rejects.toThrow('RPC timeout');
-    });
-  });
-
-  describe('getMoneyAccountWithdrawTransactionsData', () => {
-    const mockGetState = jest.mocked(ReduxService).store.getState as jest.Mock;
-    const mockSelectVaultConfig = jest.mocked(selectMoneyAccountVaultConfig);
-    const mockSelectPrimaryMoneyAccount = jest.mocked(
-      selectPrimaryMoneyAccount,
-    );
-    const mockGetProvider = jest.mocked(getProviderByChainId);
-    const mockSelectEvmAccount = jest.mocked(
-      selectSelectedAccountGroupEvmInternalAccount,
-    ) as jest.Mock;
-
-    const MOCK_MONEY_ACCOUNT_ADDRESS =
-      '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as Hex;
-    const MOCK_RECIPIENT = '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd' as Hex;
-
-    beforeEach(() => {
-      mockGetState.mockReturnValue({});
-      mockSelectVaultConfig.mockReturnValue(MOCK_VAULT_CONFIG);
-      mockSelectPrimaryMoneyAccount.mockReturnValue({
-        address: MOCK_MONEY_ACCOUNT_ADDRESS,
-      } as ReturnType<typeof selectPrimaryMoneyAccount>);
-      mockSelectEvmAccount.mockReturnValue({ address: MOCK_RECIPIENT });
-      mockGetProvider.mockReturnValue(
-        MOCK_PROVIDER as ReturnType<typeof getProviderByChainId>,
-      );
-      mockGetRate.mockResolvedValue(ethers.BigNumber.from('1000000'));
-      mockBalanceOf.mockResolvedValue(ethers.BigNumber.from('1000000000'));
-      jest
-        .mocked(selectMoneyAccountPremiumVaultConfig)
-        .mockReturnValue(undefined);
-    });
-
-    it('returns two transaction param objects for a valid amount', async () => {
-      const result = await getMoneyAccountWithdrawTransactionsData(
-        MOCK_CHAIN_ID,
-        '1.0',
-        MOCK_RECIPIENT,
-      );
-
-      expect(result).toHaveLength(2);
-      expect(result[0]).toMatchObject({
-        to: expect.any(String),
-        data: expect.stringMatching(/^0x/),
-        value: '0x0',
-      });
-      expect(result[1]).toMatchObject({
-        to: expect.any(String),
-        data: expect.stringMatching(/^0x/),
-        value: '0x0',
-      });
-    });
-
-    it('encodes the recipient address in the transfer calldata', async () => {
-      const result = await getMoneyAccountWithdrawTransactionsData(
-        MOCK_CHAIN_ID,
-        '1.0',
-        MOCK_RECIPIENT,
-      );
-
-      expect(result[1].data?.toLowerCase()).toContain(
-        MOCK_RECIPIENT.toLowerCase().slice(2),
-      );
-    });
-
-    it("falls back to the selected account group's EVM account", async () => {
-      const result = await getMoneyAccountWithdrawTransactionsData(
-        MOCK_CHAIN_ID,
-        '1.0',
-      );
-
-      expect(result[1].data?.toLowerCase()).toContain(
-        MOCK_RECIPIENT.toLowerCase().slice(2),
-      );
-    });
-
-    it('returns [] when the selected account group has no EVM account', async () => {
-      mockSelectEvmAccount.mockReturnValue(null);
-
-      const result = await getMoneyAccountWithdrawTransactionsData(
-        MOCK_CHAIN_ID,
-        '1.0',
-      );
-
-      expect(result).toEqual([]);
-      expect(mockGetRate).not.toHaveBeenCalled();
-    });
-
-    it('returns [] when vault config is missing', async () => {
-      mockSelectVaultConfig.mockReturnValue(undefined);
-
-      const result = await getMoneyAccountWithdrawTransactionsData(
-        MOCK_CHAIN_ID,
-        '1.0',
-        MOCK_RECIPIENT,
-      );
-
-      expect(result).toEqual([]);
-      expect(mockGetRate).not.toHaveBeenCalled();
-    });
-
-    it('returns [] when primary money account is missing', async () => {
-      mockSelectPrimaryMoneyAccount.mockReturnValue(undefined);
-
-      const result = await getMoneyAccountWithdrawTransactionsData(
-        MOCK_CHAIN_ID,
-        '1.0',
-        MOCK_RECIPIENT,
-      );
-
-      expect(result).toEqual([]);
-      expect(mockGetRate).not.toHaveBeenCalled();
-    });
-
-    it('returns [] when provider is missing', async () => {
-      mockGetProvider.mockReturnValue(
-        undefined as unknown as ReturnType<typeof getProviderByChainId>,
-      );
-
-      const result = await getMoneyAccountWithdrawTransactionsData(
-        MOCK_CHAIN_ID,
-        '1.0',
-        MOCK_RECIPIENT,
-      );
-
-      expect(result).toEqual([]);
-      expect(mockGetRate).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('buildMoneyAccountMultiVaultWithdrawBatch', () => {
-    const MOCK_MONEY_ACCOUNT =
-      '0x2222222222222222222222222222222222222222' as Hex;
-    const MOCK_RECIPIENT = '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd' as Hex;
-    const PREMIUM_VAULT_CONFIG: MoneyAccountVaultConfig = {
-      chainId: MOCK_CHAIN_ID,
-      boringVault: '0xBFeC8c2b1ccea3931a1363E4CaC27352c1C908B7',
-      tellerAddress: '0xB0025a2eBc0474d4F28E975F0D3E70471246ebae',
-      accountantAddress: '0xb4c9e25D3D6a4E42A7d52C21822D6016d29Ee0A2',
-      lensAddress: '0x1234567890123456789012345678901234567890',
-    };
-
-    const tellerIface = new ethers.utils.Interface([
-      'function withdraw(address withdrawAsset, uint256 shareAmount, uint256 minimumAssets, address to) returns (uint256 assetsOut)',
-    ]);
-
-    beforeEach(() => {
-      mockBalanceOf.mockReset();
-      mockGetRate.mockReset();
-    });
-
-    it('uses base vault alone when both vaults can cover the amount', async () => {
-      mockBalanceOf.mockResolvedValue(ethers.BigNumber.from('10000000'));
-      mockGetRate.mockResolvedValue(ethers.BigNumber.from('1000000'));
-
-      const result = await buildMoneyAccountMultiVaultWithdrawBatch({
-        amount: 5_000_000n,
-        chainId: MOCK_CHAIN_ID,
-        baseVaultConfig: MOCK_VAULT_CONFIG,
-        premiumVaultConfig: PREMIUM_VAULT_CONFIG,
-        moneyAccountAddress: MOCK_MONEY_ACCOUNT,
-        recipient: MOCK_RECIPIENT,
-        provider: MOCK_PROVIDER,
-      });
-
-      expect(result.withdrawTxs).toHaveLength(1);
-      expect(result.withdrawTxs[0].params.to).toBe(MOCK_TELLER);
-      expect(result.transferTx.params.to).toBe(MOCK_MUSD_ADDRESS);
-    });
-
-    it('uses premium vault alone when base has insufficient shares', async () => {
-      mockBalanceOf.mockImplementation(async (vaultAddress: string) =>
-        ethers.BigNumber.from(
-          vaultAddress === PREMIUM_VAULT_CONFIG.boringVault ? '10000000' : '0',
-        ),
-      );
-      mockGetRate.mockResolvedValue(ethers.BigNumber.from('1050000'));
-
-      const result = await buildMoneyAccountMultiVaultWithdrawBatch({
-        amount: 5_000_000n,
-        chainId: MOCK_CHAIN_ID,
-        baseVaultConfig: MOCK_VAULT_CONFIG,
-        premiumVaultConfig: PREMIUM_VAULT_CONFIG,
-        moneyAccountAddress: MOCK_MONEY_ACCOUNT,
-        recipient: MOCK_RECIPIENT,
-        provider: MOCK_PROVIDER,
-      });
-
-      expect(result.withdrawTxs).toHaveLength(1);
-      expect(result.withdrawTxs[0].params.to).toBe(
-        PREMIUM_VAULT_CONFIG.tellerAddress,
-      );
-      const decoded = tellerIface.decodeFunctionData(
-        'withdraw',
-        result.withdrawTxs[0].params.data,
-      );
-      expect(decoded.shareAmount.toString()).toBe(
-        getSharesForWithdrawal(5_000_000n, 1_050_000n).toString(),
-      );
-    });
-
-    it('splits across base and premium with different rates and emits one transfer', async () => {
-      // Base: 4_000_000 shares @ 1.00 => 4_000_000 capacity
-      // Premium: 6_000_000 shares @ 1.20 => 7_200_000 capacity
-      // Request: 10_000_000 => 4_000_000 base + 6_000_000 premium
-      mockBalanceOf.mockImplementation(async (vaultAddress: string) =>
-        ethers.BigNumber.from(
-          vaultAddress === MOCK_BORING_VAULT ? '4000000' : '6000000',
-        ),
-      );
-      mockGetRate.mockImplementation(async (accountantAddress: string) =>
-        ethers.BigNumber.from(
-          accountantAddress === MOCK_ACCOUNTANT ? '1000000' : '1200000',
-        ),
-      );
-
-      const result = await buildMoneyAccountMultiVaultWithdrawBatch({
-        amount: 10_000_000n,
-        chainId: MOCK_CHAIN_ID,
-        baseVaultConfig: MOCK_VAULT_CONFIG,
-        premiumVaultConfig: PREMIUM_VAULT_CONFIG,
-        moneyAccountAddress: MOCK_MONEY_ACCOUNT,
-        recipient: MOCK_RECIPIENT,
-        provider: MOCK_PROVIDER,
-      });
-
-      expect(result.withdrawTxs).toHaveLength(2);
-      expect(result.withdrawTxs[0].params.to).toBe(MOCK_TELLER);
-      expect(result.withdrawTxs[1].params.to).toBe(
-        PREMIUM_VAULT_CONFIG.tellerAddress,
-      );
-
-      const baseDecoded = tellerIface.decodeFunctionData(
-        'withdraw',
-        result.withdrawTxs[0].params.data,
-      );
-      const premiumDecoded = tellerIface.decodeFunctionData(
-        'withdraw',
-        result.withdrawTxs[1].params.data,
-      );
-      expect(BigInt(baseDecoded.shareAmount.toString())).toBeLessThanOrEqual(
-        4_000_000n,
-      );
-      expect(BigInt(premiumDecoded.shareAmount.toString())).toBe(5_000_000n);
-      expect(result.transferTx.params.to).toBe(MOCK_MUSD_ADDRESS);
-    });
-
-    describe.each([
-      [MOCK_BORING_VAULT, PREMIUM_VAULT_CONFIG.tellerAddress],
-      [PREMIUM_VAULT_CONFIG.boringVault, MOCK_TELLER],
-    ])('when the balance read fails for %s', (failedVault, expectedTeller) => {
-      const error = new Error('Vault read failed');
-      beforeEach(() => {
-        mockBalanceOf.mockImplementation(async (address: string) => {
-          if (address === failedVault) throw error;
-          return ethers.BigNumber.from('5000000');
-        });
-        mockGetRate.mockResolvedValue(ethers.BigNumber.from('1000000'));
-      });
-      const options = {
-        chainId: MOCK_CHAIN_ID,
-        baseVaultConfig: MOCK_VAULT_CONFIG,
-        premiumVaultConfig: PREMIUM_VAULT_CONFIG,
-        moneyAccountAddress: MOCK_MONEY_ACCOUNT,
-        recipient: MOCK_RECIPIENT,
-        provider: MOCK_PROVIDER,
-      };
-
-      it('uses the other vault when it covers the full amount', async () => {
-        const { withdrawTxs } = await buildMoneyAccountMultiVaultWithdrawBatch({
-          ...options,
-          amount: 5_000_000n,
-        });
-        expect(withdrawTxs.map((tx) => tx.params.to)).toEqual([expectedTeller]);
-      });
-
-      it('rethrows the original read error when the other vault is short', async () => {
-        await expect(
-          buildMoneyAccountMultiVaultWithdrawBatch({
-            ...options,
-            amount: 5_000_001n,
-          }),
-        ).rejects.toBe(error);
-      });
-    });
-
-    it('throws when combined vault capacity is insufficient', async () => {
-      mockBalanceOf.mockResolvedValue(ethers.BigNumber.from('1000000'));
-      mockGetRate.mockResolvedValue(ethers.BigNumber.from('1000000'));
-
-      await expect(
-        buildMoneyAccountMultiVaultWithdrawBatch({
-          amount: 3_000_000n,
-          chainId: MOCK_CHAIN_ID,
-          baseVaultConfig: MOCK_VAULT_CONFIG,
-          premiumVaultConfig: PREMIUM_VAULT_CONFIG,
-          moneyAccountAddress: MOCK_MONEY_ACCOUNT,
-          recipient: MOCK_RECIPIENT,
-          provider: MOCK_PROVIDER,
-        }),
-      ).rejects.toThrow('Insufficient Money Account vault balance');
-    });
-
-    it('throws when no vault config matches the chain', async () => {
-      await expect(
-        buildMoneyAccountMultiVaultWithdrawBatch({
-          amount: 1_000_000n,
-          chainId: MOCK_CHAIN_ID,
-          baseVaultConfig: { ...MOCK_VAULT_CONFIG, chainId: '0x1' },
-          premiumVaultConfig: undefined,
-          moneyAccountAddress: MOCK_MONEY_ACCOUNT,
-          recipient: MOCK_RECIPIENT,
-          provider: MOCK_PROVIDER,
-        }),
-      ).rejects.toThrow('Missing Money Account vault config for chain');
     });
   });
 });

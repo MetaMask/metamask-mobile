@@ -310,22 +310,6 @@ describe('BridgeController Init', () => {
       );
     });
 
-    describe('getUseAssetsControllerForRates', () => {
-      it('always returns true, since AssetsController is the sole rates source', () => {
-        // Arrange
-        const requestMock = buildInitRequestMock();
-
-        // Act
-        bridgeControllerInit(requestMock);
-
-        // Assert
-        const { getUseAssetsControllerForRates } =
-          bridgeControllerClassMock.mock.calls[0][0];
-        expect(getUseAssetsControllerForRates).toBeDefined();
-        expect(getUseAssetsControllerForRates?.()).toBe(true);
-      });
-    });
-
     it('reads first quote timing options from their A/B flags', () => {
       bridgeControllerInit(buildInitRequestMock());
 
