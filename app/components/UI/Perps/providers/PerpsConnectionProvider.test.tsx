@@ -316,11 +316,19 @@ describe('PerpsConnectionProvider', () => {
 
       return <Text>Test</Text>;
     };
+    let loggerErrorSpy: jest.SpyInstance;
 
-    it('does not report an aborted connect to Sentry', async () => {
-      const loggerErrorSpy = jest
+    beforeEach(() => {
+      loggerErrorSpy = jest
         .spyOn(Logger, 'error')
         .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      loggerErrorSpy.mockRestore();
+    });
+
+    it('does not report an aborted connect to Sentry', async () => {
       const abortError = new Error('The operation was aborted.');
       abortError.name = 'AbortError';
       mockConnect.mockRejectedValueOnce(abortError);
@@ -338,13 +346,9 @@ describe('PerpsConnectionProvider', () => {
         );
       });
       expect(loggerErrorSpy).not.toHaveBeenCalled();
-      loggerErrorSpy.mockRestore();
     });
 
     it('reports a non-abort connect failure with connection tags', async () => {
-      const loggerErrorSpy = jest
-        .spyOn(Logger, 'error')
-        .mockImplementation(() => undefined);
       const networkError = new Error('net::ERR_NAME_NOT_RESOLVED');
       mockConnect.mockRejectedValueOnce(networkError);
 
@@ -365,7 +369,6 @@ describe('PerpsConnectionProvider', () => {
           context: { name: 'PerpsConnectionProvider.connect', data: {} },
         });
       });
-      loggerErrorSpy.mockRestore();
     });
   });
 
