@@ -557,7 +557,19 @@ describe('fingerprint config', () => {
     expect(updatedFingerprint).toBe(originalFingerprint);
   });
 
-  it('hashes every patch when native package discovery fails', async () => {
+  it('falls back to a single dir source for .yarn/patches when native package discovery fails', async () => {
+    const { config } = await loadFingerprintConfig(false);
+
+    expect(getPatchSources(config)).toEqual([
+      {
+        type: 'dir',
+        filePath: patchesDirectory,
+        reasons: [patchSourceReason],
+      },
+    ]);
+  });
+
+  it('changes the fingerprint when a patch is edited without native package discovery', async () => {
     const { config: originalConfig } = await loadFingerprintConfig(false);
     const originalFingerprint = await createPatchFingerprint(originalConfig);
 
@@ -565,13 +577,6 @@ describe('fingerprint config', () => {
     const { config: updatedConfig } = await loadFingerprintConfig(false);
     const updatedFingerprint = await createPatchFingerprint(updatedConfig);
 
-    expect(getPatchSources(originalConfig)).toEqual([
-      {
-        type: 'dir',
-        filePath: patchesDirectory,
-        reasons: [patchSourceReason],
-      },
-    ]);
     expect(updatedFingerprint).not.toBe(originalFingerprint);
   });
 
