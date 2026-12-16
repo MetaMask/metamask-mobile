@@ -32,10 +32,6 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { strings } from '../../../../../../locales/i18n';
 import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
-import {
   SocialPostComposerView,
   SocialPostComposerViewSelectorsIDs,
 } from '../../../../Views/SocialLeaderboard/SocialPostComposerView';
@@ -67,7 +63,6 @@ const profileOverrides: DeepPartial<RootState> = {
             enabled: true,
             minimumVersion: '0.0.0',
           },
-          [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
           aiSocialLeaderboardEnabled: {
             enabled: true,
             minimumVersion: '0.0.0',
