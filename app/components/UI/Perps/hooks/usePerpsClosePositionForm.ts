@@ -58,6 +58,7 @@ import {
   limitAssetAmountDecimals,
   resolveTypedCloseAssetAmount,
 } from '../utils/assetAmountInput';
+import { formatPerpsFiat } from '../utils/formatUtils';
 import { matchesPerpsProvider } from '../utils/marketUtils';
 import { resolveOracleReferencePrice } from '../utils/orderUtils';
 import { toPerpsEntryAttribution } from '../utils/perpsAnalyticsAttribution';
@@ -1064,12 +1065,12 @@ export function usePerpsClosePositionForm(
         amount: '',
       },
     ).trimEnd();
-    const mustCloseFullBelowMinimumError = strings(
-      'perps.close_position.must_close_full_below_minimum',
-      {
-        minimum: minimumOrderAmount.toString(),
-      },
-    );
+    const mustCloseFullBelowMinimumError =
+      minimumOrderAmount !== undefined
+        ? strings('perps.close_position.must_close_full_below_minimum', {
+            minimum: formatPerpsFiat(minimumOrderAmount, { symbol: false }),
+          })
+        : undefined;
     const limitPriceTooFarError = strings(
       'perps.order.limit_price_modal.limit_price_too_far',
     );
@@ -1077,7 +1078,8 @@ export function usePerpsClosePositionForm(
     return validationResult.errors.filter(
       (err) =>
         err.startsWith(minimumAmountErrorPrefix) ||
-        err.startsWith(mustCloseFullBelowMinimumError) ||
+        (mustCloseFullBelowMinimumError !== undefined &&
+          err.startsWith(mustCloseFullBelowMinimumError)) ||
         err.startsWith(limitPriceTooFarError),
     );
   }, [validationResult.errors, minimumOrderAmount]);
