@@ -287,6 +287,7 @@ module.exports = function (baseConfig) {
               // getPublicKey in place. Redirect the app's own copy (only) to a
               // shim that re-exports it with the native getPublicKey.
               if (
+                false && // EXPERIMENT: native patches disabled
                 /^@noble\/curves\/secp256k1(\.js)?$/.test(moduleName) &&
                 context.originModulePath !== nobleCurvesShim
               ) {

@@ -10,6 +10,8 @@ import { hmacSha512, keccak256 } from '@metamask/native-utils';
 // app/shims/noble-curves-secp256k1.js), because @noble/curves v2 freezes the
 // curve objects and they can no longer be patched in place.
 
+// EXPERIMENT: noble native patches disabled
+if (false) {
 // Monkey patch hmacSha512 from @noble/hashes
 const nobleHashesHmac = require('@noble/hashes/hmac.js');
 const nobleHashesSha2 = require('@noble/hashes/sha2.js');
@@ -52,6 +54,8 @@ Object.assign(
   originalNobleHashesSha3Keccak256,
 );
 nobleHashesSha3.keccak_256 = patchedNobleHashesSha3Keccak256;
+
+}
 
 // Monkey patch keccak256 from js-sha3
 const jsSha3 = require('js-sha3');
