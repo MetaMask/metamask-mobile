@@ -334,7 +334,10 @@ const PerpsProChartPanel = ({
         height={PRO_CHART_HEIGHT}
         tpslLines={tpslLines}
         positionSize={existingPosition?.size}
-        szDecimals={marketData?.szDecimals}
+        // marketData still holds the previous market until the new fetch lands.
+        szDecimals={
+          marketData?.name === symbol ? marketData.szDecimals : undefined
+        }
         onCrosshairDataChange={setOhlcData}
         onLatestPriceChange={onLatestPriceChange}
         onResolved={handleAdvancedChartResolved}
@@ -480,7 +483,9 @@ const PerpsProChartPanel = ({
           providerId={providerId}
           symbol={symbol}
           positionSize={existingPosition?.size}
-          szDecimals={marketData?.szDecimals}
+          szDecimals={
+            marketData?.name === symbol ? marketData.szDecimals : undefined
+          }
           fallbackFetchMoreHistory={fetchMoreHistory}
         />
       )}
