@@ -76,17 +76,6 @@ function getColorClass(intensity: Intensity) {
   }
 }
 
-function getFlameColor(intensity: Intensity) {
-  switch (intensity) {
-    case 'warm':
-    case 'hot':
-    case 'blazing':
-      return flameColors[intensity];
-    default:
-      return undefined;
-  }
-}
-
 interface Props {
   value: number;
   displayText?: string;
@@ -111,7 +100,10 @@ export function FlameCounter({
   const { formatNumber } = useFormatters();
   const label = displayText ?? formatNumber(value);
   const colorClass = getColorClass(intensity);
-  const flameColor = getFlameColor(intensity);
+  const flameColor =
+    intensity === 'default' || intensity === 'muted'
+      ? undefined
+      : flameColors[intensity];
   const color = flameColor ?? tw.color(colorClass);
   const spokenLabel = accessibilityLabel?.(label);
 
