@@ -315,7 +315,7 @@ describe('NftDetails', () => {
     expect(getByText('€800.00')).toBeOnTheScreen();
   });
 
-  it('shows the floor price like a token amount for a crypto display currency', () => {
+  const setFloorPriceInEth = (native: number) => {
     mockUseParamsValues = {
       collectible: {
         ...TEST_COLLECTIBLE,
@@ -327,21 +327,37 @@ describe('NftDetails', () => {
               ...TEST_COLLECTIBLE.collection.floorAsk.price,
               amount: {
                 ...TEST_COLLECTIBLE.collection.floorAsk.price.amount,
-                native: 0.0626,
+                native,
               },
             },
           },
         },
       },
     };
+  };
+
+  it('shows the native floor price as is when the display currency is the network ticker', () => {
+    setFloorPriceInEth(0.0626);
 
     const { getByText } = renderScreen(
       QrScanner,
       { name: 'NftDetails' },
-      { state: buildCurrencyState('eth', 1) },
+      { state: buildCurrencyState('eth', 1.0025) },
     );
 
     expect(getByText('0.0626 ETH')).toBeOnTheScreen();
+  });
+
+  it('converts the floor price like a token amount for another crypto display currency', () => {
+    setFloorPriceInEth(0.0626);
+
+    const { getByText } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: buildCurrencyState('btc', 0.05) },
+    );
+
+    expect(getByText('0.00313 BTC')).toBeOnTheScreen();
   });
 
   it('copies the contract address when its copy icon is pressed', () => {

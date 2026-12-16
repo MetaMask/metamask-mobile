@@ -268,6 +268,10 @@ const NftDetails = () => {
     nativeValue: number,
     usdValue: number,
   ) => {
+    // The price service's ETH-to-ETH rate is not exactly 1, so skip the conversion.
+    if (ticker && currentCurrency.toLowerCase() === ticker.toLowerCase()) {
+      return formatDisplayCurrencyAmount(formatters, nativeValue, ticker);
+    }
     const numericVal = new BigNumber(nativeValue, 10);
     // if current currency is usd or if fetching conversion rate failed then always return USD value
     if (!selectedNativeConversionRate || currentCurrency === 'usd') {
