@@ -1222,5 +1222,67 @@ describe('CardHome', () => {
         queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
       ).not.toBeOnTheScreen();
     });
+
+    it('treats a premium vault funding row as linked and does not ask again', async () => {
+      const premiumAddress = '0xBFeC8c2b1ccea3931a1363E4CaC27352c1C908B7';
+      mockGetCapabilities.mockReturnValue({
+        ...defaultCapabilities,
+        supportsMoneyAccountLinking: true,
+      });
+      const { findByTestId, getByTestId, queryByTestId } = renderCardHomeView({
+        overrides: {
+          engine: {
+            backgroundState: {
+              ...linkableCardHomeOverrides.engine.backgroundState,
+              RemoteFeatureFlagController: {
+                remoteFeatureFlags: {
+                  ...linkableCardHomeOverrides.engine.backgroundState
+                    .RemoteFeatureFlagController.remoteFeatureFlags,
+                  moneyAccountPremiumVaultConfig: {
+                    chainId: '0x8f',
+                    boringVault: premiumAddress,
+                    tellerAddress: '0x2D49EA58A4C70b62c8B56DE971310d9e999c8117',
+                    accountantAddress:
+                      '0x7382c5b8B51B8C4f127B3123C1039581BAA5A06B',
+                    lensAddress: '0xA816ECd922de94c6879AD23B9A884dB257F20947',
+                    underlyingToken:
+                      '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+                  },
+                },
+              },
+              CardController: {
+                cardHomeData: {
+                  ...linkableCardHomeOverrides.engine.backgroundState
+                    .CardController.cardHomeData,
+                  fundingAssets: [
+                    {
+                      symbol: 'pvmUSD',
+                      name: 'Premium USD',
+                      address: premiumAddress,
+                      walletAddress: LINKABLE_MONEY_ACCOUNT_ADDRESS,
+                      decimals: 6,
+                      chainId: 'eip155:143',
+                      spendableBalance: '1',
+                      spendingCap: '1',
+                      priority: 1,
+                      status: 'active',
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      });
+
+      await findByTestId(CardHomeSelectors.MORE_BUTTON);
+      expect(getByTestId(CardHomeSelectors.MORE_BUTTON)).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+      ).not.toBeOnTheScreen();
+    });
   });
 });

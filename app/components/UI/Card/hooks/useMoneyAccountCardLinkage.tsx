@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useDispatch, useSelector } from 'react-redux';
@@ -15,7 +22,13 @@ import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 import Logger from '../../../../util/Logger';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
+import { MoneyAccountApiDataServiceQueryKeys } from '../../Money/queryKeys';
+import { resolveAdmittedDualLink } from '../../../../core/Engine/controllers/card-controller/utils/moneyAccountVaultApprovals';
+import type { MoneyVaultPositionLike } from '../../Money/utils/moneyVaultState';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../selectors/featureFlagController/gasFeesSponsored';
 import { selectCardFeatureFlag } from '../../../../selectors/featureFlagController/card';
 import {
@@ -209,6 +222,8 @@ export const useMoneyAccountCardLinkage = ({
 
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
+  const queryClient = useContext(QueryClientContext);
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
   const isCardAuthenticated = useSelector(selectIsCardAuthenticated);
   const isCardVerified = useSelector(selectIsCardVerified);
@@ -725,10 +740,43 @@ export const useMoneyAccountCardLinkage = ({
             is_revoke: isRevoke,
           },
         );
+        const cachedPositions =
+          action === 'link'
+            ? queryClient?.getQueryData<{
+                positions?: MoneyVaultPositionLike[];
+              }>([
+                MoneyAccountApiDataServiceQueryKeys.FETCH_POSITIONS,
+                primaryMoneyAccount.address.toLowerCase(),
+              ])?.positions
+            : undefined;
+        const admittedLink =
+          action === 'link'
+            ? await resolveAdmittedDualLink({
+                resolveCardOrangeWork: (
+                  Engine.context.CardController as {
+                    resolveCardOrangeWork?: (request: {
+                      work: string;
+                    }) => Promise<boolean>;
+                  }
+                ).resolveCardOrangeWork?.bind(Engine.context.CardController),
+                positions: cachedPositions,
+                baseVaultAddress: vaultConfig?.boringVault,
+                premiumVaultAddress: premiumVaultConfig?.boringVault,
+              })
+            : { kind: 'single' as const };
+        if (admittedLink.kind === 'defer') {
+          throw new Error('Money Account funding source is ambiguous');
+        }
         await Engine.context.CardController.linkMoneyAccountCard({
           moneyAccountAddress: primaryMoneyAccount.address,
           delegationAmountHuman:
             options?.delegationAmountHuman ?? BAANX_MAX_LIMIT,
+          ...(admittedLink.kind === 'both'
+            ? {
+                approveBothVaults: true,
+                fundedVault: admittedLink.fundedVault,
+              }
+            : {}),
         });
         trackMoneyAccountLinkingEvent(
           MetaMetricsEvents.CARD_MONEY_ACCOUNT_LINKING_COMPLETED,
@@ -816,6 +864,9 @@ export const useMoneyAccountCardLinkage = ({
       trackMoneyAccountLinkingEvent,
       isResidencyBlocked,
       isAlreadyDelegated,
+      premiumVaultConfig?.boringVault,
+      queryClient,
+      vaultConfig?.boringVault,
     ],
   );
 

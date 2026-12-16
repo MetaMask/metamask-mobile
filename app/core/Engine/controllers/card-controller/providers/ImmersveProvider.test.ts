@@ -96,6 +96,10 @@ function createProvider(
     ) => ImmersveFundingChannel | null;
     getSelectedCountry?: () => string | null;
     isMfaEnabled?: () => boolean;
+    getMoneyAccountVaultChannels?: () => {
+      standard: ImmersveFundingChannel | null;
+      premium: ImmersveFundingChannel | null;
+    };
   },
 ) {
   const service = {
@@ -117,6 +121,7 @@ function createProvider(
     findFundingChannelById: extras?.findFundingChannelById,
     getSelectedCountry: extras?.getSelectedCountry,
     isMfaEnabled: extras?.isMfaEnabled,
+    getMoneyAccountVaultChannels: extras?.getMoneyAccountVaultChannels,
   });
   return { provider, service };
 }
@@ -2127,6 +2132,129 @@ describe('ImmersveProvider', () => {
         expect.anything(),
       );
       expect(preparation.context).toEqual({ fundingSourceId: 'fs-money' });
+      expect(preparation.approvals).toBeUndefined();
+    });
+
+    it('prepareMoneyAccountLink approves both vaults and creates only the funded source', async () => {
+      const premium: ImmersveFundingChannel = {
+        ...MONEY_ACCOUNT_CHANNEL,
+        fundingChannelId: 'premium-channel',
+        tokenAddress: '0x2222222222222222222222222222222222222222',
+        assetId: 'eip155:143/erc20:0x2222222222222222222222222222222222222222',
+        symbol: 'pvmUSD',
+      };
+      const moneyAccountAddress = '0x000000000000000000000000000000000000dEaD';
+      const { provider, service } = createProvider(PROGRAM_CONFIG, {
+        getFundingChannel: () => MONEY_ACCOUNT_CHANNEL,
+        getMoneyAccountVaultChannels: () => ({
+          standard: MONEY_ACCOUNT_CHANNEL,
+          premium,
+        }),
+      });
+      service.get.mockResolvedValue({ items: [] });
+      service.post.mockResolvedValue({
+        id: 'fs-premium',
+        network: 'monad-mainnet',
+      });
+
+      const preparation = await provider.prepareMoneyAccountLink(
+        {
+          moneyAccountAddress,
+          amountHuman: '1',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        },
+        TOKENS,
+      );
+
+      expect(service.post).toHaveBeenCalledTimes(1);
+      expect(service.post).toHaveBeenCalledWith(
+        '/api/funding-sources',
+        expect.objectContaining({
+          fundingChannelId: 'premium-channel',
+          fundingAddress: moneyAccountAddress,
+        }),
+        TOKENS,
+      );
+      expect(preparation.approvals).toEqual([
+        expect.objectContaining({
+          vault: 'standard',
+          tokenAddress: MONEY_ACCOUNT_CHANNEL.tokenAddress,
+        }),
+        expect.objectContaining({
+          vault: 'premium',
+          tokenAddress: premium.tokenAddress,
+        }),
+      ]);
+      expect(preparation.context).toEqual({ fundingSourceId: 'fs-premium' });
+    });
+
+    it('prepareMoneyAccountLink stays on one source when the second vault channel is missing', async () => {
+      const { provider, service } = createProvider(PROGRAM_CONFIG, {
+        getFundingChannel: () => MONEY_ACCOUNT_CHANNEL,
+        getMoneyAccountVaultChannels: () => ({
+          standard: MONEY_ACCOUNT_CHANNEL,
+          premium: null,
+        }),
+        getSelectedCountry: () => 'NZ',
+      });
+      service.get.mockResolvedValue({ items: [] });
+      service.post.mockImplementation(async (path: string) => {
+        if (path === '/api/funding-sources') {
+          return {
+            id: 'fs-standard',
+            network: 'monad-mainnet',
+          };
+        }
+        return { prerequisites: [] };
+      });
+
+      const preparation = await provider.prepareMoneyAccountLink(
+        {
+          moneyAccountAddress: '0x000000000000000000000000000000000000dEaD',
+          amountHuman: '1',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        },
+        TOKENS,
+      );
+
+      expect(preparation.approvals).toBeUndefined();
+      expect(preparation.tokenAddress).toBe(MONEY_ACCOUNT_CHANNEL.tokenAddress);
+    });
+
+    it('resolveMoneyAccountFundingSource reuses an existing money source id', async () => {
+      const premium: ImmersveFundingChannel = {
+        ...MONEY_ACCOUNT_CHANNEL,
+        fundingChannelId: 'premium-channel',
+        tokenAddress: '0x2222222222222222222222222222222222222222',
+      };
+      const moneyAccountAddress = '0x000000000000000000000000000000000000dEaD';
+      const { provider, service } = createProvider(PROGRAM_CONFIG, {
+        getFundingChannel: () => MONEY_ACCOUNT_CHANNEL,
+        getMoneyAccountVaultChannels: () => ({
+          standard: MONEY_ACCOUNT_CHANNEL,
+          premium,
+        }),
+      });
+      service.get.mockResolvedValue({
+        items: [
+          {
+            id: 'fs-premium',
+            fundingChannelId: 'premium-channel',
+            fundingAddress: moneyAccountAddress,
+          },
+        ],
+      });
+
+      const source = await provider.resolveMoneyAccountFundingSource(
+        moneyAccountAddress,
+        TOKENS,
+        { existingId: 'fs-premium' },
+      );
+
+      expect(source.id).toBe('fs-premium');
+      expect(service.post).not.toHaveBeenCalled();
     });
 
     it('prepareMoneyAccountLink reuses a source listed with externalId', async () => {

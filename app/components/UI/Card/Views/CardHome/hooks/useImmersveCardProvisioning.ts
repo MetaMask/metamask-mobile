@@ -472,7 +472,7 @@ export function useImmersveCardProvisioning(
         }
         const id = await resolveImmersveFundingSourceId({
           fundingChannelId,
-          existingId: isMoneyAccountChannel ? undefined : existingId,
+          existingId,
           moneyAccountAddress,
         });
         if (cancelled) return;

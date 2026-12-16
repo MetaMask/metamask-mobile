@@ -675,6 +675,7 @@ describe('useImmersveCardProvisioning', () => {
           fundingChannelId: 'money-channel',
         },
       };
+      mockResolve.mockImplementation(async () => 'fs-resolved');
 
       renderHook(() => useImmersveCardProvisioning(provisioningData));
 
@@ -686,7 +687,7 @@ describe('useImmersveCardProvisioning', () => {
       });
       expect(mockResolve).toHaveBeenCalledWith({
         fundingChannelId: 'money-channel',
-        existingId: undefined,
+        existingId: 'fs-base',
         moneyAccountAddress: '0x000000000000000000000000000000000000dEaD',
       });
       expect(mockDispatch).toHaveBeenCalledWith({

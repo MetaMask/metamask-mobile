@@ -11,6 +11,25 @@ export interface OnChainAllowanceAndBalance {
   spendableBalance: string;
 }
 
+const ERC20_ALLOWANCE_ABI = [
+  'function allowance(address owner, address spender) view returns (uint256)',
+];
+
+/** Exact allowance. This does not read the balance or format it as a float. */
+export async function readErc20AllowanceRaw(
+  provider: ethers.providers.Provider,
+  tokenAddress: string,
+  owner: string,
+  spender: string,
+): Promise<ethers.BigNumber> {
+  const token = new ethers.Contract(
+    tokenAddress,
+    ERC20_ALLOWANCE_ABI,
+    provider,
+  );
+  return token.allowance(owner, spender);
+}
+
 export async function readErc20AllowanceAndBalance(
   provider: ethers.providers.Provider,
   tokenAddress: string,

@@ -72,6 +72,7 @@ describe('resolveImmersveFundingSourceId', () => {
     expect(id).toBe('fs-money');
     expect(mockResolveMoneyAccountFundingSourceId).toHaveBeenCalledWith(
       '0x000000000000000000000000000000000000dEaD',
+      { existingId: 'fs-stale', fundingChannelId: 'money-channel' },
     );
     expect(mockGetFundingSources).not.toHaveBeenCalled();
     expect(mockCreateFundingSource).not.toHaveBeenCalled();

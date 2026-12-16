@@ -17,7 +17,10 @@ export async function resolveImmersveFundingSourceId({
 }: ResolveFundingSourceParams): Promise<string> {
   const controller = Engine.context.CardController;
   if (moneyAccountAddress) {
-    return controller.resolveMoneyAccountFundingSourceId(moneyAccountAddress);
+    return controller.resolveMoneyAccountFundingSourceId(moneyAccountAddress, {
+      ...(existingId ? { existingId } : {}),
+      ...(fundingChannelId ? { fundingChannelId } : {}),
+    });
   }
   if (existingId) {
     return existingId;

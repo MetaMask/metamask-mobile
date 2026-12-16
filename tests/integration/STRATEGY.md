@@ -132,6 +132,7 @@ Do **not** put domain rollout plans, coverage estimates, or Real/Mocked inventor
 | Networks / Core UX | `[harnesses/networks/core-ux-use-cases.md](harnesses/networks/core-ux-use-cases.md)`                                     | `[harnesses/networks/STRATEGY.md](harnesses/networks/STRATEGY.md)`                 |
 | Notifications      | `[harnesses/notifications/notifications-use-cases.md](harnesses/notifications/notifications-use-cases.md)`               | `[harnesses/notifications/STRATEGY.md](harnesses/notifications/STRATEGY.md)`       |
 | Marketing consent  | [harnesses/marketing-consent/marketing-consent-use-cases.md](harnesses/marketing-consent/marketing-consent-use-cases.md) | [harnesses/marketing-consent/STRATEGY.md](harnesses/marketing-consent/STRATEGY.md) |
+| Card               | [harnesses/card/card-use-cases.md](harnesses/card/card-use-cases.md)                                                     | [harnesses/card/STRATEGY.md](harnesses/card/STRATEGY.md)                           |
 
 ## Where things live
 

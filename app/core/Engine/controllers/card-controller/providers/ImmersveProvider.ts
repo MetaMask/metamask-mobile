@@ -19,7 +19,11 @@ import {
   type ImmersveFundingTokenInfo,
 } from '../../../../../components/UI/Card/util/immersveFunding';
 import { deriveNextImmersveAction } from '../../../../../components/UI/Card/util/immersvePrerequisites';
-import { readErc20AllowanceAndBalance } from '../../../../../components/UI/Card/util/onChainAllowance';
+import {
+  readErc20AllowanceAndBalance,
+  readErc20AllowanceRaw,
+} from '../../../../../components/UI/Card/util/onChainAllowance';
+import type { MoneyAccountApprovalTarget } from '../utils/moneyAccountVaultApprovals';
 import { CardApiError } from '../services/BaanxService';
 import type { ImmersveService } from '../services/ImmersveService';
 import type { ImmersveProviderConfig } from '../services/immersve-config';
@@ -727,6 +731,10 @@ export class ImmersveProvider implements ICardProvider {
   private readonly findFundingChannelById: (
     channelId: string,
   ) => ImmersveFundingChannel | null;
+  private readonly getMoneyAccountVaultChannels: () => {
+    standard: ImmersveFundingChannel | null;
+    premium: ImmersveFundingChannel | null;
+  };
   private readonly hasFundingChannelLookup: boolean;
   private readonly getSelectedCountry: () => string | null;
   private readonly isMfaEnabled: () => boolean;
@@ -752,6 +760,7 @@ export class ImmersveProvider implements ICardProvider {
     getProgramConfig,
     getFundingChannel,
     findFundingChannelById,
+    getMoneyAccountVaultChannels,
     getSelectedCountry,
     isMfaEnabled,
   }: {
@@ -762,6 +771,10 @@ export class ImmersveProvider implements ICardProvider {
     findFundingChannelById?: (
       channelId: string,
     ) => ImmersveFundingChannel | null;
+    getMoneyAccountVaultChannels?: () => {
+      standard: ImmersveFundingChannel | null;
+      premium: ImmersveFundingChannel | null;
+    };
     getSelectedCountry?: () => string | null;
     isMfaEnabled?: () => boolean;
   }) {
@@ -770,6 +783,9 @@ export class ImmersveProvider implements ICardProvider {
     this.getProgramConfig = () => getProgramConfig?.() ?? {};
     this.getFundingChannel = getFundingChannel ?? (() => null);
     this.findFundingChannelById = findFundingChannelById ?? (() => null);
+    this.getMoneyAccountVaultChannels =
+      getMoneyAccountVaultChannels ??
+      (() => ({ standard: null, premium: null }));
     this.hasFundingChannelLookup = getFundingChannel !== undefined;
     this.getSelectedCountry = getSelectedCountry ?? (() => null);
     this.isMfaEnabled = isMfaEnabled ?? (() => false);
@@ -1045,9 +1061,14 @@ export class ImmersveProvider implements ICardProvider {
   async resolveMoneyAccountFundingSource(
     moneyAccountAddress: string,
     tokens: CardAuthTokens,
+    options?: { existingId?: string; fundingChannelId?: string },
   ): Promise<CardFundingSourceResult> {
-    const moneyAccount = this.fundingChannel;
-    if (!isMoneyAccountFundingChannel(moneyAccount)) {
+    const channels = this.#moneyAccountChannels();
+    const requested =
+      channels.find(
+        (channel) => channel.fundingChannelId === options?.fundingChannelId,
+      ) ?? this.fundingChannel;
+    if (!isMoneyAccountFundingChannel(requested)) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Money account card delegation is not supported for this provider',
@@ -1055,22 +1076,77 @@ export class ImmersveProvider implements ICardProvider {
     }
 
     const existing = await this.getFundingSources(tokens);
-    const match = existing.find(
+    const forAddress = (source: CardFundingSourceResult) =>
+      Boolean(
+        source.fundingAddress &&
+          areAddressesEqual(source.fundingAddress, moneyAccountAddress) &&
+          channels.some(
+            (channel) => channel.fundingChannelId === source.fundingChannelId,
+          ),
+      );
+    if (!options?.existingId && !options?.fundingChannelId) {
+      const active = existing.find(
+        (source) =>
+          source.fundingChannelId === requested.fundingChannelId &&
+          Boolean(
+            source.fundingAddress &&
+              areAddressesEqual(source.fundingAddress, moneyAccountAddress),
+          ),
+      );
+      return (
+        active ?? (await this.createFundingSource(tokens, moneyAccountAddress))
+      );
+    }
+    const kept = options.existingId
+      ? existing.find(
+          (source) => source.id === options.existingId && forAddress(source),
+        )
+      : undefined;
+    if (kept) {
+      return kept;
+    }
+    const onRequested = existing.find(
       (source) =>
-        source.fundingChannelId === moneyAccount.fundingChannelId &&
-        Boolean(
-          source.fundingAddress &&
-            areAddressesEqual(source.fundingAddress, moneyAccountAddress),
-        ),
+        source.fundingChannelId === requested.fundingChannelId &&
+        forAddress(source),
     );
-    return (
-      match ?? (await this.createFundingSource(tokens, moneyAccountAddress))
+    if (onRequested) {
+      return onRequested;
+    }
+    const addressMatches = existing.filter(forAddress);
+    if (!options.fundingChannelId && addressMatches.length !== 1) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money account funding source is ambiguous',
+      );
+    }
+    const [only] = addressMatches;
+    if (!options.fundingChannelId && only) {
+      return only;
+    }
+    return this.createFundingSource(
+      tokens,
+      moneyAccountAddress,
+      requested.fundingChannelId,
     );
+  }
+
+  #moneyAccountChannels(): ImmersveFundingChannel[] {
+    const { standard, premium } = this.getMoneyAccountVaultChannels();
+    const channels = [this.fundingChannel, standard, premium].filter(
+      (channel): channel is ImmersveFundingChannel =>
+        isMoneyAccountFundingChannel(channel),
+    );
+    const byId = new Map(
+      channels.map((channel) => [channel.fundingChannelId, channel]),
+    );
+    return [...byId.values()];
   }
 
   async createFundingSource(
     tokens: CardAuthTokens,
     fundingAddressOverride?: string,
+    fundingChannelIdOverride?: string,
   ): Promise<CardFundingSourceResult> {
     const accountId = tokens.cardholderAccountId;
     const fundingAddress = fundingAddressOverride ?? tokens.accountAddress;
@@ -1082,7 +1158,8 @@ export class ImmersveProvider implements ICardProvider {
     }
 
     try {
-      const fundingChannelId = this.requireFundingChannelId();
+      const fundingChannelId =
+        fundingChannelIdOverride ?? this.requireFundingChannelId();
       const response = await this.service.post<ImmersveFundingSourceResponse>(
         '/api/funding-sources',
         {
@@ -1108,6 +1185,16 @@ export class ImmersveProvider implements ICardProvider {
     params: PrepareMoneyAccountLinkParams,
     tokens: CardAuthTokens,
   ): Promise<MoneyAccountLinkPreparation> {
+    if (
+      params.approveBothVaults &&
+      Number.parseFloat(params.amountHuman) !== 0
+    ) {
+      const both = await this.#prepareBothMoneyAccountVaults(params, tokens);
+      if (both) {
+        return both;
+      }
+    }
+
     const moneyAccount = this.fundingChannel;
     if (!isMoneyAccountFundingChannel(moneyAccount)) {
       throw new CardProviderError(
@@ -1155,6 +1242,100 @@ export class ImmersveProvider implements ICardProvider {
    * onboarding approval screen and Card Home's useImmersveCardProvisioning
    * create the card once spending prerequisites are active.
    */
+  async #prepareBothMoneyAccountVaults(
+    params: PrepareMoneyAccountLinkParams,
+    tokens: CardAuthTokens,
+  ): Promise<MoneyAccountLinkPreparation | null> {
+    const { standard, premium } = this.getMoneyAccountVaultChannels();
+    const funded =
+      params.fundedVault === 'premium' ? premium : (standard ?? null);
+    if (
+      !standard ||
+      !premium ||
+      !funded ||
+      !isMoneyAccountFundingChannel(standard) ||
+      !isMoneyAccountFundingChannel(premium) ||
+      standard.caipChainId !== premium.caipChainId ||
+      areAddressesEqual(standard.tokenAddress, premium.tokenAddress)
+    ) {
+      return null;
+    }
+    const source = await this.resolveMoneyAccountFundingSource(
+      params.moneyAccountAddress,
+      tokens,
+      { fundingChannelId: funded.fundingChannelId },
+    );
+    const sourceChannel = this.#moneyAccountChannels().find(
+      (channel) => channel.fundingChannelId === source.fundingChannelId,
+    );
+    if (
+      !sourceChannel ||
+      !areAddressesEqual(sourceChannel.spenderAddress, funded.spenderAddress)
+    ) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money account funding source spender does not match its vault',
+      );
+    }
+    const approval = (
+      vault: 'standard' | 'premium',
+      channel: ImmersveFundingChannel,
+    ): MoneyAccountApprovalTarget => ({
+      vault,
+      tokenAddress: channel.tokenAddress,
+      spender: channel.spenderAddress,
+      decimals: channel.decimals,
+      caipChainId: channel.caipChainId,
+    });
+    return {
+      tokenAddress: funded.tokenAddress,
+      spender: funded.spenderAddress,
+      decimals: funded.decimals,
+      caipChainId: funded.caipChainId,
+      context: { fundingSourceId: source.id },
+      approvals: [approval('standard', standard), approval('premium', premium)],
+    };
+  }
+
+  async readMoneyAccountApprovalAllowances(
+    owner: string,
+    targets: MoneyAccountApprovalTarget[],
+  ): Promise<{ tokenAddress: string; spender: string; allowance: string }[]> {
+    const readings: {
+      tokenAddress: string;
+      spender: string;
+      allowance: string;
+    }[] = [];
+    for (const target of targets) {
+      const channel = this.#moneyAccountChannels().find(
+        (candidate) =>
+          candidate.caipChainId === target.caipChainId &&
+          areAddressesEqual(candidate.tokenAddress, target.tokenAddress),
+      );
+      const provider = channel
+        ? await this.createFundingNetworkProvider(channel.network, channel)
+        : null;
+      if (!provider) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          `Money Account allowance read is unavailable for ${target.tokenAddress}`,
+        );
+      }
+      const allowance = await readErc20AllowanceRaw(
+        provider,
+        target.tokenAddress,
+        owner,
+        target.spender,
+      );
+      readings.push({
+        tokenAddress: target.tokenAddress,
+        spender: target.spender,
+        allowance: allowance.toString(),
+      });
+    }
+    return readings;
+  }
+
   async completeMoneyAccountLink(
     params: CompleteMoneyAccountLinkParams,
     tokens: CardAuthTokens,
