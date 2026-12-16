@@ -3,7 +3,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import Fuse from 'fuse.js';
 import { strings } from '../../../../../../../locales/i18n';
-import { FiatCurrency } from '@consensys/on-ramp-sdk';
+import { FiatCurrency } from '@metamask/money-mvmt-sdk';
 import {
   createNavigationDetails,
   useParams,

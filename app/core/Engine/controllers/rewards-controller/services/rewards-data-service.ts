@@ -107,6 +107,24 @@ export class AccountAlreadyRegisteredError extends Error {
   }
 }
 
+/**
+ * Custom error for a refused campaign opt-in. `code` is the stable refusal code
+ * the rewards API puts in the response body (for example
+ * `SOCIAL_PROFILE_ALREADY_JOINED`), when the body carries one.
+ */
+export class CampaignOptInError extends Error {
+  status: number;
+
+  code?: string;
+
+  constructor(status: number, code?: string) {
+    super(`Opt-in to campaign failed: ${status}`);
+    this.name = 'CampaignOptInError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 const SERVICE_NAME = 'RewardsDataService';
 
 // Default timeout for all API requests (10 seconds)
@@ -1548,7 +1566,18 @@ export class RewardsDataService {
     }
 
     if (!response.ok) {
-      throw new Error(`Opt-in to campaign failed: ${response.status}`);
+      // The refusal code is optional: a body that is missing or not JSON
+      // still surfaces as the plain status error.
+      let code: string | undefined;
+      try {
+        const errorData: unknown = await response.json();
+        if (isRecord(errorData) && typeof errorData.code === 'string') {
+          code = errorData.code;
+        }
+      } catch {
+        code = undefined;
+      }
+      throw new CampaignOptInError(response.status, code);
     }
 
     return (await response.json()) as CampaignParticipantStatusDto;

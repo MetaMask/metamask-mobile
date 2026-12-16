@@ -1,7 +1,9 @@
-import { Order } from '@consensys/on-ramp-sdk';
+import { Order } from '@metamask/money-mvmt-sdk';
 import { FiatOrder } from '../../../../../reducers/fiatOrders';
 import {
   aggregatorOrderToFiatOrder,
+  MAX_ERROR_COUNT,
+  POLLING_FREQUENCY,
   POLLING_FRECUENCY_IN_SECONDS,
   processAggregatorOrder,
 } from './aggregator';
@@ -358,6 +360,7 @@ describe('processAggregatorOrder', () => {
       ...mockOrder,
       state: 'FAILED',
       lastTimeFetched: 1673886669600,
+      fetchErrorCount: 0,
       data: { ...mockOrder.data, status: 'FAILED' },
     });
   });
@@ -384,21 +387,27 @@ describe('processAggregatorOrder', () => {
       ...sellOrder,
       state: 'FAILED',
       lastTimeFetched: 1673886669600,
+      fetchErrorCount: 0,
       data: { ...sellOrder.data, status: 'FAILED' },
     });
   });
 
-  it('should return the same order if response is empty', async () => {
+  it('increments errorCount when the order response is empty', async () => {
     mockGetOrder.mockImplementation(() => null);
     jest.spyOn(Date, 'now').mockImplementation(() => 1673886669600);
 
     const updatedOrder = await processAggregatorOrder(mockOrder);
     expect(mockGetOrder).toHaveBeenCalledWith('test-id', '0x1234');
     expect(mockGetOrder).toHaveReturnedWith(null);
-    expect(updatedOrder).toEqual(mockOrder);
+    expect(updatedOrder).toEqual({
+      ...mockOrder,
+      errorCount: 1,
+      lastTimeFetched: 1673886669600,
+      fetchErrorCount: 1,
+    });
   });
 
-  it('should return the same order if there was an error', async () => {
+  it('increments errorCount when order processing throws', async () => {
     mockGetOrder.mockImplementation(() => {
       throw new Error('test error');
     });
@@ -406,7 +415,12 @@ describe('processAggregatorOrder', () => {
 
     const updatedOrder = await processAggregatorOrder(mockOrder);
     expect(mockGetOrder).toHaveBeenCalledWith('test-id', '0x1234');
-    expect(updatedOrder).toEqual(mockOrder);
+    expect(updatedOrder).toEqual({
+      ...mockOrder,
+      errorCount: 1,
+      lastTimeFetched: 1673886669600,
+      fetchErrorCount: 1,
+    });
   });
 
   it('should return the same object if the error backoff time has not passed', async () => {
@@ -450,6 +464,7 @@ describe('processAggregatorOrder', () => {
       ...orderWithErrors,
       errorCount: 0,
       lastTimeFetched: now,
+      fetchErrorCount: 0,
     });
   });
 
@@ -475,6 +490,7 @@ describe('processAggregatorOrder', () => {
       ...orderWithErrors,
       errorCount: 0,
       lastTimeFetched: now,
+      fetchErrorCount: 0,
     });
   });
 
@@ -526,6 +542,7 @@ describe('processAggregatorOrder', () => {
       ...orderWithPollingSecondsMinimum,
       errorCount: 0,
       lastTimeFetched: now,
+      fetchErrorCount: 0,
     });
   });
 
@@ -558,6 +575,304 @@ describe('processAggregatorOrder', () => {
       ...orderWithPollingSecondsMinimum,
       errorCount: 0,
       lastTimeFetched: now,
+      fetchErrorCount: 0,
+    });
+  });
+
+  describe('fetch error backoff', () => {
+    it('increments errorCount and sets lastTimeFetched when the order fetch fails', async () => {
+      const fetchedAt = 1_700_000_000_000;
+      jest.spyOn(Date, 'now').mockReturnValue(fetchedAt);
+      mockGetOrder.mockImplementation(() => {
+        throw new Error('provider removed');
+      });
+
+      const updatedOrder = await processAggregatorOrder({
+        ...mockOrder,
+        errorCount: 0,
+        lastTimeFetched: 0,
+      });
+
+      expect(updatedOrder.errorCount).toBe(1);
+      expect(updatedOrder.fetchErrorCount).toBe(1);
+      expect(updatedOrder.lastTimeFetched).toBe(fetchedAt);
+    });
+
+    it('stops errorCount at MAX_ERROR_COUNT after repeated fetch errors', async () => {
+      mockGetOrder.mockImplementation(() => {
+        throw new Error('provider removed');
+      });
+      let order: FiatOrder = {
+        ...mockOrder,
+        errorCount: 0,
+        lastTimeFetched: 0,
+      };
+
+      for (let attempt = 0; attempt < MAX_ERROR_COUNT + 1; attempt++) {
+        const nextNow =
+          (order.lastTimeFetched ?? 0) +
+          Math.pow(POLLING_FRECUENCY_IN_SECONDS, (order.errorCount ?? 0) + 1) *
+            1000 +
+          1;
+        jest.spyOn(Date, 'now').mockReturnValue(nextNow);
+
+        order = await processAggregatorOrder(order);
+      }
+
+      expect(order.errorCount).toBe(MAX_ERROR_COUNT);
+      expect(order.fetchErrorCount).toBe(MAX_ERROR_COUNT);
+    });
+
+    it('caps errorCount at MAX_ERROR_COUNT when a fetch fails', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+      mockGetOrder.mockImplementation(() => {
+        throw new Error('provider removed');
+      });
+
+      const updatedOrder = await processAggregatorOrder({
+        ...mockOrder,
+        errorCount: MAX_ERROR_COUNT,
+        fetchErrorCount: 0,
+        lastTimeFetched: 0,
+      });
+
+      expect(updatedOrder.errorCount).toBe(MAX_ERROR_COUNT);
+    });
+
+    it('does not lower an errorCount already above MAX_ERROR_COUNT when a fetch fails', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+      mockGetOrder.mockImplementation(() => {
+        throw new Error('provider removed');
+      });
+
+      const updatedOrder = await processAggregatorOrder({
+        ...mockOrder,
+        errorCount: MAX_ERROR_COUNT + 2,
+        fetchErrorCount: 0,
+        lastTimeFetched: 0,
+      });
+
+      expect(updatedOrder.errorCount).toBe(MAX_ERROR_COUNT + 2);
+    });
+
+    it('delays the next order fetch until the error backoff elapses', async () => {
+      const start = 1_000_000;
+      const pollingIntervalMs = POLLING_FREQUENCY;
+      const backoffMs = Math.pow(POLLING_FRECUENCY_IN_SECONDS, 1 + 1) * 1000;
+      const fetchTimestamps: number[] = [];
+      const frozenDateNow = Date.now;
+
+      jest.spyOn(Date, 'now').mockRestore();
+      Date.now = () => new Date().getTime();
+      jest.useFakeTimers();
+      jest.setSystemTime(start);
+
+      try {
+        mockGetOrder.mockImplementation(() => {
+          fetchTimestamps.push(Date.now());
+          throw new Error('provider removed');
+        });
+
+        let order: FiatOrder = {
+          ...mockOrder,
+          errorCount: 0,
+          lastTimeFetched: 0,
+        };
+
+        const tick = async () => {
+          order = await processAggregatorOrder(order);
+        };
+
+        await tick();
+
+        let elapsed = 0;
+        while (elapsed < backoffMs) {
+          await jest.advanceTimersByTimeAsync(pollingIntervalMs);
+          elapsed += pollingIntervalMs;
+          await tick();
+        }
+
+        expect(fetchTimestamps).toEqual([start, start + backoffMs]);
+        expect(fetchTimestamps[1] - fetchTimestamps[0]).toBeGreaterThan(
+          pollingIntervalMs,
+        );
+      } finally {
+        jest.useRealTimers();
+        Date.now = frozenDateNow;
+        mockGetOrder.mockReset();
+      }
+    });
+  });
+
+  describe('stop at MAX_ERROR_COUNT', () => {
+    it('does not fetch once fetchErrorCount reaches MAX_ERROR_COUNT', async () => {
+      const order = { ...mockOrder, fetchErrorCount: MAX_ERROR_COUNT };
+
+      const updatedOrder = await processAggregatorOrder(order);
+
+      expect(mockGetOrder).not.toHaveBeenCalled();
+      expect(updatedOrder).toBe(order);
+    });
+
+    it('fetches at MAX_ERROR_COUNT when forced', async () => {
+      mockGetOrder.mockImplementation(() => ({ ...mockOrder.data }));
+
+      await processAggregatorOrder(
+        { ...mockOrder, fetchErrorCount: MAX_ERROR_COUNT },
+        { forced: true },
+      );
+
+      expect(mockGetOrder).toHaveBeenCalledWith('test-id', '0x1234');
+    });
+
+    it('keeps polling a plain UNKNOWN order at errorCount MAX_ERROR_COUNT', async () => {
+      mockGetOrder.mockImplementation(() => ({
+        ...mockOrder.data,
+        status: 'UNKNOWN',
+      }));
+
+      await processAggregatorOrder({
+        ...mockOrder,
+        errorCount: MAX_ERROR_COUNT,
+        fetchErrorCount: 0,
+        lastTimeFetched: 0,
+      });
+
+      expect(mockGetOrder).toHaveBeenCalledWith('test-id', '0x1234');
+    });
+
+    it('resets fetchErrorCount on a successful reply', async () => {
+      mockGetOrder.mockImplementation(() => ({ ...mockOrder.data }));
+
+      const updatedOrder = await processAggregatorOrder({
+        ...mockOrder,
+        fetchErrorCount: MAX_ERROR_COUNT - 1,
+      });
+
+      expect(updatedOrder.fetchErrorCount).toBe(0);
+    });
+  });
+
+  describe('provider removed', () => {
+    const description = 'This provider is no longer available in MetaMask.';
+    const pendingOrder = {
+      ...mockOrder,
+      state: 'PENDING',
+      data: { ...mockOrder.data, status: 'PENDING' },
+    } as FiatOrder;
+
+    it('marks an UNKNOWN order final when statusReason is PROVIDER_REMOVED and keeps its stored data', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(1673886669700);
+      mockGetOrder.mockImplementation(() => ({
+        id: 'test-id',
+        status: 'UNKNOWN',
+        statusReason: 'PROVIDER_REMOVED',
+        statusDescription: description,
+        fiatAmount: 1,
+        cryptoCurrency: { symbol: 'XYZ' },
+        provider: { id: '/providers/other' },
+      }));
+
+      const updatedOrder = await processAggregatorOrder(pendingOrder);
+
+      expect(updatedOrder).toEqual({
+        ...pendingOrder,
+        lastTimeFetched: 1673886669700,
+        fetchErrorCount: 0,
+        providerRemoved: true,
+        statusDescription: description,
+        forceUpdate: false,
+      });
+    });
+
+    it('marks the order final on a forced fetch that returns PROVIDER_REMOVED', async () => {
+      mockGetOrder.mockImplementation(() => ({
+        id: 'test-id',
+        status: 'UNKNOWN',
+        statusReason: 'PROVIDER_REMOVED',
+        statusDescription: description,
+      }));
+
+      const updatedOrder = await processAggregatorOrder(pendingOrder, {
+        forced: true,
+      });
+
+      expect(updatedOrder).toMatchObject({
+        providerRemoved: true,
+        state: pendingOrder.state,
+        amount: pendingOrder.amount,
+        cryptocurrency: pendingOrder.cryptocurrency,
+        data: pendingOrder.data,
+      });
+    });
+
+    it('clears forceUpdate when the order is flagged providerRemoved', async () => {
+      mockGetOrder.mockImplementation(() => ({
+        id: 'test-id',
+        status: 'UNKNOWN',
+        statusReason: 'PROVIDER_REMOVED',
+        statusDescription: description,
+      }));
+
+      const updatedOrder = await processAggregatorOrder({
+        ...pendingOrder,
+        forceUpdate: true,
+      });
+
+      expect(updatedOrder.providerRemoved).toBe(true);
+      expect(updatedOrder.forceUpdate).toBe(false);
+    });
+
+    it('does not mark a PENDING order that also carries PROVIDER_REMOVED as final', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(2_000_000);
+      mockGetOrder.mockImplementation(() => ({
+        ...mockOrder.data,
+        status: 'PENDING',
+        statusReason: 'PROVIDER_REMOVED',
+        statusDescription: description,
+      }));
+
+      const updatedOrder = await processAggregatorOrder(pendingOrder);
+
+      expect(mockGetOrder).toHaveBeenCalledTimes(1);
+      expect(updatedOrder.providerRemoved).toBeUndefined();
+      expect(updatedOrder.statusDescription).toBeUndefined();
+    });
+
+    it('fetches a PENDING order that carries PROVIDER_REMOVED again on the next poll', async () => {
+      const fetchedAt = 2_000_000;
+      jest.spyOn(Date, 'now').mockReturnValue(fetchedAt + POLLING_FREQUENCY);
+      mockGetOrder.mockImplementation(() => ({
+        ...mockOrder.data,
+        status: 'PENDING',
+        statusReason: 'PROVIDER_REMOVED',
+        statusDescription: description,
+      }));
+
+      const updatedOrder = await processAggregatorOrder({
+        ...pendingOrder,
+        errorCount: 0,
+        lastTimeFetched: fetchedAt,
+      });
+
+      expect(mockGetOrder).toHaveBeenCalledTimes(1);
+      expect(updatedOrder.providerRemoved).toBeUndefined();
+      expect(updatedOrder.state).toBe('PENDING');
+    });
+
+    it('does not fetch a provider-removed order, even when forced', async () => {
+      const finalOrder = {
+        ...pendingOrder,
+        providerRemoved: true,
+        statusDescription: description,
+      };
+
+      const updatedOrder = await processAggregatorOrder(finalOrder, {
+        forced: true,
+      });
+
+      expect(mockGetOrder).not.toHaveBeenCalled();
+      expect(updatedOrder).toBe(finalOrder);
     });
   });
 });

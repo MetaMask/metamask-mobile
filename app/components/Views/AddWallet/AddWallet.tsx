@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Alert } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation, StackActions } from '@react-navigation/native';
@@ -17,6 +23,7 @@ import {
   IconSize,
   ListItem,
   ListItemVariant,
+  Spinner,
   Text,
   TextVariant,
   TitleStandard,
@@ -32,7 +39,6 @@ import { IMetaMetricsEvent } from '../../../core/Analytics/MetaMetrics.types';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
-import OnboardingFoxLoader from '../../UI/OnboardingFoxLoader/OnboardingFoxLoader';
 import { createNewSecretRecoveryPhrase } from '../../../actions/multiSrp';
 import Logger from '../../../util/Logger';
 import { AddWalletTestIds } from './AddWallet.testIds';
@@ -58,14 +64,27 @@ const AddWallet = () => {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
   const importOptionsSheetRef = useRef<BottomSheetRef>(null);
+  const isCreatingWalletRef = useRef(false);
+  const isMountedRef = useRef(true);
   const [showImportOptions, setShowImportOptions] = useState(false);
   const [isCreatingWallet, setIsCreatingWallet] = useState(false);
+
+  useEffect(
+    () => () => {
+      isMountedRef.current = false;
+    },
+    [],
+  );
 
   const openImportOptions = useCallback(() => {
     setShowImportOptions(true);
   }, []);
 
   const handleCreateWallet = useCallback(async () => {
+    if (isCreatingWalletRef.current) {
+      return;
+    }
+    isCreatingWalletRef.current = true;
     setIsCreatingWallet(true);
     try {
       const { words, entropySource } = await createNewSecretRecoveryPhrase();
@@ -74,12 +93,15 @@ const AddWallet = () => {
           MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_COMPLETED,
         ).build(),
       );
+      if (!isMountedRef.current) {
+        return;
+      }
       // Replace AddWallet with the backup flow (mirrors the hardware-wallet row
       // below) so the backup screens don't stack on top of this entry screen.
       // Swiping back or completing the flow then returns to the wallet instead
       // of this screen, and avoids the double transition of pushing onto it.
       navigation.dispatch(
-        StackActions.replace('ManualBackupStep1', {
+        StackActions.replace(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
           seedPhrase: words,
           keyringId: entropySource,
           isNewWallet: true,
@@ -87,6 +109,7 @@ const AddWallet = () => {
       );
     } catch (error) {
       Logger.error(error as Error, 'AddWallet: failed to create a new wallet');
+      isCreatingWalletRef.current = false;
       trackEvent(
         createEventBuilder(
           MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_FAILED,
@@ -97,6 +120,9 @@ const AddWallet = () => {
           })
           .build(),
       );
+      if (!isMountedRef.current) {
+        return;
+      }
       setIsCreatingWallet(false);
       Alert.alert(
         strings('multichain_accounts.create_wallet_error_title'),
@@ -206,7 +232,14 @@ const AddWallet = () => {
   );
 
   if (isCreatingWallet) {
-    return <OnboardingFoxLoader />;
+    return (
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={tw.style('flex-1 items-center justify-center bg-default')}
+      >
+        <Spinner />
+      </SafeAreaView>
+    );
   }
 
   return (

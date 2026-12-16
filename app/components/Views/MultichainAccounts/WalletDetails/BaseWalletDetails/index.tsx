@@ -98,6 +98,7 @@ export const BaseWalletDetails = ({
     if (srpIndex !== 1 && keyringId) {
       navigation.navigate('ManualBackupStep1', {
         isNewWallet: true,
+        backupFlow: true,
         keyringId,
       });
       return;
@@ -140,7 +141,7 @@ export const BaseWalletDetails = ({
     setIsLoading(true);
 
     // Create account immediately without delay
-    handleCreateAccount();
+    handleCreateAccount().catch(() => undefined);
   }, [handleCreateAccount]);
 
   // Render account group item

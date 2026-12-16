@@ -15,16 +15,16 @@ const pack: ListedPack = {
 };
 
 function renderTile(overrides: Partial<ListedPack> = {}) {
-  const onOpenDetail = jest.fn();
-  const onOpenBuy = jest.fn();
+  const onPress = jest.fn();
+  const onBuyPress = jest.fn();
   render(
     <PackListingTile
       pack={{ ...pack, ...overrides }}
-      onOpenDetail={onOpenDetail}
-      onOpenBuy={onOpenBuy}
+      onPress={onPress}
+      onBuyPress={onBuyPress}
     />,
   );
-  return { onOpenDetail, onOpenBuy };
+  return { onPress, onBuyPress };
 }
 
 const opensLabel = strings('collectibles.home.opens', {
@@ -40,7 +40,7 @@ describe('PackListingTile', () => {
     expect(screen.getByText('1,234')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('collectibles.packs.open_price', { price: '$25.00' }),
+        strings('collectibles.packs.open_price', { price: '$25' }),
       ),
     ).toBeOnTheScreen();
   });
@@ -93,14 +93,14 @@ describe('PackListingTile', () => {
       screen.getByLabelText(
         strings('collectibles.packs.open_pack_price', {
           name: 'Lorem ipsum',
-          price: '$25.00',
+          price: '$25',
         }),
       ),
     ).toBeOnTheScreen();
   });
 
   it('shows the art of a new pack after the previous art failed', () => {
-    const handlers = { onOpenDetail: jest.fn(), onOpenBuy: jest.fn() };
+    const handlers = { onPress: jest.fn(), onBuyPress: jest.fn() };
     render(
       <PackListingTile
         pack={{ ...pack, imageUrl: 'https://example.com/a.png' }}
@@ -154,26 +154,26 @@ describe('PackListingTile', () => {
         ),
     ],
   ])('opens the detail from the %s', (_target, getTarget) => {
-    const { onOpenDetail, onOpenBuy } = renderTile();
+    const { onPress, onBuyPress } = renderTile();
 
     fireEvent.press(getTarget());
 
-    expect(onOpenDetail).toHaveBeenCalledWith(
+    expect(onPress).toHaveBeenCalledWith(
       expect.objectContaining({ code: pack.code }),
     );
-    expect(onOpenBuy).not.toHaveBeenCalled();
+    expect(onBuyPress).not.toHaveBeenCalled();
   });
 
   it('opens the buy flow from the price button', () => {
-    const { onOpenDetail, onOpenBuy } = renderTile();
+    const { onPress, onBuyPress } = renderTile();
 
     fireEvent.press(
       screen.getByTestId(collectiblesTestIds.packsTileBuy(pack.code)),
     );
 
-    expect(onOpenBuy).toHaveBeenCalledWith(
+    expect(onBuyPress).toHaveBeenCalledWith(
       expect.objectContaining({ code: pack.code }),
     );
-    expect(onOpenDetail).not.toHaveBeenCalled();
+    expect(onPress).not.toHaveBeenCalled();
   });
 });

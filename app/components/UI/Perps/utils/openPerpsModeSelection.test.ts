@@ -36,16 +36,16 @@ describe('openPerpsModeSelection', () => {
     openPerpsModeSelection(
       { navigate },
       {
-        entry: 'home',
-        source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        entry: 'market',
+        source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
       },
     );
 
     expect(navigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
       screen: Routes.PERPS.MODALS.MODE_SELECTION,
       params: {
-        entry: 'home',
-        source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        entry: 'market',
+        source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
       },
     });
   });
@@ -63,8 +63,8 @@ describe('openPerpsModeSelectionIfNeeded', () => {
     const opened = await openPerpsModeSelectionIfNeeded(
       { navigate },
       {
-        entry: 'home',
-        source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        entry: 'market',
+        source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
       },
     );
 
@@ -72,8 +72,8 @@ describe('openPerpsModeSelectionIfNeeded', () => {
     expect(navigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
       screen: Routes.PERPS.MODALS.MODE_SELECTION,
       params: {
-        entry: 'home',
-        source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        entry: 'market',
+        source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
       },
     });
   });

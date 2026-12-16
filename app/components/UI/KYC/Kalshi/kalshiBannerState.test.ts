@@ -1,13 +1,14 @@
 import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import {
   getKalshiBannerState,
+  isKalshiStepUp,
   readKalshiStepUpRequired,
 } from './kalshiBannerState';
 
 const mockRefreshStep = jest.fn();
 const mockVendors: Record<
   string,
-  { step: KycStepObject; status: KycStepStatus }
+  { step: KycStepObject; status: KycStepStatus; reasons?: readonly string[] }
 > = {};
 
 jest.mock('../../../../core/Engine', () => ({
@@ -28,17 +29,54 @@ jest.mock('../../../../util/Logger', () => ({
 describe('getKalshiBannerState', () => {
   it.each([
     [undefined, undefined, 'getStarted'],
-    [null, null, 'getStarted'],
-    ['sumsub', 'none', 'needMoreInfo'],
-    ['sumsub', 'retry', 'stepUp'],
-    ['decision', 'retry', 'needMoreInfo'],
-    ['decision', 'pending', 'verifying'],
-    ['decision', 'approved', 'verified'],
-    ['decision', 'rejected', 'cantVerify'],
-  ] as const)('maps step %s with status %s to %s', (step, status, expected) => {
-    expect(getKalshiBannerState(step ? { id: step } : step, status)).toBe(
-      expected,
-    );
+    [null, undefined, 'getStarted'],
+    ['none', [], 'getStarted'],
+    ['pending', [], 'verifying'],
+    ['approved', [], 'verified'],
+    ['rejected', [], 'cantVerify'],
+    ['rejected', ['document_expired'], 'cantVerify'],
+    ['rejected', ['sanctions', 'compliance'], 'cantVerify'],
+  ] as const)('maps status %s with reasons %s', (status, reasons, expected) => {
+    expect(getKalshiBannerState(status, reasons)).toBe(expected);
+  });
+
+  // kyc-api reports `none` only before the user submits, so the step says
+  // whether the user hasn't started onboarding yet or is part way through.
+  // Once submitted, kyc-api reports `pending`, never `none` at `decision`.
+  it.each([
+    [null, 'getStarted'],
+    [{ id: 'mfa' }, 'getStarted'],
+    [{ id: 'terms' }, 'getStarted'],
+    [{ id: 'kalshi_email_link' }, 'needMoreInfo'],
+    [{ id: 'kalshi_phone_link' }, 'needMoreInfo'],
+    [{ id: 'kalshi_mfa_challenge' }, 'needMoreInfo'],
+    [{ id: 'sumsub' }, 'needMoreInfo'],
+    [{ id: 'error' }, 'needMoreInfo'],
+  ] as const)('maps status none at step %o', (step, expected) => {
+    expect(getKalshiBannerState('none', [], step)).toBe(expected);
+  });
+
+  it.each([
+    [[], 'retryGeneric'],
+    [undefined, 'retryGeneric'],
+    [['other'], 'retryGeneric'],
+    [['unknown_reason'], 'retryGeneric'],
+    [['poa_required'], 'retryGeneric'],
+    [['document_required'], 'retryIdentity'],
+    [['document_resubmit'], 'retryIdentity'],
+    [['document_resubmit', 'selfie_resubmit'], 'retryIdentity'],
+    [['selfie_required'], 'retrySelfie'],
+    [['selfie_resubmit'], 'retrySelfie'],
+    [['invalid_address'], 'retryDetails'],
+    [['invalid_ssn'], 'retryDetails'],
+    [['document_resubmit', 'invalid_address'], 'retryList'],
+    [['edd_required'], 'retryStepUp'],
+    [['edd_required', 'selfie_required'], 'retryStepUp'],
+    [['edd_required', 'document_required'], 'retryStepUp'],
+    [['edd_required', 'selfie_resubmit'], 'retryStepUp'],
+    [['edd_required', 'document_resubmit'], 'retryStepUp'],
+  ] as const)('maps retry status with reasons %s', (reasons, expected) => {
+    expect(getKalshiBannerState('retry', reasons)).toBe(expected);
   });
 });
 
@@ -53,7 +91,11 @@ describe('readKalshiStepUpRequired', () => {
 
   it('reads the step from kyc-api instead of trusting a cached answer', async () => {
     expect(mockVendors.kalshi).toBeUndefined();
-    mockVendors.kalshi = { step: { id: 'mfa' }, status: 'retry' };
+    mockVendors.kalshi = {
+      step: { id: 'mfa' },
+      status: 'retry',
+      reasons: ['edd_required', 'selfie_required'],
+    };
 
     await expect(readKalshiStepUpRequired()).resolves.toBe(true);
     expect(mockRefreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
@@ -71,4 +113,25 @@ describe('readKalshiStepUpRequired', () => {
 
     await expect(readKalshiStepUpRequired()).resolves.toBe(false);
   });
+});
+
+describe('isKalshiStepUp', () => {
+  it.each([
+    ['retry', ['edd_required', 'selfie_required'], true],
+    ['retry', ['document_required', 'edd_required'], true],
+    ['retry', ['edd_required', 'selfie_resubmit'], true],
+    ['retry', ['edd_required', 'document_resubmit'], true],
+    ['retry', ['edd_required'], true],
+    ['retry', ['selfie_required'], false],
+    ['retry', ['document_resubmit', 'selfie_resubmit'], false],
+    ['retry', [], false],
+    ['retry', undefined, false],
+    ['pending', ['edd_required', 'selfie_required'], false],
+    ['approved', ['edd_required', 'selfie_required'], false],
+  ] as const)(
+    'status %s with reasons %s is a step-up: %s',
+    (status, reasons, expected) => {
+      expect(isKalshiStepUp(status, reasons)).toBe(expected);
+    },
+  );
 });
