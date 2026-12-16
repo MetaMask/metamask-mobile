@@ -42,9 +42,10 @@ import { useBalance } from '../../../hooks/useBalance';
 import { useVenueStatus } from '../../../hooks/useVenueStatus';
 import {
   getOppositePositionNote,
-  oppositeOutcomeSide,
+  resolveOppositePositionSideLabels,
 } from './oppositePositionNote';
 import { useOppositePosition } from './useOppositePosition';
+import { KALSHI_VENUE_ID } from '../../../adapters/remote/KalshiRemoteAdapter';
 import { usePredictImplementation } from '../../../implementation';
 import { getVenueCapabilitySource } from '../../../capabilities/venueCapabilities';
 import { PredictError, PredictErrorCode } from '../../../errors';
@@ -354,7 +355,13 @@ export const PredictOrderFlowSheet = ({
     venueId: intent.venueId,
     marketId: intent.marketId,
     side: intent.side,
-    enabled: intent.action === 'buy' && showOrderControls,
+    // Opposite-side netting is Kalshi-specific; a stale sheet must not
+    // keep paginating the previous Venue's Positions.
+    enabled:
+      intent.action === 'buy' &&
+      showOrderControls &&
+      !isStale &&
+      intent.venueId === KALSHI_VENUE_ID,
   });
   const balanceQuery = useBalance(intent.venueId);
   const availableBalance = balanceQuery.data?.available;
@@ -994,14 +1001,15 @@ export const PredictOrderFlowSheet = ({
     ) {
       return undefined;
     }
-    const heldSide = oppositeOutcomeSide(intent.side);
-    const heldSideLabel =
-      oppositePosition.context?.outcomeLabel ??
-      intent.oppositeOutcomeSideLabel ??
-      strings(`predict_next.portfolio.outcome_side.${heldSide}`);
-    const boughtSideLabel =
-      intent.outcomeSideLabel ??
-      strings(`predict_next.portfolio.outcome_side.${intent.side}`);
+    const { heldSideLabel, boughtSideLabel } =
+      resolveOppositePositionSideLabels({
+        boughtSide: intent.side,
+        boughtLabels: [intent.outcomeSideLabel],
+        heldLabels: [
+          intent.oppositeOutcomeSideLabel,
+          oppositePosition.context?.outcomeLabel,
+        ],
+      });
     return getOppositePositionNote({
       heldShares: oppositePosition.shares,
       orderShares: buyPreview.estimatedContracts,

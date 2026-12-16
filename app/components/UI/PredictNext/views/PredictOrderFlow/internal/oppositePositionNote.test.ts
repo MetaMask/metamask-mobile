@@ -8,6 +8,7 @@ import {
   findOppositeOpenPosition,
   getOppositePositionNote,
   oppositeOutcomeSide,
+  resolveOppositePositionSideLabels,
 } from './oppositePositionNote';
 
 const VENUE_ID = 'kalshi' as PredictVenueId;
@@ -89,6 +90,58 @@ describe('findOppositeOpenPosition', () => {
 
   it('returns undefined without Positions', () => {
     expect(findOppositeOpenPosition([], identity)).toBeUndefined();
+  });
+});
+
+describe('resolveOppositePositionSideLabels', () => {
+  it('uses the first non-blank label in precedence order', () => {
+    expect(
+      resolveOppositePositionSideLabels({
+        boughtSide: 'yes',
+        boughtLabels: ['Draw', 'Tie'],
+        heldLabels: ['Down', 'No'],
+      }),
+    ).toEqual({ heldSideLabel: 'Down', boughtSideLabel: 'Draw' });
+  });
+
+  it('trims labels and skips blank candidates before falling back', () => {
+    expect(
+      resolveOppositePositionSideLabels({
+        boughtSide: 'yes',
+        boughtLabels: ['  Up  '],
+        heldLabels: ['', '   ', ' Down '],
+      }),
+    ).toEqual({ heldSideLabel: 'Down', boughtSideLabel: 'Up' });
+  });
+
+  it('falls back to the localized binary sides for blank labels', () => {
+    expect(
+      resolveOppositePositionSideLabels({
+        boughtSide: 'yes',
+        boughtLabels: ['', '   '],
+        heldLabels: [],
+      }),
+    ).toEqual({ heldSideLabel: 'No', boughtSideLabel: 'Yes' });
+  });
+
+  it('replaces matching labels with the localized binary sides', () => {
+    expect(
+      resolveOppositePositionSideLabels({
+        boughtSide: 'yes',
+        boughtLabels: ['Wolves'],
+        heldLabels: ['wolves'],
+      }),
+    ).toEqual({ heldSideLabel: 'No', boughtSideLabel: 'Yes' });
+  });
+
+  it('keeps distinct labels such as Up and Down', () => {
+    expect(
+      resolveOppositePositionSideLabels({
+        boughtSide: 'yes',
+        boughtLabels: ['Up'],
+        heldLabels: ['Down'],
+      }),
+    ).toEqual({ heldSideLabel: 'Down', boughtSideLabel: 'Up' });
   });
 });
 

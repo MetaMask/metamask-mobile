@@ -38,6 +38,62 @@ export const findOppositeOpenPosition = (
   );
 };
 
+const firstNonEmptyLabel = (
+  labels: readonly (string | undefined)[],
+): string | undefined => {
+  for (const label of labels) {
+    const trimmed = label?.trim();
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+  return undefined;
+};
+
+export interface OppositePositionLabelParams {
+  /** The side being bought. */
+  boughtSide: PredictOutcomeSide;
+  /** Candidate bought-side labels in precedence order. */
+  boughtLabels: readonly (string | undefined)[];
+  /** Candidate held-side labels in precedence order. */
+  heldLabels: readonly (string | undefined)[];
+}
+
+export interface OppositePositionSideLabels {
+  heldSideLabel: string;
+  boughtSideLabel: string;
+}
+
+/**
+ * The side labels the note names the two Outcomes with. The first non-blank
+ * candidate wins; a missing candidate falls back to the localized side. When
+ * both sides resolve to the same label (Kalshi repeats team, date, or text
+ * labels on both Outcomes), the localized binary sides distinguish them
+ * instead.
+ */
+export const resolveOppositePositionSideLabels = ({
+  boughtSide,
+  boughtLabels,
+  heldLabels,
+}: OppositePositionLabelParams): OppositePositionSideLabels => {
+  const heldSide = oppositeOutcomeSide(boughtSide);
+  const localizedHeld = strings(
+    `predict_next.portfolio.outcome_side.${heldSide}`,
+  );
+  const localizedBought = strings(
+    `predict_next.portfolio.outcome_side.${boughtSide}`,
+  );
+  const heldSideLabel = firstNonEmptyLabel(heldLabels) ?? localizedHeld;
+  const boughtSideLabel = firstNonEmptyLabel(boughtLabels) ?? localizedBought;
+  if (heldSideLabel.toLowerCase() === boughtSideLabel.toLowerCase()) {
+    return {
+      heldSideLabel: localizedHeld,
+      boughtSideLabel: localizedBought,
+    };
+  }
+  return { heldSideLabel, boughtSideLabel };
+};
+
 export interface OppositePositionNoteParams {
   /** The held opposite-side Position's exact share count. */
   heldShares: PredictAmount;
