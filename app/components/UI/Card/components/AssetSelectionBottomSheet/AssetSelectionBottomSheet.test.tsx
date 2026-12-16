@@ -54,9 +54,32 @@ jest.mock('../../sdk', () => ({
   }),
 }));
 
-const mockShowToast = jest.fn();
-
-jest.mock('../../../../../component-library/components/Toast');
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  const ReactActual = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  const BottomSheet = ReactActual.forwardRef(
+    (
+      {
+        children,
+      }: {
+        children?: React.ReactNode;
+      },
+      ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void }>,
+    ) => {
+      ReactActual.useImperativeHandle(ref, () => ({
+        onCloseBottomSheet: (cb?: () => void) => cb?.(),
+      }));
+      return ReactActual.createElement(View, null, children);
+    },
+  );
+  BottomSheet.displayName = 'BottomSheet';
+  return {
+    ...actual,
+    BottomSheet,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 const mockTrackEvent = jest.fn();
 const mockCreateEventBuilder = jest.fn();
@@ -97,9 +120,13 @@ const mockTw = Object.assign(
   },
 );
 
-jest.mock('@metamask/design-system-twrnc-preset', () => ({
-  useTailwind: () => mockTw,
-}));
+jest.mock('@metamask/design-system-twrnc-preset', () => {
+  const actual = jest.requireActual('@metamask/design-system-twrnc-preset');
+  return {
+    ...actual,
+    useTailwind: () => mockTw,
+  };
+});
 
 jest.mock('@shopify/flash-list', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -111,6 +138,7 @@ import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { CaipChainId } from '@metamask/utils';
 import { SolScope } from '@metamask/keyring-api';
+import { toast } from '@metamask/design-system-react-native';
 import AssetSelectionBottomSheet from './AssetSelectionBottomSheet';
 import { AssetSelectionBottomSheetTestIds } from './AssetSelectionBottomSheet.testIds';
 import {
@@ -119,27 +147,13 @@ import {
   DelegationSettingsResponse,
 } from '../../types';
 import Routes from '../../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../../component-library/components/Toast';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { useUpdateFundingPriority } from '../../hooks/useUpdateFundingPriority';
 import { useCardHomeData } from '../../hooks/useCardHomeData';
 import { getAssetBalanceKey } from '../../util/getAssetBalanceKey';
+import I18n from '../../../../../../locales/i18n';
 
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
-
-// Wrapper component to provide Toast context
-const renderWithToastContext = (component: React.ReactElement) =>
-  render(
-    <ToastContext.Provider
-      value={{
-        toastRef: {
-          current: { showToast: mockShowToast, closeToast: jest.fn() },
-        },
-      }}
-    >
-      {component}
-    </ToastContext.Provider>,
-  );
 
 // Helper function to create mock token
 const createMockToken = (
@@ -224,7 +238,7 @@ const setupComponent = (paramsOverrides: Record<string, unknown> = {}) => {
     data: { delegationSettings },
   });
 
-  return renderWithToastContext(<AssetSelectionBottomSheet />);
+  return render(<AssetSelectionBottomSheet />);
 };
 
 describe('AssetSelectionBottomSheet', () => {
@@ -652,6 +666,20 @@ describe('AssetSelectionBottomSheet', () => {
       expect(zeroBalanceElements[0]).toBeOnTheScreen();
       expect(getByText('0 USDC')).toBeOnTheScreen();
     });
+
+    it('uses the narrow dollar symbol for the zero fallback in Portuguese', () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'pt';
+
+      const { queryByText } = setupComponent({
+        tokensWithAllowances: [createMockToken()],
+        delegationSettings: createMockDelegationSettings(),
+      });
+
+      I18n.locale = originalLocale;
+      expect(queryByText(/US\$/u)).toBeNull();
+      expect(queryByText(/^\$\s0,00$/u)).toBeOnTheScreen();
+    });
   });
 
   describe('token selection', () => {
@@ -750,9 +778,11 @@ describe('AssetSelectionBottomSheet', () => {
         { timeout: 3000 },
       );
 
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Spend priority updated successfully' }],
+          title: 'Spend priority updated successfully',
+          severity: 'success',
+          showCloseButton: false,
         }),
       );
     });
@@ -797,9 +827,11 @@ describe('AssetSelectionBottomSheet', () => {
 
       await waitFor(
         () => {
-          expect(mockShowToast).toHaveBeenCalledWith(
+          expect(toast).toHaveBeenCalledWith(
             expect.objectContaining({
-              labelOptions: [{ label: 'Failed to update spend priority' }],
+              title: 'Failed to update spend priority',
+              severity: 'danger',
+              showCloseButton: false,
             }),
           );
         },
@@ -830,9 +862,11 @@ describe('AssetSelectionBottomSheet', () => {
 
       await waitFor(
         () => {
-          expect(mockShowToast).toHaveBeenCalledWith(
+          expect(toast).toHaveBeenCalledWith(
             expect.objectContaining({
-              labelOptions: [{ label: 'Failed to update spend priority' }],
+              title: 'Failed to update spend priority',
+              severity: 'danger',
+              showCloseButton: false,
             }),
           );
         },
@@ -1024,7 +1058,7 @@ describe('AssetSelectionBottomSheet', () => {
         delegationSettings,
       });
 
-      expect(getByText('Money account')).toBeOnTheScreen();
+      expect(getByText('MetaMask Money')).toBeOnTheScreen();
       expect(queryByText(/0xaa\.\.\./)).not.toBeOnTheScreen();
     });
 
@@ -1058,7 +1092,7 @@ describe('AssetSelectionBottomSheet', () => {
         delegationSettings,
       });
 
-      expect(getByText('Money account')).toBeOnTheScreen();
+      expect(getByText('MetaMask Money')).toBeOnTheScreen();
       expect(getByText(/0x1234\.\.\./)).toBeOnTheScreen();
     });
   });

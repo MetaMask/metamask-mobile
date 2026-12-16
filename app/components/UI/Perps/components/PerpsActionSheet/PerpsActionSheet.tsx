@@ -6,6 +6,7 @@ import {
   IconColor,
   IconSize,
   ListItem,
+  Spinner,
 } from '@metamask/design-system-react-native';
 import type { PerpsActionSheetProps } from './PerpsActionSheet.types';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
@@ -18,9 +19,11 @@ function PerpsActionSheet<T extends string>({
   title,
   options,
   onSelectAction,
+  pendingAction,
   sheetRef: externalSheetRef,
   testID,
 }: PerpsActionSheetProps<T>) {
+  const isPending = pendingAction !== undefined;
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const internalSheetRef = useRef<BottomSheetRef>(null);
   const sheetRef = externalSheetRef || internalSheetRef;
@@ -52,23 +55,34 @@ function PerpsActionSheet<T extends string>({
       <BottomSheetHeaderGlass isGlass={isGlassHeader} onClose={handleClose}>
         {title}
       </BottomSheetHeaderGlass>
-      {options.map((option) => (
-        <ListItem
-          key={option.action}
-          isInteractive
-          avatar={
-            <Icon
-              name={option.iconName}
-              size={IconSize.Md}
-              color={IconColor.IconDefault}
-            />
-          }
-          title={option.label}
-          description={option.description}
-          onPress={() => handleActionPress(option.action)}
-          testID={option.testID}
-        />
-      ))}
+      {options.map((option) => {
+        const isPendingOption = option.action === pendingAction;
+        return (
+          <ListItem
+            key={option.action}
+            isInteractive
+            disabled={isPending}
+            accessibilityState={{ disabled: isPending, busy: isPendingOption }}
+            className={isPending && !isPendingOption ? 'opacity-50' : undefined}
+            avatar={
+              <Icon
+                name={option.iconName}
+                size={IconSize.Md}
+                color={IconColor.IconDefault}
+              />
+            }
+            title={option.label}
+            description={option.description}
+            endAccessory={
+              isPendingOption ? (
+                <Spinner testID={`${option.testID}-spinner`} />
+              ) : undefined
+            }
+            onPress={() => handleActionPress(option.action)}
+            testID={option.testID}
+          />
+        );
+      })}
     </BottomSheet>
   );
 }

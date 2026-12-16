@@ -7,11 +7,26 @@ import {
 } from '@metamask/design-system-react-native';
 import { PERPS_CONSTANTS, type Position } from '@metamask/perps-controller';
 import React from 'react';
+import { useSelector } from 'react-redux';
 import {
   PerpsAdjustMarginBottomSheetSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
 } from '../../Perps.testIds';
 import PerpsAdjustMarginBottomSheet from './PerpsAdjustMarginBottomSheet';
+import { selectPerpsCrossMarginEnabledFlag } from '../../selectors/featureFlags';
+
+let mockCrossMarginEnabled = false;
+
+jest.mock('react-redux', () => ({
+  useSelector: jest.fn(),
+}));
+
+jest.mocked(useSelector).mockImplementation((selector: unknown) => {
+  if (selector === selectPerpsCrossMarginEnabledFlag) {
+    return mockCrossMarginEnabled;
+  }
+  throw new Error('Unexpected selector in PerpsAdjustMarginBottomSheet');
+});
 
 const mockGoBack = jest.fn();
 const mockHandleAddMargin = jest.fn();
@@ -95,7 +110,8 @@ jest.mock('../../../../../util/haptics', () => ({
 }));
 
 jest.mock('../../utils/formatUtils', () => ({
-  formatPerpsFiat: (value: number) => `$${value.toFixed(2)}`,
+  formatPerpsFiat: (value: number | undefined) =>
+    value === undefined ? '$---' : `$${value.toFixed(2)}`,
   PRICE_RANGES_UNIVERSAL: {},
   PRICE_RANGES_MINIMAL_VIEW: {},
 }));
@@ -224,9 +240,8 @@ const createMarginData = (mode: 'add' | 'remove', inputAmount = 0) => ({
   maxAmount: mode === 'add' ? 1000 : 200,
   currentLiquidationPrice: 1900,
   newLiquidationPrice: mode === 'add' ? 1800 : 1950,
-  currentLiquidationDistance: 5,
-  newLiquidationDistance: mode === 'add' ? 10 : 2.5,
-  spendableBalance: 1000,
+  currentLiquidationDistance: '5.00%',
+  newLiquidationDistance: mode === 'add' ? '10.00%' : '2.50%',
   currentPrice: 2000,
   percentChange24h: 1.5,
   isAddMode: mode === 'add',
@@ -235,6 +250,7 @@ const createMarginData = (mode: 'add' | 'remove', inputAmount = 0) => ({
 
 describe('PerpsAdjustMarginBottomSheet', () => {
   beforeEach(() => {
+    mockCrossMarginEnabled = false;
     jest.clearAllMocks();
     mockMarginAdjustmentOptions = undefined;
     mockLivePriceHeaderProps = undefined;
@@ -439,8 +455,8 @@ describe('PerpsAdjustMarginBottomSheet', () => {
       ...createMarginData('add'),
       currentLiquidationPrice: 0,
       newLiquidationPrice: 0,
-      currentLiquidationDistance: 0,
-      newLiquidationDistance: 0,
+      currentLiquidationDistance: undefined,
+      newLiquidationDistance: undefined,
     });
 
     render(
@@ -457,6 +473,44 @@ describe('PerpsAdjustMarginBottomSheet', () => {
         PerpsAdjustMarginBottomSheetSelectorsIDs.LIQUIDATION_DISTANCE_VALUE,
       ),
     ).toHaveTextContent(PERPS_CONSTANTS.FallbackDataDisplay);
+  });
+
+  it('shows placeholders, not zeros, while price, balance and liquidation price are unknown', () => {
+    mockUsePerpsAdjustMarginData.mockReturnValue({
+      ...createMarginData('add'),
+      maxAmount: undefined,
+      currentLiquidationPrice: undefined,
+      newLiquidationPrice: undefined,
+      currentLiquidationDistance: undefined,
+      newLiquidationDistance: undefined,
+      currentPrice: undefined,
+      percentChange24h: null,
+    });
+
+    render(
+      <PerpsAdjustMarginBottomSheet position={position} initialMode="add" />,
+    );
+
+    expect(
+      screen.getByTestId(
+        PerpsAdjustMarginBottomSheetSelectorsIDs.AVAILABLE_VALUE,
+      ),
+    ).toHaveTextContent('$---');
+    expect(
+      screen.getByTestId(
+        PerpsAdjustMarginBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+      ),
+    ).toHaveTextContent(PERPS_CONSTANTS.FallbackDataDisplay);
+    expect(
+      screen.getByTestId(
+        PerpsAdjustMarginBottomSheetSelectorsIDs.LIQUIDATION_DISTANCE_VALUE,
+      ),
+    ).toHaveTextContent(PERPS_CONSTANTS.FallbackDataDisplay);
+    expect(
+      screen.getByTestId(
+        PerpsAdjustMarginBottomSheetSelectorsIDs.HEADER_SKELETON,
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('supports quick amounts while the keypad is open', () => {
@@ -587,8 +641,43 @@ describe('PerpsAdjustMarginBottomSheet', () => {
       );
     });
 
-    expect(mockHandleAddMargin).toHaveBeenCalledWith('ETH', 250);
+    expect(mockHandleAddMargin).toHaveBeenCalledWith('ETH', 250, undefined);
     expect(mockHandleRemoveMargin).not.toHaveBeenCalled();
+  });
+
+  it('submits to the venue of the position being adjusted', async () => {
+    const lighterPosition: Position = { ...position, providerId: 'lighter' };
+    mockUsePerpsAdjustMarginData.mockReturnValue({
+      ...createMarginData('add', 250),
+      position: lighterPosition,
+    });
+    render(
+      <PerpsAdjustMarginBottomSheet
+        position={lighterPosition}
+        initialMode="add"
+      />,
+    );
+    const slider = screen.getByTestId(
+      PerpsAdjustMarginBottomSheetSelectorsIDs.SLIDER,
+    );
+
+    act(() => {
+      (
+        slider.props as { onValueChange: (percentage: number) => void }
+      ).onValueChange(25);
+    });
+    await act(async () => {
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsAdjustMarginBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+        ),
+      );
+    });
+
+    expect(mockUsePerpsAdjustMarginData).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
+    expect(mockHandleAddMargin).toHaveBeenCalledWith('ETH', 250, 'lighter');
   });
 
   it('freezes the margin transition while the submitted adjustment settles', async () => {
@@ -677,7 +766,7 @@ describe('PerpsAdjustMarginBottomSheet', () => {
       );
     });
 
-    expect(mockHandleRemoveMargin).toHaveBeenCalledWith('ETH', 100);
+    expect(mockHandleRemoveMargin).toHaveBeenCalledWith('ETH', 100, undefined);
     expect(mockHandleAddMargin).not.toHaveBeenCalled();
   });
 
@@ -973,4 +1062,48 @@ describe('PerpsAdjustMarginBottomSheet', () => {
       'perps.adjust_margin.amount_accessibility_label, 200.00',
     );
   });
+
+  it('hides the margin mode label while cross margin is disabled', () => {
+    render(
+      <PerpsAdjustMarginBottomSheet position={position} initialMode="add" />,
+    );
+
+    expect(
+      screen.queryByTestId(
+        PerpsAdjustMarginBottomSheetSelectorsIDs.MARGIN_MODE_TAG,
+      ),
+    ).toBeNull();
+  });
+
+  it.each(['isolated', 'cross'] as const)(
+    'labels margin in position as %s when cross margin is enabled',
+    (marginMode) => {
+      mockCrossMarginEnabled = true;
+      const modePosition = {
+        ...position,
+        leverage: { value: 10, type: marginMode },
+      };
+      mockUsePerpsAdjustMarginData.mockReturnValue({
+        ...createMarginData('add'),
+        position: modePosition,
+      });
+
+      render(
+        <PerpsAdjustMarginBottomSheet
+          position={modePosition}
+          initialMode="add"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          PerpsAdjustMarginBottomSheetSelectorsIDs.MARGIN_MODE_TAG,
+        ),
+      ).toHaveTextContent(
+        marginMode === 'cross'
+          ? 'perps.margin_mode.cross_title'
+          : 'perps.margin_mode.isolated_title',
+      );
+    },
+  );
 });

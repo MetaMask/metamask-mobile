@@ -8,11 +8,6 @@ import React, {
   useRef,
 } from 'react';
 import type { TabRefreshHandle } from '../../Views/Wallet/types';
-import {
-  InteractionManager,
-  ScrollView,
-  type RefreshControlProps,
-} from 'react-native';
 import { useSelector } from 'react-redux';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -32,7 +27,11 @@ import {
 import BaseControlBar from '../shared/BaseControlBar/BaseControlBar';
 import { ScamWarningModal } from './TokenList/ScamWarningModal/ScamWarningModal';
 import TokenListSkeleton from './TokenList/TokenListSkeleton/TokenListSkeleton';
-import { selectSortedAssetsBySelectedAccountGroup } from '../../../selectors/assets/assets-list';
+import { PullToRefreshScrollView } from '../../../component-library/components-temp/PullToRefresh';
+import {
+  selectAssetsBySelectedAccountGroup,
+  selectSortedAssetsBySelectedAccountGroup,
+} from '../../../selectors/assets/assets-list';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useRemoveToken } from './hooks/useRemoveToken';
 import { useRefreshTokens } from './hooks/useRefreshTokens';
@@ -44,6 +43,8 @@ import { isMusdToken } from '../Earn/constants/musd';
 import RemoveTokenBottomSheet from './TokenList/RemoveTokenBottomSheet';
 import { strings } from '../../../../locales/i18n';
 import { selectMoneyHubEnabledFlag } from '../Money/selectors/featureFlags';
+import { useAssetsHaveLoaded } from '../Assets/hooks/useAssetsHaveLoaded';
+import { shouldShowAssetsLoadingSkeleton } from '../Assets/utils/shouldShowAssetsLoadingSkeleton';
 
 // Same delay as the Explore search, so typing does not re-filter on every key.
 const SEARCH_DEBOUNCE_MS = 200;
@@ -67,12 +68,13 @@ interface TokensProps {
   listHeaderComponent?: React.ReactElement;
   listFooterComponent?: React.ReactElement;
   /**
-   * Optional external RefreshControl. When provided, overrides the internal
-   * refresh wiring so callers (e.g. the Money Hub) can compose their own
-   * refreshers. Applied to both the FlashList-backed list and the empty-state
+   * Optional external refresh state. When provided, it overrides the internal
+   * token refresh wiring so callers (e.g. the Money Hub) can compose their own
+   * refresher. Applied to both the FlashList-backed list and the empty-state
    * ScrollView.
    */
-  refreshControl?: React.ReactElement<RefreshControlProps>;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   /**
    * When true, suppress the internal TokenListSkeleton. Useful when the parent
    * already handles its own loading state (e.g. CashTokensFullView).
@@ -92,8 +94,11 @@ type TokensEmptyContentProps = Pick<
   | 'hasMusdBalanceOnAnyChain'
   | 'listHeaderComponent'
   | 'listFooterComponent'
-  | 'refreshControl'
-> & { bottomInset: number };
+> & {
+  bottomInset: number;
+  refreshing: boolean;
+  onRefresh: () => void;
+};
 
 const TokensEmptyContent = ({
   isFullView,
@@ -101,7 +106,8 @@ const TokensEmptyContent = ({
   hasMusdBalanceOnAnyChain,
   listHeaderComponent,
   listFooterComponent,
-  refreshControl,
+  refreshing,
+  onRefresh,
   bottomInset,
 }: TokensEmptyContentProps) => {
   const tw = useTailwind();
@@ -114,7 +120,7 @@ const TokensEmptyContent = ({
         : undefined;
 
   const emptyState = (
-    <Box twClassName={isFullView ? 'px-4 items-center' : 'items-center'}>
+    <Box className={isFullView ? 'items-center px-4' : 'items-center'}>
       {cashEmptyDescription !== undefined ? (
         <TokensEmptyState description={cashEmptyDescription} />
       ) : (
@@ -123,24 +129,23 @@ const TokensEmptyContent = ({
     </Box>
   );
 
-  if (listHeaderComponent || listFooterComponent || refreshControl) {
-    return (
-      <ScrollView
-        style={tw`flex-1`}
-        contentContainerStyle={
-          isFullView ? { paddingBottom: bottomInset } : undefined
-        }
-        showsVerticalScrollIndicator={false}
-        refreshControl={refreshControl}
-      >
-        {listHeaderComponent}
-        {emptyState}
-        {listFooterComponent}
-      </ScrollView>
-    );
-  }
-
-  return emptyState;
+  return (
+    <PullToRefreshScrollView
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      scrollViewProps={{
+        style: tw`flex-1`,
+        contentContainerStyle: isFullView
+          ? { paddingBottom: bottomInset }
+          : undefined,
+        showsVerticalScrollIndicator: false,
+      }}
+    >
+      {listHeaderComponent}
+      {emptyState}
+      {listFooterComponent}
+    </PullToRefreshScrollView>
+  );
 };
 
 const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
@@ -151,7 +156,8 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
       hasMusdBalanceOnAnyChain: hasMusdBalanceOnAnyChainProp,
       listHeaderComponent,
       listFooterComponent,
-      refreshControl,
+      refreshing: externalRefreshing,
+      onRefresh: externalOnRefresh,
       hideLoadingSkeleton = false,
       hideSecondaryPriceRow = false,
     },
@@ -161,20 +167,26 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
     const { trackEvent, createEventBuilder } = useAnalytics();
     const tw = useTailwind();
 
-    const [refreshing, setRefreshing] = useState(false);
+    const [internalRefreshing, setInternalRefreshing] = useState(false);
     const { refresh: refreshTokensForGroup } = useRefreshTokens();
 
     const shouldExcludeMusdFromMainList = useSelector(
       selectMoneyHubEnabledFlag,
     );
 
-    const [hasInitialLoad, setHasInitialLoad] = useState(false);
+    const assetsHaveLoaded = useAssetsHaveLoaded();
+    const assetsByChain = useSelector(selectAssetsBySelectedAccountGroup);
     const hasTrackedScreenViewRef = useRef(false);
 
     // Memoize selector computation for better performance
     const sortedTokenKeys = useSelector(
       selectSortedAssetsBySelectedAccountGroup,
     );
+    const isTokenListLoading = shouldShowAssetsLoadingSkeleton({
+      assetsHaveLoaded,
+      assetsByChain,
+      musdOnly: showOnlyMusd,
+    });
 
     // When showOnlyMusd: only mUSD. Otherwise, exclude mUSD while it is surfaced
     // in the Money hub.
@@ -205,20 +217,11 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
     useFocusEffect(
       useCallback(() => {
         forceUpdate((n) => n + 1);
-      }, []),
+      }, [forceUpdate]),
     );
 
-    // Mark as loaded once we have data (even if empty)
     useEffect(() => {
-      if (!hasInitialLoad && sortedTokenKeys) {
-        InteractionManager.runAfterInteractions(() => {
-          setHasInitialLoad(true);
-        });
-      }
-    }, [sortedTokenKeys, hasInitialLoad]);
-
-    useEffect(() => {
-      if (!isFullView || !hasInitialLoad || hasTrackedScreenViewRef.current)
+      if (!isFullView || !assetsHaveLoaded || hasTrackedScreenViewRef.current)
         return;
       hasTrackedScreenViewRef.current = true;
       trackEvent(
@@ -233,7 +236,7 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
       );
     }, [
       isFullView,
-      hasInitialLoad,
+      assetsHaveLoaded,
       tokenKeysForList.length,
       showOnlyMusd,
       trackEvent,
@@ -249,23 +252,15 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
       setShowScamWarningModal,
     } = useRemoveToken();
 
-    const onRefresh = useCallback(async () => {
-      setRefreshing(true);
-
-      try {
-        // Wait for interactions to complete first for better performance
-        await new Promise<void>((resolve) => {
-          InteractionManager.runAfterInteractions(() => {
-            resolve();
-          });
-        });
-
-        // Then await the actual refresh
-        await refreshTokensForGroup();
-      } finally {
-        setRefreshing(false);
-      }
+    const internalOnRefresh = useCallback(async () => {
+      setInternalRefreshing(true);
+      await refreshTokensForGroup().finally(() => {
+        setInternalRefreshing(false);
+      });
     }, [refreshTokensForGroup]);
+
+    const refreshing = externalRefreshing ?? internalRefreshing;
+    const onRefresh = externalOnRefresh ?? internalOnRefresh;
 
     // One event per settled, non-empty query (never per keystroke).
     const lastTrackedQueryRef = useRef('');
@@ -273,7 +268,7 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
     const resultCount = searchedTokenKeys.length;
     useEffect(() => {
       const query = debouncedQuery.trim().toLowerCase();
-      if (!isFullView || !hasInitialLoad || !query) {
+      if (!isFullView || !assetsHaveLoaded || !query) {
         lastTrackedQueryRef.current = '';
         return;
       }
@@ -286,13 +281,13 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
     }, [
       debouncedQuery,
       isFullView,
-      hasInitialLoad,
+      assetsHaveLoaded,
       resultCount,
       trackFiltering,
     ]);
 
     useImperativeHandle(ref, () => ({
-      refresh: onRefresh,
+      refresh: async () => onRefresh(),
     }));
 
     const handleScamWarningModal = useCallback(
@@ -311,12 +306,24 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
 
     // Determine which content to render based on loading and token state
     const tokenContent = useMemo(() => {
-      if (!hasInitialLoad || isDebouncing) {
+      // Soft-gate like extension: unsettled loads with real balances skip the
+      // skeleton. When there is still nothing to show, always render a skeleton
+      // (including Cash's hideLoadingSkeleton path) so the list does not go
+      // blank after CashTokensFullView drops its one-tick placeholder.
+      if (isTokenListLoading) {
+        return (
+          <Box className={isFullView ? 'px-4' : undefined}>
+            <TokenListSkeleton />
+          </Box>
+        );
+      }
+
+      if (isDebouncing) {
         if (hideLoadingSkeleton) {
           return null;
         }
         return (
-          <Box twClassName={isFullView ? 'px-4' : undefined}>
+          <Box className={isFullView ? 'px-4' : undefined}>
             <TokenListSkeleton />
           </Box>
         );
@@ -324,7 +331,7 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
 
       if (tokenKeysForList.length > 0 && searchedTokenKeys.length === 0) {
         return (
-          <Box twClassName="flex-1 items-center justify-center px-6 py-12">
+          <Box className="flex-1 items-center justify-center px-6 py-12">
             <TabEmptyState
               icon={
                 <Icon
@@ -353,7 +360,6 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
             isFullView={isFullView}
             listHeaderComponent={listHeaderComponent}
             listFooterComponent={listFooterComponent}
-            refreshControl={refreshControl}
             hideSecondaryPriceRow={hideSecondaryPriceRow}
           />
         );
@@ -366,12 +372,13 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
           hasMusdBalanceOnAnyChain={hasMusdBalanceOnAnyChainProp}
           listHeaderComponent={listHeaderComponent}
           listFooterComponent={listFooterComponent}
-          refreshControl={refreshControl}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           bottomInset={bottomInset}
         />
       );
     }, [
-      hasInitialLoad,
+      isTokenListLoading,
       isDebouncing,
       hideLoadingSkeleton,
       isFullView,
@@ -387,18 +394,17 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
       maxItems,
       listHeaderComponent,
       listFooterComponent,
-      refreshControl,
       hideSecondaryPriceRow,
       bottomInset,
     ]);
 
     return (
       <Box
-        twClassName={!isFullView ? 'bg-default' : 'flex-1 bg-default'}
+        className={!isFullView ? 'bg-default' : 'flex-1 bg-default'}
         testID={WalletViewSelectorsIDs.TOKENS_CONTAINER}
       >
         {isFullView && !showOnlyMusd && (
-          <Box twClassName="px-4 pt-1 pb-2">
+          <Box className="px-4 pb-2 pt-1">
             <TextFieldSearch
               value={searchQuery}
               onChangeText={setSearchQuery}

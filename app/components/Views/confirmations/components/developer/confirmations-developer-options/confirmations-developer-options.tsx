@@ -4,12 +4,10 @@ import { useStyles } from '../../../../../../component-library/hooks';
 import styleSheet from '../../../../Settings/DeveloperOptions/DeveloperOptions.styles';
 import { Hex } from '@metamask/utils';
 import {
+  Box,
   Text,
   TextVariant,
   TextColor,
-  Button,
-  ButtonSize,
-  ButtonVariant,
   Text as DSText,
   TextColor as DSTextColor,
   TextVariant as DSTextVariant,
@@ -42,6 +40,8 @@ import Logger from '../../../../../../util/Logger';
 import { selectMmPayDebugEnabled } from '../../../../../../reducers/experimentalSettings/selectors';
 import { setMmPayDebugEnabled } from '../../../../../../actions/experimental';
 import { isRc, isTestEnvironment } from '../../../../../../util/test/utils';
+import { DeveloperButton } from '../developer-button';
+import { NonEvmTargetOption } from '../non-evm-target';
 
 const POLYGON_USDCE_ADDRESS =
   '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174' as Hex;
@@ -68,14 +68,35 @@ export function ConfirmationsDeveloperOptions() {
   const dispatch = useDispatch();
 
   const showMmPayDebugToggle = isRc || isTestEnvironment;
+  const theme = useTheme();
+  const { styles } = useStyles(styleSheet, { theme });
 
   return (
     <>
-      <PerpsDeposit />
-      <PredictDeposit />
-      <PredictClaim />
-      <PredictWithdraw />
-      <PerpsWithdraw />
+      <Text
+        color={TextColor.TextDefault}
+        variant={TextVariant.HeadingLg}
+        style={styles.heading}
+      >
+        Confirmations
+      </Text>
+      <Box className="mt-4 gap-2">
+        {isMoneyAccountDepositEnabled && (
+          <>
+            <ConfirmMembership />
+            <ConfirmMembershipTrial />
+            <MembershipSubscription />
+            <MoneyAccountDeposit />
+          </>
+        )}
+        {isMoneyAccountWithdrawEnabled && <MoneyAccountWithdraw />}
+        <NonEvmTargetOption />
+        <PerpsDeposit />
+        <PerpsWithdraw />
+        <PredictClaim />
+        <PredictDeposit />
+        <PredictWithdraw />
+      </Box>
       {showMmPayDebugToggle && (
         <MmPayDebugToggle
           value={isMmPayDebugEnabled}
@@ -84,15 +105,6 @@ export function ConfirmationsDeveloperOptions() {
           }
         />
       )}
-      {isMoneyAccountDepositEnabled && (
-        <>
-          <MoneyAccountDeposit />
-          <MembershipSubscription />
-          <ConfirmMembership />
-          <ConfirmMembershipTrial />
-        </>
-      )}
-      {isMoneyAccountWithdrawEnabled && <MoneyAccountWithdraw />}
     </>
   );
 }
@@ -132,38 +144,31 @@ function usePerpsDepositConfirmation() {
 
 function PerpsDeposit() {
   const { depositWithConfirmation } = usePerpsDepositConfirmation();
-  const theme = useTheme();
-  const { styles } = useStyles(styleSheet, { theme });
 
   const handleDeposit = useCallback(() => {
-    depositWithConfirmation();
+    depositWithConfirmation().catch(logError('Perps deposit'));
   }, [depositWithConfirmation]);
 
   const handleDepositBottomSheet = useCallback(() => {
-    depositWithConfirmation({ forceBottomSheet: true });
+    depositWithConfirmation({ forceBottomSheet: true }).catch(
+      logError('Perps deposit'),
+    );
   }, [depositWithConfirmation]);
 
   return (
     <>
       <DeveloperButton
-        title="Perps Deposit"
-        description="Trigger a Perps deposit confirmation."
-        buttonLabel="Deposit"
+        label="Perps Deposit"
         onPress={handleDeposit}
         testID={ConfirmationsDeveloperOptionsTestIds.PERPS_DEPOSIT_BUTTON}
       />
-      <Button
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Lg}
+      <DeveloperButton
+        label="Perps Deposit (Bottom Sheet)"
         onPress={handleDepositBottomSheet}
         testID={
           ConfirmationsDeveloperOptionsTestIds.PERPS_DEPOSIT_BOTTOM_SHEET_BUTTON
         }
-        isFullWidth
-        style={styles.accessory}
-      >
-        Deposit in BottomSheet
-      </Button>
+      />
     </>
   );
 }
@@ -172,14 +177,12 @@ function PerpsWithdraw() {
   const { withdrawWithConfirmation } = usePerpsWithdrawConfirmation();
 
   const handleWithdraw = useCallback(() => {
-    withdrawWithConfirmation();
+    withdrawWithConfirmation().catch(logError('Perps withdraw'));
   }, [withdrawWithConfirmation]);
 
   return (
     <DeveloperButton
-      title="Perps Withdraw"
-      description="Trigger a Perps withdraw confirmation."
-      buttonLabel="Withdraw"
+      label="Perps Withdraw"
       onPress={handleWithdraw}
       testID={ConfirmationsDeveloperOptionsTestIds.PERPS_WITHDRAW_BUTTON}
     />
@@ -193,17 +196,10 @@ function PredictWithdraw() {
     addTransactionBatchAndNavigate({
       loader: ConfirmationLoader.CustomAmount,
       transactionType: TransactionType.predictWithdraw,
-    });
+    }).catch(logError('Predict withdraw'));
   }, [addTransactionBatchAndNavigate]);
 
-  return (
-    <DeveloperButton
-      title="Predict Withdraw"
-      description="Trigger a Predict withdraw confirmation."
-      buttonLabel="Withdraw"
-      onPress={handleWithdraw}
-    />
-  );
+  return <DeveloperButton label="Predict Withdraw" onPress={handleWithdraw} />;
 }
 
 function PredictClaim() {
@@ -214,43 +210,27 @@ function PredictClaim() {
       headerShown: false,
       transactionType: TransactionType.predictClaim,
       loader: ConfirmationLoader.PredictClaim,
-    });
+    }).catch(logError('Predict claim'));
   }, [addTransactionBatchAndNavigate]);
 
-  return (
-    <DeveloperButton
-      title="Predict Claim"
-      description="Trigger a Predict claim confirmation."
-      buttonLabel="Claim"
-      onPress={handleClaim}
-    />
-  );
+  return <DeveloperButton label="Predict Claim" onPress={handleClaim} />;
 }
 
 function PredictDeposit() {
   const { addTransactionBatchAndNavigate } = useAddTransactionBatch();
 
-  const handleDeposit = useCallback(async () => {
+  const handleDeposit = useCallback(() => {
     addTransactionBatchAndNavigate({
       loader: ConfirmationLoader.CustomAmount,
       transactionType: TransactionType.predictDeposit,
-    });
+    }).catch(logError('Predict deposit'));
   }, [addTransactionBatchAndNavigate]);
 
-  return (
-    <DeveloperButton
-      title="Predict Deposit"
-      description="Trigger a Predict deposit confirmation."
-      buttonLabel="Deposit"
-      onPress={handleDeposit}
-    />
-  );
+  return <DeveloperButton label="Predict Deposit" onPress={handleDeposit} />;
 }
 
 function MoneyAccountDeposit() {
   const { initiateDeposit } = useMoneyAccountDeposit();
-  const theme = useTheme();
-  const { styles } = useStyles(styleSheet, { theme });
 
   const handleDeposit = useCallback(() => {
     initiateDeposit().catch((error) => {
@@ -273,38 +253,26 @@ function MoneyAccountDeposit() {
   return (
     <>
       <DeveloperButton
-        title="Money Account Deposit"
-        description="Trigger a Money Account deposit confirmation."
-        buttonLabel="Deposit"
+        label="Money Account Deposit"
         onPress={handleDeposit}
         testID={
           ConfirmationsDeveloperOptionsTestIds.MONEY_ACCOUNT_DEPOSIT_BUTTON
         }
       />
-      <Button
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Lg}
+      <DeveloperButton
+        label="Money Account Deposit (Bottom Sheet)"
         onPress={handleDepositBottomSheet}
         testID={
           ConfirmationsDeveloperOptionsTestIds.MONEY_ACCOUNT_DEPOSIT_BOTTOM_SHEET_BUTTON
         }
-        isFullWidth
-        style={styles.accessory}
-      >
-        Deposit in BottomSheet
-      </Button>
-      <Button
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Lg}
+      />
+      <DeveloperButton
+        label="Money Account Deposit (Prefilled)"
         onPress={handleDepositFiveDollars}
         testID={
           ConfirmationsDeveloperOptionsTestIds.MONEY_ACCOUNT_DEPOSIT_FIVE_DOLLARS_BUTTON
         }
-        isFullWidth
-        style={styles.accessory}
-      >
-        Deposit 5$
-      </Button>
+      />
     </>
   );
 }
@@ -327,9 +295,7 @@ function MembershipSubscription() {
 
   return (
     <DeveloperButton
-      title="Membership Subscription"
-      description="Trigger a Membership Subscription confirmation."
-      buttonLabel="Top-up 1$"
+      label="Membership Subscription"
       onPress={handleMembershipSubscription}
       testID={
         ConfirmationsDeveloperOptionsTestIds.MONEY_ACCOUNT_MEMBERSHIP_TOP_UP_BUTTON
@@ -363,9 +329,7 @@ function ConfirmMembership() {
 
   return (
     <DeveloperButton
-      title="Confirm Membership"
-      description="Trigger a Confirm Membership bottom sheet."
-      buttonLabel="Confirm Membership"
+      label="Confirm Membership"
       onPress={handleConfirmMembership}
       testID={ConfirmationsDeveloperOptionsTestIds.CONFIRM_MEMBERSHIP_BUTTON}
     />
@@ -399,9 +363,7 @@ function ConfirmMembershipTrial() {
 
   return (
     <DeveloperButton
-      title="Confirm Membership (trial)"
-      description="Trigger a Confirm Membership bottom sheet with a free trial."
-      buttonLabel="Confirm Membership (trial)"
+      label="Confirm Membership (Trial)"
       onPress={handleConfirmMembershipTrial}
       testID={
         ConfirmationsDeveloperOptionsTestIds.CONFIRM_MEMBERSHIP_TRIAL_BUTTON
@@ -417,14 +379,12 @@ function MoneyAccountWithdraw() {
     addTransactionBatchAndNavigate({
       loader: ConfirmationLoader.CustomAmount,
       transactionType: TransactionType.moneyAccountWithdraw,
-    });
+    }).catch(logError('Money Account withdraw'));
   }, [addTransactionBatchAndNavigate]);
 
   return (
     <DeveloperButton
-      title="Money Account Withdraw"
-      description="Trigger a Money Account withdraw confirmation."
-      buttonLabel="Withdraw"
+      label="Money Account Withdraw"
       onPress={handleWithdraw}
       testID={
         ConfirmationsDeveloperOptionsTestIds.MONEY_ACCOUNT_WITHDRAW_BUTTON
@@ -548,48 +508,7 @@ function MmPayDebugToggle({
   );
 }
 
-function DeveloperButton({
-  buttonLabel,
-  description,
-  onPress,
-  testID,
-  title,
-}: {
-  buttonLabel: string;
-  description: string;
-  onPress: () => void;
-  testID?: string;
-  title: string;
-}) {
-  const theme = useTheme();
-  const { styles } = useStyles(styleSheet, { theme });
-
-  return (
-    <>
-      <Text
-        color={TextColor.TextDefault}
-        variant={TextVariant.HeadingLg}
-        style={styles.heading}
-      >
-        {title}
-      </Text>
-      <Text
-        color={TextColor.TextAlternative}
-        variant={TextVariant.BodyMd}
-        style={styles.desc}
-      >
-        {description}
-      </Text>
-      <Button
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Lg}
-        onPress={onPress}
-        testID={testID}
-        isFullWidth
-        style={styles.accessory}
-      >
-        {buttonLabel}
-      </Button>
-    </>
-  );
+function logError(action: string) {
+  return (error: unknown) =>
+    Logger.error(error as Error, `Developer Options: ${action} failed`);
 }

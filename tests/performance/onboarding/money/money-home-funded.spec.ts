@@ -24,16 +24,25 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       );
 
       const timer = new TimerHelper(
-        'Time since the user taps Money tab until content is visible',
+        'Money tap → Money home content',
         // Android base from the Oct 2026 Pixel 8 Pro baseline (max 6104ms).
         // iOS stays wide until an iOS baseline exists.
         { ios: 60_000, android: 15_600 },
         currentDeviceDetails.platform,
       );
+      // Report-only until a TestMu baseline exists.
+      const activityTimer = new TimerHelper(
+        'Money tap → Activity list',
+        undefined,
+        currentDeviceDetails.platform,
+      );
+      // Overlaps the existing tap-to-content timer; keep it out of the total.
+      activityTimer.includeInTotal = false;
 
       await enableHermesAppProfiling();
       // Best practice: action before measure() with assertions inside measure();
       await TabBarComponent.tapMoney();
+      const moneyHomeOpenedAt = Date.now();
 
       // Measure data load times.
       await timer.measure(async () => {
@@ -42,13 +51,23 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
         await MoneyHomeView.waitForApyLoaded();
       });
 
+      // Polled after the other sections, so this is an upper bound until an in-app probe exists.
+      let scrolledForActivity = false;
+      await activityTimer.measureFrom(moneyHomeOpenedAt, async () => {
+        scrolledForActivity = await MoneyHomeView.waitForActivityLoaded();
+      });
+
+      if (scrolledForActivity) {
+        await MoneyHomeView.scrollToTop();
+      }
+
       // Only include data fetching assertions in measure().
       // Each assertion carries overhead and can inflate results.
       await MoneyHomeView.expectOnboardingCardTitleVisible();
       await MoneyHomeView.expectSendButtonEnabled();
       await MoneyHomeView.expectEarningsSectionVisible();
 
-      performanceTracker.addTimers(timer);
+      performanceTracker.addTimers(timer, activityTimer);
     },
   );
 });

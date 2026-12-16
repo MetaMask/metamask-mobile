@@ -1,3 +1,4 @@
+import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import type { BridgeHistoryItem } from '@metamask/bridge-status-controller';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import {
@@ -6,6 +7,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { KnownCaipNamespace, toCaipChainId, type Hex } from '@metamask/utils';
+import { PREDICT_DEPOSIT_TYPES } from '../../../constants/predict-transactions';
 import { getClaimPayoutFromReceipt } from '../../../components/UI/Earn/utils/musd';
 import {
   isMusdOnMoneyAccountChain,
@@ -33,6 +35,13 @@ import {
   type ActivityAdapterEnvironment,
 } from './environment';
 import { decodeErc20Transfer } from '../../transactions/erc20-transfer';
+import { decodePaymentTokenAssetId } from '../../transactions/payment-token';
+import {
+  PERPS_ALL_DEPOSIT_TYPES,
+  PERPS_LIGHTER_DEPOSIT_TYPES,
+  PERPS_LIGHTER_WITHDRAW_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../transactions/perps';
 
 const tokenTransferTypes = new Set<TransactionType>([
   TransactionType.tokenMethodTransfer,
@@ -67,11 +76,8 @@ function getNftTokenId(
 const evmNativeDecimals = 18;
 const predictCollateralDecimals = 6;
 const predictCollateralSymbol = 'USDC';
-const perpsDepositTypes: TransactionType[] = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-];
-const perpsWithdrawTypes: TransactionType[] = [TransactionType.perpsWithdraw];
+const perpsDepositTypes: TransactionType[] = PERPS_ALL_DEPOSIT_TYPES;
+const perpsWithdrawTypes: TransactionType[] = PERPS_WITHDRAW_TYPES;
 const moneyDepositTypes: TransactionType[] = [
   TransactionType.moneyAccountDeposit,
 ];
@@ -123,7 +129,7 @@ function hasTransactionType(
   candidate:
     | { type?: TransactionType; originalType?: TransactionType }
     | undefined,
-  types: TransactionType[],
+  types: readonly TransactionType[],
 ): boolean {
   return Boolean(
     candidate &&
@@ -192,10 +198,11 @@ function getEoaFacingMoneyToken(
 ): TokenAmount | undefined {
   const transaction = transactionGroup.initialTransaction;
   const paymentToken = transactionGroup.transactionPayData?.paymentToken;
+  const paymentTokenAsset = decodePaymentTokenAssetId(paymentToken);
   const tokenAddress =
-    paymentToken?.address ?? transaction.metamaskPay?.tokenAddress;
+    paymentTokenAsset?.address ?? transaction.metamaskPay?.tokenAddress;
   const tokenChainId =
-    paymentToken?.chainId ?? transaction.metamaskPay?.chainId;
+    paymentTokenAsset?.chainId ?? transaction.metamaskPay?.chainId;
   if (
     !tokenAddress ||
     !tokenChainId ||
@@ -218,8 +225,15 @@ function getEoaFacingMoneyToken(
     KnownCaipNamespace.Eip155,
     Number.parseInt(tokenChainId, 16).toString(),
   );
-  const isNative =
-    tokenAddress.toLowerCase() === environment.nativeTokenAddress.toLowerCase();
+  // Some chains use a chain-specific native token address, such as
+  // `0x…1010` for POL on Polygon.
+  const isNative = [
+    environment.nativeTokenAddress,
+    getNativeTokenAddress(tokenChainId),
+  ].some(
+    (nativeAddress) =>
+      nativeAddress.toLowerCase() === tokenAddress.toLowerCase(),
+  );
   let amount =
     transactionGroup.transactionPayData?.sourceAmounts?.[0]?.sourceAmountRaw;
   let symbol = paymentToken?.symbol;
@@ -429,21 +443,29 @@ function enrichLocalActivityKind(
     };
   }
 
-  const hasPredictDeposit = nested.some(
-    (call) =>
-      call.type === TransactionType.predictDeposit ||
-      call.type === TransactionType.predictDepositAndOrder,
+  const depositCall = nested.find((call) =>
+    hasTransactionType(call, PREDICT_DEPOSIT_TYPES),
   );
-  const hasPredictWithdraw = nested.some(
+  const hasPredictDeposit =
+    depositCall !== undefined ||
+    hasTransactionType(initialTransaction, PREDICT_DEPOSIT_TYPES);
+  const withdrawCall = nested.find(
     (call) => call.type === TransactionType.predictWithdraw,
   );
-  if (hasPredictDeposit || hasPredictWithdraw) {
-    const fundsTx = nested.find((call) =>
-      hasPredictDeposit
-        ? call.type === TransactionType.predictDeposit ||
-          call.type === TransactionType.predictDepositAndOrder
-        : call.type === TransactionType.predictWithdraw,
-    );
+  if (hasPredictDeposit || withdrawCall) {
+    const isErc20Transfer = (call: { data?: string }): boolean =>
+      Boolean(
+        decodeErc20Transfer(call.data, TransactionType.tokenMethodTransfer),
+      );
+    // Prefer the typed deposit in a batch. A delegated transfer can be
+    // untyped, and a parent router address is not the token contract.
+    const fundsTx = hasPredictDeposit
+      ? (depositCall ??
+        nested.find(isErc20Transfer) ??
+        (isErc20Transfer(initialTransaction.txParams)
+          ? initialTransaction.txParams
+          : undefined))
+      : withdrawCall;
 
     return {
       ...activity,
@@ -464,6 +486,31 @@ function enrichLocalActivityKind(
         ...(fees ? { fees } : {}),
       },
     };
+  }
+
+  if (activity.type === 'contractInteraction') {
+    const isTopLevelLighterDeposit =
+      hasTransactionType(initialTransaction, PERPS_LIGHTER_DEPOSIT_TYPES) ||
+      hasTransactionType(
+        transactionGroup.primaryTransaction,
+        PERPS_LIGHTER_DEPOSIT_TYPES,
+      );
+    const isTopLevelLighterWithdraw =
+      hasTransactionType(initialTransaction, PERPS_LIGHTER_WITHDRAW_TYPES) ||
+      hasTransactionType(
+        transactionGroup.primaryTransaction,
+        PERPS_LIGHTER_WITHDRAW_TYPES,
+      );
+    if (isTopLevelLighterDeposit || isTopLevelLighterWithdraw) {
+      return {
+        ...activity,
+        type: isTopLevelLighterDeposit ? 'perpsAddFunds' : 'perpsWithdraw',
+        data: {
+          from,
+          ...(fees ? { fees } : {}),
+        },
+      };
+    }
   }
 
   const isTopLevelPerps =

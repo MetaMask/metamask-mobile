@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -14,6 +14,12 @@ import {
 } from '@metamask/design-system-react-native';
 
 import BoxGlass from '../../../../component-library/components-temp/BoxGlass';
+import { strings } from '../../../../../locales/i18n';
+import { IndicatorBarSelectorsIDs } from './IndicatorBar.testIds';
+import {
+  TOKEN_DETAILS_TOGGLE_INDICATORS,
+  type ToggleIndicatorOption,
+} from './indicatorRegistry';
 
 interface IndicatorBarProps {
   /** Label for the MA button (e.g. "MA", "MA5", "MA x2"). */
@@ -26,14 +32,13 @@ interface IndicatorBarProps {
   onIndicatorToggle?: (name: string) => void;
   /** Draws the bar as a brand refresh glass pill. */
   isGlass?: boolean;
+  /** Toggle buttons rendered after the MA picker. Defaults to the Token Details set. */
+  toggleIndicators?: readonly ToggleIndicatorOption[];
+  /** Whether fill pills show on the chart. Only used with `onFillsToggle`. */
+  fillsActive?: boolean;
+  /** Adds the fills toggle (two stacked pills) after the indicators. */
+  onFillsToggle?: () => void;
 }
-
-const TOGGLE_INDICATORS: { name: string; showDividerAfter?: boolean }[] = [
-  { name: 'BOL', showDividerAfter: true },
-  { name: 'RSI' },
-  { name: 'Volume' },
-  { name: 'MACD' },
-];
 
 const IndicatorBar: React.FC<IndicatorBarProps> = ({
   maLabel = 'MA',
@@ -41,6 +46,9 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
   activeIndicators,
   onIndicatorToggle,
   isGlass = false,
+  toggleIndicators = TOKEN_DETAILS_TOGGLE_INDICATORS,
+  fillsActive = false,
+  onFillsToggle,
 }) => {
   const tw = useTailwind();
 
@@ -63,18 +71,18 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
         <Text
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Medium}
-          twClassName="text-text-alternative"
+          className="text-text-alternative"
         >
           {maLabel}
         </Text>
         <Icon
           name={IconName.ArrowDown}
           size={IconSize.Xs}
-          twClassName="text-icon-alternative"
+          className="text-icon-alternative"
         />
       </Pressable>
 
-      {TOGGLE_INDICATORS.map(({ name, showDividerAfter }) => {
+      {toggleIndicators.map(({ name, showDividerAfter }) => {
         const active = isActive(name);
         return (
           <React.Fragment key={name}>
@@ -87,7 +95,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
               <Text
                 variant={TextVariant.BodyXs}
                 fontWeight={active ? FontWeight.Bold : FontWeight.Medium}
-                twClassName={
+                className={
                   active ? 'text-text-default' : 'text-text-alternative'
                 }
               >
@@ -95,11 +103,39 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
               </Text>
             </Pressable>
             {showDividerAfter ? (
-              <Box twClassName="h-4 w-px bg-border-muted" />
+              <Box className="h-4 w-px bg-border-muted" />
             ) : null}
           </React.Fragment>
         );
       })}
+
+      {onFillsToggle ? (
+        <>
+          <Box className="h-4 w-px bg-border-muted" />
+          <Pressable
+            style={({ pressed }) => tw.style('px-3', pressed && 'opacity-70')}
+            onPress={onFillsToggle}
+            accessibilityRole="button"
+            accessibilityLabel={strings('asset_overview.fills_toggle')}
+            testID={IndicatorBarSelectorsIDs.FILLS_TOGGLE}
+            accessibilityState={{ selected: fillsActive }}
+          >
+            {/* Two stacked pills, like the fill pills on the chart. */}
+            <View style={tw.style('h-4 w-3')}>
+              {['top-0', 'bottom-0'].map((position) => (
+                <View
+                  key={position}
+                  style={tw.style(
+                    'absolute left-0 h-2.5 w-2.5 rounded-full border border-background-default',
+                    position,
+                    fillsActive ? 'bg-icon-default' : 'bg-icon-muted',
+                  )}
+                />
+              ))}
+            </View>
+          </Pressable>
+        </>
+      ) : null}
     </>
   );
 
@@ -119,7 +155,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="w-full border-t border-b border-border-muted px-4 py-2"
+      className="w-full border-y border-border-muted px-4 py-2"
     >
       {items}
     </Box>

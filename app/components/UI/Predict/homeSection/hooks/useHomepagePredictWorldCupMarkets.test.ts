@@ -2,6 +2,10 @@ import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePredictMarketData } from '../../hooks/usePredictMarketData';
+import {
+  isPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../../providers/polymarket/edgeBlock';
 import type { PredictMarket } from '../../types';
 import {
   useHomepagePredictLiveWorldCupMarkets,
@@ -39,6 +43,7 @@ const createWrapper = () => {
 describe('useHomepagePredictWorldCupMarkets', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
     mockUsePredictMarketData.mockReturnValue(mockMarketDataResult);
   });
 
@@ -59,7 +64,37 @@ describe('useHomepagePredictWorldCupMarkets', () => {
 
     expect(mockFetch).toHaveBeenCalledWith(
       'https://gamma-api.polymarket.com/events/pagination?tag_slug=fifa-world-cup&limit=1&active=true&closed=false&archived=false',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+  });
+
+  it('latches edge block and does not retry on HTTP 451', async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 451,
+      headers: new Headers(),
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity } },
+    });
+    const Wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        children,
+      );
+
+    const { result } = renderHook(
+      () => useHomepagePredictWorldCupEventCount({ enabled: true }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(isPolymarketEdgeBlocked()).toBe(true);
+    expect(result.current.eventCount).toBeUndefined();
   });
 
   it('omits the event count when pagination metadata is missing', async () => {

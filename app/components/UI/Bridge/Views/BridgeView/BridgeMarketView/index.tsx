@@ -7,7 +7,10 @@ import React, {
 } from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import { useSelector, useDispatch } from 'react-redux';
-import { MetaMetricsSwapsEventSource } from '@metamask/bridge-controller';
+import {
+  MetaMetricsSwapsEventSource,
+  UnifiedSwapBridgeEventName,
+} from '@metamask/bridge-controller';
 import ScreenView from '../../../../../Base/ScreenView';
 import {
   MAX_INPUT_LENGTH,
@@ -49,6 +52,7 @@ import QuoteDetailsCard from '../../../components/QuoteDetailsCard';
 import QuoteDetailsCardSkeleton from '../../../components/QuoteDetailsCard/QuoteDetailsCardSkeleton';
 import { useBridgeQuoteRequest } from '../../../hooks/useBridgeQuoteRequest';
 import { useBridgeQuoteDataContext } from '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
+import Engine from '../../../../../../core/Engine';
 import { createStyles } from './BridgeMarketView.styles';
 import { useGasFeeEstimates } from '../../../../../Views/confirmations/hooks/gas/useGasFeeEstimates';
 import { selectSelectedNetworkClientId } from '../../../../../../selectors/networkController';
@@ -126,9 +130,11 @@ import {
   showPostTradeNotificationSurface,
 } from '../../../utils/postTradeNotifications';
 import { useStockMarketHours } from '../../../hooks/useStockMarketHours';
-import { getGaslessFeeAsset } from '../../../utils/getGaslessFeeAsset';
+import { getNetworkFeeAsset } from '../../../utils/getNetworkFeeAsset';
+import { isGaslessQuote } from '../../../utils/isGaslessQuote';
 import { useShouldRenderGasSponsoredBanner } from '../../../hooks/useShouldRenderGasSponsoredBanner';
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { BridgeTabKey } from '../BridgeView.constants';
 
 const SCROLL_NEAR_BOTTOM_PX = 160;
 
@@ -257,16 +263,17 @@ const BridgeMarketViewContent = ({
     }, [navigation, route.params?.scrollToTopOnNav]),
   );
 
+  // oxlint-disable-next-line typescript/prefer-nullish-coalescing
   const hasDestinationPicker = isEvmNonEvmBridge || isNonEvmNonEvmBridge;
 
-  const { latestSourceBalance } = useBridgeSession();
+  const { latestSourceBalance, renderedTab } = useBridgeSession();
+  const isRenderedTab = renderedTab === BridgeTabKey.Market;
   const updateQuoteParams = useBridgeQuoteRequest({
     latestSourceAtomicBalance: latestSourceBalance?.atomicBalance,
   });
 
   const {
     activeQuote,
-    formattedQuoteData,
     isLoading,
     destTokenAmount,
     isNoQuotesAvailable,
@@ -381,7 +388,7 @@ const BridgeMarketViewContent = ({
     // Both tokens must be on the same chain
     if (sourceToken.chainId !== destToken.chainId) return false;
     // Check if the chain is sponsored
-    return isGasFeesSponsoredNetworkEnabled(sourceToken.chainId as Hex);
+    return isGasFeesSponsoredNetworkEnabled(sourceToken.chainId);
   }, [
     sourceToken?.chainId,
     destToken?.chainId,
@@ -418,6 +425,8 @@ const BridgeMarketViewContent = ({
   );
 
   useBridgeQuoteEvents({
+    enabled: isRenderedTab,
+    eventName: UnifiedSwapBridgeEventName.QuotesReceived,
     hasInsufficientBalance,
     hasInsufficientNativeReserveError:
       quoteEventWarningState.hasInsufficientNativeReserveError,
@@ -448,13 +457,18 @@ const BridgeMarketViewContent = ({
       slippage !== undefined &&
       previousNonSlippageQuoteRequestKey === nonSlippageQuoteRequestKey;
 
-    if (hasValidBridgeInputs && !isHydrationOnlySlippageChange) {
-      updateQuoteParams();
+    if (
+      isRenderedTab &&
+      hasValidBridgeInputs &&
+      !isHydrationOnlySlippageChange
+    ) {
+      void updateQuoteParams();
     }
     return () => {
       updateQuoteParams.cancel();
     };
   }, [
+    isRenderedTab,
     hasValidBridgeInputs,
     updateQuoteParams,
     nonSlippageQuoteRequestKey,
@@ -468,10 +482,25 @@ const BridgeMarketViewContent = ({
   useEffect(() => {
     const wasClosed = wasStockMarketClosedRef.current;
     wasStockMarketClosedRef.current = isStockMarketClosed;
-    if (wasClosed && !isStockMarketClosed && hasValidBridgeInputs) {
-      updateQuoteParams();
+    if (
+      wasClosed &&
+      !isStockMarketClosed &&
+      isRenderedTab &&
+      hasValidBridgeInputs
+    ) {
+      void updateQuoteParams();
     }
-  }, [isStockMarketClosed, hasValidBridgeInputs, updateQuoteParams]);
+  }, [
+    isStockMarketClosed,
+    isRenderedTab,
+    hasValidBridgeInputs,
+    updateQuoteParams,
+  ]);
+
+  const handleGetNewQuote = useCallback(() => {
+    Engine.context.BridgeController?.resetState?.();
+    void updateQuoteParams({ isRefresh: true });
+  }, [updateQuoteParams]);
 
   const handleSourceMaxPress = () => {
     if (latestSourceBalance?.displayBalance) {
@@ -527,8 +556,10 @@ const BridgeMarketViewContent = ({
     return 'quote';
   };
   const contentMode = getContentMode();
-  const gaslessFeeAsset = getGaslessFeeAsset(
-    activeQuote?.quote?.feeData?.txFee,
+  const networkFeeAsset = getNetworkFeeAsset(
+    isGaslessQuote(activeQuote?.quote)
+      ? activeQuote?.quote?.feeData?.txFee
+      : activeQuote?.quote?.feeData?.network,
   );
   const shouldShowDiscoveryFeed = contentMode === 'zero';
   const hasInteractiveDiscoverySurface =
@@ -581,6 +612,7 @@ const BridgeMarketViewContent = ({
                   selection={sourceAmountInput.selection}
                   token={sourceToken}
                   tokenBalance={latestSourceBalance?.displayBalance}
+                  tokenBalanceFiat={latestSourceBalance?.displayFiatBalance}
                   networkImageSource={
                     sourceToken?.chainId
                       ? getNetworkImageSource({
@@ -636,7 +668,24 @@ const BridgeMarketViewContent = ({
                   isLoading={!destTokenAmount && isLoading}
                   style={styles.destTokenArea}
                   isQuoteSponsored={isQuoteSponsored}
-                  showFiatAmountAsPrimary={sourceAmountInput.isFiatMode}
+                  showFiatAmountAsPrimary={
+                    // oxlint-disable-next-line typescript/prefer-nullish-coalescing
+                    sourceAmountInput.isFiatMode ||
+                    // oxlint-disable-next-line typescript/prefer-nullish-coalescing
+                    sourceToken?.isMoneyToken ||
+                    destToken?.isMoneyToken
+                  }
+                  secondaryValue={
+                    destToken?.apy !== undefined
+                      ? strings('money.asset_overview.balance_cta.earn_apy', {
+                          apy: destToken.apy,
+                        })
+                      : undefined
+                  }
+                  hideFiatValueWhenUnpriced={
+                    // oxlint-disable-next-line typescript/prefer-nullish-coalescing
+                    destToken?.isMoneyToken || sourceToken?.isMoneyToken
+                  }
                 />
               </Box>
             </Box>
@@ -671,7 +720,7 @@ const BridgeMarketViewContent = ({
                 <QuoteDetailsCard
                   location={location}
                   hasInsufficientBalance={hasInsufficientBalance}
-                  gaslessFeeAsset={gaslessFeeAsset}
+                  networkFeeAsset={networkFeeAsset}
                 />
               </Box>
             ) : null}
@@ -694,6 +743,7 @@ const BridgeMarketViewContent = ({
           location={location}
           transactionActiveAbTests={transactionActiveAbTests}
           rebatePercent={rebatePercent}
+          onGetNewQuote={handleGetNewQuote}
         />
       </Box>
 
@@ -711,13 +761,14 @@ const BridgeMarketViewContent = ({
               <RebateBanner
                 rebatePercent={rebatePercent}
                 testID={SWAPS_REBATE_BANNER_TEST_ID}
-                twClassName="-mt-3"
+                className="-mt-3"
               />
             ) : null}
             <SwapsMarketOrderConfirmButton
               location={location}
               transactionActiveAbTests={transactionActiveAbTests}
               testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
+              onGetNewQuote={handleGetNewQuote}
             />
           </>
         ) : (

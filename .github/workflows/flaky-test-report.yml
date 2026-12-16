@@ -2,10 +2,10 @@ name: Flaky test report
 
 on:
   schedule:
-    # 10:00 UTC (Europe morning), Monday–Friday — Playwright test health report
-    - cron: '0 10 * * 1-5'
-    # 15:00 UTC (US morning), Monday–Friday — Playwright test health report
-    - cron: '0 15 * * 1-5'
+    # 05:00 UTC, Monday–Friday — Playwright test health report
+    - cron: '0 5 * * 1-5'
+    # 17:00 UTC, Monday–Friday — Playwright test health report
+    - cron: '0 17 * * 1-5'
   workflow_dispatch:
     inputs:
       lookback_days:
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Generate Playwright test health report
-        uses: MetaMask/github-tools/.github/actions/playwright-test-health-report@a4a179a9ad2d02f6acb3c781e1b22a38bbc8dbca
+        uses: MetaMask/github-tools/.github/actions/playwright-test-health-report@fdacd7473a39b27b269ab5049e619f29793ddeac
         with:
           repository: ${{ github.event.repository.name }}
           workflow-ids: ci.yml

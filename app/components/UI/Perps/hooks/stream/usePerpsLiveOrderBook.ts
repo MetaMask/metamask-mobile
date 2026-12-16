@@ -4,8 +4,12 @@ import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import {
   type OrderBookData,
   type OrderBookConnectionStatus,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
-import { getAggregatedOrderBookConnection } from '../../services/aggregatedOrderBookConnection';
+import {
+  getAggregatedOrderBookConnection,
+  isServerAggregatedOrderBookRoute,
+} from '../../services/aggregatedOrderBookConnection';
 
 // Re-export types from controllers/types for backwards compatibility
 export {
@@ -17,6 +21,11 @@ export type { OrderBookConnectionStatus } from '@metamask/perps-controller';
 export interface UsePerpsLiveOrderBookOptions {
   /** Symbol to subscribe to (e.g., 'BTC', 'ETH') */
   symbol: string;
+  /**
+   * Venue to route the order book to (TAT-4407): the book the user will trade
+   * against. Without one the stream follows the default provider.
+   */
+  providerId?: PerpsProviderType;
   /** Number of levels to display (default: 10) */
   levels?: number;
   /** Price aggregation significant figures (2-5, default: 5). Higher = finer granularity */
@@ -89,6 +98,7 @@ export function usePerpsLiveOrderBook(
 ): UsePerpsLiveOrderBookReturn {
   const {
     symbol,
+    providerId,
     levels = 10,
     nSigFigs = 5,
     mantissa,
@@ -99,8 +109,12 @@ export function usePerpsLiveOrderBook(
     channel = 'orderBook',
   } = options;
 
-  const isAggregated = channel === 'orderBookAggregated';
+  const usesAggregatedSocket =
+    channel === 'orderBookAggregated' &&
+    isServerAggregatedOrderBookRoute(providerId);
   const [orderBook, setOrderBook] = useState<OrderBookData | null>(null);
+  const [dataRoute, setDataRoute] = useState<string>();
+  const route = JSON.stringify([symbol, providerId, resetKey]);
   const [dataSymbol, setDataSymbol] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -157,15 +171,16 @@ export function usePerpsLiveOrderBook(
       setOrderBook(null);
       setDataSymbol(null);
       setIsLoading(false);
-      setConnectionStatus(isAggregated ? 'connecting' : 'connected');
+      setConnectionStatus(usesAggregatedSocket ? 'connecting' : 'connected');
       return;
     }
 
     setOrderBook(null);
     setDataSymbol(null);
+    setDataRoute(route);
     setIsLoading(true);
     setError(null);
-    setConnectionStatus(isAggregated ? 'connecting' : 'connected');
+    setConnectionStatus(usesAggregatedSocket ? 'connecting' : 'connected');
 
     DevLogger.log(
       `usePerpsLiveOrderBook: Subscribing to ${symbol} (${channel})`,
@@ -194,7 +209,7 @@ export function usePerpsLiveOrderBook(
     }
 
     try {
-      if (isAggregated) {
+      if (usesAggregatedSocket) {
         const connection = getAggregatedOrderBookConnection();
         unsubscribe = connection.subscribe({
           symbol,
@@ -218,6 +233,7 @@ export function usePerpsLiveOrderBook(
         unsubscribe = controller.subscribeToOrderBook({
           symbol,
           levels,
+          ...(providerId ? { providerId } : {}),
           nSigFigs,
           mantissa,
           fast,
@@ -244,7 +260,7 @@ export function usePerpsLiveOrderBook(
       setDataSymbol(symbol);
       setError(catchError);
       setIsLoading(false);
-      if (isAggregated) {
+      if (usesAggregatedSocket) {
         setConnectionStatus('error');
       }
     }
@@ -267,6 +283,8 @@ export function usePerpsLiveOrderBook(
     };
   }, [
     symbol,
+    providerId,
+    route,
     levels,
     nSigFigs,
     mantissa,
@@ -276,26 +294,31 @@ export function usePerpsLiveOrderBook(
     throttleMs,
     fast,
     channel,
-    isAggregated,
+    usesAggregatedSocket,
     reconnectNonce,
   ]);
 
   return useMemo(
     () => ({
-      orderBook,
-      dataSymbol,
-      isLoading,
-      error,
-      connectionStatus: isAggregated ? connectionStatus : 'connected',
+      orderBook: dataRoute === route ? orderBook : null,
+      dataSymbol: dataRoute === route ? dataSymbol : null,
+      isLoading:
+        enabled && Boolean(symbol) && (dataRoute !== route || isLoading),
+      error: dataRoute === route ? error : null,
+      connectionStatus: usesAggregatedSocket ? connectionStatus : 'connected',
       reconnect,
     }),
     [
+      dataRoute,
+      route,
+      symbol,
+      enabled,
       orderBook,
       dataSymbol,
       isLoading,
       error,
       connectionStatus,
-      isAggregated,
+      usesAggregatedSocket,
       reconnect,
     ],
   );

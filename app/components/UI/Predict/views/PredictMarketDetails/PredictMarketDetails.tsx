@@ -1,10 +1,10 @@
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { InteractionManager, RefreshControl, ScrollView } from 'react-native';
+import { InteractionManager } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
-import { useTheme } from '../../../../../util/theme';
 import { TraceName } from '../../../../../util/trace';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { PredictNavigationParamList } from '../../types/navigation';
@@ -55,15 +55,34 @@ import { useOpenOutcomes } from './hooks/useOpenOutcomes';
 import { useSelector } from 'react-redux';
 import { usePredictPreviewSheet } from '../../contexts';
 import PredictOffline from '../../components/PredictOffline';
+import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 
 // Use theme tokens instead of hex values for multi-series charts
 
 interface PredictMarketDetailsProps {}
 
+type TabContentState = 'hidden' | 'skeleton' | 'content';
+
+const getTabContentState = ({
+  isLoading,
+  isUnavailable,
+  hasMarket,
+  isReady,
+}: {
+  isLoading: boolean;
+  isUnavailable: boolean;
+  hasMarket: boolean;
+  isReady: boolean;
+}): TabContentState => {
+  if (isLoading || isUnavailable || !hasMarket) {
+    return 'hidden';
+  }
+  return isReady ? 'content' : 'skeleton';
+};
+
 const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { openBuySheet, isBuySheetOpen } = usePredictPreviewSheet();
-  const { colors } = useTheme();
   const { claim, isClaimPending } = usePredictClaim();
   const route =
     useRoute<RouteProp<PredictNavigationParamList, 'PredictMarketDetails'>>();
@@ -71,7 +90,10 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   const [activeTab, setActiveTab] = useState<number | null>(null);
   const [userSelectedTab, setUserSelectedTab] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [isResolvedExpanded, setIsResolvedExpanded] = useState<boolean>(false);
+  // Hold the tab content (outcome rows) out of the opening transition.
+  const isDeferredReady = useScreenTransitionComplete();
 
   const upDownEnabled = useSelector(selectPredictUpDownEnabledFlag);
   const nonRegTimeSportsMarketTypes = useSelector(
@@ -224,11 +246,17 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   // The game branch (PredictGameDetailsContent) does not consume openOutcomes /
   // yesPercentage and runs its own live price subscriptions internally. Keeping
   // this hook live for game markets only adds a redundant high-frequency price
-  // subscription that re-renders this whole screen on every tick.
+  // subscription that re-renders this whole screen on every tick. The crypto
+  // up/down branch (PredictCryptoUpDownDetails) also mounts its own
+  // useOpenOutcomes for the selected market, so keeping this one live would
+  // request the same token prices twice.
+  const isCryptoUpDownDetail =
+    upDownEnabled && market !== null && isCryptoUpDown(market);
   const shouldRefreshOpenOutcomePrices =
     market?.status === PredictMarketStatus.OPEN &&
     !isBuySheetOpen &&
-    !market?.game;
+    !market?.game &&
+    !isCryptoUpDownDetail;
 
   const { closedOutcomes, openOutcomes } = useOpenOutcomes({
     market,
@@ -317,20 +345,34 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   };
 
   const handleRefresh = useCallback(async () => {
+    setRefreshFailed(false);
     setIsRefreshing(true);
-    await Promise.allSettled([
-      ...(shouldResolveMarketFromSeries ? [refetchCurrentSeriesMarket()] : []),
-      refetchMarket(),
-      refetchPriceHistory(),
-      refetchActivePositions(),
-      refetchClaimablePositions(),
-    ]);
-    setIsRefreshing(false);
+    try {
+      const [marketResult, seriesResult] = await Promise.allSettled([
+        (async () => (resolvedMarketId ? refetchMarket() : undefined))(),
+        (async () =>
+          shouldResolveMarketFromSeries
+            ? refetchCurrentSeriesMarket()
+            : undefined)(),
+        refetchPriceHistory(),
+        refetchActivePositions(),
+        refetchClaimablePositions({ cancelRefetch: false }),
+      ]);
+      setRefreshFailed(
+        marketResult.status === 'rejected' ||
+          marketResult.value?.isError === true ||
+          seriesResult.status === 'rejected' ||
+          seriesResult.value?.isError === true,
+      );
+    } finally {
+      setIsRefreshing(false);
+    }
   }, [
     refetchActivePositions,
     refetchCurrentSeriesMarket,
     refetchMarket,
     refetchPriceHistory,
+    resolvedMarketId,
     refetchClaimablePositions,
     shouldResolveMarketFromSeries,
   ]);
@@ -450,6 +492,9 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
 
   const isMarketUnavailable = isMarketUnresolved;
   const resolvedMarketError = marketError ?? currentSeriesMarketError;
+  const updatedAnnouncement = refreshFailed
+    ? strings('predict.error.description_short')
+    : undefined;
 
   if (resolvedMarketError && !market) {
     return (
@@ -477,6 +522,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
         onBack={handleBackPress}
         onRefresh={handleRefresh}
         refreshing={isRefreshing}
+        updatedAnnouncement={updatedAnnouncement}
         onBetPress={handleBuyPress}
         onClaimPress={handleClaimPress}
         isClaimablePositionsLoading={isClaimablePositionsLoading}
@@ -493,6 +539,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
         onBack={handleBackPress}
         onRefresh={handleRefresh}
         refreshing={isRefreshing}
+        updatedAnnouncement={updatedAnnouncement}
         onBetPress={handleBuyPress}
         onClaimPress={handleClaimPress}
         claimableAmount={actionableClaimablePositions.reduce(
@@ -505,6 +552,13 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
       />
     );
   }
+
+  const tabContentState = getTabContentState({
+    isLoading: isResolvedMarketLoading,
+    isUnavailable: isMarketUnavailable,
+    hasMarket: Boolean(market),
+    isReady: isDeferredReady,
+  });
 
   return (
     <SafeAreaView
@@ -520,22 +574,19 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
         onBackPress={handleBackPress}
       />
 
-      <ScrollView
-        testID={PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW}
-        stickyHeaderIndices={stickyHeaderIndices}
-        showsVerticalScrollIndicator={false}
-        style={tw.style('flex-1')}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary.default}
-            colors={[colors.primary.default]}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        updatedAnnouncement={updatedAnnouncement}
+        scrollViewProps={{
+          testID: PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+          stickyHeaderIndices,
+          showsVerticalScrollIndicator: false,
+          style: tw.style('flex-1'),
+        }}
       >
         {/* Header content - scrollable */}
-        <Box twClassName="px-3 gap-4">
+        <Box className="gap-4 px-3">
           <PredictMarketDetailsStatus
             winningOutcomeToken={winningOutcomeToken}
             multipleOpenOutcomesPartiallyResolved={
@@ -558,18 +609,18 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
 
         {/* Show content skeleton while initial market data is fetching */}
         {isResolvedMarketLoading ? (
-          <Box twClassName="px-3">
+          <Box className="px-3">
             <PredictDetailsContentSkeleton />
           </Box>
         ) : isMarketUnavailable ? (
           <Box
             testID={PredictMarketDetailsSelectorsIDs.MARKET_UNAVAILABLE}
-            twClassName="px-3 py-8 items-center justify-center gap-2"
+            className="items-center justify-center gap-2 px-3 py-8"
           >
             <Text
               variant={TextVariant.HeadingMd}
               color={TextColor.TextDefault}
-              twClassName="font-medium"
+              className="font-medium"
             >
               {strings('predict.market_details.market_unavailable')}
             </Text>
@@ -583,8 +634,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
           />
         )}
 
-        {/* Tab content - only show when market is loaded */}
-        {!isResolvedMarketLoading && !isMarketUnavailable && market && (
+        {tabContentState === 'content' && (
           <PredictMarketDetailsTabContent
             activeTab={activeTab}
             tabsReady={tabsReady}
@@ -609,7 +659,12 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
             onResolvedExpandedToggle={setIsResolvedExpanded}
           />
         )}
-      </ScrollView>
+        {tabContentState === 'skeleton' && (
+          <Box className="px-3">
+            <PredictDetailsContentSkeleton />
+          </Box>
+        )}
+      </PullToRefreshScrollView>
 
       {!isMarketUnavailable && (
         <PredictMarketDetailsActions
@@ -630,7 +685,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="gap-1 absolute inset-x-0 bottom-4 pb-3"
+          className="absolute inset-x-0 bottom-4 gap-1 pb-3"
         >
           <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
             {strings('predict.market_details.fee_exemption')}

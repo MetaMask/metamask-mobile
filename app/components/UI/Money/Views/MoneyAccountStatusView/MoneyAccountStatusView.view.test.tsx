@@ -93,6 +93,13 @@ describeForPlatforms('MoneyAccountStatusView', () => {
     jest.clearAllMocks();
   });
 
+  afterEach(() => {
+    // The copy test restores its spies on the success path; restore here too
+    // so a failing test's Clipboard/Accessibility spies cannot leak into the
+    // next case.
+    jest.restoreAllMocks();
+  });
+
   it('shows the address, debug info, every registration signal and the CHOMP entries once loaded', async () => {
     mockChompResponses();
 
@@ -206,8 +213,8 @@ describeForPlatforms('MoneyAccountStatusView', () => {
     });
 
     expect(clipboardSpy).toHaveBeenCalledWith(MONEY_ACCOUNT_ADDRESS);
-    expect(announceSpy).toHaveBeenCalledWith('Money account address copied');
-    expect(getByLabelText('Money account address copied')).toBeOnTheScreen();
+    expect(announceSpy).toHaveBeenCalledWith('MetaMask Money address copied');
+    expect(getByLabelText('MetaMask Money address copied')).toBeOnTheScreen();
     clipboardSpy.mockRestore();
     announceSpy.mockRestore();
   });

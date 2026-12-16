@@ -35,6 +35,10 @@ import { markPerpsPaymentTokenSelection } from '../../../../../UI/Perps/utils/pe
 import { usePerpsBalanceTokenFilter } from '../../../../../UI/Perps/hooks/usePerpsBalanceTokenFilter';
 import { usePredictPaymentToken } from '../../../../../UI/Predict/hooks/usePredictPaymentToken';
 import { usePredictBalanceTokenFilter } from '../../../../../UI/Predict/hooks/usePredictBalanceTokenFilter';
+import {
+  buildPaymentTokenMock,
+  evmAssetId,
+} from '../../../__mocks__/pay-token.mock';
 
 const mockRenderNoFeeTag = jest.fn(() => null);
 const mockEnsurePayToken = jest.fn().mockResolvedValue(undefined);
@@ -252,9 +256,12 @@ describe('PayWithModal', () => {
     useTransactionPayRequiredTokensMock.mockReturnValue(REQUIRED_TOKENS_MOCK);
 
     useTransactionPayTokenMock.mockReturnValue({
-      payToken: { address: NATIVE_TOKEN_ADDRESS, chainId: CHAIN_ID_1_MOCK },
+      payToken: buildPaymentTokenMock({
+        address: NATIVE_TOKEN_ADDRESS,
+        chainId: CHAIN_ID_1_MOCK,
+      }),
       setPayToken: setPayTokenMock,
-    } as unknown as ReturnType<typeof useTransactionPayToken>);
+    });
 
     useTransactionMetadataRequestMock.mockReturnValue({
       id: transactionIdMock,
@@ -266,11 +273,11 @@ describe('PayWithModal', () => {
         from: EMPTY_ADDRESS,
       },
       type: TransactionType.simpleSend,
-    } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+    });
 
     usePerpsPaymentTokenMock.mockReturnValue({
       onPaymentTokenChange: onPerpsPaymentTokenChangeMock,
-    } as unknown as ReturnType<typeof usePerpsPaymentToken>);
+    });
 
     usePerpsBalanceTokenFilterMock.mockReturnValue(
       jest.fn((tokens: AssetType[]) => tokens),
@@ -281,7 +288,7 @@ describe('PayWithModal', () => {
       isPredictBalanceSelected: true,
       selectedPaymentToken: null,
       resetSelectedPaymentToken: jest.fn(),
-    } as ReturnType<typeof usePredictPaymentToken>);
+    });
 
     usePredictBalanceTokenFilterMock.mockReturnValue(
       jest.fn((tokens: AssetType[]) => tokens),
@@ -307,8 +314,7 @@ describe('PayWithModal', () => {
       fireEvent.press(await findByText('Test Token 1'));
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: TOKENS_MOCK[1].address,
-        chainId: TOKENS_MOCK[1].chainId,
+        assetId: evmAssetId(TOKENS_MOCK[1].address, CHAIN_ID_1_MOCK),
       });
     });
 
@@ -348,31 +354,37 @@ describe('PayWithModal', () => {
       expect(mockClearPaymentOverride).not.toHaveBeenCalled();
     });
 
-    it('calls onPerpsPaymentTokenChange via close callback when type is perpsDepositAndOrder', async () => {
-      useTransactionMetadataRequestMock.mockReturnValue({
-        id: transactionIdMock,
-        chainId: CHAIN_ID_1_MOCK,
-        networkClientId: '',
-        status: TransactionStatus.unapproved,
-        time: 0,
-        txParams: { from: EMPTY_ADDRESS },
-        type: TransactionType.perpsDepositAndOrder,
-      } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+    it.each([
+      TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
+    ])(
+      'calls onPerpsPaymentTokenChange via close callback when type is %s',
+      async (type) => {
+        useTransactionMetadataRequestMock.mockReturnValue({
+          id: transactionIdMock,
+          chainId: CHAIN_ID_1_MOCK,
+          networkClientId: '',
+          status: TransactionStatus.unapproved,
+          time: 0,
+          txParams: { from: EMPTY_ADDRESS },
+          type,
+        });
 
-      const { findByText } = render();
+        const { findByText } = render();
 
-      fireEvent.press(await findByText('Test Token 1'));
+        fireEvent.press(await findByText('Test Token 1'));
 
-      expect(onPerpsPaymentTokenChangeMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          address: TOKENS_MOCK[1].address,
-          chainId: TOKENS_MOCK[1].chainId,
-        }),
-      );
-      // Selecting a Perps token via this nested picker must mark the selection
-      // so PerpsPayRow doesn't misread the sheet close as a dismissal.
-      expect(markPerpsPaymentTokenSelection).toHaveBeenCalled();
-    });
+        expect(onPerpsPaymentTokenChangeMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            address: TOKENS_MOCK[1].address,
+            chainId: TOKENS_MOCK[1].chainId,
+          }),
+        );
+        // Selecting a Perps token via this nested picker must mark the selection
+        // so PerpsPayRow doesn't misread the sheet close as a dismissal.
+        expect(markPerpsPaymentTokenSelection).toHaveBeenCalled();
+      },
+    );
 
     it('calls onPredictPaymentTokenChange via close callback when type is predictDepositAndOrder', async () => {
       useTransactionMetadataRequestMock.mockReturnValue({
@@ -383,7 +395,7 @@ describe('PayWithModal', () => {
         time: 0,
         txParams: { from: EMPTY_ADDRESS },
         type: TransactionType.predictDepositAndOrder,
-      } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+      });
 
       const { findByText } = render();
 
@@ -411,11 +423,30 @@ describe('PayWithModal', () => {
       time: 0,
       txParams: { from: EMPTY_ADDRESS },
       type: TransactionType.perpsDepositAndOrder,
-    } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+    });
 
     render();
 
     expect(perpsFilterFn).toHaveBeenCalledWith(TOKENS_MOCK);
+  });
+
+  it('does not use perpsBalanceTokenFilter when transaction type is perpsLighterDepositAndOrder', () => {
+    const perpsFilterFn = jest.fn((tokens: AssetType[]) => tokens);
+    usePerpsBalanceTokenFilterMock.mockReturnValue(perpsFilterFn);
+
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: transactionIdMock,
+      chainId: CHAIN_ID_1_MOCK,
+      networkClientId: '',
+      status: TransactionStatus.unapproved,
+      time: 0,
+      txParams: { from: EMPTY_ADDRESS },
+      type: TransactionType.perpsLighterDepositAndOrder,
+    });
+
+    render();
+
+    expect(perpsFilterFn).not.toHaveBeenCalled();
   });
 
   it('uses predictBalanceTokenFilter when transaction type is predictDepositAndOrder', () => {
@@ -430,7 +461,7 @@ describe('PayWithModal', () => {
       time: 0,
       txParams: { from: EMPTY_ADDRESS },
       type: TransactionType.predictDepositAndOrder,
-    } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+    });
 
     render();
 
@@ -453,7 +484,7 @@ describe('PayWithModal', () => {
         txParams: { from: EMPTY_ADDRESS },
         type: TransactionType.predictWithdraw,
         nestedTransactions: [{ type: TransactionType.predictWithdraw }],
-      } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+      });
     });
 
     it('shows "Select a token" title for withdrawal transactions', () => {
@@ -510,7 +541,7 @@ describe('PayWithModal', () => {
         txParams: { from: EMPTY_ADDRESS },
         type: TransactionType.moneyAccountWithdraw,
         nestedTransactions: [{ type: TransactionType.moneyAccountWithdraw }],
-      } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+      });
 
       const withdrawToken = {
         accountType: EthAccountType.Eoa,
@@ -537,7 +568,7 @@ describe('PayWithModal', () => {
       const callOrder: string[] = [];
 
       mockEnsurePayToken.mockImplementation(
-        () =>
+        async () =>
           new Promise<void>((resolve) => {
             setTimeout(() => {
               callOrder.push('ensurePayToken');
@@ -622,7 +653,7 @@ describe('PayWithModal', () => {
         txParams: { from: EMPTY_ADDRESS },
         type,
         nestedTransactions: [{ type }],
-      } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+      });
     };
 
     it('renders no-fee tags for Money Account deposits', async () => {
@@ -634,8 +665,18 @@ describe('PayWithModal', () => {
       expect(mockRenderNoFeeTag).toHaveBeenCalled();
     });
 
+    it('renders no-fee tags for membership subscription deposits', async () => {
+      setFlow(TransactionType.membershipSubscription);
+
+      const { findByText } = render();
+
+      expect(await findByText('TST1')).toBeOnTheScreen();
+      expect(mockRenderNoFeeTag).toHaveBeenCalled();
+    });
+
     it.each([
       ['perps deposit', TransactionType.perpsDepositAndOrder],
+      ['lighter perps deposit', TransactionType.perpsLighterDepositAndOrder],
       ['predict deposit', TransactionType.predictDepositAndOrder],
     ])('does not render no-fee tags for %s', async (_label, type) => {
       setFlow(type);
@@ -658,6 +699,43 @@ describe('PayWithModal', () => {
 
       expect(getAvailableTokensMock).toHaveBeenCalledWith(
         expect.objectContaining({ fiatPayment: fiatPaymentMock }),
+      );
+    });
+  });
+
+  describe('minimumUsableTokenBalance', () => {
+    it('passes minimumUsableTokenBalance from feature flag to getAvailableTokens', () => {
+      renderScreen(
+        PayWithModal,
+        {
+          name: Routes.CONFIRMATION_PAY_WITH_MODAL,
+        },
+        {
+          state: merge(
+            {},
+            initialState,
+            transactionApprovalControllerMock,
+            simpleSendTransactionControllerMock,
+            otherControllersMock,
+            {
+              engine: {
+                backgroundState: {
+                  RemoteFeatureFlagController: {
+                    remoteFeatureFlags: {
+                      confirmations_pay_tokens: {
+                        minimumUsableTokenBalance: 0.01,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          ),
+        },
+      );
+
+      expect(getAvailableTokensMock).toHaveBeenCalledWith(
+        expect.objectContaining({ minimumUsableTokenBalance: 0.01 }),
       );
     });
   });

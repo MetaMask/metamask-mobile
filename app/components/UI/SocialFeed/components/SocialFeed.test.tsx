@@ -28,23 +28,32 @@ jest.mock('../data/useSocialFeed', () => ({
   useSocialFeed: jest.fn(),
 }));
 
+const mockIsEntryHidden = jest.fn((_target: { postId: string }) => false);
+jest.mock('./SocialEntryOptionsBottomSheet', () => ({
+  useSocialEntryModeration: () => ({ isEntryHidden: mockIsEntryHidden }),
+}));
+
+const mockPostShell = jest.fn();
 jest.mock('./SocialFeedPostShell', () => {
   const { View: MockView } = jest.requireActual('react-native');
   return {
     __esModule: true,
-    default: ({ post }: { post: SocialV1FeedPost }) => (
-      <MockView testID={`post-${post.id}`} />
-    ),
+    default: (props: { post: SocialV1FeedPost; userLanguage?: string }) => {
+      mockPostShell(props);
+      return <MockView testID={`post-${props.post.id}`} />;
+    },
   };
 });
 
+const mockVirtualized = jest.fn();
 jest.mock('./SocialFeedVirtualized', () => {
   const { View: MockView } = jest.requireActual('react-native');
   return {
     __esModule: true,
-    default: ({ testID }: { testID?: string }) => (
-      <MockView testID={`virtualized-${testID}`} />
-    ),
+    default: (props: { testID?: string; userLanguage?: string }) => {
+      mockVirtualized(props);
+      return <MockView testID={`virtualized-${props.testID}`} />;
+    },
   };
 });
 
@@ -89,6 +98,7 @@ const post = (id: string): SocialV1FeedPost => ({
 describe('SocialFeed', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsEntryHidden.mockReturnValue(false);
     mockSelectEnabled.mockReturnValue(true);
     mockUseSocialFeed.mockReturnValue(feedState());
   });
@@ -226,6 +236,42 @@ describe('SocialFeed', () => {
     expect(loadMore).toHaveBeenCalled();
   });
 
+  it('drops a hidden post and reports the empty list', () => {
+    const onListStateChange = jest.fn();
+    mockIsEntryHidden.mockImplementation(({ postId }) => postId === 'one');
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
+
+    renderWithProvider(
+      <SocialFeed
+        {...query}
+        location="token_details"
+        onListStateChange={onListStateChange}
+      />,
+    );
+
+    expect(screen.queryByTestId('post-one')).toBeNull();
+    expect(screen.getByTestId(SOCIAL_FEED_EMPTY_TEST_ID)).toBeOnTheScreen();
+    expect(onListStateChange).toHaveBeenCalledWith(
+      expect.objectContaining({ showEmpty: true }),
+    );
+  });
+
+  it('does not page a feed whose tab is not showing', () => {
+    const loadMore = jest.fn();
+    jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((cb) => {
+      cb(0, 100, 1, 1);
+    });
+    mockUseSocialFeed.mockReturnValue(
+      feedState({ posts: [post('one')], hasNextPage: true, loadMore }),
+    );
+
+    renderWithProvider(
+      <SocialFeed {...query} location="token_details" isActive={false} />,
+    );
+
+    expect(loadMore).not.toHaveBeenCalled();
+  });
+
   it('does not load another page when the footer is still below the screen', () => {
     const loadMore = jest.fn();
     jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((cb) => {
@@ -309,5 +355,58 @@ describe('SocialFeed', () => {
 
     expect(screen.getByTestId('virtualized-live')).toBeOnTheScreen();
     expect(mockUseSocialFeed).not.toHaveBeenCalled();
+  });
+
+  it('passes normalized PreferencesController locale to content-mode posts', () => {
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
+
+    renderWithProvider(
+      <SocialFeed {...query} location="perps_market_details" />,
+      {
+        state: {
+          engine: {
+            backgroundState: {
+              PreferencesController: {
+                currentLocale: 'pt-BR',
+              } as Record<string, unknown>,
+            },
+          },
+        },
+      },
+    );
+
+    expect(mockPostShell).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userLanguage: 'pt',
+      }),
+    );
+  });
+
+  it('passes normalized PreferencesController locale to the virtualized feed', () => {
+    renderWithProvider(
+      <SocialFeed
+        {...query}
+        location="social_live"
+        scrollMode="virtualized"
+        testID="live"
+      />,
+      {
+        state: {
+          engine: {
+            backgroundState: {
+              PreferencesController: {
+                currentLocale: 'fr_FR',
+              } as Record<string, unknown>,
+            },
+          },
+        },
+      },
+    );
+
+    expect(mockVirtualized).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userLanguage: 'fr',
+      }),
+    );
   });
 });

@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import Engine from '../../../../core/Engine';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import Logger from '../../../../util/Logger';
+import { usePredictListPause } from './usePredictEdgeBlocked';
 import { PREDICT_CONSTANTS } from '../constants/errors';
-import { ensureError } from '../utils/predictErrorHandler';
+import { reportPredictError } from '../utils/predictErrorHandler';
 import { filterStandaloneMarkets } from '../utils/feed';
 import { getVisiblePredictMarkets } from '../utils/marketStaleness';
 import { predictQueries } from '../queries';
@@ -58,10 +59,21 @@ export const usePredictMarketList = (
     filterByVolume,
   } = options;
 
+  const { paused, error: pauseError } = usePredictListPause();
   const queryResult = useInfiniteQuery({
     ...predictQueries.marketList.options(params),
-    enabled,
+    enabled: enabled && !paused,
   });
+  const { refetch } = queryResult;
+  // Predict home's Try again must retry the probe, not a blocked data read.
+  // A successful probe re-enables all mounted lists, including Live Now.
+  const retry = useCallback(
+    async () =>
+      pauseError
+        ? Engine.context.PredictController.refreshEligibility()
+        : refetch(),
+    [refetch, pauseError],
+  );
 
   const markets = useMemo(() => {
     const pages = queryResult.data?.pages ?? [];
@@ -97,7 +109,7 @@ export const usePredictMarketList = (
       return;
     }
 
-    Logger.error(ensureError(queryResult.error), {
+    reportPredictError(queryResult.error, {
       tags: {
         feature: PREDICT_CONSTANTS.FEATURE_NAME,
         component: 'usePredictMarketList',
@@ -122,9 +134,9 @@ export const usePredictMarketList = (
     isLoading: queryResult.isInitialLoading,
     isFetching: queryResult.isFetching,
     isFetchingNextPage: queryResult.isFetchingNextPage,
-    error: queryResult.error ?? null,
+    error: (enabled ? pauseError : null) ?? queryResult.error ?? null,
     hasNextPage: queryResult.hasNextPage ?? false,
-    refetch: queryResult.refetch,
+    refetch: retry,
     fetchNextPage: queryResult.fetchNextPage,
   };
 };

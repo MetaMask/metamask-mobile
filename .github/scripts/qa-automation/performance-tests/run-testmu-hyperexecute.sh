@@ -2,7 +2,7 @@
 # Submit the Android performance suite to TestMu AI HyperExecute.
 #
 # Required env:
-#   BUILD_TYPE              onboarding | imported-wallet
+#   BUILD_TYPE              onboarding | imported-wallet | dev-onboarding
 #   LT_USERNAME / LT_ACCESS_KEY
 #   TESTMU_DEVICE / TESTMU_OS_VERSION
 #   App URL env vars consumed by tests/playwright.testmu.config.ts
@@ -34,7 +34,7 @@ if [[ -z "$BUILD_TYPE" || -z "$LT_USERNAME" || -z "$LT_ACCESS_KEY" ]]; then
 fi
 
 case "$BUILD_TYPE" in
-  onboarding|imported-wallet) ;;
+  onboarding|imported-wallet|dev-onboarding) ;;
   *)
     echo "Unsupported BUILD_TYPE: $BUILD_TYPE" >&2
     exit 1
@@ -88,7 +88,7 @@ RESOLVED_ANDROID_ONBOARDING_URL="${TESTMU_ANDROID_ONBOARDING_PERF_APP_URL:-$RESO
 RESOLVED_ANDROID_SEEDLESS_URL="${TESTMU_ANDROID_SEEDLESS_PERF_APP_URL:-$RESOLVED_ANDROID_CLEAN_URL}"
 
 case "$BUILD_TYPE" in
-  onboarding) PRIMARY_APP_URL="$RESOLVED_ANDROID_CLEAN_URL" ;;
+  onboarding|dev-onboarding) PRIMARY_APP_URL="$RESOLVED_ANDROID_CLEAN_URL" ;;
   imported-wallet) PRIMARY_APP_URL="$RESOLVED_ANDROID_APP_URL" ;;
 esac
 
@@ -314,8 +314,23 @@ copy_hermes_profiles() {
     done
 }
 
+copy_network_hars() {
+  local root="$1"
+  [[ -d "$root" ]] || return 0
+  local has_hars
+  has_hars="$(find "$root" -type f -name '*.har' -print -quit 2>/dev/null || true)"
+  [[ -n "$has_hars" ]] || return 0
+  mkdir -p tests/reporters/reports/network-hars
+  find "$root" -type f -name '*.har' -print0 \
+    | while IFS= read -r -d '' f; do
+      cp -f "$f" "tests/reporters/reports/network-hars/$(strip_he_task_suffix "$(basename "$f")")" 2>/dev/null || true
+    done
+}
+
 copy_report_files artifacts
 copy_report_files "$HE_ARTIFACTS_DIR"
+copy_network_hars artifacts
+copy_network_hars "$HE_ARTIFACTS_DIR"
 
 if [[ "${COLLECT_HERMES_CPUPROFILES:-false}" == "true" ]]; then
   copy_hermes_profiles artifacts

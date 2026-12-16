@@ -97,6 +97,7 @@ describe('TeamLogo', () => {
   });
 
   it.each([
+    ['xs', 28],
     ['small', 32],
     ['medium', 40],
     ['large', 48],
@@ -107,6 +108,36 @@ describe('TeamLogo', () => {
     expect(screen.getByTestId('logo', HIDDEN)).toHaveStyle({
       width: pixels,
       height: pixels,
+    });
+  });
+
+  describe('flag variant', () => {
+    const renderFlag = (flipped = false) =>
+      render(
+        <TeamLogo
+          team={team('https://example.com/FLAG_USA.webp')}
+          abbreviation="CAR"
+          size="xs"
+          variant="flag"
+          flipped={flipped}
+          testID="logo"
+        />,
+      );
+
+    it('crops the flag to fill a circle', () => {
+      renderFlag();
+
+      const flag = screen.getByTestId('logo', HIDDEN);
+      expect(flag.props.contentFit).toBe('cover');
+      expect(flag).toHaveStyle({ borderRadius: 9999 });
+    });
+
+    it('never mirrors a flag', () => {
+      renderFlag(true);
+
+      expect(screen.getByTestId('logo', HIDDEN)).not.toHaveStyle({
+        transform: [{ scaleX: -1 }],
+      });
     });
   });
 });

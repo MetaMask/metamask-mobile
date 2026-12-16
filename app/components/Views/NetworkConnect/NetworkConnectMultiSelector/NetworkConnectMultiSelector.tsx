@@ -6,21 +6,21 @@ import { useSelector } from 'react-redux';
 // External dependencies.
 import { strings } from '../../../../../locales/i18n';
 import {
+  BottomSheetHeader,
   Button,
   ButtonVariant,
   ButtonSize,
+  Checkbox,
+  HelpText,
+  HelpTextSeverity,
+  IconName,
 } from '@metamask/design-system-react-native';
-import SheetHeader from '../../../../component-library/components/Sheet/SheetHeader';
 
 import { useStyles } from '../../../../component-library/hooks';
-import HelpText, {
-  HelpTextSeverity,
-} from '../../../../component-library/components/Form/HelpText';
 
 // Internal dependencies.
 import styleSheet from './NetworkConnectMultiSelector.styles';
 import { NetworkConnectMultiSelectorProps } from './NetworkConnectMultiSelector.types';
-import Checkbox from '../../../../component-library/components/Checkbox';
 import NetworkSelectorList from '../../../UI/NetworkSelectorList/NetworkSelectorList';
 import {
   EvmAndMultichainNetworkConfigurationsWithCaipChainId,
@@ -125,10 +125,23 @@ const NetworkConnectMultiSelector = ({
           accessibilityLabel={
             ConnectedAccountsSelectorsIDs.SELECT_ALL_NETWORKS_BUTTON
           }
-          isIndeterminate={areSomeNetworksSelectedButNotAll}
-          isChecked={areAllNetworksSelected}
-          onPress={onPress}
-        ></Checkbox>
+          accessibilityState={{
+            checked: areSomeNetworksSelectedButNotAll
+              ? 'mixed'
+              : areAllNetworksSelected,
+            disabled: isLoading,
+          }}
+          isSelected={
+            areAllNetworksSelected || areSomeNetworksSelectedButNotAll
+          }
+          checkedIconProps={
+            areSomeNetworksSelectedButNotAll
+              ? { name: IconName.Minus }
+              : undefined
+          }
+          isDisabled={isLoading}
+          onChange={onPress}
+        />
       </View>
     );
   }, [
@@ -162,7 +175,7 @@ const NetworkConnectMultiSelector = ({
         {areNoNetworksSelected && (
           <View style={styles.disconnectAll}>
             <View style={styles.helpText}>
-              <HelpText severity={HelpTextSeverity.Error}>
+              <HelpText severity={HelpTextSeverity.Danger}>
                 {strings('common.disconnect_you_from', {
                   dappUrl: hostname,
                 })}
@@ -202,10 +215,12 @@ const NetworkConnectMultiSelector = ({
     () => (
       <SafeAreaView>
         <View style={styles.bottomSheetContainer}>
-          <SheetHeader
-            title={strings('networks.edit_networks_title')}
+          <BottomSheetHeader
             onBack={onBack}
-          />
+            backButtonProps={{ testID: 'sheet-header-back-button' }}
+          >
+            {strings('networks.edit_networks_title')}
+          </BottomSheetHeader>
           <View style={styles.bodyContainer}>{renderSelectAllCheckbox()}</View>
           <NetworkSelectorList
             networks={networks}

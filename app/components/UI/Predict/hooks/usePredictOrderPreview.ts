@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { OrderPreview, PreviewOrderParams } from '../types';
 import { predictQueries } from '../queries';
 import {
   parseErrorMessage,
-  ensureError,
   isPredictNoMatchError,
+  reportPredictError,
 } from '../utils/predictErrorHandler';
 import { PREDICT_ERROR_CODES, PREDICT_CONSTANTS } from '../constants/errors';
-import Logger from '../../../../util/Logger';
+import { polymarketPauseError } from '../providers/polymarket/edgeBlock';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 /**
  * Outcome of an explicit re-fetch for the retry flow. 'no_match' means the
@@ -74,16 +75,32 @@ export function usePredictOrderPreview(
     return () => clearTimeout(timer);
   }, [marketId, outcomeId, outcomeTokenId, side, size, positionId]);
 
+  const isEdgeBlocked = usePredictEdgeBlocked();
   const hasValidSize = !!debouncedParams.size && debouncedParams.size > 0;
+  const queryEnabled = hasValidSize && !isEdgeBlocked;
 
   const query = useQuery({
     ...predictQueries.orderPreview.options(debouncedParams),
-    enabled: hasValidSize,
+    enabled: queryEnabled,
     refetchInterval:
-      hasValidSize && autoRefreshTimeout ? autoRefreshTimeout : false,
+      queryEnabled && autoRefreshTimeout ? autoRefreshTimeout : false,
   });
 
   const [stickyError, setStickyError] = useState<string | null>(null);
+
+  // Surface a preview error when the query is paused by an active edge block
+  // so an already-open order sheet does not sit in its loading state until
+  // the latch lapses.
+  const edgeBlockedError = useMemo(
+    () =>
+      hasValidSize && isEdgeBlocked
+        ? parseErrorMessage({
+            error: polymarketPauseError(),
+            defaultCode: PREDICT_ERROR_CODES.PREVIEW_FAILED,
+          })
+        : null,
+    [hasValidSize, isEdgeBlocked],
+  );
 
   const preview = hasValidSize ? (query.data ?? null) : null;
   const parsedError = query.error
@@ -92,7 +109,8 @@ export function usePredictOrderPreview(
         defaultCode: PREDICT_ERROR_CODES.PREVIEW_FAILED,
       })
     : null;
-  const isLoading = preview === null && !parsedError && !stickyError;
+  const error = edgeBlockedError ?? stickyError;
+  const isLoading = preview === null && !parsedError && !error;
   const isCalculating = query.isFetching;
 
   useEffect(() => {
@@ -110,7 +128,7 @@ export function usePredictOrderPreview(
   useEffect(() => {
     if (!query.error) return;
 
-    Logger.error(ensureError(query.error), {
+    reportPredictError(query.error, {
       tags: {
         feature: PREDICT_CONSTANTS.FEATURE_NAME,
         component: 'usePredictOrderPreview',
@@ -161,7 +179,7 @@ export function usePredictOrderPreview(
     preview,
     isLoading,
     isCalculating,
-    error: stickyError,
+    error,
     refetchPreview,
   };
 }

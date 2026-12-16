@@ -11,9 +11,11 @@ import {
   ORDER_SLIPPAGE_CONFIG,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
+  calculateCloseSize,
   calculateSignedRoEForPrice,
   estimateCloseReceive,
   type InputMethod,
+  type MarginMode,
   type OrdinaryOrderType,
   type Position,
 } from '@metamask/perps-controller';
@@ -46,22 +48,31 @@ import { usePerpsEventTracking } from './usePerpsEventTracking';
 import { usePerpsMeasurement } from './usePerpsMeasurement';
 import { PerpsCacheInvalidator } from '../services/PerpsCacheInvalidator';
 import { MAX_PERPS_INPUT_DIGITS } from '../constants/perpsConfig';
-import { selectPerpsClosePositionLimitOrderEnabledFlag } from '../selectors/featureFlags';
+import {
+  selectPerpsClosePositionLimitOrderEnabledFlag,
+  selectPerpsCrossMarginEnabledFlag,
+} from '../selectors/featureFlags';
 import { selectPerpsProvider } from '../selectors/perpsController';
 import {
   convertAssetAmountToUsd,
   limitAssetAmountDecimals,
   resolveTypedCloseAssetAmount,
 } from '../utils/assetAmountInput';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 import { resolveOracleReferencePrice } from '../utils/orderUtils';
 import { toPerpsEntryAttribution } from '../utils/perpsAnalyticsAttribution';
 import {
-  calculateCloseAmountFromPercentage,
   calculatePercentageFromTokenAmount,
   formatCloseAmountUSD,
   validateCloseAmountLimits,
 } from '../utils/positionCalculations';
-import { resolveProviderId } from '../utils/perpsPostTradeShare';
+import {
+  buildPerpsClosePostTradePreview,
+  isPerpsPostTradeShareEligible,
+  resolveProviderId,
+} from '../utils/perpsPostTradeShare';
+import { useIsPerpsProModeActive } from '../utils/perpsModeSwitch';
+import { usePostTradePromptResolver } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/usePostTradePromptResolver';
 import { parsePositionRoePercentage } from '../utils/positionDisplay';
 
 /**
@@ -126,6 +137,9 @@ function readAssetKeypadCommit(params: {
       : typedClose.amount,
   };
 }
+
+/** Nothing to close yet: validation blocks a zero amount. */
+const EMPTY_CLOSE_AMOUNT = { closeAmount: '0', calculatedUSDString: '0.00' };
 
 export interface UsePerpsClosePositionFormOptions {
   /** Overrides `navigation.goBack()` so a sheet can animate closed first. */
@@ -201,8 +215,13 @@ export interface UsePerpsClosePositionFormResult {
 
   feeResults: ReturnType<typeof usePerpsOrderFees>;
   rewardsState: ReturnType<typeof usePerpsRewards>;
-  /** Margin returned including its PnL; undefined while an input is missing. */
+  /**
+   * Margin returned; isolated margin includes its PnL, cross margin does not.
+   * Undefined while an input is missing.
+   */
   summaryMargin: number | undefined;
+  /** Margin mode of the position being closed, when the venue reports it. */
+  summaryMarginMode: MarginMode | undefined;
   /** PnL realized at the close price; undefined while an input is missing. */
   summaryPnl: number | undefined;
   /**
@@ -275,6 +294,7 @@ export function usePerpsClosePositionForm(
   const isClosePositionLimitOrderEnabled = useSelector(
     selectPerpsClosePositionLimitOrderEnabledFlag,
   );
+  const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
 
   const [orderType, setOrderType] = useState<OrdinaryOrderType>(() =>
     isClosePositionLimitOrderEnabled ? lastCloseOrderType : 'market',
@@ -315,6 +335,8 @@ export function usePerpsClosePositionForm(
   const effectiveOrderType: OrdinaryOrderType = isClosePositionLimitOrderEnabled
     ? orderType
     : 'market';
+  // Market closes keep Core's 300 bps default: the close sheet does not show
+  // the saved max slippage, so a tight saved value must not fail closes.
   const effectiveMaxSlippageBps =
     effectiveOrderType === 'limit'
       ? ORDER_SLIPPAGE_CONFIG.DefaultLimitSlippageBps
@@ -322,6 +344,7 @@ export function usePerpsClosePositionForm(
 
   // Subscribe to real-time price with 1s debounce for position closing
   const priceData = usePerpsLivePrices({
+    providerId: position.providerId,
     symbols: [position.symbol],
     throttleMs: 1000,
   });
@@ -330,13 +353,14 @@ export function usePerpsClosePositionForm(
     : Number.parseFloat(position.entryPrice);
 
   const referencePrice = resolveOracleReferencePrice(
-    priceData[position.symbol]?.markPrice,
+    priceData[position.symbol]?.oraclePrice,
     currentPrice,
   );
 
   // Get top of book data for maker/taker fee determination
   const currentTopOfBook = usePerpsTopOfBook({
     symbol: position.symbol,
+    providerId: position.providerId,
   });
 
   // Subscribe to live position updates for this coin
@@ -346,8 +370,13 @@ export function usePerpsClosePositionForm(
       throttleMs: 1000,
     });
   const matchingLivePosition = useMemo(
-    () => livePositions.find((p) => p.symbol === position.symbol),
-    [livePositions, position.symbol],
+    () =>
+      livePositions.find(
+        (p) =>
+          p.symbol === position.symbol &&
+          matchesPerpsProvider(p.providerId, position.providerId),
+      ),
+    [livePositions, position.symbol, position.providerId],
   );
   // Keep the route snapshot only for layout until we dismiss a gone position.
   const livePosition = matchingLivePosition ?? position;
@@ -462,10 +491,7 @@ export function usePerpsClosePositionForm(
   const resolveDisplayedCloseAmount = useCallback(
     (percentage: number) => {
       if (isLoadingMarketData) {
-        return {
-          closeAmount: '0',
-          calculatedUSDString: '0.00',
-        };
+        return EMPTY_CLOSE_AMOUNT;
       }
 
       if (exactCloseTokenAmount !== null && percentage === closePercentage) {
@@ -484,16 +510,21 @@ export function usePerpsClosePositionForm(
       const szDecimals =
         marketData?.szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals;
 
-      const { tokenAmount, usdValue } = calculateCloseAmountFromPercentage({
-        percentage,
+      const closeSize = calculateCloseSize({
         positionSize: absSize,
-        currentPrice: effectivePrice,
-        szDecimals,
+        price: effectivePrice,
+        sizeDecimals: szDecimals,
+        percent: percentage,
       });
 
+      // An unusable price sizes nothing, as while market data loads.
+      if (closeSize === undefined) {
+        return EMPTY_CLOSE_AMOUNT;
+      }
+
       return {
-        closeAmount: tokenAmount.toString(),
-        calculatedUSDString: formatCloseAmountUSD(usdValue),
+        closeAmount: closeSize.size.toString(),
+        calculatedUSDString: formatCloseAmountUSD(closeSize.usdValue),
       };
     },
     [
@@ -626,9 +657,12 @@ export function usePerpsClosePositionForm(
   const receiveAmount = closeEstimate.receive;
 
   // Get minimum order amount for this asset
-  const { minimumOrderAmount } = useMinimumOrderAmount({
-    asset: position.symbol,
-  });
+  const { minimumOrderAmount, maxOraclePriceDeviation } = useMinimumOrderAmount(
+    {
+      asset: position.symbol,
+      providerId: livePosition.providerId,
+    },
+  );
 
   // Calculate remaining position value after partial close
   const remainingPositionValue = positionValue * (1 - closePercentage / 100);
@@ -647,6 +681,7 @@ export function usePerpsClosePositionForm(
     // closingValue below.
     currentPrice,
     referencePrice,
+    maxOraclePriceDeviation,
     positionSize: absSize,
     positionValue,
     minimumOrderAmount,
@@ -658,6 +693,8 @@ export function usePerpsClosePositionForm(
   });
 
   const { handleClosePosition, isClosing } = usePerpsClosePosition();
+  const resolvePostTradePrompt = usePostTradePromptResolver();
+  const isPerpsProModeActive = useIsPerpsProModeActive();
   const unrealizedPnlPercent = useMemo(() => {
     const initialMargin = marginUsed - pnl; // Back-calculate initial margin
     return initialMargin > 0 ? (pnl / initialMargin) * 100 : 0;
@@ -745,7 +782,7 @@ export function usePerpsClosePositionForm(
       isPositionGone ||
       // Core tracking takes a numeric fee, so wait for the quote instead of
       // reporting an unknown fee as 0. A quoted 0 rate still submits.
-      feeResults.totalFeeRate === undefined
+      feeResults.totalFee === undefined
     ) {
       return;
     }
@@ -776,10 +813,39 @@ export function usePerpsClosePositionForm(
     // Mark confirmed so the focus-effect cleanup does not emit an abandon event
     hasConfirmedCloseRef.current = true;
 
+    // A full Hyperliquid market close fills with one order id, so it can be
+    // shared like an open. Partial closes leave the position open.
+    const closeProviderId =
+      livePosition.providerId ?? resolveProviderId(activeProvider);
+    const canPromptPostTrade =
+      isFullClose &&
+      effectiveOrderType === 'market' &&
+      !isPerpsProModeActive &&
+      closeProviderId === 'hyperliquid' &&
+      isPerpsPostTradeShareEligible({ amountUsd: closingValueString });
+    const postTradePrompt = canPromptPostTrade
+      ? resolvePostTradePrompt('perps')
+      : undefined;
+    const postTradeShare =
+      postTradePrompt && postTradePrompt.kind !== 'none'
+        ? {
+            prompt: postTradePrompt,
+            providerId: closeProviderId,
+            preview: buildPerpsClosePostTradePreview({
+              asset: livePosition.symbol,
+              direction: isLong ? 'long' : 'short',
+              leverage: livePosition.leverage?.value,
+              amountUsd: closingValueString,
+              entryPrice: livePosition.entryPrice,
+            }),
+          }
+        : undefined;
+
     // Go back immediately to close the position screen
     dismissRef.current();
 
     await handleClosePosition({
+      postTradeShare,
       position: livePosition,
       size: sizeToClose || '',
       orderType: effectiveOrderType,
@@ -829,7 +895,6 @@ export function usePerpsClosePositionForm(
     handleClosePosition,
     livePosition,
     feeResults.totalFee,
-    feeResults.totalFeeRate,
     feeResults.metamaskFeeRate,
     feeResults.feeDiscountPercentage,
     feeResults.metamaskFee,
@@ -849,6 +914,10 @@ export function usePerpsClosePositionForm(
     isDraggingSlider,
     commitClosePercentage,
     liveDragClosePercentage,
+    isPerpsProModeActive,
+    activeProvider,
+    resolvePostTradePrompt,
+    isLong,
   ]);
 
   const handleAmountPress = useCallback(() => {
@@ -1006,10 +1075,22 @@ export function usePerpsClosePositionForm(
   }, [validationResult.errors]);
 
   const summaryPnl = closeEstimate.realizedPnl;
-  const summaryMargin =
-    closeEstimate.marginReturned === undefined || summaryPnl === undefined
-      ? undefined
-      : closeEstimate.marginReturned + summaryPnl;
+  // While the flag is off, a cross position keeps the isolated presentation,
+  // including P&L inside the reported margin.
+  const summaryMarginMode = isCrossMarginEnabled
+    ? livePosition.leverage?.type
+    : undefined;
+  // Cross margin is shared collateral and never holds the position's PnL, so
+  // only isolated margin is shown with the realized PnL folded in.
+  let summaryMargin: number | undefined;
+  if (summaryMarginMode === 'cross') {
+    summaryMargin = closeEstimate.marginReturned;
+  } else if (
+    closeEstimate.marginReturned !== undefined &&
+    summaryPnl !== undefined
+  ) {
+    summaryMargin = closeEstimate.marginReturned + summaryPnl;
+  }
   // %RoE beside the summary $PnL. Market closes show the position's actual
   // %RoE (`returnOnEquity × 100`) — the same value the position card renders.
   // Limit closes recompute the RoE at the effective (limit) price via
@@ -1114,6 +1195,7 @@ export function usePerpsClosePositionForm(
     feeResults,
     rewardsState,
     summaryMargin,
+    summaryMarginMode,
     summaryPnl,
     summaryRoePercentage,
     summaryFees,

@@ -35,7 +35,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 1: Navigate to Predict tab
       const timer1 = new TimerHelper(
-        'Time since user taps Predict button until Predict Market List is displayed',
+        'Predict tap → Predict home',
         { ios: 8000, android: 3600 },
         currentDeviceDetails.platform,
       );
@@ -48,7 +48,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 2: Open deposit screen
       const timer2 = new TimerHelper(
-        'Time since user taps Add Funds button until Predict Deposit screen is visible',
+        'Add funds tap → Deposit screen',
         { ios: 1000, android: 6000 },
         currentDeviceDetails.platform,
       );
@@ -64,7 +64,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 4: Proceed to confirmation screen
       const timer4 = new TimerHelper(
-        'Time since user taps Continue button until quote is displayed on confirmation page',
+        'Continue tap → Deposit quote',
         { ios: 4000, android: 12000 },
         currentDeviceDetails.platform,
       );

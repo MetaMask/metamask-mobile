@@ -1,10 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import {
-  NativeSyntheticEvent,
-  TextLayoutEventData,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { TextLayoutEvent, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text, {
   TextVariant,
@@ -44,7 +39,7 @@ import {
   selectConversionRate,
   selectCurrentCurrency,
 } from '../../../selectors/currencyRateController';
-import { formatCurrency } from '../../../util/confirm-tx';
+import { useFormatters } from '../../hooks/useFormatters';
 import CollectibleMedia from '../../../components/UI/CollectibleMedia';
 import ContentDisplay from '../../../components/UI/AssetOverview/AboutAsset/ContentDisplay';
 import BigNumber from 'bignumber.js';
@@ -70,6 +65,7 @@ const NftDetails = () => {
   const chainId = useSelector(selectChainId);
   const dispatch = useDispatch();
   const currentCurrency = useSelector(selectCurrentCurrency);
+  const { formatCurrency } = useFormatters();
   const ticker = useSelector(selectEvmTicker);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const selectedNativeConversionRate = useSelector(selectConversionRate);
@@ -99,7 +95,8 @@ const NftDetails = () => {
     });
   }, [collectible, navigation]);
 
-  useEffect(() => {
+  // Listing the analytics helpers re-fires this event when their identity changes.
+  const trackNftDetailsOpened = useEffectEvent(() => {
     trackEvent(
       createEventBuilder(MetaMetricsEvents.NFT_DETAILS_OPENED)
         .addProperties({
@@ -108,9 +105,10 @@ const NftDetails = () => {
         })
         .build(),
     );
-    // The linter wants `trackEvent` to be added as a dependency,
-    // But the event fires twice if I do that.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+
+  useEffect(() => {
+    trackNftDetailsOpened();
   }, [chainId, source]);
 
   const viewHighestFloorPriceSource = () => {
@@ -232,9 +230,7 @@ const NftDetails = () => {
 
   const [numberOfLines, setNumberOfLines] = useState(0);
 
-  const handleTextLayout = (
-    event: NativeSyntheticEvent<TextLayoutEventData>,
-  ) => {
+  const handleTextLayout = (event: TextLayoutEvent) => {
     setNumberOfLines(event.nativeEvent.lines.length);
   };
 
@@ -274,14 +270,13 @@ const NftDetails = () => {
     const numericVal = new BigNumber(nativeValue, 10);
     // if current currency is usd or if fetching conversion rate failed then always return USD value
     if (!selectedNativeConversionRate || currentCurrency === 'usd') {
-      const usdValueFormatted = formatCurrency(usdValue.toString(), 'usd');
-      return usdValueFormatted;
+      return formatCurrency(usdValue, 'usd');
     }
     const value = applyConversionRate(
       numericVal,
       selectedNativeConversionRate,
     ).toNumber();
-    return formatCurrency(new BigNumber(value, 10).toString(), currentCurrency);
+    return formatCurrency(value, currentCurrency);
   };
 
   const getFormattedDate = (dateString: number) => {
@@ -678,7 +673,7 @@ const NftDetails = () => {
         <View style={styles.buttonSendWrapper}>
           <Button
             variant={ButtonVariant.Primary}
-            twClassName="flex-1"
+            className="flex-1"
             onPress={onSend}
           >
             {strings('transaction.send')}

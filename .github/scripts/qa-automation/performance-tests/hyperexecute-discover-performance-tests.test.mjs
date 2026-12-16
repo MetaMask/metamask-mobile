@@ -50,13 +50,36 @@ test('imported-wallet discovery includes a bare @Performance login spec', () => 
   assert.ok(specs.includes('tests/performance/login/perps-add-funds.spec.ts'));
 });
 
-test('imported-wallet discovery excludes specs tagged only with @System', () => {
-  const { specs } = discover('imported-wallet');
+test('imported-wallet discovery includes Send ETH between accounts spec', () => {
+  const { status, specs } = discover('imported-wallet');
 
-  assert.equal(
+  assert.equal(status, 0);
+  assert.ok(
     specs.includes('tests/performance/login/send-eth-between-accounts.spec.ts'),
-    false,
   );
+});
+
+test('imported-wallet discovery excludes specs tagged only with @System', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'perf-discovery-'));
+  const loginDir = path.join(root, 'tests', 'performance', 'login');
+  fs.mkdirSync(loginDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(loginDir, 'perf.spec.ts'),
+    'test.describe(`${Performance}`, () => {});\n',
+  );
+  fs.writeFileSync(
+    path.join(loginDir, 'system-only.spec.ts'),
+    'test.describe(`${System}`, () => {});\n',
+  );
+
+  try {
+    const { status, specs } = discover('imported-wallet', root);
+
+    assert.equal(status, 0);
+    assert.deepEqual(specs, ['tests/performance/login/perf.spec.ts']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('onboarding discovery includes a bare @Performance onboarding spec', () => {
@@ -96,6 +119,24 @@ test('onboarding discovery includes cold start after wallet import', () => {
     specs.includes(
       'tests/performance/onboarding/launch-times/cold-start-after-wallet-import.spec.ts',
     ),
+  );
+});
+
+test('dev-onboarding discovery includes only the dev onboarding spec', () => {
+  const { status, specs } = discover('dev-onboarding');
+
+  assert.equal(status, 0);
+  assert.deepEqual(specs, [
+    'tests/performance/dev-onboarding/social-onboarding.spec.ts',
+  ]);
+});
+
+test('onboarding discovery does not include the dev onboarding spec', () => {
+  const { specs } = discover('onboarding');
+
+  assert.equal(
+    specs.includes('tests/performance/dev-onboarding/social-onboarding.spec.ts'),
+    false,
   );
 });
 

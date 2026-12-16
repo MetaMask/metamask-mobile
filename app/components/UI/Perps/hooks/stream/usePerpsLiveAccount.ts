@@ -1,13 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { usePerpsStream } from '../../providers/PerpsStreamManager';
-import { type AccountState } from '@metamask/perps-controller';
+import {
+  type AccountState,
+  type PerpsProviderType,
+  type AccountAggregateMetadata,
+} from '@metamask/perps-controller';
 import { hasPreloadedData, getPreloadedData } from './hasCachedPerpsData';
 import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccountAddress';
 
 export interface UsePerpsLiveAccountOptions {
   /** Whether to subscribe to account updates. */
   enabled?: boolean;
+  /** Venue-local account; omit for the portfolio-wide snapshot. */
+  providerId?: PerpsProviderType;
   /** Throttle delay in milliseconds (default: 1000ms for balance updates) */
   throttleMs?: number;
 }
@@ -19,6 +25,13 @@ export interface UsePerpsLiveAccountReturn {
   isInitialLoading: boolean;
   /** Deliveries accepted by this selected-account subscription. */
   deliveryRevision?: number;
+  /**
+   * Completeness metadata from the latest aggregated account update
+   * (TAT-4407): `status: 'partial'` means the totals are subtotals over the
+   * available venues only, so consumers must not present them as the user's
+   * complete portfolio value. Null for direct-mode streams.
+   */
+  aggregate?: AccountAggregateMetadata | null;
 }
 
 /**
@@ -34,7 +47,7 @@ export interface UsePerpsLiveAccountReturn {
 export function usePerpsLiveAccount(
   options: UsePerpsLiveAccountOptions = {},
 ): UsePerpsLiveAccountReturn {
-  const { enabled = true, throttleMs = 1000 } = options;
+  const { enabled = true, throttleMs = 1000, providerId } = options;
   const streamManager = usePerpsStream();
   const selectedAddress = useSelector(selectPerpsSelectedAccountAddress);
   const initialChannelAccount = streamManager.account.getSnapshot();
@@ -54,6 +67,9 @@ export function usePerpsLiveAccount(
   });
   const [deliveryRevision, setDeliveryRevision] = useState(0);
   const acceptedDeliveryRef = useRef(false);
+  const [aggregate, setAggregate] = useState<
+    AccountAggregateMetadata | null | undefined
+  >(() => streamManager.account.getAggregateMetadata());
 
   useEffect(() => {
     if (!enabled || !streamManager) return;
@@ -63,6 +79,7 @@ export function usePerpsLiveAccount(
       acceptedDeliveryRef.current = false;
       setAccount(newAccount);
       setAccountAddress(selectedAddress);
+      setAggregate(streamManager.account.getAggregateMetadata());
       if (newAccount === null) {
         setIsInitialLoading(true);
         return;
@@ -87,9 +104,20 @@ export function usePerpsLiveAccount(
   }, [enabled, selectedAddress, streamManager, throttleMs]);
 
   const identityMatches = accountAddress === selectedAddress;
+  const venue = providerId ? account?.providerStates?.[providerId] : undefined;
+  const scopedAccount =
+    providerId && account?.providerStates
+      ? venue?.status === 'available'
+        ? venue.state
+        : null
+      : providerId && account?.providerId && account.providerId !== providerId
+        ? null
+        : account;
   return {
-    account: identityMatches ? account : null,
-    isInitialLoading: !identityMatches || isInitialLoading,
+    account: identityMatches ? scopedAccount : null,
+    isInitialLoading:
+      !identityMatches || isInitialLoading || venue?.status === 'pending',
     deliveryRevision,
+    aggregate: identityMatches ? aggregate : null,
   };
 }

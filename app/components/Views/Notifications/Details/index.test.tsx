@@ -1,6 +1,8 @@
 import React from 'react';
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
-import { render } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
+import { fireEvent, render } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import configureMockStore from 'redux-mock-store';
@@ -10,6 +12,8 @@ import {
   TRIGGER_TYPES,
 } from '@metamask/notification-services-controller/notification-services';
 import NotificationsDetails from './index';
+import { NotificationDetailsViewSelectorsIDs } from './NotificationDetailsView.testIds';
+import { toLocaleDate } from '../../../../util/date';
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import MOCK_NOTIFICATIONS, {
   createMockNotificationERC20Received,
@@ -39,6 +43,11 @@ jest.mock('../../../../actions/alert', () => ({
   showAlert: jest.fn(),
 }));
 
+const mockUseBottomSafeAreaInset = jest.fn(() => 0);
+jest.mock('../../../hooks/useBottomSafeAreaInset', () => ({
+  useBottomSafeAreaInset: () => mockUseBottomSafeAreaInset(),
+}));
+
 jest.mock('@react-navigation/native');
 describe('NotificationsDetails', () => {
   const mockStore = configureMockStore();
@@ -50,8 +59,10 @@ describe('NotificationsDetails', () => {
   beforeEach(() => {
     navigation = {
       navigate: jest.fn(),
+      goBack: jest.fn(),
       setOptions: jest.fn(),
     } as unknown as NavigationProp<ParamListBase>;
+    mockUseBottomSafeAreaInset.mockReturnValue(0);
 
     jest
       .spyOn(UseNotificationsModule, 'useMarkNotificationAsRead')
@@ -78,6 +89,66 @@ describe('NotificationsDetails', () => {
     const { getByTestId } = renderDetailsPage(MOCK_NOTIFICATIONS[1]);
 
     expect(getByTestId('notification-details')).toBeOnTheScreen();
+  });
+
+  it('renders the notification title and date in the header', () => {
+    const announcement = MOCK_NOTIFICATIONS.find(
+      (n) => n.type === TRIGGER_TYPES.FEATURES_ANNOUNCEMENT,
+    ) as INotification & { data: { title: string } };
+    const { getByTestId, getByText } = renderDetailsPage(announcement);
+
+    expect(
+      getByTestId(NotificationDetailsViewSelectorsIDs.TITLE),
+    ).toHaveTextContent(announcement.data.title);
+    expect(getByText(toLocaleDate(announcement.createdAt))).toBeOnTheScreen();
+  });
+
+  it('shows the date as the header title when the notification has no title', () => {
+    const notification = MOCK_NOTIFICATIONS[1];
+    const { getByTestId } = renderDetailsPage(notification);
+
+    expect(
+      getByTestId(NotificationDetailsViewSelectorsIDs.TITLE),
+    ).toHaveTextContent(toLocaleDate(notification.createdAt));
+  });
+
+  it('navigates back when the header back button is pressed', () => {
+    const { getByTestId } = renderDetailsPage(MOCK_NOTIFICATIONS[1]);
+
+    fireEvent.press(
+      getByTestId(NotificationDetailsViewSelectorsIDs.BACK_BUTTON),
+    );
+
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  describe('CTA bottom spacing', () => {
+    let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined;
+
+    const getContentPaddingBottom = () => {
+      const result = renderDetailsPage(MOCK_NOTIFICATIONS[1]);
+      return StyleSheet.flatten(
+        result.UNSAFE_getByType(ScrollView).props.contentContainerStyle,
+      ).paddingBottom;
+    };
+
+    afterEach(() => {
+      platform?.restore();
+    });
+
+    it('keeps the fixed bottom spacing on iOS', () => {
+      platform = jest.replaceProperty(Platform, 'OS', 'ios');
+      mockUseBottomSafeAreaInset.mockReturnValue(34);
+
+      expect(getContentPaddingBottom()).toBe(40);
+    });
+
+    it('clears a three-button Android navigation bar', () => {
+      platform = jest.replaceProperty(Platform, 'OS', 'android');
+      mockUseBottomSafeAreaInset.mockReturnValue(48);
+
+      expect(getContentPaddingBottom()).toBe(72);
+    });
   });
 
   const nullTests = [

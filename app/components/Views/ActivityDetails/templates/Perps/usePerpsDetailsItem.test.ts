@@ -1,11 +1,12 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
-import type { CaipChainId } from '@metamask/utils';
+import type { CaipAccountId, CaipChainId } from '@metamask/utils';
 import { mapPerpsTransaction } from '#app/util/activity-adapters';
+import { selectSelectedAccountCaipId } from '../../../../../selectors/activity';
 import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
-import { usePerpsActivityQuery } from '../../hooks/usePerpsActivityQuery';
+import { usePerpsActivityQuery } from './usePerpsActivityQuery';
 import { usePerpsDetailsItem } from './usePerpsDetailsItem';
-import type { PerpsTransaction } from '../../components/ActivityDetailsPerps.utils';
+import type { PerpsTransaction } from './ActivityDetailsPerps.utils';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
@@ -23,22 +24,31 @@ jest.mock('@metamask/perps-controller/constants/hyperLiquidConfig', () => ({
   USDC_ARBITRUM_TESTNET_ADDRESS: '0xUSDCT',
 }));
 
-jest.mock('../../hooks/usePerpsActivityQuery', () => ({
+jest.mock('../../../../../selectors/activity', () => ({
+  selectSelectedAccountCaipId: jest.fn(),
+}));
+
+jest.mock('./usePerpsActivityQuery', () => ({
   usePerpsActivityQuery: jest.fn(),
 }));
 
 jest.mock('#app/util/activity-adapters', () => ({
   getPerpsActivityMappingIds: jest.requireActual(
-    '#app/util/activity-adapters/adapters/perps-transaction',
+    '#app/util/activity-adapters/adapters/perps/perps-transaction',
   ).getPerpsActivityMappingIds,
+  isPerpsActivityKind: jest.requireActual('#app/util/activity-adapters/types')
+    .isPerpsActivityKind,
   mapPerpsTransaction: jest.fn(),
 }));
 
 const useSelectorMock = jest.mocked(useSelector);
+const selectSelectedAccountCaipIdMock = jest.mocked(
+  selectSelectedAccountCaipId,
+);
 const usePerpsActivityQueryMock = jest.mocked(usePerpsActivityQuery);
 const mapPerpsTransactionMock = jest.mocked(mapPerpsTransaction);
 
-const selectedAccountId =
+const selectedAccountId: CaipAccountId =
   'eip155:42161:0x1234567890123456789012345678901234567890';
 const trade = { id: 'fill-1' } as PerpsTransaction;
 const deposit = {
@@ -47,17 +57,21 @@ const deposit = {
 } as PerpsTransaction;
 
 interface MockSelectorOptions {
+  accountId?: CaipAccountId | undefined;
   isPerpsEnabled?: boolean;
-  accountId?: string | undefined;
 }
 
 function mockSelectors(options: MockSelectorOptions = {}) {
-  const { isPerpsEnabled = true, accountId } = options;
+  const { accountId, isPerpsEnabled = true } = options;
   const selectedAccount =
     'accountId' in options ? accountId : selectedAccountId;
-  useSelectorMock.mockImplementation((selector: unknown) =>
-    selector === selectPerpsEnabledFlag ? isPerpsEnabled : selectedAccount,
-  );
+  selectSelectedAccountCaipIdMock.mockReturnValue(selectedAccount);
+  useSelectorMock.mockImplementation((selector: unknown) => {
+    if (selector === selectPerpsEnabledFlag) {
+      return isPerpsEnabled;
+    }
+    return (selector as (state: unknown) => unknown)({});
+  });
 }
 
 describe('usePerpsDetailsItem', () => {
@@ -155,6 +169,61 @@ describe('usePerpsDetailsItem', () => {
     },
   );
 
+  it('skips the activity query for a non-perps row on the perps chain', () => {
+    // A plain Arbitrum transfer shares the perps chain but has no perps record,
+    // so paging the Hyperliquid feed for it would always come back empty.
+    renderHook(() => usePerpsDetailsItem('0xplain', 'eip155:42161', 'send'));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(undefined, false);
+  });
+
+  // Orders went through the old `isPerpsOrderKind` gate, which silently
+  // rejected the rest of the perps kinds and left those rows unresolved.
+  it.each([
+    'marketLong',
+    'limitCloseLong',
+    'perpsOpenLong',
+    'perpsCloseLongTakeProfit',
+    'perpsPaidFundingFees',
+    'perpsReceivedFundingFees',
+    'perpsAddFunds',
+    'perpsWithdraw',
+  ] as const)('still queries for the %s row kind', (kind) => {
+    renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:42161', kind));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+      selectedAccountId,
+      true,
+    );
+  });
+
+  it.each(['perpsAddFunds', 'perpsWithdraw'] as const)(
+    'queries for %s on a non-Arbitrum chain such as Ethereum',
+    (kind) => {
+      renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:1', kind));
+
+      expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+        selectedAccountId,
+        true,
+      );
+    },
+  );
+
+  it('keeps the activity query disabled for non-funds perps rows on non-Arbitrum chains', () => {
+    renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:1', 'marketLong'));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(undefined, false);
+  });
+
+  it('queries when the kind is unknown (deep link / notification)', () => {
+    renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:42161'));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+      selectedAccountId,
+      true,
+    );
+  });
+
   it('reports loading while fetching a transaction missing from cache', () => {
     usePerpsActivityQueryMock.mockReturnValue({
       transactions: [] as PerpsTransaction[],
@@ -164,5 +233,24 @@ describe('usePerpsDetailsItem', () => {
     const { result } = renderHook(() => usePerpsDetailsItem('fill-1'));
 
     expect(result.current.isLoading).toBe(true);
+  });
+
+  it('builds the account id on the testnet chain for a testnet row', () => {
+    const testnetAccountId: CaipAccountId =
+      'eip155:421614:0x1234567890123456789012345678901234567890';
+    mockSelectors({ accountId: testnetAccountId });
+
+    renderHook(() =>
+      usePerpsDetailsItem('deposit-1', 'eip155:421614', 'perpsAddFunds'),
+    );
+
+    expect(selectSelectedAccountCaipIdMock).toHaveBeenCalledWith(
+      expect.anything(),
+      'eip155:421614',
+    );
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+      testnetAccountId,
+      true,
+    );
   });
 });

@@ -9,9 +9,11 @@ import { useIsMoneyAccountContext } from '../../../hooks/activity/useIsMoneyAcco
 import {
   CHAIN_IDS,
   TransactionMeta,
+  TransactionStatus,
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../../constants/predict-transactions';
 import { parseStandardTokenTransactionData } from '../../../utils/transaction';
 import { Result } from '@ethersproject/abi';
 import { calcTokenAmount } from '../../../../../../util/transactions';
@@ -20,6 +22,7 @@ import styleSheet from './transaction-details-hero.styles';
 import { getTokenTransferData } from '../../../utils/transaction-pay';
 import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { usePayFiatFormatter } from '../../../hooks/pay/usePayFiatFormatter';
+import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
 import { PERPS_CURRENCY, ARBITRUM_USDC } from '../../../constants/perps';
 import { POLYGON_PUSD } from '../../../constants/predict';
 import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
@@ -36,7 +39,11 @@ import { RootState } from '../../../../../../reducers';
 import useNetworkInfo from '../../../hooks/useNetworkInfo';
 import { TokenIcon } from '../../token-icon';
 import { resolveMusdTransferMeta } from '../../../../../UI/Money/constants/activityStyles';
-import { isSingleRowMusdMoneyWithdraw } from '../../../../../UI/Money/utils/moneyTransactionGuards';
+import {
+  isFiatMoneyDeposit,
+  isSingleRowMusdMoneyWithdraw,
+} from '../../../../../UI/Money/utils/moneyTransactionGuards';
+import { getFiatDepositAttemptedAmount } from '../../../../../UI/Money/utils/fiatDepositAmount';
 import { fromTokenMinimalUnit } from '../../../../../../util/number/bigint';
 import {
   isMusdToken,
@@ -51,6 +58,10 @@ import {
 } from '../../../constants/confirmations';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { strings } from '../../../../../../../locales/i18n';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
 import MoneyIcon from '../../../../../../images/money.png';
 import {
   FontFamily,
@@ -68,9 +79,9 @@ const SUPPORTED_TYPES = [
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 
@@ -84,8 +95,8 @@ const TWO_ASSET_HERO_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictWithdraw,
 ];
@@ -231,12 +242,17 @@ export function TransactionDetailsHero() {
       !isMoneyContext);
 
   if (showTokenIcon) {
+    const isFailedFiatDeposit =
+      transactionMeta.status === TransactionStatus.failed &&
+      isFiatMoneyDeposit(transactionMeta);
+
     const showDepositPrefix =
       isMoneyContext &&
       hasTransactionType(transactionMeta, [
         TransactionType.moneyAccountDeposit,
       ]) &&
-      isSingleRowMoneyDeposit(transactionMeta);
+      isSingleRowMoneyDeposit(transactionMeta) &&
+      !isFailedFiatDeposit;
 
     const isMusdWithdrawSingleRow =
       isMoneyContext && isSingleRowMusdMoneyWithdraw(transactionMeta);
@@ -244,8 +260,14 @@ export function TransactionDetailsHero() {
     // Same-token flows produce no MM Pay quotes, so the controller writes a
     // literal '0' targetFiat — fall back to the decoded token amount.
     const payTargetFiat = transactionMeta.metamaskPay?.targetFiat;
+    const failedFiatAmount = isFailedFiatDeposit
+      ? getFiatDepositAttemptedAmount(transactionMeta)
+      : undefined;
     const heroAmount =
-      payTargetFiat && payTargetFiat !== '0' ? payTargetFiat : tokenMeta.amount;
+      failedFiatAmount ??
+      (payTargetFiat && payTargetFiat !== '0'
+        ? payTargetFiat
+        : tokenMeta.amount);
 
     const icon = isMusdToken(tokenMeta.contractAddress) ? (
       <Image
@@ -318,6 +340,11 @@ const RECEIVED_OVERRIDE: Partial<
     address: ARBITRUM_USDC.address,
     chainId: CHAIN_IDS.ARBITRUM as Hex,
   },
+  [TransactionType.perpsLighterDeposit]: {
+    symbol: ARBITRUM_USDC.symbol,
+    address: LIGHTER_BRIDGE_CONFIG.mainnet.usdcContract,
+    chainId: CHAIN_IDS.MAINNET,
+  },
   [TransactionType.predictDeposit]: {
     symbol: POLYGON_PUSD.symbol,
     address: POLYGON_PUSD.address,
@@ -338,6 +365,11 @@ const SENT_OVERRIDE: Partial<
     address: ARBITRUM_USDC.address,
     chainId: CHAIN_IDS.ARBITRUM as Hex,
   },
+  [TransactionType.perpsLighterWithdraw]: {
+    symbol: ARBITRUM_USDC.symbol,
+    address: LIGHTER_BRIDGE_CONFIG.mainnet.usdcContract,
+    chainId: CHAIN_IDS.MAINNET,
+  },
   [TransactionType.predictWithdraw]: {
     symbol: POLYGON_PUSD.symbol,
     address: POLYGON_PUSD.address,
@@ -352,8 +384,10 @@ function isSingleRowMoneyDeposit(transactionMeta: TransactionMeta): boolean {
     return false;
   }
 
-  const { fiat, tokenAddress } = transactionMeta.metamaskPay ?? {};
-  return Boolean(fiat?.orderId) || isMusdToken(tokenAddress);
+  return (
+    isFiatMoneyDeposit(transactionMeta) ||
+    isMusdToken(transactionMeta.metamaskPay?.tokenAddress)
+  );
 }
 
 /**

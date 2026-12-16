@@ -64,6 +64,7 @@ describe('usePerpsFreshRemovalLimit', () => {
     ['entry', { entryPrice: '2100' }],
     ['leverage', { leverage: { value: 5, type: 'isolated' } }],
     ['collateral', { marginUsed: '520' }],
+    ['allocated collateral', { allocatedMargin: '520' }],
   ])('drops the fresh max when the %s changes', (_, change) => {
     const { result, rerender } = renderFreshLimit();
 

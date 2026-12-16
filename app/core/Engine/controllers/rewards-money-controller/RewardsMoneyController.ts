@@ -9,6 +9,7 @@ import {
 import {
   CLAIM_BY_ID_CACHE_MAX_ENTRIES,
   REWARDS_MONEY_CONTROLLER_NAME,
+  type CardEarningsSummaryDto,
   type ClaimDto,
   type ClaimHistoryPageDto,
   type ClaimRouteSlug,
@@ -239,6 +240,7 @@ const MESSENGER_EXPOSED_METHODS = [
   'validateReferralCode',
   'registerReferee',
   'getEarningsSummary',
+  'getCardEarningsSummary',
   'getEarningsLedger',
   'getClaimHistory',
   'getCommissions',
@@ -390,6 +392,9 @@ export class RewardsMoneyController extends BaseController<
   readonly #referralMeReads = createLatestReadTrackers<ReferralMeDto>();
   readonly #claimHistoryReads = createLatestReadTrackers<ClaimHistoryPageDto>();
   readonly #taxMeReads = createLatestReadTrackers<TaxMeDto>();
+  readonly #commissionsReads = createLatestReadTrackers<CommissionsPageDto>();
+  readonly #earningsLedgerReads =
+    createLatestReadTrackers<EarningsLedgerPageDto>();
   readonly #earningsSummaryInFlight = new Map<
     string,
     Promise<EarningsSummaryDto>
@@ -685,6 +690,16 @@ export class RewardsMoneyController extends BaseController<
     });
   }
 
+  async getCardEarningsSummary(): Promise<CardEarningsSummaryDto> {
+    if (this.#isDisabled()) {
+      throw new Error('Rewards Money is disabled');
+    }
+
+    return await this.messenger.call(
+      'RewardsMoneyDataService:getCardEarningsSummary',
+    );
+  }
+
   async getEarningsLedger(
     params: GetEarningsLedgerDto = {},
   ): Promise<EarningsLedgerPageDto> {
@@ -710,27 +725,25 @@ export class RewardsMoneyController extends BaseController<
       profileId,
       ledgerScopeKey(originTypes, includeClaims),
     );
-    const fetchFresh = () =>
-      this.messenger.call(
-        'RewardsMoneyDataService:getEarningsLedger',
-        originTypes,
-        null,
-        undefined,
-        includeClaims,
-      );
 
-    if (forceFresh) {
-      const fresh = await fetchFresh();
-      this.#writeEarningsLedgerFirstPage(key, fresh);
-      return fresh;
-    }
-
-    return wrapWithCache<EarningsLedgerPageDto>({
+    // The first page is shared the way the other first-page reads are: a
+    // cold mount and a focus refetch of the same scope join one request, and
+    // a read that started earlier cannot overwrite a newer one.
+    return readLatest({
+      trackers: this.#earningsLedgerReads,
       key,
+      forceFresh: forceFresh === true,
       ttl: EARNINGS_LEDGER_CACHE_THRESHOLD_MS,
       readCache: (cacheKey) => this.state.earningsLedgerFirstPage[cacheKey],
-      fetchFresh,
-      writeCache: (cacheKey, payload) =>
+      load: () =>
+        this.messenger.call(
+          'RewardsMoneyDataService:getEarningsLedger',
+          originTypes,
+          null,
+          undefined,
+          includeClaims,
+        ),
+      write: (cacheKey, payload) =>
         this.#writeEarningsLedgerFirstPage(cacheKey, payload),
     });
   }
@@ -789,27 +802,22 @@ export class RewardsMoneyController extends BaseController<
       profileId,
       commissionsScopeKey(originType, fromDay),
     );
-    const fetchFresh = () =>
-      this.messenger.call(
-        'RewardsMoneyDataService:getCommissions',
-        originType,
-        null,
-        undefined,
-        fromDay,
-      );
 
-    if (forceFresh) {
-      const fresh = await fetchFresh();
-      this.#writeCommissionsFirstPage(key, fresh);
-      return fresh;
-    }
-
-    return wrapWithCache<CommissionsPageDto>({
+    return readLatest({
+      trackers: this.#commissionsReads,
       key,
+      forceFresh: forceFresh === true,
       ttl: COMMISSIONS_CACHE_THRESHOLD_MS,
       readCache: (cacheKey) => this.state.commissionsFirstPage[cacheKey],
-      fetchFresh,
-      writeCache: (cacheKey, payload) =>
+      load: () =>
+        this.messenger.call(
+          'RewardsMoneyDataService:getCommissions',
+          originType,
+          null,
+          undefined,
+          fromDay,
+        ),
+      write: (cacheKey, payload) =>
         this.#writeCommissionsFirstPage(cacheKey, payload),
     });
   }
