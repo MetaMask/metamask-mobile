@@ -56,7 +56,6 @@ import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance'
 import SocialMarkersBottomSheet, {
   type SocialMarkersBottomSheetParams,
 } from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
-import {} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 
 interface ExtraRoute {

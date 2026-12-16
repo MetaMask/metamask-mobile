@@ -74,7 +74,6 @@ import {
   type TabViewRoute,
 } from '../../../../component-library/components-temp/Tabs';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
-import { useSocialV1Exposure } from '../../../../hooks/useSocialV1Exposure';
 import { useRewardsEarningsStatus } from '../../../UI/Rewards/hooks/useRewardsEarningsStatus';
 import FollowingView from '../FollowingView';
 import LeaderboardShellTabPage from '../shell/LeaderboardShellTabPage';
@@ -250,14 +249,13 @@ const SocialV1ViewContent: React.FC = () => {
   const { openComposer } = useOpenSocialPostComposer();
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
-  const isSocialV1Treatment = useSelector(selectSocialLeaderboardEnabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const isTraderSearchEnabled = useSelector(selectSocialTraderSearchEnabled);
-  useQuoteTokensQuery(isSocialV1Treatment);
+  useQuoteTokensQuery(isSocialV1Enabled);
   const isFocused = useIsFocused();
   const networkTier = useNetworkTier();
   const [hardwareTier] = useState(() => getHardwareTier());
 
-  useSocialV1Exposure();
   useEffect(markSocialTabVisited, []);
   const tabOrder = SOCIAL_V1_TAB_ORDER;
   const trendingIndex = tabOrder.indexOf('trending');
@@ -280,21 +278,21 @@ const SocialV1ViewContent: React.FC = () => {
     () =>
       ({
         trending: {
-          enabled: isSocialV1Treatment,
+          enabled: isSocialV1Enabled,
           hardwareTier,
           isActive: pageActiveIndex === trendingIndex,
           isFocused,
           networkTier,
         },
         following: {
-          enabled: isSocialV1Treatment,
+          enabled: isSocialV1Enabled,
           hardwareTier,
           isActive: pageActiveIndex === followingIndex,
           isFocused,
           networkTier,
         },
         leaderboard: {
-          enabled: isSocialV1Treatment,
+          enabled: isSocialV1Enabled,
           hardwareTier,
           isActive: pageActiveIndex === leaderboardIndex,
           isFocused,
@@ -308,7 +306,7 @@ const SocialV1ViewContent: React.FC = () => {
       pageActiveIndex,
       hardwareTier,
       isFocused,
-      isSocialV1Treatment,
+      isSocialV1Enabled,
       followingIndex,
       leaderboardIndex,
       networkTier,

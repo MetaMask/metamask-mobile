@@ -13,7 +13,6 @@ import type {
 import { initialState as pointsRewardsInitialState } from '../../../app/reducers/rewards';
 import { initialState as rewardsMoneyInitialState } from '../../../app/reducers/rewardsMoney';
 import type { MoneyDashboardPersona } from '../../../app/reducers/rewardsMoney/selectors';
-import {} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 import {
   MONAD_MAINNET_CHAIN_ID,

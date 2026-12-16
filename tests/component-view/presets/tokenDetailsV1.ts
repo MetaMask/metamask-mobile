@@ -2,7 +2,6 @@ import type { RootState } from '../../../app/reducers';
 import type { TokenDetailsV1TabKey } from '../../../app/components/UI/TokenDetails/constants/constants';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import { createStateFixture } from '../stateFixture';
-import {} from '../../../app/components/Views/SocialLeaderboard/SocialV1View/abTestConfig';
 
 interface InitialStateTokenDetailsV1Options {
   deterministicFiat?: boolean;

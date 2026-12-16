@@ -2,7 +2,6 @@ import { DEFAULT_PRO_LAYOUT_PREFERENCES } from '@metamask/perps-controller';
 import { createStateFixture } from '../stateFixture';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
-import {} from '../../../app/components/Views/SocialLeaderboard/SocialV1View/abTestConfig';
 
 /**
  * Default PerpsController state for component view tests.
