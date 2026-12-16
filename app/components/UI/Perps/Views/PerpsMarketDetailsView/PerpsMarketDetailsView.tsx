@@ -177,10 +177,7 @@ import { PERPS_SHARE_POSITION_SOURCE } from '../PerpsSharePositionView/PerpsShar
 import { usePerpsTPSLUpdate } from '../../hooks/usePerpsTPSLUpdate';
 import { useStopLossPrompt } from '../../hooks/useStopLossPrompt';
 import usePerpsToasts from '../../hooks/usePerpsToasts';
-import {
-  getPerpsChartAnalyticsProperties,
-  PERPS_CONFIGURED_CHART_LIBRARY,
-} from '../../utils/chartAnalytics';
+import { PERPS_CONFIGURED_CHART_LIBRARY } from '../../utils/chartAnalytics';
 import {
   getRelatedMarketsForMarket,
   hasRelatedMarketsCategory,

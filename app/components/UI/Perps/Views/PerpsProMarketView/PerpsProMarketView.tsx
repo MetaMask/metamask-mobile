@@ -77,10 +77,7 @@ import { selectPerpsChartPreferredCandlePeriod } from '../../selectors/chartPref
 import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../selectors/featureFlags';
 import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccountAddress';
 import type { PerpsStackParamList } from '../../types/navigation';
-import {
-  getPerpsChartAnalyticsProperties,
-  PERPS_CONFIGURED_CHART_LIBRARY,
-} from '../../utils/chartAnalytics';
+import { PERPS_CONFIGURED_CHART_LIBRARY } from '../../utils/chartAnalytics';
 import PerpsMarketChartSection from '../../components/PerpsMarketChartSection';
 import PerpsMarketHeader, {
   createProMarketHeaderTestIDs,
