@@ -76,6 +76,7 @@ const MainActionButton = ({
       <Pressable
         testID={testID}
         accessible
+        accessibilityRole="button"
         style={styles.base}
         onPress={!isDisabled ? onPress : undefined}
         onPressIn={!isDisabled ? handlePressIn : undefined}

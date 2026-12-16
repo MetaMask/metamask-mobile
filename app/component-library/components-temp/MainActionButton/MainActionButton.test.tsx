@@ -52,6 +52,32 @@ describe('MainActionButton', () => {
     expect(getByText('Custom Label')).toBeOnTheScreen();
   });
 
+  it('defaults to accessibility role button with accessible name', () => {
+    const { getByRole } = render(
+      <MainActionButton
+        iconName={IconName.Add}
+        label="Send"
+        onPress={jest.fn()}
+      />,
+    );
+
+    const button = getByRole('button', { name: 'Send' });
+    expect(button).toHaveAccessibleName('Send');
+  });
+
+  it('allows accessibility role override', () => {
+    const { getByRole } = render(
+      <MainActionButton
+        iconName={IconName.Add}
+        label="Send"
+        onPress={jest.fn()}
+        accessibilityRole="tab"
+      />,
+    );
+
+    expect(getByRole('tab', { name: 'Send' })).toBeTruthy();
+  });
+
   it('sets accessibilityState.disabled when isDisabled is true', () => {
     const { getByTestId } = render(
       <MainActionButton
