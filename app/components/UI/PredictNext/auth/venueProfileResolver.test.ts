@@ -507,7 +507,7 @@ describe('VenueProfileResolver', () => {
       status: 'modified',
       raw: TEST_PRODUCTION_VENUE_REVOKED_RAW,
     };
-    const { resolver } = build({
+    const { resolver, log } = build({
       profileId: PRODUCTION_PROFILE_ID,
       client,
     });
@@ -515,10 +515,14 @@ describe('VenueProfileResolver', () => {
     await expect(resolver.ensure()).resolves.toBeUndefined();
     expect(client.fetched).toEqual([1]);
     await expect(resolver.resolve()).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalledWith(
+      'PredictNext: venue profile refused',
+      'profile_lane_mismatch',
+    );
   });
 
   it('refuses a demo target naming the production profile without fetching', async () => {
-    const { resolver, client } = build({
+    const { resolver, client, log } = build({
       getSigningProfile: async () => ({
         id: PRODUCTION_PROFILE_ID,
         version: 1,
@@ -531,6 +535,10 @@ describe('VenueProfileResolver', () => {
       expect.objectContaining({ id: DEMO_PROFILE_ID }),
     );
     expect(client.fetchProfile).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      'PredictNext: venue profile refused',
+      'profile_lane_mismatch',
+    );
   });
 
   it('rejects a production revocation list carrying the demo id', async () => {

@@ -1,12 +1,11 @@
 import { sha256 } from '@noble/hashes/sha2';
 
-import { getApiEnv } from '../../../../../core/apiEnv';
 import {
   VENUE_SIGNING_LANES,
   resolveVenueSigningLane,
   type VenueSigningLane,
 } from '../../auth/venueProfileContract';
-import { resolvePredictCluster } from '../../config/predictClusterUrls';
+import { getPredictCluster } from '../../config/predictClusterUrls';
 
 /**
  * Direct signer for the Kalshi onboarding routes (no request templates).
@@ -97,13 +96,7 @@ export interface OnboardingSignerDependencies {
 
 /** The signing lane selected by the current Predict cluster. */
 export const resolveOnboardingSigningLane = (): VenueSigningLane =>
-  resolveVenueSigningLane(
-    resolvePredictCluster({
-      rawApiEnv: process.env.MM_API_ENV,
-      apiEnv: getApiEnv(),
-      isDevelopment: __DEV__,
-    }),
-  );
+  resolveVenueSigningLane(getPredictCluster());
 
 /** `Content-Digest` (RFC 9530) of the exact body bytes, standard base64. */
 export const onboardingContentDigest = (body: string): string =>

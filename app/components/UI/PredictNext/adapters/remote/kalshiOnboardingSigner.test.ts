@@ -142,9 +142,7 @@ describe('kalshiOnboardingSigner lane pinning', () => {
 
     withApiEnv('prod', () => {
       expect(signingBase()).toBe(signingBase('production'));
-      expect(signingBase()).toContain(
-        '"@authority": api.elections.kalshi.com',
-      );
+      expect(signingBase()).toContain('"@authority": api.elections.kalshi.com');
 
       const header = buildOnboardingVenueAuthorization({
         step: 'default',
@@ -164,9 +162,7 @@ describe('kalshiOnboardingSigner lane pinning', () => {
     expect(base).not.toContain('demo-api.kalshi.co');
     const sign = jest.fn(async (message: Uint8Array) => {
       const signedMessage = Buffer.from(message).toString('utf8');
-      expect(signedMessage).toContain(
-        '"@authority": api.elections.kalshi.com',
-      );
+      expect(signedMessage).toContain('"@authority": api.elections.kalshi.com');
       expect(signedMessage).not.toContain('demo-api.kalshi.co');
       return new Uint8Array([1, 2, 3]);
     });

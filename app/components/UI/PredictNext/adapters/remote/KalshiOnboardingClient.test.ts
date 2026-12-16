@@ -140,14 +140,12 @@ describe('KalshiOnboardingClient', () => {
     // The first signature must cover the enrollment-intent read: the
     // server's verifyOperation array is order-sensitive.
     const firstSignedMessage = Buffer.from(
-      signDeviceProof.mock.calls[0][0] as Uint8Array,
+      signDeviceProof.mock.calls[0][0],
     ).toString('utf8');
     expect(firstSignedMessage).toContain(
       '"@path": /trade-api/v2/isv/enrollment/intents/current',
     );
-    expect(firstSignedMessage).toContain(
-      '"@authority": demo-api.kalshi.co',
-    );
+    expect(firstSignedMessage).toContain('"@authority": demo-api.kalshi.co');
   });
 
   it('signs production onboarding against the production authority and v2 profile', async () => {
@@ -164,7 +162,7 @@ describe('KalshiOnboardingClient', () => {
     expect(decoded.v).toBe(2);
     expect(decoded.signingProfileId).toBe('kalshi-prod-signing-v2');
     const signedMessages = signDeviceProof.mock.calls.map(([message]) =>
-      Buffer.from(message as Uint8Array).toString('utf8'),
+      Buffer.from(message).toString('utf8'),
     );
     expect(signedMessages).toHaveLength(2);
     for (const message of signedMessages) {
@@ -337,7 +335,7 @@ describe('KalshiOnboardingClient', () => {
       // The phone signs the exact base it built; the mock input is those
       // raw bytes.
       const signedMessage = Buffer.from(
-        signDeviceProof.mock.calls[0][0] as Uint8Array,
+        signDeviceProof.mock.calls[0][0],
       ).toString('utf8');
       expect(signedMessage.startsWith('"@method": POST')).toBe(true);
       // The base carries the fixed upstream request bytes.
@@ -384,7 +382,7 @@ describe('KalshiOnboardingClient', () => {
     await client.getStatus();
 
     const signedMessage = Buffer.from(
-      signDeviceProof.mock.calls[0][0] as Uint8Array,
+      signDeviceProof.mock.calls[0][0],
     ).toString('utf8');
     expect(signedMessage.startsWith('"@method": GET')).toBe(true);
     expect(signedMessage).toContain('"@query": ?');

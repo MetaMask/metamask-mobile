@@ -322,8 +322,7 @@ export const TEST_PRODUCTION_VENUE_PROFILE_RAW = TEST_VENUE_PROFILE_RAW.replace(
                 "min": "0.01"`,
   );
 
-export const TEST_PRODUCTION_VENUE_REVOKED_RAW =
-  TEST_VENUE_REVOKED_RAW.replace(
-    '"id": "kalshi-demo-signing"',
-    '"id": "kalshi-prod-signing"',
-  );
+export const TEST_PRODUCTION_VENUE_REVOKED_RAW = TEST_VENUE_REVOKED_RAW.replace(
+  '"id": "kalshi-demo-signing"',
+  '"id": "kalshi-prod-signing"',
+);

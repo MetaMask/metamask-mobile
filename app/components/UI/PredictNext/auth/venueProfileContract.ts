@@ -3,6 +3,7 @@
  * Kept in its own module so the profile parser, the build ceiling, the
  * resolver and onboarding signers can import them without a cycle.
  */
+import type { PredictCluster } from '../config/predictClusterUrls';
 
 /** The DSL levels this build renders. */
 export const SUPPORTED_DSL = ['dsl-1'] as const;
@@ -46,10 +47,10 @@ export const VENUE_SIGNING_LANES: Readonly<
 /** Maps a Predict API cluster to its signing lane. Only `prod` selects
  * production; `dev`, `uat` and an unresolved cluster stay on demo. */
 export const resolveVenueSigningLane = (
-  cluster: string | undefined,
+  cluster: PredictCluster | undefined,
 ): VenueSigningLane => (cluster === 'prod' ? 'production' : 'demo');
 
 export const getVenueSigningLaneContract = (
-  cluster: string | undefined,
+  cluster: PredictCluster | undefined,
 ): VenueSigningLaneContract =>
   VENUE_SIGNING_LANES[resolveVenueSigningLane(cluster)];

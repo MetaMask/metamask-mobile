@@ -443,26 +443,29 @@ describe('applyVenueProfileCeiling', () => {
     });
   });
 
-  it('refuses a production profile with a count minimum other than 0.01', () => {
-    const profile: HostileProfile = JSON.parse(
-      TEST_PRODUCTION_VENUE_PROFILE_RAW,
-    );
-    const count = profile.payloads.create_order.body.json.find(
-      (entry) => entry.key === 'count',
-    );
-    if (!count) {
-      throw new Error('fixture count missing');
-    }
-    count.value = {
-      value: 'count',
-      shape: { kind: 'decimal', scale: 2, min: '0.5' },
-    };
+  it.each(['1', '0.5'])(
+    'refuses a production profile with count minimum %p',
+    (min) => {
+      const profile: HostileProfile = JSON.parse(
+        TEST_PRODUCTION_VENUE_PROFILE_RAW,
+      );
+      const count = profile.payloads.create_order.body.json.find(
+        (entry) => entry.key === 'count',
+      );
+      if (!count) {
+        throw new Error('fixture count missing');
+      }
+      count.value = {
+        value: 'count',
+        shape: { kind: 'decimal', scale: 2, min },
+      };
 
-    expect(applyVenueProfileCeiling(malformed(profile))).toEqual({
-      ok: false,
-      reason: 'invalid_body_contract',
-    });
-  });
+      expect(applyVenueProfileCeiling(malformed(profile))).toEqual({
+        ok: false,
+        reason: 'invalid_body_contract',
+      });
+    },
+  );
 
   it('admits a profile whose count minimum is the venue granularity, 0.01 (PRED-1664)', () => {
     const profile = validateSigningProfile(

@@ -12,8 +12,7 @@ import {
 const VENUE_ID = 'kalshi';
 const API_PREFIX = '/trade-api/';
 const V1_AUTHORITY_BY_PROFILE_ID: Readonly<Record<string, string>> = {
-  [VENUE_SIGNING_LANES.demo.v1ProfileId]:
-    VENUE_SIGNING_LANES.demo.v1Authority,
+  [VENUE_SIGNING_LANES.demo.v1ProfileId]: VENUE_SIGNING_LANES.demo.v1Authority,
   [VENUE_SIGNING_LANES.production.v1ProfileId]:
     VENUE_SIGNING_LANES.production.v1Authority,
 };
@@ -32,8 +31,15 @@ const INTENT_PATHS: Readonly<Record<VenueIntentName, string>> = {
 
 /** The `create_order.count` minimums this build renders and confirms: one
  * contract and 0.01 contracts. Both allow hundredths. Only the lower
- * minimum lets a fractional Position below one contract be sold. */
-const ORDER_COUNT_MINIMUMS: readonly string[] = ['1', '0.01'];
+ * minimum lets a fractional Position below one contract be sold. The
+ * production v1 profile pins the venue's 0.01 granularity; demo keeps both
+ * minimums so the proposed v2 profile (PRED-1664) remains admissible. */
+const ORDER_COUNT_MINIMUMS_BY_PROFILE_ID: Readonly<
+  Record<string, readonly string[]>
+> = {
+  [VENUE_SIGNING_LANES.demo.v1ProfileId]: ['1', '0.01'],
+  [VENUE_SIGNING_LANES.production.v1ProfileId]: ['0.01'],
+};
 
 const orderCountSource = (min: string): Source => ({
   value: 'count',
@@ -215,9 +221,10 @@ const matchesBodySource = (
   key: string,
   actual: unknown,
   expected: Source,
+  profileId: string,
 ): boolean =>
   intent === 'order.place' && key === 'count'
-    ? ORDER_COUNT_MINIMUMS.some((min) =>
+    ? (ORDER_COUNT_MINIMUMS_BY_PROFILE_ID[profileId] ?? []).some((min) =>
         matchesValue(actual, orderCountSource(min)),
       )
     : matchesValue(actual, expected);
@@ -225,6 +232,7 @@ const matchesBodySource = (
 const hasCanonicalBody = (
   payload: HttpRfc9421Payload,
   intent: string,
+  profileId: string,
 ): boolean => {
   const expected = BODY_SOURCES[intent];
   const fields = payload.body?.json;
@@ -237,7 +245,13 @@ const hasCanonicalBody = (
     fields.every(
       (field) =>
         Object.hasOwn(expected, field.key) &&
-        matchesBodySource(intent, field.key, field.value, expected[field.key]),
+        matchesBodySource(
+          intent,
+          field.key,
+          field.value,
+          expected[field.key],
+          profileId,
+        ),
     ) &&
     // With equal counts and only known keys, this rejects duplicates too.
     keys.every((key) => fields.some((field) => field.key === key))
@@ -323,7 +337,7 @@ export const applyVenueProfileCeiling = (
       return { ok: false, reason: 'invalid_sign_limit' };
     }
     if (
-      !hasCanonicalBody(payload, intent.id) ||
+      !hasCanonicalBody(payload, intent.id, profile.id) ||
       payload.body?.maxBytes !== contract.maxBytes
     ) {
       return { ok: false, reason: 'invalid_body_contract' };
