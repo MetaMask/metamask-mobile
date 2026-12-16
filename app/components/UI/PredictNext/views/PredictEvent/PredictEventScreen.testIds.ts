@@ -39,6 +39,8 @@ export const PredictEventScreenTestIds = {
     `predict-next-event-tennis-${selection}-server`,
   tennisPoints: (selection: 'away' | 'home') =>
     `predict-next-event-tennis-${selection}-points`,
+  tennisPointsDivider: (selection: 'away' | 'home') =>
+    `predict-next-event-tennis-${selection}-points-divider`,
   tennisSet: (selection: 'away' | 'home', index: number) =>
     `predict-next-event-tennis-${selection}-set-${index}`,
   tennisTiebreak: (selection: 'away' | 'home', index: number) =>
