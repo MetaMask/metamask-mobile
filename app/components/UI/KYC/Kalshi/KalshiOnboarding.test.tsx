@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
@@ -7,11 +7,19 @@ import KalshiOnboarding from './KalshiOnboarding';
 import { KalshiOnboardingTestIds } from './KalshiOnboarding.testIds';
 
 const mockGoBack = jest.fn();
+const mockUnsubscribe = jest.fn();
+const mockAddListener = jest.fn<
+  jest.Mock,
+  [string, (event: { preventDefault: () => void }) => void]
+>(() => mockUnsubscribe);
 let mockRouteParams: { skipRetryScreen?: boolean } | undefined;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack }),
+  useNavigation: () => ({
+    goBack: mockGoBack,
+    addListener: mockAddListener,
+  }),
   useRoute: () => ({ params: mockRouteParams }),
 }));
 
@@ -320,6 +328,38 @@ describe('KalshiOnboarding', () => {
           vendorMfa
         </Text>
       `);
+    });
+
+    it('stops system back on the vendor MFA code and shows the email step', () => {
+      const screen = render('kalshi_mfa_challenge');
+      const beforeRemove = mockAddListener.mock.calls.find(
+        ([event]) => event === 'beforeRemove',
+      )?.[1];
+      const preventDefault = jest.fn();
+
+      act(() => beforeRemove?.({ preventDefault }));
+
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(screen.getByText('email')).toBeOnTheScreen();
+    });
+
+    it('stops listening for system back once the email step is showing', () => {
+      const screen = render('kalshi_mfa_challenge');
+
+      fireEvent.press(screen.getByText('vendorMfa'));
+
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('email')).toBeOnTheScreen();
+    });
+
+    it('does not intercept system back on any other step', () => {
+      render('kalshi_phone_link');
+
+      expect(mockAddListener).not.toHaveBeenCalledWith(
+        'beforeRemove',
+        expect.any(Function),
+      );
     });
   });
 });

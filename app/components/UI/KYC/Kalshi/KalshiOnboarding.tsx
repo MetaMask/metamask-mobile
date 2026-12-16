@@ -87,6 +87,19 @@ const KalshiOnboarding = () => {
   }, [screen]);
 
   const exit = useCallback(() => navigation.goBack(), [navigation]);
+  const backToEmail = useCallback(() => setEmailReopened(true), []);
+
+  // System back (Android hardware back, iOS swipe) would otherwise leave the
+  // flow from the vendor MFA page without reaching its Back button.
+  useEffect(() => {
+    if (screen !== 'vendorMfa') {
+      return undefined;
+    }
+    return navigation.addListener('beforeRemove', (event) => {
+      event.preventDefault();
+      backToEmail();
+    });
+  }, [navigation, screen, backToEmail]);
 
   switch (screen) {
     case 'loading':
@@ -112,7 +125,7 @@ const KalshiOnboarding = () => {
     case 'vendorMfa':
       return (
         <VendorMfaStep
-          onBack={() => setEmailReopened(true)}
+          onBack={backToEmail}
           metadata={getStepMetadata(step, 'kalshi_mfa_challenge')}
         />
       );
