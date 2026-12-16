@@ -3,6 +3,7 @@ import React, { useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRoute } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type {
   CryptoCurrency,
   FiatCurrency,
@@ -561,7 +562,13 @@ export function renderBuildQuoteWithRoutes(
     </QueryClientProvider>
   );
 
-  const result = renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  const result = renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 
   if (multichainFixture) {
     wireAccountTreeControllerForStore(result.store, multichainFixture);
@@ -615,7 +622,13 @@ export function renderV2BuildQuoteView(
     </QueryClientProvider>
   );
 
-  return renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  return renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 }
 
 interface RenderV2BuildQuoteWithRoutesOptions
@@ -800,7 +813,13 @@ export function renderV2BuildQuoteWithRoutes(
     </QueryClientProvider>
   );
 
-  return renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  return renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 }
 
 interface RenderV2TokenSelectionWithRoutesOptions {
@@ -886,7 +905,13 @@ export function renderV2TokenSelectionWithRoutes(
     </QueryClientProvider>
   );
 
-  return renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  return renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 }
 
 /**

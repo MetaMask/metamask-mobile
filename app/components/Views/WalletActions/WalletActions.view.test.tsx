@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { fireEvent } from '@testing-library/react-native';
 import { renderWalletActionsView } from '../../../../tests/component-view/renderers/walletActions';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { WalletActionsBottomSheetSelectorsIDs } from './WalletActionsBottomSheet.testIds';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import {
@@ -84,7 +85,14 @@ function renderWalletActionsWithNestedRoot(options: {
     </RootStack.Navigator>
   );
 
-  return renderWithProvider(tree, { state });
+  // Mount under the root view the app provides so gesture detectors in
+  // the screen tree see the context.
+  return renderWithProvider(
+    <GestureHandlerRootView>{tree}</GestureHandlerRootView>,
+    {
+      state,
+    },
+  );
 }
 
 const perpsEntryScreens = [Routes.PERPS.PERPS_HOME, Routes.PERPS.MARKET_LIST];
@@ -119,7 +127,14 @@ function renderWalletActionsPerpsEntry(state: Record<string, unknown>) {
     </RootStack.Navigator>
   );
 
-  return renderWithProvider(tree, { state });
+  // Mount under the root view the app provides so gesture detectors in
+  // the screen tree see the context.
+  return renderWithProvider(
+    <GestureHandlerRootView>{tree}</GestureHandlerRootView>,
+    {
+      state,
+    },
+  );
 }
 
 function proHeaderEntryState({ watchlist }: { watchlist: string[] }) {

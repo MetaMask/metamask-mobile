@@ -4,6 +4,7 @@ import Engine from '../../../app/core/Engine';
 import { Pressable, Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import renderWithProvider, {
   type DeepPartial,
@@ -979,7 +980,14 @@ export function renderPerpsView(
     ) : (
       stackTree
     );
-    const navigationTree = <ToasterBoundary>{toastTree}</ToasterBoundary>;
+    // The framework renderers mount inside a GestureHandlerRootView; keep
+    // the custom stack path under the same root so gesture detectors see the
+    // context the app provides.
+    const navigationTree = (
+      <GestureHandlerRootView>
+        <ToasterBoundary>{toastTree}</ToasterBoundary>
+      </GestureHandlerRootView>
+    );
     return withStreamControls(
       renderWithProvider(navigationTree, { state }),
       stream,
