@@ -338,12 +338,13 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
   itEach(socialLoginProviders)(
     'enables create password without a mismatch message when passwords match for $label login',
     async ({ provider }) => {
-      const { findByTestId, queryByText } = renderChoosePasswordForSocialLogin({
-        routeParams: {
-          oauthLoginSuccess: true,
-          provider,
-        },
-      });
+      const { findByTestId, findByRole, queryByText } =
+        renderChoosePasswordForSocialLogin({
+          routeParams: {
+            oauthLoginSuccess: true,
+            provider,
+          },
+        });
 
       fireEvent.changeText(
         await findByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
@@ -360,6 +361,11 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
 
       expect(
         await findByTestId(ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID),
+      ).toBeEnabled();
+      expect(
+        await findByRole('button', {
+          name: strings('choose_password.create_password_cta'),
+        }),
       ).toBeEnabled();
     },
   );

@@ -8,12 +8,25 @@ import { OnboardingSheetSelectorIDs } from './OnboardingSheet.testIds';
 
 describeForPlatforms('OnboardingSheet', () => {
   it('hides import from extension when add-device sync is off', async () => {
-    const { findByTestId, queryByTestId } = renderOnboardingSheet({
+    const { findByTestId, findByRole, queryByTestId } = renderOnboardingSheet({
       qrSyncEnabled: false,
     });
 
     expect(
       await findByTestId(OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON),
+    ).toBeOnTheScreen();
+    expect(
+      await findByRole('button', { name: strings('onboarding.import_srp') }),
+    ).toBeOnTheScreen();
+    expect(
+      await findByRole('button', {
+        name: strings('onboarding.sign_in_with_google'),
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      await findByRole('button', {
+        name: strings('onboarding.sign_in_with_apple'),
+      }),
     ).toBeOnTheScreen();
 
     expect(
@@ -22,13 +35,28 @@ describeForPlatforms('OnboardingSheet', () => {
   });
 
   it('hides import from extension on the create-wallet sheet', async () => {
-    const { findByText, queryByTestId } = renderOnboardingSheet({
+    const { findByText, findByRole, queryByTestId } = renderOnboardingSheet({
       qrSyncEnabled: true,
       createWallet: true,
     });
 
     expect(
       await findByText(strings('onboarding.continue_with_srp')),
+    ).toBeOnTheScreen();
+    expect(
+      await findByRole('button', {
+        name: strings('onboarding.continue_with_srp'),
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      await findByRole('button', {
+        name: strings('onboarding.continue_with_google'),
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      await findByRole('button', {
+        name: strings('onboarding.continue_with_apple'),
+      }),
     ).toBeOnTheScreen();
 
     expect(
@@ -53,10 +81,16 @@ describeForPlatforms('OnboardingSheet', () => {
   it('calls import from extension when the QR sync button is pressed', async () => {
     const onPressImportFromExtension = jest.fn();
 
-    const { findByTestId } = renderOnboardingSheet({
+    const { findByTestId, findByRole } = renderOnboardingSheet({
       qrSyncEnabled: true,
       onPressImportFromExtension,
     });
+
+    expect(
+      await findByRole('button', {
+        name: strings('onboarding.import_existing_wallet'),
+      }),
+    ).toBeOnTheScreen();
 
     fireEvent.press(
       await findByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
@@ -73,7 +107,7 @@ describeForPlatforms('OnboardingSheet', () => {
   it('disables import options while social login is loading', async () => {
     const onPressImportFromExtension = jest.fn();
 
-    const { findByTestId } = renderOnboardingSheet({
+    const { findByTestId, findByRole } = renderOnboardingSheet({
       qrSyncEnabled: true,
       loadingProvider: AuthConnection.Google,
       onPressImportFromExtension,
@@ -84,6 +118,11 @@ describeForPlatforms('OnboardingSheet', () => {
       OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON,
     );
 
+    expect(
+      await findByRole('button', {
+        name: strings('onboarding.sign_in_with_telegram'),
+      }),
+    ).toBeOnTheScreen();
     expect(importOptionsButton).toBeDisabled();
 
     fireEvent.press(importOptionsButton);
