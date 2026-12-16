@@ -32,6 +32,8 @@ export interface UseFollowingTokenPositionsOptions {
 export interface UseFollowingTokenPositionsResult {
   data: FollowingTokenPositionsResponse | undefined;
   isLoading: boolean;
+  /** True while any positions request (page 1 or a background page) is in flight. */
+  isFetching: boolean;
   error: unknown;
 }
 
@@ -168,6 +170,7 @@ export const useFollowingTokenPositions = (
   return {
     data: isActive ? flattened : undefined,
     isLoading: isQueryEnabled && isLoading,
+    isFetching: isQueryEnabled && isFetching,
     error: error ?? null,
   };
 };
