@@ -18,6 +18,7 @@ import {
   getCancelReasonCheckmarkTestId,
   getCancelReasonTestId,
 } from './CancelMembership.testIds';
+import { ResumeMembershipSheetTestIds } from '../../components/ResumeMembershipSheet';
 import Routes from '../../../../../constants/navigation/Routes';
 import configureStore from '../../../../../util/test/configureStore';
 import initialRootState from '../../../../../util/test/initial-root-state';
@@ -42,6 +43,7 @@ const mockDispatch = jest.fn();
 const mockSetOptions = jest.fn();
 const mockAddListener = jest.fn();
 const mockCancelSubscription = jest.fn();
+const mockUnCancelSubscription = jest.fn();
 const mockGetSubscriptionByProduct = jest.fn();
 const mockLoggerError = jest.fn();
 
@@ -78,6 +80,8 @@ jest.mock('../../../../../core/Engine', () => ({
       SubscriptionController: {
         cancelSubscription: (...args: unknown[]) =>
           mockCancelSubscription(...args),
+        unCancelSubscription: (...args: unknown[]) =>
+          mockUnCancelSubscription(...args),
         getSubscriptionByProduct: (...args: unknown[]) =>
           mockGetSubscriptionByProduct(...args),
       },
@@ -1013,6 +1017,56 @@ describe('CancelMembership', () => {
 
       expect(mockGoBack).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
+    it('resumes from the post-cancel sheet, shows Welcome back, and goes back on Let’s go', async () => {
+      mockUnCancelSubscription.mockResolvedValueOnce(undefined);
+      const store = configureStore({
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            SubscriptionController: {
+              subscriptions: [
+                { ...PLUS_SUBSCRIPTION, cancelAtPeriodEnd: true },
+              ],
+            },
+          },
+        },
+      });
+      const { getByTestId, queryByTestId } = render(
+        <Provider store={store}>
+          <CancelMembership />
+        </Provider>,
+      );
+
+      fireEvent.press(getByTestId(CancelMembershipTestIds.CANCEL_BUTTON));
+      await waitFor(() =>
+        expect(
+          getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_RESUME_BUTTON),
+        ).toBeOnTheScreen(),
+      );
+
+      fireEvent.press(
+        getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_RESUME_BUTTON),
+      );
+
+      await waitFor(() =>
+        expect(
+          getByTestId(ResumeMembershipSheetTestIds.TITLE),
+        ).toHaveTextContent(strings('pro_hub.membership.resume_sheet.title')),
+      );
+      expect(
+        queryByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET),
+      ).toBeNull();
+      expect(mockUnCancelSubscription).toHaveBeenCalledWith({
+        subscriptionId: PLUS_SUBSCRIPTION.id,
+      });
+
+      fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
   });
 

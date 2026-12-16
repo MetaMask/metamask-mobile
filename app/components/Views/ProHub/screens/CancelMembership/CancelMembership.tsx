@@ -28,6 +28,7 @@ import CancelPostCancelSheet, {
 } from './components/CancelPostCancelSheet';
 import CancelSurveyStep from './components/CancelSurveyStep';
 import CancelStayStep from './components/CancelStayStep';
+import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
 import { useResumeMembership } from '../../hooks/useResumeMembership';
 
 /** Cashback stays fixed until the membership API exposes the rate. */
@@ -54,6 +55,8 @@ const CancelMembership = () => {
     resumeMembership,
     isResuming,
     errorMessage: resumeErrorMessage,
+    isResumedSheetVisible,
+    dismissResumedSheet,
   } = useResumeMembership();
   const [orderedReasons] = useState(() => shuffleCancelReasons(CANCEL_REASONS));
   const [step, setStep] = useState<CancelStep>(CANCEL_STEPS.REASON);
@@ -99,14 +102,15 @@ const CancelMembership = () => {
 
   const handleCancelOutcomeResume = useCallback(() => {
     if (!cancelOutcome || isNavigatingRef.current) return;
-    resumeMembership()
-      .then((resumed) => {
-        if (!resumed || isNavigatingRef.current) return;
-        isNavigatingRef.current = true;
-        navigation.goBack();
-      })
-      .catch(() => undefined);
-  }, [cancelOutcome, navigation, resumeMembership]);
+    resumeMembership().catch(() => undefined);
+  }, [cancelOutcome, resumeMembership]);
+
+  const handleResumedSheetClose = useCallback(() => {
+    if (isNavigatingRef.current) return;
+    isNavigatingRef.current = true;
+    dismissResumedSheet();
+    navigation.goBack();
+  }, [dismissResumedSheet, navigation]);
 
   const handleCancelConfirm = useCallback(async () => {
     if (isSubmittingRef.current || isNavigatingRef.current) return;
@@ -261,7 +265,7 @@ const CancelMembership = () => {
           errorMessage={errorMessage}
         />
       )}
-      {cancelOutcome && (
+      {cancelOutcome && !isResumedSheetVisible && (
         <CancelPostCancelSheet
           {...cancelOutcome}
           apy={postCancelApy}
@@ -270,6 +274,13 @@ const CancelMembership = () => {
           onResume={handleCancelOutcomeResume}
           isResuming={isResuming}
           resumeErrorMessage={resumeErrorMessage}
+        />
+      )}
+      {isResumedSheetVisible && (
+        <ResumeMembershipSheet
+          apy={postCancelApy}
+          rate={POST_CANCEL_CASHBACK_RATE}
+          onClose={handleResumedSheetClose}
         />
       )}
     </SafeAreaView>

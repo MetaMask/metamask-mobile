@@ -106,6 +106,25 @@ describe('CancelPostCancelSheet', () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the resume error message when provided', () => {
+    const errorMessage = strings('pro_hub.membership.resume_failed');
+    const { getByTestId } = render(
+      <CancelPostCancelSheet
+        timing={CANCELLATION_TIMINGS.PERIOD_END}
+        periodEndDate="Jul 20, 2027"
+        apy={PREMIUM_APY}
+        rate={CASHBACK_RATE}
+        onConfirm={jest.fn()}
+        onResume={jest.fn()}
+        resumeErrorMessage={errorMessage}
+      />,
+    );
+
+    expect(
+      getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_RESUME_ERROR),
+    ).toHaveTextContent(errorMessage);
+  });
+
   it('shows the immediate copy for an immediate cancellation', () => {
     const { getByTestId } = renderSheet({
       timing: CANCELLATION_TIMINGS.IMMEDIATE,
