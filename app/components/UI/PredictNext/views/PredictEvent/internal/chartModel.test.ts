@@ -5,6 +5,7 @@ import {
   getScaledChartLayout,
   normalizeChartSeries,
   sampleAtTime,
+  thinChartPoints,
 } from './chartModel';
 
 describe('normalizeChartSeries', () => {
@@ -269,4 +270,59 @@ describe('getScrubTimeLabelPosition', () => {
       expect(result).toEqual({ x: expectedX, textAnchor: expectedAnchor });
     },
   );
+});
+
+describe('thinChartPoints', () => {
+  it('returns a short series unchanged', () => {
+    const data = [
+      { time: 0, value: 0.5 },
+      { time: 1, value: 0.6 },
+    ];
+
+    expect(thinChartPoints(data, 300)).toBe(data);
+  });
+
+  it('keeps the first and last point and each bucket low and high in time order', () => {
+    // 10 buckets of 20 points; a spike up early and down late in each.
+    const data = Array.from({ length: 200 }, (_, index) => ({
+      time: index,
+      value: index % 20 === 7 ? 0.9 : index % 20 === 13 ? 0.1 : 0.5,
+    }));
+
+    const result = thinChartPoints(data, 20);
+
+    expect(result[0]).toBe(data[0]);
+    expect(result.at(-1)).toBe(data.at(-1));
+    expect(result.slice(1, 3)).toEqual([
+      { time: 7, value: 0.9 },
+      { time: 13, value: 0.1 },
+    ]);
+    expect(result.length).toBeLessThanOrEqual(22);
+    expect(result.map((point) => point.time)).toEqual(
+      [...result.map((point) => point.time)].sort((a, b) => a - b),
+    );
+  });
+
+  it('caps a 2,000-point chart model at about 180 points per path', () => {
+    const data = Array.from({ length: 2000 }, (_, index) => ({
+      time: index,
+      value: index % 2 === 0 ? 0.49 : 0.51,
+    }));
+
+    const result = createChartModel({
+      series: [{ id: 'yes', label: 'Yes', color: 'blue', data }],
+      width: 400,
+      height: 150,
+      labelGutter: 100,
+      continuationWidth: 0,
+      lineWidth: 2,
+      fontScale: 1,
+    });
+
+    const segments = (result?.series[0].linePath.match(/C/gu) ?? []).length;
+    expect(segments).toBeGreaterThan(0);
+    expect(segments).toBeLessThanOrEqual(182);
+    // Scrubbing still reads the full series.
+    expect(result?.series[0].data).toHaveLength(2000);
+  });
 });
