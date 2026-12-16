@@ -3840,11 +3840,6 @@
       "count": 2
     }
   },
-  "app/components/UI/CollectibleOverview/index.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Compliance/AccessRestrictedModal/AccessRestrictedModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -9749,9 +9744,6 @@
     }
   },
   "app/components/UI/Ramp/Aggregator/Views/OrderDetails/OrderDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -12479,7 +12471,7 @@
   },
   "app/components/UI/Sites/hooks/useSiteData/useSitesData.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/SocialFeed/SocialFeedSurface.test.tsx": {
@@ -18960,9 +18952,6 @@
   "app/components/Views/confirmations/utils/deeplink.ts": {
     "typescript/no-floating-promises": {
       "count": 1
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/Views/confirmations/utils/gas.test.ts": {
@@ -19712,7 +19701,7 @@
   },
   "app/core/DeeplinkManager/handlers/__tests__/handleEthereumUrl.test.ts": {
     "typescript/no-floating-promises": {
-      "count": 9
+      "count": 2
     }
   },
   "app/core/DeeplinkManager/handlers/__tests__/handleUniversalLink.test.ts": {
@@ -19802,11 +19791,6 @@
       "count": 1
     }
   },
-  "app/core/DeeplinkManager/handlers/legacy/__tests__/handleApproveUrl.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/DeeplinkManager/handlers/legacy/__tests__/handleSocialPostUrl.test.ts": {
     "typescript/promise-function-async": {
       "count": 1
@@ -19819,14 +19803,6 @@
   },
   "app/core/DeeplinkManager/handlers/legacy/handleAgenticCliApproval.ts": {
     "typescript/unbound-method": {
-      "count": 1
-    }
-  },
-  "app/core/DeeplinkManager/handlers/legacy/handleApproveUrl.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
   },
@@ -21792,11 +21768,6 @@
       "count": 4
     }
   },
-  "app/core/redux/slices/socialEarlyAccess/index.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/dev-tools/AgenticService/AgentStepHud.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -23023,16 +22994,6 @@
       "count": 1
     }
   },
-  "app/util/identity/hooks/useSocialEarlyAccess/useSocialEarlyAccess.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/util/identity/hooks/useSocialEarlyAccess/useSocialEarlyAccess.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/util/identity/hooks/useSocialProfileHydration/useSocialProfileHydration.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -23820,7 +23781,7 @@
   },
   "tests/api-mocking/mock-responses/defaults/index.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 39
+      "count": 38
     }
   },
   "tests/api-mocking/mock-responses/pay/accounts-api-transactions-mock.ts": {

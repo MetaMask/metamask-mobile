@@ -1,4 +1,4 @@
-import { renderHook, act } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
@@ -295,7 +295,12 @@ describe('usePerpsTransactionHistory', () => {
       expect(mockProvider.getOrderFills).not.toHaveBeenCalled();
     });
 
-    it('includes wallet perps deposits in merged transactions', async () => {
+    it.each([
+      'perpsDeposit',
+      'perpsDepositAndOrder',
+      'perpsLighterDeposit',
+      'perpsLighterDepositAndOrder',
+    ])('includes wallet %s deposits in merged transactions', async (type) => {
       mockTransformFillsToTransactions.mockReturnValue([]);
       mockTransformUserHistoryToTransactions.mockReturnValue([]);
       const walletDepositTx = {
@@ -326,7 +331,7 @@ describe('usePerpsTransactionHistory', () => {
           ? [
               {
                 id: 'w1',
-                type: 'perpsDeposit',
+                type,
                 txParams: { from: selectedAddr },
               },
             ]
@@ -337,11 +342,9 @@ describe('usePerpsTransactionHistory', () => {
         usePerpsTransactionHistory({ skipInitialFetch: true }),
       );
 
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      await waitFor(() => {
+        expect(result.current.transactions).toContainEqual(walletDepositTx);
       });
-
-      expect(result.current.transactions).toContainEqual(walletDepositTx);
       expect(mockTransformWalletPerpsDepositsToTransactions).toHaveBeenCalled();
     });
 
@@ -423,67 +426,72 @@ describe('usePerpsTransactionHistory', () => {
       expect(depositsWithSameTxHash[0].id).toBe('deposit-rest-1');
     });
 
-    it('includes wallet perps withdrawals in merged transactions', async () => {
-      mockTransformFillsToTransactions.mockReturnValue([]);
-      mockTransformUserHistoryToTransactions.mockReturnValue([]);
-      const walletWithdrawalTx = {
-        id: 'wallet-withdrawal-tx-1',
-        type: 'withdrawal' as const,
-        category: 'withdrawal' as const,
-        title: 'Withdrew 0.26 USDC',
-        subtitle: 'Completed',
-        timestamp: 1640995204000,
-        asset: 'USDC',
-        depositWithdrawal: {
-          amount: '-$0.26',
-          amountNumber: -0.26,
-          isPositive: false,
-          asset: 'USDC',
-          txHash: '0xwithdraw1',
-          status: 'completed' as const,
+    it.each(['perpsLighterWithdraw', 'perpsWithdraw'])(
+      'includes wallet %s withdrawals in merged transactions',
+      async (nestedType) => {
+        mockTransformFillsToTransactions.mockReturnValue([]);
+        mockTransformUserHistoryToTransactions.mockReturnValue([]);
+        const walletWithdrawalTx = {
+          id: 'wallet-withdrawal-tx-1',
           type: 'withdrawal' as const,
-        },
-      };
-      mockWalletPerpsWithdrawalsToRequests.mockReturnValue([
-        {
-          id: 'wallet-w1',
+          category: 'withdrawal' as const,
+          title: 'Withdrew 0.26 USDC',
+          subtitle: 'Completed',
           timestamp: 1640995204000,
-          amount: '0.26',
           asset: 'USDC',
-          txHash: '0xwithdraw1',
-          status: 'completed',
-        },
-      ]);
-      mockTransformWithdrawalRequestsToTransactions.mockReturnValue([
-        walletWithdrawalTx,
-      ]);
-      const selectedAddr = '0x1234567890123456789012345678901234567890';
-      mockUseSelector.mockImplementation(() => {
-        const len = mockUseSelector.mock.calls.length;
-        return len % 2 === 1
-          ? [
-              {
-                id: 'w1',
-                type: 'perpsWithdraw',
-                txParams: { from: selectedAddr },
-                nestedTransactions: [{ type: 'perpsWithdraw' }],
-              },
-            ]
-          : { address: selectedAddr };
-      });
+          depositWithdrawal: {
+            amount: '-$0.26',
+            amountNumber: -0.26,
+            isPositive: false,
+            asset: 'USDC',
+            txHash: '0xwithdraw1',
+            status: 'completed' as const,
+            type: 'withdrawal' as const,
+          },
+        };
+        mockWalletPerpsWithdrawalsToRequests.mockReturnValue([
+          {
+            id: 'wallet-w1',
+            timestamp: 1640995204000,
+            amount: '0.26',
+            asset: 'USDC',
+            txHash: '0xwithdraw1',
+            status: 'completed',
+          },
+        ]);
+        mockTransformWithdrawalRequestsToTransactions.mockReturnValue([
+          walletWithdrawalTx,
+        ]);
+        const selectedAddr = '0x1234567890123456789012345678901234567890';
+        mockUseSelector.mockImplementation(() => {
+          const len = mockUseSelector.mock.calls.length;
+          return len % 2 === 1
+            ? [
+                {
+                  id: 'w1',
+                  type: 'batch',
+                  txParams: { from: selectedAddr },
+                  nestedTransactions: [{ type: nestedType }],
+                },
+              ]
+            : { address: selectedAddr };
+        });
 
-      const { result } = renderHook(() =>
-        usePerpsTransactionHistory({ skipInitialFetch: true }),
-      );
+        const { result } = renderHook(() =>
+          usePerpsTransactionHistory({ skipInitialFetch: true }),
+        );
 
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-
-      expect(result.current.transactions).toContainEqual(walletWithdrawalTx);
-      expect(mockWalletPerpsWithdrawalsToRequests).toHaveBeenCalled();
-      expect(mockTransformWithdrawalRequestsToTransactions).toHaveBeenCalled();
-    });
+        await waitFor(() => {
+          expect(result.current.transactions).toContainEqual(
+            walletWithdrawalTx,
+          );
+        });
+        expect(mockWalletPerpsWithdrawalsToRequests).toHaveBeenCalled();
+        expect(
+          mockTransformWithdrawalRequestsToTransactions,
+        ).toHaveBeenCalled();
+      },
+    );
 
     it('deduplicates wallet withdrawals against REST withdrawals by txHash', async () => {
       const sameTxHash = '0xwithdraw123';
