@@ -60,6 +60,7 @@ function mockEntropyGroup(
 ): {
   type: AccountGroupType.MultichainAccount;
   id: `${typeof FIXTURE_WALLET_ID}/${number}`;
+  status: 'uninitialized' | 'aligned' | 'misaligned';
   accounts: [string, ...string[]];
   metadata: {
     name: string;
@@ -72,6 +73,7 @@ function mockEntropyGroup(
   return {
     type: AccountGroupType.MultichainAccount,
     id: `${FIXTURE_WALLET_ID}/${groupIndex}` as const,
+    status: 'uninitialized',
     accounts: accountIds,
     metadata: {
       name,
