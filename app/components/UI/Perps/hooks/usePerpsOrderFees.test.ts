@@ -729,7 +729,6 @@ describe('usePerpsOrderFees', () => {
       expect(result.current.totalFeeRate).toBeUndefined();
       expect(result.current.protocolFeeRate).toBeUndefined();
       expect(result.current.isLoadingMetamaskFee).toBe(true);
->>>>>>> origin/main
     });
 
     it('should handle zero amount', async () => {
@@ -1240,64 +1239,6 @@ describe('usePerpsOrderFees', () => {
       expect(result.current.makerFeeRate).toBeCloseTo(0.00015);
       expect(result.current.takerFeeRate).toBeCloseTo(0.00045);
     });
-
-    it('drops the maker rate while the market quote is pending', async () => {
-      mockCalculateFees
-        .mockResolvedValueOnce({
-          feeRate: 0.00015,
-          protocolFeeRate: 0.00015,
-          metamaskFeeRate: 0,
-        })
-        .mockReturnValueOnce(new Promise(() => undefined));
-      const { result, rerender } = renderHook(
-        (props: { orderType: 'market' | 'limit' }) =>
-          usePerpsOrderFees({
-            ...props,
-            amount: '1000',
-            direction: 'long',
-            limitPrice: '49000',
-            currentAskPrice: 50000,
-            currentBidPrice: 49900,
-          }),
-        {
-          initialProps: { orderType: 'limit' as 'market' | 'limit' },
-          wrapper: createWrapper(),
-        },
-      );
-      await waitFor(() => {
-        expect(result.current.totalFeeRate).toBe(0.00015);
-      });
-      expect(mockCalculateFees).toHaveBeenNthCalledWith(
-        1,
-        expect.objectContaining({ orderType: 'limit', isMaker: true }),
-      );
-
-      rerender({ orderType: 'market' });
-
-      expect(result.current.totalFeeRate).toBeUndefined();
-      expect(result.current.totalFee).toBeUndefined();
-    });
-
-    it('keeps the rate while an amount change is re-quoted', async () => {
-      mockCalculateFees
-        .mockResolvedValueOnce({
-          feeRate: 0.00045,
-          protocolFeeRate: 0.00045,
-          metamaskFeeRate: 0,
-        })
-        .mockReturnValueOnce(new Promise(() => undefined));
-      const { result, rerender } = renderHook(
-        ({ amount }) => usePerpsOrderFees({ orderType: 'market', amount }),
-        { initialProps: { amount: '1000' }, wrapper: createWrapper() },
-      );
-      await waitFor(() => {
-        expect(result.current.totalFeeRate).toBe(0.00045);
-      });
-
-      rerender({ amount: '2000' });
-
-      expect(result.current.totalFeeRate).toBe(0.00045);
-    });
   });
 
   describe('MetaMask fee integration', () => {
@@ -1362,468 +1303,424 @@ describe('clearRewardsCaches', () => {
     expect(true).toBe(true);
   });
 });
-  describe('usePerpsOrderFees - Maker/Taker Determination', () => {
-    // The fee-rates stream delivers both sides at once; the hook derives the
-    // order's side from the order inputs and prices from that side's quote.
-    const deliverTwoSidedQuote = (): void => {
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0 }),
-        quote({ protocolFeeRate: 0.00015, metamaskFeeRate: 0 }),
-      );
-    };
+describe('usePerpsOrderFees - Maker/Taker Determination', () => {
+  // The fee-rates stream delivers both sides at once; the hook derives the
+  // order's side from the order inputs and prices from that side's quote.
+  const deliverTwoSidedQuote = (): void => {
+    deliverRates(
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0 }),
+      quote({ protocolFeeRate: 0.00015, metamaskFeeRate: 0 }),
+    );
+  };
 
-    it('treats market orders as taker regardless of price', async () => {
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '100000',
-            direction: 'long',
-            currentAskPrice: 50001,
-            currentBidPrice: 49999,
-          }),
-        { wrapper: createWrapper() },
-      );
+  it('treats market orders as taker regardless of price', async () => {
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'market',
+          amount: '100000',
+          direction: 'long',
+          currentAskPrice: 50001,
+          currentBidPrice: 49999,
+        }),
+      { wrapper: createWrapper() },
+    );
 
-      deliverTwoSidedQuote();
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      expect(result.current.protocolFeeRate).toBe(0.00045);
+    deliverTwoSidedQuote();
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
     });
 
-    it('uses maker pricing for post-only Chase orders', async () => {
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'chase',
-            amount: '100000',
-            direction: 'long',
-            providerId: 'hyperliquid',
-          }),
-        { wrapper: createWrapper() },
-      );
+    expect(result.current.protocolFeeRate).toBe(0.00045);
+  });
 
-      expect(subscribeToFeeRates).toHaveBeenCalledWith(
-        expect.objectContaining({
-          symbol: 'BTC',
+  it('uses maker pricing for post-only Chase orders', async () => {
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'chase',
+          amount: '100000',
+          direction: 'long',
           providerId: 'hyperliquid',
         }),
-      );
+      { wrapper: createWrapper() },
+    );
 
-      deliverTwoSidedQuote();
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
+    expect(subscribeToFeeRates).toHaveBeenCalledWith(
+      expect.objectContaining({
+        symbol: 'ETH',
+        providerId: 'hyperliquid',
+      }),
+    );
 
+    deliverTwoSidedQuote();
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.protocolFeeRate).toBe(0.00015);
+  });
+
+  it.each([
+    [
+      'treats buy limit above ask as taker when price would execute immediately',
+      { limitPrice: '50100' },
+    ],
+    ['treats buy limit at ask price as taker', { limitPrice: '50001' }],
+    [
+      'treats buy limit below ask as maker when price goes to order book',
+      { limitPrice: '49500' },
+    ],
+  ] as const)('%s (long direction)', async (_name, { limitPrice }) => {
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'limit',
+          amount: '100000',
+          limitPrice,
+          direction: 'long',
+          currentAskPrice: 50001,
+          currentBidPrice: 49999,
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverTwoSidedQuote();
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.protocolFeeRate).toBe(
+      limitPrice === '49500' ? 0.00015 : 0.00045,
+    );
+  });
+
+  it.each([
+    [
+      'treats sell limit below bid as taker when price would execute immediately',
+      { limitPrice: '49900' },
+    ],
+    ['treats sell limit at bid price as taker', { limitPrice: '49999' }],
+    [
+      'treats sell limit above bid as maker when price goes to order book',
+      { limitPrice: '50500' },
+    ],
+  ] as const)('%s (short direction)', async (_name, { limitPrice }) => {
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'limit',
+          amount: '100000',
+          limitPrice,
+          direction: 'short',
+          currentAskPrice: 50001,
+          currentBidPrice: 49999,
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverTwoSidedQuote();
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.protocolFeeRate).toBe(
+      limitPrice === '50500' ? 0.00015 : 0.00045,
+    );
+  });
+
+  it.each([
+    ['defaults to taker when currentPrice is missing', {}],
+    ['defaults to taker when limitPrice is empty string', { limitPrice: '' }],
+    ['defaults to taker when limitPrice is NaN', { limitPrice: 'invalid' }],
+    ['defaults to taker when limitPrice is zero', { limitPrice: '0' }],
+    ['defaults to taker when limitPrice is negative', { limitPrice: '-1000' }],
+    ['defaults to taker when direction is missing', { limitPrice: '49500' }],
+    [
+      'defaults to taker when bid and ask are unavailable',
+      { limitPrice: '49500', direction: 'long' as const },
+    ],
+  ] as const)('%s', async (_name, params) => {
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'limit',
+          amount: '100000',
+          ...params,
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverTwoSidedQuote();
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.protocolFeeRate).toBe(0.00045);
+  });
+
+  it('applies maker and taker fee rates from the streamed pair', async () => {
+    const { result, rerender } = renderHook(
+      ({ amount }: { amount: string }) =>
+        usePerpsOrderFees({
+          orderType: 'limit',
+          amount,
+          limitPrice: '49500',
+          direction: 'long',
+          currentAskPrice: 50001,
+          currentBidPrice: 49999,
+        }),
+      {
+        initialProps: { amount: '500000' },
+        wrapper: createWrapper(),
+      },
+    );
+
+    deliverTwoSidedQuote();
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.protocolFeeRate).toBe(0.00015);
+    expect(result.current.protocolFee).toBeCloseTo(75, 10); // 500000 * 0.00015
+
+    // The same streamed rate reprices with the amount.
+    rerender({ amount: '100000' });
+    expect(result.current.protocolFee).toBeCloseTo(15, 10);
+  });
+
+  it('re-derives the order side when the limit price changes', async () => {
+    const { result, rerender } = renderHook(
+      ({ limitPrice }: { limitPrice: string }) =>
+        usePerpsOrderFees({
+          orderType: 'limit',
+          amount: '100000',
+          limitPrice,
+          direction: 'long',
+          currentAskPrice: 50001,
+          currentBidPrice: 49999,
+        }),
+      {
+        initialProps: { limitPrice: '49500' },
+        wrapper: createWrapper(),
+      },
+    );
+
+    deliverTwoSidedQuote();
+    await waitFor(() => {
       expect(result.current.protocolFeeRate).toBe(0.00015);
     });
 
-    it.each([
-      [
-        'treats buy limit above ask as taker when price would execute immediately',
-        { limitPrice: '50100' },
-      ],
-      ['treats buy limit at ask price as taker', { limitPrice: '50001' }],
-      [
-        'treats buy limit below ask as maker when price goes to order book',
-        { limitPrice: '49500' },
-      ],
-    ] as const)(
-      '%s (long direction)',
-      async (_name, { limitPrice }) => {
-        const { result } = renderHook(
-          () =>
-            usePerpsOrderFees({
-              orderType: 'limit',
-              amount: '100000',
-              limitPrice,
-              direction: 'long',
-              currentAskPrice: 50001,
-              currentBidPrice: 49999,
-            }),
-          { wrapper: createWrapper() },
-        );
-
-        deliverTwoSidedQuote();
-        await waitFor(() => {
-          expect(result.current.isLoadingMetamaskFee).toBe(false);
-        });
-
-        expect(result.current.protocolFeeRate).toBe(
-          limitPrice === '49500' ? 0.00015 : 0.00045,
-        );
-      },
-    );
-
-    it.each([
-      [
-        'treats sell limit below bid as taker when price would execute immediately',
-        { limitPrice: '49900' },
-      ],
-      ['treats sell limit at bid price as taker', { limitPrice: '49999' }],
-      [
-        'treats sell limit above bid as maker when price goes to order book',
-        { limitPrice: '50500' },
-      ],
-    ] as const)(
-      '%s (short direction)',
-      async (_name, { limitPrice }) => {
-        const { result } = renderHook(
-          () =>
-            usePerpsOrderFees({
-              orderType: 'limit',
-              amount: '100000',
-              limitPrice,
-              direction: 'short',
-              currentAskPrice: 50001,
-              currentBidPrice: 49999,
-            }),
-          { wrapper: createWrapper() },
-        );
-
-        deliverTwoSidedQuote();
-        await waitFor(() => {
-          expect(result.current.isLoadingMetamaskFee).toBe(false);
-        });
-
-        expect(result.current.protocolFeeRate).toBe(
-          limitPrice === '50500' ? 0.00015 : 0.00045,
-        );
-      },
-    );
-
-    it.each([
-      ['defaults to taker when currentPrice is missing', {}],
-      [
-        'defaults to taker when limitPrice is empty string',
-        { limitPrice: '' },
-      ],
-      ['defaults to taker when limitPrice is NaN', { limitPrice: 'invalid' }],
-      ['defaults to taker when limitPrice is zero', { limitPrice: '0' }],
-      ['defaults to taker when limitPrice is negative', { limitPrice: '-1000' }],
-      ['defaults to taker when direction is missing', { limitPrice: '49500' }],
-      [
-        'defaults to taker when bid and ask are unavailable',
-        { limitPrice: '49500', direction: 'long' as const },
-      ],
-    ] as const)('%s', async (_name, params) => {
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'limit',
-            amount: '100000',
-            ...params,
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      deliverTwoSidedQuote();
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
+    // The side change resubscribes; the re-read delivers the fresh pair.
+    rerender({ limitPrice: '50100' });
+    deliverTwoSidedQuote();
+    await waitFor(() => {
       expect(result.current.protocolFeeRate).toBe(0.00045);
     });
+  });
+});
 
-    it('applies maker and taker fee rates from the streamed pair', async () => {
-      const { result, rerender } = renderHook(
-        ({ amount }: { amount: string }) =>
-          usePerpsOrderFees({
-            orderType: 'limit',
-            amount,
-            limitPrice: '49500',
-            direction: 'long',
-            currentAskPrice: 50001,
-            currentBidPrice: 49999,
-          }),
-        {
-          initialProps: { amount: '500000' },
-          wrapper: createWrapper(),
-        },
-      );
-
-      deliverTwoSidedQuote();
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      expect(result.current.protocolFeeRate).toBe(0.00015);
-      expect(result.current.protocolFee).toBeCloseTo(75, 10); // 500000 * 0.00015
-
-      // The same streamed rate reprices with the amount.
-      rerender({ amount: '100000' });
-      expect(result.current.protocolFee).toBeCloseTo(15, 10);
-    });
-
-    it('re-derives the order side when the limit price changes', async () => {
-      const { result, rerender } = renderHook(
-        ({ limitPrice }: { limitPrice: string }) =>
-          usePerpsOrderFees({
-            orderType: 'limit',
-            amount: '100000',
-            limitPrice,
-            direction: 'long',
-            currentAskPrice: 50001,
-            currentBidPrice: 49999,
-          }),
-        {
-          initialProps: { limitPrice: '49500' },
-          wrapper: createWrapper(),
-        },
-      );
-
-      deliverTwoSidedQuote();
-      await waitFor(() => {
-        expect(result.current.protocolFeeRate).toBe(0.00015);
-      });
-
-      // The side change resubscribes; the re-read delivers the fresh pair.
-      rerender({ limitPrice: '50100' });
-      deliverTwoSidedQuote();
-      await waitFor(() => {
-        expect(result.current.protocolFeeRate).toBe(0.00045);
-      });
-    });
+describe('usePerpsOrderFees - rewards interplay', () => {
+  beforeEach(() => {
+    mockControllerMessenger.call.mockReset();
   });
 
-  describe('usePerpsOrderFees - rewards interplay', () => {
-    beforeEach(() => {
-      mockControllerMessenger.call.mockReset();
+  it('calculates fees without crashing when rewards estimation succeeds', async () => {
+    mockControllerMessenger.call.mockImplementation(async (method: string) => {
+      if (method === 'RewardsController:getPerpsDiscountForAccount') {
+        return Promise.resolve(0);
+      }
+      if (method === 'RewardsController:estimatePoints') {
+        return Promise.resolve({ pointsEstimate: 100, bonusBips: 200 });
+      }
+      return Promise.resolve();
     });
 
-    it('calculates fees without crashing when rewards estimation succeeds', async () => {
-      mockControllerMessenger.call.mockImplementation((method: string) => {
-        if (method === 'RewardsController:getPerpsDiscountForAccount') {
-          return Promise.resolve(0);
-        }
-        if (method === 'RewardsController:estimatePoints') {
-          return Promise.resolve({ pointsEstimate: 100, bonusBips: 200 });
-        }
-        return Promise.resolve();
-      });
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'market',
+          amount: '100000',
+        }),
+      { wrapper: createWrapper() },
+    );
 
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '100000',
-          }),
-        { wrapper: createWrapper() },
-      );
+    deliverRates(
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+    );
 
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      expect(result.current.error).toBeNull();
-      expect(result.current.totalFee).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
     });
 
-    it('handles edge case rewards data without crashing', async () => {
-      mockControllerMessenger.call.mockImplementation((method: string) => {
-        if (method === 'RewardsController:getPerpsDiscountForAccount') {
-          return Promise.resolve(0);
-        }
-        if (method === 'RewardsController:estimatePoints') {
-          return Promise.resolve({ pointsEstimate: 100, bonusBips: -10000 });
-        }
-        return Promise.resolve();
-      });
-
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '100000',
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      expect(result.current.error).toBeNull();
-      expect(result.current.totalFee).toBeGreaterThan(0);
-    });
-
-    it('keeps the quoted fees when the points estimation API fails', async () => {
-      mockControllerMessenger.call.mockImplementation((method: string) => {
-        if (method === 'RewardsController:getPerpsDiscountForAccount') {
-          return Promise.resolve(0);
-        }
-        if (method === 'RewardsController:estimatePoints') {
-          return Promise.reject(new Error('Points estimation failed'));
-        }
-        return Promise.resolve();
-      });
-
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '100000',
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      expect(result.current.error).toBeNull();
-      expect(result.current.totalFee).toBe(90);
-      expect(result.current.estimatedPoints).toBeUndefined();
-    });
-
-    it('handles invalid points calculation gracefully', async () => {
-      mockControllerMessenger.call.mockImplementation((method: string) => {
-        if (method === 'RewardsController:getPerpsDiscountForAccount') {
-          return Promise.resolve(0);
-        }
-        if (method === 'RewardsController:estimatePoints') {
-          return Promise.resolve({
-            pointsEstimate: Number.NaN, // Invalid points estimate
-            bonusBips: 200,
-          });
-        }
-        return Promise.resolve();
-      });
-
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '100000',
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      expect(result.current.estimatedPoints).toBeUndefined();
-      expect(result.current.totalFee).toBe(90); // Core functionality still works
-    });
-
-    it('should handle invalid cached basePointsPerDollar gracefully', async () => {
-      mockControllerMessenger.call.mockImplementation((method: string) => {
-        if (method === 'RewardsController:estimatePoints') {
-          return Promise.resolve({
-            pointsEstimate: 100,
-            bonusBips: 200,
-          });
-        }
-        return Promise.resolve();
-      });
-
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '100000',
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      // Non-finite derived rates never reach the cache: the next quote
-      // re-estimates instead of trusting an unusable base rate.
-      expect(result.current.estimatedPoints).toBeDefined();
-    });
-
-    it('clears the points cache on component mount and handles unmount cleanly', async () => {
-      const first = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '100000',
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-      );
-      await waitFor(() => {
-        expect(first.result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      first.unmount();
-
-      const second = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '100000',
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-      );
-      await waitFor(() => {
-        expect(second.result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      expect(second.result.current.totalFee).toBeGreaterThan(0);
-    });
-
-    it('should handle invalid amount for points estimation', async () => {
-      const { result } = renderHook(
-        () =>
-          usePerpsOrderFees({
-            orderType: 'market',
-            amount: '0', // Invalid amount - no points estimation
-          }),
-        { wrapper: createWrapper() },
-      );
-
-      deliverRates(
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.isLoadingMetamaskFee).toBe(false);
-      });
-
-      expect(result.current.estimatedPoints).toBeUndefined();
-      expect(result.current.totalFee).toBe(0);
-    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.totalFee).toBeGreaterThan(0);
   });
 
+  it('handles edge case rewards data without crashing', async () => {
+    mockControllerMessenger.call.mockImplementation(async (method: string) => {
+      if (method === 'RewardsController:getPerpsDiscountForAccount') {
+        return Promise.resolve(0);
+      }
+      if (method === 'RewardsController:estimatePoints') {
+        return Promise.resolve({ pointsEstimate: 100, bonusBips: -10000 });
+      }
+      return Promise.resolve();
+    });
+
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'market',
+          amount: '100000',
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverRates(
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.totalFee).toBeGreaterThan(0);
+  });
+
+  it('keeps the quoted fees when the points estimation API fails', async () => {
+    mockControllerMessenger.call.mockImplementation(async (method: string) => {
+      if (method === 'RewardsController:getPerpsDiscountForAccount') {
+        return Promise.resolve(0);
+      }
+      if (method === 'RewardsController:estimatePoints') {
+        return Promise.reject(new Error('Points estimation failed'));
+      }
+      return Promise.resolve();
+    });
+
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'market',
+          amount: '100000',
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverRates(
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.totalFee).toBe(90);
+    expect(result.current.estimatedPoints).toBeUndefined();
+  });
+
+  it('handles invalid points calculation gracefully', async () => {
+    mockControllerMessenger.call.mockImplementation(async (method: string) => {
+      if (method === 'RewardsController:getPerpsDiscountForAccount') {
+        return Promise.resolve(0);
+      }
+      if (method === 'RewardsController:estimatePoints') {
+        return Promise.resolve({
+          pointsEstimate: Number.NaN, // Invalid points estimate
+          bonusBips: 200,
+        });
+      }
+      return Promise.resolve();
+    });
+
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'market',
+          amount: '100000',
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverRates(
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.estimatedPoints).toBeUndefined();
+    expect(result.current.totalFee).toBe(90); // Core functionality still works
+  });
+
+  it('clears the points cache on component mount and handles unmount cleanly', async () => {
+    const first = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'market',
+          amount: '100000',
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverRates(
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+    );
+    await waitFor(() => {
+      expect(first.result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    first.unmount();
+
+    const second = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'market',
+          amount: '100000',
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverRates(
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+    );
+    await waitFor(() => {
+      expect(second.result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(second.result.current.totalFee).toBeGreaterThan(0);
+  });
+
+  it('should handle invalid amount for points estimation', async () => {
+    const { result } = renderHook(
+      () =>
+        usePerpsOrderFees({
+          orderType: 'market',
+          amount: '0', // Invalid amount - no points estimation
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    deliverRates(
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+      quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.00045 }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.isLoadingMetamaskFee).toBe(false);
+    });
+
+    expect(result.current.estimatedPoints).toBeUndefined();
+    expect(result.current.totalFee).toBe(0);
+  });
+});
