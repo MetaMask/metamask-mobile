@@ -114,6 +114,18 @@ export const getKalshiRejectedScreenContent =
   });
 
 /**
+ * Returns the screen content for an unexpected Kalshi onboarding error.
+ *
+ * @returns The error screen content.
+ */
+export const getKalshiErrorScreenContent = (): KalshiStatusScreenContent => ({
+  art: 'cantVerify',
+  title: strings('kyc.kalshi_onboarding.error_title'),
+  body: strings('kyc.kalshi_onboarding.error_body'),
+  primaryLabel: strings('kyc.kalshi_onboarding.try_again'),
+});
+
+/**
  * Maps retry reasons from kyc-api to one of the five Kalshi retry screens
  * (see `planKalshiRetry`). A step-up keeps the screen's body and rows and
  * swaps the title. Every screen continues into SumSub.

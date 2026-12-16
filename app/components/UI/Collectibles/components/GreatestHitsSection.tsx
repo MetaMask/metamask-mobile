@@ -1,7 +1,7 @@
 import React from 'react';
 import { strings } from '../../../../../locales/i18n';
 import type { CollectiblesInventoryCard } from '../types/collectibles';
-import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
+import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
 import { openingsFrom } from '../utils/packOpenings';
 import { FlashList } from '../../primitives/FlashList';
 import { View } from '../../primitives/View';
@@ -15,7 +15,7 @@ function keyExtractor(card: CollectiblesInventoryCard) {
 }
 
 export function GreatestHitsSection() {
-  const { data, isLoading } = useOpenedPacks({
+  const { data, isLoading } = useCollectiblesPacks({
     sort: 'insuredValue',
     order: 'desc',
     window: '30d',
