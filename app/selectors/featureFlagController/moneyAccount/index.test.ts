@@ -9,6 +9,7 @@ import {
   selectNeobankOfframpMarkets,
   isVbaGeoBypassEnabled,
   selectProSubscriptionEnabled,
+  readSubscriptionMoneyAccountOrangeRemotelyEnabled,
   SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY,
   MONEY_ACCOUNT_DEPOSIT_QUOTE_PIPELINE_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
@@ -604,17 +605,30 @@ describe('Money Account feature flag selectors', () => {
       expect(result).toBe(false);
     });
 
-    it('returns true when the local override is enabled, regardless of remote flag', () => {
+    it.each([
+      { name: 'boolean', flag: false },
+      { name: 'versioned', flag: { enabled: false, minimumVersion: '0.0.0' } },
+    ])(
+      'lets the local override enable checkout with a disabled $name flag',
+      ({ flag }) => {
+        process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
+
+        const enabled = selectProSubscriptionEnabled.resultFunc({
+          [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: flag,
+        });
+
+        expect(enabled).toBe(true);
+      },
+    );
+
+    it('keeps the local override out of the remote reader', () => {
       process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
 
-      expect(
-        selectProSubscriptionEnabled.resultFunc({
-          [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: {
-            enabled: false,
-            minimumVersion: '0.0.0',
-          },
-        }),
-      ).toBe(true);
+      const enabled = readSubscriptionMoneyAccountOrangeRemotelyEnabled({
+        [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: false,
+      });
+
+      expect(enabled).toBe(false);
     });
 
     it('defaults to false when the flag is absent or malformed', () => {

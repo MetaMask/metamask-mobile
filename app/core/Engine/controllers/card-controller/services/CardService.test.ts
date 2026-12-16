@@ -296,4 +296,41 @@ describe('CardService', () => {
       );
     });
   });
+
+  describe('getOrangeAdmission', () => {
+    it('sends the client version and returns the three decisions', async () => {
+      const admission = {
+        admitNewIntegrations: false,
+        executeSwitches: false,
+        acceptBoostOptIns: true,
+      };
+      mockRequest.mockResolvedValue({ data: admission, status: 200 });
+
+      await expect(
+        createService().getOrangeAdmission(CardProviderIds.Immersve, 'jwt'),
+      ).resolves.toEqual(admission);
+
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/v1/card/orange/admission?provider=immersve',
+          method: 'GET',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer jwt',
+            'x-metamask-clientversion': '7.60.0',
+          }),
+        }),
+      );
+    });
+
+    it('rejects a body that is missing a decision', async () => {
+      mockRequest.mockResolvedValue({
+        data: { admitNewIntegrations: true },
+        status: 200,
+      });
+
+      await expect(
+        createService().getOrangeAdmission(CardProviderIds.Baanx, 'jwt'),
+      ).rejects.toBeInstanceOf(CardApiError);
+    });
+  });
 });
