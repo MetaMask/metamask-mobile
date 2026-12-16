@@ -9,6 +9,7 @@ const buildRaw = (overrides: Partial<RawTokenStats> = {}): RawTokenStats => ({
   fallbackLiquidity: null,
   usdToSelectedRate: 1,
   volume24h: 48_300_000,
+  fallbackVolume24hUsd: null,
   holders: 12_900,
   top10Pct: 18.4,
   taxBuy: 1,
@@ -64,6 +65,54 @@ describe('formatTokenStats', () => {
     const stats = formatTokenStats(buildRaw({ usdToSelectedRate: null }), usd);
 
     expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560.0K');
+  });
+
+  it('prefers price-API volume over the USD trade volume fallback', () => {
+    const stats = formatTokenStats(
+      buildRaw({ usdToSelectedRate: 0.5, fallbackVolume24hUsd: 1_000_000 }),
+      { currentCurrency: 'eur', isMarketDataLoading: false },
+    );
+
+    expect(stats[TokenStatKey.Volume24h]?.value).toBe('€48.3M');
+  });
+
+  it('converts the USD trade volume fallback with the derived rate', () => {
+    const stats = formatTokenStats(
+      buildRaw({
+        volume24h: null,
+        fallbackVolume24hUsd: 1_000_000,
+        usdToSelectedRate: 0.5,
+      }),
+      { currentCurrency: 'eur', isMarketDataLoading: false },
+    );
+
+    expect(stats[TokenStatKey.Volume24h]?.value).toBe('€500.0K');
+  });
+
+  it('omits the trade volume fallback when a non-USD rate is missing', () => {
+    const stats = formatTokenStats(
+      buildRaw({
+        volume24h: null,
+        fallbackVolume24hUsd: 1_000_000,
+        usdToSelectedRate: null,
+      }),
+      { currentCurrency: 'eur', isMarketDataLoading: false },
+    );
+
+    expect(stats[TokenStatKey.Volume24h]?.value).toBeNull();
+  });
+
+  it('shows the trade volume fallback unconverted for USD users', () => {
+    const stats = formatTokenStats(
+      buildRaw({
+        volume24h: null,
+        fallbackVolume24hUsd: 1_000_000,
+        usdToSelectedRate: null,
+      }),
+      usd,
+    );
+
+    expect(stats[TokenStatKey.Volume24h]?.value).toBe('$1.0M');
   });
 
   // 560k / 12.4m = 4.52%, under the low-liquidity threshold.

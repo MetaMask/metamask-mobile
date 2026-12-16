@@ -41,8 +41,10 @@ export interface RawTokenStats {
    * cannot provide it.
    */
   usdToSelectedRate: number | null;
-  /** 24h volume. Selected currency when from the price API, else USD. */
+  /** Selected currency. 24h volume from the price API. */
   volume24h: number | null;
+  /** USD. Blockaid's 24h trade volume, used only when `volume24h` is absent. */
+  fallbackVolume24hUsd: number | null;
   holders: number | null;
   /** Percent, 0-100. */
   top10Pct: number | null;

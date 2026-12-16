@@ -45,6 +45,7 @@ describe('resolveTokenStats', () => {
       fallbackLiquidity: 900_000,
       usdToSelectedRate: 0.9,
       volume24h: 48_300_000,
+      fallbackVolume24hUsd: 5_000,
       holders: 12_900,
       top10Pct: 18.4,
       taxBuy: 1,
@@ -70,7 +71,7 @@ describe('resolveTokenStats', () => {
     expect(raw.holders).toBe(1_250);
   });
 
-  it('falls back to diluted market cap and Blockaid volume', () => {
+  it('falls back to diluted market cap and keeps Blockaid volume apart as USD', () => {
     const raw = resolveTokenStats({
       marketData: {
         ...marketData,
@@ -81,7 +82,8 @@ describe('resolveTokenStats', () => {
     });
 
     expect(raw.marketCap).toBe(20_000_000);
-    expect(raw.volume24h).toBe(5_000);
+    expect(raw.volume24h).toBeNull();
+    expect(raw.fallbackVolume24hUsd).toBe(5_000);
   });
 
   it('cannot derive a USD rate without a positive usdPrice', () => {
@@ -101,6 +103,7 @@ describe('resolveTokenStats', () => {
         fallbackLiquidity: null,
         usdToSelectedRate: null,
         volume24h: null,
+        fallbackVolume24hUsd: null,
         holders: null,
         top10Pct: null,
         taxBuy: null,

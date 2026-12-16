@@ -102,6 +102,12 @@ export const formatTokenStats = (
       ? null
       : raw.liquidityUsd * usdToSelected;
   const liquidity = liquidityInSelectedCurrency ?? raw.fallbackLiquidity;
+  // Blockaid's trade volume is in USD too, so it gets the same conversion.
+  const volume24h =
+    raw.volume24h ??
+    (raw.fallbackVolume24hUsd == null || usdToSelected == null
+      ? null
+      : raw.fallbackVolume24hUsd * usdToSelected);
 
   const liquidityToMarketCapRatio = getLiquidityToMarketCapRatio(
     liquidity,
@@ -120,7 +126,7 @@ export const formatTokenStats = (
       isLoading: isMarketDataLoading,
     },
     [TokenStatKey.Volume24h]: {
-      value: formatCompactFiat(raw.volume24h, currentCurrency),
+      value: formatCompactFiat(volume24h, currentCurrency),
       isLoading: isMarketDataLoading,
     },
     [TokenStatKey.Holders]: {

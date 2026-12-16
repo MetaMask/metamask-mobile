@@ -116,8 +116,8 @@ export const resolveTokenStats = ({
     liquidityUsd: getLiquidityUsd(financialStats),
     fallbackLiquidity: marketData?.liquidity ?? null,
     usdToSelectedRate: getUsdToSelectedCurrencyRate(marketData),
-    volume24h:
-      marketData?.totalVolume ?? financialStats?.tradeVolume24h ?? null,
+    volume24h: marketData?.totalVolume ?? null,
+    fallbackVolume24hUsd: financialStats?.tradeVolume24h ?? null,
     holders: tokenApiHoldersCount ?? financialStats?.holdersCount ?? null,
     top10Pct: sumTopTenPercentage(financialStats),
     taxBuy: securityData?.fees?.buy ?? null,
