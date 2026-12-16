@@ -1,5 +1,5 @@
 import { getTokenDetails } from '../../../../util/address';
-import { memoizedGetTokenStandardAndDetails as MemoizedFn } from './token';
+import { memoizedGetTokenStandardAndDetails } from './token';
 
 jest.mock('../../../../util/address', () => ({
   getTokenDetails: jest.fn(),
@@ -10,15 +10,9 @@ const USER = '0x5cfe73b6021e818b776b421b1c4db2474086a7e1';
 const getTokenDetailsMock = jest.mocked(getTokenDetails);
 
 describe('memoizedGetTokenStandardAndDetails', () => {
-  let memoizedGetTokenStandardAndDetails: typeof MemoizedFn;
-
   beforeEach(() => {
     jest.resetAllMocks();
-    jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      memoizedGetTokenStandardAndDetails =
-        require('./token').memoizedGetTokenStandardAndDetails;
-    });
+    memoizedGetTokenStandardAndDetails.cache.clear?.();
     getTokenDetailsMock.mockResolvedValue({ standard: 'ERC20' } as never);
   });
 
