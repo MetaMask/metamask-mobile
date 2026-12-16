@@ -63,8 +63,21 @@ describe('Card Money Account dual link', () => {
       fundingChannelId: 'standard-channel',
     });
 
-    expect(
-      posts.filter(([path]) => path === '/api/funding-sources'),
-    ).toHaveLength(1);
+    const single = controller.linkMoneyAccountCard({
+      moneyAccountAddress: MONEY,
+      delegationAmountHuman: '1',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    confirm('tx-3', '0xthird');
+    await single;
+
+    const fundingPosts = posts.filter(
+      ([path]) => path === '/api/funding-sources',
+    );
+    const last = batches.at(-1) as {
+      transactions: { params: { to: string } }[];
+    };
+    expect(fundingPosts).toHaveLength(1);
+    expect(last.transactions[0]?.params.to).toBe(PREMIUM);
   });
 });

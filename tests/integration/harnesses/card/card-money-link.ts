@@ -153,10 +153,10 @@ export const buildCardMoneyLinkHarness = ({
       }
       if (action === 'TransactionController:getState') {
         return {
-          transactions: [
-            { id: 'tx-1', batchId: 'batch-1', hash: '0xfirst' },
-            { id: 'tx-2', batchId: 'batch-2', hash: '0xsecond' },
-          ],
+          transactions: batches.map((_, index) => ({
+            id: `tx-${index + 1}`,
+            batchId: `batch-${index + 1}`,
+          })),
         };
       }
       if (action === 'NetworkController:findNetworkClientIdByChainId') {

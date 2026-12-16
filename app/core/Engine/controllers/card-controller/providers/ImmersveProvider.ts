@@ -1091,32 +1091,28 @@ export class ImmersveProvider implements ICardProvider {
             (channel) => channel.fundingChannelId === source.fundingChannelId,
           ),
       );
+    const owned = existing.filter(forAddress);
     if (
       !options?.existingId &&
       !options?.fundingChannelId &&
       !options?.explicitVault
     ) {
-      const active = existing.find(
-        (source) =>
-          source.fundingChannelId === requested.fundingChannelId &&
-          Boolean(
-            source.fundingAddress &&
-              areAddressesEqual(source.fundingAddress, moneyAccountAddress),
-          ),
+      const active = owned.find(
+        (source) => source.fundingChannelId === requested.fundingChannelId,
       );
-      return (
-        active ?? (await this.createFundingSource(tokens, moneyAccountAddress))
-      );
+      if (active) {
+        return active;
+      }
     }
-    const owned = existing.filter(forAddress);
     if (owned.length > 1) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Money account funding source is ambiguous',
       );
     }
-    const kept = options.existingId
-      ? owned.find((source) => source.id === options.existingId)
+    const existingId = options?.existingId;
+    const kept = existingId
+      ? owned.find((source) => source.id === existingId)
       : undefined;
     if (kept) {
       return kept;
@@ -1124,7 +1120,7 @@ export class ImmersveProvider implements ICardProvider {
     const [only] = owned;
     if (only) {
       if (
-        options.explicitVault &&
+        options?.explicitVault &&
         only.fundingChannelId !== requested.fundingChannelId
       ) {
         throw new CardProviderError(
@@ -1134,10 +1130,10 @@ export class ImmersveProvider implements ICardProvider {
       }
       return only;
     }
-    const listed = options.existingId
-      ? existing.some((source) => source.id === options.existingId)
+    const listed = existingId
+      ? existing.some((source) => source.id === existingId)
       : false;
-    if (options.existingId && !listed) {
+    if (existingId && !listed) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Money account funding source is not indexed yet',
@@ -1214,18 +1210,20 @@ export class ImmersveProvider implements ICardProvider {
       }
     }
 
-    const moneyAccount = this.fundingChannel;
+    const match = await this.resolveMoneyAccountFundingSource(
+      params.moneyAccountAddress,
+      tokens,
+    );
+    const moneyAccount =
+      this.#moneyAccountChannels().find(
+        (channel) => channel.fundingChannelId === match.fundingChannelId,
+      ) ?? this.fundingChannel;
     if (!isMoneyAccountFundingChannel(moneyAccount)) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Money account card delegation is not supported for this provider',
       );
     }
-
-    const match = await this.resolveMoneyAccountFundingSource(
-      params.moneyAccountAddress,
-      tokens,
-    );
 
     const { prerequisites } = await this.getSpendingPrerequisites(
       match.id,

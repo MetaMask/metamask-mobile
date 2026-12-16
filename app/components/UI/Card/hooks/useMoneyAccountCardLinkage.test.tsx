@@ -1655,12 +1655,11 @@ describe('useMoneyAccountCardLinkage', () => {
           children,
         }: {
           children: React.ReactNode;
-        }): React.ReactElement =>
-          React.createElement(
-            QueryClientProvider,
-            { client: queryClient },
-            children,
-          ),
+        }): React.ReactElement => (
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        ),
       });
       await act(async () => {
         await rendered.result.current.confirmLinkInBackground();
@@ -1668,27 +1667,26 @@ describe('useMoneyAccountCardLinkage', () => {
       return rendered.result.current;
     };
 
-    it('approves both vaults from the premium position', async () => {
-      mockResolveCardOrangeWork.mockResolvedValue(true);
-      await confirm([{ vault_address: PREMIUM, current_value_usd: '4' }]);
-      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith(
-        expect.objectContaining({
-          approveBothVaults: true,
-          fundedVault: 'premium',
-        }),
-      );
-    });
-
-    it('approves both vaults from the standard vault when the account is empty', async () => {
-      mockResolveCardOrangeWork.mockResolvedValue(true);
-      await confirm([]);
-      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith(
-        expect.objectContaining({
-          approveBothVaults: true,
-          fundedVault: 'standard',
-        }),
-      );
-    });
+    it.each([
+      [
+        'the premium position',
+        [{ vault_address: PREMIUM, current_value_usd: '4' }],
+        'premium',
+      ],
+      ['an empty account', [], 'standard'],
+    ] as const)(
+      'approves both vaults from %s',
+      async (_label, positions, fundedVault): Promise<void> => {
+        mockResolveCardOrangeWork.mockResolvedValue(true);
+        await confirm([...positions]);
+        expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith(
+          expect.objectContaining({
+            approveBothVaults: true,
+            fundedVault,
+          }),
+        );
+      },
+    );
 
     it.each([
       [
