@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
@@ -17,7 +17,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { CampaignOutcomeBanner } from '../components/Campaigns/CampaignOutcomeBanners';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import CampaignViewHeader from '../components/Campaigns/CampaignViewHeader';
 import {
@@ -61,6 +61,7 @@ const CheckIcon: React.FC = () => (
 );
 
 const OndoCampaignStatsView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const route =
@@ -187,8 +188,7 @@ const OndoCampaignStatsView: React.FC = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="OndoCampaignStatsView">
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={ONDO_CAMPAIGN_STATS_VIEW_TEST_IDS.CONTAINER}
       >
@@ -202,7 +202,7 @@ const OndoCampaignStatsView: React.FC = () => {
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('pb-4')}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         >
           <Box className="p-4">
             <LeaderboardPositionHeader
@@ -413,7 +413,7 @@ const OndoCampaignStatsView: React.FC = () => {
             )}
           </Box>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

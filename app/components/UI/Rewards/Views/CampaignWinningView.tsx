@@ -4,10 +4,7 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -134,14 +131,13 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
 
   return (
     <ErrorBoundary navigation={navigation} view={viewName}>
-      <SafeAreaView
-        edges={['bottom']}
-        style={tw.style('flex-1 bg-default')}
-        testID={testID}
-      >
+      <Box className="flex-1 bg-default" testID={testID}>
         <ScrollView
           style={tw.style('flex-1')}
-          contentContainerStyle={tw.style('grow pb-6 gap-2 items-center')}
+          contentContainerStyle={[
+            tw.style('grow gap-2 items-center'),
+            { paddingBottom: insets.bottom + 24 },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
           <Box
@@ -262,7 +258,7 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
             </Button>
           </Box>
         </ScrollView>
-      </SafeAreaView>
+      </Box>
     </ErrorBoundary>
   );
 };

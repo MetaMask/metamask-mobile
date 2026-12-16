@@ -4,9 +4,9 @@ import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
 import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants.ts';
 import { useSelector } from 'react-redux';
-import { FlatList, ListRenderItem, RefreshControl } from 'react-native';
+import { View, FlatList, ListRenderItem, RefreshControl } from 'react-native';
 
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectBenefits } from '../../../../reducers/rewards/selectors.ts';
 import { useBenefits } from '../hooks/useBenefits.ts';
 import { SubscriptionBenefitDto } from '../../../../core/Engine/controllers/rewards-controller/types.ts';
@@ -21,6 +21,7 @@ import HeaderStandardGlass from '../../../../component-library/components-temp/H
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const BenefitsFullView = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -57,8 +58,7 @@ const BenefitsFullView = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="BenefitsFullView">
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIEW_SELECTORS.LIST_BENEFIT_VIEW}
       >
@@ -81,10 +81,13 @@ const BenefitsFullView = () => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('px-4 gap-3 pb-4')}
+          contentContainerStyle={[
+            tw.style('px-4 gap-3'),
+            { paddingBottom: bottomInset + 16 },
+          ]}
           style={tw.style('flex-1')}
         />
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

@@ -1,9 +1,10 @@
 import React from 'react';
+import { View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { useRewardsCampaignOutcomeToasts } from '../hooks/useRewardsCampaignOutcomeToasts';
@@ -21,6 +22,7 @@ import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagCont
  * - Previous (complete)
  */
 const CampaignsView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -30,8 +32,7 @@ const CampaignsView: React.FC = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="CampaignsView">
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIEW_SELECTORS.CAMPAIGNS_VIEW}
       >
@@ -44,12 +45,15 @@ const CampaignsView: React.FC = () => {
           includesTopInset
         />
         <ScrollView
-          contentContainerStyle={tw.style('flex-grow p-4')}
+          contentContainerStyle={[
+            tw.style('flex-grow px-4 pt-4'),
+            { paddingBottom: bottomInset + 16 },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <CampaignsList />
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   AvatarIcon,
@@ -78,6 +79,7 @@ function TradingActivityListView<T extends { id: string }>({
   header,
 }: TradingActivityListViewProps<T>): React.ReactElement {
   const tw = useTailwind();
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const {
     items,
     isLoading,
@@ -214,7 +216,7 @@ function TradingActivityListView<T extends { id: string }>({
       ListHeaderComponent={header ?? null}
       ListFooterComponent={renderFooter}
       ListEmptyComponent={renderEmpty}
-      contentContainerStyle={tw.style('pb-8')}
+      contentContainerStyle={{ paddingBottom: bottomInset + 32 }}
       testID={testIDs.LIST}
       refreshControl={
         <RefreshControl refreshing={isRefreshing} onRefresh={refresh} />

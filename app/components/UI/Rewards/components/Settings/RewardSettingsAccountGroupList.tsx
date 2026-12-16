@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, memo, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { FlashList, ListRenderItem } from '@shopify/flash-list';
@@ -172,6 +173,11 @@ const SubscribedRewardSettingsAccountGroupList: React.FC<
   RewardSettingsAccountGroupListProps
 > = ({ onRequestOptOut, offDeviceAccounts, onOpenOffDeviceSheet }) => {
   const tw = useTailwind();
+  const { bottom: bottomInset } = useSafeAreaInsets();
+  const listContentContainerStyle = useMemo(
+    () => ({ paddingBottom: bottomInset + 16 }),
+    [bottomInset],
+  );
 
   // State to track which wallets are expanded
   const [expandedWallets, setExpandedWallets] = useState<Set<string>>(
@@ -530,6 +536,7 @@ const SubscribedRewardSettingsAccountGroupList: React.FC<
       showsVerticalScrollIndicator={false}
       removeClippedSubviews
       keyboardShouldPersistTaps="handled"
+      contentContainerStyle={listContentContainerStyle}
     />
   );
 };
@@ -538,6 +545,7 @@ const RewardSettingsAccountGroupList: React.FC<
   RewardSettingsAccountGroupListProps
 > = ({ onRequestOptOut, offDeviceAccounts, onOpenOffDeviceSheet }) => {
   const tw = useTailwind();
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
 
   if (!subscriptionId) {
@@ -546,6 +554,7 @@ const RewardSettingsAccountGroupList: React.FC<
         testID={REWARD_SETTINGS_ACCOUNT_GROUP_LIST_TEST_IDS.REFERRAL_ONLY}
         keyboardShouldPersistTaps="handled"
         style={tw.style('flex-1')}
+        contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
       >
         <ReferredByCodeSection />
         <RewardsEnvironmentToggle />

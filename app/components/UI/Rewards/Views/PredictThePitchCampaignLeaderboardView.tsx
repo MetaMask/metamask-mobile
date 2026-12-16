@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import {
@@ -9,7 +9,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import PredictThePitchLeaderboard, {
@@ -41,6 +41,7 @@ export const PREDICT_THE_PITCH_CAMPAIGN_LEADERBOARD_VIEW_TEST_IDS = {
 } as const;
 
 const PredictThePitchCampaignLeaderboardView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -100,8 +101,7 @@ const PredictThePitchCampaignLeaderboardView: React.FC = () => {
       navigation={navigation}
       view="PredictThePitchCampaignLeaderboardView"
     >
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={PREDICT_THE_PITCH_CAMPAIGN_LEADERBOARD_VIEW_TEST_IDS.CONTAINER}
       >
@@ -128,7 +128,7 @@ const PredictThePitchCampaignLeaderboardView: React.FC = () => {
         />
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('pb-4')}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         >
           {isOptedIn && hasPosition && (
             <>
@@ -157,7 +157,7 @@ const PredictThePitchCampaignLeaderboardView: React.FC = () => {
             />
           </Box>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

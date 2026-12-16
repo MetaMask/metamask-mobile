@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import {
@@ -10,7 +10,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import {
@@ -74,6 +74,7 @@ const PredictThePitchCampaignPortfolioSkeleton: React.FC = () => {
 };
 
 const PredictThePitchCampaignPortfolioView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -267,8 +268,7 @@ const PredictThePitchCampaignPortfolioView: React.FC = () => {
       navigation={navigation}
       view="PredictThePitchCampaignPortfolioView"
     >
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={PREDICT_THE_PITCH_CAMPAIGN_PORTFOLIO_VIEW_TEST_IDS.CONTAINER}
       >
@@ -293,7 +293,7 @@ const PredictThePitchCampaignPortfolioView: React.FC = () => {
         />
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('pb-4')}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         >
           {renderPositionsContent()}
           {positions?.computedAt && (
@@ -313,7 +313,7 @@ const PredictThePitchCampaignPortfolioView: React.FC = () => {
             </Box>
           )}
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };
