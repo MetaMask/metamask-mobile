@@ -432,6 +432,9 @@ describeForPlatforms('Send', () => {
         SendViewSelectorsIDs.REVIEW_BUTTON,
       );
       await waitFor(() => expect(reviewButton).toBeEnabled());
+      expect(
+        await screen.findByRole('button', { name: strings('send.review') }),
+      ).toBeEnabled();
     });
 
     /**
