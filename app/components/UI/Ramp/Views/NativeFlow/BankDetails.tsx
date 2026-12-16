@@ -17,8 +17,7 @@ import {
   ButtonVariant,
   ButtonSize,
 } from '@metamask/design-system-react-native';
-import { View, TouchableOpacity, RefreshControl } from 'react-native';
-import { ScrollView } from 'react-native-gesture-handler';
+import { View, TouchableOpacity } from 'react-native';
 import styleSheet from './BankDetails.styles';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -33,7 +32,6 @@ import {
   RampsOrderStatus,
   type TransakDepositOrder,
 } from '@metamask/ramps-controller';
-import { useTheme } from '../../../../../util/theme';
 import PrivacySection from '../../components/PrivacySection';
 import useAnalytics from '../../hooks/useAnalytics';
 
@@ -55,6 +53,7 @@ import {
   RAMP_V2_SCREEN_ID,
 } from '../../constants/rampScreenPerformance';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export interface BankDetailsParams {
@@ -76,7 +75,6 @@ const V2BankDetails = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const { styles, theme } = useStyles(styleSheet, {});
-  const { colors } = useTheme();
   const {
     logoutFromProvider,
     getOrder: getDepositOrder,
@@ -162,7 +160,7 @@ const V2BankDetails = () => {
     }
     hasAttemptedInitialCreatedRefreshRef.current = true;
     if (order?.status === RampsOrderStatus.Created && shouldUpdate) {
-      handleOnRefresh();
+      void handleOnRefresh();
     }
   }, [order?.status, shouldUpdate, handleOnRefresh]);
 
@@ -361,16 +359,12 @@ const V2BankDetails = () => {
           backButtonProps={{ testID: 'deposit-back-navbar-button' }}
           includesTopInset
         />
-        <ScrollView
-          testID={BANK_DETAILS_TEST_IDS.REFRESH_CONTROL_SCROLLVIEW}
-          refreshControl={
-            <RefreshControl
-              colors={[colors.primary.default]}
-              tintColor={colors.icon.default}
-              refreshing={isRefreshing}
-              onRefresh={handleOnRefresh}
-            />
-          }
+        <PullToRefreshScrollView
+          refreshing={isRefreshing}
+          onRefresh={handleOnRefresh}
+          scrollViewProps={{
+            testID: BANK_DETAILS_TEST_IDS.REFRESH_CONTROL_SCROLLVIEW,
+          }}
         >
           <ScreenLayout.Content style={styles.content}>
             <View style={styles.mainSection}>
@@ -492,7 +486,7 @@ const V2BankDetails = () => {
               <Loader size="large" color={theme.colors.primary.default} />
             )}
           </ScreenLayout.Content>
-        </ScrollView>
+        </PullToRefreshScrollView>
       </ScreenLayout.Body>
 
       <ScreenLayout.Footer>

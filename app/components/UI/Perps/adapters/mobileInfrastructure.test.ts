@@ -5,6 +5,7 @@ import Logger from '../../../../util/Logger';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import {
   BUILDER_FEE_CONFIG,
+  PRICE_RANGES_UNIVERSAL,
   PerpsMeasurementName,
   PerpsTraceNames,
   type PerpsAnalyticsEvent,
@@ -140,16 +141,13 @@ jest.mock('../../../../store', () => ({
   },
 }));
 
+const mockFormatPercentage = jest.fn();
+const mockFormatVolume = jest.fn();
+const mockFormatPerpsFiat = jest.fn();
 jest.mock('../utils/formatUtils', () => ({
-  formatVolume: jest.fn(),
-  formatPerpsFiat: jest.fn(),
-  PRICE_RANGES_UNIVERSAL: [],
-}));
-
-jest.mock('../../../../util/intl', () => ({
-  getIntlNumberFormatter: jest.fn(() => ({
-    format: jest.fn((v: number) => `${v}%`),
-  })),
+  formatPercentage: (...args: unknown[]) => mockFormatPercentage(...args),
+  formatVolume: (...args: unknown[]) => mockFormatVolume(...args),
+  formatPerpsFiat: (...args: unknown[]) => mockFormatPerpsFiat(...args),
 }));
 
 const mockIsLighterProviderEnabled = jest.fn();
@@ -525,6 +523,28 @@ describe('createMobileInfrastructure', () => {
 
       expect(StorageWrapper.removeItem).toHaveBeenCalledWith('test-key');
       expect(result).toBeUndefined();
+    });
+  });
+
+  describe('marketDataFormatters', () => {
+    it('wires app-language formatters with exceptZero percentage sign and Core universal ranges', () => {
+      mockFormatPercentage.mockReturnValue('0.00%');
+      mockFormatVolume.mockReturnValue('$1.23M');
+      mockFormatPerpsFiat.mockReturnValue('$100');
+
+      const { marketDataFormatters } = createMobileInfrastructure();
+
+      expect(marketDataFormatters.formatPercentage(0)).toBe('0.00%');
+      expect(mockFormatPercentage).toHaveBeenCalledWith(0, {
+        sign: 'exceptZero',
+      });
+      expect(marketDataFormatters.formatVolume(1_230_000)).toBe('$1.23M');
+      expect(mockFormatVolume).toHaveBeenCalledWith(1_230_000);
+      expect(marketDataFormatters.formatPerpsFiat(100)).toBe('$100');
+      expect(mockFormatPerpsFiat).toHaveBeenCalledWith(100);
+      expect(marketDataFormatters.priceRangesUniversal).toBe(
+        PRICE_RANGES_UNIVERSAL,
+      );
     });
   });
 });

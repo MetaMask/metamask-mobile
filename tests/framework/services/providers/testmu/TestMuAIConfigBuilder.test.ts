@@ -118,6 +118,13 @@ describe('TestMuAIConfigBuilder', () => {
       const config = buildConfig();
 
       expect(ltOptions(config).network).toBe(expected);
+      if (expected) {
+        expect(ltOptions(config).networkLogsOptions).toEqual({
+          captureContent: false,
+        });
+      } else {
+        expect(ltOptions(config)).not.toHaveProperty('networkLogsOptions');
+      }
     });
   });
 
