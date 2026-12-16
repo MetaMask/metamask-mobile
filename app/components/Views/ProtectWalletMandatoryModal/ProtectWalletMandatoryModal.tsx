@@ -61,7 +61,6 @@ const ProtectWalletMandatoryModal = () => {
           'ManualBackupStep1',
           'ManualBackupStep2',
           'ManualBackupStep3',
-          'Webview',
         ].includes(route)
       ) {
         setShowProtectWalletModal(false);

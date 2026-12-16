@@ -11,6 +11,8 @@ import {
   EXISTING_USER,
 } from '../../../constants/storage';
 import {
+  CommonActions,
+  createNavigationContainerRef,
   NavigationContainer,
   NavigationState,
   PartialState,
@@ -1626,9 +1628,10 @@ describe('App', () => {
     ) => {
       const mockStore = configureMockStore();
       const store = mockStore(state);
+      const navigationRef = createNavigationContainerRef();
 
       const Providers = ({ children }: { children: React.ReactElement }) => (
-        <NavigationContainer initialState={routeState}>
+        <NavigationContainer initialState={routeState} ref={navigationRef}>
           <Provider store={store}>
             <ThemeContext.Provider value={mockTheme}>
               {children}
@@ -1637,7 +1640,7 @@ describe('App', () => {
         </NavigationContainer>
       );
 
-      return render(<App />, { wrapper: Providers });
+      return { ...render(<App />, { wrapper: Providers }), navigationRef };
     };
 
     it('renders OnboardingRootNav with nested OnboardingNav', async () => {
@@ -2104,24 +2107,83 @@ describe('App', () => {
       });
     });
 
-    it('registers the simple webview on AppFlow', async () => {
+    describe.each([
+      {
+        owner: 'AppFlow',
+        routes: [{ name: Routes.FOX_LOADER }],
+        caller: Routes.FOX_LOADER,
+        rootSize: 2,
+      },
+      {
+        owner: 'OnboardingRootNav',
+        routes: [{ name: 'OnboardingRootNav' }],
+        caller: 'Onboarding',
+        rootSize: 1,
+      },
+    ])('Webview on $owner', ({ routes, caller, rootSize }) => {
+      const url = 'https://example.com/help';
+      const openWebview = async () => {
+        const { getByTestId, navigationRef } = renderAppAtRoute({ routes });
+        const previous = navigationRef.getCurrentRoute();
+        const root = navigationRef.getRootState();
+        const owner = root.routes[root.index].state ?? root;
+
+        await act(async () => {
+          navigationRef.dispatch({
+            ...CommonActions.navigate(Routes.WEBVIEW.MAIN, { url }),
+            target: owner.key,
+          });
+        });
+        return { getByTestId, navigationRef, previous };
+      };
+
+      it('presents the direct Webview as a modal', async () => {
+        const { getByTestId, navigationRef } = await openWebview();
+
+        expect(getByTestId('mock-webview')).toBeOnTheScreen();
+        expect(navigationRef.getRootState().routes).toHaveLength(rootSize);
+        expect(navigationRef.getCurrentRoute()?.name).toBe('Webview');
+        expect(navigationRef.getCurrentRoute()?.params).toEqual({
+          url,
+          isModal: true,
+        });
+        expect(navigationRef.getCurrentOptions()).toMatchObject({
+          presentation: 'modal',
+        });
+      });
+
+      it('returns to the same caller on Back', async () => {
+        const { navigationRef, previous } = await openWebview();
+        expect(navigationRef.getCurrentRoute()?.name).toBe('Webview');
+
+        act(() => navigationRef.goBack());
+
+        expect(navigationRef.getCurrentRoute()).toMatchObject({
+          name: caller,
+          key: previous?.key,
+        });
+      });
+    });
+
+    it('renders a restored flat Webview route on AppFlow', async () => {
       const routeState = {
         index: 0,
         routes: [
           {
             name: Routes.WEBVIEW.MAIN,
-            state: {
-              index: 0,
-              routes: [{ name: Routes.WEBVIEW.SIMPLE }],
-            },
+            params: { url: 'https://example.com/help' },
           },
         ],
       };
 
-      const { getByTestId } = renderAppAtRoute(routeState);
+      const { getByTestId, navigationRef } = renderAppAtRoute(routeState);
 
       await waitFor(() => {
         expect(getByTestId('mock-webview')).toBeOnTheScreen();
+      });
+      expect(navigationRef.getCurrentRoute()?.params).toEqual({
+        url: 'https://example.com/help',
+        isModal: true,
       });
     });
 

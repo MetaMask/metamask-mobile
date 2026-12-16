@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/consistent-type-definitions */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import {
@@ -16,25 +15,27 @@ import {
   handleWebviewAuthRedirect,
 } from '../../../util/webviewAuthSession';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../core/NavigationService/types';
+import type {
+  AppNavigationProp,
+  RootStackParamList,
+} from '../../../core/NavigationService/types';
+import type Routes from '../../../constants/navigation/Routes';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../util/deviceCapability';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import type { SimpleWebviewParams } from '../Webview/Webview.types';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
-// TODO: This will be replaced with the actual route params type once navigation is refactored
-type RouteParams = {
-  SimpleWebView: SimpleWebviewParams & { url: string };
-};
+type SimpleWebviewRoute =
+  | typeof Routes.WEBVIEW.MAIN
+  | typeof Routes.WEBVIEW.SIMPLE
+  | typeof Routes.MULTICHAIN_ACCOUNTS.EXPLORER_WEBVIEW;
 
 const SimpleWebView = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
-  const route = useRoute<RouteProp<RouteParams, 'SimpleWebView'>>();
+  const route = useRoute<RouteProp<RootStackParamList, SimpleWebviewRoute>>();
   const {
     url,
     title = '',
@@ -42,7 +43,7 @@ const SimpleWebView = () => {
     isModal,
     useGlassHeader,
     authSessionId,
-  } = route.params;
+  } = route.params ?? {};
   const includesTopInset = !isModal || Platform.OS === 'android';
   const [hardwareTier] = useState(getHardwareTier);
   const networkTier = useNetworkTier();
@@ -170,7 +171,7 @@ const SimpleWebView = () => {
       )}
       <WebView
         containerStyle={tw.style('flex-1')}
-        source={{ uri: url }}
+        source={url === undefined ? undefined : { uri: url }}
         testID="simple-webview"
         domStorageEnabled
         onShouldStartLoadWithRequest={

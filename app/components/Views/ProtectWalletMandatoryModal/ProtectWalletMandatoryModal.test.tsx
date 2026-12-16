@@ -10,7 +10,8 @@ import { ThemeContext, mockTheme } from '../../../util/theme';
 const mockNavigate = jest.fn();
 
 interface MockNavigationState {
-  routes: { name: string }[];
+  index?: number;
+  routes: { name: string; state?: MockNavigationState }[];
 }
 
 const mockGetState = jest.fn((): MockNavigationState | undefined => ({
@@ -66,6 +67,7 @@ const createMockStore = (
   passwordSet = false,
   seedphraseBackedUp = false,
   isSeedlessOnboarding = false,
+  { address = '0x123', allTokens = {}, allNfts = {} } = {},
 ) =>
   configureStore({
     reducer: {
@@ -78,16 +80,12 @@ const createMockStore = (
           TokenBalancesController: {
             tokenBalances: {},
           },
-          TokensController: {
-            allTokens: {},
-          },
-          NftController: {
-            allNfts: {},
-          },
+          TokensController: { allTokens },
+          NftController: { allNfts },
           AccountsController: {
             internalAccounts: {
-              accounts: {},
-              selectedAccount: '0x123',
+              accounts: { selected: { address } },
+              selectedAccount: 'selected',
             },
           },
           SeedlessOnboardingController: {
@@ -365,20 +363,57 @@ describe('ProtectWalletMandatoryModal', () => {
     });
   });
 
-  it('does not show modal when on Webview route', async () => {
-    mockGetState.mockReturnValue({
-      routes: [{ name: 'Webview' }],
-    });
-
-    const store = createMockStore(true, false);
-
-    const { queryByTestId } = renderWithTheme(
-      <ProtectWalletMandatoryModal />,
-      store,
+  describe.each([
+    {
+      entry: 'nested',
+      state: { index: 0, routes: [{ name: 'SimpleWebview' }] },
+    },
+    { entry: 'direct', state: undefined },
+  ])('$entry Webview', ({ state }) => {
+    const backup = { name: 'AccountBackupStep1B' };
+    const webview = { name: 'Webview', state };
+    const holdings = { allTokens: {}, allNfts: {} };
+    const wallet = (address: string) => (
+      <ThemeContext.Provider value={mockTheme}>
+        <Provider
+          store={createMockStore(true, false, false, { address, ...holdings })}
+        >
+          <ProtectWalletMandatoryModal />
+        </Provider>
+      </ThemeContext.Provider>
     );
 
-    await waitFor(() => {
+    it('shows the prompt on a funded account switch in backup help', () => {
+      mockGetState.mockReturnValue({ routes: [backup] });
+      const { getByTestId, rerender } = render(wallet('0x123'));
+      mockGetState.mockReturnValue({ routes: [backup, webview] });
+
+      rerender(wallet('0x456'));
+
+      expect(getByTestId('modal-container')).toBeOnTheScreen();
+    });
+
+    it('hides the prompt on a funded account switch after Back to backup', () => {
+      mockGetState.mockReturnValue({ routes: [backup, webview] });
+      const { queryByTestId, rerender } = render(wallet('0x123'));
+      mockGetState.mockReturnValue({ routes: [backup] });
+
+      rerender(wallet('0x456'));
+
       expect(queryByTestId('modal-container')).toBeNull();
+    });
+
+    it('rechecks the funded account after Back to Home', () => {
+      const home = { name: 'Home' };
+      mockGetState.mockReturnValue({ routes: [home, webview] });
+      const { getByTestId, rerender } = render(wallet('0x123'));
+      mockHasFunds.mockClear();
+      mockGetState.mockReturnValue({ routes: [home] });
+
+      rerender(wallet('0x456'));
+
+      expect(mockHasFunds).toHaveBeenCalledTimes(1);
+      expect(getByTestId('modal-container')).toBeOnTheScreen();
     });
   });
 

@@ -181,13 +181,10 @@ export async function openWebviewAuthSession(options: {
 
     try {
       NavigationService.navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url,
-          hideShareButton: true,
-          useGlassHeader: true,
-          authSessionId: sessionId,
-        },
+        url,
+        hideShareButton: true,
+        useGlassHeader: true,
+        authSessionId: sessionId,
       });
     } catch (error) {
       fail(error);

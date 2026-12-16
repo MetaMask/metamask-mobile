@@ -379,24 +379,13 @@ function rewardsFlowRoutes() {
     },
     {
       name: Routes.WEBVIEW.MAIN,
-      Component: SupportWebviewStack,
+      Component: createRouteParamsProbe(Routes.WEBVIEW.MAIN),
     },
     {
       name: Routes.MODAL.ROOT_MODAL_FLOW,
       Component: RootModalFlowProbe,
     },
   ];
-}
-
-function SupportWebviewStack() {
-  return (
-    <FlowStack.Navigator>
-      <FlowStack.Screen
-        name={Routes.WEBVIEW.SIMPLE}
-        component={createRouteParamsProbe(Routes.WEBVIEW.SIMPLE)}
-      />
-    </FlowStack.Navigator>
-  );
 }
 
 export type RenderRewardsMoneyOptions = RewardsMoneyEngineOptions &

@@ -102,6 +102,7 @@ describe('registerOutgoingRequestAnnotation', () => {
   it.each([
     ['WalletTabHome', 'WalletView'],
     ['BrowserTabHome', 'BrowserView'],
+    ['Webview', 'SimpleWebview'],
     ['SettingsView', 'SettingsView'],
   ])(
     'writes %s as %s and captures the connection type',

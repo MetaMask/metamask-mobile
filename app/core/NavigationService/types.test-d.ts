@@ -24,3 +24,8 @@ navigation.navigate('BrowserView');
 navigation.navigate('WalletTabHome', { screen: 'WalletView' });
 // @ts-expect-error Browser home takes flat params
 navigation.navigate('BrowserTabHome', { screen: 'BrowserView' });
+
+navigation.navigate('Webview', { url: 'https://example.com' });
+navigation.navigate('Webview');
+// @ts-expect-error Webview takes flat params
+navigation.navigate('Webview', { screen: 'SimpleWebview' });
