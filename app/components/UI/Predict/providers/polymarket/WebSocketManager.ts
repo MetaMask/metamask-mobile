@@ -15,6 +15,10 @@ import {
   PriceUpdate,
 } from '../../types';
 import { PREDICT_CONSTANTS } from '../../constants/errors';
+import {
+  arePolymarketRequestsPaused,
+  subscribePolymarketEdgeBlocked,
+} from './edgeBlock';
 import { GameCache } from './GameCache';
 import { POLYMARKET_PROVIDER_ID } from './constants';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
@@ -281,6 +285,8 @@ export class WebSocketManager {
     new Set();
   private lastConnectionStatus: ConnectionStatus | null = null;
 
+  private readonly unsubscribePause: () => void;
+
   private constructor() {
     this.polyboltFeed = new PolyBoltCryptoFeed({
       onSnapshot: (channel, updates, provider) => {
@@ -300,6 +306,13 @@ export class WebSocketManager {
       },
     });
     this.setupAppStateListener();
+    this.unsubscribePause = subscribePolymarketEdgeBlocked(() => {
+      if (arePolymarketRequestsPaused()) {
+        this.disconnectAll();
+      } else if (AppState.currentState === 'active' && !this.backgrounded) {
+        this.reconnectAll();
+      }
+    });
   }
 
   /**
@@ -368,10 +381,14 @@ export class WebSocketManager {
     );
   }
 
+  private backgrounded = false;
+
   private handleAppStateChange = (nextAppState: AppStateStatus): void => {
     if (nextAppState === 'active') {
-      this.reconnectAll();
+      this.backgrounded = false;
+      if (!arePolymarketRequestsPaused()) this.reconnectAll();
     } else if (nextAppState === 'background') {
+      this.backgrounded = true;
       this.disconnectAll();
     }
   };
@@ -438,6 +455,7 @@ export class WebSocketManager {
   }
 
   private connectSports(): void {
+    if (arePolymarketRequestsPaused()) return;
     this.cleanupSportsConnection();
 
     try {
@@ -1159,6 +1177,7 @@ export class WebSocketManager {
   }
 
   private connectMarket(): void {
+    if (arePolymarketRequestsPaused()) return;
     this.cleanupMarketConnection();
 
     try {
@@ -1535,6 +1554,7 @@ export class WebSocketManager {
   }
 
   private connectRtds(): void {
+    if (arePolymarketRequestsPaused()) return;
     this.cleanupRtdsConnection();
 
     try {
@@ -1938,6 +1958,7 @@ export class WebSocketManager {
   }
 
   cleanup(): void {
+    this.unsubscribePause();
     this.disconnectAll();
     this.gameSubscriptions.clear();
     this.priceSubscriptions.clear();

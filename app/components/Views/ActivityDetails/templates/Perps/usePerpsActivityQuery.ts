@@ -1,13 +1,11 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
-import { BigNumber } from 'bignumber.js';
 import {
-  TransactionType,
   hasTransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import type { CaipAccountId } from '@metamask/utils';
+import type { CaipAccountId, CaipChainId } from '@metamask/utils';
 import type { OrderFill } from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
 import { settleHistoryLegs } from '../../../../UI/Perps/utils/settleHistoryLegs';
@@ -17,11 +15,17 @@ import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../../sel
 import { selectNonReplacedTransactions } from '../../../../../selectors/transactionController';
 import { areAddressesEqual } from '../../../../../util/address';
 import {
+  PERPS_ALL_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../util/transactions/perps';
+import {
   MAX_LOOKBACK_MS,
   PAGE_WINDOW_MS,
 } from '../../../../UI/Perps/constants/perpsConfig';
 import type { PerpsTransaction } from '../../../../UI/Perps/types/transactionHistory';
 import {
+  buildFillSizeByOrderKey,
+  getProviderOrderKey,
   transformFillsToTransactions,
   transformFundingToTransactions,
   transformOrdersToTransactions,
@@ -107,24 +111,22 @@ async function fetchPerpsActivityPage({
     'Perps activity',
   );
 
-  const orderMap = new Map(orders.map((order) => [order.orderId, order]));
-  const fillSizeByOrderId = new Map<string, BigNumber>();
-  for (const fill of fills) {
-    if (!fill.orderId) {
-      continue;
-    }
-    const current = fillSizeByOrderId.get(fill.orderId) ?? new BigNumber(0);
-    fillSizeByOrderId.set(fill.orderId, current.plus(fill.size || '0'));
-  }
+  // Keyed by providerId + orderId: venue-local order ids can collide in
+  // aggregated mode.
+  const orderMap = new Map(
+    orders.map((order) => [getProviderOrderKey(order), order]),
+  );
+  const fillSizeByOrderKey = buildFillSizeByOrderKey(fills);
 
   // Attaching detailedOrderType keeps the TP/SL pill on the trade rows.
   const enrichedFills = fills.map((fill) => ({
     ...fill,
-    detailedOrderType: orderMap.get(fill.orderId)?.detailedOrderType,
+    detailedOrderType: orderMap.get(getProviderOrderKey(fill))
+      ?.detailedOrderType,
   }));
 
   const transactions = dedupeById([
-    ...transformOrdersToTransactions(orders, fillSizeByOrderId),
+    ...transformOrdersToTransactions(orders, fillSizeByOrderKey),
     ...transformFundingToTransactions(funding),
     ...transformUserHistoryToTransactions(userHistory),
   ]);
@@ -226,16 +228,9 @@ export function usePerpsActivityQuery(
       ) {
         continue;
       }
-      if (
-        hasTransactionType(transaction, [
-          TransactionType.perpsDeposit,
-          TransactionType.perpsDepositAndOrder,
-        ])
-      ) {
+      if (hasTransactionType(transaction, PERPS_ALL_DEPOSIT_TYPES)) {
         deposits.push(transaction);
-      } else if (
-        hasTransactionType(transaction, [TransactionType.perpsWithdraw])
-      ) {
+      } else if (hasTransactionType(transaction, PERPS_WITHDRAW_TYPES)) {
         withdrawals.push(transaction);
       }
     }
@@ -256,8 +251,23 @@ export function usePerpsActivityQuery(
       { aggregate: fillDisplay === 'aggregated' },
     );
     const rest = flattenPages(query.data);
+    const walletChainIdByHash = new Map<string, CaipChainId>();
+    for (const tx of [...walletDeposits, ...walletWithdrawals]) {
+      const hash = tx.depositWithdrawal?.txHash?.toLowerCase?.()?.trim();
+      if (hash && tx.chainId) {
+        walletChainIdByHash.set(hash, tx.chainId);
+      }
+    }
+    const restWithChain = rest.map((tx) => {
+      if (tx.chainId) {
+        return tx;
+      }
+      const hash = tx.depositWithdrawal?.txHash?.toLowerCase?.()?.trim();
+      const walletChainId = hash ? walletChainIdByHash.get(hash) : undefined;
+      return walletChainId ? { ...tx, chainId: walletChainId } : tx;
+    });
     const restHashes = new Set(
-      rest
+      restWithChain
         .map((tx) => tx.depositWithdrawal?.txHash?.toLowerCase?.()?.trim())
         .filter((hash): hash is string => Boolean(hash)),
     );
@@ -265,7 +275,7 @@ export function usePerpsActivityQuery(
       const hash = tx.depositWithdrawal?.txHash?.toLowerCase?.()?.trim() ?? '';
       return hash === '' || !restHashes.has(hash);
     });
-    return [...fillTransactions, ...rest, ...extra].sort(
+    return [...fillTransactions, ...restWithChain, ...extra].sort(
       (left, right) => right.timestamp - left.timestamp,
     );
   }, [query.data, walletDeposits, walletWithdrawals, fillDisplay]);

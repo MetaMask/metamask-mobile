@@ -1,4 +1,5 @@
 import { MockCollectiblesApiClient } from './MockCollectiblesApiClient';
+import fixture from './fixtures/devnet.json';
 
 describe('MockCollectiblesApiClient', () => {
   it('provides at least fifteen distinct packs for catalogue screens', async () => {
@@ -58,6 +59,20 @@ describe('MockCollectiblesApiClient', () => {
       );
     }
   });
+
+  it.each(fixture.openedPacks)(
+    'returns the opened card for $card.name',
+    async ({ card }) => {
+      const api = new MockCollectiblesApiClient();
+
+      const detail = await api.getCard(card.cardId);
+
+      expect(detail).toMatchObject({
+        cardId: card.cardId,
+        imageUrl: card.imageUrl,
+      });
+    },
+  );
 
   it('never prepares a signable purchase', async () => {
     const api = new MockCollectiblesApiClient();

@@ -33,7 +33,7 @@ import {
   formatAskPricePercent,
   formatVolume,
   getAskPricePercent,
-  parsePredictDecimal,
+  parseAskPrice,
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../../shared/ui';
@@ -445,9 +445,7 @@ const OutcomeRow = ({
   const tw = useTailwind();
   const isTradeable = isOutcomeTradeable(market, outcome);
   const canOrder = onOrder && isTradeable;
-  const hasPrice = Boolean(
-    outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
-  );
+  const hasPrice = Boolean(parseAskPrice(outcome.askPrice)?.gt(0));
   const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
   const isYesOutcome = outcome.side === 'yes';
 
