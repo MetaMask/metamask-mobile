@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { SensorTypes, setUpdateIntervalForType } from 'react-native-sensors';
-import { getTotalMemorySync } from 'react-native-device-info';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
   normalizeReading,
   type Acceleration,
@@ -29,12 +29,13 @@ const SMOOTHING = 0.2;
 const RESPONSE_EXPONENT = 2;
 const HZ_LOW_END = 30;
 const HZ_DEFAULT = 60;
-const ONE_GIGABYTE = 1024 * 1024 * 1024;
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), max);
 
-const isLowEndDevice = (): boolean => getTotalMemorySync() <= 2 * ONE_GIGABYTE;
+// Canonical LOW band: iOS <= 2 GiB, Android < 3 GiB. Android devices in the
+// 2-3 GiB band intentionally run at 30Hz (see deviceCapability thresholds).
+const isLowEndDevice = (): boolean => getHardwareTier() === 'LOW';
 
 /**
  * Converts a gravity vector (accelerometer reading) into the device's absolute
@@ -136,7 +137,7 @@ interface UseDeviceOrientationOptions {
  *
  * @param onOrientation - receives (x, y) roll/pitch in the [-1, 1] range, plus
  * the rate the sensor is being sampled at. The rate is reported rather than
- * exposed as a getter because resolving it costs a `getTotalMemorySync` call,
+ * exposed as a getter because resolving it costs a `getHardwareTier()` call,
  * which this hook deliberately avoids making while disabled; a consumer that
  * smooths across samples needs it to express its filter in wall-clock terms.
  */

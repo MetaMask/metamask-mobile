@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import type { AccelerometerSource } from '../utils/accelerometerReading';
 import {
   accelerationToPitch,
@@ -36,10 +37,21 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockUseIsFocused(),
 }));
 
-const TWO_GB = 2 * 1024 * 1024 * 1024;
-const FOUR_GB = 4 * 1024 * 1024 * 1024;
+const GIB = 1024 ** 3;
+const TWO_GB = 2 * GIB;
+const FOUR_GB = 4 * GIB;
 const G = 9.81;
 const DEG = Math.PI / 180;
+
+const originalOS = Platform.OS;
+
+const setPlatformOs = (os: typeof Platform.OS) => {
+  Object.defineProperty(Platform, 'OS', {
+    configurable: true,
+    value: os,
+    writable: true,
+  });
+};
 
 interface Acceleration {
   x: number;
@@ -431,6 +443,10 @@ describe('useDeviceOrientation', () => {
     mockUseIsFocused.mockReturnValue(true);
   });
 
+  afterEach(() => {
+    setPlatformOs(originalOS);
+  });
+
   // The test setup pins `Platform.OS` to 'ios', so the hook normalizes with the
   // iOS sign and the readings fed to it below are in the iOS convention.
   const pitchedAt = (degrees: number) => asIosReading(gravityAtPitch(degrees));
@@ -461,6 +477,7 @@ describe('useDeviceOrientation', () => {
     renderHook(() => useDeviceOrientation(jest.fn(), { enabled: false }));
 
     expect(mockSubscribe).not.toHaveBeenCalled();
+    expect(mockGetTotalMemorySync).not.toHaveBeenCalled();
   });
 
   it('does not subscribe while the screen is not focused', () => {
@@ -645,26 +662,41 @@ describe('useDeviceOrientation', () => {
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it('uses a 60Hz interval on a standard device', () => {
-    mockGetTotalMemorySync.mockReturnValue(FOUR_GB);
+  describe('sample rate by platform hardware tier', () => {
+    it.each([
+      ['iOS 2 GiB (LOW): 30Hz', 'ios', TWO_GB, 30],
+      ['iOS 4 GiB (MID): 60Hz', 'ios', FOUR_GB, 60],
+      ['iOS 8 GiB (HIGH): 60Hz', 'ios', 8 * GIB, 60],
+      // Intentional change from the previous `<= 2 GiB` call-site check:
+      // canonical Android LOW is `< 3 GiB`.
+      ['Android 2.5 GiB (LOW): 30Hz', 'android', 2.5 * GIB, 30],
+      ['Android 3 GiB (MID): 60Hz', 'android', 3 * GIB, 60],
+    ] as const)(
+      'uses the expected interval for %s',
+      (_label, os, totalMemoryBytes, expectedHz) => {
+        setPlatformOs(os);
+        mockGetTotalMemorySync.mockReturnValue(totalMemoryBytes);
 
-    renderHook(() => useDeviceOrientation(jest.fn(), { enabled: true }));
+        renderHook(() => useDeviceOrientation(jest.fn(), { enabled: true }));
 
-    expect(mockSetUpdateIntervalForType).toHaveBeenCalledWith(
-      'accelerometer',
-      1000 / 60,
+        expect(mockSetUpdateIntervalForType).toHaveBeenCalledWith(
+          'accelerometer',
+          1000 / expectedHz,
+        );
+      },
     );
-  });
 
-  it('uses a 30Hz interval on a low-end device', () => {
-    mockGetTotalMemorySync.mockReturnValue(TWO_GB);
+    it('uses the 60Hz default when the hardware tier is null', () => {
+      setPlatformOs('ios');
+      mockGetTotalMemorySync.mockReturnValue(0);
 
-    renderHook(() => useDeviceOrientation(jest.fn(), { enabled: true }));
+      renderHook(() => useDeviceOrientation(jest.fn(), { enabled: true }));
 
-    expect(mockSetUpdateIntervalForType).toHaveBeenCalledWith(
-      'accelerometer',
-      1000 / 30,
-    );
+      expect(mockSetUpdateIntervalForType).toHaveBeenCalledWith(
+        'accelerometer',
+        1000 / 60,
+      );
+    });
   });
 
   it('reports the 60Hz sample rate alongside each reading', () => {
