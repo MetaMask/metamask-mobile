@@ -726,11 +726,6 @@
       "count": 1
     }
   },
-  "app/components/UI/AssetOverview/ChartNavigationButton/ChartNavigationButton.styles.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 7
@@ -9940,11 +9935,6 @@
   "app/components/UI/Ramp/RampsBootstrap.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
-    }
-  },
-  "app/components/UI/Ramp/Views/BuildQuote/BuildQuote.styles.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "app/components/UI/Ramp/Views/BuildQuote/BuildQuote.tsx": {
@@ -19947,20 +19937,9 @@
       "count": 1
     }
   },
-  "app/core/Engine/controllers/bridge-controller/bridge-controller-init.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/Engine/controllers/bridge-controller/bridge-controller-init.ts": {
     "typescript/no-base-to-string": {
       "count": 1
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "app/core/Engine/controllers/bridge-status-controller/bridge-status-controller-init.test.ts": {
