@@ -6,6 +6,7 @@ import {
   createNativeStackNavigator,
   NativeStackNavigationOptions,
 } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   render,
   renderHook,
@@ -96,7 +97,10 @@ export default function renderWithProvider(
         <NavigationContainer>{wrappedChildren}</NavigationContainer>
       );
     }
-    return wrappedChildren;
+    // Mirrors the app root, which mounts every screen inside a
+    // GestureHandlerRootView; RNGH 3 asserts that context when a
+    // GestureDetector renders.
+    return <GestureHandlerRootView>{wrappedChildren}</GestureHandlerRootView>;
   };
 
   return { ...render(component, { wrapper: AllProviders }), store };
