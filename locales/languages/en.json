@@ -6106,7 +6106,6 @@
   },
   "collectibles": {
     "title": "Collectibles",
-    "retry": "Try again",
     "trade_menu": {
       "description": "Explore packs and cards"
     },
@@ -6162,7 +6161,7 @@
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
       "buying": "Buying…",
-      "purchase_failed": "Your pack didn't open.",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
       "pack_unavailable": "We couldn't load this pack.",
       "age_disclaimer": "You must be 18 or older to purchase",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
