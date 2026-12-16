@@ -1,7 +1,6 @@
 import {
   buildDrainDiagnosticsExpression,
   buildInstallDiagnosticsExpression,
-  buildMarkerExpression,
   extractCdpEvaluationValue,
   parseRuntimeCapture,
 } from './hermes-collector';
@@ -16,11 +15,9 @@ describe('Swaps performance Hermes collector', () => {
     expect(expression).not.toContain('headers:');
   });
 
-  it('builds marker and drain expressions for the shared buffer', () => {
-    const marker = buildMarkerExpression('open-swaps:start');
+  it('builds a drain expression that disables the collector', () => {
     const drain = buildDrainDiagnosticsExpression();
 
-    expect(marker).toContain('open-swaps:start');
     expect(drain).toContain('capture.enabled=false');
   });
 

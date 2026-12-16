@@ -293,15 +293,6 @@ export function buildInstallDiagnosticsExpression(): string {
   })()`;
 }
 
-/** Builds a runtime marker expression aligned to the capture clock. */
-export function buildMarkerExpression(name: string): string {
-  return `(function(){var capture=globalThis[${JSON.stringify(
-    SWAPS_PERFORMANCE_DIAGNOSTICS_KEY,
-  )}];if(!capture){return false;}capture.markers.push({name:${JSON.stringify(
-    name,
-  )},timestamp:Date.now()});return true;})()`;
-}
-
 /** Builds the expression that disables and serializes the runtime collector. */
 export function buildDrainDiagnosticsExpression(): string {
   return `(function(){var capture=globalThis[${JSON.stringify(

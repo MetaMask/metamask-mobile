@@ -8,7 +8,6 @@ import { summarizeCapture } from '../analysis/summarize';
 import {
   buildDrainDiagnosticsExpression,
   buildInstallDiagnosticsExpression,
-  buildMarkerExpression,
   extractCdpEvaluationValue,
   parseRuntimeCapture,
   RuntimeCapture,
@@ -132,10 +131,6 @@ function evaluateRuntime(expression: string): unknown {
   return extractCdpEvaluationValue(output);
 }
 
-function markRuntime(name: string): void {
-  evaluateRuntime(buildMarkerExpression(name));
-}
-
 function stopAndReadDiagnostics(): RuntimeCapture | null {
   const serialized = evaluateRuntime(buildDrainDiagnosticsExpression());
   if (typeof serialized !== 'string') {
@@ -246,11 +241,9 @@ function createScenarioContext(): ScenarioContext {
     delay,
     now: Date.now,
     measurePhase: async (name, action): Promise<ScenarioPhase> => {
-      markRuntime(`${name}:start`);
       const startedAt = Date.now();
       await action();
       const endedAt = Date.now();
-      markRuntime(`${name}:end`);
       return { name, startedAt, endedAt, durationMs: endedAt - startedAt };
     },
   };
@@ -329,7 +322,6 @@ export async function runSwapsPerformanceScenario(
     phases = result.phases;
     preconditions = result.preconditions;
 
-    markRuntime('scenario:complete');
     await delay(500);
     runMm(['describe-screen']);
     runMm(['screenshot', '--name', `${runId}-quote`]);
