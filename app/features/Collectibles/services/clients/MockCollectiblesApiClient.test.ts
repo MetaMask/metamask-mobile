@@ -72,6 +72,32 @@ describe('MockCollectiblesApiClient', () => {
     expect(detail).toEqual(walletCard);
   });
 
+  it('uses the shared categories and order in the catalogue', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items, categories } = await api.getPackTypes({});
+    const shared = await api.getCategories();
+
+    const catalogueIds = new Set(items.map(({ pack }) => pack.categoryId));
+    expect(categories).toEqual(
+      shared.categories.filter(({ id }) => catalogueIds.has(id)),
+    );
+  });
+
+  it('leaves the icon URL unset for categories with unpublished artwork', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { categories } = await api.getCategories();
+
+    expect(categories).toEqual(
+      expect.arrayContaining(
+        ['anime', 'dragon-ball-z', 'soccer', 'others'].map((id) =>
+          expect.objectContaining({ id, iconUrl: null }),
+        ),
+      ),
+    );
+  });
+
   it.each(fixture.openedPacks)(
     'returns the opened card for $card.name',
     async ({ card }) => {
