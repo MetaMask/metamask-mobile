@@ -129,15 +129,15 @@ describe('UpDownEventBody reads after the close', () => {
         { nativeEvent: { actionName: 'activate' } },
       );
     });
+    expect(onRefresh).toHaveBeenCalledTimes(WINDOW_RESULT_MAX_ATTEMPTS + 1);
     expect(
       screen.queryByTestId(UpDownEventBodyTestIds.RESULT_HINT),
     ).not.toBeOnTheScreen();
 
-    const callsAfterPull = onRefresh.mock.calls.length;
     act(() => {
       jest.advanceTimersByTime(WINDOW_RESULT_REFRESH_MS);
     });
-    expect(onRefresh).toHaveBeenCalledTimes(callsAfterPull + 1);
+    expect(onRefresh).toHaveBeenCalledTimes(WINDOW_RESULT_MAX_ATTEMPTS + 2);
   });
 
   it('reads nothing more once the window has its result and settled price', () => {
