@@ -1,12 +1,11 @@
-import { parsePredictDecimal } from '../../../events/shared/formatting';
+import { parseAskPrice } from '../../../events/shared/formatting';
 import type { PredictMarket } from '../../../types';
 
 export const TOP_CHART_MARKET_LIMIT = 3;
 
 const getYesAsk = (market: PredictMarket) => {
   const yesOutcome = market.outcomes.find((outcome) => outcome.side === 'yes');
-  const askPrice = parsePredictDecimal(yesOutcome?.askPrice);
-  return askPrice === undefined || askPrice.lt(0) ? undefined : askPrice;
+  return parseAskPrice(yesOutcome?.askPrice);
 };
 
 /**

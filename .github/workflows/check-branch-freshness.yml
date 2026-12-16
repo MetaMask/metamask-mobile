@@ -1,0 +1,80 @@
+name: Check branch freshness
+
+on:
+  pull_request:
+    branches:
+      - main
+  merge_group:
+  schedule:
+    - cron: '0 */2 * * *'
+
+permissions: {}
+
+# The pass-through job below posts success on the head SHA for pull requests
+# and merge queue entries without comparing against main, so it never runs the
+# freshness script. Only the scheduled sweep evaluates freshness, so a PR that
+# goes stale between sweeps can stay green until the next one.
+jobs:
+  pass-branch-freshness:
+    name: Pass branch freshness
+    if: >-
+      github.event_name == 'merge_group' ||
+      (
+        github.event_name == 'pull_request' &&
+        !github.event.pull_request.draft &&
+        !github.event.pull_request.head.repo.fork
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post branch freshness success status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
+          DESCRIPTION: ${{ github.event_name == 'merge_group' && 'Staleness check passed (merge queue)' || 'Staleness check passed (pending sweep)' }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh api --method POST
+          "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}"
+          -f state=success
+          -f context="ci/branch-freshness"
+          -f description="${DESCRIPTION}"
+          -f target_url="${TARGET_URL}"
+
+  sweep-branch-freshness:
+    name: Sweep branch freshness status
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: branch-freshness-sweep
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Checkout branch freshness script
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            .nvmrc
+            .github/scripts/branch-freshness.ts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Evaluate branch freshness
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_FRESHNESS_MODE: schedule
+          BRANCH_FRESHNESS_MAX_AGE_HOURS: ${{ vars.BRANCH_FRESHNESS_MAX_AGE_HOURS || '72' }}
+          BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP: ${{ vars.BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP || '60' }}
+          BRANCH_FRESHNESS_RATE_LIMIT_RESERVE: ${{ vars.BRANCH_FRESHNESS_RATE_LIMIT_RESERVE || '250' }}
+          BRANCH_FRESHNESS_BASE_BRANCH: main
+        run: node .github/scripts/branch-freshness.ts

@@ -147,15 +147,18 @@ describe('getTriggerPriceValidationIssue', () => {
     },
   );
 
-  it('returns undefined when mid is missing even if the trigger is set', () => {
-    const issue = getTriggerPriceValidationIssue({
-      ...base,
-      triggerPrice: '2600',
-      midPrice: 0,
-    });
+  it.each([0, undefined, Number.NaN])(
+    'blocks a set trigger when mid is unknown (%s)',
+    (midPrice) => {
+      const issue = getTriggerPriceValidationIssue({
+        ...base,
+        triggerPrice: '2600',
+        midPrice,
+      });
 
-    expect(issue).toBeUndefined();
-  });
+      expect(issue).toEqual(expect.objectContaining({ code: 'wrong_side' }));
+    },
+  );
 
   it.each(triggerDirectionCases)(
     'accepts $direction $orderType strictly $requiredSide mid',
@@ -583,7 +586,8 @@ describe('typed order price validation', () => {
     const result = getLimitPriceValidationIssue({
       orderType: 'limit',
       limitPrice: '100',
-      midPrice: 2500,
+      referencePrice: 2500,
+      maxDeviation: 0.95,
       szDecimals: 3,
     });
 
@@ -594,14 +598,26 @@ describe('typed order price validation', () => {
     const result = getLimitPriceValidationIssue({
       orderType: 'limit',
       limitPrice: '2400',
-      midPrice: 2500,
+      referencePrice: 2500,
+      maxDeviation: 0.95,
       szDecimals: 3,
     });
 
     expect(result).toBeUndefined();
   });
 
-  it('returns only the 95% constraint without the acceptable range', () => {
+  it('skips the band while the venue reports no limit', () => {
+    const result = getLimitPriceValidationIssue({
+      orderType: 'limit',
+      limitPrice: '100',
+      referencePrice: 2500,
+      szDecimals: 3,
+    });
+
+    expect(result).toBeUndefined();
+  });
+
+  it('returns only the constraint without the acceptable range', () => {
     expect(getLimitPriceTooFarMessage()).toBe(
       'perps.order.limit_price_modal.limit_price_too_far',
     );
@@ -613,6 +629,7 @@ describe('typed order price validation', () => {
       direction: 'long',
       limitPrice: '100',
       midPrice: 2500,
+      maxDeviation: 0.95,
       szDecimals: 3,
     });
 

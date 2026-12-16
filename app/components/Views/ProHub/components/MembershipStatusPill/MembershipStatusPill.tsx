@@ -13,7 +13,7 @@ import CapsuleGlass from '../../../../../component-library/components-temp/Capsu
 import { useTheme } from '../../../../../util/theme';
 import { ProHubTestIds } from '../../ProHub.testIds';
 import {
-  MembershipStatusKind,
+  isActiveMembershipStatus,
   type MembershipBannerModel,
 } from '../MembershipBanner/MembershipBanner.utils';
 import StatusDot from './StatusDot';
@@ -25,15 +25,6 @@ interface MembershipStatusPillProps {
 }
 
 /**
- * Returns true when the member still has active access (Active or FreeTrial).
- * A period-end cancellation that can still be resumed reports Active.
- * All other states render as Deactivated.
- */
-const isActivePillStatus = (model: MembershipBannerModel): boolean =>
-  model.statusKind === MembershipStatusKind.Active ||
-  model.statusKind === MembershipStatusKind.FreeTrial;
-
-/**
  * Header pill with the membership status. Shows only two states:
  * Active (green dot) or Deactivated (red dot).
  */
@@ -42,7 +33,7 @@ const MembershipStatusPill = ({
   isGlass,
 }: MembershipStatusPillProps) => {
   const { colors } = useTheme();
-  const isActive = isActivePillStatus(model);
+  const isActive = isActiveMembershipStatus(model);
   const dotColor = isActive ? colors.success.default : colors.error.default;
   const labelKey = isActive
     ? 'pro_hub.membership_status.active'

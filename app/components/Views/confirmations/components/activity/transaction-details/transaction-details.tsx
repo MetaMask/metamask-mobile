@@ -33,6 +33,10 @@ import {
   moneyActivityLabel,
 } from '../../../../../UI/Money/utils/classifyMoneyActivity';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
 import { useIsGlassHeader } from '../../../../../hooks/useIsGlassHeader';
 
 export const SUMMARY_SECTION_TYPES = [
@@ -40,8 +44,8 @@ export const SUMMARY_SECTION_TYPES = [
   TransactionType.musdConversion,
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictWithdraw,
 ];
@@ -143,8 +147,12 @@ function getTitle(
     return strings('transaction_details.title.predict_withdraw');
   }
 
-  if (hasTransactionType(transactionMeta, [TransactionType.perpsWithdraw])) {
+  if (hasTransactionType(transactionMeta, PERPS_WITHDRAW_TYPES)) {
     return strings('transaction_details.title.perps_withdraw');
+  }
+
+  if (hasTransactionType(transactionMeta, PERPS_DEPOSIT_TYPES)) {
+    return strings('transaction_details.title.perps_deposit');
   }
 
   switch (transactionMeta.type) {
@@ -152,8 +160,6 @@ function getTitle(
       return strings('transaction_details.title.musd_conversion');
     case TransactionType.musdClaim:
       return strings('transaction_details.title.musd_claim');
-    case TransactionType.perpsDeposit:
-      return strings('transaction_details.title.perps_deposit');
     default:
       return strings('transaction_details.title.default');
   }

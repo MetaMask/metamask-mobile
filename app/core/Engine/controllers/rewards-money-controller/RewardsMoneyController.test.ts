@@ -455,6 +455,9 @@ describe('RewardsMoneyController', () => {
       await expect(controller.getCommissions()).rejects.toThrow(
         'Rewards Money is disabled',
       );
+      await expect(controller.getCardEarningsSummary()).rejects.toThrow(
+        'Rewards Money is disabled',
+      );
       expect(mockMessenger.call).not.toHaveBeenCalledWith(
         expect.stringMatching(/^RewardsMoneyDataService:/),
       );
@@ -807,6 +810,50 @@ describe('RewardsMoneyController', () => {
       expect(
         controller.state.earningsLedgerFirstPage[key]?.payload.results,
       ).toHaveLength(1);
+    });
+
+    it('shares one in-flight first-page ledger read per scope', async () => {
+      let resolveLedger: (value: typeof mockLedgerPage) => void = () =>
+        undefined;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getEarningsLedger') {
+          return new Promise<typeof mockLedgerPage>((resolve) => {
+            resolveLedger = resolve;
+          });
+        }
+        return undefined;
+      });
+
+      const first = controller.getEarningsLedger({ includeClaims: false });
+      const second = controller.getEarningsLedger({ includeClaims: false });
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(1);
+
+      resolveLedger(mockLedgerPage);
+      await jest.advanceTimersByTimeAsync(0);
+
+      await expect(first).resolves.toEqual(mockLedgerPage);
+      await expect(second).resolves.toEqual(mockLedgerPage);
+      const key = profileCacheKey(PROFILE_A, ledgerScopeKey(undefined, false));
+      expect(controller.state.earningsLedgerFirstPage[key]?.payload).toEqual(
+        mockLedgerPage,
+      );
+    });
+
+    it('refetches the first-page ledger on forceFresh inside the TTL', async () => {
+      withProfileAndData(
+        'RewardsMoneyDataService:getEarningsLedger',
+        mockLedgerPage,
+      );
+
+      await controller.getEarningsLedger();
+      await controller.getEarningsLedger({ forceFresh: true });
+
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(2);
     });
 
     it('does not persist claim history cursor pages', async () => {
@@ -1847,6 +1894,31 @@ describe('RewardsMoneyController', () => {
         refusal,
       );
       await expect(controller.getPerpsRebateQuote()).rejects.toBe(refusal);
+    });
+  });
+
+  describe('getCardEarningsSummary', () => {
+    it('returns the card earnings summary from the data service', async () => {
+      const cardSummary = {
+        lifetime_total: '12500000',
+        claimable: '5000000',
+        held: '0',
+        blocked: '0',
+        voided: '0',
+        pending: '0',
+        claimed: '7500000',
+        minimum_musd_base_units: '10000',
+        blocking_reason: null,
+        pairing_pending: false,
+      };
+      mockMessenger.call.mockResolvedValue(cardSummary);
+
+      const result = await controller.getCardEarningsSummary();
+
+      expect(result).toEqual(cardSummary);
+      expect(mockMessenger.call).toHaveBeenCalledWith(
+        'RewardsMoneyDataService:getCardEarningsSummary',
+      );
     });
   });
 });
