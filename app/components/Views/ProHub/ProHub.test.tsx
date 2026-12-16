@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { IconColor } from '@metamask/design-system-react-native';
 import BigNumber from 'bignumber.js';
 import { Provider } from 'react-redux';
@@ -254,22 +255,24 @@ const renderProHub = ({
   privacyMode?: boolean;
 } = {}) =>
   render(
-    <Provider
-      store={configureStore(
-        createState({
-          status:
-            status ??
-            (isTrialing
-              ? SUBSCRIPTION_STATUSES.trialing
-              : SUBSCRIPTION_STATUSES.active),
-          trialPeriodDays,
-          subscriptions,
-          privacyMode,
-        }),
-      )}
-    >
-      <ProHub />
-    </Provider>,
+    <GestureHandlerRootView>
+      <Provider
+        store={configureStore(
+          createState({
+            status:
+              status ??
+              (isTrialing
+                ? SUBSCRIPTION_STATUSES.trialing
+                : SUBSCRIPTION_STATUSES.active),
+            trialPeriodDays,
+            subscriptions,
+            privacyMode,
+          }),
+        )}
+      >
+        <ProHub />
+      </Provider>
+    </GestureHandlerRootView>,
   );
 
 /**
