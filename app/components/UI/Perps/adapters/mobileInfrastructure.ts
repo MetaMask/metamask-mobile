@@ -257,10 +257,14 @@ export function createMobileClientConfig(): PerpsControllerConfig {
             )
           : undefined,
         // MetaMask's fee collector (integrator attribution, 10 bps on
-        // MetaMask-tier accounts). Mainnet uses the wallet core records for
-        // this client (LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile); testnet
-        // has no known collector, so it stays unset unless an override
-        // supplies one — without an index the provider charges no fee.
+        // mm-base accounts). Mainnet uses the wallet core records for
+        // this client (LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile,
+        // collector 0x8b5a9b25cb3ffbda3c03c7ef6e93d2ffb96413ff); testnet has
+        // no confirmed collector, so it stays unset until Lighter publishes
+        // the testnet indexes. Without an index the provider charges no fee
+        // and the mm-base tier move defers too: entering mm-base requires
+        // the ApproveIntegrator approval of that collector first
+        // (@metamask/perps-controller, MetaMask/core#12207).
         integratorAccountIndexMainnet: lighterProviderEnabled
           ? (parseLighterIndex(
               process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET,
