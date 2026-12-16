@@ -343,7 +343,7 @@ const PerpsMarketChartSection = ({
     // providerId is 'hyperliquid', not 'hyperliquid-mainnet', so we append '-mainnet'.
     const marketId =
       marketIdProp ??
-      `${symbol.toLowerCase()}-${marketData?.providerId ?? 'hyperliquid'}-mainnet`;
+      `${symbol.toLowerCase()}-${providerId ?? marketData?.providerId ?? 'hyperliquid'}-mainnet`;
     // Display symbol strips any provider prefix (e.g. "xyz:BTC" → "BTC")
     const displaySymbol = getPerpsDisplaySymbol(symbol);
     navigation.navigate(Routes.PERPS.PRICE_ALERTS, {
@@ -359,6 +359,7 @@ const PerpsMarketChartSection = ({
   }, [
     symbol,
     marketIdProp,
+    providerId,
     marketData?.providerId,
     marketData?.szDecimals,
     currentPrice,

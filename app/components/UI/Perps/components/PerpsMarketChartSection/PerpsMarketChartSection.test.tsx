@@ -307,22 +307,24 @@ describe('PerpsMarketChartSection (Pro configuration)', () => {
       setChartExpanded: mockSetChartExpanded,
     });
 
-    const { queryByTestId } = renderChartPanel({ collapsible: false });
+    const { queryByTestId, getByTestId } = renderChartPanel({
+      collapsible: false,
+    });
 
     expect(
       queryByTestId(PerpsProMarketViewSelectorsIDs.CHART_TOGGLE_BUTTON),
-    ).toBeNull();
+    ).not.toBeOnTheScreen();
     expect(
-      queryByTestId(PerpsProMarketViewSelectorsIDs.CHART_PANEL),
-    ).not.toBeNull();
+      getByTestId(PerpsProMarketViewSelectorsIDs.CHART_PANEL),
+    ).toBeOnTheScreen();
   });
 
   it('shows the collapse toggle when collapsible', () => {
-    const { queryByTestId } = renderChartPanel({ collapsible: true });
+    const { getByTestId } = renderChartPanel({ collapsible: true });
 
     expect(
-      queryByTestId(PerpsProMarketViewSelectorsIDs.CHART_TOGGLE_BUTTON),
-    ).not.toBeNull();
+      getByTestId(PerpsProMarketViewSelectorsIDs.CHART_TOGGLE_BUTTON),
+    ).toBeOnTheScreen();
   });
 
   it('forwards fresh Lightweight delivery revisions', () => {
@@ -1056,6 +1058,26 @@ describe('PerpsMarketChartSection (Pro configuration)', () => {
         expect.objectContaining({ currentPrice: 50500 }),
       );
     });
+  });
+
+  it('derives the price-alerts market id from the section provider, not stale market data', () => {
+    jest.mocked(useSelector).mockReturnValue(true);
+    mockUsePerpsMarketData.mockReturnValue({
+      marketData: { name: 'BTC', szDecimals: 2, providerId: 'hyperliquid' },
+    });
+
+    renderChartPanel({ providerId: 'lighter' });
+
+    fireEvent.press(
+      screen.getByTestId(
+        PerpsProMarketViewSelectorsIDs.CHART_PRICE_ALERTS_BUTTON,
+      ),
+    );
+
+    expect(useNavigation().navigate).toHaveBeenCalledWith(
+      Routes.PERPS.PRICE_ALERTS,
+      expect.objectContaining({ marketId: 'btc-lighter-mainnet' }),
+    );
   });
 
   it('navigates to price alerts with szDecimals from market data', () => {
