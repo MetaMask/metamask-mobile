@@ -24,12 +24,17 @@ export type KalshiScreen =
  * @param step - The step kyc-api decided, or `null` / `undefined` before it
  * answered.
  * @param status - How verification is going, as kyc-api reported it.
+ * @param stepReadFailed - Whether the last step read failed.
  * @returns The page to show.
  */
 export function deriveKalshiScreen(
   step: KycStepObject | null | undefined,
   status: KycStepStatus | null,
+  stepReadFailed = false,
 ): KalshiScreen {
+  if (stepReadFailed) {
+    return 'error';
+  }
   if (step == null) {
     return 'loading';
   }
@@ -54,7 +59,9 @@ export function deriveKalshiScreen(
 }
 
 /**
- * Picks the page for a finished flow, which the status decides.
+ * Picks the page for a finished flow, which the status decides. A `retry`
+ * still open at the decision goes to the SumSub page, whose retry screen says
+ * what to redo, rather than waiting on a review that will not move.
  *
  * @param status - How verification went.
  * @returns The page to show.
@@ -65,6 +72,8 @@ function decisionScreen(status: KycStepStatus | null): KalshiScreen {
       return 'done';
     case 'rejected':
       return 'rejected';
+    case 'retry':
+      return 'sumsub';
     default:
       return 'waiting';
   }

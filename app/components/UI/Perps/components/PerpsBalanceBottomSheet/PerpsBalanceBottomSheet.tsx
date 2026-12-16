@@ -40,11 +40,8 @@ import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSel
 import PerpsProviderLogos from '../PerpsProviderLogos';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
-import {
-  formatPercentage,
-  formatPerpsBalance,
-  formatPnl,
-} from '../../utils/formatUtils';
+import { formatPerpsBalance } from '../../utils/formatUtils';
+import { formatAccountPnl } from '../../utils/positionDisplay';
 import PerpsBottomSheetTooltip from '../PerpsBottomSheetTooltip';
 import { PerpsInlineInfoScreen } from '../PerpsInlineInfoScreen/PerpsInlineInfoScreen';
 import {
@@ -162,6 +159,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   isVisible,
   onClose,
   buttonLocation,
+  providerId,
   testID = PerpsBalanceBottomSheetSelectorsIDs.CONTAINER,
 }) => {
   const bottomSheetRef = useRef<BottomSheetRef>(null);
@@ -186,11 +184,11 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   );
   // With two or more venues reporting, the sheet is the per-exchange breakdown:
   // each row carries its own deposit and withdraw, so the combined available,
-  // unrealized P&L, cross margin summary and the Add funds / Withdraw footer
-  // are intentionally not drawn. TAT-4415 scopes this as the "simple version"
-  // and defers a cross-margin-aware design to TAT-4410, because a single
-  // account ratio across venues would mislead (margin is per venue). One venue,
-  // or Lighter off, keeps the full single-pool sheet below.
+  // unrealized P&L and the Add funds / Withdraw footer are intentionally not
+  // drawn. Margin is per venue, so the cross margin summary shows one venue's
+  // metrics (`providerId`, else the order venue) under that venue's name, never
+  // a combined ratio. One venue, or Lighter off, keeps the full single-pool
+  // sheet below.
   const showVenueBreakdown = isMultiProviderEnabled && orderedVenues.length > 1;
   const {
     hasCrossExposure,
@@ -199,7 +197,8 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     accountLeverage,
     crossMarginUsage,
     tone,
-  } = usePerpsCrossMarginSummary({ enabled: isVisible });
+    providerId: summaryProviderId,
+  } = usePerpsCrossMarginSummary({ enabled: isVisible, providerId });
   const [activeTooltip, setActiveTooltip] =
     useState<PerpsCrossMarginSummaryTooltipKey | null>(null);
   const closeTooltip = useCallback(() => setActiveTooltip(null), []);
@@ -220,18 +219,21 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     closeEligibilityModal,
   } = usePerpsHomeActions({ buttonLocation });
 
-  const totalBalance = perpsAccount?.totalBalance || '0';
-  const spendableBalance = perpsAccount?.spendableBalance || '0';
-  const unrealizedPnl = parseFloat(perpsAccount?.unrealizedPnl || '0');
-  const roe = parseFloat(perpsAccount?.returnOnEquity || '0');
+  // Unknown until the account loads: the formatters render the placeholder.
+  const totalBalance = perpsAccount?.totalBalance;
+  const spendableBalance = perpsAccount?.spendableBalance;
+  const unrealizedPnl = perpsAccount?.unrealizedPnl;
+  const pnlValue =
+    unrealizedPnl === undefined ? undefined : parseFloat(unrealizedPnl);
 
-  const pnlColor = privacyMode
-    ? TextColor.TextDefault
-    : unrealizedPnl > 0
-      ? TextColor.SuccessDefault
-      : unrealizedPnl < 0
-        ? TextColor.ErrorDefault
-        : TextColor.TextDefault;
+  const pnlColor =
+    privacyMode || pnlValue === undefined
+      ? TextColor.TextDefault
+      : pnlValue > 0
+        ? TextColor.SuccessDefault
+        : pnlValue < 0
+          ? TextColor.ErrorDefault
+          : TextColor.TextDefault;
 
   const handleClose = useCallback(() => {
     bottomSheetRef.current?.onCloseBottomSheet();
@@ -378,7 +380,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                               PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE
                             }
                           >
-                            {`${formatPnl(unrealizedPnl)} (${formatPercentage(roe, 1)})`}
+                            {formatAccountPnl(perpsAccount)}
                           </SensitiveText>
                         </Box>
                       </Box>
@@ -416,13 +418,18 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
               </Box>
             ) : null}
 
-            {!showVenueBreakdown && hasCrossExposure && (
+            {hasCrossExposure && (
               <PerpsCrossMarginSummary
                 accountRatio={accountRatio}
                 maintenanceMargin={maintenanceMargin}
                 accountLeverage={accountLeverage}
                 crossMarginUsage={crossMarginUsage}
                 accountRatioTone={tone}
+                venueName={
+                  showVenueBreakdown && isPerpsVenueId(summaryProviderId)
+                    ? PROVIDER_DISPLAY_INFO[summaryProviderId].name
+                    : undefined
+                }
                 privacyMode={privacyMode}
                 onInfoPress={handleInfoPress}
               />

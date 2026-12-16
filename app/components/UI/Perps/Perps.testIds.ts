@@ -258,8 +258,6 @@ export const PerpsRecentlyViewedRailSelectorsIDs = {
 };
 
 // ========================================
-// PERPS ORDER HEADER SELECTORS
-// ========================================
 // PERPS TOKEN SELECTOR SELECTORS
 // ========================================
 
@@ -298,6 +296,7 @@ export const PerpsHomeViewSelectorsIDs = {
   FEEDBACK_BUTTON: 'perps-home-feedback-button',
   BACK_BUTTON: 'back-button',
   BACK_HOME_BUTTON: 'perps-home-back-button',
+  ACTIVITY_BUTTON: 'perps-home-activity-button',
   SEARCH_TOGGLE: 'perps-home-search-toggle',
   SEARCH_INPUT: 'perps-home-search',
   HOME_HEADING: 'perps-home-heading',
@@ -313,8 +312,6 @@ export const PerpsHomeViewSelectorsIDs = {
   ORDER_CARD: 'perps-home-order-card',
   ORDERS_ERROR: 'perps-orders-error',
   ORDERS_RETRY: 'perps-orders-retry',
-  ACTIVITY_ERROR: 'perps-activity-error',
-  ACTIVITY_RETRY: 'perps-activity-retry',
   SERVICE_INTERRUPTION_BANNER: 'perps-service-interruption-banner',
   COMPETITION_BANNER: 'perps-home-competition-banner',
   PRODUCTS_SECTION: 'perps-products',
@@ -415,7 +412,6 @@ export const PerpsPositionDetailsViewSelectorsIDs = {
 export const PerpsTPSLViewSelectorsIDs = {
   BACK_BUTTON: 'back-button',
   BOTTOM_SHEET: 'perps-tpsl-bottomsheet',
-  CANCEL_BUTTON: 'perps-tpsl-cancel-button',
   DONE_BUTTON: 'perps-tpsl-done-button',
   SET_BUTTON: 'perps-tpsl-set-button',
   RECOVERY_REVIEW_EXPIRED: 'perps-tpsl-recovery-review-expired',
@@ -561,7 +557,6 @@ export const PerpsProMarketViewSelectorsIDs = {
   CHART_CONTENT: 'perps-pro-market-chart-content',
   CHART_OHLCV: 'perps-pro-market-chart-ohlcv',
   CHART_SKELETON: 'perps-pro-market-chart-skeleton',
-  CHART_LIGHTWEIGHT: 'perps-pro-market-chart-lightweight',
   CHART_NAV: 'perps-pro-market-chart-nav',
   CHART_PERIOD_SELECTOR: 'perps-pro-market-chart-period-selector',
   CHART_MORE_PERIODS_SHEET: 'perps-pro-market-chart-more-periods-sheet',
@@ -677,9 +672,15 @@ export const PerpsProMarketViewSelectorsIDs = {
   TWAP_HISTORY_PAGE_LABEL: 'perps-pro-market-twap-history-page-label',
 };
 
-// Helper for dynamic Pro position row test IDs
-export const getPerpsProPositionRowSelector = (symbol: string) =>
-  `${PerpsProMarketViewSelectorsIDs.POSITION_ROW}-${symbol}`;
+// Helper for dynamic Pro position row test IDs. Two venues can hold the same
+// symbol, so a row tagged with a venue carries it in its ID.
+export const getPerpsProPositionRowSelector = (
+  symbol: string,
+  providerId?: string,
+) =>
+  `${PerpsProMarketViewSelectorsIDs.POSITION_ROW}-${symbol}${
+    providerId ? `-${providerId}` : ''
+  }`;
 
 export const getPerpsProOrderRowSelector = (symbol: string, index: number) =>
   `${PerpsProMarketViewSelectorsIDs.ORDER_ROW}-${symbol}-${index}`;
@@ -850,6 +851,7 @@ export const PerpsProOrderFormSelectorsIDs = {
   SUMMARY: 'perps-pro-order-form-summary',
   SUMMARY_MARGIN: 'perps-pro-order-form-summary-margin',
   SUMMARY_LIQUIDATION: 'perps-pro-order-form-summary-liquidation',
+  SUMMARY_LIQUIDATION_VALUE: 'perps-pro-order-form-summary-liquidation-value',
   SUMMARY_SLIPPAGE: 'perps-pro-order-form-summary-slippage',
   SUMMARY_SLIPPAGE_BUTTON: 'perps-pro-order-form-summary-slippage-button',
   SUMMARY_FEES: 'perps-pro-order-form-summary-fees',
@@ -1009,6 +1011,7 @@ export const PerpsBalanceBottomSheetSelectorsIDs = {
   GEO_BLOCK_BOTTOM_SHEET_TOOLTIP:
     'perps-balance-bottom-sheet-geo-block-tooltip',
   CROSS_MARGIN_SUMMARY: 'perps-balance-bottom-sheet-cross-margin-summary',
+  CROSS_MARGIN_VENUE: 'perps-balance-bottom-sheet-cross-margin-venue',
   ACCOUNT_RATIO_VALUE: 'perps-balance-bottom-sheet-account-ratio-value',
   MAINTENANCE_MARGIN_VALUE:
     'perps-balance-bottom-sheet-maintenance-margin-value',
@@ -1068,6 +1071,8 @@ export const PerpsTutorialSelectorsIDs = {
   CONTINUE_BUTTON: 'perps-tutorial-continue-button',
   SKIP_BUTTON: 'perps-tutorial-skip-button',
   LEARN_MORE_BUTTON: 'perps-tutorial-learn-more-button',
+  SELECT_DEFAULT_EXCHANGE: 'perps-tutorial-select-default-exchange',
+  NOT_NOW: 'perps-tutorial-not-now',
   CAROUSEL: 'perps-tutorial-carousel',
   CHARACTER_IMAGE: 'perps-tutorial-character-image',
   TUTORIAL_CARD: 'perps-tutorial-card',
@@ -1241,6 +1246,7 @@ export const PerpsClosePositionBottomSheetSelectorsIDs = {
   ORDER_TYPE_MARKET: 'close-position-bottom-sheet-order-type-market',
   ORDER_TYPE_LIMIT: 'close-position-bottom-sheet-order-type-limit',
   LIMIT_PRICE_INPUT: 'close-position-bottom-sheet-limit-price-input',
+  LIMIT_PRICE_CURRENCY: 'close-position-bottom-sheet-limit-price-currency',
   LIMIT_PRICE_ROW: 'close-position-bottom-sheet-limit-price-row',
   LIMIT_PRICE_CURSOR: 'close-position-bottom-sheet-limit-price-cursor',
   LIMIT_PRESET_MID: 'close-position-bottom-sheet-limit-preset-mid',
@@ -1550,10 +1556,6 @@ export const PerpsMarketTradesListSelectorsIDs = {
   ROW: (index: number) => `perps-market-trades-row-${index}`,
 } as const;
 
-export const PerpsRecentActivityListSelectorsIDs = {
-  LIST: 'perps-recent-activity-list',
-  ROW: (index: number) => `perps-recent-activity-row-${index}`,
-} as const;
 export const PerpsRecoveryPanelTestIds = {
   PANEL: 'perps-recovery-panel',
 } as const;
@@ -1567,4 +1569,24 @@ export const PerpsTradeOnSelectorsIDs = {
   ROW: 'perps-trade-on-row',
   SHEET: 'perps-trade-on-sheet',
   SHEET_OPTION: 'perps-trade-on-sheet-option',
+} as const;
+
+export const PerpsSettingsViewSelectorsIDs = {
+  CONTAINER: 'perps-settings',
+  BACK: 'perps-settings-back',
+  DEFAULT_EXCHANGE: 'perps-settings-default-exchange',
+  DEFAULT_EXCHANGE_CHEVRON: 'perps-settings-default-exchange-chevron',
+  SUPPORT_BUTTON: 'perps-settings-support-button',
+  FEEDBACK_BUTTON: 'perps-settings-feedback-button',
+  LEARN_MORE_BUTTON: 'perps-settings-learn-more-button',
+} as const;
+
+export const PerpsDefaultExchangeSheetSelectorsIDs = {
+  SHEET: 'perps-default-exchange-sheet',
+  CLOSE: 'perps-default-exchange-close',
+  TABLE: 'perps-default-exchange-table',
+  COLUMN: 'perps-default-exchange-column',
+  RADIO: 'perps-default-exchange-radio',
+  STAT: 'perps-default-exchange-stat',
+  SAVE: 'perps-default-exchange-save',
 } as const;

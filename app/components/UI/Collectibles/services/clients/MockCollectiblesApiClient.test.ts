@@ -1,6 +1,79 @@
 import { MockCollectiblesApiClient } from './MockCollectiblesApiClient';
+import fixture from './fixtures/devnet.json';
 
 describe('MockCollectiblesApiClient', () => {
+  it('provides at least fifteen distinct packs for catalogue screens', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const catalogue = await api.getPackTypes({});
+
+    expect(catalogue.items.length).toBeGreaterThanOrEqual(15);
+    expect(new Set(catalogue.items.map(({ pack }) => pack.packType)).size).toBe(
+      catalogue.items.length,
+    );
+  });
+
+  it('resolves every catalogue pack through the detail endpoint', async () => {
+    const api = new MockCollectiblesApiClient();
+    const catalogue = await api.getPackTypes({});
+
+    const details = await Promise.all(
+      catalogue.items.map(async ({ pack }) =>
+        api.getPackType({ packType: pack.packType }),
+      ),
+    );
+
+    expect(details).toEqual(catalogue.items.map(({ pack }) => pack));
+  });
+
+  it('keeps each pack statistics consistent with its catalogue entry', async () => {
+    const api = new MockCollectiblesApiClient();
+    const catalogue = await api.getPackTypes({});
+
+    const stats = await Promise.all(
+      catalogue.items.map(async ({ pack }) =>
+        api.getPackTypeStats({ packType: pack.packType }),
+      ),
+    );
+
+    stats.forEach((value, index) => {
+      expect(value).toMatchObject(catalogue.items[index].stats);
+    });
+  });
+
+  it('assigns every catalogue pack to an exposed category', async () => {
+    const api = new MockCollectiblesApiClient();
+    const catalogue = await api.getPackTypes({});
+
+    const result = await api.getPackCategories();
+
+    expect(result.categoryByPackType).toEqual(
+      Object.fromEntries(
+        catalogue.items.map(({ pack }) => [pack.packType, pack.categoryId]),
+      ),
+    );
+    expect(result.categories).toEqual(catalogue.categories);
+    for (const { pack } of catalogue.items) {
+      expect(result.categories).toContainEqual(
+        expect.objectContaining({ id: pack.categoryId, name: pack.category }),
+      );
+    }
+  });
+
+  it.each(fixture.openedPacks)(
+    'returns the opened card for $card.name',
+    async ({ card }) => {
+      const api = new MockCollectiblesApiClient();
+
+      const detail = await api.getCard(card.cardId);
+
+      expect(detail).toMatchObject({
+        cardId: card.cardId,
+        imageUrl: card.imageUrl,
+      });
+    },
+  );
+
   it('never prepares a signable purchase', async () => {
     const api = new MockCollectiblesApiClient();
 

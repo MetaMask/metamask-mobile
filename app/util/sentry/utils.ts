@@ -725,6 +725,23 @@ function normalizeNavigationTransaction(event: SentryEvent): void {
   }
 }
 
+export const EXPECTED_USER_STORAGE_404 = /^GET .*user-storage.*\/preferences\//;
+
+export const EXPECTED_USER_STORAGE_404_IGNORE_SPANS: NonNullable<
+  Sentry.ReactNativeOptions['ignoreSpans']
+> = [
+  {
+    op: 'http.client',
+    name: EXPECTED_USER_STORAGE_404,
+    attributes: { 'http.response.status_code': 404 },
+  },
+  {
+    op: 'http.request',
+    name: EXPECTED_USER_STORAGE_404,
+    attributes: { 'http.response.status_code': 404 },
+  },
+];
+
 // Setup sentry remote error reporting
 export async function setupSentry(
   forceEnabled: boolean = false,
@@ -787,7 +804,8 @@ export async function setupSentry(
           getRemoteTraceSampleRate(name) ?? parentSampled ?? tracesSampleRate
         );
       },
-      profilesSampleRate: 1.0,
+      profilesSampleRate: isFullSampling ? 1.0 : 0.05,
+      ignoreSpans: EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
       beforeSend: (report) => {
         const expected = excludeExpectedErrors(report as SentryEvent);
         if (!expected) {
