@@ -1134,11 +1134,12 @@ describeForPlatforms('BridgeView', () => {
     // The delete key's own icon tree carries the base Text responder props
     // React Native 0.88 puts on every pressable-capable Text, so scope the
     // walk to the ancestors above the delete key component.
+    const isDeleteKeyComponent = (element: ReactTestInstance | null): boolean =>
+      (element?.type as { name?: string } | undefined)?.name ===
+      'KeypadDeleteButton';
+
     let keypadBoundary: ReactTestInstance | null = keypadDeleteButton;
-    while (
-      keypadBoundary &&
-      keypadBoundary.type?.name !== 'KeypadDeleteButton'
-    ) {
+    while (keypadBoundary && !isDeleteKeyComponent(keypadBoundary)) {
       keypadBoundary = keypadBoundary.parent;
     }
 
