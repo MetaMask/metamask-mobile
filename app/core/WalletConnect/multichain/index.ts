@@ -18,6 +18,7 @@ export {
 export type {
   AdapterHandleRequestArgs,
   ChainAdapter,
+  MultichainEngineCaller,
   NamespaceConfig,
   ProposalParamsLight,
 } from './types';

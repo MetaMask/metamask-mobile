@@ -172,32 +172,23 @@ export function enrichCaveatValue({
 
 /**
  * Handle a WalletConnect request for the Tron namespace by mapping it to the
- * multichain routing service, then mapping the result back to the expected
+ * Snap form, routing it through the connection's multichain engine
+ * (`wallet_invokeMethod`), then mapping the result back to the expected
  * WalletConnect format for the dapp.
  */
 export async function handleRequest({
-  origin,
-  originMetadata,
-  connectedAddresses,
   scope,
-  requestId,
   method,
   params,
+  callMultichainEngine,
 }: AdapterHandleRequestArgs<TronWalletConnectSpec>): Promise<
   RpcResponse<TronWalletConnectSpec>
 > {
-  const normalizedConnectedAddresses = connectedAddresses.map((account) =>
-    normalizeTronAccountIdInbound(account),
-  );
-
   if (method === 'tron_signMessage') {
     const result = await callTronSnap({
-      origin,
-      originMetadata,
-      connectedAddresses: normalizedConnectedAddresses,
       scope,
-      requestId,
       request: mapSignMessageRequest({ params }),
+      callMultichainEngine,
     });
 
     return mapSignMessageResponse(result);
@@ -205,12 +196,9 @@ export async function handleRequest({
 
   if (method === 'tron_signTransaction') {
     const result = await callTronSnap({
-      origin,
-      originMetadata,
-      connectedAddresses: normalizedConnectedAddresses,
       scope,
-      requestId,
       request: mapSignTransactionRequest({ params }),
+      callMultichainEngine,
     });
 
     return mapSignTransactionResponse({ params, result });

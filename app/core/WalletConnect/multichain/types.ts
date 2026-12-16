@@ -7,10 +7,10 @@ import type {
   CaipChainId,
   KnownCaipNamespace,
   CaipAccountId,
+  Json,
 } from '@metamask/utils';
 import type { Caip25CaveatValue } from '@metamask/chain-agnostic-permission';
 import { type WalletKitTypes } from '@reown/walletkit';
-import type { OriginMetadata } from '@metamask/snaps-sdk';
 
 /**
  * A namespace slice in WalletConnect's approved namespaces map.
@@ -69,27 +69,33 @@ export type RpcResponse<
 > = Spec[Method]['response'];
 
 /**
+ * Route a mapped Snap-spec request through the requesting connection's
+ * multichain engine. The caller wraps the request in `wallet_invokeMethod`,
+ * whose middleware resolves the session's CAIP-25 scopes, routes to the
+ * MultichainRoutingService, and reports `Dapp Transaction Failed` for failed
+ * transaction methods.
+ */
+export type MultichainEngineCaller = (args: {
+  scope: CaipChainId;
+  request: { method: string; params: unknown };
+}) => Promise<Json>;
+
+/**
  * Fixed context fields every adapter receives alongside the request.
  */
 interface AdapterRequestContext {
   /**
-   * Unspoofable identifier of the requesting WalletConnect session: the
-   * wallet-generated channel id, mirroring how EVM permissions are keyed.
-   * Threaded through to Snaps as the request origin so every session stays
-   * a distinct principal.
-   *
-   * This is intentionally NOT the dapp's self-reported URL (unverifiable on
-   * remote transports, must never influence Snap display or security logic
-   * as if verified) and NOT a shared transport-wide constant (would collapse
-   * all WalletConnect dapps into one principal). The self-reported URL will
-   * travel separately with explicit unverified framing once the Snaps
-   * platform supports origin metadata (WPC-1194 / WPC-1195).
+   * The CAIP-2 scope the request was made on, in the Snap (internal) form
+   * the CAIP-25 caveat and `wallet_invokeMethod` expect.
    */
-  origin: string;
-  originMetadata: OriginMetadata;
-  connectedAddresses: CaipAccountId[];
   scope: CaipChainId;
-  requestId: number;
+
+  /**
+   * Route the mapped request through the requesting connection's multichain
+   * engine. Supplied by the session that owns the engine; the adapter never
+   * touches the transport or the Engine's controller messenger directly.
+   */
+  callMultichainEngine: MultichainEngineCaller;
 }
 
 /**

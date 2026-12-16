@@ -18,6 +18,7 @@ import {
   TrxScope,
 } from '@metamask/keyring-api';
 import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
+import { getWalletConnectSessionId } from '../WalletConnect/wc-analytics';
 
 jest.mock('../Engine', () => {
   const controllerMessengerCall = jest.fn().mockImplementation((method) => {
@@ -2173,6 +2174,158 @@ describe('BackgroundBridge', () => {
       );
 
       loggerSpy.mockRestore();
+    });
+  });
+
+  describe('WalletConnect multichain engine', () => {
+    const setupWalletConnectBridge = (url = 'https://dapp.example/path') => {
+      const {
+        AccountsController,
+        PermissionController,
+        SelectedNetworkController,
+        NetworkController,
+        TransactionController,
+      } = Engine.context;
+
+      AccountsController.getSelectedAccount.mockReturnValue({
+        address: '0x742C3cF9Af45f91B109a81EfEaf11535ECDe9571',
+      });
+      PermissionController.getCaveat.mockReturnValue(undefined);
+      SelectedNetworkController.getProviderAndBlockTracker.mockReturnValue({
+        provider: {},
+      });
+      NetworkController.getNetworkClientById.mockReturnValue({
+        configuration: { chainId: '0x1', ticker: 'ETH' },
+      });
+      TransactionController.addTransaction.mockResolvedValue({
+        bind: jest.fn(),
+      });
+      TransactionController.addTransactionBatch.mockResolvedValue({
+        bind: jest.fn(),
+      });
+      TransactionController.isAtomicBatchSupported.mockResolvedValue({
+        bind: jest.fn(),
+      });
+      getPermittedAccounts.mockReturnValue([
+        '0x742C3cF9Af45f91B109a81EfEaf11535ECDe9571',
+      ]);
+
+      return new BackgroundBridge({
+        webview: null,
+        url,
+        isWalletConnect: true,
+        channelId: 'channel-id-1',
+        wcRequestActions: {
+          approveRequest: jest.fn(),
+          rejectRequest: jest.fn(),
+          updateSession: jest.fn(),
+          emitEvent: jest.fn(),
+        },
+        getRpcMethodMiddleware: getDefaultBridgeParams({
+          originatorInfo: {
+            url,
+            title: 'title',
+            platform: 'platform',
+            dappId: '000',
+          },
+          clientId: 'channel-id-1',
+          connected: true,
+        }).getRpcMethodMiddleware,
+        isMMSDK: false,
+        isMainFrame: true,
+        getApprovedHosts: undefined,
+        isRemoteConn: false,
+        sendMessage: undefined,
+      });
+    };
+
+    beforeEach(() => {
+      PermissionController.getCaveat.mockReset();
+      PermissionController.getCaveat.mockReturnValue(undefined);
+    });
+
+    it('builds a multichain engine for WalletConnect bridges', () => {
+      const bridge = setupWalletConnectBridge();
+
+      expect(bridge.multichainEngine).not.toBeNull();
+    });
+
+    it('resolves the metrics origin from the dapp URL, not the channel id', () => {
+      const bridge = setupWalletConnectBridge('https://dapp.example/path');
+
+      const [, hooks] = createMultichainApiMethodMiddleware.mock.calls.at(-1);
+
+      expect(hooks.getMetricsOrigin('channel-id-1')).toBe(
+        'https://dapp.example',
+      );
+    });
+
+    it('resolves the metrics origin to the hashed session id without a dapp URL', () => {
+      const bridge = setupWalletConnectBridge('not-a-url');
+
+      const [, hooks] = createMultichainApiMethodMiddleware.mock.calls.at(-1);
+
+      expect(hooks.getMetricsOrigin('channel-id-1')).toBe(
+        getWalletConnectSessionId('channel-id-1'),
+      );
+    });
+
+    it('passes no getMetricsOrigin hook for non-WalletConnect bridges', () => {
+      const url = 'https://www.mock.io';
+      setupBackgroundBridge(url);
+
+      const [, hooks] = createMultichainApiMethodMiddleware.mock.calls.at(-1);
+
+      expect(hooks.getMetricsOrigin).toBeUndefined();
+    });
+
+    it('routes wallet_invokeMethod requests through the multichain engine', async () => {
+      const bridge = setupWalletConnectBridge();
+      const request = {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'wallet_invokeMethod',
+        params: {
+          scope: 'tron:728126428',
+          request: { method: 'signTransaction', params: {} },
+        },
+      };
+      bridge.multichainEngine = { handle: jest.fn().mockResolvedValue({}) };
+
+      await bridge.handleMultichainRequest(request);
+
+      expect(bridge.multichainEngine.handle).toHaveBeenCalledWith(request);
+    });
+
+    it('throws when the WalletConnect bridge has no multichain engine', async () => {
+      const bridge = setupWalletConnectBridge();
+      bridge.multichainEngine = null;
+
+      await expect(
+        bridge.handleMultichainRequest({ jsonrpc: '2.0', id: 1 }),
+      ).rejects.toThrow('Multichain engine is not available');
+    });
+
+    it('destroys the multichain engine when the session disconnects', () => {
+      const bridge = setupWalletConnectBridge();
+      const multichainEngine = { destroy: jest.fn() };
+      bridge.multichainEngine = multichainEngine;
+
+      bridge.onDisconnect();
+
+      expect(multichainEngine.destroy).toHaveBeenCalledTimes(1);
+      expect(bridge.multichainEngine).toBeNull();
+    });
+
+    it('leaves no multichain engine teardown for SDK v1 bridges', () => {
+      const bridge = setupBackgroundBridge('https://www.mock.io', true);
+
+      expect(bridge.multichainEngine).toBeNull();
+
+      bridge.multichainEngine = { destroy: jest.fn() };
+      bridge.onDisconnect();
+
+      expect(bridge.multichainEngine.destroy).not.toHaveBeenCalled();
     });
   });
 });

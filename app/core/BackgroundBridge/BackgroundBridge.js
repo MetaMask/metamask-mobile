@@ -23,6 +23,7 @@ import Logger from '../../util/Logger';
 import AppConstants from '../AppConstants';
 import RemotePort from './RemotePort';
 import WalletConnectPort from './WalletConnectPort';
+import { resolveSessionMetricsOrigin } from '../WalletConnect/wc-analytics';
 import Port from './Port';
 import { store } from '../../store';
 import { rpcErrors } from '@metamask/rpc-errors';
@@ -215,8 +216,12 @@ export class BackgroundBridge extends EventEmitter {
       this.onUnlock,
     );
 
-    // Enable multichain functionality for all connections except for WalletConnect and MMSDK v1.
-    if (!(this.isMMSDK && this.sdkVersion === 'v1') && !this.isWalletConnect) {
+    // Enable multichain functionality for all connections except MMSDK v1.
+    // WalletConnect sessions get a multichain engine too: their non-EVM
+    // requests are driven through it programmatically (handleMultichainRequest)
+    // so the multichain API middleware — including its Dapp Transaction Failed
+    // analytics — handles them, like every other transport.
+    if (!(this.isMMSDK && this.sdkVersion === 'v1')) {
       this.multichainApiMethodMiddlewareMessenger =
         getMultichainApiMethodMiddlewareMessenger(Engine.controllerMessenger);
       this.multichainSubscriptionManager = new MultichainSubscriptionManager({
@@ -231,11 +236,20 @@ export class BackgroundBridge extends EventEmitter {
       });
       this.multichainMiddlewareManager = new MultichainMiddlewareManager();
 
-      this.setupProviderConnectionCaip(
-        mux.createStream('metamask-multichain-provider'),
-      );
+      if (this.isWalletConnect) {
+        // The WalletConnect bridge has no inpage provider stream for the
+        // CAIP-25 API, and wallet_notify / wallet_sessionChanged over
+        // WalletConnect are not wired up yet, so its multichain engine is
+        // built for programmatic use only (handleMultichainRequest) and no
+        // CAIP event subscriptions are installed.
+        this.multichainEngine = this.setupProviderEngineCaip();
+      } else {
+        this.setupProviderConnectionCaip(
+          mux.createStream('metamask-multichain-provider'),
+        );
 
-      this.setupCaipEventSubscriptions();
+        this.setupCaipEventSubscriptions();
+      }
     }
 
     try {
@@ -503,7 +517,7 @@ export class BackgroundBridge extends EventEmitter {
       this._handlePermissionControllerStateChange,
     );
 
-    if (!(this.isMMSDK && this.sdkVersion === 'v1') && !this.isWalletConnect) {
+    if (!(this.isMMSDK && this.sdkVersion === 'v1')) {
       controllerMessenger.tryUnsubscribe(
         `${PermissionController.name}:stateChange`,
         this.handleCaipSessionScopeChanges,
@@ -537,6 +551,14 @@ export class BackgroundBridge extends EventEmitter {
         `${AccountTreeController.name}:selectedAccountGroupChange`,
         this.handleSessionChangedFromSelectedAccountGroupChanges,
       );
+    }
+
+    // WalletConnect bridges drive the multichain engine programmatically, so
+    // the engine is torn down here with the session instead of by the
+    // provider stream closing.
+    if (this.isWalletConnect && this.multichainEngine) {
+      this.multichainEngine.destroy();
+      this.multichainEngine = null;
     }
 
     this.port.emit('disconnect', { name: this.port.name, data: null });
@@ -724,6 +746,13 @@ export class BackgroundBridge extends EventEmitter {
         this.multichainApiMethodMiddlewareMessenger,
         {
           getCapabilities: sessionCapabilities.getCapabilities,
+          // The WalletConnect session origin is the pairing topic (channel
+          // id) and must never reach analytics: resolve the metrics origin to
+          // the dapp URL origin, falling back to the session's hashed id.
+          // Other transports report the request origin unchanged.
+          getMetricsOrigin: this.isWalletConnect
+            ? (origin) => resolveSessionMetricsOrigin(this.url, origin)
+            : undefined,
         },
       ),
     );
@@ -1293,6 +1322,25 @@ export class BackgroundBridge extends EventEmitter {
     DevLogger.log(`BackgroundBridge::sendNotificationMultichain: `, payload);
     this.multichainEngine &&
       this.multichainEngine.emit('notification', payload);
+  }
+
+  /**
+   * Route a CAIP-25 JSON-RPC request through this bridge's multichain engine.
+   *
+   * WalletConnect uses this to send adapter-mapped non-EVM requests as
+   * `wallet_invokeMethod`: the multichain API method middleware then resolves
+   * the session's CAIP-25 scopes and routes to the MultichainRoutingService,
+   * reporting `Dapp Transaction Failed` for failed transaction methods.
+   *
+   * @param {object} request - The JSON-RPC request to route through the engine.
+   * @returns {Promise<object>} The JSON-RPC response.
+   */
+  async handleMultichainRequest(request) {
+    const { multichainEngine } = this;
+    if (!multichainEngine) {
+      throw new Error('Multichain engine is not available for this connection');
+    }
+    return multichainEngine.handle(request);
   }
 
   /**

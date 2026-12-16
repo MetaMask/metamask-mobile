@@ -3,7 +3,7 @@ import {
   type Caip25CaveatValue,
 } from '@metamask/chain-agnostic-permission';
 import { PermissionDoesNotExistError } from '@metamask/permission-controller';
-import type { CaipAccountId, CaipChainId } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
 
 import Engine from '../../../Engine';
 import { getPermittedCaipChainIds } from '../../../Permissions';
@@ -61,11 +61,6 @@ const mockedGetPermittedCaipChainIds = getPermittedCaipChainIds as jest.Mock;
 const mockedCallTronSnap = (createSnapCaller as unknown as () => jest.Mock)();
 const mockedGetCaipAccountIdsFromCaip25CaveatValue =
   getCaipAccountIdsFromCaip25CaveatValue as jest.Mock;
-
-const MOCK_ORIGIN_METADATA = {
-  transport: 'WalletConnect',
-  selfReportedOrigin: 'https://metamask.io',
-};
 
 describe('multichain/tron', () => {
   beforeEach(() => {
@@ -251,17 +246,14 @@ describe('multichain/tron', () => {
       expect(tronAdapter.getSessionProperties).toBe(getSessionProperties);
     });
 
-    it('handles requests by mapping, routing, and normalizing the result', async () => {
+    it('handles requests by mapping, routing through the engine, and normalizing the result', async () => {
       mockedCallTronSnap.mockResolvedValue({
         signature: '0xsig',
       });
+      const callMultichainEngine = jest.fn();
 
       const result = await tronAdapter.handleRequest({
-        origin: 'channelId',
-        originMetadata: MOCK_ORIGIN_METADATA,
-        connectedAddresses: ['tron:0x2b6653dc:TTestAddress' as CaipAccountId],
         scope: 'tron:728126428' as CaipChainId,
-        requestId: 1,
         method: 'tron_signTransaction',
         params: {
           address: 'TTestAddress',
@@ -272,14 +264,12 @@ describe('multichain/tron', () => {
             },
           },
         },
+        callMultichainEngine,
       });
 
       expect(mockedCallTronSnap).toHaveBeenCalledWith({
-        origin: 'channelId',
-        originMetadata: MOCK_ORIGIN_METADATA,
-        connectedAddresses: ['tron:728126428:TTestAddress'],
         scope: 'tron:728126428',
-        requestId: 1,
+        callMultichainEngine,
         request: {
           method: 'signTransaction',
           params: {
@@ -297,42 +287,44 @@ describe('multichain/tron', () => {
       });
     });
 
-    it('forwards the per-session channel id as the Snap origin', async () => {
+    it('passes the scope and engine caller through to the Snap caller', async () => {
       mockedCallTronSnap.mockResolvedValue({
         signature: '0xsig',
       });
+      const callMultichainEngine = jest.fn();
 
       await tronAdapter.handleRequest({
-        origin: 'channelId',
-        originMetadata: MOCK_ORIGIN_METADATA,
-        connectedAddresses: ['tron:0x2b6653dc:TTestAddress' as CaipAccountId],
         scope: 'tron:728126428' as CaipChainId,
-        requestId: 1,
         method: 'tron_signMessage',
         params: {
           address: 'TTestAddress',
           message: 'hello',
         },
+        callMultichainEngine,
       });
 
       expect(mockedCallTronSnap).toHaveBeenCalledWith(
         expect.objectContaining({
-          origin: 'channelId',
-          connectedAddresses: ['tron:728126428:TTestAddress'],
           scope: 'tron:728126428',
-          requestId: 1,
+          callMultichainEngine,
+          request: {
+            method: 'signMessage',
+            params: {
+              address: 'TTestAddress',
+              // The mapper base64-encodes the message for the Snap.
+              message: 'aGVsbG8=',
+            },
+          },
         }),
       );
     });
 
     it('rejects unsupported WalletConnect methods', async () => {
       const args = {
-        origin: 'channelId',
-        connectedAddresses: [] as CaipAccountId[],
         scope: 'tron:728126428' as CaipChainId,
-        requestId: 1,
         method: 'tron_unknownMethod',
         params: {},
+        callMultichainEngine: jest.fn(),
       };
 
       await expect(
