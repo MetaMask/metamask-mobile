@@ -2987,6 +2987,15 @@ describe('PredictHome', () => {
         ).toEqual([]);
       });
 
+      it('shows no Kalshi onboarding banner', async () => {
+        const view = renderPredictNext(false, { venueId });
+        await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+        expect(
+          view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+        ).not.toBeOnTheScreen();
+      });
+
       it('opens Portfolio for the Active Venue', async () => {
         const view = renderPredictNext(false, { venueId });
         await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);

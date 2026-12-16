@@ -24,7 +24,7 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       );
 
       const timer = new TimerHelper(
-        'Time since the user taps Money until content is visible',
+        'Money tap → Money home content',
         // Android base calibrated from Dec 2–9 2026 TestMu HyperExecute Pixel 8 Pro
         // runs (27 runs: median ~4.6s, range 2.5s–8.6s, ~7.5s p90; +15% margin = 8625ms).
         // iOS stays wide until an iOS baseline exists.

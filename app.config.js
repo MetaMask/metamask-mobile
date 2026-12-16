@@ -23,6 +23,10 @@ const CODE_SIGNING_KEYIDS = {
 };
 
 const IS_FLASK = process.env.METAMASK_BUILD_TYPE === 'flask';
+const IS_PERF_OR_E2E_BUILD =
+  process.env.IS_PERFORMANCE_TEST === 'true' ||
+  process.env.METAMASK_ENVIRONMENT === 'e2e';
+const OTA_UPDATES_ENABLED = !IS_PERF_OR_E2E_BUILD && Boolean(PROJECT_ID);
 // MM_APP_VARIANT=internal is the side-by-side MetaMask Internal app (builds.yml *-internal builds)
 const IS_INTERNAL_VARIANT =
   !IS_FLASK && process.env.MM_APP_VARIANT === 'internal';
@@ -103,12 +107,13 @@ module.exports = {
     owner: 'metamask',
     runtimeVersion: RUNTIME_VERSION,
     updates: {
+      enabled: OTA_UPDATES_ENABLED,
       codeSigningCertificate: CODE_SIGNING_CERTS[OTA_ENV],
       codeSigningMetadata: {
         keyid: CODE_SIGNING_KEYIDS[OTA_ENV],
         alg: 'rsa-v1_5-sha256',
       },
-      url: UPDATE_URL,
+      ...(UPDATE_URL ? { url: UPDATE_URL } : {}),
     },
     extra: {
       eas: {
