@@ -6,6 +6,7 @@ import {
   renderBridgeViewWithTokenSelector,
 } from '../../../../../../tests/component-view/renderers/bridge';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import type { ReactTestInstance } from 'react-test-renderer';
 import { strings } from '../../../../../../locales/i18n';
 import { toSentenceCase } from '../../../../../util/string';
 import React from 'react';
@@ -1133,7 +1134,7 @@ describeForPlatforms('BridgeView', () => {
     // The delete key's own icon tree carries the base Text responder props
     // React Native 0.88 puts on every pressable-capable Text, so scope the
     // walk to the ancestors above the delete key component.
-    let keypadBoundary = keypadDeleteButton;
+    let keypadBoundary: ReactTestInstance | null = keypadDeleteButton;
     while (
       keypadBoundary &&
       keypadBoundary.type?.name !== 'KeypadDeleteButton'
