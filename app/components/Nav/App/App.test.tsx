@@ -2165,6 +2165,28 @@ describe('App', () => {
       });
     });
 
+    it('renders a restored flat Webview route on AppFlow', async () => {
+      const routeState = {
+        index: 0,
+        routes: [
+          {
+            name: Routes.WEBVIEW.MAIN,
+            params: { url: 'https://example.com/help' },
+          },
+        ],
+      };
+
+      const { getByTestId, navigationRef } = renderAppAtRoute(routeState);
+
+      await waitFor(() => {
+        expect(getByTestId('mock-webview')).toBeOnTheScreen();
+      });
+      expect(navigationRef.getCurrentRoute()?.params).toEqual({
+        url: 'https://example.com/help',
+        isModal: true,
+      });
+    });
+
     it('registers the QR tab switcher on AppFlow', async () => {
       const routeState = {
         index: 1,
