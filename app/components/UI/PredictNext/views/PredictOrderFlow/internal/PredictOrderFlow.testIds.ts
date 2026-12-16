@@ -16,6 +16,7 @@ export const PredictOrderFlowTestIds = {
   QUICK_AMOUNT: (amount: string) => `predict-order-flow-quick-${amount}`,
   QUICK_CONTRACT: (key: string) => `predict-order-flow-quick-contract-${key}`,
   HELD_CONTRACTS: 'predict-order-flow-held-contracts',
+  OPPOSITE_POSITION_NOTE: 'predict-order-flow-opposite-position-note',
   NET_PROCEEDS_LINE: 'predict-order-flow-net-proceeds-line',
   NET_PROCEEDS_INFO_ICON: 'predict-order-flow-net-proceeds-info-icon',
   CONTRACTS_INPUT_ERROR: 'predict-order-flow-contracts-input-error',
