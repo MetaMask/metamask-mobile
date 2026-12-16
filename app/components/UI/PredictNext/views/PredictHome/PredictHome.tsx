@@ -50,17 +50,16 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
+import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
-import {
-  KalshiWalletActivationCard,
-  useHomeKalshiActivationStatus,
-} from '../../walletActivation';
+import { useHomeKalshiActivationStatus } from '../../walletActivation';
 import { usePredictAccountReadiness } from '../../accountReadiness';
 import { useVenueActionGuard } from '../../venueRestrictions';
 import { HomeBalanceSlot } from './internal/HomeBalanceSlot';
 import {
   getHomeBalanceState,
   getHomePortfolioMode,
+  holdsFunds,
 } from './internal/homePortfolioMode';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
@@ -595,15 +594,17 @@ const PredictHomeView = ({
     refreshActivationStatus().catch(() => undefined);
   }, [refreshActivationStatus]);
   const accountReadiness = usePredictAccountReadiness(venueId);
-  const portfolioMode = getHomePortfolioMode(accountReadiness);
-  // An account that is not set up has no balance or Positions to read, and
-  // reading them would only fail.
-  const isPortfolioReadable = portfolioMode === 'ready';
-  const summaryQuery = usePortfolioSummary(venueId, {
-    enabled: isPortfolioReadable,
+  // The Summary is read whatever the readiness: an account that holds funds
+  // keeps its balance and actions even when readiness says it is not set up
+  // (PRED-1711 hid them). Its failure shows only to a ready account.
+  const summaryQuery = usePortfolioSummary(venueId);
+  const portfolioMode = getHomePortfolioMode(accountReadiness, {
+    holdsFunds: holdsFunds(summaryQuery.data),
   });
+  // An account that is not set up and holds nothing has no Positions to
+  // read, and reading them would only fail.
   const openPositions = useOpenPositionCount(venueId, {
-    enabled: isPortfolioReadable,
+    enabled: portfolioMode === 'ready',
   });
   const venueGuard = useVenueActionGuard(venueId);
   const shownEventCount = useMemo(
@@ -631,8 +632,17 @@ const PredictHomeView = ({
 
   // Predict Home Viewed: on each focus, once the catalog and the section
   // reads have settled, so sections_rendered says what the user saw.
+  // For an account that is not ready, the Summary decides whether it holds
+  // funds and so what the balance slot shows: wait for its read, unless it is
+  // paused offline.
+  const isFundsCheckInFlight =
+    portfolioMode !== 'ready' &&
+    summaryQuery.isPending &&
+    summaryQuery.fetchStatus === 'fetching';
   const isHomeSettled =
-    capabilities.status !== 'loading' && reads.every((read) => !read.isLoading);
+    capabilities.status !== 'loading' &&
+    reads.every((read) => !read.isLoading) &&
+    !isFundsCheckInFlight;
   const hasCategories = useMemo(
     () => resolveHomeCategories(capabilities).length > 0,
     [capabilities],
@@ -789,12 +799,14 @@ const PredictHomeView = ({
                   />
                 }
               />
-              <GetStartedBanner setupGuard={venueGuard} />
-              <KalshiWalletActivationCard
-                venueId={venueId}
-                setupGuard={venueGuard}
-                activationStatus={activationStatus}
-              />
+              {/* The onboarding banner follows the Kalshi KYC state, so
+                  another Venue's Home never reads Kalshi for it. */}
+              {venueId === KALSHI_VENUE_ID ? (
+                <GetStartedBanner
+                  setupGuard={venueGuard}
+                  activationStatus={activationStatus}
+                />
+              ) : null}
               {portfolioMode === 'ready' ? (
                 <PortfolioActions
                   variant={portfolioVariant}

@@ -17,6 +17,8 @@ import {
   type Order,
   type OrderFill,
   type AccountState,
+  type MarginAdjustmentLimits,
+  type SubscribeMarginAdjustmentLimitsParams,
 } from '@metamask/perps-controller';
 import { trace, TraceName, TraceOperation } from '../../../../util/trace';
 import { PERPS_CUF_TAG } from '../constants/perpsCufTags';
@@ -368,6 +370,7 @@ describe('PerpsStreamManager', () => {
             bestAsk: '50100',
             spread: '200',
             markPrice: '50050',
+            oraclePrice: '50060',
             isTradable: true,
           },
         ];
@@ -396,12 +399,41 @@ describe('PerpsStreamManager', () => {
           bestAsk: '50100',
           spread: '200',
           markPrice: '50050',
+          oraclePrice: '50060',
           funding: undefined,
           openInterest: undefined,
           volume24h: undefined,
           isTradable: true,
         },
       });
+    });
+  });
+
+  it('delivers and replays only the requested venue price for a shared symbol', () => {
+    mockSubscribeToPrices.mockReturnValue(jest.fn());
+    const lighterCallback = jest.fn();
+    testStreamManager.prices.subscribeToSymbols({
+      symbols: ['BTC'],
+      providerId: 'lighter',
+      callback: lighterCallback,
+    });
+    const { callback } = mockSubscribeToPrices.mock.calls[0][0];
+    callback([{ symbol: 'BTC', providerId: 'hyperliquid', price: '100' }]);
+    expect(lighterCallback).not.toHaveBeenCalled();
+
+    callback([{ symbol: 'BTC', providerId: 'lighter', price: '200' }]);
+    expect(lighterCallback).toHaveBeenCalledWith({
+      BTC: expect.objectContaining({ providerId: 'lighter', price: '200' }),
+    });
+
+    const cachedCallback = jest.fn();
+    testStreamManager.prices.subscribeToSymbols({
+      symbols: ['BTC'],
+      providerId: 'hyperliquid',
+      callback: cachedCallback,
+    });
+    expect(cachedCallback).toHaveBeenCalledWith({
+      BTC: expect.objectContaining({ providerId: 'hyperliquid', price: '100' }),
     });
   });
 
@@ -519,6 +551,7 @@ describe('PerpsStreamManager', () => {
           bestAsk: undefined,
           spread: undefined,
           markPrice: undefined,
+          oraclePrice: undefined,
           funding: undefined,
           openInterest: undefined,
           volume24h: undefined,
@@ -619,6 +652,7 @@ describe('PerpsStreamManager', () => {
           bestAsk: undefined,
           spread: undefined,
           markPrice: undefined,
+          oraclePrice: undefined,
           funding: undefined,
           openInterest: undefined,
           volume24h: undefined,
@@ -4628,6 +4662,46 @@ describe('PerpsStreamManager', () => {
   });
 
   describe('TopOfBookStreamChannel', () => {
+    it('shares a symbol subscription while keeping venue books separate', () => {
+      mockSubscribeToPrices.mockReturnValue(jest.fn());
+      const hyperliquid = jest.fn();
+      const lighter = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+        callback: hyperliquid,
+      });
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback: lighter,
+      });
+      const { callback } = mockSubscribeToPrices.mock.calls[0][0];
+
+      callback([
+        {
+          symbol: 'BTC',
+          providerId: 'hyperliquid',
+          bestBid: '100',
+          bestAsk: '101',
+        },
+        {
+          symbol: 'BTC',
+          providerId: 'lighter',
+          bestBid: '200',
+          bestAsk: '201',
+        },
+      ]);
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
+      expect(hyperliquid).toHaveBeenCalledWith(
+        expect.objectContaining({ bestBid: '100', bestAsk: '101' }),
+      );
+      expect(lighter).toHaveBeenCalledWith(
+        expect.objectContaining({ bestBid: '200', bestAsk: '201' }),
+      );
+    });
+
     it('subscribes to top of book with includeOrderBook flag', () => {
       const callback = jest.fn();
 
@@ -5345,6 +5419,114 @@ describe('PerpsStreamManager', () => {
     });
   });
 
+  describe('MarginLimitsStreamChannel', () => {
+    const limits: MarginAdjustmentLimits = {
+      status: 'available',
+      maxAdd: '315.35',
+      maxRemove: '12.5',
+    };
+    const closeStream = jest.fn();
+    const openStream = jest.fn<
+      () => void,
+      [SubscribeMarginAdjustmentLimitsParams]
+    >();
+    const subscribe = (symbol = 'BTC') => {
+      const callback = jest.fn();
+      const unsubscribe = testStreamManager.marginLimits.subscribeToSymbol({
+        symbol,
+        providerId: 'hyperliquid',
+        callback,
+      });
+      return { callback, unsubscribe };
+    };
+    const streamFor = (index: number) => openStream.mock.calls[index][0];
+
+    beforeEach(() => {
+      openStream.mockReset().mockReturnValue(closeStream);
+      mockEngine.context.PerpsController.subscribeToMarginAdjustmentLimits =
+        openStream;
+    });
+
+    it('shares one Core stream between subscribers of a position', () => {
+      const first = subscribe();
+      streamFor(0).callback(limits);
+
+      const second = subscribe();
+
+      expect(openStream).toHaveBeenCalledTimes(1);
+      expect(streamFor(0)).toMatchObject({
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+      });
+      expect(first.callback).toHaveBeenLastCalledWith(limits);
+      expect(second.callback).toHaveBeenLastCalledWith(limits);
+    });
+
+    it('closes the Core stream after the last subscriber leaves', () => {
+      const first = subscribe();
+      const second = subscribe();
+
+      first.unsubscribe();
+      expect(closeStream).not.toHaveBeenCalled();
+      second.unsubscribe();
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+    });
+
+    it('delivers limits only to subscribers of that position', () => {
+      const btc = subscribe('BTC');
+      const eth = subscribe('ETH');
+
+      streamFor(1).callback(limits);
+
+      expect(eth.callback).toHaveBeenLastCalledWith(limits);
+      expect(btc.callback).not.toHaveBeenCalledWith(limits);
+    });
+
+    it('drops the limits on a stream error and opens only that stream again', () => {
+      const btc = subscribe('BTC');
+      subscribe('ETH');
+      streamFor(0).callback(limits);
+
+      streamFor(0).onError?.(new Error('closed'));
+      expect(btc.callback).toHaveBeenLastCalledWith(undefined);
+      testStreamManager.marginLimits.reopenFailed();
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+      expect(openStream).toHaveBeenCalledTimes(3);
+      expect(streamFor(2)).toMatchObject({ symbol: 'BTC' });
+    });
+
+    it('keeps healthy streams when asked to reopen failed ones', () => {
+      subscribe();
+      streamFor(0).callback(limits);
+
+      testStreamManager.marginLimits.reopenFailed();
+
+      expect(openStream).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the limits and ignores the closed stream after clearCache', () => {
+      const { callback } = subscribe();
+      streamFor(0).callback(limits);
+
+      testStreamManager.marginLimits.clearCache();
+      streamFor(0).callback(limits);
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+      expect(callback).toHaveBeenLastCalledWith(undefined);
+    });
+
+    it('opens the stream again on reconnect', () => {
+      const { callback } = subscribe();
+
+      testStreamManager.marginLimits.reconnect();
+      streamFor(1).callback(limits);
+
+      expect(callback).toHaveBeenLastCalledWith(limits);
+    });
+  });
+
   describe('PositionStreamChannel.updatePositionTPSLOptimistic', () => {
     let mockPositionsSubscribe: jest.Mock;
     let mockPositionsUnsubscribe: jest.Mock;
@@ -5437,7 +5619,7 @@ describe('PerpsStreamManager', () => {
           symbol: 'ETH',
           takeProfitPrice: '3300',
           stopLossPrice: undefined,
-          takeProfitCount: 1,
+          takeProfitCount: 0,
           stopLossCount: 0,
         }),
       ]);
@@ -5498,7 +5680,7 @@ describe('PerpsStreamManager', () => {
           takeProfitPrice: undefined,
           stopLossPrice: '2700',
           takeProfitCount: 0,
-          stopLossCount: 1,
+          stopLossCount: 0,
         }),
       ]);
 
@@ -5557,8 +5739,8 @@ describe('PerpsStreamManager', () => {
           symbol: 'ETH',
           takeProfitPrice: '3300',
           stopLossPrice: '2700',
-          takeProfitCount: 1,
-          stopLossCount: 1,
+          takeProfitCount: 0,
+          stopLossCount: 0,
         }),
       ]);
 
@@ -5622,8 +5804,73 @@ describe('PerpsStreamManager', () => {
           symbol: 'ETH',
           takeProfitPrice: undefined,
           stopLossPrice: undefined,
-          takeProfitCount: 0,
-          stopLossCount: 0,
+          takeProfitCount: 1,
+          stopLossCount: 1,
+        }),
+      ]);
+
+      unsubscribe();
+    });
+
+    it('keeps the controller trigger counts when a position has several legs', async () => {
+      let positionCallback:
+        | ((positions: ReturnType<typeof createMockPosition>[]) => void)
+        | null = null;
+      mockPositionsSubscribe.mockImplementation(
+        (params: {
+          callback: (
+            positions: ReturnType<typeof createMockPosition>[],
+          ) => void;
+        }) => {
+          positionCallback = params.callback;
+          return mockPositionsUnsubscribe;
+        },
+      );
+
+      const callback = jest.fn();
+
+      const unsubscribe = testStreamManager.positions.subscribe({
+        callback,
+        throttleMs: 0,
+      });
+
+      await waitFor(() => {
+        expect(mockPositionsSubscribe).toHaveBeenCalled();
+      });
+
+      // Send initial position with two TP legs and one SL
+      const initialPosition = createMockPosition({
+        takeProfitPrice: undefined,
+        stopLossPrice: '2500',
+        takeProfitCount: 2,
+        stopLossCount: 1,
+      });
+      act(() => {
+        positionCallback?.([initialPosition]);
+      });
+
+      await waitFor(() => {
+        expect(callback).toHaveBeenCalledWith([initialPosition]);
+      });
+
+      callback.mockClear();
+
+      // Apply optimistic update to one TP leg
+      act(() => {
+        testStreamManager.positions.updatePositionTPSLOptimistic(
+          'ETH',
+          '3300',
+          '2600',
+        );
+      });
+
+      expect(callback).toHaveBeenCalledWith([
+        expect.objectContaining({
+          symbol: 'ETH',
+          takeProfitPrice: '3300',
+          stopLossPrice: '2600',
+          takeProfitCount: 2,
+          stopLossCount: 1,
         }),
       ]);
 
@@ -5688,8 +5935,8 @@ describe('PerpsStreamManager', () => {
         symbol: 'ETH',
         takeProfitPrice: '3300',
         stopLossPrice: '2700',
-        takeProfitCount: 1,
-        stopLossCount: 1,
+        takeProfitCount: 0,
+        stopLossCount: 0,
       });
 
       // Verify BTC position was NOT updated (should keep original values)
@@ -5849,8 +6096,8 @@ describe('PerpsStreamManager', () => {
           leverage: { type: 'isolated', value: 20 },
           takeProfitPrice: '3400',
           stopLossPrice: '2800',
-          takeProfitCount: 1,
-          stopLossCount: 1,
+          takeProfitCount: 0,
+          stopLossCount: 0,
         }),
       ]);
 
@@ -7630,7 +7877,8 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
       const byVenue = Object.fromEntries(updated.map((p) => [p.providerId, p]));
       // Only the edited venue's position shows the optimistic TP/SL.
       expect(byVenue.lighter.takeProfitPrice).toBe('55000');
-      expect(byVenue.lighter.takeProfitCount).toBe(1);
+      // The trigger count stays the controller's until the next stream push.
+      expect(byVenue.lighter.takeProfitCount).toBe(0);
       expect(byVenue.hyperliquid.takeProfitPrice).toBeNull();
       expect(byVenue.hyperliquid.takeProfitCount).toBe(0);
     });
