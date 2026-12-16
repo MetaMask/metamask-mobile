@@ -235,14 +235,16 @@ export const createWatchlistQueryCache = ({
   let unsubscribe: (() => void) | undefined;
   let scheduled = false;
   let generation = 0;
-  const heldKeyHashes = new Set<string>();
+  // Counted, not a Set: batches can overlap, so one mutation settling must not
+  // un-hold a key another mutation is still optimistically editing.
+  const heldKeyCounts = new Map<string, number>();
 
   const isFresh = (updatedAt: number): boolean =>
     now() - updatedAt < WATCHLIST_QUERY_CACHE_TTL_MS;
 
   const resetSession = (): void => {
     generation += 1;
-    heldKeyHashes.clear();
+    heldKeyCounts.clear();
   };
 
   const collectEntries = (
@@ -260,7 +262,7 @@ export const createWatchlistQueryCache = ({
       if (query.state.data === undefined) {
         continue;
       }
-      if (heldKeyHashes.has(JSON.stringify(query.queryKey))) {
+      if (heldKeyCounts.has(JSON.stringify(query.queryKey))) {
         // The query holds speculative data; neither write it nor let its
         // absence delete the last confirmed snapshot.
         deferred = true;
@@ -387,12 +389,19 @@ export const createWatchlistQueryCache = ({
     getGeneration: () => generation,
     hold(queryKeys) {
       for (const queryKey of queryKeys) {
-        heldKeyHashes.add(JSON.stringify(queryKey));
+        const hash = JSON.stringify(queryKey);
+        heldKeyCounts.set(hash, (heldKeyCounts.get(hash) ?? 0) + 1);
       }
     },
     release(queryClient, queryKeys) {
       for (const queryKey of queryKeys) {
-        heldKeyHashes.delete(JSON.stringify(queryKey));
+        const hash = JSON.stringify(queryKey);
+        const remaining = (heldKeyCounts.get(hash) ?? 0) - 1;
+        if (remaining > 0) {
+          heldKeyCounts.set(hash, remaining);
+        } else {
+          heldKeyCounts.delete(hash);
+        }
       }
       if (!unsubscribe) {
         return;

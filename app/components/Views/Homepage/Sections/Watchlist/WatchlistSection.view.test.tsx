@@ -126,6 +126,8 @@ describeForPlatforms('WatchlistSection', () => {
         expect(await findByTestId(getRowTestId(assetId))).toBeOnTheScreen();
       }
 
+      await waitFor(() => expect(pendingRefreshes.length).toBeGreaterThan(0));
+
       await act(async () => {
         for (const reject of pendingRefreshes) {
           reject(new Error('refresh failed'));

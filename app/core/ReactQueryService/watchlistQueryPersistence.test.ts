@@ -396,6 +396,33 @@ describe('createWatchlistQueryCache', () => {
     cache.stop();
   });
 
+  it('keeps a key held until every overlapping edit releases it', async () => {
+    const queryClient = createQueryClient();
+    const storage = createStorage();
+    const queryKey = tokenWatchlistQueryKeys.hydratedFor(ACCOUNT_GROUP_ID);
+    const cache = createWatchlistQueryCache({
+      storage,
+      logger: jest.fn(),
+    });
+    cache.start(queryClient);
+
+    cache.hold([queryKey]);
+    cache.hold([queryKey]);
+    queryClient.setQueryData(queryKey, TOKENS);
+    await flushMicrotasks();
+
+    cache.release(queryClient, [queryKey]);
+    await flushMicrotasks();
+
+    expect(storage.write).not.toHaveBeenCalled();
+
+    cache.release(queryClient, [queryKey]);
+    await flushMicrotasks();
+
+    expect(storage.write).toHaveBeenCalledTimes(1);
+    cache.stop();
+  });
+
   it('drops a scheduled write after the session is cleared', async () => {
     const queryClient = createQueryClient();
     const storage = createStorage();
