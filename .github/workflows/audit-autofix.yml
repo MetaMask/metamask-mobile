@@ -23,6 +23,9 @@ on:
   # Daily sweep for issues that arrived while another autofix PR was open.
   schedule:
     - cron: '0 8 * * *'
+  # TEMPORARY (pre-merge rehearsal, drop before review): run live from this branch.
+  push:
+    branches: [ci/audit-autofix]
 
 permissions: {}
 
@@ -435,7 +438,8 @@ jobs:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           ACTIONS_TOKEN: ${{ github.token }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # TEMPORARY (pre-merge rehearsal, drop before review): the test PR targets this branch.
+          DEFAULT_BRANCH: ci/audit-autofix
           PR_NUMBER: ${{ needs.fix.outputs.pr-number }}
           PR_BRANCH: ${{ needs.fix.outputs.pr-branch }}
           PR_SHA: ${{ needs.fix.outputs.pr-sha }}
