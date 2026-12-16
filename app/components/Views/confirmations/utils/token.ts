@@ -99,19 +99,22 @@ const cachedFetchTokenDetails = memoize(
   getTokenDetailsCacheKey,
 );
 
-export const memoizedGetTokenStandardAndDetails = (
-  params: TokenStandardAndDetailsParams,
-): Promise<TokenStandardAndDetailsResult> => {
-  if (!params.tokenAddress) {
-    return Promise.resolve({});
-  }
-  // Without a network client id the lookup uses the selected network, which
-  // can change, so neither the result nor an in-flight request is shared.
-  if (!params.networkClientId) {
-    return fetchTokenDetails(params);
-  }
-  return cachedFetchTokenDetails(params);
-};
+export const memoizedGetTokenStandardAndDetails = Object.assign(
+  (
+    params: TokenStandardAndDetailsParams,
+  ): Promise<TokenStandardAndDetailsResult> => {
+    if (!params.tokenAddress) {
+      return Promise.resolve({});
+    }
+    // Without a network client id the lookup uses the selected network, which
+    // can change, so neither the result nor an in-flight request is shared.
+    if (!params.networkClientId) {
+      return fetchTokenDetails(params);
+    }
+    return cachedFetchTokenDetails(params);
+  },
+  { cache: cachedFetchTokenDetails.cache },
+);
 
 /**
  * Fetches the decimals for the given token address.
