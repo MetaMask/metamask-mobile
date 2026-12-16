@@ -504,7 +504,7 @@
     "@metamask/snaps-sdk": "^13.0.1",
     "@metamask/snaps-utils": "^12.6.6",
     "@metamask/social-controllers": "^5.0.1",
-    "@metamask/solana-wallet-snap": "^7.3.0",
+    "@metamask/solana-wallet-snap": "^7.5.0",
     "@metamask/solana-wallet-standard": "^0.6.0",
     "@metamask/stake-sdk": "^3.4.0",
     "@metamask/stellar-wallet-snap": "^2.2.0",

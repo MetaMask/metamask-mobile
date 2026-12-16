@@ -1,19 +1,37 @@
 import { useCallback } from 'react';
-import { TrxScope } from '@metamask/keyring-api';
+import { BtcScope, SolScope, TrxScope, XlmScope } from '@metamask/keyring-api';
 import { CaipAssetType, CaipChainId } from '@metamask/utils';
 
 import { AssetType } from '../../../types/token';
 import { useSendContext } from '../../../context/send-context';
 import { useBalance } from '../useBalance';
-import { getTronMaxSendableAmountWithFallback } from './getTronMaxSendableAmountWithFallback';
+import { getBitcoinMaxSendableAmount } from './getBitcoinMaxSendableAmount';
+import { getSolanaMaxSendableAmount } from './getSolanaMaxSendableAmount';
+import { getStellarMaxSendableAmount } from './getStellarMaxSendableAmount';
+import { getTronMaxSendableAmount } from './getTronMaxSendableAmount';
 import type { GetMaxSendableAmount } from './types';
+
+// keyring-api exposes `XlmScope.Pubnet` and `XlmScope.Testnet`; Futurenet is
+// not part of the enum yet, so it is registered by its CAIP chain id.
+const STELLAR_FUTURENET_SCOPE = 'stellar:futurenet' as CaipChainId;
 
 const MAX_SENDABLE_AMOUNT_GETTERS: Partial<
   Record<CaipChainId, GetMaxSendableAmount>
 > = {
-  [TrxScope.Mainnet]: getTronMaxSendableAmountWithFallback,
-  [TrxScope.Nile]: getTronMaxSendableAmountWithFallback,
-  [TrxScope.Shasta]: getTronMaxSendableAmountWithFallback,
+  [SolScope.Mainnet]: getSolanaMaxSendableAmount,
+  [SolScope.Devnet]: getSolanaMaxSendableAmount,
+  [SolScope.Testnet]: getSolanaMaxSendableAmount,
+  [BtcScope.Mainnet]: getBitcoinMaxSendableAmount,
+  [BtcScope.Testnet]: getBitcoinMaxSendableAmount,
+  [BtcScope.Testnet4]: getBitcoinMaxSendableAmount,
+  [BtcScope.Signet]: getBitcoinMaxSendableAmount,
+  [BtcScope.Regtest]: getBitcoinMaxSendableAmount,
+  [XlmScope.Pubnet]: getStellarMaxSendableAmount,
+  [XlmScope.Testnet]: getStellarMaxSendableAmount,
+  [STELLAR_FUTURENET_SCOPE]: getStellarMaxSendableAmount,
+  [TrxScope.Mainnet]: getTronMaxSendableAmount,
+  [TrxScope.Nile]: getTronMaxSendableAmount,
+  [TrxScope.Shasta]: getTronMaxSendableAmount,
 };
 
 /**
