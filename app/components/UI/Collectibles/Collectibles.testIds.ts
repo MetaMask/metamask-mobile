@@ -31,6 +31,7 @@ export const collectiblesTestIds = {
   buySheetClose: 'collectibles-buy-sheet-close',
   buySheetSkeleton: 'collectibles-buy-sheet-skeleton',
   revealedCard: 'collectibles-revealed-card',
+  cardDetails: 'collectibles-card-details',
   packDetail: 'collectibles-pack-detail',
   packDetailSkeleton: 'collectibles-pack-detail-skeleton',
   packDetailEmpty: 'collectibles-pack-detail-empty',
