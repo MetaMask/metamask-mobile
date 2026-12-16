@@ -17,6 +17,8 @@ jest.mock('react-native-performance', () => {
     default: {
       measure: jest.fn(),
       getEntriesByName: jest.fn(),
+      timeOrigin: 0,
+      now: jest.fn(() => 0),
     },
     PerformanceObserver: jest.fn(),
   };
