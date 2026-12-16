@@ -68,21 +68,14 @@ export const findPerpsMarketRow = (
   );
 };
 
-/**
- * Resolves the market shown on the market details screen (Lite and Pro) from
- * the route and the markets catalog.
- *
- * - Symbols match case-insensitively (deep links can differ in case).
- * - Rows without a `providerId` count as the caller's default exchange.
- * - A row without a `providerId` takes Lighter when the route names Lighter.
- */
-export const resolvePerpsMarket = <
-  TRouteMarket extends Partial<PerpsMarketData> | undefined,
->(
-  params: PerpsMarketLookupParams & {
-    routeMarket: TRouteMarket;
-    markets: readonly PerpsMarketData[];
-  },
+type ResolveParams<TRouteMarket> = PerpsMarketLookupParams & {
+  routeMarket: TRouteMarket;
+  markets: readonly PerpsMarketData[];
+};
+
+/** One lookup: the route market, or its catalog row, with the Lighter stamp. */
+const resolveRow = <TRouteMarket extends Partial<PerpsMarketData> | undefined>(
+  params: ResolveParams<TRouteMarket>,
 ): TRouteMarket | PerpsMarketData => {
   const { routeMarket } = params;
   const effectiveProviderId = getEffectiveProviderId(params);
@@ -99,4 +92,54 @@ export const resolvePerpsMarket = <
 
   // Callers get back the type they routed with, or a full catalog row.
   return withLighterFallback as TRouteMarket | PerpsMarketData;
+};
+
+export interface ResolvedPerpsMarket<TRouteMarket> {
+  /**
+   * Which market this is: the routed row, enriched from the catalog on its own
+   * exchange. The route's exchange never changes it, so watchlist, recently
+   * viewed, analytics and related markets keep the grouped row (with `venues`).
+   */
+  identity: TRouteMarket | PerpsMarketData;
+  /**
+   * The market on the exchange to show and trade: `identity`'s row on the
+   * route's exchange when the route names one.
+   */
+  venueMarket: TRouteMarket | PerpsMarketData;
+  /** Effective exchange: route, then the routed row's own, then the default. */
+  providerId: PerpsProviderType | undefined;
+  /** Whether the full catalog is needed to resolve `venueMarket`. */
+  needsCatalog: boolean;
+  /** True when the catalog supplied `venueMarket`. */
+  isCatalogMatch: boolean;
+}
+
+/**
+ * Resolves the market shown on the market details screen (Lite and Pro) from
+ * the route and the markets catalog. The route's `market` decides identity;
+ * the route's `providerId` decides only the exchange.
+ *
+ * - Symbols match case-insensitively (deep links can differ in case).
+ * - Rows without a `providerId` count as the caller's default exchange.
+ * - A row without a `providerId` takes Lighter when the route names Lighter.
+ */
+export const resolvePerpsMarket = <
+  TRouteMarket extends Partial<PerpsMarketData> | undefined,
+>(
+  params: ResolveParams<TRouteMarket>,
+): ResolvedPerpsMarket<TRouteMarket> => {
+  const needsCatalog = needsPerpsMarketCatalog(params);
+  const venueMarket = resolveRow(params);
+  const identity =
+    params.routeProviderId === undefined
+      ? venueMarket
+      : resolveRow({ ...params, routeProviderId: undefined });
+
+  return {
+    identity,
+    venueMarket,
+    providerId: getEffectiveProviderId(params),
+    needsCatalog,
+    isCatalogMatch: needsCatalog && findPerpsMarketRow(params) !== undefined,
+  };
 };

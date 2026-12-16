@@ -1691,6 +1691,37 @@ describe('PerpsProMarketView', () => {
       expect(mockRecordMarketViewed).toHaveBeenCalledWith('ETH');
     });
 
+    it('records the routed grouped market when a Lite pick carries another exchange', () => {
+      const venues = [
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+        { symbol: 'BTC', providerId: 'lighter' },
+      ];
+      mockRouteParams = {
+        market: {
+          symbol: 'BTC',
+          price: '$90,000.00',
+          name: 'Bitcoin',
+          maxLeverage: '40x',
+          providerId: 'hyperliquid',
+          marketKey: 'btc',
+          venues,
+        } as MockRouteParams['market'],
+        providerId: 'lighter',
+      };
+      mockUsePerpsMarketsImpl.mockImplementation(() => ({
+        markets: [{ symbol: 'BTC', providerId: 'lighter', maxLeverage: '10x' }],
+        isLoading: false,
+        error: null,
+        hasResolvedInitialData: true,
+        refresh: jest.fn(),
+        isRefreshing: false,
+      }));
+
+      renderView();
+
+      expect(mockRecordMarketViewed).toHaveBeenCalledWith('BTC', 'btc', venues);
+    });
+
     it('does not record a view when there is no market', () => {
       mockRouteParams = {};
 

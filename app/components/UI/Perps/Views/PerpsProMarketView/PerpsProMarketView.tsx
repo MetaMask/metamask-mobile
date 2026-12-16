@@ -61,14 +61,9 @@ import {
   usePerpsMarketDetailSession,
 } from '../../hooks/usePerpsMarketDetailSession';
 import { usePerpsMarketDetailLiveMeasurement } from '../../hooks/usePerpsMarketDetailLiveMeasurement';
-import { usePerpsMarkets } from '../../hooks/usePerpsMarkets';
+import { usePerpsMarketRoute } from '../../hooks/usePerpsMarketRoute';
 import { usePerpsMarketHeaderActions } from '../../hooks/usePerpsMarketHeaderActions';
 import type { PerpsOrderPriceField } from '../../hooks/usePerpsOrderForm';
-import {
-  findPerpsMarketRow,
-  needsPerpsMarketCatalog,
-  resolvePerpsMarket,
-} from '../../utils/resolvePerpsMarket';
 import { usePerpsProOrderBookExpanded } from '../../hooks/usePerpsProOrderBookExpanded';
 import { usePerpsProOrderBookPosition } from '../../hooks/usePerpsProOrderBookPosition';
 import { usePerpsRecordMarketViewed } from '../../hooks/usePerpsRecordMarketViewed';
@@ -81,7 +76,6 @@ import {
 import { selectPerpsChartPreferredCandlePeriod } from '../../selectors/chartPreferences';
 import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../selectors/featureFlags';
 import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccountAddress';
-import { selectPerpsOrderProvider } from '../../selectors/perpsController';
 import type { PerpsStackParamList } from '../../types/navigation';
 import {
   getPerpsChartAnalyticsProperties,
@@ -298,11 +292,6 @@ const PerpsProMarketView = ({
   const route =
     useRoute<RouteProp<PerpsStackParamList, 'PerpsMarketDetails'>>();
   const routeMarket = route.params?.market;
-  const defaultProviderId = useSelector(selectPerpsOrderProvider) ?? undefined;
-  const routeMarketProviderId = routeMarket?.providerId ?? defaultProviderId;
-  // An entry point that holds a specific exchange (e.g. a position card)
-  // passes it explicitly; it wins over the row's own exchange.
-  const routeProviderId = route.params?.providerId ?? routeMarketProviderId;
   const source = route.params?.source;
   const sourceSection = route.params?.source_section;
   const buttonLocation = route.params?.button_location;
@@ -311,43 +300,25 @@ const PerpsProMarketView = ({
   const initialDirection = route.params?.direction;
 
   // Some navigation sources (e.g. Recent Activity, deep links) pass minimal
-  // market data without `maxLeverage` — fetch the full markets list to
-  // enrich it, same as PerpsMarketDetailsView (Lite). Skipped once the route
-  // already has everything and no other exchange is requested.
-  const hasFormattedMaxLeverage = !needsPerpsMarketCatalog({
-    routeMarket,
-    routeProviderId,
-    defaultProviderId,
-  });
+  // market data without `maxLeverage` — the shared lookup fetches the full
+  // markets list to enrich it, same as PerpsMarketDetailsView (Lite).
   const {
-    markets,
+    identity,
+    venueMarket: market,
+    needsCatalog,
+    isCatalogMatch,
+    defaultProviderId,
     isLoading: areMarketsLoading,
     error: marketsError,
     hasResolvedInitialData: haveMarketsResolved = false,
-  } = usePerpsMarkets({
-    fullCatalog: true,
-    skipInitialFetch: hasFormattedMaxLeverage,
+  } = usePerpsMarketRoute({
+    routeMarket,
+    routeProviderId: route.params?.providerId,
   });
-  const enrichedMarket = useMemo(
-    () =>
-      findPerpsMarketRow({
-        routeMarket,
-        routeProviderId,
-        defaultProviderId,
-        markets,
-      }),
-    [defaultProviderId, markets, routeMarket, routeProviderId],
-  );
-  const market = useMemo(
-    () =>
-      resolvePerpsMarket({
-        routeMarket,
-        routeProviderId,
-        defaultProviderId,
-        markets,
-      }),
-    [defaultProviderId, markets, routeMarket, routeProviderId],
-  );
+  const routeMarketProviderId = routeMarket?.providerId ?? defaultProviderId;
+  // An entry point that holds a specific exchange (e.g. a position card)
+  // passes it explicitly; it wins over the row's own exchange.
+  const routeProviderId = route.params?.providerId ?? routeMarketProviderId;
   const { isOrderBookExpanded, setOrderBookExpanded } =
     usePerpsProOrderBookExpanded();
   const isOrderBookCollapsed = !isOrderBookExpanded;
@@ -603,13 +574,7 @@ const PerpsProMarketView = ({
 
   const chartContextKey = `${marketSectionContextKey}|${selectedCandlePeriod}|${configuredChartLibrary}`;
   const marketSectionState = resolveProMarketSectionState(
-    Boolean(
-      currentSymbol &&
-        (hasFormattedMaxLeverage ||
-          (enrichedMarket?.symbol === currentSymbol &&
-            (enrichedMarket.providerId ?? defaultProviderId) ===
-              currentProviderId)),
-    ),
+    Boolean(currentSymbol && (!needsCatalog || isCatalogMatch)),
     Boolean(marketsError),
     areMarketsLoading || !haveMarketsResolved,
   );
@@ -650,10 +615,7 @@ const PerpsProMarketView = ({
     },
     configuredChartLibrary,
     renderedChartLibrary: effectiveChartLibrary,
-    marketSource: resolveProMarketSource(
-      hasFormattedMaxLeverage,
-      Boolean(enrichedMarket),
-    ),
+    marketSource: resolveProMarketSource(!needsCatalog, isCatalogMatch),
     surfaceTrigger: generationTrigger,
     entrySource: source,
     sections: detailSections,
@@ -677,15 +639,15 @@ const PerpsProMarketView = ({
     handleFavoritePress,
     handlePerpsModeChange,
   } = usePerpsMarketHeaderActions({
-    symbol: market?.symbol,
-    marketKey: market?.marketKey,
+    symbol: identity?.symbol,
+    marketKey: identity?.marketKey,
     venues:
-      market && 'venues' in market
-        ? (market.venues as readonly PerpsMarketData[] | undefined)
+      identity && 'venues' in identity
+        ? (identity.venues as readonly PerpsMarketData[] | undefined)
         : undefined,
   });
 
-  usePerpsRecordMarketViewed(market);
+  usePerpsRecordMarketViewed(identity);
 
   if (!market?.symbol) {
     return (

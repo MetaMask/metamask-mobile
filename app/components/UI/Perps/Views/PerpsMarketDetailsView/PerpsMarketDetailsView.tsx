@@ -119,10 +119,7 @@ import PerpsPostToFeedButton from '../../components/PerpsPostToFeedButton';
 import { usePerpsSocialEnabled } from '../../hooks/usePerpsSocialEnabled';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import { usePerpsTradeVenue } from '../../hooks/usePerpsTradeVenue';
-import {
-  needsPerpsMarketCatalog,
-  resolvePerpsMarket,
-} from '../../utils/resolvePerpsMarket';
+import { usePerpsMarketRoute } from '../../hooks/usePerpsMarketRoute';
 import PerpsTradeOnRow from '../../components/PerpsTradeOnSheet/PerpsTradeOnRow';
 import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSheet';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
@@ -229,7 +226,6 @@ import { selectMarketInsightsPerpsEnabled } from '../../../../../selectors/featu
 import {
   selectPerpsDefaultProvider,
   selectPerpsEligibility,
-  selectPerpsOrderProvider,
 } from '../../selectors/perpsController';
 import { useComplianceGate } from '../../../Compliance';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
@@ -394,31 +390,16 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Get full market data from stream to ensure all fields (including maxLeverage) are available
   // This handles cases where navigation passes minimal market data (e.g., from Recent Activity)
   // Skip fetching if routeMarket has a formatted maxLeverage, unless it is HIP-3 without marketType.
-  // Same default Pro uses: the live order venue, which is the saved default
-  // in aggregated mode.
-  const defaultCandidateProvider =
-    useSelector(selectPerpsOrderProvider) ?? PROVIDER_CONFIG.DefaultProvider;
-  const needsEnrichment = needsPerpsMarketCatalog({
-    routeMarket,
-    routeProviderId,
-    defaultProviderId: defaultCandidateProvider,
-  });
   const needsMarketsForRelated =
     isRelatedMarketsEnabled && hasRelatedMarketsCategory(routeMarket);
-  const { markets } = usePerpsMarkets({
-    fullCatalog: true,
-    skipInitialFetch: !needsEnrichment && !needsMarketsForRelated,
+  // The route exchange (a "Trade on" pick) picks the venue through
+  // `usePerpsTradeVenue`; it never changes which market this screen is on.
+  const { identity: rowMarket, markets } = usePerpsMarketRoute({
+    routeMarket,
+    routeProviderId,
+    useRouteProvider: false,
+    alsoFetchCatalog: needsMarketsForRelated,
   });
-  const rowMarket = useMemo(
-    () =>
-      resolvePerpsMarket({
-        routeMarket,
-        routeProviderId,
-        defaultProviderId: defaultCandidateProvider,
-        markets,
-      }),
-    [defaultCandidateProvider, markets, routeMarket, routeProviderId],
-  );
 
   // Per-order venue state never switches the global provider or saved default.
   const {

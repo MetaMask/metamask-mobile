@@ -306,6 +306,7 @@ const mockIsNotificationsFeatureEnabled = jest.fn();
 // Mock route params that can be modified during tests
 const mockRouteParams: {
   market?: PerpsMarketData;
+  providerId?: PerpsProviderType;
   monitoringIntent?: {
     asset: string;
     monitor: 'orders' | 'positions' | 'both';
@@ -1108,6 +1109,7 @@ describe('PerpsMarketDetailsView', () => {
       maxLeverage: '40x',
     };
     mockComplianceState.isBlocked = false;
+    mockRouteParams.providerId = undefined;
     mockRouteParams.transactionActiveAbTests = undefined;
     mockRouteParams.source = undefined;
     mockRouteParams.source_section = undefined;
@@ -6354,6 +6356,53 @@ describe('PerpsMarketDetailsView', () => {
       rerender(renderView());
 
       expect(mockRecordMarketViewed).toHaveBeenCalledWith('ETH');
+    });
+
+    it('keeps the routed grouped market when the route names another exchange', () => {
+      const venues = [
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+        { symbol: 'BTC', providerId: 'lighter' },
+      ] as PerpsMarketData[];
+      const groupedMarket = {
+        symbol: 'BTC',
+        name: 'Bitcoin',
+        price: '$45,000.00',
+        change24h: '+$1,125.00',
+        change24hPercent: '+2.50%',
+        volume: '$1.23B',
+        maxLeverage: '50x',
+        providerId: 'hyperliquid',
+        marketKey: 'btc',
+        venues,
+      } as PerpsMarketData;
+      mockRouteParams.market = groupedMarket;
+      // A "Trade on" pick writes the exchange to the route.
+      mockRouteParams.providerId = 'lighter';
+      mockUsePerpsMarketsImpl.mockReturnValue({
+        markets: [
+          {
+            ...groupedMarket,
+            providerId: 'lighter',
+            marketKey: undefined,
+            venues: undefined,
+            maxLeverage: '25x',
+            volumeNumber: 1,
+          } as unknown as import('../../hooks/usePerpsMarkets').PerpsMarketRow,
+        ],
+        isLoading: false,
+        error: null,
+        refresh: jest.fn(),
+        isRefreshing: false,
+      });
+
+      renderWithProvider(
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>,
+        { state: initialState },
+      );
+
+      expect(mockRecordMarketViewed).toHaveBeenCalledWith('BTC', 'btc', venues);
     });
 
     it('does not record a view when there is no market', () => {

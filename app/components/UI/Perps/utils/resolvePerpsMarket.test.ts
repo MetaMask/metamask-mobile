@@ -76,7 +76,7 @@ describe('resolvePerpsMarket', () => {
     const routeMarket = buildMarket();
     const catalogRow = buildMarket({ price: '$999' });
 
-    const market = resolvePerpsMarket({
+    const { venueMarket: market } = resolvePerpsMarket({
       routeMarket,
       defaultProviderId: HYPERLIQUID,
       markets: [catalogRow],
@@ -89,7 +89,7 @@ describe('resolvePerpsMarket', () => {
     const routeMarket = { symbol: 'BTC' } as Partial<PerpsMarketData>;
     const catalogRow = buildMarket();
 
-    const market = resolvePerpsMarket({
+    const { venueMarket: market } = resolvePerpsMarket({
       routeMarket,
       defaultProviderId: HYPERLIQUID,
       markets: [catalogRow],
@@ -102,7 +102,7 @@ describe('resolvePerpsMarket', () => {
     const routeMarket = { symbol: 'KPEPE' } as Partial<PerpsMarketData>;
     const catalogRow = buildMarket({ symbol: 'kPEPE' });
 
-    const market = resolvePerpsMarket({
+    const { venueMarket: market } = resolvePerpsMarket({
       routeMarket,
       defaultProviderId: HYPERLIQUID,
       markets: [catalogRow],
@@ -115,7 +115,7 @@ describe('resolvePerpsMarket', () => {
     const hyperliquidRow = buildMarket();
     const lighterRow = buildMarket({ providerId: LIGHTER, price: '$101' });
 
-    const market = resolvePerpsMarket({
+    const { venueMarket: market } = resolvePerpsMarket({
       routeMarket: hyperliquidRow,
       routeProviderId: LIGHTER,
       defaultProviderId: HYPERLIQUID,
@@ -129,7 +129,7 @@ describe('resolvePerpsMarket', () => {
     const routeMarket = { symbol: 'BTC' } as Partial<PerpsMarketData>;
     const catalogRow = buildMarket({ providerId: undefined });
 
-    const market = resolvePerpsMarket({
+    const { venueMarket: market } = resolvePerpsMarket({
       routeMarket,
       defaultProviderId: HYPERLIQUID,
       markets: [catalogRow],
@@ -141,7 +141,7 @@ describe('resolvePerpsMarket', () => {
   it('falls back to the route market when the catalog has no match', () => {
     const routeMarket = { symbol: 'BTC' } as Partial<PerpsMarketData>;
 
-    const market = resolvePerpsMarket({
+    const { venueMarket: market } = resolvePerpsMarket({
       routeMarket,
       defaultProviderId: HYPERLIQUID,
       markets: [],
@@ -153,7 +153,7 @@ describe('resolvePerpsMarket', () => {
   it('stamps Lighter on a market without providerId when the route names Lighter', () => {
     const routeMarket = buildMarket({ providerId: undefined });
 
-    const market = resolvePerpsMarket({
+    const { venueMarket: market } = resolvePerpsMarket({
       routeMarket,
       routeProviderId: LIGHTER,
       defaultProviderId: HYPERLIQUID,
@@ -164,7 +164,7 @@ describe('resolvePerpsMarket', () => {
   });
 
   it('returns undefined when there is no route market', () => {
-    const market = resolvePerpsMarket({
+    const { venueMarket: market } = resolvePerpsMarket({
       routeMarket: undefined,
       defaultProviderId: HYPERLIQUID,
       markets: [],
@@ -221,5 +221,106 @@ describe('findPerpsMarketRow', () => {
         markets: [buildMarket()],
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('resolvePerpsMarket identity', () => {
+  const groupedRow = buildMarket({
+    marketKey: 'btc',
+    venues: [buildMarket(), buildMarket({ providerId: LIGHTER })],
+  } as Partial<PerpsMarketData>);
+  const lighterRow = buildMarket({ providerId: LIGHTER, price: '$101' });
+
+  it('keeps the routed row as identity when the route names another exchange', () => {
+    const { identity, venueMarket } = resolvePerpsMarket({
+      routeMarket: groupedRow,
+      routeProviderId: LIGHTER,
+      defaultProviderId: HYPERLIQUID,
+      markets: [buildMarket(), lighterRow],
+    });
+
+    expect(identity).toBe(groupedRow);
+    expect(venueMarket).toBe(lighterRow);
+  });
+
+  it('enriches the identity on the routed row exchange, not the route exchange', () => {
+    const routeMarket = { symbol: 'BTC' } as Partial<PerpsMarketData>;
+    const defaultRow = buildMarket();
+
+    const { identity } = resolvePerpsMarket({
+      routeMarket,
+      routeProviderId: LIGHTER,
+      defaultProviderId: HYPERLIQUID,
+      markets: [lighterRow, defaultRow],
+    });
+
+    expect(identity).toBe(defaultRow);
+  });
+
+  it('uses the same market for identity and venue when the route names no other exchange', () => {
+    const { identity, venueMarket } = resolvePerpsMarket({
+      routeMarket: groupedRow,
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+
+    expect(venueMarket).toBe(identity);
+  });
+
+  it('reports the effective exchange', () => {
+    expect(
+      resolvePerpsMarket({
+        routeMarket: groupedRow,
+        routeProviderId: LIGHTER,
+        defaultProviderId: HYPERLIQUID,
+        markets: [],
+      }).providerId,
+    ).toBe(LIGHTER);
+    expect(
+      resolvePerpsMarket({
+        routeMarket: { symbol: 'BTC' },
+        defaultProviderId: HYPERLIQUID,
+        markets: [],
+      }).providerId,
+    ).toBe(HYPERLIQUID);
+  });
+
+  it('flags a catalog match only when the catalog supplied the venue market', () => {
+    const complete = resolvePerpsMarket({
+      routeMarket: buildMarket(),
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+    const matched = resolvePerpsMarket({
+      routeMarket: { symbol: 'KPEPE' },
+      defaultProviderId: HYPERLIQUID,
+      markets: [buildMarket({ symbol: 'kPEPE' })],
+    });
+    const unmatched = resolvePerpsMarket({
+      routeMarket: { symbol: 'BTC' },
+      defaultProviderId: HYPERLIQUID,
+      markets: [],
+    });
+
+    expect(complete.isCatalogMatch).toBe(false);
+    expect(matched.isCatalogMatch).toBe(true);
+    expect(unmatched.isCatalogMatch).toBe(false);
+  });
+
+  it('exposes whether the catalog is needed', () => {
+    expect(
+      resolvePerpsMarket({
+        routeMarket: buildMarket(),
+        defaultProviderId: HYPERLIQUID,
+        markets: [],
+      }).needsCatalog,
+    ).toBe(false);
+    expect(
+      resolvePerpsMarket({
+        routeMarket: { symbol: 'BTC' },
+        defaultProviderId: HYPERLIQUID,
+        markets: [],
+      }).needsCatalog,
+    ).toBe(true);
   });
 });
