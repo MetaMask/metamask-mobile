@@ -252,4 +252,39 @@ describe('PredictMarketHistory with thin history', () => {
       view.queryByTestId(PredictMarketHistoryTestIds.CHART),
     ).not.toBeOnTheScreen();
   });
+
+  it('shows the empty state for a quoted standard Market with no history', () => {
+    mockHistoryPoints([]);
+    const view = render(
+      <PredictMarketHistory
+        venueId={venueId}
+        market={market}
+        isStandardEvent
+      />,
+    );
+
+    expect(
+      view.getByTestId(PredictMarketHistoryTestIds.EMPTY),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.CHART),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the empty state for quoted top Markets with no history', () => {
+    mockHistoryPoints([]);
+    const view = render(
+      <PredictTopMarketsHistory
+        venueId={venueId}
+        markets={[market, { ...market, id: 'market-2' as PredictEntityId }]}
+      />,
+    );
+
+    expect(
+      view.getByTestId(PredictMarketHistoryTestIds.EMPTY),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.CHART),
+    ).not.toBeOnTheScreen();
+  });
 });

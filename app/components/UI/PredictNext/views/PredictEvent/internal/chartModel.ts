@@ -205,16 +205,21 @@ const getTimeDomain = (
  * every point in the chart shares one timestamp, hold each one flat from there
  * to `now`, or just past it if the clock is behind. Any other chart keeps its
  * domain, and a lone point already draws flat across it in `clipToTimeDomain`.
+ *
+ * Expects normalized series: timestamps are unique within a series, so one
+ * with more than one point already has a span.
  */
 const holdZeroSpanSeriesFlat = (
   series: ChartSeries[],
   now: number,
 ): ChartSeries[] => {
-  const times = series.flatMap((entry) =>
-    entry.data.map((point) => point.time),
-  );
-  const [time] = times;
-  if (time === undefined || times.some((other) => other !== time)) {
+  const time = series[0]?.data[0]?.time;
+  if (
+    time === undefined ||
+    series.some(
+      (entry) => entry.data.length !== 1 || entry.data[0].time !== time,
+    )
+  ) {
     return series;
   }
 

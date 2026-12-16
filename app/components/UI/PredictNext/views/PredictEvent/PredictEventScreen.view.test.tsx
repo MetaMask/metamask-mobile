@@ -918,11 +918,19 @@ describe('PredictEventScreen', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows an empty state when Market history has no points', async () => {
+  it('shows an empty state when a quoted Market has no history', async () => {
+    const baseEvent = createEvent();
+    const quotedEvent = createEvent({
+      markets: baseEvent.markets.map((market) => ({
+        ...market,
+        lastPrice: '0.67' as PredictDecimal,
+        updatedAt: '2026-08-17T21:00:00.000Z' as PredictTimestamp,
+      })),
+    });
     mockPredictNextMessenger(
       (action: string, _venueId: string, id: string, range?: string) => {
         if (action === 'PredictMarketDataService:getEvent') {
-          return Promise.resolve(createEvent());
+          return Promise.resolve(quotedEvent);
         }
         if (action === 'PredictMarketDataService:getMarketHistory') {
           return Promise.resolve(createHistory(id, range, 0));

@@ -229,6 +229,54 @@ describe('createChartModel', () => {
     ]);
   });
 
+  it('holds a series flat when its repeated timestamp collapses to one point', () => {
+    const result = createChartModel({
+      ...chartOptions,
+      series: [
+        {
+          id: 'yes',
+          label: 'Yes',
+          color: 'blue',
+          data: [
+            { time: 100, value: 0.5 },
+            { time: 100, value: 0.6 },
+          ],
+        },
+      ],
+      now: 500,
+    });
+
+    expect(result?.timeDomain).toEqual([100, 500]);
+    expect(result?.series[0].data).toEqual([
+      { time: 100, value: 0.6 },
+      { time: 500, value: 0.6 },
+    ]);
+  });
+
+  it('spans single points at different timestamps without holding them to now', () => {
+    const result = createChartModel({
+      ...chartOptions,
+      series: [
+        {
+          id: 'yes',
+          label: 'Yes',
+          color: 'blue',
+          data: [{ time: 100, value: 0.6 }],
+        },
+        {
+          id: 'no',
+          label: 'No',
+          color: 'red',
+          data: [{ time: 200, value: 0.4 }],
+        },
+      ],
+      now: 900,
+    });
+
+    expect(result?.timeDomain).toEqual([100, 200]);
+    expect(result?.series[0].data).toEqual([{ time: 100, value: 0.6 }]);
+  });
+
   it('leaves the time domain alone when a single point sits inside a longer series', () => {
     const result = createChartModel({
       ...chartOptions,
