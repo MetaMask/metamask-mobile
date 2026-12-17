@@ -5,12 +5,13 @@ import {
   FilterButtonGroup,
   IconName,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../locales/i18n';
-import type { PackCategory } from '../types/packs';
-import { collectiblesTestIds } from '../Collectibles.testIds';
+import { strings } from '../../../../../locales/i18n';
+import type { PackCategory } from '../../types/packs';
+import { collectiblesTestIds } from '../../Collectibles.testIds';
 
 const allChipId = 'all';
 const categoryIconSize = 14;
+const style = { flex: 1, minWidth: 0 };
 
 interface Props {
   categories: PackCategory[];
@@ -29,6 +30,8 @@ export function PackCategoryFilter({
     <FilterButtonGroup
       value={activeId}
       variant="secondary"
+      style={style}
+      keyboardShouldPersistTaps="handled"
       onChange={(value) => onSelect(value === allChipId ? undefined : value)}
       accessibilityLabel={strings('collectibles.packs.categories')}
     >
