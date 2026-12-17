@@ -1,5 +1,6 @@
 import {
   buildEndpointMapConfig,
+  DEFAULT_ALLOWED_TARGET_DOMAINS,
   EndpointMapService,
   type EndpointMapServiceDeps,
 } from '@metamask/config-registry-controller/endpoint-map';
@@ -14,6 +15,10 @@ import {
   readEndpointMapEnv,
 } from './config';
 import { resolveHost } from './dnsResolver';
+import {
+  requestNativeEndpointMapSync,
+  startNativeEndpointMapSync,
+} from './nativeSync';
 import { wrapProbeFetchWithRemoteStub } from './stubRemoteEndpointMapFetch';
 import { isDeviceOnline, subscribeToNetworkTriggers } from './triggers';
 
@@ -33,9 +38,11 @@ const probeFetchWithOptionalRemoteStub = wrapProbeFetchWithRemoteStub(
   isEndpointMapRemoteStubEnabled,
 );
 
+const endpointMapConfig = buildEndpointMapConfig(readEndpointMapEnv());
+
 /** App-wide endpoint map. Inert until `start()` and when the feature is off. */
 export const endpointMapService = new EndpointMapService({
-  config: buildEndpointMapConfig(readEndpointMapEnv()),
+  config: endpointMapConfig,
   cirruswayKey: CIRRUSWAY_KEY,
   bundledRemoteMap: bundledChinaMap,
   resolveHost,
@@ -54,6 +61,8 @@ export const endpointMapService = new EndpointMapService({
       StorageWrapper.setItem(REMOTE_CACHE_PERSISTENCE_KEY, value, {
         emitEvent: false,
       }).catch(() => undefined);
+      // A remote refresh replaces the China rules without switching maps.
+      requestNativeEndpointMapSync();
     },
   },
   subscribe: subscribeToNetworkTriggers,
@@ -62,3 +71,15 @@ export const endpointMapService = new EndpointMapService({
     Logger.log(`[EndpointMap] ${context}`, error.message);
   },
 });
+
+/**
+ * Mirrors the active map to the native image, XHR, and cold-start prefetch
+ * transports. Call after `endpointMapService.start()`.
+ */
+export function startEndpointMapNativeSync(): void {
+  startNativeEndpointMapSync(endpointMapService, {
+    allowedTargetDomains:
+      endpointMapConfig.allowedTargetDomains ?? DEFAULT_ALLOWED_TARGET_DOMAINS,
+    cirruswayKey: CIRRUSWAY_KEY,
+  });
+}

@@ -47,7 +47,11 @@ import {
   startLatencyMonitoring,
 } from '../util/deviceCapability/latencyStore';
 import { createEndpointMapFetch } from '@metamask/config-registry-controller/endpoint-map';
-import { endpointMapService, setEndpointMapProbeFetch } from './EndpointMap';
+import {
+  endpointMapService,
+  setEndpointMapProbeFetch,
+  startEndpointMapNativeSync,
+} from './EndpointMap';
 import { wrapSendWithEndpointMapRequestLog } from './EndpointMap/requestDebugLog';
 
 /**
@@ -242,6 +246,7 @@ function installProductionNitroFetch(): void {
   // Starts detection (no-op when the feature is off) and loads the persisted
   // map before the prefetches below are registered.
   endpointMapService.start();
+  startEndpointMapNativeSync();
   const _g = globalThis as unknown as {
     Headers: typeof NitroHeaders;
     Request: typeof Request;

@@ -9,6 +9,7 @@ import {
 } from '@metamask/superstruct';
 import axios from 'axios';
 import { ACTIONS } from '../../../../constants/deeplinks';
+import { endpointMapAxiosConfig } from '../../../../core/EndpointMap/axiosFetch';
 import { isMetaMaskUniversalLink } from '../../../../core/DeeplinkManager/util/deeplinks';
 
 export interface PerpsOutreachContact {
@@ -129,6 +130,7 @@ export async function fetchPerpsOutreachBanner({
     const response = await axios.get<unknown>(
       buildPerpsOutreachUrl(endpoint, { profileId, address, locale }),
       {
+        ...endpointMapAxiosConfig,
         signal,
         // Only a response the endpoint sent is an answer worth caching.
         // `validateStatus` rejects 5xx so axios raises them like transport

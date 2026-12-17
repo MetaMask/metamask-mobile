@@ -18,6 +18,7 @@ import {
   setOhlcvPagination,
 } from '../core/state';
 import type { OHLCVBar } from '../core/types';
+import { requestOhlcvPageFromRN, type OhlcvPage } from './ohlcvProxy';
 
 export const OHLCV_BASE_URL = 'https://price.api.cx.metamask.io/v3/ohlcv-chart';
 
@@ -74,9 +75,9 @@ export async function fetchOlderBarsFromPriceApi(
   }
   const url = `${OHLCV_BASE_URL}/${pag.assetId}?${params.join('&')}`;
 
-  let response: Response;
+  let page: OhlcvPage;
   try {
-    response = await fetch(url);
+    page = await requestOhlcvPageFromRN(url);
   } catch (error) {
     if (generation !== getOhlcvGeneration()) {
       return { olderBars: [], noData: true };
@@ -85,21 +86,15 @@ export async function fetchOlderBarsFromPriceApi(
     return { olderBars: [], noData: true };
   }
 
-  if (!response.ok) {
+  if (page.status < 200 || page.status >= 300) {
     if (generation !== getOhlcvGeneration()) {
       return { olderBars: [], noData: true };
     }
-    reportErrorToRN(new Error(`OHLCV API error: ${response.status}`));
+    reportErrorToRN(new Error(`OHLCV API error: ${page.status}`));
     return { olderBars: [], noData: true };
   }
 
-  let parsed: PriceApiResponse;
-  try {
-    parsed = (await response.json()) as PriceApiResponse;
-  } catch (error) {
-    reportErrorToRN(error);
-    return { olderBars: [], noData: true };
-  }
+  const parsed = page.body as PriceApiResponse | null | undefined;
 
   if (generation !== getOhlcvGeneration()) {
     return { olderBars: [], noData: true };

@@ -79,19 +79,27 @@ class AppDelegate: ExpoAppDelegate {
     RNBranch.branch.checkPasteboardOnInstall()
     RNBranch.initSession(launchOptions: launchOptions, isReferrable: true)
 
+    MMEndpointMapInstallNativeHooks()
+
     // Seed native prefetch queue before JS loads (iOS fires it automatically via
     // NitroBootstrap.mm on UIApplicationDidFinishLaunchingNotification).
     // Covers first-launch since JS-side prefetchOnAppStart() only runs after first JS execution.
     // Feature flags omitted — environment value isn't available natively;
     // JS registers the correct URL after its first run.
-    NitroAutoPrefetcher.registerPrefetch(
-      withUrl: "https://phishing-detection.api.cx.metamask.io/v1/stalelist",
-      prefetchKey: "phishing-stalelist",
-      headers: [:])
-    NitroAutoPrefetcher.registerPrefetch(
-      withUrl: "https://client-side-detection.api.cx.metamask.io/v1/request-blocklist",
-      prefetchKey: "phishing-c2-blocklist",
-      headers: [:])
+    // Registration replaces the entry with the same key (including the one JS
+    // registered), so the URL must follow the persisted endpoint map.
+    let endpointMap = MMEndpointMapStore.sharedStore
+    let startupPrefetches = [
+      ("https://phishing-detection.api.cx.metamask.io/v1/stalelist", "phishing-stalelist"),
+      ("https://client-side-detection.api.cx.metamask.io/v1/request-blocklist", "phishing-c2-blocklist"),
+    ]
+    for (url, prefetchKey) in startupPrefetches {
+      let target = endpointMap.rewrite(url)
+      NitroAutoPrefetcher.registerPrefetch(
+        withUrl: target,
+        prefetchKey: prefetchKey,
+        headers: endpointMap.headers(for: target))
+    }
 
     // Setup Braze
     if let brazeApiKey = Bundle.main.object(forInfoDictionaryKey: "braze_api_key") as? String,

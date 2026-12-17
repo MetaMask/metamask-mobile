@@ -150,4 +150,26 @@ describe('parseWebViewMessage', () => {
       ).toBeNull();
     });
   });
+
+  describe('FETCH_OHLCV_PAGE_REQUEST', () => {
+    it('parses the request id and URL', () => {
+      const payload = {
+        requestId: 'ohlcv-1',
+        url: 'https://price.api.cx.metamask.io/v3/ohlcv-chart/a',
+      };
+
+      expect(
+        parseWebViewMessage({ type: 'FETCH_OHLCV_PAGE_REQUEST', payload }),
+      ).toEqual({ type: 'FETCH_OHLCV_PAGE_REQUEST', payload });
+    });
+
+    it('returns null when the URL is missing', () => {
+      expect(
+        parseWebViewMessage({
+          type: 'FETCH_OHLCV_PAGE_REQUEST',
+          payload: { requestId: 'ohlcv-1' },
+        }),
+      ).toBeNull();
+    });
+  });
 });

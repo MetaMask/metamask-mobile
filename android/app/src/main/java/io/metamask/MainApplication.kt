@@ -14,6 +14,8 @@ import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
+import com.facebook.react.modules.network.OkHttpClientProvider
+import okhttp3.OkHttpClient
 
 import expo.modules.ApplicationLifecycleDispatcher
 import expo.modules.ExpoReactHostFactory.getDefaultReactHost
@@ -26,6 +28,10 @@ import io.metamask.nativeModules.BrazePushPackage
 import io.metamask.nativeModules.NotificationPackage
 import io.metamask.nativeModules.PrivacyCoverPackage
 import io.metamask.nativeModules.DnsResolverPackage
+import io.metamask.nativeModules.EndpointMapInterceptor
+import io.metamask.nativeModules.EndpointMapPackage
+import io.metamask.nativeModules.EndpointMapRedirectGuard
+import io.metamask.nativeModules.EndpointMapStore
 import io.metamask.nativeModules.HermesProfiler.HermesProfilerPackage
 import com.braze.Braze
 import com.braze.BrazeActivityLifecycleCallbackListener
@@ -53,6 +59,7 @@ class MainApplication : Application(), ShareApplication, ReactApplication {
                 add(PrivacyCoverPackage())
                 add(BrazePushPackage())
                 add(DnsResolverPackage())
+                add(EndpointMapPackage())
                 if (BuildConfig.IS_PERFORMANCE_TEST) {
                     add(HermesProfilerPackage())
                 }
@@ -100,18 +107,19 @@ class MainApplication : Application(), ShareApplication, ReactApplication {
             WebView.setWebContentsDebuggingEnabled(true)
         }
 
+        EndpointMapStore.load(this)
+        installEndpointMapHttpClient()
+
         try {
-            AutoPrefetcher.registerPrefetch(
-                this,
+            // Registration replaces the entry with the same key (including the one JS
+            // registered), so the URL must follow the persisted endpoint map.
+            registerStartupPrefetch(
                 "https://phishing-detection.api.cx.metamask.io/v1/stalelist",
                 "phishing-stalelist",
-                emptyMap(),
             )
-            AutoPrefetcher.registerPrefetch(
-                this,
+            registerStartupPrefetch(
                 "https://client-side-detection.api.cx.metamask.io/v1/request-blocklist",
                 "phishing-c2-blocklist",
-                emptyMap(),
             )
             AutoPrefetcher.prefetchOnStart(this)
         } catch (_: Throwable) {
@@ -122,6 +130,27 @@ class MainApplication : Application(), ShareApplication, ReactApplication {
 
         registerActivityLifecycleCallbacks(BrazeActivityLifecycleCallbackListener())
         ApplicationLifecycleDispatcher.onApplicationCreate(this)
+    }
+
+    private fun registerStartupPrefetch(url: String, prefetchKey: String) {
+        val target = EndpointMapStore.rewrite(url)
+        AutoPrefetcher.registerPrefetch(this, target, prefetchKey, EndpointMapStore.headersFor(target))
+    }
+
+    /**
+     * Routes React Native's OkHttp clients (XHR, WebSocket, Fresco, expo-image's Glide
+     * loader) through the endpoint map. Must run before React Native initializes.
+     * Every client derives from one base so they share a single HTTP cache instance:
+     * OkHttp must not open two caches on the same directory.
+     */
+    private fun installEndpointMapHttpClient() {
+        val baseClient: OkHttpClient by lazy {
+            OkHttpClientProvider.createClientBuilder(applicationContext)
+                .addInterceptor(EndpointMapInterceptor())
+                .addNetworkInterceptor(EndpointMapRedirectGuard())
+                .build()
+        }
+        OkHttpClientProvider.setOkHttpClientFactory { baseClient.newBuilder().build() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

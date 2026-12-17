@@ -3751,14 +3751,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Charts/AdvancedChart/webview/src/pagination/__tests__/priceApi.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    },
-    "typescript/promise-function-async": {
-      "count": 7
-    }
-  },
   "app/components/UI/Charts/AdvancedChart/webview/src/pagination/__tests__/rnBacked.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 13

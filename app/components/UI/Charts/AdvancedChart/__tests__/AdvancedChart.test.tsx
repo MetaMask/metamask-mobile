@@ -1,6 +1,6 @@
 import React from 'react';
 import { Linking, StyleSheet } from 'react-native';
-import { render, act, within } from '@testing-library/react-native';
+import { render, act, waitFor, within } from '@testing-library/react-native';
 import AdvancedChart, { isSafeExternalUrl } from '../AdvancedChart';
 import {
   ChartType,
@@ -463,6 +463,40 @@ describe('AdvancedChart', () => {
         },
       }),
     );
+  });
+
+  it('answers FETCH_OHLCV_PAGE_REQUEST with the page fetched on the app fetch', async () => {
+    const url =
+      'https://price.api.cx.metamask.io/v3/ohlcv-chart/eip155:1/slip44:60?nextCursor=abc';
+    const body = { data: [], nextCursor: null, hasNext: false };
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => body,
+    } as unknown as Response);
+    const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({
+            type: 'FETCH_OHLCV_PAGE_REQUEST',
+            payload: { requestId: 'ohlcv-1', url },
+          }),
+        },
+      });
+    });
+
+    await waitFor(() =>
+      expect(mockPostMessage).toHaveBeenCalledWith(
+        JSON.stringify({
+          type: 'FETCH_OHLCV_PAGE_RESPONSE',
+          payload: { requestId: 'ohlcv-1', status: 200, body },
+        }),
+      ),
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(url, expect.any(Object));
+    fetchSpy.mockRestore();
   });
 
   it('does not send stale data when ohlcvSeriesKey changes; waits for fresh data', () => {

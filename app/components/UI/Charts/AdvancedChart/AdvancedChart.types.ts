@@ -222,7 +222,8 @@ export type RNToWebViewMessageType =
   | 'SET_THEME_COLORS'
   | 'FOCUS_TIME'
   | 'PULSE_TRADE_MARKER'
-  | 'FETCH_OLDER_BARS_RESPONSE';
+  | 'FETCH_OLDER_BARS_RESPONSE'
+  | 'FETCH_OHLCV_PAGE_RESPONSE';
 
 export type WebViewToRNMessageType =
   | 'CHART_READY'
@@ -235,7 +236,8 @@ export type WebViewToRNMessageType =
   | 'AVATAR_MARKER_PRESSED'
   | 'ERROR'
   | 'DEBUG'
-  | 'FETCH_OLDER_BARS_REQUEST';
+  | 'FETCH_OLDER_BARS_REQUEST'
+  | 'FETCH_OHLCV_PAGE_REQUEST';
 
 export interface OHLCVPaginationConfig {
   nextCursor: string | null;
@@ -299,6 +301,24 @@ export interface FetchOlderBarsResponse {
   seriesGeneration: number;
   bars: OHLCVBar[];
   noData?: boolean;
+  error?: string;
+}
+
+/**
+ * WebView request for a Price API OHLCV page. RN fetches it so the endpoint
+ * map applies, and answers with FETCH_OHLCV_PAGE_RESPONSE.
+ */
+export interface FetchOhlcvPageRequest {
+  requestId: string;
+  url: string;
+}
+
+export interface FetchOhlcvPageResponse {
+  requestId: string;
+  /** HTTP status; absent when `error` is set. */
+  status?: number;
+  /** Parsed JSON body of a 2xx response. */
+  body?: unknown;
   error?: string;
 }
 
@@ -414,7 +434,8 @@ export type RNToWebViewMessage =
   | { type: 'SET_THEME_COLORS'; payload: SetThemeColorsPayload }
   | { type: 'FOCUS_TIME'; payload: FocusTimePayload }
   | { type: 'PULSE_TRADE_MARKER'; payload: PulseTradeMarkerPayload }
-  | { type: 'FETCH_OLDER_BARS_RESPONSE'; payload: FetchOlderBarsResponse };
+  | { type: 'FETCH_OLDER_BARS_RESPONSE'; payload: FetchOlderBarsResponse }
+  | { type: 'FETCH_OHLCV_PAGE_RESPONSE'; payload: FetchOhlcvPageResponse };
 
 export interface IndicatorAddedPayload {
   name: IndicatorType;
@@ -484,7 +505,8 @@ export type WebViewToRNMessage =
   | { type: 'CHART_TRADINGVIEW_CLICKED'; payload?: { url?: string } }
   | { type: 'ERROR'; payload: ErrorPayload }
   | { type: 'DEBUG'; payload: { message: string } }
-  | { type: 'FETCH_OLDER_BARS_REQUEST'; payload: FetchOlderBarsRequest };
+  | { type: 'FETCH_OLDER_BARS_REQUEST'; payload: FetchOlderBarsRequest }
+  | { type: 'FETCH_OHLCV_PAGE_REQUEST'; payload: FetchOhlcvPageRequest };
 
 // ============================================
 // Message parsing / runtime narrowing
@@ -673,6 +695,12 @@ export function parseWebViewMessage(raw: unknown): WebViewToRNMessage | null {
         },
       };
     }
+
+    case 'FETCH_OHLCV_PAGE_REQUEST':
+      if (typeof obj.requestId === 'string' && typeof obj.url === 'string') {
+        return { type, payload: { requestId: obj.requestId, url: obj.url } };
+      }
+      return null;
 
     default:
       return null;

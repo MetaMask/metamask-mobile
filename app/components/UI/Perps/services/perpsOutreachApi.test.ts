@@ -266,6 +266,23 @@ describe('fetchPerpsOutreachBanner', () => {
     ).rejects.toBe(cancellation);
   });
 
+  it('sends the request on the fetch adapter so the endpoint map applies', async () => {
+    mockAxiosGet.mockResolvedValue({
+      status: 200,
+      data: { show: false, banner: null },
+    });
+
+    await fetchPerpsOutreachBanner({ endpoint: ENDPOINT, address: '0xabc' });
+
+    expect(mockAxiosGet).toHaveBeenCalledWith(
+      `${ENDPOINT}?address=0xabc`,
+      expect.objectContaining({
+        adapter: 'fetch',
+        env: expect.objectContaining({ Request: null, Response: null }),
+      }),
+    );
+  });
+
   it('forwards the abort signal', async () => {
     const controller = new AbortController();
     mockAxiosGet.mockResolvedValue({

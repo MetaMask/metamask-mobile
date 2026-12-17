@@ -2,12 +2,19 @@
  * @jest-environment jsdom
  */
 import { fetchOlderBarsFromPriceApi, OHLCV_BASE_URL } from '../priceApi';
+import { requestOhlcvPageFromRN } from '../ohlcvProxy';
 import {
   __resetStateForTests,
   bumpOhlcvGeneration,
   getOhlcvData,
   setOhlcvPagination,
 } from '../../core/state';
+
+jest.mock('../ohlcvProxy', () => ({
+  requestOhlcvPageFromRN: jest.fn(),
+}));
+
+const mockRequestPage = jest.mocked(requestOhlcvPageFromRN);
 
 interface MockBridge {
   postMessage: jest.Mock<void, [string]>;
@@ -21,26 +28,22 @@ const installRNBridge = (): MockBridge => {
   return bridge;
 };
 
-const mockFetchOk = (body: unknown): jest.Mock =>
-  jest.fn().mockResolvedValue({
-    ok: true,
-    json: () => Promise.resolve(body),
-  } as Response);
+const mockPageOk = (body: unknown): void => {
+  mockRequestPage.mockResolvedValue({ status: 200, body });
+};
 
 describe('pagination/priceApi', () => {
   beforeEach(() => {
     __resetStateForTests();
+    mockRequestPage.mockReset();
     delete (window as unknown as { ReactNativeWebView?: unknown })
       .ReactNativeWebView;
-  });
-
-  afterEach(() => {
-    delete (globalThis as { fetch?: typeof fetch }).fetch;
   });
 
   it('returns noData when there is no cursor', async () => {
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
     expect(result).toEqual({ olderBars: [], noData: true });
+    expect(mockRequestPage).not.toHaveBeenCalled();
   });
 
   it('returns noData when hasMore is false', async () => {
@@ -54,27 +57,25 @@ describe('pagination/priceApi', () => {
     expect(result).toEqual({ olderBars: [], noData: true });
   });
 
-  it('fetches older bars via the Price API and merges them into state', async () => {
+  it('requests older bars through RN and merges them into state', async () => {
     setOhlcvPagination({
       nextCursor: 'abc=',
       hasMore: true,
       assetId: 'eip155:1/slip44:60',
       vsCurrency: 'usd',
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = mockFetchOk({
+    mockPageOk({
       data: [
         { timestamp: 50, open: 1, high: 2, low: 0.5, close: 1.5, volume: 100 },
         { timestamp: 80, open: 2, high: 3, low: 1.5, close: 2.5, volume: 200 },
       ],
       nextCursor: 'def=',
       hasNext: true,
-    }) as unknown as typeof fetch;
+    });
 
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
 
-    expect(
-      (globalThis as unknown as { fetch?: jest.Mock }).fetch,
-    ).toHaveBeenCalledWith(
+    expect(mockRequestPage).toHaveBeenCalledWith(
       `${OHLCV_BASE_URL}/eip155:1/slip44:60?nextCursor=abc%3D&vsCurrency=usd`,
     );
     expect(result.olderBars).toHaveLength(2);
@@ -89,22 +90,19 @@ describe('pagination/priceApi', () => {
       assetId: 'a',
       vsCurrency: 'usd',
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = jest
-      .fn()
-      .mockImplementation(() => {
-        bumpOhlcvGeneration();
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({ data: [], nextCursor: null, hasNext: false }),
-        } as Response);
-      }) as unknown as typeof fetch;
+    mockRequestPage.mockImplementation(async () => {
+      bumpOhlcvGeneration();
+      return {
+        status: 200,
+        body: { data: [], nextCursor: null, hasNext: false },
+      };
+    });
 
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
     expect(result).toEqual({ olderBars: [], noData: true });
   });
 
-  it('reports network failures to RN and returns noData', async () => {
+  it('reports request failures to RN and returns noData', async () => {
     const bridge = installRNBridge();
     setOhlcvPagination({
       nextCursor: 'abc',
@@ -112,15 +110,32 @@ describe('pagination/priceApi', () => {
       assetId: 'a',
       vsCurrency: null,
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = jest
-      .fn()
-      .mockRejectedValue(new Error('offline')) as unknown as typeof fetch;
+    mockRequestPage.mockRejectedValue(new Error('offline'));
 
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
     expect(result).toEqual({ olderBars: [], noData: true });
     expect(bridge.postMessage).toHaveBeenCalledWith(
       expect.stringContaining('"message":"offline"'),
     );
+  });
+
+  it('returns noData silently when generation is stale on a request failure', async () => {
+    const bridge = installRNBridge();
+    setOhlcvPagination({
+      nextCursor: 'abc',
+      hasMore: true,
+      assetId: 'a',
+      vsCurrency: 'usd',
+    });
+    mockRequestPage.mockImplementation(async () => {
+      bumpOhlcvGeneration();
+      throw new Error('offline');
+    });
+
+    const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
+
+    expect(result).toEqual({ olderBars: [], noData: true });
+    expect(bridge.postMessage).not.toHaveBeenCalled();
   });
 
   it('only returns bars strictly older than oldestAtDefer', async () => {
@@ -130,14 +145,14 @@ describe('pagination/priceApi', () => {
       assetId: 'a',
       vsCurrency: 'usd',
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = mockFetchOk({
+    mockPageOk({
       data: [
         { timestamp: 50, open: 1, high: 1, low: 1, close: 1 },
         { timestamp: 150, open: 1, high: 1, low: 1, close: 1 },
       ],
       nextCursor: null,
       hasNext: false,
-    }) as unknown as typeof fetch;
+    });
 
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
     expect(result.olderBars).toHaveLength(1);
@@ -152,13 +167,7 @@ describe('pagination/priceApi', () => {
       assetId: 'a',
       vsCurrency: 'usd',
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = jest
-      .fn()
-      .mockResolvedValue({
-        ok: false,
-        status: 429,
-        json: () => Promise.resolve({}),
-      } as unknown as Response) as unknown as typeof fetch;
+    mockRequestPage.mockResolvedValue({ status: 429, body: undefined });
 
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
 
@@ -176,45 +185,15 @@ describe('pagination/priceApi', () => {
       assetId: 'a',
       vsCurrency: 'usd',
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = jest
-      .fn()
-      .mockImplementation(() => {
-        bumpOhlcvGeneration();
-        return Promise.resolve({
-          ok: false,
-          status: 500,
-          json: () => Promise.resolve({}),
-        } as unknown as Response);
-      }) as unknown as typeof fetch;
-
-    const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
-
-    expect(result).toEqual({ olderBars: [], noData: true });
-    // Should NOT report error because generation changed
-    expect(bridge.postMessage).not.toHaveBeenCalled();
-  });
-
-  it('reports JSON parse failure to RN and returns noData', async () => {
-    const bridge = installRNBridge();
-    setOhlcvPagination({
-      nextCursor: 'abc',
-      hasMore: true,
-      assetId: 'a',
-      vsCurrency: 'usd',
+    mockRequestPage.mockImplementation(async () => {
+      bumpOhlcvGeneration();
+      return { status: 500, body: undefined };
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = jest
-      .fn()
-      .mockResolvedValue({
-        ok: true,
-        json: () => Promise.reject(new Error('Unexpected token')),
-      } as unknown as Response) as unknown as typeof fetch;
 
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
 
     expect(result).toEqual({ olderBars: [], noData: true });
-    expect(bridge.postMessage).toHaveBeenCalledWith(
-      expect.stringContaining('"message":"Unexpected token"'),
-    );
+    expect(bridge.postMessage).not.toHaveBeenCalled();
   });
 
   it('reports invalid payload when data is not an array', async () => {
@@ -225,11 +204,31 @@ describe('pagination/priceApi', () => {
       assetId: 'a',
       vsCurrency: 'usd',
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = mockFetchOk({
+    mockPageOk({
       data: 'not-an-array',
       nextCursor: null,
       hasNext: false,
-    }) as unknown as typeof fetch;
+    });
+
+    const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
+
+    expect(result).toEqual({ olderBars: [], noData: true });
+    expect(bridge.postMessage).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '"message":"OHLCV API response: invalid payload"',
+      ),
+    );
+  });
+
+  it('reports invalid payload when the body is missing', async () => {
+    const bridge = installRNBridge();
+    setOhlcvPagination({
+      nextCursor: 'abc',
+      hasMore: true,
+      assetId: 'a',
+      vsCurrency: 'usd',
+    });
+    mockRequestPage.mockResolvedValue({ status: 200, body: undefined });
 
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
 
@@ -248,17 +247,11 @@ describe('pagination/priceApi', () => {
       assetId: 'eip155:1/slip44:60',
       vsCurrency: null,
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = mockFetchOk({
-      data: [],
-      nextCursor: null,
-      hasNext: false,
-    }) as unknown as typeof fetch;
+    mockPageOk({ data: [], nextCursor: null, hasNext: false });
 
     await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
 
-    const calledUrl = (
-      (globalThis as unknown as { fetch?: jest.Mock }).fetch as jest.Mock
-    ).mock.calls[0][0] as string;
+    const calledUrl = mockRequestPage.mock.calls[0][0];
     expect(calledUrl).toBe(
       `${OHLCV_BASE_URL}/eip155:1/slip44:60?nextCursor=abc`,
     );
@@ -272,16 +265,11 @@ describe('pagination/priceApi', () => {
       assetId: 'a',
       vsCurrency: 'usd',
     });
-    (globalThis as { fetch?: typeof fetch }).fetch = mockFetchOk({
-      data: [],
-      nextCursor: null,
-      hasNext: false,
-    }) as unknown as typeof fetch;
+    mockPageOk({ data: [], nextCursor: null, hasNext: false });
 
     const result = await fetchOlderBarsFromPriceApi({ oldestAtDefer: 100 });
 
     expect(result).toEqual({ olderBars: [], noData: true });
-    // State should remain empty — prependOhlcvBars was never called
     expect(getOhlcvData()).toHaveLength(0);
   });
 });

@@ -14,6 +14,10 @@ every user. There is no locale split and no settings switch.
   `dnsResolver.ts`, `triggers.ts`)
 - Native DNS module: `ios/MetaMask/NativeModules/DnsResolver/DnsResolverModule.m`,
   `android/app/src/main/java/io/metamask/nativeModules/DnsResolver*.kt`
+- Native host map (images, XHR, cold-start prefetch):
+  `app/core/EndpointMap/nativeSync.ts`,
+  `ios/MetaMask/NativeModules/EndpointMap/`,
+  `android/app/src/main/java/io/metamask/nativeModules/EndpointMap*.kt`
 
 ## How it works
 
@@ -61,9 +65,11 @@ serves them:
 
 The edge does not rewrite response bodies, so absolute URLs inside responses
 (for example icons on `static.cx.metamask.io`) still depend on the client-side
-map. Images loaded outside `fetch` are phase 2 (see below).
+map. Native image loaders apply it too (see below).
 
-## Covered transports (phase 1)
+## Covered transports
+
+Phase 1:
 
 - `global.fetch` (nitro-fetch), including controller traffic and the Infura
   mainnet RPC (persisted network state keeps the `*.infura.io` URL).
@@ -73,10 +79,59 @@ map. Images loaded outside `fetch` are phase 2 (see below).
   a later switch.
 - Startup prefetch registration uses the persisted map.
 
-Not covered (phase 2): `static.cx.metamask.io` images loaded outside `fetch`,
-the chart WebView, axios clients (Card, Perps outreach), native cold-start
-prefetch in `AppDelegate.swift` and `MainApplication.kt`, passkey associated
-domains.
+Phase 2:
+
+- Native host map. JS pushes the active map's host rules and the Cirrusway key
+  to the `EndpointMapNative` module on start, on every map switch, and after a
+  remote refresh. Native code persists them (`NSUserDefaults` /
+  `SharedPreferences`) so the next cold start applies them before JS runs.
+  Path-prefix rules stay JS-only. An empty payload clears the native map.
+  - Android: `EndpointMapInterceptor` is installed through
+    `OkHttpClientProvider.setOkHttpClientFactory`, which covers RN XHR,
+    WebSocketModule, Fresco and expo-image (Glide). All clients share one
+    OkHttp cache.
+  - iOS: RN's image loader and XHR go through
+    `RCTSetCustomHTTPRequestInterceptor`. expo-image (SDWebImage) goes through
+    `MMEndpointMapURLProtocol`, registered on the default SDWebImage downloader
+    session. SDWebImage per-request modifiers replace the global one and keep
+    headers across redirects, so the request modifier hook is not enough.
+  - The `X-Cirrusway-Key` header is only added for `*.cirrusway.com` hosts,
+    and any redirect on a request carrying it fails the request.
+- Native cold-start prefetch in `AppDelegate.swift` and `MainApplication.kt`
+  rewrites the URL with the persisted native map and attaches the key. Before
+  this, the native registration replaced the map-aware JS registration on
+  every launch.
+- axios clients (`CardService`, `perpsOutreachApi`) use the fetch adapter on
+  `globalThis.fetch` (`app/core/EndpointMap/axiosFetch.ts`). Timeouts now
+  surface as `ETIMEDOUT`; `CardService` maps both timeout codes to 408.
+- Chart WebView Price API pagination. The WebView posts
+  `FETCH_OHLCV_PAGE_REQUEST` and RN fetches the page on its map-aware fetch
+  (`ohlcvPageProxy.ts`). RN only serves `https://price.api.cx.metamask.io/v3/ohlcv-chart/*`.
+  The WebView CSP is now `connect-src 'none'`.
+
+## Not covered
+
+- TradingView library assets. `MM_CHARTING_LIBRARY_URL` loads scripts, styles,
+  fonts and the iframe from `charting-assets.static.metamask.io`, which is not
+  in the China map. The WebView loads them itself, so the app can neither
+  rewrite them nor attach the Cirrusway header. Needs one of:
+  - A keyless path on the edge for this host (static, public assets), then a
+    China library URL chosen by the active map.
+  - Bundling the library with the app and loading it from a local base URL
+    (size and TradingView licence review needed).
+- Passkeys (MFA recovery). The relying-party ID comes from the server
+  (`authentication.api.cx.metamask.io` in production) and must not change:
+  passkeys are bound to it. What blocks China users is platform verification,
+  not app traffic:
+  - iOS checks associated domains through Apple's CDN, not the app. The
+    entitlements list `webcredentials:` only for the dev and uat
+    authentication hosts. Production needs
+    `webcredentials:authentication.api.cx.metamask.io` and a served
+    `apple-app-site-association` (MFA team).
+  - Android Credential Manager passkeys need a credential provider, normally
+    Google Play services, which most devices sold in mainland China do not
+    have.
+  - Verify on a device in China before relying on passkey recovery there.
 
 ## Configuration (build time)
 
@@ -135,7 +190,13 @@ bundled payload as if the API returned 200.
   network. The RPC circuit breaker keeps its cooldown, so mainnet can stay
   degraded for up to that cooldown after a failure-triggered switch.
 - Native module tests (XCTest, JUnit) are not written. The JS side mocks the
-  bridge.
+  bridge. Android has no JVM unit-test setup (the store needs Robolectric for
+  `Uri` and `SharedPreferences`), and the iOS project has no wired test target.
+- TradingView library assets: ask infra for a keyless edge path for
+  `charting-assets.static.metamask.io`, or bundle the library (see
+  [Not covered](#not-covered)).
+- Passkeys: ask the MFA team to add the production `webcredentials` domain,
+  and confirm the Android limit with product.
 
 ## Manual verification matrix
 
@@ -149,3 +210,12 @@ Run against the live `cirrusway.com` names before shipping, on iOS and Android.
 6. Both maps unreachable: the normal network error appears.
 7. Cold start with a persisted China choice, then move to a clean network.
 8. Android Private DNS and an iOS DNS-over-HTTPS profile inside China.
+9. Inside China: token icons and other `static.cx.metamask.io` images load
+   (RN `Image` and expo-image), with `MM_ENDPOINT_MAP_REQUEST_LOG` showing no
+   unmapped CX hosts.
+10. Kill the app on the China map and cold start offline, then online: the
+    native prefetch hits the `cirrusway.com` host.
+11. Card links and the Perps outreach banner load on the China map.
+12. Token Details chart: scroll left to load older candles on the China map.
+13. Passkey recovery setup and sign-in inside China, on iOS and on an Android
+    device without Google Play services.

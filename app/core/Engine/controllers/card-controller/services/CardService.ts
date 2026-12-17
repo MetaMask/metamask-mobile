@@ -1,5 +1,9 @@
 import { create, isAxiosError, type AxiosInstance } from 'axios';
 import Logger from '../../../../../util/Logger';
+import {
+  endpointMapAxiosConfig,
+  isAxiosTimeoutCode,
+} from '../../../../EndpointMap/axiosFetch';
 import { CardProviderIds, type CardProviderId } from '../provider-types';
 import type { CardClientInfo, CardLink, CardLinkWriteBody } from '../types';
 import { CardApiError } from './BaanxService';
@@ -85,6 +89,7 @@ export class CardService {
     this.getBaseUrl = getBaseUrl;
     this.getClientInfo = getClientInfo;
     this.client = create({
+      ...endpointMapAxiosConfig,
       timeout: DEFAULT_TIMEOUT_MS,
       headers: {
         'Content-Type': 'application/json',
@@ -195,7 +200,7 @@ export class CardService {
     } catch (error) {
       if (isAxiosError(error)) {
         const status =
-          error.response?.status ?? (error.code === 'ECONNABORTED' ? 408 : 0);
+          error.response?.status ?? (isAxiosTimeoutCode(error.code) ? 408 : 0);
         const rawData = error.response?.data;
         const responseBody =
           typeof rawData === 'string'

@@ -57,6 +57,12 @@
 		B4A2E0110100000100000C03 /* BrazePushModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B4A2E0110100000100000C06 /* BrazePushModule.m */; };
 		D5C0DE0100000001000000A1 /* DnsResolverModule.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0100000001000000A3 /* DnsResolverModule.m */; };
 		D5C0DE0100000001000000A2 /* DnsResolverModule.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0100000001000000A3 /* DnsResolverModule.m */; };
+		D5C0DE0200000001000000B1 /* MMEndpointMapStore.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0200000001000000B3 /* MMEndpointMapStore.m */; };
+		D5C0DE0200000001000000B2 /* MMEndpointMapStore.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0200000001000000B3 /* MMEndpointMapStore.m */; };
+		D5C0DE0200000001000000B4 /* MMEndpointMapURLProtocol.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0200000001000000B6 /* MMEndpointMapURLProtocol.m */; };
+		D5C0DE0200000001000000B5 /* MMEndpointMapURLProtocol.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0200000001000000B6 /* MMEndpointMapURLProtocol.m */; };
+		D5C0DE0200000001000000B7 /* EndpointMapNativeModule.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0200000001000000B9 /* EndpointMapNativeModule.m */; };
+		D5C0DE0200000001000000B8 /* EndpointMapNativeModule.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0200000001000000B9 /* EndpointMapNativeModule.m */; };
 		B4A2E0110100000100000C04 /* BrazePushModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B4A2E0110100000100000C06 /* BrazePushModule.m */; };
 		BAB8A7C7328F48B6AC38DCE9 /* Inter-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B848D40B87744D32949BDC25 /* Inter-Regular.ttf */; };
 		C8424AE52CCC01F900F0BEB7 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = C8424AE32CCC01F900F0BEB7 /* GoogleService-Info.plist */; };
@@ -186,6 +192,11 @@
 		A1C0FFEE0000000100000001 /* PrivacyCoverModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = PrivacyCoverModule.m; path = MetaMask/NativeModules/PrivacyCover/PrivacyCoverModule.m; sourceTree = "<group>"; };
 		A1C0FFEE0000000100000005 /* PrivacyCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PrivacyCover.swift; path = MetaMask/NativeModules/PrivacyCover/PrivacyCover.swift; sourceTree = "<group>"; };
 		D5C0DE0100000001000000A3 /* DnsResolverModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DnsResolverModule.m; path = MetaMask/NativeModules/DnsResolver/DnsResolverModule.m; sourceTree = "<group>"; };
+		D5C0DE0200000001000000B3 /* MMEndpointMapStore.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MMEndpointMapStore.m; path = MetaMask/NativeModules/EndpointMap/MMEndpointMapStore.m; sourceTree = "<group>"; };
+		D5C0DE0200000001000000B6 /* MMEndpointMapURLProtocol.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MMEndpointMapURLProtocol.m; path = MetaMask/NativeModules/EndpointMap/MMEndpointMapURLProtocol.m; sourceTree = "<group>"; };
+		D5C0DE0200000001000000B9 /* EndpointMapNativeModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = EndpointMapNativeModule.m; path = MetaMask/NativeModules/EndpointMap/EndpointMapNativeModule.m; sourceTree = "<group>"; };
+		D5C0DE0200000001000000BA /* MMEndpointMapStore.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MMEndpointMapStore.h; path = MetaMask/NativeModules/EndpointMap/MMEndpointMapStore.h; sourceTree = "<group>"; };
+		D5C0DE0200000001000000BB /* MMEndpointMapURLProtocol.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MMEndpointMapURLProtocol.h; path = MetaMask/NativeModules/EndpointMap/MMEndpointMapURLProtocol.h; sourceTree = "<group>"; };
 		B4A2E0110100000100000C06 /* BrazePushModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = BrazePushModule.m; path = MetaMask/NativeModules/BrazePush/BrazePushModule.m; sourceTree = "<group>"; };
 		B848D40B87744D32949BDC25 /* Inter-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Regular.ttf"; path = "../app/fonts/Inter-Regular.ttf"; sourceTree = "<group>"; };
 		BF485CDA047B4D52852B87F5 /* EvilIcons.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = EvilIcons.ttf; path = "../node_modules/react-native-vector-icons/Fonts/EvilIcons.ttf"; sourceTree = "<group>"; };
@@ -307,6 +318,7 @@
 			children = (
 				B4A2E0110100000100000C07 /* BrazePush */,
 				D5C0DE0100000001000000A4 /* DnsResolver */,
+				D5C0DE0200000001000000BC /* EndpointMap */,
 				A1C0FFEE0000000100000004 /* PrivacyCover */,
 				CF9895742A3B48DC00B4C9B5 /* RCTMinimizer */,
 			);
@@ -478,6 +490,18 @@
 				CF9895762A3B49BE00B4C9B5 /* RCTMinimizer.m */,
 			);
 			name = RCTMinimizer;
+			sourceTree = "<group>";
+		};
+		D5C0DE0200000001000000BC /* EndpointMap */ = {
+			isa = PBXGroup;
+			children = (
+				D5C0DE0200000001000000B9 /* EndpointMapNativeModule.m */,
+				D5C0DE0200000001000000BA /* MMEndpointMapStore.h */,
+				D5C0DE0200000001000000B3 /* MMEndpointMapStore.m */,
+				D5C0DE0200000001000000BB /* MMEndpointMapURLProtocol.h */,
+				D5C0DE0200000001000000B6 /* MMEndpointMapURLProtocol.m */,
+			);
+			name = EndpointMap;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -957,6 +981,9 @@
 				F0B2A3E101000001000000A1 /* BrazeHelper.mm in Sources */,
 				B4A2E0110100000100000C03 /* BrazePushModule.m in Sources */,
 				D5C0DE0100000001000000A1 /* DnsResolverModule.m in Sources */,
+				D5C0DE0200000001000000B1 /* MMEndpointMapStore.m in Sources */,
+				D5C0DE0200000001000000B4 /* MMEndpointMapURLProtocol.m in Sources */,
+				D5C0DE0200000001000000B7 /* EndpointMapNativeModule.m in Sources */,
 				2EF283322B17EC1A00D7B4B1 /* RNTar.m in Sources */,
 				654378B0243E2ADC00571B9C /* File.swift in Sources */,
 				2EF2832A2B17EBD600D7B4B1 /* RnTar.swift in Sources */,
@@ -976,6 +1003,9 @@
 				F0B2A3E101000001000000A2 /* BrazeHelper.mm in Sources */,
 				B4A2E0110100000100000C04 /* BrazePushModule.m in Sources */,
 				D5C0DE0100000001000000A2 /* DnsResolverModule.m in Sources */,
+				D5C0DE0200000001000000B2 /* MMEndpointMapStore.m in Sources */,
+				D5C0DE0200000001000000B5 /* MMEndpointMapURLProtocol.m in Sources */,
+				D5C0DE0200000001000000B8 /* EndpointMapNativeModule.m in Sources */,
 				2EF283342B17EC1A00D7B4B1 /* RNTar.m in Sources */,
 				2EF2825B2B0FF86900D7B4B1 /* File.swift in Sources */,
 				2EF2832C2B17EBD600D7B4B1 /* RnTar.swift in Sources */,

@@ -113,6 +113,29 @@ describe('CardService', () => {
         responseBody: 'Upstream unavailable',
       });
     });
+
+    it('creates the client on the fetch adapter so the endpoint map applies', () => {
+      createService();
+
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          adapter: 'fetch',
+          env: expect.objectContaining({ Request: null, Response: null }),
+        }),
+      );
+    });
+
+    it.each(['ECONNABORTED', 'ETIMEDOUT'])(
+      'throws CardApiError with 408 when the request times out with %s',
+      async (code) => {
+        mockRequest.mockRejectedValue({ isAxiosError: true, code });
+        (isAxiosError as unknown as jest.Mock).mockReturnValue(true);
+
+        await expect(
+          createService().getSupportedRegions(CardProviderIds.Immersve),
+        ).rejects.toMatchObject({ statusCode: 408 });
+      },
+    );
   });
 
   describe('card links', () => {

@@ -36,6 +36,7 @@ import {
   type OHLCVPaginationConfig,
   type RNToWebViewMessage,
 } from './AdvancedChart.types';
+import { fetchOhlcvPage } from './ohlcvPageProxy';
 
 /**
  * TradingView domains allowed to be opened externally from the chart.
@@ -718,6 +719,15 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
               );
             break;
           }
+
+          case 'FETCH_OHLCV_PAGE_REQUEST':
+            void fetchOhlcvPage(message.payload).then((response) =>
+              postMessage({
+                type: 'FETCH_OHLCV_PAGE_RESPONSE',
+                payload: response,
+              }),
+            );
+            break;
 
           default:
             break;

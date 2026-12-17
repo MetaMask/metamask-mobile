@@ -15,6 +15,7 @@
 //             TRADE_MARKER_PRESSED (outbound)
 //   Phase 6 — SET_POSITION_LINES, FETCH_OLDER_BARS_REQUEST,
 //             FETCH_OLDER_BARS_RESPONSE
+//   China endpoint map — FETCH_OHLCV_PAGE_REQUEST, FETCH_OHLCV_PAGE_RESPONSE
 //
 // Phase 4 deletes SET_LINE_CHROME alongside the custom-chrome implementation.
 
@@ -35,7 +36,8 @@ export type InboundMessage =
   | SetAvatarMarkersMessage
   | PulseTradeMarkerMessage
   | FocusTimeMessage
-  | FetchOlderBarsResponseMessage;
+  | FetchOlderBarsResponseMessage
+  | FetchOhlcvPageResponseMessage;
 
 export interface SetThemeColorsMessage {
   type: 'SET_THEME_COLORS';
@@ -267,6 +269,28 @@ export interface FetchOlderBarsRequestPayload {
   oldestLoadedTimeMs: number;
 }
 
+// ----- Price API pages via RN (China endpoint map) ---------------------------
+
+export interface FetchOhlcvPageRequestPayload {
+  requestId: string;
+  url: string;
+}
+
+export interface FetchOhlcvPageResponseMessage {
+  type: 'FETCH_OHLCV_PAGE_RESPONSE';
+  payload: FetchOhlcvPageResponsePayload;
+}
+
+export interface FetchOhlcvPageResponsePayload {
+  requestId: string;
+  /** HTTP status; absent when `error` is set. */
+  status?: number;
+  /** Parsed JSON body. */
+  body?: unknown;
+  /** Transport failure, unparseable body or a rejected URL. */
+  error?: string;
+}
+
 export type InboundMessageType = InboundMessage['type'];
 
 /** Outbound — WebView IIFE → React Native. */
@@ -283,6 +307,7 @@ export type OutboundMessageType =
   | 'TRADE_MARKER_PRESSED'
   | 'AVATAR_MARKER_PRESSED'
   | 'FETCH_OLDER_BARS_REQUEST'
+  | 'FETCH_OHLCV_PAGE_REQUEST'
   | 'ERROR'
   | 'DEBUG';
 
@@ -374,6 +399,7 @@ export interface OutboundPayloads {
   TRADE_MARKER_PRESSED: TradeMarkerPressedPayload;
   AVATAR_MARKER_PRESSED: AvatarMarkerPressedPayload;
   FETCH_OLDER_BARS_REQUEST: FetchOlderBarsRequestPayload;
+  FETCH_OHLCV_PAGE_REQUEST: FetchOhlcvPageRequestPayload;
   ERROR: ErrorPayload;
   DEBUG: DebugPayload;
 }

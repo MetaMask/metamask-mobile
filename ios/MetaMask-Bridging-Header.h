@@ -5,6 +5,9 @@
 #import <React/RCTBridgeModule.h>
 #import <NitroFetch/NitroAutoPrefetcher.h>
 
+// Native copy of the JS endpoint map; used by the cold-start prefetch in AppDelegate.swift.
+#import "MetaMask/NativeModules/EndpointMap/MMEndpointMapStore.h"
+
 // Firebase Messaging — exposes FIRMessaging to Swift (see AppDelegate.swift willPresent).
 #import <FirebaseMessaging/FirebaseMessaging.h>
 

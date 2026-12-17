@@ -71,6 +71,7 @@ import {
 } from '../overlays/avatarMarkers';
 import { slbScheduleInitialCentering } from '../overlays/socialLeaderboard';
 import { registerRnBackedPaginationHandler } from '../pagination/rnBacked';
+import { registerOhlcvPageProxyHandler } from '../pagination/ohlcvProxy';
 import {
   getOhlcvData,
   getVisibleFromMs,
@@ -156,6 +157,7 @@ export function bootstrap(): ChartConfig {
   registerPositionLinesOverlay();
   registerAvatarMarkerOverlay();
   registerRnBackedPaginationHandler();
+  registerOhlcvPageProxyHandler();
   registerVolumeThemeSync();
 
   onFromRN((message) => {
