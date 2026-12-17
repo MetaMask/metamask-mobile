@@ -1,6 +1,7 @@
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import { PredictError, PredictErrorCode } from '../../errors';
 import composedNflGame from './fixtures/composed-nfl-game.json';
+import kalshiTennisMatch from './fixtures/kalshi-tennis-match.json';
 import marketHistoryMillisecondUtc from './fixtures/market-history-millisecond-utc.json';
 import {
   parsePredictEvent,
@@ -575,6 +576,50 @@ describe('Predict API canonical response parsers', () => {
     const result = parsePredictEvent(input);
 
     expect(result).toEqual(input);
+  });
+
+  it('parses a tennis match with its tennis block', () => {
+    expect(parsePredictEvent(kalshiTennisMatch)).toEqual(kalshiTennisMatch);
+  });
+
+  it('strips unknown fields inside a tennis block', () => {
+    const input = {
+      ...kalshiTennisMatch,
+      sports: {
+        ...kalshiTennisMatch.sports,
+        game: {
+          ...kalshiTennisMatch.sports.game,
+          tennis: {
+            sets: [{ home: 6, away: 4, duration: 42 }],
+            currentGame: { home: '15', away: '0', advantage: null },
+            surface: 'clay',
+          },
+        },
+      },
+    };
+
+    expect(parsePredictEvent(input).sports?.game?.tennis).toEqual({
+      sets: [{ home: 6, away: 4 }],
+      currentGame: { home: '15', away: '0' },
+    });
+  });
+
+  it('keeps a tennis match whose tennis block is malformed', () => {
+    const input = {
+      ...kalshiTennisMatch,
+      sports: {
+        ...kalshiTennisMatch.sports,
+        game: {
+          ...kalshiTennisMatch.sports.game,
+          tennis: { sets: [{ home: -1, away: 'six' }] },
+        },
+      },
+    };
+
+    const result = parsePredictEvent(input);
+
+    expect(result.sports?.game?.status).toBe('in_progress');
+    expect(result.sports?.game?.tennis).toBeUndefined();
   });
 
   it('parses the Game Team order and each Team logo facing', () => {

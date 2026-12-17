@@ -3000,6 +3000,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             asset={orderForm.asset}
             limitPrice={orderForm.limitPrice}
             orderType={orderForm.type}
+            marginMode={isCrossOrder ? 'cross' : 'isolated'}
+            orderSize={positionSize}
           />
         ),
         tpsl: (

@@ -42,6 +42,9 @@ describe('venueProfileStore', () => {
     expect(venueProfileCacheKey('uat', PROFILE_ID)).toBe(
       'predict.venue-profiles.uat.kalshi-demo-signing',
     );
+    expect(venueProfileCacheKey('prod', PROFILE_ID)).toBe(
+      'predict.venue-profiles.prod.kalshi-demo-signing',
+    );
   });
 
   it('round-trips a saved snapshot', async () => {
