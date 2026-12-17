@@ -337,7 +337,7 @@ describe('NftDetails', () => {
   };
 
   it('shows the native floor price as is when the display currency is the network ticker', () => {
-    setFloorPriceInEth(0.0626);
+    setFloorPriceInEth(0.0412);
 
     const { getByText } = renderScreen(
       QrScanner,
@@ -345,7 +345,7 @@ describe('NftDetails', () => {
       { state: buildCurrencyState('eth', 1.0025) },
     );
 
-    expect(getByText('0.0626 ETH')).toBeOnTheScreen();
+    expect(getByText('0.0412 ETH')).toBeOnTheScreen();
   });
 
   it('converts the floor price like a token amount for another crypto display currency', () => {
@@ -358,6 +358,65 @@ describe('NftDetails', () => {
     );
 
     expect(getByText('0.00313 BTC')).toBeOnTheScreen();
+  });
+
+  it("converts the floor price from the NFT's own network token", () => {
+    setFloorPriceInEth(50);
+    mockUseParamsValues = {
+      collectible: { ...mockUseParamsValues.collectible, chainId: 137 },
+    };
+    const polAssetId = 'eip155:137/slip44:966';
+    const polInfo: AssetsControllerState['assetsInfo'][CaipAssetType] = {
+      type: 'native',
+      symbol: 'POL',
+      name: 'POL',
+      decimals: 18,
+    };
+    const polPriceInEth: AssetsControllerState['assetsPrice'][CaipAssetType] = {
+      assetPriceType: 'fungible',
+      price: 0.0001,
+      usdPrice: 0.3,
+      lastUpdated: Date.now(),
+    };
+    const ethState = buildCurrencyState('eth', 1.0025);
+    const assetsController = ethState.engine.backgroundState.AssetsController;
+    const state = {
+      engine: {
+        backgroundState: {
+          ...ethState.engine.backgroundState,
+          AssetsController: {
+            ...assetsController,
+            assetsInfo: {
+              ...assetsController.assetsInfo,
+              [polAssetId]: polInfo,
+            },
+            assetsPrice: {
+              ...assetsController.assetsPrice,
+              [polAssetId]: polPriceInEth,
+            },
+          },
+        },
+      },
+    };
+
+    const { getByText, queryByText } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state },
+    );
+
+    expect(getByText('0.005 ETH')).toBeOnTheScreen();
+    expect(queryByText('50 ETH')).not.toBeOnTheScreen();
+  });
+
+  it('formats the highest bid like a token amount', () => {
+    const { getByText } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+
+    expect(getByText('0.0626 ETH')).toBeOnTheScreen();
   });
 
   it('copies the contract address when its copy icon is pressed', () => {
