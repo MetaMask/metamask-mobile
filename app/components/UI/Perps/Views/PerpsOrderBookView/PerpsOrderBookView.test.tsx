@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import PerpsOrderBookView from './PerpsOrderBookView';
+import { MAX_ORDER_BOOK_LEVELS } from '../../utils/orderBookGrouping';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { PerpsOrderBookViewSelectorsIDs } from '../../Perps.testIds';
@@ -1395,26 +1396,24 @@ describe('PerpsOrderBookView', () => {
       );
     });
 
-    it('subscribes to live order book with FAST_ORDER_BOOK_LEVELS (5) to match the fast stream depth cap', () => {
+    it('subscribes to live order book with MAX_ORDER_BOOK_LEVELS (20) so the screen shows full depth (TAT-5035)', () => {
       renderWithProvider(<PerpsOrderBookView />, { state: initialState });
 
-      // Uses FAST_ORDER_BOOK_LEVELS (5) since fast: true caps depth at 5
-      // levels per side regardless of a larger requested `levels` value.
       expect(mockUsePerpsLiveOrderBook).toHaveBeenCalledWith(
         expect.objectContaining({
-          levels: 5,
+          levels: MAX_ORDER_BOOK_LEVELS,
         }),
       );
     });
 
-    it('subscribes to live order book with fast: true (TAT-3333)', () => {
+    it('does not opt into the 5-level fast stream (TAT-5035)', () => {
       renderWithProvider(<PerpsOrderBookView />, { state: initialState });
 
-      expect(mockUsePerpsLiveOrderBook).toHaveBeenCalledWith(
-        expect.objectContaining({
-          fast: true,
-        }),
-      );
+      const calls = mockUsePerpsLiveOrderBook.mock.calls;
+      expect(calls.length).toBeGreaterThan(0);
+      calls.forEach(([params]) => {
+        expect(params.fast).toBeUndefined();
+      });
     });
 
     it('subscribes to live order book with correct throttleMs', () => {
