@@ -4415,6 +4415,7 @@
       "trending": "Trending",
       "football": "Football",
       "basketball": "Basketball",
+      "soccer": "Soccer",
       "tennis": "Tennis",
       "finance": "Finance",
       "politics": "Politics",
@@ -4600,7 +4601,14 @@
         "match_lines": "Match lines",
         "sets": "Sets",
         "games": "Games",
-        "match_winner": "Match winner"
+        "match_winner": "Match winner",
+        "soccer": {
+          "match_result": "Match result",
+          "total_goals": "Total goals",
+          "goal_spread": "Goal spread",
+          "both_teams_to_score": "Both teams to score",
+          "regulation": "Regulation"
+        }
       },
       "tennis": {
         "serving": "serving",
@@ -4631,6 +4639,10 @@
       "game_quote_price_unavailable_accessibility_label": "{{team}}, price unavailable",
       "card_volume_label": "${{volume}} vol.",
       "game_draw_label": "Draw",
+      "game_draw_badge": "X",
+      "soccer_period": {
+        "half_time": "Half-time"
+      },
       "game_status": {
         "scheduled": "Scheduled",
         "delayed": "Delayed",
