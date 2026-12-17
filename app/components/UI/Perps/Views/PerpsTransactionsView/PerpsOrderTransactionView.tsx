@@ -16,13 +16,9 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../../component-library/hooks';
-import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import ScreenView from '../../../../Base/ScreenView';
 import PerpsTransactionDetailAssetHero from '../../components/PerpsTransactionDetailAssetHero';
-import {
-  usePerpsBlockExplorerUrl,
-  usePerpsRecordedOrderFees,
-} from '../../hooks';
+import { usePerpsRecordedOrderFees } from '../../hooks';
 import { PerpsOrderTransactionRouteProp } from '../../types/transactionHistory';
 import {
   formatPerpsFiat,
@@ -36,12 +32,11 @@ import {
 } from '../../utils/orderUtils';
 import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { styleSheet } from './PerpsOrderTransactionView.styles';
-import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
 import { PerpsConnectionProvider } from '../../providers/PerpsConnectionProvider';
 import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import { usePerpsTransactionExplorer } from './usePerpsTransactionExplorer';
 
 interface PerpsOrderDetailRow {
   key: string;
@@ -54,12 +49,8 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
   const navigation = useNavigation<AppNavigationProp>();
-  const { trackEvent, createEventBuilder } = useAnalytics();
+  const handleViewOnBlockExplorer = usePerpsTransactionExplorer(navigation);
   const route = useRoute<PerpsOrderTransactionRouteProp>();
-  const selectedInternalAccount = useSelector(
-    selectSelectedInternalAccountByScope,
-  )('eip155:1');
-  const { getExplorerUrl } = usePerpsBlockExplorerUrl();
   // Get transaction from route params
   const transaction = route.params?.transaction;
 
@@ -89,27 +80,6 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
       </ScreenView>
     );
   }
-
-  const handleViewOnBlockExplorer = () => {
-    if (!selectedInternalAccount) {
-      return;
-    }
-    const explorerUrl = getExplorerUrl(selectedInternalAccount.address);
-    if (!explorerUrl) {
-      return;
-    }
-    trackBlockExplorerLinkClicked(trackEvent, createEventBuilder, {
-      location: 'perps_transaction_details',
-      text: strings('perps.transactions.view_on_explorer'),
-      url: explorerUrl,
-    });
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: explorerUrl,
-      },
-    });
-  };
 
   const order = transaction.order;
   const orderType = order ? resolvePerpsTransactionOrderType(order) : undefined;

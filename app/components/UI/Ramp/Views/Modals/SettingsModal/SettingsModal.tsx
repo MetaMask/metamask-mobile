@@ -25,6 +25,7 @@ import { PROVIDER_LINKS } from '../../../Aggregator/types';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../../Views/SimpleWebview/SimpleWebview.types';
 
 /**
  * Transak native provider code. Provider ids are canonical (non-prefixed), so
@@ -126,10 +127,7 @@ function SettingsModal() {
         // Navigate without closing the sheet first. If we called onCloseBottomSheet() here,
         // goBack would run after the close animation and pop the Webview screen off the
         // stack instead of the modal.
-        navigation.navigate('Webview', {
-          screen: 'SimpleWebview',
-          params: { url: supportUrl },
-        });
+        navigation.navigate(...createWebviewNavDetails({ url: supportUrl }));
       }
     } catch (error) {
       Logger.error(error as Error, 'SettingsModal: Failed to open support URL');

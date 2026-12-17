@@ -27,7 +27,6 @@ import {
 } from '@metamask/design-system-react-native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { strings } from '../../../../../../locales/i18n';
-import Routes from '../../../../../constants/navigation/Routes';
 import { useSupportConsent } from '../../../../hooks/useSupportConsent';
 import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../selectors/featureFlags';
 import {
@@ -35,6 +34,7 @@ import {
   SUPPORT_CONFIG,
 } from '../../constants/perpsConfig';
 import type { PerpsServiceInterruptionBannerProps } from './PerpsServiceInterruptionBanner.types';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 /**
  * Scroll offset past which the description collapses. Kept separate from the
@@ -214,25 +214,23 @@ const PerpsServiceInterruptionBanner: React.FC<
   const handleSupportPress = useCallback(() => {
     openSupportWithConsent(
       (url) =>
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
+        navigation.navigate(
+          ...createWebviewNavDetails({
             url,
             title: strings(SUPPORT_CONFIG.TitleKey),
-          },
-        }),
+          }),
+        ),
       SERVICE_INTERRUPTION_CONFIG.SupportUrl,
     );
   }, [navigation, openSupportWithConsent]);
 
   const handleFaqPress = useCallback(() => {
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: SERVICE_INTERRUPTION_CONFIG.FaqUrl,
         title: strings(SERVICE_INTERRUPTION_CONFIG.FaqTitleKey),
-      },
-    });
+      }),
+    );
   }, [navigation]);
 
   const descriptionSegments = useMemo(() => {
