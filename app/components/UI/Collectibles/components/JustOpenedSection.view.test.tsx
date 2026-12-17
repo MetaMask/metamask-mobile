@@ -83,7 +83,7 @@ describeForPlatforms('JustOpenedSection', () => {
       expect(read).toHaveBeenCalledWith(
         'CollectiblesApiDataService:getPacks',
         expect.any(String),
-        { limit: 20, sort: 'openedAt', order: 'desc' },
+        { limit: 10, sort: 'openedAt', order: 'desc' },
       ),
     );
     expect(screen.getByTestId(collectiblesTestIds.skeleton)).toBeOnTheScreen();

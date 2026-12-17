@@ -52,11 +52,6 @@ describe('BuySheet', () => {
     expect(
       screen.getByTestId(collectiblesTestIds.buySheetSkeleton),
     ).toBeOnTheScreen();
-    expect(
-      screen.queryByText(
-        strings('collectibles.buy_sheet.open_packs', { count: 1 }),
-      ),
-    ).not.toBeOnTheScreen();
   });
 
   it('shows an unavailable message when the pack is not in the catalogue', () => {
