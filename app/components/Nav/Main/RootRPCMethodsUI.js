@@ -14,6 +14,7 @@ import { ConfirmRoot } from '../../../components/Views/confirmations/components/
 import InstallSnapApproval from '../../Approvals/InstallSnapApproval';
 import SnapDialogApproval from '../../Snaps/SnapDialogApproval/SnapDialogApproval';
 import SnapAccountCustomNameApproval from '../../Approvals/SnapAccountCustomNameApproval';
+import WalletScanQRCodeApproval from '../../Approvals/WalletScanQRCodeApproval';
 
 const RootRPCMethodsUI = (props) => (
   <React.Fragment>
@@ -29,6 +30,7 @@ const RootRPCMethodsUI = (props) => (
     <InstallSnapApproval />
     <SnapDialogApproval />
     <SnapAccountCustomNameApproval />
+    <WalletScanQRCodeApproval />
   </React.Fragment>
 );
 
