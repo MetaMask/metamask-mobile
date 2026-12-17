@@ -11,6 +11,7 @@ import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
+import { createDeferredPromise } from '@metamask/utils';
 import {
   act,
   fireEvent,
@@ -135,6 +136,11 @@ const hyperliquidDeposit = {
   requiredAssets: [{ address: ARBITRUM_USDC, amount: '0x1e8480' }],
 };
 
+const hyperliquidWithdraw = {
+  ...hyperliquidDeposit,
+  type: TransactionType.perpsWithdraw,
+} as TransactionMeta;
+
 interface Selection {
   destination: 'hyperliquid' | 'lighter';
   source: 'hyperliquid' | 'lighter';
@@ -246,15 +252,11 @@ function renderSync(
   };
 }
 
-function renderSyncWithConfirmButton(
-  initialProps: Selection,
-  options: {
-    exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
-    initializationState?: InitializationState;
-    selectedAddress?: string;
-  } = {},
+function renderLighterWithdrawConfirmation(
+  initializationState = InitializationState.Initialized,
 ) {
-  const state = createState(options);
+  mockUseTransactionMetadataRequest.mockReturnValue(hyperliquidWithdraw);
+  const state = createState({ initializationState });
   const store = configureStore(state);
   jest
     .requireMock<{
@@ -296,12 +298,13 @@ function renderSyncWithConfirmButton(
       ),
     );
 
-  const view = render(wrap(initialProps));
+  const view = render(wrap({ destination: 'hyperliquid', source: 'lighter' }));
 
   return {
-    ...view,
-    rerender: (nextProps: Selection) => {
-      view.rerender(wrap(nextProps));
+    getConfirmButton: () =>
+      view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    rerender: (source: Selection['source']) => {
+      view.rerender(wrap({ destination: 'hyperliquid', source }));
     },
     store,
   };
@@ -973,39 +976,28 @@ describe('useSyncPerpsLighterTransactionType', () => {
     });
   });
 
-  it('blocks confirmation during PerpsController initialization when switching a Hyperliquid withdraw to Lighter and releases only once the Lighter withdraw is active', async () => {
-    type AddTransactionResult = Awaited<ReturnType<typeof addTransaction>>;
-    let resolveAdd: (value: AddTransactionResult) => void = () => undefined;
-    mockAddTransaction.mockImplementation(
-      async () =>
-        new Promise<AddTransactionResult>((resolve) => {
-          resolveAdd = resolve;
-        }),
+  it('blocks Lighter withdraw confirmation while PerpsController initializes', async () => {
+    const { getConfirmButton } = renderLighterWithdrawConfirmation(
+      InitializationState.Initializing,
     );
 
-    const hyperliquidWithdraw = {
-      ...hyperliquidDeposit,
-      type: TransactionType.perpsWithdraw,
-    };
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidWithdraw as never,
-    );
+    await act(async () => {
+      fireEvent.press(getConfirmButton());
+    });
 
-    const { getByTestId, rerender, store } = renderSyncWithConfirmButton(
-      { destination: 'hyperliquid', source: 'lighter' },
-      { initializationState: InitializationState.Initializing },
-    );
-
+    expect(getConfirmButton()).toBeDisabled();
+    expect(mockOnConfirm).not.toHaveBeenCalled();
     expect(mockControllerCall).not.toHaveBeenCalled();
     expect(mockAddTransaction).not.toHaveBeenCalled();
+  });
 
-    const confirmButton = () =>
-      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
-    expect(confirmButton()).toBeDisabled();
-    await act(async () => {
-      fireEvent.press(confirmButton());
-    });
-    expect(mockOnConfirm).not.toHaveBeenCalled();
+  it('keeps Lighter withdraw confirmation blocked while the replacement is added after initialization', async () => {
+    const replacement =
+      createDeferredPromise<Awaited<ReturnType<typeof addTransaction>>>();
+    mockAddTransaction.mockReturnValueOnce(replacement.promise);
+    const { getConfirmButton, store } = renderLighterWithdrawConfirmation(
+      InitializationState.Initializing,
+    );
 
     act(() => {
       Engine.state.PerpsController = {
@@ -1029,51 +1021,52 @@ describe('useSyncPerpsLighterTransactionType', () => {
     await waitFor(() => {
       expect(mockAddTransaction).toHaveBeenCalledTimes(1);
     });
-
-    // Still blocked while addTransaction is in flight on the Hyperliquid tx.
-    expect(confirmButton()).toBeDisabled();
     await act(async () => {
-      fireEvent.press(confirmButton());
+      fireEvent.press(getConfirmButton());
     });
+
+    expect(getConfirmButton()).toBeDisabled();
     expect(mockOnConfirm).not.toHaveBeenCalled();
+  });
 
-    // Still blocked after addTransaction resolves if the old tx is still open.
-    await act(async () => {
-      resolveAdd({
-        result: Promise.resolve('0x1'),
-        transactionMeta: { id: 'tx-2' },
-      } as AddTransactionResult);
-    });
+  it('keeps Lighter withdraw confirmation blocked after replacement while the Hyperliquid transaction is open', async () => {
+    const { getConfirmButton } = renderLighterWithdrawConfirmation();
+
     await waitFor(() => {
       expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
     });
-    expect(confirmButton()).toBeDisabled();
 
-    // Released only once the open transaction matches the selected provider.
+    expect(getConfirmButton()).toBeDisabled();
+  });
+
+  it('enables Lighter withdraw confirmation when the replacement transaction opens', async () => {
+    const { getConfirmButton, rerender } = renderLighterWithdrawConfirmation();
+    await waitFor(() => {
+      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    });
+
     mockUseTransactionMetadataRequest.mockReturnValue({
       ...hyperliquidWithdraw,
       id: 'tx-2',
       type: TransactionType.perpsLighterWithdraw,
-    } as never);
-    rerender({ destination: 'hyperliquid', source: 'lighter' });
-
-    expect(confirmButton()).toBeEnabled();
-    await act(async () => {
-      fireEvent.press(confirmButton());
     });
+    rerender('lighter');
+    await act(async () => {
+      fireEvent.press(getConfirmButton());
+    });
+
+    expect(getConfirmButton()).toBeEnabled();
     expect(mockOnConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('blocks confirmation when switching a Hyperliquid withdraw to Lighter after PerpsController initialization fails', async () => {
-    mockUseTransactionMetadataRequest.mockReturnValue({
-      ...hyperliquidDeposit,
-      type: TransactionType.perpsWithdraw,
-    } as never);
-
-    const { getByTestId, rerender } = renderSyncWithConfirmButton(
-      { destination: 'hyperliquid', source: 'lighter' },
-      { initializationState: InitializationState.Failed },
+  it('blocks Lighter withdraw confirmation when PerpsController initialization fails', async () => {
+    const { getConfirmButton } = renderLighterWithdrawConfirmation(
+      InitializationState.Failed,
     );
+
+    await act(async () => {
+      fireEvent.press(getConfirmButton());
+    });
 
     expect(mockControllerCall).not.toHaveBeenCalled();
     expect(mockAddTransaction).not.toHaveBeenCalled();
@@ -1083,22 +1076,21 @@ describe('useSyncPerpsLighterTransactionType', () => {
       }),
       'Failed to recreate the Perps transaction',
     );
-
-    const confirmButton = () =>
-      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
-    expect(confirmButton()).toBeDisabled();
-    await act(async () => {
-      fireEvent.press(confirmButton());
-    });
+    expect(getConfirmButton()).toBeDisabled();
     expect(mockOnConfirm).not.toHaveBeenCalled();
+  });
 
-    // Switching back to Hyperliquid matches the open tx and releases the block.
-    rerender({ destination: 'hyperliquid', source: 'hyperliquid' });
+  it('clears the Lighter withdraw confirmation block when switching back to Hyperliquid', async () => {
+    const { getConfirmButton, rerender } = renderLighterWithdrawConfirmation(
+      InitializationState.Failed,
+    );
 
-    expect(confirmButton()).toBeEnabled();
+    rerender('hyperliquid');
     await act(async () => {
-      fireEvent.press(confirmButton());
+      fireEvent.press(getConfirmButton());
     });
+
+    expect(getConfirmButton()).toBeEnabled();
     expect(mockOnConfirm).toHaveBeenCalledTimes(1);
   });
 
