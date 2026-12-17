@@ -1993,6 +1993,140 @@ describe('PredictEventScreen', () => {
     );
   });
 
+  describe('moneyline labels', () => {
+    const awayLabel = MoneylineMarketGroupCardTestIds.label(
+      'nfl-composite:moneyline',
+      'nfl-composite-away-market',
+    );
+    const tieLabel = MoneylineMarketGroupCardTestIds.label(
+      'nfl-composite-1h:moneyline',
+      'nfl-composite-1h-tie',
+    );
+
+    const renderGameWithMarketRules = () => {
+      const game = makePredictNextLaidOutGameEvent();
+      resolveEventForRoute({
+        ...game,
+        rules: undefined,
+        markets: game.markets.map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      return renderPredictEventScreen(routeParams);
+    };
+
+    it('opens the full-game Team rules from its label', async () => {
+      const view = renderGameWithMarketRules();
+      await view.findByTestId(awayLabel);
+
+      fireEvent.press(view.getByTestId(awayLabel));
+
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-away-market.'),
+        ).toBeOnTheScreen(),
+      );
+    });
+
+    it('opens the first-half tie rules from its label', async () => {
+      const view = renderGameWithMarketRules();
+      await view.findByTestId(awayLabel);
+      fireEvent.press(
+        within(
+          view.getByTestId(
+            EventMarketLayoutSectionTestIds.section('moneyline'),
+          ),
+        ).getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
+      );
+      await view.findByTestId(tieLabel);
+
+      fireEvent.press(view.getByTestId(tieLabel));
+
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-1h-tie.'),
+        ).toBeOnTheScreen(),
+      );
+      expect(view.queryByTestId(awayLabel)).not.toBeOnTheScreen();
+    });
+  });
+
+  it.each(['first_half', 'second_half'])(
+    'opens rules for the selected total line in %s, not the full-game line',
+    async (period) => {
+      const game = makePredictNextLaidOutGameEvent();
+      const totalsKey = 'nfl-total-points';
+      const defaultLineId = 'nfl-total-218-5';
+      const otherLineId = 'nfl-total-220-5';
+      const periodTotalsKey = `${totalsKey}-${period}`;
+      const selectedLineId = `${otherLineId}-${period}`;
+      const periodTotals = game.markets.flatMap((market): PredictMarket[] => {
+        if (market.group?.key !== totalsKey || !market.layout) return [];
+
+        const id = `${market.id}-${period}` as PredictEntityId;
+        const [over, under] = market.outcomes;
+        return [
+          {
+            ...market,
+            id,
+            outcomes: [
+              { ...over, id: `${id}-yes` as PredictEntityId },
+              { ...under, id: `${id}-no` as PredictEntityId },
+            ],
+            group: { ...market.group, key: periodTotalsKey },
+            layout: {
+              ...market.layout,
+              subgroup: { key: period, order: 1 },
+            },
+          },
+        ];
+      });
+      resolveEventForRoute({
+        ...game,
+        rules: undefined,
+        markets: [...game.markets, ...periodTotals].map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      const view = renderPredictEventScreen(routeParams);
+      const fullGameLabel = MarketGroupCardTestIds.label(
+        totalsKey,
+        defaultLineId,
+        'no',
+      );
+      await view.findByTestId(fullGameLabel);
+
+      fireEvent.press(
+        within(
+          view.getByTestId(
+            EventMarketLayoutSectionTestIds.section('total_points'),
+          ),
+        ).getByTestId(EventMarketPeriodChipsTestIds.CHIP(period)),
+      );
+
+      const lineOption = MarketGroupCardTestIds.option(
+        periodTotalsKey,
+        selectedLineId,
+      );
+      await view.findByTestId(lineOption);
+      expect(view.queryByTestId(fullGameLabel)).not.toBeOnTheScreen();
+      fireEvent.press(view.getByTestId(lineOption));
+      fireEvent.press(
+        view.getByTestId(
+          MarketGroupCardTestIds.label(periodTotalsKey, selectedLineId, 'no'),
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          view.getByText(`Rules for ${selectedLineId}.`),
+        ).toBeOnTheScreen(),
+      );
+    },
+  );
+
   it('opens the Event rules from the Event header', async () => {
     resolveEvent(createEvent({ rules: 'Event-only rule.' }));
     const view = renderPredictEventScreen(routeParams);
