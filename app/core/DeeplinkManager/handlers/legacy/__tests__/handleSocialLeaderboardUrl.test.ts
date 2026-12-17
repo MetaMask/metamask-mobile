@@ -68,21 +68,26 @@ describe('handleSocialLeaderboardUrl', () => {
   });
 
   it('falls back to Social home when parsing throws', () => {
-    (
-      navigateToSocialLeaderboardFromDeeplink as jest.Mock
-    ).mockImplementationOnce(() => {
-      throw new Error('Navigation failed');
-    });
+    const urlSearchParamsSpy = jest
+      .spyOn(globalThis, 'URLSearchParams')
+      .mockImplementationOnce(() => {
+        throw new Error('Parse failed');
+      });
 
-    handleSocialLeaderboardUrl({ actionPath: '?tab=trending' });
+    try {
+      handleSocialLeaderboardUrl({ actionPath: '?tab=trending' });
 
-    expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenLastCalledWith(
-      NavigationService.navigation,
-      { source: 'deep_link' },
-    );
-    expect(DevLogger.log).toHaveBeenCalledWith(
-      '[handleSocialLeaderboardUrl] Failed to handle deeplink:',
-      expect.any(Error),
-    );
+      expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenCalledTimes(1);
+      expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenCalledWith(
+        NavigationService.navigation,
+        { source: 'deep_link' },
+      );
+      expect(DevLogger.log).toHaveBeenCalledWith(
+        '[handleSocialLeaderboardUrl] Failed to handle deeplink:',
+        expect.any(Error),
+      );
+    } finally {
+      urlSearchParamsSpy.mockRestore();
+    }
   });
 });

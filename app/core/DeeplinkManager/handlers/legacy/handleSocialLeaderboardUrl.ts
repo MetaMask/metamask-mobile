@@ -50,23 +50,21 @@ export const handleSocialLeaderboardUrl = ({
     actionPath,
   );
 
+  let initialTab: SocialShellTab | undefined;
   try {
-    const initialTab = parseInitialTab(actionPath);
+    initialTab = parseInitialTab(actionPath);
     DevLogger.log('[handleSocialLeaderboardUrl] Parsed parameters:', {
       initialTab,
-    });
-
-    navigateToSocialLeaderboardFromDeeplink(NavigationService.navigation, {
-      source: SocialEvent.Source.DEEP_LINK,
-      ...(initialTab ? { initialTab } : null),
     });
   } catch (error) {
     DevLogger.log(
       '[handleSocialLeaderboardUrl] Failed to handle deeplink:',
       error,
     );
-    navigateToSocialLeaderboardFromDeeplink(NavigationService.navigation, {
-      source: SocialEvent.Source.DEEP_LINK,
-    });
   }
+
+  navigateToSocialLeaderboardFromDeeplink(NavigationService.navigation, {
+    source: SocialEvent.Source.DEEP_LINK,
+    ...(initialTab ? { initialTab } : null),
+  });
 };

@@ -731,11 +731,6 @@
       "count": 1
     }
   },
-  "app/components/UI/AssetOverview/ChartNavigationButton/ChartNavigationButton.styles.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 7
@@ -9956,11 +9951,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Ramp/Views/BuildQuote/BuildQuote.styles.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/UI/Ramp/Views/BuildQuote/BuildQuote.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -14655,11 +14645,6 @@
   "app/components/Views/Homepage/Sections/Watchlist/utils/__tests__/mapWatchlistTokenToTrendingAsset.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/BatchSwapButton.tsx": {
-    "typescript/unbound-method": {
-      "count": 2
     }
   },
   "app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/BuyButton.tsx": {
@@ -19773,11 +19758,6 @@
   },
   "app/core/DeeplinkManager/handlers/legacy/handleFastOnboarding.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
-  "app/core/DeeplinkManager/handlers/legacy/handleSocialLeaderboardUrl.ts": {
-    "typescript/unbound-method": {
       "count": 2
     }
   },

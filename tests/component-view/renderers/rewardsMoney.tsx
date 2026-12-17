@@ -898,11 +898,13 @@ export function renderSocialInviteDeeplinkNavigator() {
   installRewardsMoneyEngine({
     referralMe,
     handlers: {
-      'AuthenticationController:getSessionProfile': () =>
-        Promise.resolve({ profileId: REWARDS_MONEY_PROFILE_ID }),
-      'RewardsMoneyController:validateReferralCode': () =>
-        Promise.resolve({ success: true }),
-      'RewardsMoneyController:registerReferee': () => Promise.resolve(),
+      'AuthenticationController:getSessionProfile': async () => ({
+        profileId: REWARDS_MONEY_PROFILE_ID,
+      }),
+      'RewardsMoneyController:validateReferralCode': async () => ({
+        success: true,
+      }),
+      'RewardsMoneyController:registerReferee': async () => undefined,
     },
   });
   const state = rewardsMoneyViewState({
