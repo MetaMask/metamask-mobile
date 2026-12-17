@@ -5333,9 +5333,11 @@
     "unavailable": {
       "title": "Unavailable in your region",
       "description": "Predictions aren't available in your region due to legal restrictions.",
+      "description_with_kalshi": "Predictions on Polymarket aren't available in your region due to legal restrictions. You may be able to trade on Kalshi instead.",
       "link": "See Polymarket terms",
       "webview_title": "Polymarket Terms",
-      "button": "Got it"
+      "button": "Got it",
+      "switch_button": "Switch to Kalshi"
     },
     "market_unavailable": {
       "title": "Market unavailable",

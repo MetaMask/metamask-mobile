@@ -43,6 +43,7 @@ import {
 } from '@react-navigation/native-stack';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { PredictRoot } from '../../../app/components/UI/PredictNext';
+import PredictUnavailableModal from '../../../app/components/UI/Predict/views/PredictUnavailableModal';
 import {
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
@@ -759,6 +760,84 @@ export const renderPredictRoot = ({
     providerValues,
     undefined,
     queryClient,
+  );
+};
+
+/** Mounted only while `Routes.PREDICT.MODALS.ROOT` is in the navigation stack. */
+export const PREDICT_MODALS_ROUTE_PROBE_TEST_ID =
+  'predict-modals-root-route-probe';
+
+const RegionBlockModalStack = (): React.JSX.Element => {
+  const ModalStack = createNativeStackNavigator();
+  return (
+    <>
+      <Text testID={PREDICT_MODALS_ROUTE_PROBE_TEST_ID} />
+      <ModalStack.Navigator>
+        <ModalStack.Screen
+          name={Routes.PREDICT.MODALS.UNAVAILABLE}
+          component={PredictUnavailableModal}
+        />
+      </ModalStack.Navigator>
+    </>
+  );
+};
+
+const PredictRootWithRegionBlock = (): React.JSX.Element => {
+  const navigation = useNavigation<AppNavigationProp>();
+  React.useEffect(() => {
+    navigation.navigate(Routes.PREDICT.MODALS.ROOT, {
+      screen: Routes.PREDICT.MODALS.UNAVAILABLE,
+    });
+  }, [navigation]);
+  return <PredictRoot />;
+};
+
+export interface RenderPredictRootWithRegionBlockOptions {
+  predictConfig: PredictConfig;
+  venueState?: Partial<PredictVenueControllerState>;
+  /** Params the Predict root route was opened with, such as a legacy link entry. */
+  rootParams?: Record<string, unknown>;
+}
+
+/**
+ * Mounts the real root `Predict` route in the legacy home with the legacy
+ * region-block sheet opened over it, as `PredictModals` does in the app.
+ */
+export const renderPredictRootWithRegionBlock = ({
+  predictConfig,
+  venueState = {},
+  rootParams,
+}: RenderPredictRootWithRegionBlockOptions): ReturnType<
+  typeof renderScreenWithRoutes
+> => {
+  const overrides: DeepPartial<RootState> = {
+    engine: {
+      backgroundState: {
+        PredictVenueController: {
+          venueSelectionPreference: null,
+          lastActiveVenue: null,
+          sessionDefault: null,
+          ...venueState,
+        },
+      },
+    },
+  };
+  const state = initialStatePredict()
+    .withRemoteFeatureFlags({ predictConfig })
+    .withOverrides(overrides)
+    .build();
+
+  return renderScreenWithRoutes(
+    PredictRootWithRegionBlock,
+    { name: Routes.PREDICT.ROOT },
+    [
+      {
+        name: Routes.PREDICT.MODALS.ROOT,
+        Component: RegionBlockModalStack,
+      },
+    ],
+    { state },
+    rootParams,
   );
 };
 
