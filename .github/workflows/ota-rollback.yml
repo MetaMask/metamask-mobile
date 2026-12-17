@@ -20,6 +20,11 @@ on:
           - rc
           - production
         default: exp
+      release_branch:
+        description: 'Release branch the bad OTA was published from, e.g. release/8.24.1-ota. Its package.json version is the store version to roll back. Not used for drills.'
+        type: string
+        required: false
+        default: ''
       mode:
         description: 'republish: serve an earlier update group again. embedded: return devices to their store bundle.'
         type: choice
@@ -68,6 +73,7 @@ jobs:
       build_name: ${{ steps.plan.outputs.build_name }}
       signer_secret_name: ${{ steps.plan.outputs.signer_secret_name }}
       runtime_version: ${{ steps.plan.outputs.runtime_version }}
+      release_commit: ${{ steps.plan.outputs.release_commit }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -79,6 +85,7 @@ jobs:
         id: plan
         env:
           CHANNEL: ${{ inputs.channel }}
+          RELEASE_BRANCH: ${{ inputs.release_branch }}
           MODE: ${{ inputs.mode }}
           GROUP_ID: ${{ inputs.group_id }}
           PLATFORM: ${{ inputs.platform }}
@@ -126,15 +133,31 @@ jobs:
             exit 1
           fi
 
+          # Release branches keep the copy of this workflow from when they were cut, so rc and
+          # production always run from main and name the release in release_branch instead.
+          if [[ "$CHANNEL" != "exp" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Run ${CHANNEL} rollbacks from main and set release_branch, not from ${GITHUB_REF}."
+            exit 1
+          fi
+
+          RELEASE_COMMIT=""
           if [[ "$DRILL" == "true" ]]; then
             RUNTIME_VERSION="$DRILL_RUNTIME_VERSION"
           else
-            RUNTIME_VERSION=$(jq -r .version package.json)
-            # The runtime version comes from package.json, so a real rollback runs from the
-            # release branch of the store version it targets. Same pattern as push-eas-update.yml.
-            RELEASE_REF_PATTERN='^refs/heads/release/[0-9]+\.[0-9]+\.[0-9]+(-ota)?$'
-            if [[ "$CHANNEL" != "exp" && ! "$GITHUB_REF" =~ $RELEASE_REF_PATTERN ]]; then
-              echo "::error::Run from the release/X.Y.Z or release/X.Y.Z-ota branch of the affected store version, not ${GITHUB_REF}."
+            if [[ ! "$RELEASE_BRANCH" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+(-ota)?$ ]]; then
+              echo "::error::release_branch must be release/X.Y.Z or release/X.Y.Z-ota, got '${RELEASE_BRANCH}'."
+              exit 1
+            fi
+            if ! git fetch --depth=1 --no-tags origin "refs/heads/${RELEASE_BRANCH}"; then
+              echo "::error::Release branch '${RELEASE_BRANCH}' not found."
+              exit 1
+            fi
+            RELEASE_COMMIT=$(git rev-parse FETCH_HEAD)
+            # The store version comes from the release branch's package.json, not the branch
+            # name: release/X.Y.Z-ota branches keep the version of the store build they patch.
+            RUNTIME_VERSION=$(git show FETCH_HEAD:package.json | jq -r .version)
+            if [[ ! "$RUNTIME_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::package.json on ${RELEASE_BRANCH} has version '${RUNTIME_VERSION}', expected X.Y.Z."
               exit 1
             fi
           fi
@@ -144,14 +167,20 @@ jobs:
             echo "build_name=${BUILD_NAME}"
             echo "signer_secret_name=${SIGNER_SECRET_NAME}"
             echo "runtime_version=${RUNTIME_VERSION}"
+            echo "release_commit=${RELEASE_COMMIT}"
           } >> "$GITHUB_OUTPUT"
+
+          release_cell="n/a"
+          if [[ -n "$RELEASE_COMMIT" ]]; then
+            release_cell="\`${RELEASE_BRANCH}\` (\`${RELEASE_COMMIT:0:11}\`)"
+          fi
 
           {
             echo "### OTA rollback requested$([[ "$DRILL" == "true" ]] && echo " (drill)")"
             echo
-            echo "| Channel | Mode | Update group | Platform | Runtime version | Ref | Requested by |"
+            echo "| Channel | Mode | Update group | Platform | Release branch | Runtime version | Requested by |"
             echo "| --- | --- | --- | --- | --- | --- | --- |"
-            echo "| \`${CHANNEL}\` | \`${MODE}\` | \`${GROUP_ID:-n/a}\` | \`${PLATFORM}\` | \`${RUNTIME_VERSION}\` | \`${GITHUB_REF}\` | @${ACTOR} |"
+            echo "| \`${CHANNEL}\` | \`${MODE}\` | \`${GROUP_ID:-n/a}\` | \`${PLATFORM}\` | ${release_cell} | \`${RUNTIME_VERSION}\` | @${ACTOR} |"
             echo
             echo "**Reason:** ${REASON}"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -221,8 +250,9 @@ jobs:
           BUILD_NAME: ${{ needs.plan.outputs.build_name }}
         run: node scripts/apply-build-config.js "$BUILD_NAME" --export-github-env >> "$GITHUB_ENV"
 
-      - name: Use drill runtime version
-        if: ${{ inputs.drill }}
+      # The checkout is main, so its package.json version is not the store version being
+      # rolled back.
+      - name: Use target runtime version
         run: |
           jq --arg v "$RUNTIME_VERSION" '.version = $v' package.json > "$RUNNER_TEMP/package.json"
           mv "$RUNNER_TEMP/package.json" package.json
@@ -246,6 +276,7 @@ jobs:
           channel_branches=$(yarn eas channel:view "$CHANNEL" --json --non-interactive | jq -r '.currentPage.updateBranches[].name')
           branch=$(jq -r '.[0].branch' <<< "$group")
           runtimes=$(jq -r '[.[].runtimeVersion] | unique | join(",")' <<< "$group")
+          group_platforms=$(jq -r '[.[].platform] | unique | join(",")' <<< "$group")
 
           if ! grep -qxF "$branch" <<< "$channel_branches"; then
             echo "::error::Update group is on branch '${branch}', which channel '${CHANNEL}' does not serve."
@@ -255,6 +286,16 @@ jobs:
             echo "::error::Update group targets runtime '${runtimes}', expected '${RUNTIME_VERSION}'."
             exit 1
           fi
+          # OTA pushes publish each platform as its own group, and republish silently skips
+          # platforms the group doesn't have.
+          requested_platforms="$PLATFORM"
+          if [[ "$PLATFORM" == "all" ]]; then requested_platforms="android ios"; fi
+          for p in $requested_platforms; do
+            if [[ ",${group_platforms}," != *",${p},"* ]]; then
+              echo "::error::Update group only has '${group_platforms}', so it can't roll back ${p}. Run once per platform, each with that platform's group ID."
+              exit 1
+            fi
+          done
 
           echo "**Republishing:** $(jq -r '.[0].message // ""' <<< "$group") (commit \`$(jq -r '.[0].gitCommitHash // "unknown"' <<< "$group")\`)" >> "$GITHUB_STEP_SUMMARY"
 

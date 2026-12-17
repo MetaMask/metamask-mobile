@@ -12,10 +12,11 @@ Workflow: **Actions → OTA Rollback** (`.github/workflows/ota-rollback.yml`).
 
 ## 2. Roll back
 
-- **Run workflow** from `release/X.Y.Z` (or `-ota`) of the affected store version.
-- `channel`: `production`. `mode`: `republish` + last good group ID, or `embedded` if there's no earlier OTA. `platform`: `all` unless only one is affected. `reason`: incident link. `drill`: off.
+- **Run workflow** from `main`. Set `release_branch` to the branch the bad OTA was published from (for example `release/8.24.1-ota`). Its `package.json` version is the store version that gets rolled back; check it in the run summary.
+- `channel`: `production`. `mode`: `republish` + last good group ID, or `embedded` if there's no earlier OTA. `reason`: incident link. `drill`: off.
+- `platform`: each OTA push publishes iOS and Android as separate update groups. For `republish`, run once per platform with that platform's group ID (`platform: ios` + the iOS group, then `platform: android` + the Android group). The run fails if the group doesn't have the platform. `embedded` can use `all`.
 - Ask a second release-team member to approve `build-production` (appears after "Setup dependencies", a few minutes in).
-- One run per affected store version. Wrong group: run again with the right one.
+- One run per affected store version and platform. Wrong group: run again with the right one.
 - Don't turn off `otaUpdatesEnabled`; it also blocks the rollback.
 
 ## 3. Ship a down migration
@@ -41,6 +42,6 @@ Use when the bad OTA added migrations. The app has no reverse migrations; older 
 
 ## Drill (quarterly, no users affected)
 
-- Run from `main`: `production`, `embedded`, `drill` on. Approve.
+- Run from `main`: `production`, `embedded`, `drill` on, `release_branch` empty. Approve.
 - Run again: `republish` with the group from the summary, `drill` on.
 - Delete both groups: `eas update:delete <group>`.
