@@ -65,7 +65,7 @@ const FallbackNavigationContext = createContext<
 const SafeNavigationContext = NavigationContext ?? FallbackNavigationContext;
 
 interface PullToRefreshScrollContextValue {
-  scrollViewNativeGesture: ReturnType<typeof Gesture.Native>;
+  scrollViewNativeGesture?: ReturnType<typeof Gesture.Native>;
   internalScrollY?: SharedValue<number>;
 }
 
@@ -601,14 +601,16 @@ const PullToRefresh = ({
   const nativeRefreshEnabled =
     isActive && isScreenFocused && (!isRiveEligible || hasRiveError);
 
+  const handleNativeRefresh = useCallback(() => {
+    startRefresh('native');
+  }, [startRefresh]);
+
   const fallbackRefreshControl = (
     <RefreshControl
       enabled={nativeRefreshEnabled}
       progressViewOffset={refreshControlTopInset}
       refreshing={nativeRefreshEnabled && refreshing}
-      onRefresh={
-        nativeRefreshEnabled ? () => startRefresh('native') : undefined
-      }
+      onRefresh={nativeRefreshEnabled ? handleNativeRefresh : undefined}
       tintColor={nativeRefreshEnabled ? colors.icon.default : 'transparent'}
       colors={[colors.primary.default]}
       testID={nativeRefreshEnabled ? PullToRefreshTestIds.FALLBACK : undefined}
@@ -616,7 +618,7 @@ const PullToRefresh = ({
   );
 
   const scrollProps: PullToRefreshScrollProps = {
-    ...(externalScrollY
+    ...(externalScrollY || isFoxKillSwitchActive
       ? {}
       : { onScroll: handleScroll, scrollEventThrottle: 16 }),
     bounces:
@@ -629,13 +631,35 @@ const PullToRefresh = ({
     onAccessibilityAction: handleAccessibilityAction,
   };
 
-  const scrollComponentContextValue = useMemo<PullToRefreshScrollContextValue>(
-    () => ({
-      scrollViewNativeGesture,
-      internalScrollY: externalScrollY ? undefined : internalScrollY,
-    }),
-    [externalScrollY, internalScrollY, scrollViewNativeGesture],
-  );
+  const scrollComponentContextValue =
+    useMemo<PullToRefreshScrollContextValue | null>(
+      () =>
+        isFoxKillSwitchActive
+          ? null
+          : {
+              scrollViewNativeGesture,
+              internalScrollY: externalScrollY ? undefined : internalScrollY,
+            },
+      [
+        externalScrollY,
+        internalScrollY,
+        isFoxKillSwitchActive,
+        scrollViewNativeGesture,
+      ],
+    );
+
+  if (isFoxKillSwitchActive) {
+    return (
+      <PullToRefreshScrollContext.Provider value={scrollComponentContextValue}>
+        {children({
+          scrollProps,
+          refreshControl: fallbackRefreshControl,
+          isCustomGestureActive: false,
+          renderScrollComponent: renderPullToRefreshScrollComponent,
+        })}
+      </PullToRefreshScrollContext.Provider>
+    );
+  }
 
   return (
     <PullToRefreshScrollContext.Provider value={scrollComponentContextValue}>
