@@ -7,34 +7,31 @@ import type {
   AppLifecycleState,
 } from './types';
 
-type NormalizableAppState =
-  | AppLifecycleState
-  | 'extension'
-  | 'unknown'
-  | null
-  | undefined;
+type NormalizableAppState = AppStateStatus | null | undefined;
 
 type LifecycleEvent = 'transition' | 'resume';
+
+const normalizedStates: Record<AppStateStatus, AppLifecycleState> = {
+  active: 'active',
+  background: 'background',
+  inactive: 'inactive',
+  unknown: 'active',
+  extension: 'active',
+};
 
 const listeners = new Map<AppLifecycleListener, LifecycleEvent>();
 
 function normalizeAppLifecycleState(
   rawState: NormalizableAppState,
 ): AppLifecycleState {
-  if (rawState === 'background') {
-    return 'background';
+  if (rawState && Object.hasOwn(normalizedStates, rawState)) {
+    return normalizedStates[rawState];
   }
-  if (rawState === 'inactive') {
-    return 'inactive';
-  }
-  // RN reports null/unknown before the native bridge is ready; extension is not a phone app state.
   return 'active';
 }
 
-let state: AppLifecycleState = normalizeAppLifecycleState(
-  AppState.currentState,
-);
-
+// Seed from the native snapshot on module load, then track the observed transitions.
+let state = normalizeAppLifecycleState(AppState.currentState);
 let wasBackgrounded = state === 'background';
 
 function notifyListeners(change: AppLifecycleChange, isResume: boolean): void {
@@ -102,7 +99,18 @@ export function subscribeAppLifecycle(
  * Subscribes to active transitions after the app has been in background.
  */
 export function subscribeAppResume(listener: () => void): () => void {
-  return subscribe(listener, 'resume');
+  return subscribe(() => listener(), 'resume');
+}
+
+/**
+ * Subscribes to entry into background from any other state.
+ */
+export function subscribeAppBackground(listener: () => void): () => void {
+  return subscribeAppLifecycle(({ current }) => {
+    if (current === 'background') {
+      listener();
+    }
+  });
 }
 
 /**

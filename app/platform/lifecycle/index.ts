@@ -1,9 +1,7 @@
 export { getAppLifecycleState, subscribeAppLifecycle } from './lifecycle';
-export {
-  useAppLifecycleState,
-  useOnAppBackground,
-  useOnAppForeground,
-} from './hooks';
+export { useAppLifecycleState } from './useAppLifecycleState';
+export { useOnAppBackground } from './useOnAppBackground';
+export { useOnAppForeground } from './useOnAppForeground';
 export type {
   AppLifecycleChange,
   AppLifecycleListener,

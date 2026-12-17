@@ -2,7 +2,7 @@
 
 One normalized app lifecycle signal for React Native and non-React code. Owned by `@MetaMask/mobile-platform`.
 
-The capability owns the only `AppState` subscription. Consumers never import `AppState` from `react-native` directly; read the state or subscribe through `#app/platform/lifecycle`.
+The capability owns a shared `AppState` subscription. Use `#app/platform/lifecycle` to read or subscribe to app lifecycle state in new code.
 
 ## Public API
 
@@ -30,7 +30,9 @@ const unsubscribe = subscribeAppLifecycle(({ previous, current }) => {
 });
 ```
 
-The capability attaches one `AppState.addEventListener('change', ...)` when the module loads and keeps it for the process lifetime, so the tracked state never depends on who is subscribed. Listeners are isolated: a throwing listener is logged and does not prevent the remaining listeners from running. Repeated reports of the same state produce no event. There is no synthetic launch event; code that must run on mount uses `useEffect`.
+On module load, the capability seeds its state from `AppState.currentState` and attaches one `AppState.addEventListener('change', ...)` for the process lifetime. It tracks changes even when there are no subscribers. If the initial state is `background`, the next transition to `active` counts as a resume. The capability has no history from before module load.
+
+Listeners are isolated: a throwing listener is logged and does not prevent the remaining listeners from running. Repeated reports of the same state produce no event. There is no synthetic launch event; code that must run on mount uses `useEffect`.
 
 ### Hooks
 
