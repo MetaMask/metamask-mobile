@@ -13,12 +13,11 @@ import { TokenDetails } from '../../../app/components/UI/TokenDetails/Views/Toke
 import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance';
 import { HardwareWalletProvider } from '../../../app/core/HardwareWallet/HardwareWalletProvider';
 import { initialStateWatchlist } from '../presets/watchlist';
-import { TEST_ACCOUNT_GROUP_ID } from '../stateFixture';
-import { tokenWatchlistQueryKeys } from '../../../app/core/ReactQueryService/watchlistQueryKeys';
+import { tokenWatchlistQueryKeys } from '../../../app/components/UI/Assets/watchlist/hooks/watchlist-query-keys';
 import {
-  createWatchlistQueryCache,
-  WATCHLIST_QUERY_CACHE_VERSION,
-} from '../../../app/core/ReactQueryService/watchlistQueryPersistence';
+  createQueryCachePersistence,
+  QUERY_CACHE_VERSION,
+} from '../../../app/core/ReactQueryService/queryCachePersistence';
 import { WATCHLIST_QUERY_STALE_TIME_MS } from '../../../app/components/UI/Assets/watchlist/hooks/useTokenWatchlistQuery';
 import type { WatchlistTokenMetadata } from '../../../app/components/UI/Assets/watchlist/utils/getTokens';
 import {
@@ -46,16 +45,16 @@ const createRestoredWatchlistQueryClient = (
   const queryClient = createComponentViewQueryClient();
   const now = Date.now();
   const snapshot = JSON.stringify({
-    version: WATCHLIST_QUERY_CACHE_VERSION,
+    version: QUERY_CACHE_VERSION,
     entries: [
       {
-        queryKey: tokenWatchlistQueryKeys.hydratedFor(TEST_ACCOUNT_GROUP_ID),
+        queryKey: tokenWatchlistQueryKeys.hydrated,
         data: [...tokens],
         updatedAt: now - WATCHLIST_QUERY_STALE_TIME_MS - 1,
       },
     ],
   });
-  createWatchlistQueryCache({
+  createQueryCachePersistence({
     storage: {
       read: () => snapshot,
       write: () => undefined,

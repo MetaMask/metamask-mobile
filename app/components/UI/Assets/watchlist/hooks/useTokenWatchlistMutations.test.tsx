@@ -14,8 +14,8 @@ import {
   type WatchlistBlob,
   writeToTokenWatchList,
 } from '../storage';
-import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
-import { clearWatchlistQueryCache } from '../../../../../core/ReactQueryService/watchlistQueryPersistence';
+import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
+import { clearQueryCache } from '../../../../../core/ReactQueryService/queryCachePersistence';
 import type { WatchlistTokenMetadata } from '../utils/getTokens';
 import {
   tokenWatchlistBatcher,
@@ -61,25 +61,6 @@ jest.mock('../../PriceAlerts/syncWatchlistMirror', () => ({
   syncPriceAlertsWatchlistMirror: jest.fn().mockResolvedValue(undefined),
 }));
 
-let mockAccountGroupId = 'account-group-1';
-
-jest.mock('react-redux', () => {
-  const actual = jest.requireActual('react-redux');
-  return {
-    ...actual,
-    useSelector: (selector: unknown) => {
-      const { selectSelectedAccountGroupId: accountGroupSelector } =
-        jest.requireActual(
-          '../../../../../selectors/multichainAccounts/accountTreeController',
-        );
-      if (selector === accountGroupSelector) {
-        return mockAccountGroupId;
-      }
-      return undefined;
-    },
-  };
-});
-
 const mockedRead = readFromTokenWatchList as jest.MockedFunction<
   typeof readFromTokenWatchList
 >;
@@ -124,22 +105,18 @@ const seedCache = (queryClient: QueryClient, blob: WatchlistBlob) =>
 const seedHydratedCache = (
   queryClient: QueryClient,
   tokens: WatchlistTokenMetadata[],
-  accountGroupId = mockAccountGroupId,
 ) =>
   queryClient.setQueryData<WatchlistTokenMetadata[]>(
-    tokenWatchlistQueryKeys.hydratedFor(accountGroupId),
+    tokenWatchlistQueryKeys.hydrated,
     tokens,
   );
 
 const readCache = (queryClient: QueryClient) =>
   queryClient.getQueryData<WatchlistBlob>(tokenWatchlistQueryKeys.blob);
 
-const readHydratedCache = (
-  queryClient: QueryClient,
-  accountGroupId = mockAccountGroupId,
-) =>
+const readHydratedCache = (queryClient: QueryClient) =>
   queryClient.getQueryData<WatchlistTokenMetadata[]>(
-    tokenWatchlistQueryKeys.hydratedFor(accountGroupId),
+    tokenWatchlistQueryKeys.hydrated,
   );
 
 const baseBeforeEach = (initialStorage: WatchlistBlob = EMPTY_BLOB) => {
@@ -151,7 +128,6 @@ const baseBeforeEach = (initialStorage: WatchlistBlob = EMPTY_BLOB) => {
     activeQueryClient = null;
   }
   jest.clearAllMocks();
-  mockAccountGroupId = 'account-group-1';
   mockedRead.mockResolvedValue(initialStorage);
   mockedWrite.mockResolvedValue(undefined);
 };
@@ -347,7 +323,7 @@ describe.each(scenarios)('useTokenWatchlist $name mutation', (scenario) => {
       }),
     );
 
-    clearWatchlistQueryCache(queryClient);
+    clearQueryCache(queryClient);
     await act(async () => {
       await drainBatcher().catch(() => undefined);
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -802,34 +778,6 @@ describe('shared tokenWatchlistBatcher cross-mutation coalescing', () => {
     expect(mockedWrite).toHaveBeenCalledWith({
       assets: [ASSET_C, ASSET_A],
       version: 1,
-    });
-  });
-
-  it('does not borrow another account hydrated cache when blob is cold', async () => {
-    const { Wrapper, queryClient } = createWrapper();
-    seedHydratedCache(queryClient, hydratedFor([ASSET_A]), 'account-group-1');
-    mockAccountGroupId = 'account-group-2';
-
-    const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
-    const { result } = renderHook(() => useTokenWatchlistAddItemMutation(), {
-      wrapper: Wrapper,
-    });
-
-    await act(async () => {
-      const pending = result.current.mutateAsync(ASSET_B);
-      await drainBatcher();
-      await pending;
-    });
-
-    expect(readCache(queryClient)).toStrictEqual({
-      assets: [ASSET_B],
-      version: 1,
-    });
-    expect(readHydratedCache(queryClient, 'account-group-1')).toStrictEqual(
-      hydratedFor([ASSET_A]),
-    );
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: tokenWatchlistQueryKeys.blob,
     });
   });
 });

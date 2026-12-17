@@ -54,7 +54,9 @@ interface RawTokenAsset {
  * shape the rest of the watchlist code expects. Handles differences such as
  * `price` arriving as a string and `pricePercentChange1d` instead of `24h`.
  */
-const normaliseTokenAsset = (raw: RawTokenAsset): WatchlistTokenMetadata => {
+export const normaliseTokenAsset = (
+  raw: RawTokenAsset,
+): WatchlistTokenMetadata => {
   const md = raw.marketData;
   return {
     assetId: raw.assetId,
@@ -144,4 +146,54 @@ export const getTokens = async (
   });
 
   return normalised;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Allowlists token metadata fields for on-device query persistence so wallet
+ * state (`balance`, `balanceFiat`, `fiatCurrency`, `isInWallet`) is never
+ * serialized to disk. Returns `undefined` when malformed.
+ */
+export const toPersistedWatchlistTokens = (
+  value: unknown,
+): WatchlistTokenMetadata[] | undefined => {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const tokens: WatchlistTokenMetadata[] = [];
+  for (const item of value) {
+    if (
+      !isRecord(item) ||
+      typeof item.assetId !== 'string' ||
+      item.assetId.length === 0 ||
+      typeof item.symbol !== 'string' ||
+      typeof item.name !== 'string' ||
+      typeof item.decimals !== 'number' ||
+      !Number.isFinite(item.decimals) ||
+      (item.iconUrl !== undefined && typeof item.iconUrl !== 'string') ||
+      (item.marketData !== undefined && !isRecord(item.marketData)) ||
+      (item.rwaData !== undefined && !isRecord(item.rwaData)) ||
+      (item.securityData !== undefined && !isRecord(item.securityData))
+    ) {
+      return undefined;
+    }
+    tokens.push({
+      assetId: item.assetId,
+      symbol: item.symbol,
+      name: item.name,
+      decimals: item.decimals,
+      ...(item.iconUrl !== undefined ? { iconUrl: item.iconUrl } : {}),
+      ...(item.marketData !== undefined ? { marketData: item.marketData } : {}),
+      ...(item.rwaData !== undefined ? { rwaData: item.rwaData } : {}),
+      ...(item.securityData !== undefined
+        ? {
+            securityData:
+              item.securityData as WatchlistTokenMetadata['securityData'],
+          }
+        : {}),
+    });
+  }
+  return tokens;
 };

@@ -313,8 +313,6 @@ describe('WatchlistSection', () => {
       cacheState: 'warm',
       isLoading: false,
       enabled: true,
-      generationKey: 'no-account',
-      acceptReadyContentOnGenerationStart: true,
     });
   });
 

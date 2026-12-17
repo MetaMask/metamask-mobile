@@ -8,7 +8,6 @@ import { useSelector } from 'react-redux';
 
 import { selectAssetsBySelectedAccountGroup } from '../../../../../selectors/assets/assets-list';
 import { selectTokenWatchlistEnabled } from '../../../Assets/selectors/featureFlags';
-import { selectSelectedAccountGroupId } from '../../../../../selectors/multichainAccounts/accountTreeController';
 import { readFromTokenWatchList, type WatchlistBlob } from '../storage';
 import {
   addBalanceToTokens,
@@ -16,8 +15,12 @@ import {
   type AssetsByChain,
   type WatchlistTokenWithBalance,
 } from '../utils/addBalanceToTokens';
-import { getTokens, type WatchlistTokenMetadata } from '../utils/getTokens';
-import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
+import {
+  getTokens,
+  toPersistedWatchlistTokens,
+  type WatchlistTokenMetadata,
+} from '../utils/getTokens';
+import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
 
 export const WATCHLIST_QUERY_STALE_TIME_MS = 60_000;
 
@@ -48,7 +51,6 @@ export const useTokenWatchlistQuery = (
   } = options;
 
   const isWatchlistEnabled = useSelector(selectTokenWatchlistEnabled);
-  const accountGroupId = useSelector(selectSelectedAccountGroupId);
 
   const assetsByChain = useSelector(
     selectAssetsBySelectedAccountGroup,
@@ -61,22 +63,17 @@ export const useTokenWatchlistQuery = (
 
   const queryClient = useQueryClient();
 
-  const queryKey = useMemo(
-    () =>
-      suggestedTokens
-        ? tokenWatchlistQueryKeys.suggestedFor(
-            suggestedIncludeSpaceX,
-            accountGroupId,
-          )
-        : tokenWatchlistQueryKeys.hydratedFor(accountGroupId),
-    [accountGroupId, suggestedIncludeSpaceX, suggestedTokens],
-  );
-
-  const queryEnabled = isWatchlistEnabled && enabled && !skipRemoteFetch;
-  const query = useQuery({
-    queryKey,
+  return useQuery({
+    queryKey: suggestedTokens
+      ? tokenWatchlistQueryKeys.suggested(suggestedIncludeSpaceX)
+      : tokenWatchlistQueryKeys.hydrated,
     staleTime: WATCHLIST_QUERY_STALE_TIME_MS,
-    enabled: queryEnabled,
+    enabled: isWatchlistEnabled && enabled && !skipRemoteFetch,
+    meta: {
+      persist: true,
+      persistTransform: toPersistedWatchlistTokens,
+      persistHoldMutationKey: tokenWatchlistQueryKeys.all,
+    },
     queryFn: async (): Promise<WatchlistTokenMetadata[]> => {
       if (suggestedTokens) {
         return getTokens(suggestedTokens);
@@ -115,6 +112,4 @@ export const useTokenWatchlistQuery = (
     select: (tokens: WatchlistTokenMetadata[]) =>
       addBalanceToTokens(tokens, assetsByAssetId),
   });
-
-  return query;
 };

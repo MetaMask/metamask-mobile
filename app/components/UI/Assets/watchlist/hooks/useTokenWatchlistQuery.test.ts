@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 
 import { readFromTokenWatchList } from '../storage';
-import { getTokens } from '../utils/getTokens';
-import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
+import { getTokens, toPersistedWatchlistTokens } from '../utils/getTokens';
+import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
 import {
   useTokenWatchlistQuery,
   WATCHLIST_QUERY_STALE_TIME_MS,
@@ -15,12 +15,12 @@ jest.mock('../storage', () => ({
 }));
 
 jest.mock('../utils/getTokens', () => ({
+  ...jest.requireActual('../utils/getTokens'),
   getTokens: jest.fn(),
 }));
 
 let mockAssetsByChain: Record<string, unknown[]> = {};
 let mockIsWatchlistEnabled = true;
-let mockAccountGroupId = 'account-group-1';
 
 jest.mock('react-redux', () => {
   const actual = jest.requireActual('react-redux');
@@ -34,18 +34,11 @@ jest.mock('react-redux', () => {
         jest.requireActual('../../../Assets/selectors/featureFlags');
       const { selectAssetsBySelectedAccountGroup: assetsSelector } =
         jest.requireActual('../../../../../selectors/assets/assets-list');
-      const { selectSelectedAccountGroupId: accountGroupSelector } =
-        jest.requireActual(
-          '../../../../../selectors/multichainAccounts/accountTreeController',
-        );
       if (selector === enabledSelector) {
         return mockIsWatchlistEnabled;
       }
       if (selector === assetsSelector) {
         return mockAssetsByChain;
-      }
-      if (selector === accountGroupSelector) {
-        return mockAccountGroupId;
       }
       return undefined;
     },
@@ -70,7 +63,6 @@ describe('useTokenWatchlistQuery', () => {
     jest.clearAllMocks();
     mockAssetsByChain = {};
     mockIsWatchlistEnabled = true;
-    mockAccountGroupId = 'account-group-1';
   });
 
   it('exposes a 60s stale time matching the tech spec', () => {
@@ -94,9 +86,7 @@ describe('useTokenWatchlistQuery', () => {
     });
 
     expect(
-      queryClient.getQueryData(
-        tokenWatchlistQueryKeys.hydratedFor(mockAccountGroupId),
-      ),
+      queryClient.getQueryData(tokenWatchlistQueryKeys.hydrated),
     ).toStrictEqual([]);
   });
 
@@ -278,41 +268,37 @@ describe('useTokenWatchlistQuery', () => {
     expect(result.current.error).toStrictEqual(new Error('storage boom'));
   });
 
-  it('does not carry cached data into another account', () => {
-    const { Wrapper, queryClient } = createWrapper();
-    queryClient.setQueryData(
-      tokenWatchlistQueryKeys.hydratedFor(mockAccountGroupId),
-      [
+  it('strips wallet balance fields in toPersistedWatchlistTokens and rejects malformed entries', () => {
+    expect(
+      toPersistedWatchlistTokens([
         {
           assetId: 'eip155:1/slip44:60',
           symbol: 'ETH',
           name: 'Ethereum',
           decimals: 18,
+          balance: '1.5',
+          balanceFiat: '10',
+          fiatCurrency: 'USD',
+          isInWallet: true,
         },
-      ],
-    );
+      ]),
+    ).toStrictEqual([
+      {
+        assetId: 'eip155:1/slip44:60',
+        symbol: 'ETH',
+        name: 'Ethereum',
+        decimals: 18,
+      },
+    ]);
 
-    const { result, rerender } = renderHook(
-      () => useTokenWatchlistQuery({ skipRemoteFetch: true }),
-      { wrapper: Wrapper },
-    );
-    expect(result.current.data).toHaveLength(1);
-
-    mockAccountGroupId = 'account-group-2';
-    rerender(undefined);
-
-    expect(result.current.data).toBeUndefined();
-    expect(
-      queryClient.getQueryData(
-        tokenWatchlistQueryKeys.hydratedFor('account-group-1'),
-      ),
-    ).toHaveLength(1);
+    expect(toPersistedWatchlistTokens([{ symbol: 'ETH' }])).toBeUndefined();
+    expect(toPersistedWatchlistTokens(null)).toBeUndefined();
   });
 
   it('keeps cached data when the mount refresh fails', async () => {
     const { Wrapper, queryClient } = createWrapper();
     queryClient.setQueryData(
-      tokenWatchlistQueryKeys.hydratedFor(mockAccountGroupId),
+      tokenWatchlistQueryKeys.hydrated,
       [
         {
           assetId: 'eip155:1/slip44:60',
@@ -329,7 +315,7 @@ describe('useTokenWatchlistQuery', () => {
     });
     mockedGetTokens.mockRejectedValue(new Error('offline'));
     await queryClient.invalidateQueries({
-      queryKey: tokenWatchlistQueryKeys.hydratedFor(mockAccountGroupId),
+      queryKey: tokenWatchlistQueryKeys.hydrated,
       exact: true,
     });
 
@@ -350,17 +336,14 @@ describe('useTokenWatchlistQuery', () => {
 
   it('uses cached data without remote hydration when requested', () => {
     const { Wrapper, queryClient } = createWrapper();
-    queryClient.setQueryData(
-      tokenWatchlistQueryKeys.hydratedFor(mockAccountGroupId),
-      [
-        {
-          assetId: 'eip155:1/slip44:60',
-          symbol: 'ETH',
-          name: 'Ethereum',
-          decimals: 18,
-        },
-      ],
-    );
+    queryClient.setQueryData(tokenWatchlistQueryKeys.hydrated, [
+      {
+        assetId: 'eip155:1/slip44:60',
+        symbol: 'ETH',
+        name: 'Ethereum',
+        decimals: 18,
+      },
+    ]);
 
     const { result } = renderHook(
       () => useTokenWatchlistQuery({ skipRemoteFetch: true }),
@@ -532,14 +515,10 @@ describe('useTokenWatchlistQuery', () => {
       });
 
       expect(
-        queryClient.getQueryData(
-          tokenWatchlistQueryKeys.suggestedFor(false, mockAccountGroupId),
-        ),
+        queryClient.getQueryData(tokenWatchlistQueryKeys.suggested(false)),
       ).toStrictEqual([]);
       expect(
-        queryClient.getQueryData(
-          tokenWatchlistQueryKeys.hydratedFor(mockAccountGroupId),
-        ),
+        queryClient.getQueryData(tokenWatchlistQueryKeys.hydrated),
       ).toBeUndefined();
     });
 

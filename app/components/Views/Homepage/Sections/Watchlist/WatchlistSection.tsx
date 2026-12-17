@@ -27,7 +27,7 @@ import {
   selectTokenWatchlistEnabled,
 } from '../../../../UI/Assets/selectors/featureFlags';
 import { useTokenWatchlistQuery } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlistQuery';
-import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
+import { tokenWatchlistQueryKeys } from '../../../../UI/Assets/watchlist/hooks/watchlist-query-keys';
 import { useSuggestedWatchlistItemsQuery } from '../../../../UI/Assets/watchlist/hooks/useSuggestedWatchlistItemsQuery';
 import { useTokenWatchlistAddItemMutation } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlistMutations';
 import { useTokenWatchlistAssetIds } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlist';
@@ -47,7 +47,6 @@ import useHomeViewedEvent, {
   HomeSectionNames,
 } from '../../hooks/useHomeViewedEvent';
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
-import { selectSelectedAccountGroupId } from '../../../../../selectors/multichainAccounts/accountTreeController';
 import type { SectionRefreshHandle } from '../../types';
 import { useUnifiedWatchlist } from '../../../../UI/Watchlist/hooks/useUnifiedWatchlist';
 import { useUnifiedWatchlistPerpsHandlers } from '../../../../UI/Watchlist/hooks/useUnifiedWatchlistPerpsHandlers';
@@ -180,8 +179,6 @@ const WatchlistSectionShell = forwardRef<
       itemCount,
     });
 
-    const accountGroupId = useSelector(selectSelectedAccountGroupId);
-
     useSectionPerformance({
       sectionId: HomeSectionNames.WATCHLIST,
       contentReady: !isLoading,
@@ -190,8 +187,6 @@ const WatchlistSectionShell = forwardRef<
       cacheState: isLoading ? 'cold' : 'warm',
       isLoading,
       enabled,
-      generationKey: accountGroupId ?? 'no-account',
-      acceptReadyContentOnGenerationStart: true,
     });
 
     if (!enabled) {

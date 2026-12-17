@@ -8,7 +8,7 @@ import {
   selectTokenWatchlistEnabled,
 } from '../../Assets/selectors/featureFlags';
 import { useTokenWatchlistQuery } from '../../Assets/watchlist/hooks/useTokenWatchlistQuery';
-import { tokenWatchlistQueryKeys } from '../../../../core/ReactQueryService/watchlistQueryKeys';
+import { tokenWatchlistQueryKeys } from '../../Assets/watchlist/hooks/watchlist-query-keys';
 import { useTokenWatchlistMembershipQuery } from '../../Assets/watchlist/hooks/useTokenWatchlist';
 import { mapWatchlistTokenToTrendingAsset } from '../../../Views/Homepage/Sections/Watchlist/utils/mapWatchlistTokenToTrendingAsset';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';

@@ -26,7 +26,7 @@ import { ActivityScreenEntryPoint } from '../../../core/Analytics/events/activit
 import { Authentication } from '../../../core/';
 import AppConstants from '../../../core/AppConstants';
 import ReactQueryService from '../../../core/ReactQueryService/ReactQueryService';
-import { purgeWatchlistQueryCache } from '../../../core/ReactQueryService/watchlistQueryPersistence';
+import { purgePersistedQueryCache } from '../../../core/ReactQueryService/queryCachePersistence';
 import { useTheme } from '../../../util/theme';
 import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
@@ -299,7 +299,7 @@ const AccountsMenu = () => {
             trackEvent(
               createEventBuilder(EVENT_NAME.NAVIGATION_TAPS_LOGOUT).build(),
             );
-            purgeWatchlistQueryCache(ReactQueryService.queryClient);
+            purgePersistedQueryCache(ReactQueryService.queryClient);
             await onPressLock();
           },
         },

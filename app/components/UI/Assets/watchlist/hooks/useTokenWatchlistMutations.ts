@@ -1,12 +1,6 @@
-import {
-  useMutation,
-  useQueryClient,
-  type QueryKey,
-} from '@tanstack/react-query';
-import { useSelector } from 'react-redux';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CaipAssetType } from '@metamask/utils';
 
-import { selectSelectedAccountGroupId } from '../../../../../selectors/multichainAccounts/accountTreeController';
 import { syncPriceAlertsWatchlistMirror } from '../../PriceAlerts/syncWatchlistMirror';
 import {
   EMPTY_BLOB,
@@ -16,12 +10,7 @@ import {
 } from '../storage';
 import { createAsyncBatcher } from '../utils/createAsyncBatcher';
 import type { WatchlistTokenMetadata } from '../utils/getTokens';
-import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
-import {
-  getWatchlistQueryCacheGeneration,
-  holdWatchlistQueryCacheWrites,
-  releaseWatchlistQueryCacheWrites,
-} from '../../../../../core/ReactQueryService/watchlistQueryPersistence';
+import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
 
 export type WatchlistAddEntry = CaipAssetType | WatchlistTokenMetadata;
 export type WatchlistAddInput = WatchlistAddEntry | WatchlistAddEntry[];
@@ -41,12 +30,8 @@ export type WatchlistOp =
 
 interface WatchlistMutationContext {
   prevBlob: WatchlistBlob | undefined;
-  prevHydrated: {
-    queryKey: QueryKey;
-    tokens: WatchlistTokenMetadata[];
-    updatedAt: number;
-  }[];
-  sessionGeneration: number;
+  prevHydrated: WatchlistTokenMetadata[] | undefined;
+  prevHydratedUpdatedAt: number | undefined;
 }
 
 const toStrings = (input: readonly CaipAssetType[]): string[] =>
@@ -179,141 +164,102 @@ const useWatchlistMutation = <TInput>({
   onSuccess?: (input: TInput) => void;
 }) => {
   const queryClient = useQueryClient();
-  const accountGroupId = useSelector(selectSelectedAccountGroupId);
 
-  return useMutation<void, Error, TInput, WatchlistMutationContext | undefined>(
-    {
-      mutationFn: (input) => tokenWatchlistBatcher.submit(toOp(input)),
-      onMutate: async (input) => {
-        const sessionGeneration = getWatchlistQueryCacheGeneration();
-        await queryClient.cancelQueries({
+  return useMutation<void, Error, TInput, WatchlistMutationContext>({
+    mutationKey: tokenWatchlistQueryKeys.all,
+    mutationFn: (input) => tokenWatchlistBatcher.submit(toOp(input)),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({
+        queryKey: tokenWatchlistQueryKeys.blob,
+      });
+      await queryClient.cancelQueries({
+        queryKey: tokenWatchlistQueryKeys.hydrated,
+      });
+
+      const prevBlob = queryClient.getQueryData<WatchlistBlob>(
+        tokenWatchlistQueryKeys.blob,
+      );
+      const prevHydratedState = queryClient.getQueryState<
+        WatchlistTokenMetadata[]
+      >(tokenWatchlistQueryKeys.hydrated);
+      const prevHydrated = prevHydratedState?.data;
+      const prevHydratedUpdatedAt = prevHydratedState?.dataUpdatedAt;
+      const nextAssets = applyOptimistic(
+        resolveOptimisticBaseAssets(prevBlob, prevHydrated),
+        input,
+      );
+
+      queryClient.setQueryData<WatchlistBlob>(
+        tokenWatchlistQueryKeys.blob,
+        () => ({
+          assets: nextAssets,
+          version: 1,
+        }),
+      );
+      queryClient.setQueryData<WatchlistTokenMetadata[]>(
+        tokenWatchlistQueryKeys.hydrated,
+        (old) => {
+          if (old === undefined) {
+            return old;
+          }
+          const tokens = [...(optimisticTokens?.(input) ?? []), ...old];
+          return applyOptimisticToHydrated(tokens, nextAssets);
+        },
+        // Keep the confirmed read time so a pending write cannot renew the
+        // persisted snapshot's TTL.
+        prevHydratedUpdatedAt !== undefined
+          ? { updatedAt: prevHydratedUpdatedAt }
+          : undefined,
+      );
+
+      return { prevBlob, prevHydrated, prevHydratedUpdatedAt };
+    },
+    onSuccess: (_data, input) => {
+      onSuccess?.(input);
+    },
+    onError: (_err, _vars, ctx) => {
+      // If the query cache was cleared/purged mid-write, do not resurrect the
+      // previous session's data.
+      if (
+        queryClient.getQueryData(tokenWatchlistQueryKeys.blob) === undefined ||
+        (ctx?.prevHydrated !== undefined &&
+          queryClient.getQueryData(tokenWatchlistQueryKeys.hydrated) ===
+            undefined)
+      ) {
+        return;
+      }
+      if (ctx?.prevBlob !== undefined) {
+        queryClient.setQueryData(tokenWatchlistQueryKeys.blob, ctx.prevBlob);
+      } else {
+        // onMutate seeds blob when the cache was cold; drop it on rollback.
+        queryClient.removeQueries({ queryKey: tokenWatchlistQueryKeys.blob });
+      }
+      if (ctx?.prevHydrated !== undefined) {
+        queryClient.setQueryData(
+          tokenWatchlistQueryKeys.hydrated,
+          ctx.prevHydrated,
+          ctx.prevHydratedUpdatedAt !== undefined
+            ? { updatedAt: ctx.prevHydratedUpdatedAt }
+            : undefined,
+        );
+      }
+    },
+    onSettled: (_data, _error, input) => {
+      if (invalidateOnSettled.blob !== false) {
+        void queryClient.invalidateQueries({
           queryKey: tokenWatchlistQueryKeys.blob,
         });
-        await queryClient.cancelQueries({
+      }
+      const shouldInvalidate =
+        invalidateOnSettled.hydrated !== false &&
+        (shouldInvalidateHydrated?.(input) ?? true);
+      if (shouldInvalidate) {
+        void queryClient.invalidateQueries({
           queryKey: tokenWatchlistQueryKeys.hydrated,
         });
-        if (sessionGeneration !== getWatchlistQueryCacheGeneration()) {
-          // The wallet was reset or purged while we were cancelling: touching the
-          // cache now would resurrect queries the new session already dropped.
-          return undefined;
-        }
-
-        const prevBlob = queryClient.getQueryData<WatchlistBlob>(
-          tokenWatchlistQueryKeys.blob,
-        );
-        const activeHydratedKey =
-          tokenWatchlistQueryKeys.hydratedFor(accountGroupId);
-        const hydratedQueries =
-          prevBlob !== undefined
-            ? queryClient
-                .getQueryCache()
-                .findAll({ queryKey: tokenWatchlistQueryKeys.hydrated })
-            : queryClient
-                .getQueryCache()
-                .findAll({ queryKey: activeHydratedKey, exact: true });
-
-        const prevHydrated: WatchlistMutationContext['prevHydrated'] = [];
-        for (const query of hydratedQueries) {
-          if (query.state.data === undefined) {
-            continue;
-          }
-          prevHydrated.push({
-            queryKey: query.queryKey,
-            tokens: query.state.data as WatchlistTokenMetadata[],
-            updatedAt: query.state.dataUpdatedAt,
-          });
-        }
-        const hydratedSnapshot =
-          queryClient.getQueryData<WatchlistTokenMetadata[]>(activeHydratedKey);
-        const nextAssets = applyOptimistic(
-          resolveOptimisticBaseAssets(prevBlob, hydratedSnapshot),
-          input,
-        );
-
-        // Optimistic rows are shown but not persisted until the batched write
-        // confirms, otherwise a reload during the write shows a token the server
-        // does not know about yet.
-        const heldKeys = prevHydrated.map(({ queryKey }) => queryKey);
-        holdWatchlistQueryCacheWrites(heldKeys);
-        try {
-          queryClient.setQueryData<WatchlistBlob>(
-            tokenWatchlistQueryKeys.blob,
-            () => ({
-              assets: nextAssets,
-              version: 1,
-            }),
-          );
-          for (const { queryKey, updatedAt } of prevHydrated) {
-            queryClient.setQueryData<WatchlistTokenMetadata[]>(
-              queryKey,
-              (old) => {
-                if (old === undefined) {
-                  return old;
-                }
-                const tokens = [...(optimisticTokens?.(input) ?? []), ...old];
-                return applyOptimisticToHydrated(tokens, nextAssets);
-              },
-              // Keep the confirmed read time so a pending write cannot renew the
-              // snapshot's TTL.
-              { updatedAt },
-            );
-          }
-        } catch (error) {
-          releaseWatchlistQueryCacheWrites(queryClient, heldKeys);
-          throw error;
-        }
-
-        return { prevBlob, prevHydrated, sessionGeneration };
-      },
-      onSuccess: (_data, input) => {
-        onSuccess?.(input);
-      },
-      onError: (_err, _vars, ctx) => {
-        if (
-          !ctx ||
-          ctx.sessionGeneration !== getWatchlistQueryCacheGeneration()
-        ) {
-          return;
-        }
-        if (ctx.prevBlob !== undefined) {
-          queryClient.setQueryData(tokenWatchlistQueryKeys.blob, ctx.prevBlob);
-        } else {
-          // onMutate seeds blob when the cache was cold; drop it on rollback.
-          queryClient.removeQueries({ queryKey: tokenWatchlistQueryKeys.blob });
-        }
-        for (const { queryKey, tokens, updatedAt } of ctx.prevHydrated) {
-          queryClient.setQueryData(queryKey, tokens, { updatedAt });
-        }
-      },
-      onSettled: (_data, _error, input, ctx) => {
-        if (
-          !ctx ||
-          ctx.sessionGeneration !== getWatchlistQueryCacheGeneration()
-        ) {
-          return;
-        }
-        // The optimistic edit is no longer pending; the snapshot may be written
-        // again (including a rollback) without extending its lifetime.
-        releaseWatchlistQueryCacheWrites(
-          queryClient,
-          ctx.prevHydrated.map(({ queryKey }) => queryKey),
-        );
-        if (invalidateOnSettled.blob !== false || ctx.prevBlob === undefined) {
-          void queryClient.invalidateQueries({
-            queryKey: tokenWatchlistQueryKeys.blob,
-          });
-        }
-        const shouldInvalidate =
-          invalidateOnSettled.hydrated !== false &&
-          (shouldInvalidateHydrated?.(input) ?? true);
-        if (shouldInvalidate) {
-          void queryClient.invalidateQueries({
-            queryKey: tokenWatchlistQueryKeys.hydrated,
-          });
-        }
-      },
+      }
     },
-  );
+  });
 };
 
 /**

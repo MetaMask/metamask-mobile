@@ -16,10 +16,10 @@ import { RootMessenger } from '../Engine/types';
 import { DATA_SERVICES } from '../../constants/data-services';
 import { DataServiceGranularCacheUpdatedPayload } from '@metamask/base-data-service';
 import {
-  hydrateWatchlistQueryCache,
-  startWatchlistQueryCachePersistence,
-  stopWatchlistQueryCachePersistence,
-} from './watchlistQueryPersistence';
+  hydrateQueryCache,
+  startQueryCachePersistence,
+  stopQueryCachePersistence,
+} from './queryCachePersistence';
 
 type ActionType = MessengerActions<RootMessenger>['type'];
 type EventType = MessengerEvents<RootMessenger>['type'];
@@ -76,8 +76,8 @@ export class ReactQueryService {
       return;
     }
     this.#initialized = true;
-    hydrateWatchlistQueryCache(this.queryClient);
-    startWatchlistQueryCachePersistence(this.queryClient);
+    hydrateQueryCache(this.queryClient);
+    startQueryCachePersistence(this.queryClient);
   }
 
   /**
@@ -120,7 +120,7 @@ export class ReactQueryService {
     this.#netInfoUnsubscribe?.();
     this.#netInfoUnsubscribe = undefined;
 
-    stopWatchlistQueryCachePersistence();
+    stopQueryCachePersistence();
     this.#initialized = false;
     this.queryClient.clear();
   }

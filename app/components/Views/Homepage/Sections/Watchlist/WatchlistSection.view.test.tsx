@@ -93,16 +93,9 @@ describeForPlatforms('WatchlistSection', () => {
   });
 
   it('renders restored rows without a skeleton and keeps them when the refresh fails', async () => {
-    const restoredTokens: getTokensModule.WatchlistTokenMetadata[] =
-      mockWatchlistTokensResponse.map(({ marketData, ...token }) => ({
-        ...token,
-        marketData: {
-          price: Number(marketData.price),
-          pricePercentChange24h: Number(marketData.pricePercentChange1d),
-          marketCap: marketData.marketCap,
-          totalVolume: marketData.totalVolume,
-        },
-      }));
+    const restoredTokens = mockWatchlistTokensResponse.map(
+      getTokensModule.normaliseTokenAsset,
+    );
     const pendingRefreshes: ((error: Error) => void)[] = [];
     const getTokensSpy = jest
       .spyOn(getTokensModule, 'getTokens')
