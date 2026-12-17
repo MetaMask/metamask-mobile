@@ -1,4 +1,4 @@
-// Temporary compatibility re-export; delete once callers import #app/features/Collectibles.
+// Temporary compatibility re-export; delete once callers update
 export {
   Sheet,
   type SheetRef,
