@@ -918,14 +918,22 @@ describe('PredictEventScreen', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows an empty state when Market history has fewer than two points', async () => {
+  it('shows an empty state when a quoted Market has no history', async () => {
+    const baseEvent = createEvent();
+    const quotedEvent = createEvent({
+      markets: baseEvent.markets.map((market) => ({
+        ...market,
+        lastPrice: '0.67' as PredictDecimal,
+        updatedAt: '2026-08-17T21:00:00.000Z' as PredictTimestamp,
+      })),
+    });
     mockPredictNextMessenger(
       (action: string, _venueId: string, id: string, range?: string) => {
         if (action === 'PredictMarketDataService:getEvent') {
-          return Promise.resolve(createEvent());
+          return Promise.resolve(quotedEvent);
         }
         if (action === 'PredictMarketDataService:getMarketHistory') {
-          return Promise.resolve(createHistory(id, range, 1));
+          return Promise.resolve(createHistory(id, range, 0));
         }
         return action.startsWith('PredictPortfolioService:getPositions')
           ? Promise.resolve({ venueId, positions: [] })
@@ -942,6 +950,29 @@ describe('PredictEventScreen', () => {
     expect(StyleSheet.flatten(empty.props.style).height).toBe(150);
     expect(
       view.queryByTestId(PredictMarketHistoryTestIds.CHART),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('draws a one-point Market history instead of the empty state', async () => {
+    mockPredictNextMessenger(
+      async (action: string, _venueId: string, id: string, range?: string) => {
+        if (action === 'PredictMarketDataService:getEvent') {
+          return Promise.resolve(createEvent());
+        }
+        if (action === 'PredictMarketDataService:getMarketHistory') {
+          return Promise.resolve(createHistory(id, range, 1));
+        }
+        return action.startsWith('PredictPortfolioService:getPositions')
+          ? Promise.resolve({ venueId, positions: [] })
+          : Promise.resolve(undefined);
+      },
+    );
+    const view = renderPredictEventScreen(routeParams);
+
+    await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.EMPTY),
     ).not.toBeOnTheScreen();
   });
 
@@ -1257,7 +1288,7 @@ describe('PredictEventScreen', () => {
     }
   });
 
-  it('omits a Team chart line whose history has fewer than two points', async () => {
+  it('omits a Team chart line whose history has no points', async () => {
     const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets();
     mockPredictNextMessenger(
       (action: string, _venueId: string, id: string, range?: string) => {
@@ -1266,7 +1297,7 @@ describe('PredictEventScreen', () => {
         }
         if (action === 'PredictMarketDataService:getMarketHistory') {
           return Promise.resolve(
-            createHistory(id, range, id === homeMarket.id ? 1 : 2),
+            createHistory(id, range, id === homeMarket.id ? 0 : 2),
           );
         }
         return action.startsWith('PredictPortfolioService:getPositions')
