@@ -1785,11 +1785,13 @@ export class CardController extends BaseController<
   beginMigration(country?: string): void {
     this.#migrationInProgress = true;
     this.#migrationCountry = country?.toUpperCase() ?? null;
+    this.#legacyClosureRequested = false;
   }
 
   cancelMigration(): void {
     this.#migrationInProgress = false;
     this.#migrationCountry = null;
+    this.#legacyClosureRequested = false;
   }
 
   /** US migration that has started SIWE and is still waiting for a card. */

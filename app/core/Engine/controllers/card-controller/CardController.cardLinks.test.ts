@@ -2684,6 +2684,56 @@ describe('US migration sign-in and issuance', () => {
     expect(controller.getSignInLink()?.status).toBe('completed');
   });
 
+  it('asks Baanx to close again when a new US migration starts', async () => {
+    const requestAccountClosure = jest.fn().mockResolvedValue(undefined);
+    const { controller, cardService } = setup({
+      provider: {
+        requestAccountClosure,
+        validateTokens: jest.fn().mockReturnValue('valid'),
+        logout: jest.fn().mockResolvedValue(undefined),
+        getResumeCardInfo: jest.fn().mockResolvedValue({
+          cardProgramId: 'program',
+          fundingSourceIds: [],
+        }),
+      },
+      state: {
+        selectedCountry: 'US',
+        activeProviderId: 'immersve',
+        signInLink: {
+          ...startedLink,
+          market: 'US',
+        } as unknown as CardControllerState['signInLink'],
+      },
+    });
+    cardService.getCardLinks.mockResolvedValue([
+      verifiedImmersveLink(),
+      link({ provider: 'baanx', status: 'active' }),
+    ]);
+    jest.spyOn(CardTokenStore, 'get').mockResolvedValue({
+      accessToken: 'at',
+      accessTokenExpiresAt: Date.now() + 60_000,
+      location: 'international',
+    });
+
+    await controller.completeMigrationAfterCardConfirmed();
+    controller.beginMigration('US');
+    (
+      controller as unknown as {
+        update: (recipe: (state: CardControllerState) => void) => void;
+      }
+    ).update((state) => {
+      state.signInLink = {
+        ...startedLink,
+        market: 'US',
+      } as unknown as CardControllerState['signInLink'];
+    });
+
+    await expect(
+      controller.completeMigrationAfterCardConfirmed(),
+    ).resolves.toBe(true);
+    expect(requestAccountClosure).toHaveBeenCalledTimes(2);
+  });
+
   it('finishes a US migration without closure when the Baanx session is missing', async () => {
     const requestAccountClosure = jest.fn();
     const { controller, cardService } = setup({
