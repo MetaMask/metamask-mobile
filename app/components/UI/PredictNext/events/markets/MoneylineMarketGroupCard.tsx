@@ -7,7 +7,7 @@ import {
   useGameTeamColors,
   type GameSelection,
 } from '../game';
-import { TeamLogo } from '../shared/ui';
+import { TeamLogo, type TeamLogoVariant } from '../shared/ui';
 import {
   ChoiceMarketGroupCard,
   type ChoiceRowAppearance,
@@ -19,7 +19,11 @@ export interface MoneylineMarketGroupCardProps {
   /** The Markets of one moneyline `choice` group, one per option. */
   markets: readonly PredictMarket[];
   game: PredictGame;
+  /** `flag` for tennis Players. Defaults to Team logos. */
+  logoVariant?: TeamLogoVariant;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
+  /** Opens an option's Market rules from its Team name. */
+  onRulesPress?: (market: PredictMarket) => void;
 }
 
 const toSelection = (outcome: PredictOutcome): GameSelection | undefined =>
@@ -33,7 +37,14 @@ const toSelection = (outcome: PredictOutcome): GameSelection | undefined =>
  * tie) uses a neutral avatar and color.
  */
 export const MoneylineMarketGroupCard = React.memo(
-  ({ groupKey, markets, game, onOrder }: MoneylineMarketGroupCardProps) => {
+  ({
+    groupKey,
+    markets,
+    game,
+    logoVariant,
+    onOrder,
+    onRulesPress,
+  }: MoneylineMarketGroupCardProps) => {
     const { colors } = useTheme();
     const teamColors = useGameTeamColors(game);
     const describeRow = useCallback(
@@ -49,6 +60,7 @@ export const MoneylineMarketGroupCard = React.memo(
             <TeamLogo
               {...presentation}
               size="medium"
+              variant={logoVariant}
               testID={MoneylineMarketGroupCardTestIds.logo(groupKey, market.id)}
               fallbackTestID={MoneylineMarketGroupCardTestIds.logoFallback(
                 groupKey,
@@ -68,7 +80,7 @@ export const MoneylineMarketGroupCard = React.memo(
           ),
         };
       },
-      [colors.text.alternative, game, groupKey, teamColors],
+      [colors.text.alternative, game, groupKey, logoVariant, teamColors],
     );
 
     return (
@@ -77,6 +89,7 @@ export const MoneylineMarketGroupCard = React.memo(
         markets={markets}
         describeRow={describeRow}
         onOrder={onOrder}
+        onRulesPress={onRulesPress}
         testIds={MoneylineMarketGroupCardTestIds}
       />
     );
