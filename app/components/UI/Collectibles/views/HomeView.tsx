@@ -4,8 +4,8 @@ import { strings } from '../../../../../locales/i18n';
 import TabViewBar, {
   TAB_VIEW_INITIAL_LAYOUT,
   type TabViewRoute,
-} from '../../../../component-library/components-temp/Tabs/TabViewBar/TabViewBar';
-import ErrorBoundary from '../../../Views/ErrorBoundary';
+} from '#app/component-library/components-temp/Tabs/TabViewBar/TabViewBar';
+import ErrorBoundary from '#app/components/Views/ErrorBoundary';
 import { PopularView } from './PopularView';
 import { PackListingsView } from './PackListingsView';
 import { CollectionView } from './CollectionView';

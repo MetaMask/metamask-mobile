@@ -130,6 +130,31 @@ describe('MoneylineMarketGroupCard', () => {
     );
   });
 
+  it("opens each option's own rules from its name, the tie included", () => {
+    const onRulesPress = jest.fn();
+    const withRules = [away, tie, home].map((market) => ({
+      ...market,
+      rules: `${market.id} rules`,
+    }));
+    render(
+      <MoneylineMarketGroupCard
+        groupKey={GROUP}
+        markets={withRules}
+        game={game}
+        onRulesPress={onRulesPress}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Carolina Panthers' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Tie' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Green Bay Packers' }));
+
+    expect(onRulesPress).toHaveBeenCalledTimes(3);
+    expect(onRulesPress).toHaveBeenNthCalledWith(1, withRules[0]);
+    expect(onRulesPress).toHaveBeenNthCalledWith(2, withRules[1]);
+    expect(onRulesPress).toHaveBeenNthCalledWith(3, withRules[2]);
+  });
+
   it('renders a period moneyline with the tie between the Teams', () => {
     renderCard([away, tie, home]);
 
@@ -203,7 +228,7 @@ describe('MoneylineMarketGroupCard', () => {
     renderCard([unpriced, home]);
 
     expect(screen.getByTestId(TestIds.price(GROUP, away.id))).toHaveTextContent(
-      '—',
+      '-',
     );
     expect(
       screen.getByLabelText('Carolina Panthers, price unavailable'),
@@ -223,7 +248,7 @@ describe('MoneylineMarketGroupCard', () => {
 
     expect(
       screen.getByTestId(TestIds.price(GROUP, emptyBook.id)),
-    ).toHaveTextContent('—');
+    ).toHaveTextContent('-');
     expect(
       screen.getByLabelText('Carolina Panthers, price unavailable'),
     ).toBeOnTheScreen();

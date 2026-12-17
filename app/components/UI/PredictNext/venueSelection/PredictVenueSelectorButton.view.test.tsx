@@ -1,5 +1,6 @@
 import '../../../../../tests/component-view/mocks';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { strings } from '../../../../../locales/i18n';
 import {
   configurePredictNextFeeds,
   messengerCall,
@@ -129,6 +130,61 @@ describe('PredictVenueSelectorButton', () => {
     jest.restoreAllMocks();
   });
 
+  it('shows the sheet title, subtitle, and per-venue descriptions', async () => {
+    const view = renderRoot();
+    await findLegacyHome(view);
+
+    const sheet = await openPicker(view);
+    const polymarket = view.getByTestId(
+      PredictVenueSelectorTestIds.option('polymarket'),
+    );
+    const kalshi = view.getByTestId(
+      PredictVenueSelectorTestIds.option('kalshi'),
+    );
+
+    expect(
+      within(sheet).getByText(strings('predict_next.venue_selector.title')),
+    ).toBeOnTheScreen();
+    expect(
+      within(sheet).getByText(strings('predict_next.venue_selector.subtitle')),
+    ).toBeOnTheScreen();
+    expect(
+      within(polymarket).getByText(
+        strings('predict_next.venue_selector.venues.polymarket'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(polymarket).getByText(
+        strings('predict_next.venue_selector.venue_descriptions.polymarket'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(kalshi).getByText(
+        strings('predict_next.venue_selector.venues.kalshi'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(kalshi).getByText(
+        strings('predict_next.venue_selector.venue_descriptions.kalshi'),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('marks only the active venue as checked', async () => {
+    const view = renderRoot();
+    await findLegacyHome(view);
+    await openPicker(view);
+
+    expect(
+      view.getByTestId(PredictVenueSelectorTestIds.option('polymarket')),
+    ).toHaveProp('accessibilityRole', 'radio');
+    expect(
+      view.getByTestId(PredictVenueSelectorTestIds.option('kalshi')),
+    ).toHaveProp('accessibilityRole', 'radio');
+    expect(isMarked(view, 'polymarket')).toBe(true);
+    expect(isMarked(view, 'kalshi')).toBe(false);
+  });
+
   it('switches the root route from the legacy home to the PredictNext home and back', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
     const view = renderRoot();
@@ -136,11 +192,15 @@ describe('PredictVenueSelectorButton', () => {
 
     await openPicker(view);
     expect(
-      view.getByTestId(PredictVenueSelectorTestIds.option('polymarket')),
-    ).toHaveTextContent('Polymarket');
+      within(
+        view.getByTestId(PredictVenueSelectorTestIds.option('polymarket')),
+      ).getByText(strings('predict_next.venue_selector.venues.polymarket')),
+    ).toBeOnTheScreen();
     expect(
-      view.getByTestId(PredictVenueSelectorTestIds.option('kalshi')),
-    ).toHaveTextContent('Kalshi');
+      within(
+        view.getByTestId(PredictVenueSelectorTestIds.option('kalshi')),
+      ).getByText(strings('predict_next.venue_selector.venues.kalshi')),
+    ).toBeOnTheScreen();
     expect(isMarked(view, 'polymarket')).toBe(true);
     expect(isMarked(view, 'kalshi')).toBe(false);
 
