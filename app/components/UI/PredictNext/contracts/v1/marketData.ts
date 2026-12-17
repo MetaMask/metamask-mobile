@@ -20,6 +20,7 @@ import {
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import { PredictError, PredictErrorCode } from '../../errors';
 import { amount, decimal, httpsUrl, timestamp } from './primitives';
+import { tolerantTennis } from './tennis';
 import type {
   FetchFeedParams,
   PredictEvent,
@@ -98,6 +99,7 @@ const gameSchema = object({
   ),
   period: optional(string()),
   clock: optional(string()),
+  tennis: tolerantTennis,
   observedAt: timestamp,
 });
 

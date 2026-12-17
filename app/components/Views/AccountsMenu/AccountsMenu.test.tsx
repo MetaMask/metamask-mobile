@@ -22,8 +22,6 @@ import { METAMASK_SUPPORT_URL } from '../../../constants/urls';
 import { useCardUkMigrationUpdateBadge } from '../../UI/Card/hooks/useCardUkMigrationUpdateBadge';
 import { useCardUkMigrationState } from '../../UI/Card/hooks/useCardUkMigrationState';
 import { selectCardActiveProviderId } from '../../../selectors/cardController';
-import { selectDisplayedMoneyAccountPlusSubscription } from '../../../selectors/subscriptionController';
-import { SUBSCRIPTION_STATUSES } from '@metamask/subscription-controller';
 import { CardFlow } from '../../UI/Card/util/metrics';
 import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
 import { ActivityScreenEntryPoint } from '../../../core/Analytics/events/activity';
@@ -197,7 +195,6 @@ jest.mock('../../../hooks/useMoneyAccountPlusAccess', () => ({
 jest.mock('../../../components/hooks/useSubscriptions', () => jest.fn());
 
 let mockIsMoneyAccountGeoEligible = true;
-let mockDisplayedSubscription: Record<string, unknown> | undefined;
 
 const mockTrackButtonClicked = jest.fn();
 jest.mock('../../UI/Money/hooks/useMoneyAnalytics', () => ({
@@ -251,7 +248,6 @@ describe('AccountsMenu', () => {
       isSubscriptionsSettled: true,
     });
     mockIsMoneyAccountGeoEligible = true;
-    mockDisplayedSubscription = undefined;
     mockUseCardUkMigrationUpdateBadge.mockReturnValue(null);
     mockActiveProviderId = 'baanx';
     mockUseCardUkMigrationState.mockReturnValue({
@@ -281,10 +277,6 @@ describe('AccountsMenu', () => {
 
       if (selector === selectMoneyAccountAccessBlockReason) {
         return mockIsMoneyAccountGeoEligible ? undefined : 'geo_blocked';
-      }
-
-      if (selector === selectDisplayedMoneyAccountPlusSubscription) {
-        return mockDisplayedSubscription;
       }
 
       const mockState = {
@@ -847,19 +839,13 @@ describe('AccountsMenu', () => {
         isProSubscriptionEnabled: true,
       });
 
-      const { getByTestId, queryByTestId } = render(<AccountsMenu />);
+      const { getByTestId } = render(<AccountsMenu />);
 
       fireEvent.press(getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE));
 
       expect(
         getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE),
       ).toHaveTextContent('accounts_menu.orange_banner_subtitle');
-      expect(
-        queryByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE_STATUS_TAG),
-      ).not.toBeOnTheScreen();
-      expect(
-        queryByTestId(AccountsMenuSelectorsIDs.SUPPORT_PRIORITY_TAG),
-      ).not.toBeOnTheScreen();
       expect(mockTrackButtonClicked).toHaveBeenCalledWith({
         button_type: MONEY_BUTTON_TYPES.TEXT,
         button_intent: MONEY_BUTTON_INTENTS.GET_PRO,
@@ -904,14 +890,13 @@ describe('AccountsMenu', () => {
       });
     });
 
-    it('shows Active tag and Priority support tag for an active member', () => {
+    it('opens Pro Hub without status or priority tags for a member', () => {
       mockUseProSubscriptionEnabled.mockReturnValue({
         isProSubscriptionEnabled: true,
       });
       mockUseHasProMembership.mockReturnValue(true);
-      mockDisplayedSubscription = { status: SUBSCRIPTION_STATUSES.active };
 
-      const { getByTestId } = render(<AccountsMenu />);
+      const { getByTestId, queryByText } = render(<AccountsMenu />);
 
       fireEvent.press(getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE));
 
@@ -919,31 +904,15 @@ describe('AccountsMenu', () => {
         getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE),
       ).toHaveTextContent(/accounts_menu\.metamask_orange/);
       expect(
-        getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE_STATUS_TAG),
-      ).toHaveTextContent('pro_hub.membership_status.active');
+        queryByText('pro_hub.membership_status.active'),
+      ).not.toBeOnTheScreen();
       expect(
-        getByTestId(AccountsMenuSelectorsIDs.SUPPORT_PRIORITY_TAG),
-      ).toHaveTextContent('accounts_menu.priority');
+        queryByText('pro_hub.membership_status.deactivated'),
+      ).not.toBeOnTheScreen();
+      expect(queryByText('accounts_menu.priority')).not.toBeOnTheScreen();
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.ROOT, {
         source: 'accounts_menu',
       });
-    });
-
-    it('shows Inactive tag and hides Priority support tag for an inactive member', () => {
-      mockUseProSubscriptionEnabled.mockReturnValue({
-        isProSubscriptionEnabled: true,
-      });
-      mockUseHasProMembership.mockReturnValue(true);
-      mockDisplayedSubscription = { status: SUBSCRIPTION_STATUSES.unpaid };
-
-      const { getByTestId, queryByTestId } = render(<AccountsMenu />);
-
-      expect(
-        getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE_STATUS_TAG),
-      ).toHaveTextContent('pro_hub.membership_status.deactivated');
-      expect(
-        queryByTestId(AccountsMenuSelectorsIDs.SUPPORT_PRIORITY_TAG),
-      ).not.toBeOnTheScreen();
     });
   });
 

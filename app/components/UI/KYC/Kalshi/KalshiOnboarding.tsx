@@ -46,15 +46,26 @@ const KalshiOnboarding = () => {
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
   const [stepReadFailed, setStepReadFailed] = useState(false);
+  // kyc-api has no step before the vendor MFA code to go back to, so Back on
+  // it shows the email step here until the user checks an email code again.
+  const [emailReopened, setEmailReopened] = useState(false);
   const step = flow?.step;
-  const screen = deriveKalshiScreen(
+  const stepScreen = deriveKalshiScreen(
     step,
     flow?.status ?? 'none',
     stepReadFailed,
   );
+  const screen =
+    stepScreen === 'vendorMfa' && emailReopened ? 'email' : stepScreen;
   const skipRetryScreen =
     params?.skipRetryScreen === true &&
     planKalshiRetry(flow?.reasons).screen !== 'list';
+
+  // The banner spoke to the retry the user came in for. Anything SumSub still
+  // wants after a submission is news, so it gets the retry screen.
+  const handleSumSubSubmitted = useCallback(() => {
+    navigation.setParams({ skipRetryScreen: undefined });
+  }, [navigation]);
 
   const retryStepRead = useCallback(async () => {
     const nextStep = await refreshKalshiStep();
@@ -82,6 +93,23 @@ const KalshiOnboarding = () => {
   }, [screen]);
 
   const exit = useCallback(() => navigation.goBack(), [navigation]);
+  const backToEmail = useCallback(() => setEmailReopened(true), []);
+
+  // System back (Android hardware back, iOS swipe) would otherwise leave the
+  // flow from the vendor MFA page without reaching its Back button.
+  useEffect(() => {
+    if (screen !== 'vendorMfa') {
+      return undefined;
+    }
+    return navigation.addListener('beforeRemove', (event) => {
+      const { type } = event.data.action;
+      if (type !== 'GO_BACK' && type !== 'POP') {
+        return;
+      }
+      event.preventDefault();
+      backToEmail();
+    });
+  }, [navigation, screen, backToEmail]);
 
   switch (screen) {
     case 'loading':
@@ -97,11 +125,18 @@ const KalshiOnboarding = () => {
     case 'terms':
       return <TermsStep onBack={exit} />;
     case 'email':
-      return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
+      return (
+        <EmailLinkStep
+          mfaSession={mfaSession}
+          onBack={exit}
+          onVerified={() => setEmailReopened(false)}
+          reopened={emailReopened}
+        />
+      );
     case 'vendorMfa':
       return (
         <VendorMfaStep
-          onBack={exit}
+          onBack={backToEmail}
           metadata={getStepMetadata(step, 'kalshi_mfa_challenge')}
         />
       );
@@ -111,6 +146,7 @@ const KalshiOnboarding = () => {
       return (
         <SumSubStep
           onBack={exit}
+          onSubmitted={handleSumSubSubmitted}
           status={flow?.status}
           reasons={flow?.reasons}
           skipRetryScreen={skipRetryScreen}

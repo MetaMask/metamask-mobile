@@ -81,11 +81,42 @@ const sameAddress = (left: string | undefined, right: string): boolean =>
 const isAddress = (value: string | undefined): value is string =>
   typeof value === 'string' && /^0x[a-fA-F0-9]{40}$/.test(value);
 
+export type MoneyAccountPositionRead =
+  | { kind: 'ready'; positions: MoneyVaultPositionLike[] }
+  | { kind: 'unavailable' };
+
+/**
+ * Uses a confirmed positions payload. A missing or stale cache is fetched for
+ * the current account; a failed or empty response is not evidence of an empty
+ * account.
+ */
+export const readMoneyAccountPositions = async ({
+  cached,
+  stale = false,
+  fetchPositions,
+}: {
+  cached: MoneyVaultPositionLike[] | undefined;
+  stale?: boolean;
+  fetchPositions: () => Promise<MoneyVaultPositionLike[] | undefined>;
+}): Promise<MoneyAccountPositionRead> => {
+  if (cached !== undefined && !stale) {
+    return { kind: 'ready', positions: cached };
+  }
+  try {
+    const positions = await fetchPositions();
+    return positions === undefined
+      ? { kind: 'unavailable' }
+      : { kind: 'ready', positions };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+};
+
 /**
  * Chooses whether an admitted new link can approve both vaults.
- * Cached positions are required. A loading fallback is not evidence of where
- * the funds are, and funds in both vaults defer the link instead of guessing.
- * An empty account uses the standard vault, which is the only source today.
+ * Positions must already be confirmed. Missing positions and funds in both
+ * vaults defer the link instead of guessing. An empty account uses the
+ * standard vault, which is the only source today.
  */
 export const planAdmittedMoneyAccountLink = ({
   positions,
@@ -97,7 +128,7 @@ export const planAdmittedMoneyAccountLink = ({
   premiumVaultAddress?: string;
 }): AdmittedMoneyAccountLinkPlan => {
   if (positions === undefined) {
-    return { kind: 'single' };
+    return { kind: 'defer' };
   }
   const { inBase, inPremium } = getVaultPresence({
     positions,
@@ -226,6 +257,37 @@ export const partitionMoneyAccountApprovals = ({
     satisfied.push(target);
   }
   return { submit, satisfied };
+};
+
+/**
+ * Both vaults are ready only when each owner, token and spender reading is a
+ * positive allowance. A missing or unreadable allowance is not ready.
+ */
+export const bothVaultAllowancesAreReady = ({
+  targets,
+  allowances,
+}: {
+  targets: MoneyAccountApprovalTarget[];
+  allowances: MoneyAccountAllowanceReading[];
+}): boolean => {
+  if (validateMoneyAccountApprovalTargets(targets)) {
+    return false;
+  }
+  const requestedByToken: Record<string, bigint> = {};
+  for (const target of targets) {
+    requestedByToken[target.tokenAddress.toLowerCase()] = 1n;
+  }
+  try {
+    return (
+      partitionMoneyAccountApprovals({
+        targets,
+        allowances,
+        requestedByToken,
+      }).submit.length === 0
+    );
+  } catch {
+    return false;
+  }
 };
 
 const APPROVE_INTERFACE = new ethers.utils.Interface([

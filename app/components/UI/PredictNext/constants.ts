@@ -12,5 +12,7 @@ export const PREDICT_MARKET_TYPES = {
 /** Event screen layout keys PredictNext reads; the backend documents the full set. */
 export const PREDICT_MARKET_LAYOUT_KEYS = {
   MONEYLINE_SECTION: 'moneyline',
+  /** Tennis' moneyline. A match has no periods, so it may carry no subgroup. */
+  MATCH_WINNER_SECTION: 'match_winner',
   FULL_GAME_SUBGROUP: 'full_game',
 } as const;

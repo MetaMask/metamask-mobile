@@ -17,6 +17,7 @@ import { SolAccountType, SolScope } from '@metamask/keyring-api';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import {
+  createManagedQueryClient,
   getRouteProbeTestId,
   renderComponentViewScreen,
   renderScreenWithRoutes,
@@ -56,10 +57,6 @@ import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance'
 import SocialMarkersBottomSheet, {
   type SocialMarkersBottomSheetParams,
 } from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 
 interface ExtraRoute {
@@ -183,7 +180,7 @@ export function renderSocialPostPage(options: RenderSocialPostPageOptions) {
     ...presetOptions,
     linkedSocialProfile: presetOptions?.linkedSocialProfile ?? true,
   }).withRemoteFeatureFlags({
-    [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    aiSocialLeaderboardEnabled: makeVersionFlag(true),
   });
   if (overrides) builder = builder.withOverrides(overrides);
 
@@ -268,6 +265,7 @@ export function bindReduxServiceToStore(store: unknown): () => void {
 }
 
 let restoreHomeTopTradersReduxStore: (() => void) | undefined;
+let disposeHomeTopTradersQueryClient: (() => void) | undefined;
 
 /**
  * Puts back the `ReduxService.store` that was current before the last
@@ -276,6 +274,16 @@ let restoreHomeTopTradersReduxStore: (() => void) | undefined;
  */
 export function restoreHomeTopTradersSectionStore(): void {
   restoreHomeTopTradersReduxStore?.();
+}
+
+/**
+ * Disposes the QueryClient of the last `renderHomeTopTradersSection` call, so
+ * an in-flight request cannot reach the messenger after the test ends. Call
+ * from `afterEach`.
+ */
+export function disposeHomeTopTradersSectionQueryClient(): void {
+  disposeHomeTopTradersQueryClient?.();
+  disposeHomeTopTradersQueryClient = undefined;
 }
 
 /**
@@ -316,11 +324,19 @@ export function renderHomeTopTradersSection(
     </HomepageScrollContext.Provider>
   );
 
+  // Caller-owned client, so the test can wait on the notification preferences
+  // query. Dispose the previous render's client before creating this one.
+  disposeHomeTopTradersSectionQueryClient();
+  const managedQueryClient = createManagedQueryClient();
+  disposeHomeTopTradersQueryClient = managedQueryClient.dispose;
+
   const result = renderScreenWithRoutes(
     HomeTopTradersSectionScreen,
     { name: HOMEPAGE_SECTION_ROUTE },
     extraRoutes,
     { state },
+    undefined,
+    managedQueryClient.client,
   );
   restoreHomeTopTradersSectionStore();
   const restoreStore = bindReduxServiceToStore(result.store);
@@ -328,7 +344,7 @@ export function renderHomeTopTradersSection(
     restoreHomeTopTradersReduxStore = undefined;
     restoreStore();
   };
-  return result;
+  return { ...result, queryClient: managedQueryClient.client };
 }
 
 /** Second EVM account for onboarding tests that pick a non-default row. */
@@ -452,7 +468,6 @@ export function renderSocialProfileOnboarding(
   if (options.trackSocialAnalytics) {
     builder = builder.withRemoteFeatureFlags({
       aiSocialLeaderboardEnabled: makeVersionFlag(true),
-      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
     });
   }
   const state = builder
@@ -599,7 +614,6 @@ export function renderProfileGateSheet(
     .withRemoteFeatureFlags({
       [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
       aiSocialLeaderboardEnabled: makeVersionFlag(true),
-      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
     })
     .withOverrides({
       legalNotices: {

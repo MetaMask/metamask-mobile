@@ -126,20 +126,20 @@ export const areBothMoneyAccountVaultsApproved = ({
   ) {
     return false;
   }
-  const approved = (tokenAddress: string, caipChainId?: string): boolean =>
+  const approved = (tokenAddress: string, caipChainId: string): boolean =>
     fundingTokens.some(
       (token) =>
         token.walletAddress?.toLowerCase() ===
           moneyAccountAddress.toLowerCase() &&
         token.fundingStatus !== FundingStatus.NotEnabled &&
-        (caipChainId === undefined || token.caipChainId === caipChainId) &&
+        token.caipChainId === caipChainId &&
         (sameAddress(token.address, tokenAddress) ||
           sameAddress(token.stagingTokenAddress, tokenAddress) ||
           (sameAddress(tokenAddress, vedaConfig.address) &&
             isVedaToken(token, vedaConfig))),
     );
   return (
-    approved(vedaConfig.address) &&
+    approved(vedaConfig.address, vedaConfig.caipChainId) &&
     approved(premiumTokenAddress, premiumCaipChainId)
   );
 };
