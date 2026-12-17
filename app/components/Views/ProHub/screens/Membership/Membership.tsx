@@ -51,14 +51,13 @@ import {
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
 import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
-import { MOCK_PRO_HUB_STATS } from '../../ProHub.constants';
+import { MUSD_BACK_RATE_LABEL } from '../../ProHub.constants';
+import { useResumeAnnouncements } from '../../hooks/useResumeAnnouncements';
 import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
 
 /** Shown when the premium vault rate is not in the cache yet. */
 const MISSING_PREMIUM_APY = '—';
 /** Cashback stays fixed until the membership API exposes the rate. */
-const RESUME_CASHBACK_RATE = `${MOCK_PRO_HUB_STATS.musdBackRate}%`;
-
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 interface SectionHeadingProps {
@@ -295,24 +294,7 @@ const Membership = () => {
     navigation.navigate(Routes.PRO_HUB.CANCEL_MEMBERSHIP);
   }, [navigation]);
 
-  // Live regions miss users whose focus stays on the row. Announce the
-  // in-flight and failure states so VoiceOver and TalkBack hear them
-  // (WCAG 4.1.3 status messages, 3.3.1 error identification).
-  useEffect(() => {
-    if (!isResuming) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(
-      strings('pro_hub.membership.resume_in_progress'),
-    );
-  }, [isResuming]);
-
-  useEffect(() => {
-    if (!resumeErrorMessage) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(resumeErrorMessage);
-  }, [resumeErrorMessage]);
+  useResumeAnnouncements(isResuming, resumeErrorMessage);
 
   useEffect(() => {
     if (!isOpeningInvoices) {
@@ -549,7 +531,7 @@ const Membership = () => {
       {isResumedSheetVisible && (
         <ResumeMembershipSheet
           apy={resumeSheetApy}
-          rate={RESUME_CASHBACK_RATE}
+          rate={MUSD_BACK_RATE_LABEL}
           onClose={dismissResumedSheet}
         />
       )}

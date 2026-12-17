@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler } from 'react-native';
+import { BackHandler } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -30,9 +30,10 @@ import CancelSurveyStep from './components/CancelSurveyStep';
 import CancelStayStep from './components/CancelStayStep';
 import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
 import { useResumeMembership } from '../../hooks/useResumeMembership';
+import { useResumeAnnouncements } from '../../hooks/useResumeAnnouncements';
+import { MUSD_BACK_RATE_LABEL } from '../../ProHub.constants';
 
 /** Cashback stays fixed until the membership API exposes the rate. */
-const POST_CANCEL_CASHBACK_RATE = '3%';
 /** Shown when the premium vault rate is not in the cache yet. */
 const MISSING_PREMIUM_APY = '—';
 
@@ -113,21 +114,7 @@ const CancelMembership = () => {
     navigation.goBack();
   }, [dismissResumedSheet, navigation]);
 
-  useEffect(() => {
-    if (!isResuming) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(
-      strings('pro_hub.membership.resume_in_progress'),
-    );
-  }, [isResuming]);
-
-  useEffect(() => {
-    if (!resumeErrorMessage) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(resumeErrorMessage);
-  }, [resumeErrorMessage]);
+  useResumeAnnouncements(isResuming, resumeErrorMessage);
 
   const handleCancelConfirm = useCallback(async () => {
     if (isSubmittingRef.current || isNavigatingRef.current) return;
@@ -286,7 +273,7 @@ const CancelMembership = () => {
         <CancelPostCancelSheet
           {...cancelOutcome}
           apy={postCancelApy}
-          rate={POST_CANCEL_CASHBACK_RATE}
+          rate={MUSD_BACK_RATE_LABEL}
           onConfirm={handleCancelOutcomeConfirm}
           onResume={handleCancelOutcomeResume}
           isResuming={isResuming}
@@ -296,7 +283,7 @@ const CancelMembership = () => {
       {isResumedSheetVisible && (
         <ResumeMembershipSheet
           apy={postCancelApy}
-          rate={POST_CANCEL_CASHBACK_RATE}
+          rate={MUSD_BACK_RATE_LABEL}
           onClose={handleResumedSheetClose}
         />
       )}

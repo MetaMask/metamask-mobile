@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -49,6 +48,7 @@ import {
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
+import { useResumeAnnouncements } from './hooks/useResumeAnnouncements';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
 import { useProHubCardEarnings } from './hooks/useProHubCardEarnings';
 import { useProHubTotalEarnings } from './hooks/useProHubTotalEarnings';
@@ -268,22 +268,7 @@ const ProHub = () => {
     );
   }, [navigation]);
 
-  // Live regions miss users whose focus stays on the banner action.
-  useEffect(() => {
-    if (!isResuming) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(
-      strings('pro_hub.membership.resume_in_progress'),
-    );
-  }, [isResuming]);
-
-  useEffect(() => {
-    if (!resumeErrorMessage) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(resumeErrorMessage);
-  }, [resumeErrorMessage]);
+  useResumeAnnouncements(isResuming, resumeErrorMessage);
 
   const handleMembershipAlertAction = useCallback(
     (action: MembershipAlertAction) => {
