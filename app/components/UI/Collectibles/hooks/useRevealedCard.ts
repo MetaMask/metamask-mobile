@@ -24,12 +24,13 @@ export function useRevealedCard(params?: CardParams) {
   });
 
   if (isMockCard) {
+    const data: ApiCard = {
+      ...mockRevealedCard,
+      external_id: mockRevealedCard.cardId,
+    };
     return {
       ...query,
-      data: {
-        ...mockRevealedCard,
-        external_id: mockRevealedCard.cardId,
-      } satisfies ApiCard,
+      data,
       isEnabled: true,
       isFetching: false,
       isPaused: false,
