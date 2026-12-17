@@ -7,8 +7,16 @@ import Logger from '../../../../util/Logger';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { ImpactMoment, playImpact } from '../../../../util/haptics';
 import Routes from '../../../../constants/navigation/Routes';
-import { selectPerpsEligibility } from '../selectors/perpsController';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsEligibility,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 import { usePerpsTrading } from './usePerpsTrading';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
+import { PROVIDER_CONFIG } from '../constants/perpsConfig';
+import { resolveDepositOrderProvider } from '../utils/prewarmedDepositOrder';
+import { isVenueBalanceFunded } from '../utils/venueFunding';
 import type {
   ConfirmationLaunchSource,
   ConfirmationLoader,
@@ -113,6 +121,21 @@ export const usePerpsHomeActions = (
     selectPayQuoteConfig(state, 'perpsWithdraw'),
   );
   const { withdrawWithConfirmation } = usePerpsWithdrawConfirmation();
+  const activeProvider = useSelector(selectPerpsProvider);
+  const savedDefaultProvider = useSelector(selectPerpsDefaultProvider);
+  const isLighterAvailable = usePerpsLighterAvailable();
+  // Home actions with no explicit venue follow the user's default exchange.
+  // Hyperliquid is the controller's own routing, so only Lighter needs a venue.
+  const resolvedDefaultVenue = resolveDepositOrderProvider(
+    activeProvider,
+    savedDefaultProvider,
+    isLighterAvailable,
+  );
+  const defaultVenue: PerpsProviderType | undefined = isVenueBalanceFunded(
+    resolvedDefaultVenue,
+  )
+    ? resolvedDefaultVenue
+    : undefined;
   const { gate } = useComplianceGate(selectedAddress);
   // Withdraw skips the compliance gate, so it checks watch-only on its own.
   const { guard: guardWatchOnly } = useWatchOnlyGuard();
@@ -170,7 +193,13 @@ export const usePerpsHomeActions = (
   );
 
   const startAddFunds = useCallback(
-    async (providerId?: PerpsProviderType) => {
+    async (explicitProviderId?: PerpsProviderType) => {
+      const providerId = explicitProviderId ?? defaultVenue;
+      // Lighter has no deposit route, so the transaction is created on
+      // Hyperliquid and the confirmation switches it to the Lighter deposit.
+      const depositTransactionProvider = isVenueBalanceFunded(providerId)
+        ? PROVIDER_CONFIG.DefaultProvider
+        : providerId;
       // Set this before `gate` awaits, so a second tap during compliance or
       // the paint delay cannot push another confirmation.
       if (openConfirmationInPlace) {
@@ -244,7 +273,9 @@ export const usePerpsHomeActions = (
           async () =>
             depositWithConfirmation(
               undefined,
-              providerId ? { providerId } : undefined,
+              depositTransactionProvider
+                ? { providerId: depositTransactionProvider }
+                : undefined,
             ),
           {
             onSuccess: () => {
@@ -284,6 +315,7 @@ export const usePerpsHomeActions = (
       });
     },
     [
+      defaultVenue,
       gate,
       isEligible,
       navigation,
@@ -311,7 +343,8 @@ export const usePerpsHomeActions = (
   );
 
   const startWithdraw = useCallback(
-    async (providerId?: PerpsProviderType) => {
+    async (explicitProviderId?: PerpsProviderType) => {
+      const providerId = explicitProviderId ?? defaultVenue;
       if (guardWatchOnly()) {
         return;
       }
@@ -382,6 +415,7 @@ export const usePerpsHomeActions = (
       }
     },
     [
+      defaultVenue,
       guardWatchOnly,
       isEligible,
       navigation,

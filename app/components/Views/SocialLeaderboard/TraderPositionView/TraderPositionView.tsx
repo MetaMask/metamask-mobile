@@ -49,7 +49,6 @@ import {
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
-import { isSocialV1Treatment } from '../Onboarding/socialLeaderboardOnboardingNavigation';
 import {
   buildSocialPositionOpenGraph,
   readTraderShareName,
@@ -129,8 +128,10 @@ import {
   type PerpMetrics,
   type TradeFocusRequest,
 } from './components/TraderAdvancedChart';
-import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
-import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
+import {
+  selectSocialLeaderboardPerpsEnabled,
+  selectSocialLeaderboardEnabled,
+} from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { useSocialTermsGate } from '../terms/useSocialTermsGate';
 import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
 import {
@@ -174,7 +175,7 @@ const TraderPositionView = () => {
   const { track } = useSocialLeaderboardAnalytics();
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
-  const hasSocialV1Access = useSelector(selectHasSocialV1Access);
+  const hasSocialV1Access = useSelector(selectSocialLeaderboardEnabled);
   const onBlocked = useTrackSocialActionBlocked(
     SocialEvent.Screen.TRADER_POSITION,
   );
@@ -386,18 +387,11 @@ const TraderPositionView = () => {
   ]);
 
   const handleTraderPress = useCallback(() => {
-    if (isSocialV1Treatment()) {
-      navigateToSocialV1Profile(navigation, {
-        traderId: authorProfileId,
-        traderName,
-        traderAddress,
-        traderAvatarUri: traderImageUrl,
-      });
-      return;
-    }
-    navigation.navigate(Routes.SOCIAL.PROFILE, {
+    navigateToSocialV1Profile(navigation, {
       traderId: authorProfileId,
       traderName,
+      traderAddress,
+      traderAvatarUri: traderImageUrl,
     });
   }, [authorProfileId, navigation, traderAddress, traderImageUrl, traderName]);
 

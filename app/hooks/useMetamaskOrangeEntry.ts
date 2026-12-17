@@ -31,6 +31,8 @@ export interface UseMetamaskOrangeEntryResult {
    * row. An existing member still sees the row and can open Pro Hub.
    */
   showOrangeEntry: boolean;
+  /** True when the user has a stored membership and opens Pro Hub. */
+  isMember: boolean;
   /** Subscriber or join label, already localized. */
   label: string;
   /** Tracks the Accounts Menu Orange click and opens the hub or subscription flow. */
@@ -113,6 +115,7 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
 
   return {
     showOrangeEntry,
+    isMember,
     label: strings(labelKey),
     onPress,
   };

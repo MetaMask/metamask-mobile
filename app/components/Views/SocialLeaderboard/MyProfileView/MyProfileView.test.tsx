@@ -270,9 +270,12 @@ jest.mock('../TraderProfileView/hooks', () => ({
 }));
 
 const mockSocialV1Enabled = { value: false };
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: () => mockSocialV1Enabled.value,
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: () => mockSocialV1Enabled.value,
+  }),
+);
 
 const mockNetworkTier = { value: 'WIFI' as NetworkTier | null };
 jest.mock('../../../../hooks/useNetworkTier', () => ({

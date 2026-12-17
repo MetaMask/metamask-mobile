@@ -6,7 +6,6 @@ import '../../../../../../tests/component-view/mocks';
 import { createRouteParamsProbe } from '../../../../../../tests/component-view/render';
 
 import type { ComponentType } from 'react';
-import { Text } from 'react-native';
 import {
   act,
   cleanup,
@@ -59,6 +58,7 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   PerpsAmountDisplaySelectorsIDs,
+  PerpsLeverageBottomSheetSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
 } from '../../Perps.testIds';
@@ -79,6 +79,16 @@ import {
 import { resetPerpsCufTraceForTests } from '../../utils/perpsCufTrace';
 import { PERPS_ANALYTICS_SIZE_UNIT } from '../../constants/perpsAnalytics';
 import { KeypadTestIds } from '../../../../Base/Keypad/Keypad.testIds';
+
+const readAmountLabelValue = () => {
+  const { children } = screen.getByTestId(
+    PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL,
+  ).props;
+  const text = Array.isArray(children)
+    ? children.join('')
+    : String(children ?? '');
+  return Number(text.replace(/[^0-9.]/g, ''));
+};
 
 const GRANT_FEE_QUOTE = {
   feeRate: 0.0007,
@@ -166,6 +176,15 @@ describe('PerpsOrderView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Hyperliquid reports its $10 order minimum through order capabilities.
+    jest
+      .mocked(Engine.context.PerpsController.getOrderCapabilities)
+      .mockResolvedValue({
+        status: 'ready',
+        providerId: 'hyperliquid',
+        supportedStrategies: ['twap', 'scale', 'chase'],
+        orderLimits: { sizeDecimals: 5, minOrderNotionalUsd: 10 },
+      });
     jest
       .mocked(Engine.context.PerpsController.calculateLiquidationPrice)
       .mockReset()
@@ -947,8 +966,13 @@ describe('PerpsOrderView', () => {
       expect(placeOrder).not.toHaveBeenCalled();
     });
 
-    it('shows the cached asset-screen chart price before a new price tick', async () => {
-      renderTradeSheet({ streamOverrides: headerCache });
+    it('shows the cached asset-screen chart price (lightweight fallback) before a new price tick', async () => {
+      renderTradeSheet({
+        initialParams: {
+          chartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
+        },
+        streamOverrides: headerCache,
+      });
 
       expect(
         await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
@@ -1029,7 +1053,12 @@ describe('PerpsOrderView', () => {
     });
 
     it('follows the live mid once the sheet subscription delivers', async () => {
-      const { stream } = renderTradeSheet({ streamOverrides: headerCache });
+      const { stream } = renderTradeSheet({
+        initialParams: {
+          chartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
+        },
+        streamOverrides: headerCache,
+      });
 
       expect(
         await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
@@ -1056,15 +1085,20 @@ describe('PerpsOrderView', () => {
     const SHORT_BALANCE = '13.67';
     const SHORT_PRICE = '941.95';
 
-    const readDisplayedAmount = (): number =>
-      Number(
-        screen
-          .getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL)
-          .findAllByType(Text)
-          .map((glyph) => glyph.props.children)
-          .join('')
-          .replace(/[^0-9.]/g, ''),
-      );
+    beforeEach(() => {
+      // Margin-based max waits on a resolved fee quote before the slider has a
+      // non-zero range.
+      (
+        Engine.context.PerpsController.calculateFees as jest.Mock
+      ).mockResolvedValue({
+        feeRate: 0.0005,
+        feeAmount: 0,
+        protocolFeeRate: 0.00045,
+        metamaskFeeRate: 0.00005,
+      });
+    });
+
+    const readDisplayedAmount = () => readAmountLabelValue();
 
     const waitForDisplayedAmount = (expected: number): Promise<void> =>
       waitFor(() => expect(readDisplayedAmount()).toBe(expected));
@@ -1319,6 +1353,37 @@ describe('PerpsOrderView', () => {
           PerpsTPSLViewSelectorsIDs.LIQUIDATION_PRICE_VALUE,
         ),
       ).toHaveTextContent(expectedCrossLiquidationPrice);
+    });
+
+    it('shows the cross liquidation estimate in the leverage sheet of a lite cross order', async () => {
+      const { stream } = renderPerpsOrderView({
+        overrides: eligibleOverrides,
+        crossMarginEnabled: true,
+        initialParams: { ...existingCrossOrderParams },
+        streamOverrides: existingCrossPositionStream,
+      });
+
+      await waitForDeferredOrderData();
+      emitEthPrice(stream);
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+          ),
+        ).toHaveTextContent(expectedCrossLiquidationPrice);
+      });
+
+      fireEvent.press(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.LEVERAGE_ROW),
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+          ),
+        ).toHaveTextContent(expectedCrossLiquidationPrice);
+      });
     });
 
     it('omits the remaining liquidation price from auto close when a cross reduce does not flip', async () => {
@@ -1809,7 +1874,7 @@ describe('PerpsOrderView', () => {
 
       expect(
         await screen.findByRole('button', {
-          name: strings('perps.trade_sheet.show_asset_value'),
+          name: new RegExp(strings('perps.trade_sheet.show_asset_value')),
         }),
       ).toBeOnTheScreen();
 
@@ -1826,7 +1891,7 @@ describe('PerpsOrderView', () => {
 
       expect(
         await screen.findByRole('button', {
-          name: strings('perps.trade_sheet.show_fiat_value'),
+          name: new RegExp(strings('perps.trade_sheet.show_fiat_value')),
         }),
       ).toBeOnTheScreen();
 
@@ -1896,7 +1961,7 @@ describe('PerpsOrderView', () => {
 
       expect(
         await screen.findByRole('button', {
-          name: strings('perps.trade_sheet.show_asset_value'),
+          name: new RegExp(strings('perps.trade_sheet.show_asset_value')),
         }),
       ).toBeOnTheScreen();
 
@@ -1958,7 +2023,7 @@ describe('PerpsOrderView', () => {
 
         expect(
           await screen.findByRole('button', {
-            name: strings('perps.trade_sheet.show_fiat_value'),
+            name: new RegExp(strings('perps.trade_sheet.show_fiat_value')),
           }),
         ).toBeOnTheScreen();
         expect(
@@ -1983,7 +2048,7 @@ describe('PerpsOrderView', () => {
 
         expect(
           await screen.findByRole('button', {
-            name: strings('perps.trade_sheet.show_fiat_value'),
+            name: new RegExp(strings('perps.trade_sheet.show_fiat_value')),
           }),
         ).toBeOnTheScreen();
         expect(

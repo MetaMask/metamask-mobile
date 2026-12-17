@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { InteractionManager, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent } from '@testing-library/react-native';
 import { makeMutable, type SharedValue } from 'react-native-reanimated';
 import { earnRatesFixture } from '../../../../../tests/component-view/presets/rewardsMoney';
@@ -13,9 +13,12 @@ import ExtendedKeyringTypes from '../../../../constants/keyringTypes';
 import { strings } from '../../../../../locales/i18n';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: jest.fn(() => true),
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: jest.fn(() => true),
+  }),
+);
 import { useEarningsSummary } from '../hooks/useEarningsSummary';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { analytics } from '../../../../util/analytics/analytics';
@@ -34,6 +37,41 @@ const mockAddProperties = jest.fn();
 const mockBuild = jest.fn();
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
+
+// The shared dashboard effects reach the Engine through their data hooks, the
+// same mocks RewardsDashboard.test uses. The real effects hook still runs, so
+// the not-supported sheet and the bulk-link resume are exercised here.
+jest.mock('../../../../core/Engine', () => ({
+  __esModule: true,
+  default: { controllerMessenger: { call: jest.fn() } },
+}));
+
+jest.mock('../hooks/useReferralDetails', () => ({
+  useReferralDetails: jest.fn(),
+}));
+
+jest.mock('../hooks/useRewardOptinSummary', () => ({
+  useRewardOptinSummary: jest.fn(() => ({
+    currentAccountGroupPartiallySupported: undefined,
+    refresh: jest.fn(),
+  })),
+}));
+
+jest.mock('../hooks/useBulkLinkState', () => ({
+  useBulkLinkState: jest.fn(() => ({
+    wasInterrupted: false,
+    isRunning: false,
+    resumeBulkLink: jest.fn(),
+  })),
+}));
+
+jest.mock('../hooks/useMoneyAccountSweepstakesOptIn', () => ({
+  useResumePendingMasSeriesOptIn: jest.fn(),
+}));
+
+jest.mock('../hooks/useRewardsCampaignOutcomeToasts', () => ({
+  useRewardsCampaignOutcomeToasts: jest.fn(),
+}));
 
 jest.mock('../hooks/useReferralMe', () => ({
   useReferralMe: () => ({
@@ -267,6 +305,9 @@ const renderDashboard = ({
     state: {
       rewards: {
         candidateSubscriptionId,
+        referralDetails: {},
+        vipSplashAccepted: {},
+        vipRefereeSplashAccepted: {},
       },
       engine: {
         backgroundState: {
@@ -326,6 +367,31 @@ const renderDashboard = ({
     },
   });
 };
+
+// The shared dashboard effects defer their work with InteractionManager. Run
+// it inline, as RewardsDashboard.test does.
+let runAfterInteractionsSpy: jest.SpyInstance;
+
+beforeAll(() => {
+  runAfterInteractionsSpy = jest
+    .spyOn(InteractionManager, 'runAfterInteractions')
+    .mockImplementation((task) => {
+      if (typeof task === 'function') {
+        task();
+      }
+      return {
+        then: async (onfulfilled?: () => void) => {
+          onfulfilled?.();
+        },
+        done: async () => undefined,
+        cancel: jest.fn(),
+      };
+    });
+});
+
+afterAll(() => {
+  runAfterInteractionsSpy.mockRestore();
+});
 
 describe('RewardsMoneyDashboard', () => {
   beforeEach(() => {
@@ -496,13 +562,22 @@ describe('RewardsMoneyDashboard', () => {
     expect(mockFetchReferralMe).toHaveBeenCalledWith({ forceFresh: true });
   });
 
+  const FAILED_REFERRAL_ME_NO_CACHE = {
+    loading: false,
+    error: true,
+    data: null,
+  };
+
+  const renderWithFailedReferralMe = () =>
+    renderDashboard({
+      referralMeEntry: FAILED_REFERRAL_ME_NO_CACHE,
+      subscriptionId: null,
+      candidateSubscriptionId: null,
+    });
+
   it('renders an error with retry when referral me settles without data', () => {
-    const { getByTestId, getByText, queryByTestId } = renderDashboard({
-      referralMeEntry: {
-        loading: false,
-        error: true,
-        data: null,
-      },
+    const { getByTestId, getByText } = renderDashboard({
+      referralMeEntry: FAILED_REFERRAL_ME_NO_CACHE,
     });
 
     expect(
@@ -515,6 +590,45 @@ describe('RewardsMoneyDashboard', () => {
 
     expect(mockFetchReferralMe).toHaveBeenCalledWith({ forceFresh: true });
   });
+
+  it('shows the plain tabs without Earn when referral me fails without data', () => {
+    const { getByTestId, queryByTestId } = renderWithFailedReferralMe();
+
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_TAB),
+    ).toBeNull();
+  });
+
+  it.each([
+    [
+      'Campaigns',
+      REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB,
+      REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_BODY,
+    ],
+    [
+      'Benefits',
+      REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB,
+      REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_BODY,
+    ],
+  ])(
+    'opens the %s tab when referral me fails without data',
+    (_label, tabTestId, bodyTestId) => {
+      const { getByTestId } = renderWithFailedReferralMe();
+
+      fireEvent.press(getByTestId(tabTestId));
+
+      expect(getByTestId(bodyTestId)).toBeOnTheScreen();
+    },
+  );
 
   it('renders an error with retry when the session settles without a profile id', () => {
     const { getByTestId } = renderDashboard({

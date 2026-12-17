@@ -4,6 +4,7 @@ export const collectiblesRoutes = {
   root: 'Collectibles',
   home: 'CollectiblesHome',
   card: 'CollectiblesCard',
+  cardDetails: 'CollectiblesCardDetails',
   packDetail: 'CollectiblesPackDetail',
 } as const;
 
@@ -18,19 +19,23 @@ export type CollectiblesTab = (typeof collectiblesTabs)[number];
 
 export interface CollectiblesHomeParams {
   tab?: CollectiblesTab;
+  openBuySheet?: string | true;
 }
 
 export interface PackDetailParams {
   packType: string;
 }
 
-export type CardParams = { cardId: string } | { mockPurchase: true };
+export interface CardParams {
+  cardId: string;
+}
 
 export type CollectiblesStackParamList = Record<
   typeof collectiblesRoutes.home,
   CollectiblesHomeParams | undefined
 > &
   Record<typeof collectiblesRoutes.card, CardParams> &
+  Record<typeof collectiblesRoutes.cardDetails, CardParams> &
   Record<typeof collectiblesRoutes.packDetail, PackDetailParams>;
 
 export type CollectiblesParamList = ReactNavigation.RootParamList &

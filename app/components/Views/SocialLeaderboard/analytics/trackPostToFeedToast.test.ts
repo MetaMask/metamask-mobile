@@ -5,12 +5,18 @@ const mockIsSocialV1Enabled = jest.fn(() => true);
 jest.mock('react-native-device-info', () => ({
   getVersion: () => '7.57.0',
 }));
+jest.mock('../../../../constants/ota', () => ({
+  OTA_VERSION: 'vX.XX.X',
+}));
 jest.mock('../../../../store', () => ({
   store: { getState: () => ({}) },
 }));
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: () => mockIsSocialV1Enabled(),
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: () => mockIsSocialV1Enabled(),
+  }),
+);
 jest.mock('../../../../util/analytics/analytics', () => ({
   analytics: { trackEvent: (...args: unknown[]) => mockTrackEvent(...args) },
 }));

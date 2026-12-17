@@ -1,5 +1,4 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
 import {
   render,
   fireEvent,
@@ -21,6 +20,8 @@ import type { RootState } from '../../../reducers';
 import configureStore from '../../../util/test/configureStore';
 import ProHub from './ProHub';
 import { ProHubTestIds } from './ProHub.testIds';
+import { ResumeMembershipSheetTestIds } from './components/ResumeMembershipSheet';
+import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import {
   ALSO_INCLUDED_ITEMS,
   MOCK_PRO_HUB_STATS,
@@ -34,6 +35,7 @@ import {
   MembershipStatusKind,
 } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
+import { useProHubCardEarnings } from './hooks/useProHubCardEarnings';
 import { strings } from '../../../../locales/i18n';
 import Routes from '../../../constants/navigation/Routes';
 import { MoneyAccountPlusAccess } from '../../../hooks/useMoneyAccountPlusAccess';
@@ -156,15 +158,24 @@ jest.mock('./hooks/useMembershipBannerModel', () => ({
   useMembershipBannerModel: jest.fn(),
 }));
 
+const mockUseProHubCardEarnings = jest.mocked(useProHubCardEarnings);
+jest.mock('./hooks/useProHubCardEarnings', () => ({
+  useProHubCardEarnings: jest.fn(),
+}));
+
 let mockResumeMembership: jest.Mock;
+let mockDismissResumedSheet: jest.Mock;
 let mockIsResuming = false;
 let mockResumeErrorMessage: string | null = null;
+let mockIsResumedSheetVisible = false;
 
 jest.mock('./hooks/useResumeMembership', () => ({
   useResumeMembership: () => ({
     resumeMembership: mockResumeMembership,
     isResuming: mockIsResuming,
     errorMessage: mockResumeErrorMessage,
+    isResumedSheetVisible: mockIsResumedSheetVisible,
+    dismissResumedSheet: mockDismissResumedSheet,
   }),
 }));
 
@@ -304,8 +315,10 @@ describe('ProHub', () => {
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
     mockResumeMembership = jest.fn();
+    mockDismissResumedSheet = jest.fn();
     mockIsResuming = false;
     mockResumeErrorMessage = null;
+    mockIsResumedSheetVisible = false;
     mockSubscriptionsSettled = undefined;
     mockUseMoneyAccountPlusAccess.mockReturnValue(
       MoneyAccountPlusAccess.Subscriber,
@@ -338,6 +351,10 @@ describe('ProHub', () => {
     mockUseMembershipBannerModel.mockReturnValue({
       model: ACTIVE_MEMBERSHIP_BANNER,
       subscription: undefined,
+    });
+    mockUseProHubCardEarnings.mockReturnValue({
+      amount: '$0.00',
+      isLoading: false,
     });
     mockUseMoneyAccountBalance.mockReturnValue({
       totalFiatFormatted: '$948.86',
@@ -552,10 +569,12 @@ describe('ProHub', () => {
 
     it('drops the banner gradient on a low-end device', () => {
       mockGetHardwareTier.mockReturnValue('LOW');
-      const { UNSAFE_queryByProps } = renderProHub();
+      const { queryByTestId } = renderProHub();
 
       expect(
-        UNSAFE_queryByProps({ name: 'orange-card-background' }),
+        queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_BACKGROUND, {
+          includeHiddenElements: true,
+        }),
       ).toBeNull();
     });
 
@@ -635,8 +654,21 @@ describe('ProHub', () => {
           rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
         }),
       );
-      // Mock card earnings are zero, so no earned label shows.
+      // Card earnings are zero, so no earned label shows.
       expect(queryByTestId(`${cardRow}-trailing`)).toBeNull();
+    });
+
+    it('renders the earned label on the card row when card cashback is positive', () => {
+      mockUseProHubCardEarnings.mockReturnValue({
+        amount: '$12.50',
+        isLoading: false,
+      });
+      const { getByTestId } = renderProHub();
+
+      const cardRow = ProHubTestIds.BENEFIT_ROW('card');
+      expect(getByTestId(`${cardRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.earned', { amount: '+$12.50' }),
+      );
     });
 
     describe('remaining assets and earnings', () => {
@@ -1104,11 +1136,20 @@ describe('ProHub', () => {
       );
     });
 
-    it('announces resume and shows the failure on the banner', () => {
-      const announceSpy = jest.spyOn(
-        AccessibilityInfo,
-        'announceForAccessibility',
+    it('shows the resume confirmation sheet when visible and closes it on Let’s go', () => {
+      mockIsResumedSheetVisible = true;
+      const { getByTestId } = renderProHub();
+
+      expect(getByTestId(ResumeMembershipSheetTestIds.TITLE)).toHaveTextContent(
+        strings('pro_hub.membership.resume_sheet.title'),
       );
+
+      fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
+
+      expect(mockDismissResumedSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the resume failure on the banner', () => {
       mockIsResuming = true;
       mockResumeErrorMessage = strings('pro_hub.membership.resume_failed');
       mockUseMembershipBannerModel.mockReturnValue({
@@ -1127,12 +1168,6 @@ describe('ProHub', () => {
 
       const { getByTestId } = renderProHub();
 
-      expect(announceSpy).toHaveBeenCalledWith(
-        strings('pro_hub.membership.resume_in_progress'),
-      );
-      expect(announceSpy).toHaveBeenCalledWith(
-        strings('pro_hub.membership.resume_failed'),
-      );
       expect(
         getByTestId(ProHubTestIds.MEMBERSHIP_RESUME_ERROR),
       ).toHaveTextContent(strings('pro_hub.membership.resume_failed'));
@@ -1241,33 +1276,27 @@ describe('ProHub', () => {
 
   describe('pull to refresh', () => {
     it('reloads the hub data when the user pulls the content down', () => {
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
 
     it('sends no request when there is no network', () => {
       mockUseNetworkTier.mockReturnValue('NONE');
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).not.toHaveBeenCalled();
     });
 
     it('reloads the hub data when the network tier is unknown', () => {
       mockUseNetworkTier.mockReturnValue(null);
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });

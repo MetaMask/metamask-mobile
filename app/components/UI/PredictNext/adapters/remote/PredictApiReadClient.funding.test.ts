@@ -75,6 +75,7 @@ describe('PredictApiReadClient deposit routes', () => {
       baseUrl: 'https://predict.example/api/',
       clientVersion: '7.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signOperation,

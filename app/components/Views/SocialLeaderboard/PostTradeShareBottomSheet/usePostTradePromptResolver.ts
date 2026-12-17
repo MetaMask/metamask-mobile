@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { selectInternalAccounts } from '../../../../selectors/accountsController';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectSelectedAccountGroupInternalAccounts } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
 import { areAddressesEqual } from '../../../../util/address';
@@ -52,7 +52,7 @@ const useIsLinkedAccountSelected = (
 export const usePostTradePromptResolver = (): ((
   product: PostTradePromptProduct,
 ) => PostTradePrompt) => {
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const linkedEvmAddress = useSelector(selectProfileControllerLinkedEvmAddress);
   const isLinkedAccountSelected = useIsLinkedAccountSelected(linkedEvmAddress);
 
@@ -78,7 +78,7 @@ export const usePostTradePromptResolver = (): ((
  * when the account linked to the social profile is the one trading.
  */
 export const useCanShareCopyTrade = (): (() => boolean) => {
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const linkedEvmAddress = useSelector(selectProfileControllerLinkedEvmAddress);
   const isLinkedAccountSelected = useIsLinkedAccountSelected(linkedEvmAddress);
 

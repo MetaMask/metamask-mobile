@@ -12,7 +12,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { View } from '../../../../UI/primitives/View';
 import { Pressable } from '../../../../UI/primitives/Pressable';
-import { CapsuleGlass } from '../../../../UI/primitives/CapsuleGlass';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { strings } from '../../../../../../locales/i18n';
 import type { SectionRefreshHandle } from '../../types';
 import useHomeViewedEvent, {
@@ -25,7 +25,10 @@ import { useFormatters } from '../../../../hooks/useFormatters';
 import type { HomePack } from '../../../../UI/Collectibles/types/packs';
 import { PackTile } from '../../../../UI/Collectibles/components/PackTile';
 import { FlameCounter } from '../../../../UI/Collectibles/components/FlameCounter';
-import { trendingPackOpensThreshold } from '../../../../UI/Collectibles/Collectibles.constants';
+import {
+  homeCarouselPacksLimit,
+  trendingPackOpensThreshold,
+} from '#app/components/UI/Collectibles/Collectibles.constants';
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
@@ -96,7 +99,13 @@ export function CollectiblesSection({
   totalSectionsLoaded,
 }: Props) {
   const sectionViewRef = useRef<ComponentRef<typeof View>>(null);
-  const { data: packs, isLoading, refetch } = useHomePacks();
+  const {
+    data: packs,
+    isLoading,
+    refetch,
+  } = useHomePacks({
+    limit: homeCarouselPacksLimit,
+  });
 
   const collectiblesLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.root,

@@ -12,7 +12,6 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Routes from '../../../../constants/navigation/Routes';
 import SocialV1View from './SocialV1View';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
-import { SOCIAL_V1_AB_KEY } from './abTestConfig';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import { getSocialFeedPositionCardTestId } from '../../../UI/SocialFeed/components/SocialFeedPositionCard.testIds';
 import {
@@ -303,10 +302,12 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => 'WIFI',
 }));
 
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: () => true,
-  selectHasSocialV1Access: () => true,
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: () => true,
+  }),
+);
 
 let mockIsTraderSearchEnabled = true;
 let mockShowRewardsClaimIndicator = false;
@@ -322,16 +323,6 @@ jest.mock(
     selectSocialTraderSearchEnabled: (): boolean => mockIsTraderSearchEnabled,
   }),
 );
-
-jest.mock('../TopTradersView', () => {
-  const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: () =>
-      ReactActual.createElement(View, { testID: 'top-traders-view' }),
-  };
-});
 
 jest.mock('../shell/LeaderboardShellTabPage', () => {
   const ReactActual = jest.requireActual('react');
@@ -919,16 +910,6 @@ describe('SocialV1View', () => {
         0,
       );
     });
-  });
-
-  it('emits TSA-1122 exposure when the v1 home opens', () => {
-    renderWithProvider(<SocialV1View />);
-
-    expect(mockUseABTest).toHaveBeenCalledWith(
-      SOCIAL_V1_AB_KEY,
-      expect.anything(),
-      expect.objectContaining({ experimentName: 'Social V1' }),
-    );
   });
 
   it('marks Social as visited when the v1 home opens', () => {

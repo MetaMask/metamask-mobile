@@ -416,6 +416,26 @@ describe('Predict Order analytics', () => {
     );
   }, 30000);
 
+  it('sends a dollar quick chip as preset_usd_25 on the amount it set', async () => {
+    // The preview must echo the chip's $25, or the sheet reads it as invalid.
+    stubRoutes({ ...makeBuyPreview(), requestedAmount: '25.00' });
+    renderApp();
+
+    fireEvent.press(await screen.findByTestId(BUY_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
+    fireEvent.press(
+      screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('25')),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+    );
+
+    await waitFor(() => expect(withStatus('preview_viewed')).toHaveLength(1));
+    expect(withStatus('preview_viewed')[0]).toMatchObject({
+      amount_entry_method: 'preset_usd_25',
+    });
+  });
+
   it('sends a Cash Out as order_action sell, with proceeds and the fraction sold', async () => {
     stubRoutes(makePredictNextSellPreview({ requestedContracts: 75 }), {
       body: makePredictNextSellReceipt(),
@@ -476,7 +496,13 @@ describe('Predict Order analytics', () => {
       makeBuyPreview(),
       { status: 500, body: {} },
       { status: 500, body: {} },
-      { body: makeBuyReceipt({ status: 'rejected', ...unresolved }) },
+      {
+        body: makeBuyReceipt({
+          status: 'rejected',
+          rejectionCode: 'insufficient_balance',
+          ...unresolved,
+        }),
+      },
     );
     renderApp();
 
@@ -494,7 +520,10 @@ describe('Predict Order analytics', () => {
     expect(statuses().filter((status) => status === 'rejected')).toHaveLength(
       1,
     );
-    expect(withStatus('rejected')[0]).not.toHaveProperty('failure_reason');
+    expect(withStatus('rejected')[0]).toHaveProperty(
+      'failure_reason',
+      'insufficient_balance',
+    );
     expect(sentEvents('Predict Order Sheet Interacted')).toEqual([
       expect.objectContaining({
         interaction_type: 'keep_checking_clicked',

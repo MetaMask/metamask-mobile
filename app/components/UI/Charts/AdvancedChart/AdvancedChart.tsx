@@ -19,6 +19,7 @@ import { Skeleton } from '../../../../component-library/components-temp/Skeleton
 import ChartCandleSkeleton from '../ChartCandleSkeleton';
 import { useStyles } from '../../../../component-library/hooks';
 import styleSheet, { DEFAULT_CHART_HEIGHT } from './AdvancedChart.styles';
+import { AdvancedChartSelectorsIDs } from './AdvancedChart.testIds';
 import {
   createAdvancedChartTemplate,
   CHARTING_LIBRARY_BASE_URL,
@@ -256,6 +257,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     const initialVolumeSuccessColorRef = useRef(volumeSuccessColorOverride);
     const initialVolumeErrorColorRef = useRef(volumeErrorColorOverride);
     const themeColorsSentRef = useRef(false);
+    // The template bakes this value; later values are forwarded via
+    // SET_PRICE_DECIMALS. Only turning market-aware precision on or off
+    // rebuilds the template (it also changes the datafeed price scale).
+    const hasMarketPriceDecimals = priceDecimals != null;
+    const bakedPriceDecimalsRef = useRef(priceDecimals);
+    if ((bakedPriceDecimalsRef.current != null) !== hasMarketPriceDecimals) {
+      bakedPriceDecimalsRef.current = priceDecimals;
+    }
 
     const htmlContent = useMemo(() => {
       // Snapshot current color-override prop values at the moment the template
@@ -278,7 +287,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         enableDrawingTools,
         disabledFeatures,
         useSubscriptPriceFormat,
-        priceDecimals,
+        priceDecimals: bakedPriceDecimalsRef.current,
         hidePaneSeparator,
         gridLineColorOverride,
         lineColorOverride,
@@ -300,7 +309,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       enableDrawingTools,
       disabledFeatures,
       useSubscriptPriceFormat,
-      priceDecimals,
+      hasMarketPriceDecimals,
       labelStyleOverrides,
       hidePaneSeparator,
       gridLineColorOverride,
@@ -612,10 +621,9 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             prevTradeMarkersRef.current = undefined;
             prevAvatarSyncRef.current = undefined;
             prevPositionLineColorsRef.current = undefined;
-            // prevChartTypeRef is intentionally NOT reset: the type was already
-            // sent on load and applied by the WebView's onChartReady. Re-sending
-            // it makes the WebView run detachToRight(), moving the candles to a
-            // new price scale and leaving already-created studies (MAs) behind.
+            // Re-send on every ready so a missed load-time SET_CHART_TYPE is
+            // recovered; the WebView ignores a type it already shows.
+            prevChartTypeRef.current = undefined;
             clearLayoutSettleTimeout();
             setLayoutSettling(false);
             setIndicatorsSyncReady(false);
@@ -813,6 +821,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
 
     // ---- Declarative prop syncing ----
 
+    // Forward the current price precision once the page is loaded. Declared
+    // before the OHLCV-sync effect so it reaches the WebView before the
+    // candles. Re-posting an unchanged value is harmless.
+    useEffect(() => {
+      if (!webViewLoaded || priceDecimals == null) return;
+      postMessage({ type: 'SET_PRICE_DECIMALS', payload: { priceDecimals } });
+    }, [priceDecimals, webViewLoaded, postMessage]);
+
     // Hot-swap chart colors via postMessage whenever overrides change.
     // IMPORTANT: this effect MUST be declared BEFORE the OHLCV-sync effect
     // below. React fires effects in declaration order, so colours reach the
@@ -1009,6 +1025,15 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       });
     }, [realtimeBar, isChartReady, postMessage]);
 
+    // Sync chartType prop. Keep above the indicators sync: a type change runs
+    // detachToRight(), so it must reach the WebView before any MA is added.
+    useEffect(() => {
+      if (chartReadyCount === 0 || chartType === undefined) return;
+      if (chartType === prevChartTypeRef.current) return;
+      prevChartTypeRef.current = chartType;
+      setChartTypeInternal(chartType);
+    }, [chartType, chartReadyCount, setChartTypeInternal]);
+
     // Sync indicators prop (depends on chartReadyCount to re-fire on chart recreation).
     // `appliedIndicatorCount` re-runs the diff when an INDICATOR_ADDED/REMOVED ack
     // lands: an indicator deselected while its create was still in flight is only
@@ -1095,14 +1120,6 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         },
       });
     }, [avatarMarkers, avatarImages, chartReadyCount, postMessage]);
-
-    // Sync chartType prop
-    useEffect(() => {
-      if (chartReadyCount === 0 || chartType === undefined) return;
-      if (chartType === prevChartTypeRef.current) return;
-      prevChartTypeRef.current = chartType;
-      setChartTypeInternal(chartType);
-    }, [chartType, chartReadyCount, setChartTypeInternal]);
 
     // Sync showVolume + optional volumeOverlay (fires on chart ready)
     useEffect(() => {
@@ -1238,7 +1255,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             (skeletonVariant === 'candles' ? (
               <View
                 style={styles.skeletonOverlay}
-                testID="advanced-chart-skeleton"
+                testID={AdvancedChartSelectorsIDs.SKELETON}
               >
                 <ChartCandleSkeleton height={height} />
               </View>
@@ -1247,7 +1264,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
                 height={height}
                 width="100%"
                 style={styles.skeletonOverlay}
-                testID="advanced-chart-skeleton"
+                testID={AdvancedChartSelectorsIDs.SKELETON}
               />
             ))}
         </View>

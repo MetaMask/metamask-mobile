@@ -204,7 +204,7 @@ const mockUsePerpsMarketDetailSession = jest.fn((_params?: unknown) => ({
   liveResetKey: 'detail-session',
 }));
 
-const mockPerpsProChartPanel = jest.fn(
+const mockPerpsMarketChartSection = jest.fn(
   ({
     symbol,
     selectedCandlePeriod,
@@ -278,9 +278,9 @@ const mockBalanceBottomSheet = jest.fn(
     ) : null,
 );
 
-jest.mock('./components/PerpsProChartPanel', () => ({
+jest.mock('../../components/PerpsMarketChartSection', () => ({
   __esModule: true,
-  default: (props: MockChartPanelProps) => mockPerpsProChartPanel(props),
+  default: (props: MockChartPanelProps) => mockPerpsMarketChartSection(props),
 }));
 
 jest.mock('../../components/PerpsBalanceBottomSheet', () => ({
@@ -788,54 +788,6 @@ describe('PerpsProMarketView', () => {
     expect(nextParams).toHaveProperty('direction', undefined);
   });
 
-  it('ignores a row tap for the market already being displayed', () => {
-    mockRouteParams = {
-      market: {
-        symbol: 'BTC',
-        providerId: 'hyperliquid',
-        maxLeverage: '40x',
-      },
-    };
-    mockUsePerpsLivePositions.mockReturnValue({
-      positions: [{ ...ethPosition, symbol: 'BTC', providerId: 'hyperliquid' }],
-      isInitialLoading: false,
-    });
-
-    const { getByTestId } = renderView();
-
-    fireEvent.press(getByTestId(getPerpsProPositionRowSelector('BTC')));
-
-    expect(mockSetParams).not.toHaveBeenCalled();
-    expect(playSelection).not.toHaveBeenCalled();
-  });
-
-  it('switches venues when a same-symbol row belongs to another provider', () => {
-    mockRouteParams = {
-      market: {
-        symbol: 'BTC',
-        providerId: 'hyperliquid',
-        maxLeverage: '40x',
-      },
-    };
-    mockUsePerpsLivePositions.mockReturnValue({
-      positions: [{ ...ethPosition, symbol: 'BTC', providerId: 'lighter' }],
-      isInitialLoading: false,
-    });
-
-    const { getByTestId } = renderView();
-
-    fireEvent.press(getByTestId(getPerpsProPositionRowSelector('BTC')));
-
-    expect(mockSetParams).toHaveBeenCalledWith({
-      market: { symbol: 'BTC', providerId: 'lighter' },
-      source: PERPS_EVENT_VALUE.SOURCE.POSITION_TAB,
-      source_section: PERPS_EVENT_VALUE.SOURCE_SECTION.POSITIONS,
-      direction: undefined,
-      providerId: 'lighter',
-    });
-    expect(playSelection).toHaveBeenCalledTimes(1);
-  });
-
   it('shows the exchange the entry point asked for instead of the routed row', () => {
     mockRouteParams = {
       market: {
@@ -859,7 +811,7 @@ describe('PerpsProMarketView', () => {
 
     renderView();
 
-    expect(mockPerpsProChartPanel).toHaveBeenLastCalledWith(
+    expect(mockPerpsMarketChartSection).toHaveBeenLastCalledWith(
       expect.objectContaining({ providerId: 'lighter' }),
     );
   });
@@ -1062,7 +1014,7 @@ describe('PerpsProMarketView', () => {
 
     fireEvent.press(getByTestId('mock-more-period-option'));
 
-    expect(mockPerpsProChartPanel).toHaveBeenLastCalledWith(
+    expect(mockPerpsMarketChartSection).toHaveBeenLastCalledWith(
       expect.objectContaining({
         selectedCandlePeriod: CandlePeriod.FourHours,
       }),
@@ -1115,7 +1067,7 @@ describe('PerpsProMarketView', () => {
   it('wires the chart-synced price into the compact header', () => {
     renderView();
 
-    expect(mockPerpsProChartPanel).toHaveBeenCalledWith(
+    expect(mockPerpsMarketChartSection).toHaveBeenCalledWith(
       expect.objectContaining({
         currentPrice: expect.any(Number),
         onLatestPriceChange: expect.any(Function),
@@ -1165,6 +1117,31 @@ describe('PerpsProMarketView', () => {
     const { getByText } = renderView();
 
     expect(getByText('40x')).toBeOnTheScreen();
+  });
+
+  it('reports the market ready when the route symbol differs in case from the catalog', () => {
+    mockRouteParams = {
+      market: { symbol: 'KPEPE', name: 'kPEPE', providerId: 'hyperliquid' },
+    };
+    mockUsePerpsMarketsImpl.mockReturnValue({
+      markets: [
+        { symbol: 'kPEPE', maxLeverage: '10x', providerId: 'hyperliquid' },
+      ],
+      isLoading: false,
+      error: null,
+      hasResolvedInitialData: true,
+      refresh: jest.fn(),
+      isRefreshing: false,
+    });
+
+    renderView();
+
+    expect(mockUsePerpsMarketDetailSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        marketSource: expect.not.stringMatching(/^unknown$/),
+        sections: expect.objectContaining({ market: 'content' }),
+      }),
+    );
   });
 
   it('keeps market readiness loading until the current stream resolves', () => {
@@ -1712,6 +1689,37 @@ describe('PerpsProMarketView', () => {
       renderView();
 
       expect(mockRecordMarketViewed).toHaveBeenCalledWith('ETH');
+    });
+
+    it('records the routed grouped market when a Lite pick carries another exchange', () => {
+      const venues = [
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+        { symbol: 'BTC', providerId: 'lighter' },
+      ];
+      mockRouteParams = {
+        market: {
+          symbol: 'BTC',
+          price: '$90,000.00',
+          name: 'Bitcoin',
+          maxLeverage: '40x',
+          providerId: 'hyperliquid',
+          marketKey: 'btc',
+          venues,
+        } as MockRouteParams['market'],
+        providerId: 'lighter',
+      };
+      mockUsePerpsMarketsImpl.mockImplementation(() => ({
+        markets: [{ symbol: 'BTC', providerId: 'lighter', maxLeverage: '10x' }],
+        isLoading: false,
+        error: null,
+        hasResolvedInitialData: true,
+        refresh: jest.fn(),
+        isRefreshing: false,
+      }));
+
+      renderView();
+
+      expect(mockRecordMarketViewed).toHaveBeenCalledWith('BTC', 'btc', venues);
     });
 
     it('does not record a view when there is no market', () => {

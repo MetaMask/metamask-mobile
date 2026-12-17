@@ -1,4 +1,7 @@
 import ImportSrpView from '../page-objects/importSrp/ImportSrpView';
+import AddWalletView from '../page-objects/Onboarding/AddWalletView';
+import ManualBackupStep1View from '../page-objects/Onboarding/ManualBackupStep1View';
+import ManualBackupStep2View from '../page-objects/Onboarding/ManualBackupStep2View';
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
 import AddAccountBottomSheet from '../page-objects/wallet/AddAccountBottomSheet';
 import ImportAccountView from '../page-objects/importAccount/ImportAccountView';
@@ -22,6 +25,7 @@ import Gestures from '../framework/Gestures';
 import Utilities from '../framework/Utilities';
 import ContactsView from '../page-objects/Settings/Contacts/ContactsView';
 import AddContactView from '../page-objects/Settings/Contacts/AddContactView';
+import ToastModal from '../page-objects/wallet/ToastModal';
 import {
   ensureAccountListOpenPlaywright,
   loginToAppPlaywright,
@@ -34,6 +38,23 @@ export const openImportSrpFromAccountList = async (): Promise<void> => {
   await AccountListBottomSheet.openAddAccountSheet();
   await AddAccountBottomSheet.tapImportSrp();
   await Assertions.expectElementToBeVisible(ImportSrpView.container);
+};
+
+/**
+ * Imports an SRP from the account list and waits until wallet home is ready.
+ * After Continue, navigation can pass through a loading/splash state and an
+ * import-success toast can cover the account-name label — settle both before
+ * callers assert the selected account.
+ */
+export const importSrpAndReturnToWalletHome = async (
+  mnemonic: string,
+  options: { walletHomeTimeout?: number } = {},
+): Promise<void> => {
+  await openImportSrpFromAccountList();
+  await ImportSrpView.enterSrp(mnemonic);
+  await ImportSrpView.tapImportButton();
+  await waitForWalletHomePlaywright(options.walletHomeTimeout ?? 20_000);
+  await ToastModal.waitForToastToDismiss({ appearTimeout: 10_000 });
 };
 
 export const goToImportSrp = async () => {
@@ -332,4 +353,25 @@ export const startExportForKeyring = async (keyringId: string) => {
   await SettingsView.tapSecurityAndPrivacy();
   await SecurityAndPrivacyView.tapRevealSecretRecoveryPhraseButton();
   await SRPListItemComponent.tapListItem(keyringId);
+};
+
+/**
+ * Creates a new wallet (post-onboarding SRP) from the Account List and
+ * completes the 2-step manual Secret Recovery Phrase backup flow.
+ */
+export const createNewWalletAndBackupSrp = async (): Promise<void> => {
+  await AccountListBottomSheet.openAddWalletSheet();
+  await AddWalletView.expectScreenVisible();
+  await AddWalletView.tapCreateWallet();
+
+  await ManualBackupStep1View.expectScreenVisible();
+  await ManualBackupStep1View.tapRevealPhrase();
+  const seedWords = await ManualBackupStep1View.readSeedPhraseWords();
+  await ManualBackupStep1View.tapContinue();
+
+  await ManualBackupStep2View.expectScreenVisible();
+  await ManualBackupStep2View.completeMissingWords(seedWords);
+
+  await waitForWalletHomePlaywright();
+  await ToastModal.waitForToastToDismiss({ appearTimeout: 10_000 });
 };

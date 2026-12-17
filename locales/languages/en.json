@@ -84,10 +84,6 @@
       "message": "This site is suggesting a higher network fee than necessary. Edit the network fee to pay less.",
       "edit_action": "Edit network fee"
     },
-    "signed_or_submitted_perps_deposit": {
-      "title": "Deposit in progress",
-      "message": "Wait for the last deposit to finish before making another."
-    },
     "signed_or_submitted_pay_token": {
       "title": "Pending transaction",
       "message": "You have a pending transaction on this network. Wait for it to complete or select a token on another network."
@@ -1414,7 +1410,7 @@
     },
     "kalshi_phone_entry": {
       "title": "Verify your phone number",
-      "description": "Kalshi will text a 6-digit code to this number.",
+      "description": "Kalshi will text a 6-digit code to this number. US numbers only.",
       "send_code": "Send code"
     },
     "kalshi_phone_code": {
@@ -1429,12 +1425,13 @@
     "kalshi_vendor_mfa_code": {
       "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
       "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
-      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account."
+      "description_authenticator_app": "Open your authenticator app and enter the 6-digit code for Kalshi.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+      "authenticator_app_code_incorrect": "That code is wrong or has expired. Check your authenticator app and try again."
     },
     "kalshi_vendor_mfa_unsupported": {
       "title": "This sign-in method isn’t supported yet",
-      "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
-      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account."
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text, email, or an authenticator app, then come back to link your account."
     },
     "kalshi_continue_on_kalshi": {
       "title": "Finish setting up on Kalshi",
@@ -1507,8 +1504,8 @@
       "check_again": "Check again",
       "try_again": "Try again",
       "generic_error": "Something went wrong.",
-      "error_title": "Can’t finish setup",
-      "error_body": "Something went wrong with this step. Try again in a moment.",
+      "error_title": "Something went wrong",
+      "error_body": "Try again in a moment",
       "continue": "Continue",
       "confirm_with_metamask": "Confirm with MetaMask",
       "confirm_body": "MetaMask confirms it’s you. Then you choose the email for Kalshi.",
@@ -1525,32 +1522,39 @@
       "send_code": "Send code",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
-      "sumsub_retry_title": "Verify your ID to keep trading",
-      "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
       "not_now": "Not now",
       "status_screen": {
         "titles": {
           "one_more_step": "One more step to verify",
-          "fix_details": "Let’s fix a few details",
+          "check_details": "Check your details",
+          "generic": "Let’s finish verifying",
+          "list": "Let’s fix a few things",
+          "step_up": "Kalshi needs to confirm it’s still you",
           "rejected": "We can’t verify your identity"
         },
         "bodies": {
-          "generic_retry": "Something didn’t go through. Start verification again.",
-          "document_required": "Upload a photo of your ID to finish verifying.",
-          "selfie_required": "Complete a face scan to finish verifying.",
-          "document_or_selfie_required": "Add your ID or complete a face scan to finish verifying.",
-          "poa_required": "Upload proof of address to finish verifying.",
-          "document_resubmit": "Retake the photo of your ID to finish verifying.",
-          "selfie_resubmit": "Redo your face scan to finish verifying.",
-          "poa_resubmit": "Upload a new proof of address to finish verifying.",
-          "invalid_phone": "Check your phone number to finish verifying.",
-          "invalid_address": "Check your home address to finish verifying.",
+          "identity": "Take a photo of your ID and a selfie to finish verifying.",
+          "identity_again": "Retake the photo of your ID and your selfie to finish verifying.",
+          "selfie": "Take a quick selfie to finish verifying.",
+          "selfie_again": "Take your selfie again to finish verifying.",
+          "details_address": "Check your home address and enter it again. PO boxes aren’t accepted.",
+          "details_ssn": "Check your Social Security number and enter it again.",
+          "details_name": "Check your legal name and enter it again.",
+          "details_date_of_birth": "Check your date of birth and enter it again.",
+          "details_multiple": "Check these details and enter them again.",
+          "generic": "We need you to redo part of the check.",
+          "list": "Kalshi needs these before you can finish verifying.",
           "rejected": "You can’t use this feature right now."
         },
+        "items": {
+          "identity": "ID and selfie",
+          "selfie": "Selfie",
+          "address": "Home address",
+          "ssn": "Social Security number",
+          "name": "Legal name",
+          "date_of_birth": "Date of birth"
+        },
         "actions": {
-          "redo_face_scan": "Redo face scan",
-          "check_details": "Check details",
-          "upload_document": "Upload document",
           "got_it": "Got it"
         }
       },
@@ -1858,6 +1862,7 @@
       "see_more": "See more",
       "see_less": "See less",
       "translating": "Translating...",
+      "translated": "Translated",
       "translated_to_english": "Translated to English",
       "failed": "Couldn't translate.",
       "try_again": "Try again"
@@ -2456,6 +2461,23 @@
   "perps": {
     "basic_functionality_disabled_title": "Perps is not available",
     "title": "Perps",
+    "settings": {
+      "title": "Settings",
+      "save": "Save",
+      "preferences": "Preferences",
+      "default_exchange": "Default exchange",
+      "default_exchange_description": "Set a default exchange for all orders. You can change it anytime in settings.",
+      "select_default_exchange": "Select default exchange",
+      "markets": "Markets",
+      "fee": "Fee",
+      "maker_taker": "{{maker}} maker / {{taker}} taker",
+      "max_leverage": "Max leverage",
+      "open_interest": "Open interest",
+      "volume_24h": "24h volume",
+      "your_default": "Your default",
+      "not_now": "Not now",
+      "not_now_default_hint": "‘Not now’ will default to Hyperliquid"
+    },
     "recovery": {
       "review_expired": "Your position review needs refreshing. Go back and review your positions and orders before trying again."
     },
@@ -2542,6 +2564,10 @@
       "description": "Protect your margin, lock in gains",
       "set_button": "Set",
       "edit_button": "Edit"
+    },
+    "other_exchange_position": {
+      "message": "You have an open {{symbol}} position on {{exchange}}.",
+      "view": "View position"
     },
     "stop_loss_prompt": {
       "near_liquidation_title": "You are only {{distance}}% from liquidation",
@@ -2650,6 +2676,7 @@
       "review": "Review withdrawal",
       "withdraw": "Withdraw",
       "withdraw_usdc": "Withdraw USDC",
+      "route_unavailable": "Withdrawals aren't available on this exchange. Select another exchange to continue.",
       "minimum_amount_error": "Minimum withdrawal amount is ${{amount}}",
       "amount_too_low": "Amount must be greater than ${{minAmount}} to cover fees",
       "confirm": "Confirm withdrawal",
@@ -2764,13 +2791,7 @@
         "duration_range": "Running time must be between {{minDurationMinutes}} minutes and {{maxDurationHours}} hours.",
         "summary_runtime": "Runtime",
         "summary_size_per_suborder": "Size per suborder",
-        "runtime_info": "About TWAP runtime",
-        "duration_day": "1 day",
-        "duration_days": "{{count}} days",
-        "duration_hour": "1 hr",
-        "duration_hours": "{{count}} hrs",
-        "duration_minute": "1 min",
-        "duration_minutes": "{{count}} mins"
+        "runtime_info": "About TWAP runtime"
       }
     },
     "pro_positions_panel": {
@@ -3331,12 +3352,8 @@
       "take_profit_short": "Take profit",
       "stop_loss_long": "Stop loss",
       "stop_loss_short": "Stop loss",
-      "trigger_price_placeholder": "Trigger price",
       "profit_percent_placeholder": "Profit",
       "loss_percent_placeholder": "Loss",
-      "profit_roe_placeholder": "% Profit",
-      "loss_roe_placeholder": "% Loss",
-      "gain_roe_placeholder": "% Gain",
       "toggle_take_profit_sign": "Toggle take profit return sign",
       "toggle_stop_loss_sign": "Toggle stop loss return sign",
       "usd_label": "$",
@@ -3350,8 +3367,6 @@
       "above": "above",
       "below": "below",
       "done": "Done",
-      "cancel": "Cancel",
-      "set": "Set",
       "clear": "Clear",
       "expected_profit": "Expected profit: {{amount}}",
       "expected_loss": "Expected loss: {{amount}}"
@@ -3387,8 +3402,10 @@
       "invalidAddressFormat": "Invalid address format: {{address}}",
       "depositValidation": {
         "assetIdRequired": "AssetId is required for deposit validation",
+        "amountInvalid": "Enter a valid deposit amount of at least 1 USDC",
         "amountRequired": "Amount is required and must be greater than 0",
-        "amountPositive": "Amount must be a positive number"
+        "amountPositive": "Amount must be a positive number",
+        "invalidConfirmation": "Start a new deposit to continue."
       },
       "withdrawValidation": {
         "missingParams": "Missing required parameters for withdrawal",
@@ -3436,6 +3453,7 @@
         "chaseIntervalInvalid": "Chase interval is invalid",
         "chaseDurationInvalid": "Chase duration is invalid",
         "chaseLimitReached": "Too many chase orders are already running",
+        "chaseStoppedCheckOpenOrders": "Chase order stopped. Check whether the last order is still open.",
         "chaseAbandoned": "Chase order was cancelled because the connection dropped",
         "chaseTouchUnavailable": "No market price is available to place this chase order",
         "chaseMaxDistanceInvalid": "Max chase distance is outside the allowed range",
@@ -3446,6 +3464,7 @@
       },
       "networkToggleFailed": "Failed to toggle network: {{error}}",
       "accountBalanceFailed": "Failed to get account balance: {{error}}",
+      "tpslProtectionLost": "We couldn't confirm that your previous take profit or stop loss was restored. Check your open orders.",
       "positionsFailed": "Failed to get positions",
       "accountStateFailed": "Failed to get account state",
       "marketsFailed": "Failed to get markets",
@@ -3476,6 +3495,9 @@
       "historyFailed": "We couldn't load your activity history. Try again.",
       "historyUnsupported": "Activity history isn't available for this account.",
       "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
+      "integratorApprovalRequired": "Approve MetaMask's trading fee on Lighter before placing this order, then try again.",
+      "integratorApprovalSlotsFull": "Your Lighter account has reached its limit of approved integrators. Revoke an unused approval in Lighter before trying again.",
+      "integratorFeeRejected": "The trading fee on this order was rejected. Refresh your account and try again.",
       "ordersFailed": "We couldn't load your orders. Try again.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "This order is no longer open. It may have already been filled or cancelled.",
@@ -3856,7 +3878,6 @@
       "positions": "Your positions",
       "orders": "Your orders",
       "orders_load_error": "Couldn’t connect to your trading account. Try again to load your orders.",
-      "activity_load_error": "Couldn't load your trading activity. Try again.",
       "perps": "Perps",
       "all": "All",
       "crypto": "Explore crypto",
@@ -3899,9 +3920,6 @@
       "title": "Learn about Perps",
       "description": "Discover how perpetual trading works and how to get started",
       "cta": "Learn more"
-    },
-    "settings": {
-      "title": "Settings"
     },
     "support": {
       "title": "Contact support",
@@ -4137,7 +4155,10 @@
         "title_failed": "Steps ({{completed}} completed, {{failed}} failed)",
         "approve_funds": "Approve funds",
         "bridge_funds": "Bridge funds",
+        "initiate_deposit": "Initiate deposit",
         "receive_usdc": "Receive USDC on Arbitrum",
+        "receive_usdc_generic": "Receive USDC",
+        "receive_usdc_on_network": "Receive USDC on {{network}}",
         "add_funds": "Add funds",
         "initiate_withdrawal": "Initiate withdrawal",
         "process_withdrawal": "Process withdrawal",
@@ -4156,7 +4177,7 @@
         "no_transactions": "No {{type}} transactions yet. Your trading history will appear here"
       }
     },
-    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Powered by {{source}}. Price chart powered by",
+    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Price chart powered by",
     "order_book": {
       "title": "Order Book",
       "bids": "Bids",
@@ -4278,6 +4299,7 @@
       "label": "Trade on",
       "subtitle": "Select an exchange for this order. To set a default for all orders, go to settings.",
       "accessibility_label": "Trade on {{venue}}",
+      "at_dex": "at {{dex}}",
       "max_leverage": "max",
       "default_tag": "Default"
     }
@@ -4317,8 +4339,8 @@
     "wallet_activation": {
       "card": {
         "title": "Set up withdrawals",
-        "description": "Add a wallet to receive your Kalshi payouts.",
-        "action": "Set up"
+        "description": "Your account is now verified. Select your withdrawal wallet to complete setup and start trading.",
+        "action": "Select"
       },
       "sheet": {
         "title": "Withdrawal wallet",
@@ -4352,20 +4374,32 @@
       "description": "Unable to load your available balance.",
       "retry": "Try again"
     },
+    "account_status_unavailable": {
+      "description": "We couldn't check your account status.",
+      "retry": "Check account status"
+    },
     "unavailable_in_region": "Not available in your region",
     "venue_unavailable": {
       "title": "Unavailable in your region",
       "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_switch": "Predictions on {{venue}} aren't available in your region due to legal restrictions. You may be able to trade on {{alternative}} instead.",
       "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
-      "button": "Got it"
+      "terms_link": "See {{venue}} terms",
+      "button": "Got it",
+      "switch_button": "Switch to {{alternative}}"
     },
     "home_title": "Predictions",
     "venue_selector": {
       "button_label": "Choose a prediction market",
-      "title": "Prediction market",
+      "title": "Choose where to trade",
+      "subtitle": "Each has its own balance and positions.",
       "venues": {
         "polymarket": "Polymarket",
         "kalshi": "Kalshi"
+      },
+      "venue_descriptions": {
+        "polymarket": "Trade in USDC. Not available in all regions.",
+        "kalshi": "Regulated in the US. Trade in USD after you verify your identity."
       }
     },
     "home_sections": {
@@ -4377,6 +4411,8 @@
       "trending": "Trending",
       "football": "Football",
       "basketball": "Basketball",
+      "soccer": "Soccer",
+      "tennis": "Tennis",
       "finance": "Finance",
       "politics": "Politics",
       "culture": "Culture",
@@ -4435,64 +4471,34 @@
         "description": "Pick up where you left off. Kalshi still needs a few details from you.",
         "action": "Continue"
       },
-      "retry_edd": {
-        "title": "One more step to verify",
-        "description": "Something didn’t go through. Start verification again.",
-        "action": "Try again"
-      },
-      "retry_document_required": {
-        "title": "One more step to verify",
-        "description": "Upload a photo of your ID to finish verifying.",
+      "retry_step_up": {
+        "title": "Kalshi needs to confirm it’s still you",
+        "description": "Confirm your identity to keep trading. It takes a few minutes.",
         "action": "Continue"
       },
-      "retry_selfie_required": {
+      "retry_identity": {
         "title": "One more step to verify",
-        "description": "Complete a face scan to finish verifying.",
+        "description": "Take a photo of your ID and a selfie to finish verifying.",
         "action": "Continue"
       },
-      "retry_document_or_selfie_required": {
+      "retry_selfie": {
         "title": "One more step to verify",
-        "description": "Add your ID or complete a face scan to finish verifying.",
+        "description": "Take a quick selfie to finish verifying.",
         "action": "Continue"
       },
-      "retry_poa_required": {
-        "title": "One more step to verify",
-        "description": "Upload proof of address to finish verifying.",
-        "action": "Upload document"
+      "retry_details": {
+        "title": "Check your details",
+        "description": "Kalshi couldn’t verify some of your details. Check them and enter them again.",
+        "action": "Continue"
       },
-      "retry_document_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Retake the photo of your ID to finish verifying.",
-        "action": "Try again"
+      "retry_generic": {
+        "title": "Let’s finish verifying",
+        "description": "We need you to redo part of the check.",
+        "action": "Continue"
       },
-      "retry_selfie_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Redo your face scan to finish verifying.",
-        "action": "Redo face scan"
-      },
-      "retry_poa_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Upload a new proof of address to finish verifying.",
-        "action": "Upload document"
-      },
-      "retry_invalid_phone": {
-        "title": "Let’s fix a few details",
-        "description": "Check your phone number to finish verifying.",
-        "action": "Check details"
-      },
-      "retry_invalid_address": {
-        "title": "Let’s fix a few details",
-        "description": "Check your home address to finish verifying.",
-        "action": "Check details"
-      },
-      "retry_other": {
-        "title": "Let’s fix a few details",
-        "description": "Something didn’t go through. Start verification again.",
-        "action": "Try again"
-      },
-      "retry_multiple": {
-        "title": "Let’s fix a few details",
-        "description": "{{count}} things need another look.",
+      "retry_list": {
+        "title": "Let’s fix a few things",
+        "description": "Kalshi needs a few things before you can finish verifying.",
         "action": "Continue"
       },
       "verifying": {
@@ -4500,8 +4506,8 @@
         "description": "We’re reviewing your details. We’ll let you know when the check is complete."
       },
       "cant_verify": {
-        "title": "We can’t verify you",
-        "description": "You can’t use this feature right now."
+        "title": "Kalshi couldn’t verify your identity",
+        "description": "You can’t trade prediction markets right now. Contact Kalshi support for help."
       },
       "verified": {
         "title": "Identity verified",
@@ -4570,7 +4576,6 @@
       "view_all_markets": "View all {{count}} markets",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Closes {{date}}",
-      "card_volume": "${{volume}}",
       "market_layout": {
         "markets": "Markets",
         "moneyline": "Moneyline",
@@ -4582,13 +4587,35 @@
         "rushing_yards": "Rushing yards",
         "receiving_yards": "Receiving yards",
         "passing_yards": "Passing yards",
-        "full_game": "Full game",
-        "first_half": "1st half",
-        "second_half": "2nd half",
-        "q1": "1st quarter",
-        "q2": "2nd quarter",
-        "q3": "3rd quarter",
-        "q4": "4th quarter"
+        "full_game": "Full Game",
+        "first_half": "1st Half",
+        "second_half": "2nd Half",
+        "q1": "1st Quarter",
+        "q2": "2nd Quarter",
+        "q3": "3rd Quarter",
+        "q4": "4th Quarter",
+        "match_lines": "Match lines",
+        "sets": "Sets",
+        "games": "Games",
+        "match_winner": "Match winner",
+        "soccer": {
+          "match_result": "Match result",
+          "total_goals": "Total goals",
+          "goal_spread": "Goal spread",
+          "both_teams_to_score": "Both teams to score",
+          "regulation": "Regulation"
+        }
+      },
+      "tennis": {
+        "serving": "serving",
+        "seed_accessibility_label": "seed {{seed}}",
+        "sets_won_accessibility_label": {
+          "one": "{{count}} set won",
+          "other": "{{count}} sets won"
+        },
+        "set_tiebreak_accessibility_label": "{{games}}, tiebreak {{tiebreak}}",
+        "games_accessibility_label": "games per set {{games}}",
+        "points_accessibility_label": "{{points}} in the current game"
       },
       "position": {
         "title": "{{side}} · {{name}}",
@@ -4608,6 +4635,10 @@
       "game_quote_price_unavailable_accessibility_label": "{{team}}, price unavailable",
       "card_volume_label": "${{volume}} vol.",
       "game_draw_label": "Draw",
+      "game_draw_badge": "X",
+      "soccer_period": {
+        "half_time": "Half-time"
+      },
       "game_status": {
         "scheduled": "Scheduled",
         "delayed": "Delayed",
@@ -4696,6 +4727,7 @@
       "proceeds_if_fully_filled": "Proceeds if fully filled (signed)",
       "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
       "to_win": "To win {{amount}}",
+      "sign_in_for_quote": "Sign in to get a quote.",
       "outcome_at_odds": "{{outcome}} at {{odds}}",
       "pay_with": "Pay with",
       "predictions_balance": "Predictions balance",
@@ -4717,7 +4749,18 @@
       "retry": "Try again",
       "cash_out": "Cash out",
       "buy": "Buy",
-      "venue_changed": "Your prediction market changed. Close this order to continue."
+      "venue_changed": "Your prediction market changed. Close this order to continue.",
+      "opposite_position": {
+        "reduces_other": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_held_one": "This will sell {{sold}} of your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_remaining_one": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} share.",
+        "closes_other": "This will sell all {{held}} of your {{heldSide}} shares. You won't hold any shares in this market.",
+        "closes_one": "This will sell your {{held}} {{heldSide}} share. You won't hold any shares in this market.",
+        "flips_other": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_held_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_remaining_one": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} share.",
+        "flips_both_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} share."
+      }
     },
     "order_receipt": {
       "filled_title": "Order filled",
@@ -4740,8 +4783,11 @@
       "sell_rejected_description": "The venue refused this order. Nothing was sold and your position is untouched.",
       "reconciling_title": "Still confirming your order",
       "reconciling_description": "We're still confirming what happened with your order. Keep checking here, or find the outcome in your History later.",
+      "reconciling_sheet_description": "We're still confirming what happened with your order. This can take a few minutes. We'll show the result here.",
       "keep_checking": "Keep checking",
       "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "check_unchanged_just_now": "No update yet. Checked just now.",
+      "check_unchanged_minutes": "No update yet. Checked {{count}} min ago.",
       "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Try again",
       "needs_review_title": "We couldn't confirm this order",
@@ -4777,6 +4823,9 @@
       "continue": "Continue",
       "add_funds": "Add funds",
       "plan_mismatch": "This deposit couldn't be verified, so nothing was sent. Try again.",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent.",
+      "verification_unavailable": "We couldn't verify this deposit right now. Nothing was sent. Try again later.",
+      "address_expired": "This deposit offer expired. Select Add funds to get a new offer.",
       "rejected": "Transfer cancelled. No funds were moved.",
       "failed": "Something went wrong. Your account wasn't funded.",
       "transfer_mismatch": "The transfer doesn't match this deposit. Contact support.",
@@ -4794,6 +4843,7 @@
         "continue": "Continue",
         "cancel": "Cancel deposit",
         "close": "Got it",
+        "offer_expired": "This deposit offer expired. Nothing was sent.",
         "cancel_failed": "This deposit couldn't be cancelled. Try again."
       },
       "status": {
@@ -4819,7 +4869,9 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Try again."
+        "offer_expired": "This deposit offer is no longer available. Review the amount and select Continue.",
+        "address_expired": "This deposit offer expired. Tap the amount and select Continue for a new offer.",
+        "cancel_failed": "We couldn't cancel the previous deposit. Nothing was sent. Select Continue to retry cancellation."
       }
     },
     "withdraw": {
@@ -5289,9 +5341,11 @@
     "unavailable": {
       "title": "Unavailable in your region",
       "description": "Predictions aren't available in your region due to legal restrictions.",
+      "description_with_kalshi": "Predictions on Polymarket aren't available in your region due to legal restrictions. You may be able to trade on Kalshi instead.",
       "link": "See Polymarket terms",
       "webview_title": "Polymarket Terms",
-      "button": "Got it"
+      "button": "Got it",
+      "switch_button": "Switch to Kalshi"
     },
     "market_unavailable": {
       "title": "Market unavailable",
@@ -6070,6 +6124,7 @@
   },
   "collectibles": {
     "title": "Collectibles",
+    "history": "History",
     "trade_menu": {
       "description": "Explore packs and cards"
     },
@@ -6115,11 +6170,12 @@
       "total": "Total",
       "no_fees": "No fees",
       "open_packs": {
-        "one": "Open {{count}} pack",
-        "other": "Open {{count}} packs"
+        "one": "Open {{count}} pack • {{price}}",
+        "other": "Open {{count}} packs • {{price}}"
       },
       "add_funds": "Add funds",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "insufficient_funds_try_usdc": "Add funds to your Solana USDC balance or choose another token.",
       "insufficient_funds": "Insufficient funds",
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
@@ -6128,6 +6184,13 @@
       "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "You must be 18 or older to purchase",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "purchase_pending": "Your purchase is still processing. Check its status to continue.",
+      "purchase_status_failed": "We couldn't check your purchase status. Try checking again.",
+      "payment_token_unavailable": "This payment token is unavailable. Choose another token to continue.",
+      "payment_asset_rejected": "This purchase can’t use the selected token. Choose another payment method.",
+      "check_purchase_status": "Check purchase status",
+      "partial_purchase": "Payment confirmed for {{purchased}} of {{quantity}} packs. Some packs did not finish opening.",
+      "view_card": "View card",
       "price_details_title": "Price details",
       "price_details_cta": "Got it",
       "price_details_packs": "Packs",
@@ -6141,7 +6204,18 @@
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
-      "info_provided_by": "All information provided by"
+      "info_provided_by": "All information provided by",
+      "load_error": "Couldn't load this pack. Try again later.",
+      "in_this_pack": "In this pack",
+      "cards_error": "Couldn't load the cards in this pack.",
+      "cards_more_error": "Couldn't load more cards.",
+      "cards_empty": "No cards in this pack right now.",
+      "retry": "Try again",
+      "buyback_rate_info": "Sell any card back for {{rate}} of its market value. This is what you get back, not your odds.",
+      "packs_opened_since_epic": {
+        "one": "{{count}} pack opened since last Epic",
+        "other": "{{count}} packs opened since last Epic"
+      }
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -6157,11 +6231,35 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
       "retry": "Try again"
+    },
+    "card_details": {
+      "more_actions": "More actions",
+      "details": "Card details",
+      "set": "Set",
+      "grading": "Grading",
+      "grading_company": "Grading company",
+      "grading_id": "Grading ID",
+      "token_details": "Token details",
+      "token_id": "Token ID",
+      "token_standard": "Token standard",
+      "copy_token_id": "Copy token ID",
+      "copied": "Copied",
+      "hours_left": "{{count}}h left to accept buyback",
+      "minutes_left": "{{count}}m left to accept buyback",
+      "replay_reveal": "Replay reveal",
+      "transfer": "Transfer",
+      "options": "Options",
+      "transfer_description": "Send item to a Solana address",
+      "redeem": "Redeem",
+      "redeem_description": "Get physical item shipped to you",
+      "marketplace": "Marketplace",
+      "marketplace_description": "List your item on secondary marketplace",
+      "replay_reveal_description": "Doesn't change your item or its value"
     },
     "sold_card": {
       "sold": "Sold",
@@ -6400,6 +6498,7 @@
     "notifications": "Notifications",
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "Join MetaMask Orange",
+    "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
     "buy": "Buy",
     "scan": "Scan"
   },
@@ -6513,6 +6612,9 @@
     "seedphrase_not_backed_up": "Important! Secret Recovery Phrase not backed up",
     "seedphrase_backed_up": "Secret Recovery Phrase backed up",
     "back_up_now": "Back up now",
+    "not_backed_up": "Not backed up",
+    "wallet_not_backed_up": "Important! {{walletName}} isn't backed up",
+    "wallets_not_backed_up": "Important! {{count}} wallets aren't backed up",
     "back_up_again": "Back up again",
     "view_hint": "View hint",
     "privacy_mode": "Privacy mode",
@@ -7074,6 +7176,8 @@
         "expired_qr_description": "Generate a new QR code on your extension and scan it again within 60 seconds.",
         "connection_failed_title": "Connection failed",
         "connection_failed_description": "We couldn't connect to your extension. Try scanning again.",
+        "camera_error_title": "Couldn't start camera",
+        "camera_error_description": "We couldn't start your camera. Try scanning again.",
         "try_again": "Try again",
         "permission_title": "Turn on camera access",
         "permission_description": "To scan a QR code, you'll need to give MetaMask camera access from your device's settings menu.",
@@ -7094,7 +7198,9 @@
       "import_failed_description": "Something went wrong while adding the account from your extension. Try again.",
       "import_failed_button": "Close",
       "verification_code_expires_in": "Expires in {{time}}",
-      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "verification_code_expired_title": "This code expired",
+      "verification_code_expired": "Get a new QR code to try again.",
+      "verification_code_expired_button": "Get new code",
       "import_summary": {
         "one_account_title": "1 account imported",
         "accounts_title": "{{count}} accounts imported",
@@ -7914,6 +8020,11 @@
     "url_redirection_alert_title": "You are about to visit an external link",
     "url_redirection_alert_desc": "Links can be used to try to defraud or phish people, so make sure to only visit websites that you trust.",
     "label": "Scan a QR code",
+    "requested_by": "Requested by",
+    "consent_title": "Scan a QR code?",
+    "consent_description": "What you scan will be shared with this site or app. Never scan your Secret Recovery Phrase or private key.",
+    "sensitive_content_title": "This QR code can't be shared",
+    "sensitive_content_desc": "It looks like a Secret Recovery Phrase or private key. MetaMask never shares these with websites.",
     "open_settings": "Settings",
     "camera_not_available": "Camera not available",
     "tron_address_not_supported": "Tron addresses are not currently supported"
@@ -8962,6 +9073,8 @@
     "erc1155_received_title": "NFT received",
     "default_message_title": "MetaMask",
     "default_message_description": "Tap to view",
+    "switched_account_toast_title": "Switched to {{accountName}}",
+    "switched_account_toast_description": "We changed your active account to view this page.",
     "feature_gate": {
       "price_alerts": {
         "title": "Don't miss a price alert",
@@ -9559,6 +9672,7 @@
       "failed": "Order failed",
       "cancelled": "Order canceled",
       "pending": "Order pending",
+      "provider_removed": "Order status unavailable",
       "failed_description": "Something went wrong, and {{provider}} was unable to complete your order. Try again or use another provider.",
       "continue_order_description": "To continue your order, you'll need to select the button at the bottom of this page.",
       "the_provider": "the provider",
@@ -10956,6 +11070,16 @@
         "average_apy": "30-day average APY",
         "average_apy_value": "{{value}}% APY",
         "average_apy_zero": "—",
+        "incentives_rate": "Incentives rate",
+        "incentives_rate_value": "{{value}}%",
+        "platform_fee": "Platform fee",
+        "platform_fee_value": "{{value}}%",
+        "platform_fee_description": "A yearly fee on your MetaMask Money balance. Your APY already reflects this fee.",
+        "performance_fee": "Performance fee",
+        "performance_fee_value": "{{value}}%",
+        "performance_fee_description": "A share of the yield MetaMask Money earns, charged only when it hits its performance target. Your APY already reflects this fee.",
+        "incentives_rate_description": "Extra yield that MetaMask pays from its own funds, with support from Monad. It’s included in the APY and can change or end at any time.",
+        "fee_tooltip_got_it": "Got it",
         "lockup_period": "Lockup period",
         "lockup_period_value": "None",
         "managed_by": "Managed by",
@@ -10973,7 +11097,8 @@
       "estimated_monthly": "Monthly",
       "estimated_lifetime": "Lifetime",
       "monthly_info_label": "Monthly earnings info",
-      "lifetime_info_label": "Lifetime earnings info"
+      "lifetime_info_label": "Lifetime earnings info",
+      "loading_earnings": "Loading earnings"
     },
     "how_it_works": {
       "title": "How it works",
@@ -11335,7 +11460,7 @@
       "faq_q3": "Who controls my funds in MetaMask Money?",
       "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. MetaMask Money is tied to your primary Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore MetaMask Money. If you lose your primary Secret Recovery Phrase, you lose access to your MetaMask Money funds.",
       "faq_q11": "Which Secret Recovery Phrase is MetaMask Money tied to?",
-      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created when you set up MetaMask, or the first one you imported. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
+      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created or imported when you first set up MetaMask. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
       "faq_q12": "I reinstalled MetaMask and my MetaMask Money balance is gone. What happened?",
       "faq_a12": "MetaMask Money only shows funds for your primary Secret Recovery Phrase. If you restored your wallet with a different one first, you'll see a different MetaMask Money. To get your balance back, reinstall MetaMask and import your primary Secret Recovery Phrase first. Importing an account with a Private Key won't restore MetaMask Money.",
       "faq_q4": "What fees does MetaMask Money charge?",
@@ -11731,7 +11856,6 @@
       "network_fee": "Network fee",
       "bridge_fee": "Bridge provider fee",
       "provider_fee": "Provider fee",
-      "lighter_fee": "Lighter fee",
       "sending": "Sending"
     },
     "title": {
@@ -12366,6 +12490,8 @@
     "quote_stream_complete_retry": "Unable to get a quote right now. Try again.",
     "quote_stream_complete_amount_too_high": "No quotes available. Try a smaller amount.",
     "quote_stream_complete_amount_too_low": "No quotes available. Try a larger amount.",
+    "quote_stream_complete_money_account_operation": "Use MetaMask Money to add funds or withdraw {{symbol}} on {{networkName}}.",
+    "quote_stream_complete_money_account_operation_cta": "Go to MetaMask Money",
     "quote_stream_complete_slippage_too_high": "Slippage is too high. Try lowering your slippage setting.",
     "quote_stream_complete_slippage_too_low": "Slippage is too low. Try increasing your slippage setting.",
     "quote_stream_complete_token_not_supported": "This token isn't supported. Try using a different token.",
@@ -12637,10 +12763,16 @@
       "confirm_button": "Confirm"
     },
     "add_wallet": "Add wallet",
+    "add_wallet_create": "Create a new wallet",
+    "add_wallet_create_description": "Generate a new Secret Recovery Phrase",
     "add_wallet_srp_description": "Using your Secret Recovery Phrase",
     "add_wallet_private_key_description": "Via a Private Key",
     "add_wallet_hardware_description": "Using Bluetooth or a QR code",
     "add_hardware_wallet": "Add a hardware wallet",
+    "create_wallet_error_title": "Couldn't create wallet",
+    "create_wallet_error_message": "Something went wrong while creating your wallet. Please try again.",
+    "wallet_created_toast": "{{walletName}} created",
+    "wallet_created_toast_fallback": "Wallet created",
     "syncing": "Syncing",
     "link_metamask_extension": "Import from MetaMask extension",
     "link_metamask_extension_description": "Scan the QR code in your extension",
@@ -13809,7 +13941,7 @@
     "rebate": {
       "banner": "You’re getting {{percent}}% back on fees",
       "tooltip_title": "Trading Rewards",
-      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to your Money account. Network fees aren’t included. See the Rewards tab for details."
+      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to MetaMask Money. Network fees aren’t included. See the Rewards tab for details."
     },
     "auth_fail_title": "Unknown error.",
     "auth_fail_description": "An unknown error occurred while authenticating this account with MetaMask Rewards. Try again later.",
@@ -13913,6 +14045,7 @@
     "main_title": "Rewards",
     "pro_member_badge_label": "Member",
     "vip": {
+      "dashboard_button_label": "VIP",
       "progress_to_next_tier": "{{pointsRemaining}} points to next tier",
       "bps_unit": "bps",
       "badge_label": "VIP {{tier}}",
@@ -14210,6 +14343,11 @@
       "opting_in": "Opting in...",
       "opted_in": "You're opted in to this campaign",
       "opt_in_error": "Failed to opt in. Try again.",
+      "opt_in_error_social_profile_already_joined": "This social profile has already joined this campaign with another account, so it can't join again.",
+      "opt_in_error_social_profile_required": "Set up a social profile with a username to join this campaign.",
+      "opt_in_error_social_profile_ambiguous": "Several social profiles are linked to your wallets, so we can't tell which one to use.",
+      "opt_in_error_social_profile_unavailable": "We couldn't check your social profile right now. Try again in a moment.",
+      "opt_in_error_subscription_deleted": "Your Rewards account was deleted, so it can't join this campaign.",
       "join_campaign": "Join the campaign",
       "competition_closed_title": "Competition no longer open",
       "competition_closed_description": "Sorry, this competition is no longer open to join. You can follow the leaderboard below and check back for future campaigns.",
@@ -14418,7 +14556,7 @@
       "title": "Earn rewards",
       "musd_money_title": "Earn up to {{percentage}}% APY",
       "musd_disclaimer_accessibility_label": "mUSD APY disclaimer",
-      "musd_subtitle": "Money accounts are here"
+      "musd_subtitle": "MetaMask Money is here"
     },
     "campaigns_view": {
       "title": "Campaigns",
@@ -14990,7 +15128,7 @@
       "free_trial": "Free trial",
       "overdue": "Overdue",
       "deactivated": "Inactive",
-      "cancelled": "Cancelled",
+      "cancelled": "Canceled",
       "unavailable": "Unavailable"
     },
     "membership_value": "Membership value",
@@ -15167,7 +15305,7 @@
         "action": "Add funds"
       },
       "cancelled": {
-        "title": "Your membership is cancelled",
+        "title": "Your membership is canceled",
         "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
         "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Renew membership"
@@ -15195,26 +15333,33 @@
     "membership": {
       "header_title": "Manage membership",
       "title": "Your plan",
+      "status": "Status",
       "plan": "Plan",
-      "membership_value": "Membership value",
+      "membership_value": "Your benefits",
       "payment_details": "Payment details",
       "total": "Total",
-      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Paying with",
       "money_account": "MetaMask Money",
       "renews_on": "Renews on",
+      "billed_on": "Billed on",
       "ends_on": "Ends on",
       "ended_on": "Ended on",
-      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Manage plan",
       "invoices": "Billing history",
       "invoices_in_progress": "Opening billing history",
       "invoices_failed": "We couldn't open your billing history. Try again.",
+      "withdraw_from_contract": "Withdraw from contract",
+      "withdraw_from_contract_description": "Within 14 days of joining. Full refund.",
       "cancel_membership": "Cancel membership",
       "cancel_not_allowed": "Cancellation isn't available right now.",
       "resume_membership": "Resume membership",
       "resume_in_progress": "Resuming membership",
-      "resume_failed": "We couldn't resume your membership. Please try again."
+      "resume_failed": "We couldn't resume your membership. Please try again.",
+      "resume_sheet": {
+        "title": "Welcome back to Orange",
+        "description": "Your membership is active again. You're back to earning {{apy}} APY, {{rate}} mUSD back and all your other member benefits.",
+        "cta": "Let's go"
+      }
     },
     "cancel_membership": {
       "title": "Why are you canceling your plan?",
@@ -15232,8 +15377,10 @@
       "cancellation_failed": "We couldn't cancel your membership. Please try again.",
       "post_cancel_sheet": {
         "title": "Your membership is canceled",
-        "period_end_description": "Renew before {{date}} to continue receiving {{apy}} APY, {{rate}} mUSD back, and more.",
+        "period_end_title": "Your membership ends {{date}}",
+        "period_end_description": "You'll keep {{apy}} APY, {{rate}} mUSD back, and all your member benefits until then. Changed your mind? Resume anytime before {{date}}.",
         "immediate_description": "Your membership has ended, so you no longer have {{apy}} APY, {{rate}} mUSD back, or other membership benefits.",
+        "resume": "Resume membership",
         "got_it": "Got it"
       }
     }

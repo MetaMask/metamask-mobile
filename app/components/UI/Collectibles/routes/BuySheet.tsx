@@ -11,7 +11,6 @@ import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { BuySheetView } from '../views/BuySheetView';
 import { usePackType } from '../hooks/collectibles-api/usePackType';
-import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { Sheet, type SheetRef } from '../components/Sheet';
 
 interface ContentProps {
@@ -23,14 +22,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
   const { data: pack, isPending } = usePackType(packType);
 
   if (pack) {
-    return (
-      <BuySheetView
-        name={pack.name}
-        priceUsd={usdFromBaseUnits(pack.price)}
-        buybackPercent={pack.instantBuybackPercent}
-        onDismiss={onClose}
-      />
-    );
+    return <BuySheetView pack={pack} onDismiss={onClose} />;
   }
 
   return (
@@ -41,7 +33,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
       />
       {isPending ? (
         <View
-          className="gap-4 px-4 pb-4"
+          className="gap-4 px-4"
           testID={collectiblesTestIds.buySheetSkeleton}
         >
           <Skeleton className="h-12 w-1/2 self-center rounded-xl" />
@@ -51,7 +43,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          className="px-4 pb-4 text-center"
+          className="px-4 text-center"
         >
           {strings('collectibles.buy_sheet.pack_unavailable')}
         </Text>
@@ -71,7 +63,9 @@ export function BuySheet({ ref, packType }: Props) {
 
   return (
     <Sheet ref={ref}>
-      {packType && <BuySheetContent packType={packType} onClose={close} />}
+      {packType && (
+        <BuySheetContent key={packType} packType={packType} onClose={close} />
+      )}
     </Sheet>
   );
 }

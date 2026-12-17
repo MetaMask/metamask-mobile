@@ -2,9 +2,6 @@
  * Component-view renderers for Top Traders / Social Leaderboard screens.
  *
  * Provides:
- * - renderTopTradersView – standalone leaderboard page
- * - renderTopTradersViewWithRoutes – leaderboard + extra registered routes (use for navigation assertions)
- * - renderTopTradersViewWithProps – leaderboard with host-owned props (pinned type, V1 chrome)
  * - renderHomeTopTradersSection – homepage "Top traders" carousel inside a measurable homepage viewport
  * - renderSocialMarkersBottomSheet – trades behind a tapped chart avatar marker
  */
@@ -12,7 +9,7 @@
 import '../mocks';
 import React, { useEffect } from 'react';
 import { Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { CommonActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { AccountGroupType, AccountWalletType } from '@metamask/account-api';
 import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
@@ -20,6 +17,7 @@ import { SolAccountType, SolScope } from '@metamask/keyring-api';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import {
+  createManagedQueryClient,
   getRouteProbeTestId,
   renderComponentViewScreen,
   renderScreenWithRoutes,
@@ -27,7 +25,6 @@ import {
 import Routes from '../../../app/constants/navigation/Routes';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import type { ReduxStore } from '../../../app/core/redux/types';
-import TopTradersView from '../../../app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView';
 import {
   SOCIAL_ONBOARDING_AB_KEY,
   SocialOnboardingVariant,
@@ -48,7 +45,6 @@ import SocialProfileOnboardingView from '../../../app/components/Views/SocialLea
 import ProfileGateSheet from '../../../app/components/Views/SocialLeaderboard/ProfileGateSheet';
 import MyProfileView from '../../../app/components/Views/SocialLeaderboard/MyProfileView/MyProfileView';
 import SocialV1View from '../../../app/components/Views/SocialLeaderboard/SocialV1View';
-import TraderProfileView from '../../../app/components/Views/SocialLeaderboard/TraderProfileView';
 import GifPickerSheet from '../../../app/components/Views/SocialLeaderboard/SocialPostComposerView/GifPickerSheet';
 import SocialPostDecisionView from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView';
 import type { SocialPostDecisionViewParams } from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
@@ -61,13 +57,7 @@ import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance'
 import SocialMarkersBottomSheet, {
   type SocialMarkersBottomSheetParams,
 } from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
-
-type TopTradersViewProps = React.ComponentProps<typeof TopTradersView>;
 
 interface ExtraRoute {
   name: string;
@@ -97,37 +87,6 @@ function SocialPostPageWithCompliance() {
 export interface RenderSocialLeaderboardOptions {
   presetOptions?: SocialLeaderboardPresetOptions;
   overrides?: DeepPartial<RootState>;
-}
-
-export const CV_TRADER_PROFILE_PARAMS = {
-  traderId: 'trader-1',
-  traderName: 'alpha.eth',
-  traderAddress: '0x0000000000000000000000000000000000000001',
-  source: 'leaderboard',
-  traderRank: 1,
-} as const;
-
-/**
- * Renders `TraderProfileView` with the leaderboard preset and optional extra
- * routes. Route params default to the shared fixture trader.
- */
-export function renderTraderProfileView(
-  extraRoutes: ExtraRoute[] = [],
-  options: RenderSocialLeaderboardOptions & {
-    initialParams?: Record<string, unknown>;
-  } = {},
-) {
-  const { presetOptions, overrides, initialParams } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-
-  return renderScreenWithRoutes(
-    TraderProfileView,
-    { name: Routes.SOCIAL.PROFILE },
-    extraRoutes,
-    { state: builder.build() },
-    initialParams ?? CV_TRADER_PROFILE_PARAMS,
-  );
 }
 
 /**
@@ -221,7 +180,7 @@ export function renderSocialPostPage(options: RenderSocialPostPageOptions) {
     ...presetOptions,
     linkedSocialProfile: presetOptions?.linkedSocialProfile ?? true,
   }).withRemoteFeatureFlags({
-    [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    aiSocialLeaderboardEnabled: makeVersionFlag(true),
   });
   if (overrides) builder = builder.withOverrides(overrides);
 
@@ -248,80 +207,6 @@ export function renderMyProfileView(
     MyProfileView,
     { name: Routes.SOCIAL.MY_PROFILE },
     { state: builder.build() },
-  );
-}
-
-// ---------------------------------------------------------------------------
-// TopTradersView – leaderboard page
-// ---------------------------------------------------------------------------
-
-/**
- * Renders `TopTradersView` inside the CV framework (QueryClient + Navigator).
- * Use when the test only needs to assert visible state without navigating away.
- */
-export function renderTopTradersView(
-  options: RenderSocialLeaderboardOptions = {},
-) {
-  const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
-
-  return renderComponentViewScreen(
-    TopTradersView,
-    { name: Routes.SOCIAL.V0 },
-    { state },
-  );
-}
-
-/**
- * Renders `TopTradersView` with additional routes registered so tests can
- * assert navigation by checking for route probe elements.
- *
- * @param extraRoutes - Routes that the component may navigate to during the
- * test (e.g. PROFILE, TRADING_SIGNALS_SETUP). Each becomes a probe screen
- * with `testID = route-${name}` unless a custom Component is given.
- */
-export function renderTopTradersViewWithRoutes(
-  extraRoutes: { name: string; Component?: React.ComponentType<object> }[],
-  options: RenderSocialLeaderboardOptions = {},
-) {
-  const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
-
-  return renderScreenWithRoutes(
-    TopTradersView,
-    { name: Routes.SOCIAL.V0 },
-    extraRoutes,
-    { state },
-  );
-}
-
-/**
- * Renders `TopTradersView` with host-owned props (e.g. `pinnedTypeFilter`,
- * `useV1Filters`) plus extra routes. The Social V1 shell and the legacy
- * Follow Trading home mount the same view with different props; this lets a
- * test exercise those arms without rendering the whole shell.
- */
-export function renderTopTradersViewWithProps(
-  props: Partial<TopTradersViewProps>,
-  extraRoutes: ExtraRoute[] = [],
-  options: RenderSocialLeaderboardOptions = {},
-) {
-  const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
-
-  const TopTradersViewWithProps = () => <TopTradersView {...props} />;
-
-  return renderScreenWithRoutes(
-    TopTradersViewWithProps,
-    { name: Routes.SOCIAL.V0 },
-    extraRoutes,
-    { state },
   );
 }
 
@@ -380,6 +265,7 @@ export function bindReduxServiceToStore(store: unknown): () => void {
 }
 
 let restoreHomeTopTradersReduxStore: (() => void) | undefined;
+let disposeHomeTopTradersQueryClient: (() => void) | undefined;
 
 /**
  * Puts back the `ReduxService.store` that was current before the last
@@ -388,6 +274,16 @@ let restoreHomeTopTradersReduxStore: (() => void) | undefined;
  */
 export function restoreHomeTopTradersSectionStore(): void {
   restoreHomeTopTradersReduxStore?.();
+}
+
+/**
+ * Disposes the QueryClient of the last `renderHomeTopTradersSection` call, so
+ * an in-flight request cannot reach the messenger after the test ends. Call
+ * from `afterEach`.
+ */
+export function disposeHomeTopTradersSectionQueryClient(): void {
+  disposeHomeTopTradersQueryClient?.();
+  disposeHomeTopTradersQueryClient = undefined;
 }
 
 /**
@@ -428,11 +324,19 @@ export function renderHomeTopTradersSection(
     </HomepageScrollContext.Provider>
   );
 
+  // Caller-owned client, so the test can wait on the notification preferences
+  // query. Dispose the previous render's client before creating this one.
+  disposeHomeTopTradersSectionQueryClient();
+  const managedQueryClient = createManagedQueryClient();
+  disposeHomeTopTradersQueryClient = managedQueryClient.dispose;
+
   const result = renderScreenWithRoutes(
     HomeTopTradersSectionScreen,
     { name: HOMEPAGE_SECTION_ROUTE },
     extraRoutes,
     { state },
+    undefined,
+    managedQueryClient.client,
   );
   restoreHomeTopTradersSectionStore();
   const restoreStore = bindReduxServiceToStore(result.store);
@@ -440,7 +344,7 @@ export function renderHomeTopTradersSection(
     restoreHomeTopTradersReduxStore = undefined;
     restoreStore();
   };
-  return result;
+  return { ...result, queryClient: managedQueryClient.client };
 }
 
 /** Second EVM account for onboarding tests that pick a non-default row. */
@@ -535,6 +439,15 @@ export function renderSocialProfileOnboarding(
     trackSocialAnalytics?: boolean;
     /** Whether PNA25 is acknowledged. Defaults to `true`; `false` shows the sentence. */
     pna25Acknowledged?: boolean;
+    /**
+     * When true, renders an entry screen below the onboarding screen on the
+     * navigation stack, so `navigation.canGoBack()` returns true inside the
+     * onboarding. Required to test the `beforeRemove` path (swipe-to-dismiss
+     * and hardware-back dismissal) where React Navigation fires a GO_BACK
+     * action without a source, which `getOnboardingExitMethod` maps to
+     * SYSTEM_BACK and triggers the X-link cleanup.
+     */
+    withEntryRoute?: boolean;
   } = {},
 ) {
   let builder = createStateFixture()
@@ -555,7 +468,6 @@ export function renderSocialProfileOnboarding(
   if (options.trackSocialAnalytics) {
     builder = builder.withRemoteFeatureFlags({
       aiSocialLeaderboardEnabled: makeVersionFlag(true),
-      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
     });
   }
   const state = builder
@@ -643,6 +555,39 @@ export function renderSocialProfileOnboarding(
     })
     .build();
 
+  if (options.withEntryRoute) {
+    // Render an entry screen first so the onboarding sits on top of the stack
+    // and navigation.canGoBack() returns true. Required for beforeRemove tests.
+    const ONBOARDING_ENTRY = `${Routes.SOCIAL.PROFILE_ONBOARDING}-entry-probe`;
+    const OnboardingEntry = () => {
+      const nav = useNavigation<AppNavigationProp>();
+      useEffect(() => {
+        nav.dispatch(
+          // oxlint-disable-next-line typescript/no-deprecated -- CommonActions.navigate overload is deprecated in newer RN types but no non-deprecated alternative exists for action creators
+          CommonActions.navigate({
+            name: Routes.SOCIAL.PROFILE_ONBOARDING,
+            params: options.initialParams ?? {},
+          }),
+        );
+      }, [nav]);
+      return <Text testID={getRouteProbeTestId(ONBOARDING_ENTRY)} />;
+    };
+    return renderScreenWithRoutes(
+      OnboardingEntry,
+      { name: ONBOARDING_ENTRY },
+      [
+        {
+          name: Routes.SOCIAL.PROFILE_ONBOARDING,
+          Component:
+            // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- required on Linux where TS infers a narrower type
+            SocialProfileOnboardingView as unknown as React.ComponentType<object>,
+        },
+        ...extraRoutes,
+      ],
+      { state },
+    );
+  }
+
   return renderScreenWithRoutes(
     SocialProfileOnboardingView,
     { name: Routes.SOCIAL.PROFILE_ONBOARDING },
@@ -669,7 +614,6 @@ export function renderProfileGateSheet(
     .withRemoteFeatureFlags({
       [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
       aiSocialLeaderboardEnabled: makeVersionFlag(true),
-      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
     })
     .withOverrides({
       legalNotices: {

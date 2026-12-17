@@ -102,14 +102,6 @@ jest.mock(
   }),
 );
 
-const mockHasSocialV1Access = jest.fn(() => false);
-jest.mock('../../../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual(
-    '../../../../../selectors/featureFlagController/socialV1',
-  ),
-  selectHasSocialV1Access: () => mockHasSocialV1Access(),
-}));
-
 const mockEnsureSocialTermsAccepted = jest.fn(
   (_onAccepted?: () => void) => true,
 );
@@ -246,7 +238,6 @@ const channelsDisabledPreferences = {
 describe('TopTradersSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockHasSocialV1Access.mockReturnValue(false);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockSelectSocialLeaderboardEnabled.mockImplementation(() => true);
@@ -654,13 +645,17 @@ describe('TopTradersSection', () => {
 
     fireEvent.press(screen.getByTestId('top-trader-card-trader-1'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE, {
-      traderId: 'trader-1',
-      traderName: 'alice',
-      traderAddress: '0x0000000000000000000000000000000000000001',
-      source: 'home_carousel',
-      traderRank: 1,
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.V1_PROFILE,
+      {
+        traderId: 'trader-1',
+        traderName: 'alice',
+        traderAddress: '0x0000000000000000000000000000000000000001',
+        source: 'home_carousel',
+        traderRank: 1,
+      },
+      expect.any(Object),
+    );
   });
 
   it('calls toggleFollow with the correct analytics context when the follow button is pressed', async () => {
@@ -704,10 +699,6 @@ describe('TopTradersSection', () => {
       return mockToggleFollow;
     };
 
-    beforeEach(() => {
-      mockHasSocialV1Access.mockReturnValue(true);
-    });
-
     it('opens profile onboarding instead of following without a linked social wallet', async () => {
       mockEnsureSocialProfileOnboarding.mockReturnValue(false);
       const mockToggleFollow = renderWithToggleFollow();
@@ -747,27 +738,6 @@ describe('TopTradersSection', () => {
     });
   });
 
-  it('follows without the Social gates outside Social V1', async () => {
-    const mockToggleFollow = jest.fn().mockResolvedValue(undefined);
-    mockEnsureSocialProfileOnboarding.mockReturnValue(false);
-    mockUseTopTraders.mockReturnValue({
-      traders: mockTraders,
-      isLoading: false,
-      isFetching: false,
-      error: null,
-      refresh: mockRefetch,
-      toggleFollow: mockToggleFollow,
-    });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    await act(async () => {
-      fireEvent.press(screen.getByText('Follow'));
-    });
-
-    expect(mockEnsureSocialProfileOnboarding).not.toHaveBeenCalled();
-    expect(mockToggleFollow).toHaveBeenCalledTimes(1);
-  });
-
   it('uses the provided source for view all, profile and follow', async () => {
     const mockToggleFollow = jest.fn().mockResolvedValue(undefined);
     mockUseTopTraders.mockReturnValue({
@@ -793,8 +763,9 @@ describe('TopTradersSection', () => {
       expect.objectContaining({ source: 'explore_perps' }),
     );
     expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.SOCIAL.PROFILE,
+      Routes.SOCIAL.V1_PROFILE,
       expect.objectContaining({ source: 'explore_perps' }),
+      expect.any(Object),
     );
     expect(mockToggleFollow).toHaveBeenCalledWith(
       'trader-1',
@@ -827,8 +798,9 @@ describe('TopTradersSection', () => {
       expect.objectContaining({ source: 'explore_crypto' }),
     );
     expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.SOCIAL.PROFILE,
+      Routes.SOCIAL.V1_PROFILE,
       expect.objectContaining({ source: 'explore_crypto' }),
+      expect.any(Object),
     );
     expect(mockToggleFollow).toHaveBeenCalledWith(
       'trader-1',

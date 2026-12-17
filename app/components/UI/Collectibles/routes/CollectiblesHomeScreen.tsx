@@ -4,7 +4,13 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import { HeaderStandard } from '@metamask/design-system-react-native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  HeaderStandard,
+  Icon,
+  IconName,
+  IconSize,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { HomeView } from '../views/HomeView';
@@ -15,7 +21,13 @@ import {
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function CollectiblesHomeScreen() {
-  const navigation = useNavigation();
+  const navigation =
+    useNavigation<
+      NativeStackNavigationProp<
+        CollectiblesStackParamList,
+        typeof collectiblesRoutes.home
+      >
+    >();
   const { params } =
     useRoute<
       RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.home>
@@ -28,8 +40,21 @@ export function CollectiblesHomeScreen() {
         backButtonProps={{ testID: collectiblesTestIds.homeBackButton }}
         onBack={() => navigation.goBack()}
         includesTopInset
+        endAccessory={
+          params?.tab === 'collection' ? (
+            <Icon
+              name={IconName.Clock}
+              size={IconSize.Lg}
+              accessibilityLabel={strings('collectibles.history')}
+              testID={collectiblesTestIds.historyIcon}
+            />
+          ) : undefined
+        }
       />
-      <HomeView initialTab={params?.tab} />
+      <HomeView
+        tab={params?.tab}
+        onTabChange={(tab) => navigation.setParams({ tab })}
+      />
     </View>
   );
 }
