@@ -5,9 +5,6 @@ import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   Box,
-  Button,
-  ButtonSize,
-  ButtonVariant,
   FontWeight,
   IconColor,
   IconSize,
@@ -151,21 +148,18 @@ const SKIP_RETRY_SCREEN_STATES: ReadonlySet<KalshiBannerState> = new Set([
   'retryDetails',
   'retryGeneric',
 ]);
-const ROW_CLASSES =
-  'flex-row items-start gap-4 rounded-xl bg-section px-4 py-3';
 
 /** The copy of the get-started card, which the banner falls back to. */
 const GET_STARTED_COPY_PATH = 'predict_next.get_started_banner.get_started';
 
 /**
  * Stands in for the banner while its state is unknown: a spinner in the art
- * slot, and placeholders over the get-started card's own title, description
- * and button, laid out but not drawn. The card keeps the size of the card it
- * falls back to, so only its content changes when the state arrives.
+ * slot, and placeholders over the get-started card's own title and
+ * description, laid out but not drawn.
  */
 const LoadingBannerRow = () => (
   <Box
-    className={ROW_CLASSES}
+    className="flex-row items-center gap-4 rounded-xl bg-section px-4 py-3"
     accessible
     accessibilityRole="progressbar"
     accessibilityLabel={strings(
@@ -189,11 +183,6 @@ const LoadingBannerRow = () => (
         <Text variant={TextVariant.BodySm}>
           {strings(`${GET_STARTED_COPY_PATH}.description`)}
         </Text>
-      </Skeleton>
-      <Skeleton hideChildren className="mt-2 self-start rounded-full">
-        <Button variant={ButtonVariant.Secondary} size={ButtonSize.Sm}>
-          {strings(`${GET_STARTED_COPY_PATH}.action`)}
-        </Button>
       </Skeleton>
     </Box>
   </Box>
