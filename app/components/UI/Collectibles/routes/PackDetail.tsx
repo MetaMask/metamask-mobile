@@ -17,9 +17,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
   ButtonIcon,
-  ButtonIconSize,
-  ButtonVariant,
-  FontWeight,
   IconName,
   TabEmptyState,
   Text,
@@ -128,7 +125,7 @@ function PacksSinceLastEpic({ packType }: { packType: string }) {
   const count = stats?.pulledSinceLastEpic;
 
   return (
-    <View className="h-5 flex-row items-center justify-center gap-1">
+    <View className="flex-row items-center justify-center gap-1">
       {count != null ? (
         <>
           <FireSvg
@@ -167,25 +164,24 @@ function PackDetailContent({
 
   const [selectedCode, setSelectedCode] = useState(initialPackType);
 
-  const selectedIndex = Math.max(
-    packs.findIndex(({ code }) => code === selectedCode),
-    0,
-  );
+  const selectedIndex = packs.findIndex(({ code }) => code === selectedCode);
   const pack = packs[selectedIndex];
   const selectIndex = (index: number) => setSelectedCode(packs[index].code);
 
   const progress = useCarouselIndex(packs.length, selectIndex);
 
-  const { data: packDetails, isError: isPackError } = usePackType(pack.code);
+  const { data: packDetails, isError: isPackError } = usePackType(
+    pack?.code ?? '',
+  );
   const {
     cards,
-    isPending: areCardsPending,
+    isLoading: areCardsLoading,
     isError: areCardsError,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
     refetch: refetchCards,
-  } = useCollectiblesPackTypeCards(pack.code);
+  } = useCollectiblesPackTypeCards(pack?.code ?? '');
 
   const isSoldOut = packDetails?.availableCount === 0;
   const canOpen = Boolean(packDetails) && !isPackError && !isSoldOut;
@@ -266,7 +262,7 @@ function PackDetailContent({
       );
     }
 
-    if (areCardsPending || isFetchingNextPage) {
+    if (areCardsLoading || isFetchingNextPage) {
       return (
         <View
           className="flex-row"
@@ -305,6 +301,10 @@ function PackDetailContent({
     }
 
     return undefined;
+  }
+
+  if (!pack) {
+    return null;
   }
 
   const unavailable = unavailableMessage();
@@ -404,7 +404,6 @@ function PackDetailContent({
           </Text>
         ) : null}
         <Button
-          variant={ButtonVariant.Primary}
           isFullWidth
           isDisabled={!canOpen}
           onPress={openBuySheet}
@@ -441,9 +440,10 @@ export function PackDetail() {
     isError,
   } = usePackTypes(featuredPackTypesRequest);
 
-  const categoryId = catalogue?.items.find(
+  const requestedPack = catalogue?.items.find(
     ({ pack }) => pack.packType === params.packType,
-  )?.pack.categoryId;
+  );
+  const categoryId = requestedPack?.pack.categoryId;
   const packs = catalogue?.items
     .filter(({ pack }) => !categoryId || pack.categoryId === categoryId)
     .map(homePackFrom)
@@ -487,16 +487,15 @@ export function PackDetail() {
           <CapsuleGlass className="size-10 justify-center">
             <ButtonIcon
               iconName={IconName.Chart}
-              size={ButtonIconSize.Md}
               accessibilityLabel={strings('collectibles.pack_detail.stats')}
             />
           </CapsuleGlass>
         }
       />
 
-      {packs?.length ? (
+      {packs?.length && requestedPack ? (
         <PackDetailContent packs={packs} initialPackType={params.packType} />
-      ) : (
+      ) : catalogue && !isLoading && !isError ? null : (
         renderFallback()
       )}
     </SafeAreaView>

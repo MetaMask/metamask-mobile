@@ -14,7 +14,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   FontFamily,
-  FontWeight,
   Skeleton,
   Text,
   TextColor,

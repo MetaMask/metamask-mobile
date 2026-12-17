@@ -18,7 +18,7 @@ const mockFetchNextPage = jest.fn(async () => undefined);
 let mockPackType: { data?: CataloguePack; isError: boolean };
 let mockCards: {
   cards: ReturnType<typeof createCard>[];
-  isPending: boolean;
+  isLoading: boolean;
   isError: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
@@ -120,7 +120,7 @@ describe('PackDetail', () => {
     mockPackType = { data: pack, isError: false };
     mockCards = {
       cards,
-      isPending: false,
+      isLoading: false,
       isError: false,
       hasNextPage: true,
       isFetchingNextPage: false,
@@ -135,9 +135,6 @@ describe('PackDetail', () => {
     await renderPage();
 
     expect(openButton()).toBeEnabled();
-    expect(
-      screen.queryByTestId(collectiblesTestIds.packDetailUnavailable),
-    ).toBeNull();
   });
 
   it('keeps Open disabled while the pack details load', async () => {

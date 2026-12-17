@@ -41,8 +41,6 @@ export const collectiblesTestIds = {
   packDetailCardsEmpty: 'collectibles-pack-detail-cards-empty',
   packDetailOpenButton: 'collectibles-pack-detail-open',
   packDetailUnavailable: 'collectibles-pack-detail-unavailable',
-  justOpenedError: 'collectibles-just-opened-error',
-  justOpenedEmpty: 'collectibles-just-opened-empty',
   revealedCardSkeleton: 'collectibles-revealed-card-skeleton',
   revealedCardError: 'collectibles-revealed-card-error',
   slab: 'collectibles-slab',

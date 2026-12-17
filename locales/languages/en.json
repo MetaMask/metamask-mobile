@@ -6188,8 +6188,6 @@
       "top_card": "Top card",
       "info_provided_by": "All information provided by",
       "load_error": "Couldn't load this pack. Try again later.",
-      "just_opened_error": "Couldn't load the latest pulls.",
-      "just_opened_empty": "No pulls from this pack yet.",
       "in_this_pack": "In this pack",
       "cards_error": "Couldn't load the cards in this pack.",
       "cards_more_error": "Couldn't load more cards.",
