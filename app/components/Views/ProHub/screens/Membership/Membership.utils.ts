@@ -153,7 +153,7 @@ const getTrialLabel = (subscription: Subscription): string | undefined => {
  * screen. Earnings are not part of SubscriptionController state.
  *
  * @param subscription - Active Money Account Plus subscription.
- * @param now - Clock used to pick the date row label and status.
+ * @param now - Clock used to pick the date row label.
  * @returns Display-ready membership values.
  */
 export const getMembershipDetails = (

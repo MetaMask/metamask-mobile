@@ -8,7 +8,6 @@ import {
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
   SUBSCRIPTION_STATUSES,
-  type PricingResponse,
   type Subscription,
 } from '@metamask/subscription-controller';
 import Membership from './Membership';
@@ -111,35 +110,6 @@ const subscription: Subscription = {
   isEligibleForSupport: true,
 };
 
-const pricing: PricingResponse = {
-  products: [
-    {
-      name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
-      prices: [
-        {
-          interval: RECURRING_INTERVALS.month,
-          currency: 'usd',
-          unitAmount: 999,
-          unitDecimals: 2,
-          trialPeriodDays: 0,
-          minBillingCycles: 1,
-          minBillingCyclesForBalance: 1,
-        },
-        {
-          interval: RECURRING_INTERVALS.year,
-          currency: 'usd',
-          unitAmount: 9900,
-          unitDecimals: 2,
-          trialPeriodDays: 0,
-          minBillingCycles: 1,
-          minBillingCyclesForBalance: 1,
-        },
-      ],
-    },
-  ],
-  paymentMethods: [],
-};
-
 const createStoreState = (
   membershipSubscription: Subscription | null = subscription,
 ) =>
@@ -150,7 +120,6 @@ const createStoreState = (
           subscriptions:
             membershipSubscription === null ? [] : [membershipSubscription],
           trialedProducts: [],
-          pricing,
         },
       },
     },
@@ -328,9 +297,6 @@ describe('Membership', () => {
 
       expect(totalRow).toHaveTextContent(
         toRegex(formatSubscriptionFiat(99, 'usd')),
-      );
-      expect(totalRow).not.toHaveTextContent(
-        toRegex(formatSubscriptionFiat(119.88, 'usd')),
       );
     });
 

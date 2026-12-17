@@ -8,7 +8,6 @@ export const MembershipTestIds = {
   STATUS_ROW: 'membership-status-row',
   PLAN_ROW: 'membership-plan-row',
   LIFETIME_EARNINGS_ROW: 'membership-lifetime-earnings-row',
-  SAVED_ROW: 'membership-saved-row',
   // Payment details section
   PAYMENT_SECTION: 'membership-payment-section',
   TOTAL_ROW: 'membership-total-row',
