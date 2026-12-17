@@ -1,3 +1,5 @@
-export { CollectiblesLayout } from './routes/CollectiblesLayout';
-export { collectiblesRoutes } from './routeNames';
-export { selectCollectiblesEnabled } from './selectors/featureFlags';
+// Temporary compatibility re-export; delete once callers import #app/features/Collectibles.
+export {
+  CollectiblesLayout,
+  collectiblesRoutes,
+} from '#app/features/Collectibles';
