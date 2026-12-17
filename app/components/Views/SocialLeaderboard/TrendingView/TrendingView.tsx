@@ -24,7 +24,7 @@ import SocialFeed, {
   type SocialFeedInlineRow,
   type SocialFeedProps,
 } from '../../../UI/SocialFeed/components/SocialFeed';
-import type { SocialFeedQuery } from '../../../UI/SocialFeed/data/socialFeedSource';
+import type { SocialFeedQuery } from '#app/core/Social';
 import type {
   SocialFeedPageHandle,
   SocialV1FeedPost,
@@ -131,7 +131,7 @@ const TrendingView: React.FC<TrendingViewProps> = ({
   );
   const selectedTokenId = selectedToken?.id ?? null;
   const hotTokens = useTrendingHotTokens(TRENDING_FEED_QUERY, {
-    hasBeenActive,
+    isActive,
     selectedTokenId,
   });
 
@@ -290,7 +290,7 @@ const TrendingView: React.FC<TrendingViewProps> = ({
           showMockedFields
           isActive={isActive}
           scrollMode="virtualized"
-          realtime={isActive}
+          realtime
           pendingPostsSurface={selectedToken ? undefined : 'trending'}
           renderHeader={renderHeader}
           filterPost={filterPost}

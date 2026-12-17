@@ -2,14 +2,13 @@ import { useIsFocused } from '@react-navigation/native';
 import { useMemo } from 'react';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { useSocialEntryModeration } from '../../../../UI/SocialFeed/components/SocialEntryOptionsBottomSheet';
-import type { SocialFeedQuery } from '../../../../UI/SocialFeed/data/socialFeedSource';
+import type { SocialFeedQuery } from '#app/core/Social';
 import { useSocialFeed } from '../../../../UI/SocialFeed/data/useSocialFeed';
 import { useSocialV1HotTokens } from '../../SocialV1View/feed/hooks/useSocialV1HotTokens';
 import type { SocialV1HotToken } from '../../SocialV1View/feed/types';
 
 export interface UseTrendingHotTokensOptions {
-  /** False until the tab is first opened. Nothing is fetched before. */
-  hasBeenActive: boolean;
+  isActive: boolean;
   /** The chip filtering the feed, kept on the rail if it drops out. */
   selectedTokenId: string | null;
 }
@@ -25,23 +24,25 @@ export interface TrendingHotTokens {
  *
  * The one caller of `useSocialFeed` outside `SocialFeed`, until a hot-tokens
  * endpoint replaces it. Pass the query `SocialFeed` renders, without
- * `assetIds`: with the default page size, both observe one cache entry, and
- * the gate is `SocialFeedVirtualized`'s plus first activation, so this never
- * fetches when the feed would not. It stays on the unfiltered entry while a
- * chip filters the feed, so the rail keeps offering every chip.
+ * `assetIds`: with the default page size, both observe one cache entry.
+ * Let the list own reads while unfiltered (it knows when the list is paused).
+ * The rail only needs an independent read while a chip filters the list.
  *
- * The feed streams that entry and refreshes it itself. The pages never go
- * stale here, or regaining focus would reload every page under the reader.
+ * The feed and rail share the same bounded page window.
  */
 export const useTrendingHotTokens = (
   query: SocialFeedQuery,
-  { hasBeenActive, selectedTokenId }: UseTrendingHotTokensOptions,
+  { isActive, selectedTokenId }: UseTrendingHotTokensOptions,
 ): TrendingHotTokens => {
   const isFocused = useIsFocused();
   const networkTier = useNetworkTier();
   const { posts, isLoading } = useSocialFeed(query, {
-    enabled: hasBeenActive && isFocused && networkTier !== 'NONE',
-    staleTime: Infinity,
+    enabled:
+      isActive &&
+      selectedTokenId !== null &&
+      isFocused &&
+      networkTier !== 'NONE',
+    windowed: true,
   });
   const { isEntryHidden } = useSocialEntryModeration();
   const visiblePosts = useMemo(

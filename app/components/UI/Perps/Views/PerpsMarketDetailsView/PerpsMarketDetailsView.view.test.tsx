@@ -5,6 +5,7 @@
  * Run with: yarn test:view --testPathPattern="PerpsMarketDetailsView.view.test"
  */
 import '../../../../../../tests/component-view/mocks';
+import '../../../../../../tests/component-view/api-mocking/socialSession';
 import React, { type ComponentType } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -60,7 +61,7 @@ import { analytics } from '../../../../../util/analytics/analytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   clearLeaderboardApiMock,
-  getLeaderboardMessengerSpy,
+  getSocialRequestSpy,
   setupLeaderboardApiMock,
 } from '../../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import {
@@ -109,7 +110,7 @@ import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
 import { AdvancedChartSelectorsIDs } from '../../../Charts/AdvancedChart/AdvancedChart.testIds';
-import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
+import { mockSocialOpenPosition } from '#app/core/Social/testUtils';
 
 const CANDLE_SELECTOR_BASE =
   `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector` as const;
@@ -1919,6 +1920,7 @@ describe('PerpsMarketDetailsView', () => {
     const canPostOverrides: DeepPartial<RootState> = {
       engine: {
         backgroundState: {
+          AuthenticationController: { isSignedIn: true },
           PerpsController: { isEligible: true },
           KeyringController: { isUnlocked: true },
           RemoteFeatureFlagController: {
@@ -1985,9 +1987,11 @@ describe('PerpsMarketDetailsView', () => {
 
       await screen.findByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON);
       await waitFor(() =>
-        expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-          'SocialService:fetchOpenPositions',
-          expect.anything(),
+        expect(getSocialRequestSpy()).toHaveBeenCalledWith(
+          expect.objectContaining({
+            method: 'GET',
+            url: expect.stringContaining('/positions/open?'),
+          }),
         ),
       );
       // Retry the press until the modal route opens: the open-positions query
@@ -2018,9 +2022,11 @@ describe('PerpsMarketDetailsView', () => {
 
       await screen.findByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON);
       await waitFor(() =>
-        expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-          'SocialService:fetchOpenPositions',
-          expect.anything(),
+        expect(getSocialRequestSpy()).toHaveBeenCalledWith(
+          expect.objectContaining({
+            method: 'GET',
+            url: expect.stringContaining('/positions/open?'),
+          }),
         ),
       );
       await act(async () => {
@@ -2044,8 +2050,8 @@ describe('PerpsMarketDetailsView', () => {
     describe('when the social index lags the live position', () => {
       const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
       const countOpenPositionFetches = () =>
-        getLeaderboardMessengerSpy().mock.calls.filter(
-          ([action]) => action === 'SocialService:fetchOpenPositions',
+        getSocialRequestSpy().mock.calls.filter(([{ url }]) =>
+          new URL(url).pathname.endsWith('/positions/open'),
         ).length;
 
       afterEach(() => {
@@ -2073,15 +2079,6 @@ describe('PerpsMarketDetailsView', () => {
           ).toBeOnTheScreen(),
         );
         expect(countOpenPositionFetches()).toBeGreaterThanOrEqual(2);
-        expect(
-          Engine.context.SocialService.invalidateQueries,
-        ).toHaveBeenCalledWith({
-          queryKey: [
-            'SocialService:fetchOpenPositions',
-            '0x0000000000000000000000000000000000000001',
-          ],
-          refetchType: 'none',
-        });
       });
 
       it('keeps Post to feed hidden and does not reload the social index while offline', async () => {
@@ -2580,6 +2577,7 @@ describe('PerpsMarketDetailsView', () => {
     const socialOverrides = {
       engine: {
         backgroundState: {
+          KeyringController: { isUnlocked: true },
           PerpsController: { isEligible: true },
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
@@ -2602,6 +2600,8 @@ describe('PerpsMarketDetailsView', () => {
 
     // The Feed and Holders only fetch online, and the NetInfo mock starts offline.
     beforeEach(() => {
+      // Overview warms the holders list before either social tab opens.
+      setupPerpsMarketHoldersApiMock();
       netInfoMock.__setMockNetInfo({
         type: 'wifi',
         isInternetReachable: true,
@@ -2610,6 +2610,7 @@ describe('PerpsMarketDetailsView', () => {
 
     afterEach(() => {
       clearLeaderboardApiMock();
+      clearPerpsMarketHoldersApiMock();
       netInfoMock.__resetMockNetInfo();
     });
 
@@ -2643,11 +2644,16 @@ describe('PerpsMarketDetailsView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('fetches the feed only once Feed is opened', async () => {
-      const messengerSpy = setupLeaderboardApiMock({ feedItems: [ethPost] });
-      const feedFetches = (): typeof messengerSpy.mock.calls =>
-        messengerSpy.mock.calls.filter(
-          ([action]) => action === 'SocialService:fetchFeed',
+    it('fetches the feed only once Feed is opened on slow cellular', async () => {
+      netInfoMock.__setMockNetInfo({
+        type: 'cellular',
+        isInternetReachable: true,
+        details: { cellularGeneration: '3g' },
+      });
+      const requests = setupLeaderboardApiMock({ feedItems: [ethPost] });
+      const feedFetches = (): typeof requests.mock.calls =>
+        requests.mock.calls.filter(
+          ([{ url }]) => new URL(url).pathname === '/api/v1/feed',
         );
 
       renderPerpsMarketDetailsView({
@@ -2829,7 +2835,7 @@ describe('PerpsMarketDetailsView', () => {
     });
 
     it('shows this market feed on Feed, hides Overview, and keeps the position', async () => {
-      const messengerSpy = setupLeaderboardApiMock({ feedItems: [ethPost] });
+      const requests = setupLeaderboardApiMock({ feedItems: [ethPost] });
       const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
       try {
         renderPerpsMarketDetailsView({
@@ -2846,14 +2852,20 @@ describe('PerpsMarketDetailsView', () => {
         expect(
           screen.getByTestId(PerpsPositionCardSelectorsIDs.CARD),
         ).toBeOnTheScreen();
-        expect(messengerSpy).toHaveBeenCalledWith(
-          'SocialService:fetchFeed',
-          expect.objectContaining({
-            scope: 'all',
-            chains: ['eip155:999'],
-            assetIds: ['eip155:999/perp:ETH'],
-          }),
-        );
+        expect(
+          requests.mock.calls
+            .map(([{ url }]) => new URL(url))
+            .filter(({ pathname }) => pathname === '/api/v1/feed')
+            .map(({ searchParams }) => ({
+              scope: searchParams.get('scope'),
+              chains: searchParams.getAll('chains'),
+              assetIds: searchParams.getAll('assetIds'),
+            })),
+        ).toContainEqual({
+          scope: 'all',
+          chains: ['eip155:999'],
+          assetIds: ['eip155:999/perp:ETH'],
+        });
         expect(trackEventSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             name: MetaMetricsEvents.PERPS_UI_INTERACTION.category,
@@ -3025,10 +3037,6 @@ describe('PerpsMarketDetailsView', () => {
         },
       });
 
-      afterEach(() => {
-        clearPerpsMarketHoldersApiMock();
-      });
-
       it('lists the open holders of this market in the order the API ranks them', async () => {
         setupLeaderboardApiMock();
         const requestedAssetIds = setupPerpsMarketHoldersApiMock([
@@ -3048,7 +3056,9 @@ describe('PerpsMarketDetailsView', () => {
           ),
         );
 
-        expect(await screen.findByText('whale.eth')).toBeOnTheScreen();
+        await waitFor(() =>
+          expect(screen.getByText(largestHolder.actor.name)).toBeOnTheScreen(),
+        );
         expect(
           screen
             .getAllByTestId(SocialV1TraderRowSelectorsIDs.METRIC)
@@ -3099,9 +3109,11 @@ describe('PerpsMarketDetailsView', () => {
           ),
         );
 
-        expect(
-          await screen.findByTestId(SocialLeaderboardSelectorsIDs.EMPTY),
-        ).toBeOnTheScreen();
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(SocialLeaderboardSelectorsIDs.EMPTY),
+          ).toBeOnTheScreen(),
+        );
         expect(
           screen.queryByTestId(SocialLeaderboardSelectorsIDs.ROWS),
         ).not.toBeOnTheScreen();

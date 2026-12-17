@@ -5,17 +5,44 @@ import {
   QueryClientProvider,
   type InfiniteData,
 } from '@tanstack/react-query';
-import type {
-  FeedItem as CoreFeedItem,
-  FeedResponse,
-} from '@metamask/social-controllers';
+import {
+  type FeedItem as CoreFeedItem,
+  type FeedResponse,
+  type SocialFeedSource,
+  socialFeedOptions,
+  toSocialFeedRequest,
+} from '#app/core/Social';
 import { useSelector } from 'react-redux';
 import { mockSpotFeedItem } from '../mocks/coreFeed.mock';
-import type { SocialFeedSource } from './socialFeedSource';
 import { useSocialFeed } from './useSocialFeed';
 import { useSocialFeedRealtime } from './useSocialFeedRealtime';
 
-const mockCall = jest.fn();
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
+const serve = jest.fn();
+const clients = new Set<QueryClient>();
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: { context: {}, controllerMessenger: {} },
+}));
+jest.mock('#app/core/ReactQueryService', () => ({
+  __esModule: true,
+  default: {
+    queryClient: new (jest.requireActual(
+      '@tanstack/react-query',
+    ).QueryClient)(),
+  },
+}));
+jest.mock('#app/hooks/useNetworkTier', () => ({ useNetworkTier: () => null }));
+afterEach(() => {
+  clients.forEach((client) => client.clear());
+  clients.clear();
+  clearSocialTestSession();
+  jest.restoreAllMocks();
+});
 
 jest.mock('./useSocialFeedRealtime', () => {
   const actual = jest.requireActual('./useSocialFeedRealtime');
@@ -25,30 +52,14 @@ jest.mock('./useSocialFeedRealtime', () => {
   };
 });
 
-jest.mock('../../../../core/Engine', () => ({
-  __esModule: true,
-  default: {
-    controllerMessenger: {
-      call: (...args: unknown[]) => mockCall(...args),
-    },
-    context: {},
-  },
-}));
-
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => true),
-}));
-
-jest.mock('../../../../util/social/socialServiceTelemetry', () => ({
-  useLogSocialQueryError: jest.fn(),
-  formatSocialQueryErrorMessage: (error: unknown) =>
-    error instanceof Error ? error.message : null,
 }));
 
 const mockUseSelector = jest.mocked(useSelector);
 const mockUseSocialFeedRealtime = jest.mocked(useSocialFeedRealtime);
 
-const MAX_PAGES = 3;
+const MAX_PAGES = 10;
 const ITEMS_PER_PAGE = 2;
 const liveSource: SocialFeedSource = { scope: 'all' };
 
@@ -103,6 +114,7 @@ const createWrapper = () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
+  clients.add(client);
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
   return { client, wrapper };
@@ -121,10 +133,23 @@ const cachedPages = (client: QueryClient): number => {
 };
 
 describe('useSocialFeed with maxPages', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
     mockUseSelector.mockReturnValue(true);
-    mockCall.mockImplementation(serveFeed);
+    await setupSocialTestSession();
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const { pathname, searchParams } = new URL(
+        typeof input === 'string'
+          ? input
+          : 'url' in input
+            ? input.url
+            : input.href,
+      );
+      return jsonResponse(
+        await serve(pathname, Object.fromEntries(searchParams)),
+      );
+    });
+    serve.mockImplementation(serveFeed);
     mockUseSocialFeedRealtime.mockImplementation(
       jest.requireActual('./useSocialFeedRealtime').useSocialFeedRealtime,
     );
@@ -135,7 +160,7 @@ describe('useSocialFeed with maxPages', () => {
     const hook = renderHook(
       () =>
         useSocialFeed(liveSource, {
-          maxPages: maxPages ?? undefined,
+          windowed: maxPages !== null,
           pageSize: ITEMS_PER_PAGE,
         }),
       { wrapper },
@@ -159,13 +184,84 @@ describe('useSocialFeed with maxPages', () => {
     await waitFor(() => expect(result.current.isFetchingNextPage).toBe(false));
   };
 
+  it('shares the initial request with prefetch and only reconciles the head on warm focus', async () => {
+    const { client, wrapper } = createWrapper();
+    const options = socialFeedOptions(
+      toSocialFeedRequest(liveSource),
+      ITEMS_PER_PAGE,
+    );
+    const prefetch = client.infiniteQuery(options);
+    const { result, rerender } = renderHook(
+      ({ enabled, paused }) =>
+        useSocialFeed(liveSource, {
+          enabled,
+          paused,
+          windowed: true,
+          realtime: true,
+          pageSize: ITEMS_PER_PAGE,
+        }),
+      { wrapper, initialProps: { enabled: true, paused: false } },
+    );
+    await prefetch;
+    await waitFor(() => expect(result.current.posts).toHaveLength(2));
+    expect(serve).toHaveBeenCalledTimes(1);
+    await loadPages(result, 3);
+    rerender({ enabled: false, paused: false });
+    serve.mockClear();
+    serve.mockResolvedValueOnce({
+      ...feedPage(0),
+      items: [pageItems(-1)[0], pageItems(0)[0]],
+    });
+
+    rerender({ enabled: true, paused: true });
+    expect(result.current.posts).toHaveLength(6);
+    expect(serve).not.toHaveBeenCalled();
+    rerender({ enabled: true, paused: false });
+    await waitFor(() => expect(result.current.posts).toHaveLength(7));
+
+    expect(serve).toHaveBeenCalledTimes(1);
+    expect(serve.mock.calls[0][1]).not.toHaveProperty('olderThan');
+    expect(positionIds(result.current.posts)).toEqual([
+      'p-1-0',
+      'p0-0',
+      'p0-1',
+      'p1-0',
+      'p1-1',
+      'p2-0',
+      'p2-1',
+    ]);
+    act(() => result.current.loadMore());
+    await waitFor(() =>
+      expect(serve).toHaveBeenLastCalledWith(
+        '/api/v1/feed',
+        expect.objectContaining({ olderThan: 'older-3' }),
+      ),
+    );
+  });
+
+  it('retains usable rows on a failed refresh and discards them on denial', async () => {
+    const { result, client } = renderBounded();
+    await waitFor(() => expect(result.current.posts).toHaveLength(2));
+    await loadPages(result, 2);
+
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({}, 429));
+    await act(async () => result.current.refresh());
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.posts).toHaveLength(4);
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({}, 403));
+    await act(async () => result.current.refresh());
+
+    await waitFor(() => expect(result.current.posts).toHaveLength(0));
+    expect(cachedPages(client)).toBe(0);
+  });
+
   it('keeps every page without maxPages', async () => {
     const { result, client } = renderBounded(null);
     await waitFor(() => expect(result.current.posts).toHaveLength(2));
 
-    await loadPages(result, 5);
+    await loadPages(result, MAX_PAGES + 2);
 
-    expect(cachedPages(client)).toBe(5);
+    expect(cachedPages(client)).toBe(MAX_PAGES + 2);
     expect(result.current.hasPreviousPage).toBe(false);
   });
 
@@ -177,45 +273,41 @@ describe('useSocialFeed with maxPages', () => {
 
     expect(cachedPages(client)).toBe(MAX_PAGES);
     expect(result.current.posts).toHaveLength(MAX_PAGES * ITEMS_PER_PAGE);
-    expect(positionIds(result.current.posts)).toEqual([
-      'p102-0',
-      'p102-1',
-      'p103-0',
-      'p103-1',
-      'p104-0',
-      'p104-1',
-    ]);
+    expect(positionIds(result.current.posts)).toEqual(
+      Array.from({ length: MAX_PAGES }, (_, i) => [
+        `p${105 - MAX_PAGES + i}-0`,
+        `p${105 - MAX_PAGES + i}-1`,
+      ]).flat(),
+    );
     expect(result.current.hasPreviousPage).toBe(true);
   }, 60_000);
 
   it('fetches a dropped newer page with newerThan when going back up', async () => {
     const { result } = renderBounded();
     await waitFor(() => expect(result.current.posts).toHaveLength(2));
-    await loadPages(result, 5);
+    await loadPages(result, MAX_PAGES + 2);
 
     act(() => result.current.loadPrevious?.());
 
     await waitFor(() =>
       expect(positionIds(result.current.posts)[0]).toBe('p1-0'),
     );
-    expect(mockCall).toHaveBeenLastCalledWith(
-      'SocialService:fetchFeed',
+    expect(serve).toHaveBeenLastCalledWith(
+      '/api/v1/feed',
       expect.objectContaining({ newerThan: 'newer-2' }),
     );
-    expect(positionIds(result.current.posts)).toEqual([
-      'p1-0',
-      'p1-1',
-      'p2-0',
-      'p2-1',
-      'p3-0',
-      'p3-1',
-    ]);
+    expect(positionIds(result.current.posts)).toEqual(
+      Array.from({ length: MAX_PAGES }, (_, i) => [
+        `p${i + 1}-0`,
+        `p${i + 1}-1`,
+      ]).flat(),
+    );
   });
 
   it('stops going back up once nothing newer is left', async () => {
     const { result } = renderBounded();
     await waitFor(() => expect(result.current.posts).toHaveLength(2));
-    await loadPages(result, 4);
+    await loadPages(result, MAX_PAGES + 1);
 
     for (const expectedTop of ['p0-0', undefined]) {
       act(() => result.current.loadPrevious?.());
@@ -230,24 +322,24 @@ describe('useSocialFeed with maxPages', () => {
     }
 
     await waitFor(() => expect(result.current.hasPreviousPage).toBe(false));
-    const calls = mockCall.mock.calls.length;
+    const calls = serve.mock.calls.length;
     act(() => result.current.loadPrevious?.());
-    expect(mockCall).toHaveBeenCalledTimes(calls);
+    expect(serve).toHaveBeenCalledTimes(calls);
   });
 
   it('refreshes to the newest page after the first page was dropped', async () => {
     const { result, client } = renderBounded();
     await waitFor(() => expect(result.current.posts).toHaveLength(2));
-    await loadPages(result, 6);
+    await loadPages(result, MAX_PAGES + 3);
     expect(result.current.hasPreviousPage).toBe(true);
-    mockCall.mockClear();
+    serve.mockClear();
 
     await act(async () => {
       await result.current.refresh();
     });
 
-    expect(mockCall).toHaveBeenCalledTimes(1);
-    const [, options] = mockCall.mock.calls[0];
+    expect(serve).toHaveBeenCalledTimes(1);
+    const [, options] = serve.mock.calls[0];
     expect(options).not.toHaveProperty('olderThan');
     expect(options).not.toHaveProperty('newerThan');
     await waitFor(() =>
@@ -260,9 +352,9 @@ describe('useSocialFeed with maxPages', () => {
   it('does not page back while a next page is loading', async () => {
     const { result } = renderBounded();
     await waitFor(() => expect(result.current.posts).toHaveLength(2));
-    await loadPages(result, 5);
+    await loadPages(result, MAX_PAGES + 2);
     let resolveNext: (page: FeedResponse) => void = () => undefined;
-    mockCall.mockImplementationOnce(
+    serve.mockImplementationOnce(
       async () =>
         new Promise<FeedResponse>((resolve) => {
           resolveNext = resolve;
@@ -271,10 +363,10 @@ describe('useSocialFeed with maxPages', () => {
 
     act(() => result.current.loadMore());
     await waitFor(() => expect(result.current.isFetchingNextPage).toBe(true));
-    const calls = mockCall.mock.calls.length;
+    const calls = serve.mock.calls.length;
     act(() => result.current.loadPrevious?.());
 
-    expect(mockCall).toHaveBeenCalledTimes(calls);
+    expect(serve).toHaveBeenCalledTimes(calls);
     await act(async () => resolveNext(feedPage(5)));
   });
 
@@ -283,7 +375,7 @@ describe('useSocialFeed with maxPages', () => {
     const { result } = renderHook(
       () =>
         useSocialFeed(liveSource, {
-          maxPages: MAX_PAGES,
+          windowed: true,
           pageSize: ITEMS_PER_PAGE,
           realtime: true,
           nearTop: true,
@@ -291,7 +383,7 @@ describe('useSocialFeed with maxPages', () => {
       { wrapper },
     );
     await waitFor(() => expect(result.current.posts).toHaveLength(2));
-    await loadPages(result, 5);
+    await loadPages(result, MAX_PAGES + 2);
 
     const [, options] = mockUseSocialFeedRealtime.mock.lastCall ?? [];
     expect(options?.nearTop).toBe(false);
@@ -302,7 +394,7 @@ describe('useSocialFeed with maxPages', () => {
     const { result } = renderHook(
       () =>
         useSocialFeed(liveSource, {
-          maxPages: MAX_PAGES,
+          windowed: true,
           pageSize: ITEMS_PER_PAGE,
           realtime: true,
           nearTop: true,

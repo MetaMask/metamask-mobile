@@ -1,3 +1,4 @@
+import { feedPrefix, getSocialScope } from '#app/core/Social';
 import {
   Box,
   BoxAlignItems,
@@ -637,6 +638,7 @@ const SocialPostComposerEditor: React.FC = () => {
   }, [routeParams, tradeInFlightParams]);
   const handlePost = useCallback(async () => {
     const rawText = textStore.get();
+    const scope = getSocialScope();
     const caption = rawText.trim();
     if (isSubmitting) {
       return;
@@ -696,6 +698,7 @@ const SocialPostComposerEditor: React.FC = () => {
         return;
       }
       playSuccessNotification().catch(() => undefined);
+      if (scope !== getSocialScope()) return;
       const comment = created;
       const pendingPost = buildPendingPost(
         comment,
@@ -753,7 +756,7 @@ const SocialPostComposerEditor: React.FC = () => {
         { isTradeInFlight: tradeInFlightParams != null },
       );
       if (pendingPost && profile?.profileId) {
-        addPendingPost({
+        addPendingPost(ReactQueryService.queryClient, {
           ownerProfileId: profile.profileId,
           post: pendingPost,
         });
@@ -764,14 +767,9 @@ const SocialPostComposerEditor: React.FC = () => {
           showCloseButton: false,
         });
       }
-      await Promise.all([
-        ReactQueryService.queryClient.invalidateQueries({
-          queryKey: ['SocialService:fetchFeed'],
-        }),
-        ReactQueryService.queryClient.invalidateQueries({
-          queryKey: ['SocialService:fetchTraderFeed'],
-        }),
-      ]);
+      await ReactQueryService.queryClient.invalidateQueries({
+        queryKey: feedPrefix(),
+      });
       trackInteraction(Interaction.POST_SUBMITTED, {
         outcome: Outcome.SUCCESS,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),

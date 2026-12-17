@@ -1,18 +1,35 @@
-import type {
-  FeedItem as CoreFeedItem,
-  SocialFeedEvent,
-  SocialFeedRealtimeScope,
-} from '@metamask/social-controllers';
 import {
-  startTransition,
+  acquireSocialRealtime,
+  cachePolicy,
+  feedWindowContains,
+  foldRealtimeRows,
+  rememberEvictedRevision,
+  rememberWindowEvictedRevisions,
+  SOCIAL_FEED_REALTIME_BUFFER_SIZE,
+  SOCIAL_FEED_REVEAL_BATCH_SIZE,
+  SOCIAL_FEED_REVEAL_INTERVAL_MS,
+  useSocialRealtimeActive,
+  useSocialScope,
+  type PendingRealtimeEvent,
+  type FeedWindow,
+  type FeedItem as CoreFeedItem,
+  type SocialFeedEvent,
+  type SocialFeedRealtimeScope,
+} from '#app/core/Social';
+import { QueryObserver, useQueryClient } from '@tanstack/react-query';
+import {
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
-import Engine from '../../../../core/Engine';
 import type { SocialV1FeedPost, TraderFeedRow } from '../types';
+import {
+  confirmPendingPosts,
+  usePendingPostPins,
+} from '#app/components/Views/SocialLeaderboard/pendingPosts/pendingPostsStore';
 import { toSocialFeedPosts } from '../utils/toSocialFeedPosts';
 import {
   pruneStableFeedPosts,
@@ -23,24 +40,16 @@ import {
   createSocialFeedEntrances,
   type SocialFeedEntrances,
 } from './socialFeedEntrances';
-import { acquireSocialRealtime } from './socialRealtimeLease';
 import {
-  SOCIAL_FEED_REALTIME_BUFFER_SIZE,
-  SOCIAL_FEED_REVEAL_BATCH_SIZE,
-  SOCIAL_FEED_REVEAL_INTERVAL_MS,
   applyRealtimeEventToRow,
   countPendingNewPosts,
-  foldRealtimeRows,
   getRowFeedItemId,
   getVisiblePendingNewCount,
   mergeRealtimeRows,
   pinRealtimeRows,
-  rememberEvictedRevision,
-  rememberWindowEvictedRevisions,
   toRealtimeEventPost,
-  type PendingRealtimeEvent,
   type SocialFeedRow,
-} from './socialFeedRealtime';
+} from './feedRows';
 
 export interface SocialFeedRealtimeState {
   /** New posts waiting behind the pill; 0 while they flow straight in. */
@@ -56,6 +65,8 @@ export interface UseSocialFeedRealtimeInput {
   /** Server rows, newest first. */
   rows: TraderFeedRow[];
   dataUpdatedAt: number | undefined;
+  newest?: FeedWindow;
+  unavailable?: boolean;
   /** Reloads the first server page. */
   refresh: () => Promise<void>;
 }
@@ -72,8 +83,7 @@ export interface UseSocialFeedRealtimeOptions {
   filterPost?: (post: SocialV1FeedPost) => boolean;
   /**
    * Keeps posts the list does not show yet to the streamed request's slice,
-   * since the channel carries its whole scope. Posts already shown take every
-   * revision. Memoize it.
+   * since the channel carries its whole scope. Memoize it.
    */
   matchesItem?: ((item: CoreFeedItem) => boolean) | null;
   /**
@@ -90,6 +100,7 @@ export interface UseSocialFeedRealtimeResult {
 }
 
 interface RealtimeStore {
+  reconciledAt?: number;
   /** Posts known only from the socket, newest first. */
   socketRows: SocialFeedRow[];
   /** Socket revisions of server-loaded posts, by feed item id. */
@@ -99,11 +110,6 @@ interface RealtimeStore {
   /** Socket-only posts dropped from the list, with their last revision. */
   evicted: Map<string, number>;
 }
-
-type RealtimeView = Omit<RealtimeStore, 'evicted'> & {
-  /** The request the rows were streamed for. */
-  stream: string | null;
-};
 
 /** The sort keys rows were shown at, for the request they were streamed for. */
 interface RowPlacement {
@@ -119,12 +125,7 @@ const createStore = (): RealtimeStore => ({
 });
 
 const EMPTY_POSTS: SocialV1FeedPost[] = [];
-const EMPTY_VIEW: RealtimeView = {
-  socketRows: [],
-  revisedRows: new Map(),
-  pending: new Map(),
-  stream: null,
-};
+const EMPTY_VIEW = createStore();
 const EMPTY_ROWS_BY_ID: ReadonlyMap<string, TraderFeedRow> = new Map();
 const noop = () => undefined;
 
@@ -141,7 +142,13 @@ const noop = () => undefined;
  * place; posts the list did not show yet only enter above it.
  */
 export const useSocialFeedRealtime = (
-  { rows, dataUpdatedAt, refresh }: UseSocialFeedRealtimeInput,
+  {
+    rows,
+    dataUpdatedAt,
+    refresh,
+    newest,
+    unavailable,
+  }: UseSocialFeedRealtimeInput,
   {
     realtimeScope,
     active,
@@ -153,21 +160,78 @@ export const useSocialFeedRealtime = (
     streamKey = '',
   }: UseSocialFeedRealtimeOptions,
 ): UseSocialFeedRealtimeResult | null => {
-  const isLive = realtimeScope !== null && active;
+  const scope = useSocialScope();
+  const available = useSocialRealtimeActive();
+  const isLive = realtimeScope !== null && active && available;
   const stream =
-    realtimeScope === null ? null : `${realtimeScope}:${streamKey}`;
-  const streamRef = useRef(stream);
-  streamRef.current = stream;
-  const storeRef = useRef<RealtimeStore>(createStore());
-  const [publishedView, setView] = useState<RealtimeView>(() => ({
-    socketRows: [],
-    revisedRows: new Map(),
-    pending: new Map(),
-    stream,
-  }));
-  // The store resets after the render that changes the request, so that
-  // render must not show what was streamed for the previous one.
-  const view = publishedView.stream === stream ? publishedView : EMPTY_VIEW;
+    realtimeScope === null ? null : `${scope[1]}:${realtimeScope}:${streamKey}`;
+  const client = useQueryClient();
+  // Observe synchronously so a batch of events folds against the latest
+  // revision, not the previous render. No socket write touches HTTP freshness.
+  const observer = useMemo(
+    () =>
+      stream
+        ? new QueryObserver<RealtimeStore>(client, {
+            queryKey: [...scope, 'feedRealtime', stream],
+            ...cachePolicy.feed,
+            enabled: false,
+            structuralSharing: false,
+            initialData: createStore,
+          })
+        : undefined,
+    [client, scope, stream],
+  );
+  const subscribe = useCallback(
+    (notify: () => void) => observer?.subscribe(notify) ?? noop,
+    [observer],
+  );
+  const snapshot = useCallback(
+    () => observer?.getCurrentQuery().state.data ?? EMPTY_VIEW,
+    [observer],
+  );
+  const view = useSyncExternalStore(subscribe, snapshot);
+  const pins = usePendingPostPins(scope);
+  // The event may beat the POST acknowledgement. Reconcile on either change
+  // without revealing a held row, moving its cursor, or consuming the pill.
+  useEffect(() => {
+    if (realtimeScope !== 'trending' || !pins.length || !view.pending.size)
+      return;
+    const ids = new Set(
+      pins
+        .filter((pin) => !pin.dismissedOn.trending)
+        .map((pin) => pin.commentId),
+    );
+    const held: SocialV1FeedPost[] = [];
+    for (const { event } of view.pending.values()) {
+      const uid = event.data.authorComment?.uid;
+      if (!uid || !ids.has(uid)) continue;
+      const post = toRealtimeEventPost(event, dataUpdatedAt ?? Date.now());
+      if (post && (!filterPost || filterPost(post))) held.push(post);
+    }
+    if (held.length) confirmPendingPosts(client, held, scope, 'trending');
+  }, [
+    client,
+    dataUpdatedAt,
+    filterPost,
+    pins,
+    realtimeScope,
+    scope,
+    view.pending,
+  ]);
+  const draft = useCallback((): RealtimeStore => {
+    const current = snapshot();
+    return {
+      ...current,
+      pending: new Map(current.pending),
+      evicted: new Map(current.evicted),
+    };
+  }, [snapshot]);
+  const publish = useCallback(
+    (store: RealtimeStore) => {
+      if (observer) observer.getCurrentQuery().setData(store, { manual: true });
+    },
+    [observer],
+  );
   const [drainVersion, setDrainVersion] = useState(0);
   const [revealRequested, setRevealRequested] = useState(false);
   const [catchUpVersion, setCatchUpVersion] = useState(0);
@@ -199,16 +263,6 @@ export const useSocialFeedRealtime = (
   const dataUpdatedAtRef = useRef(dataUpdatedAt);
   dataUpdatedAtRef.current = dataUpdatedAt;
 
-  const publish = useCallback(() => {
-    const { socketRows, revisedRows, pending } = storeRef.current;
-    setView({
-      socketRows,
-      revisedRows,
-      pending: new Map(pending),
-      stream: streamRef.current,
-    });
-  }, []);
-
   const catchUpPendingRef = useRef(false);
   const refreshingRef = useRef(false);
   const markCatchUp = useCallback(() => {
@@ -229,16 +283,22 @@ export const useSocialFeedRealtime = (
 
   /** Applies one event to the store. Returns whether the rows changed. */
   const applyEvent = useCallback(
-    (event: SocialFeedEvent, animate: boolean): boolean => {
-      const store = storeRef.current;
+    (
+      store: RealtimeStore,
+      event: SocialFeedEvent,
+      animate: boolean,
+    ): boolean => {
       const { feedItemId } = event;
       const serverRow = serverRowsByIdRef.current.get(feedItemId);
 
       if (serverRow) {
         store.evicted.delete(feedItemId);
         const previous = store.revisedRows.get(feedItemId);
-        const knownRevision = previous?.revision ?? serverRow.core.revision;
-        if (knownRevision !== undefined && knownRevision >= event.revision) {
+        const knownRevision = Math.max(
+          previous?.revision ?? -1,
+          serverRow.core.revision ?? -1,
+        );
+        if (knownRevision >= event.revision) {
           return false;
         }
         const next = applyRealtimeEventToRow(
@@ -316,8 +376,8 @@ export const useSocialFeedRealtime = (
   );
 
   const queuePending = useCallback(
-    (event: SocialFeedEvent, isNew: boolean) => {
-      const { pending } = storeRef.current;
+    (store: RealtimeStore, event: SocialFeedEvent, isNew: boolean) => {
+      const { pending } = store;
       const previous = pending.get(event.feedItemId);
       if (previous && previous.event.revision >= event.revision) {
         return;
@@ -332,12 +392,17 @@ export const useSocialFeedRealtime = (
         .map(([feedItemId]) => feedItemId);
       const overflow = newIds.length - SOCIAL_FEED_REALTIME_BUFFER_SIZE;
       if (overflow > 0) {
-        newIds
-          .slice(0, overflow)
-          .forEach((feedItemId) => pending.delete(feedItemId));
+        newIds.slice(0, overflow).forEach((feedItemId) => {
+          rememberEvictedRevision(
+            store.evicted,
+            feedItemId,
+            pending.get(feedItemId)?.event.revision ?? 0,
+          );
+          pending.delete(feedItemId);
+        });
         markCatchUp();
       }
-      publish();
+      publish(store);
     },
     [markCatchUp, publish],
   );
@@ -347,7 +412,7 @@ export const useSocialFeedRealtime = (
       if (eventScope !== scopeRef.current) {
         return;
       }
-      const store = storeRef.current;
+      const store = draft();
       const { feedItemId } = event;
       const isKnown =
         serverRowsByIdRef.current.has(feedItemId) ||
@@ -355,11 +420,12 @@ export const useSocialFeedRealtime = (
 
       if (!isKnown && store.evicted.has(feedItemId)) {
         rememberEvictedRevision(store.evicted, feedItemId, event.revision);
+        publish(store);
         return;
       }
 
       const matches = matchesItemRef.current;
-      if (!isKnown && matches && !matches(event.data)) {
+      if (matches && !matches(event.data)) {
         return;
       }
 
@@ -381,57 +447,54 @@ export const useSocialFeedRealtime = (
         isNew &&
         (pausedRef.current || !nearTopRef.current || holdNewPostsRef.current)
       ) {
-        queuePending(event, !isKnown);
+        queuePending(store, event, !isKnown);
         return;
       }
 
-      if (applyEvent(event, !isKnown)) {
-        publish();
+      if (applyEvent(store, event, !isKnown)) {
+        publish(store);
       }
     },
-    [applyEvent, publish, queuePending],
+    [applyEvent, draft, publish, queuePending],
   );
 
-  // Socket rows and held events belong to the request that streamed them. A
-  // cached page of the next request is never stale-refetched while streaming,
-  // so it catches up on what the socket brought while it was not shown.
+  // Never transfer eviction metadata or a deferred refresh across requests.
   const lastStreamRef = useRef<string | null>(null);
-  const previousServerRowsByIdRef =
-    useRef<ReadonlyMap<string, TraderFeedRow>>(EMPTY_ROWS_BY_ID);
+  const previousServerRowsByIdRef = useRef<ReadonlyMap<string, number>>(
+    new Map(),
+  );
   useEffect(() => {
-    if (stream === null) {
-      return;
-    }
-    if (lastStreamRef.current !== null && lastStreamRef.current !== stream) {
-      storeRef.current = createStore();
-      previousServerRowsByIdRef.current = EMPTY_ROWS_BY_ID;
-      publish();
-      if (dataUpdatedAtRef.current !== undefined) {
+    if (lastStreamRef.current !== stream) {
+      previousServerRowsByIdRef.current = new Map();
+      catchUpPendingRef.current = false;
+      setRevealRequested(false);
+      if (stream && dataUpdatedAtRef.current !== undefined) {
         markCatchUp();
       }
     }
     lastStreamRef.current = stream;
-  }, [markCatchUp, publish, stream]);
+  }, [markCatchUp, stream]);
 
   useEffect(() => {
-    if (!realtimeScope || !active) {
+    if (!realtimeScope || !isLive) {
       return undefined;
     }
-    const realtimeService = Engine.context.SocialRealtimeService;
-    if (!realtimeService) {
-      return undefined;
-    }
-
-    const removeListener = realtimeService.addListener(handleEvent);
-    const removeReconnectListener =
-      realtimeService.addReconnectListener(markCatchUp);
-    const release = acquireSocialRealtime(realtimeScope);
+    let disposed = false;
+    const release = acquireSocialRealtime(realtimeScope, {
+      onEvent: (event, channel) => {
+        if (!disposed) handleEvent(event, channel);
+      },
+      onReconnect: () => {
+        if (!disposed && !refreshingRef.current) {
+          markCatchUp();
+        }
+      },
+    });
     return () => {
-      removeListener();
-      removeReconnectListener();
+      disposed = true;
       release();
     };
-  }, [active, handleEvent, markCatchUp, realtimeScope]);
+  }, [isLive, handleEvent, markCatchUp, realtimeScope, scope]);
 
   // Coming back (focus, network, remount) with loaded rows: catch up on what
   // the socket missed. A first load without rows fetches on its own.
@@ -471,48 +534,79 @@ export const useSocialFeedRealtime = (
 
   useEffect(() => {
     if (!realtimeScope) {
-      previousServerRowsByIdRef.current = EMPTY_ROWS_BY_ID;
+      previousServerRowsByIdRef.current = new Map();
       return;
     }
-    const store = storeRef.current;
+    if (unavailable) {
+      publish(createStore());
+      return;
+    }
+    const store = draft();
     // Remember rows dropped from the loaded server window (e.g. by `maxPages`)
     // so later realtime updates for them are ignored instead of being queued as
     // brand-new posts behind the pill. Newest-first maps are reversed inside
     // `rememberWindowEvictedRevisions` so the ledger keeps the newest live posts.
     const droppedFromWindow: { feedItemId: string; revision: number }[] = [];
-    previousServerRowsByIdRef.current.forEach((row, feedItemId) => {
+    previousServerRowsByIdRef.current.forEach((revision, feedItemId) => {
       if (!serverRowsById.has(feedItemId)) {
         droppedFromWindow.push({
           feedItemId,
-          revision:
-            store.revisedRows.get(feedItemId)?.revision ??
-            row.core.revision ??
-            0,
+          revision: store.revisedRows.get(feedItemId)?.revision ?? revision,
         });
+        store.pending.delete(feedItemId);
       }
     });
     rememberWindowEvictedRevisions(store.evicted, droppedFromWindow);
-    previousServerRowsByIdRef.current = serverRowsById;
+    previousServerRowsByIdRef.current = new Map(
+      Array.from(serverRowsById, ([id, row]) => [id, row.core.revision ?? 0]),
+    );
 
+    const priorSize = store.evicted.size;
     serverRowsById.forEach((_row, feedItemId) =>
       store.evicted.delete(feedItemId),
     );
+    // An HTTP window is authoritative only between its returned boundaries.
+    // Newer events and posts pushed beyond page one remain eligible.
+    const freshWindow = newest && newest.reconciledAt !== store.reconciledAt;
+    if (freshWindow) {
+      store.reconciledAt = newest.reconciledAt;
+      const covered = feedWindowContains(newest);
+      const excluded = (id: string, timestamp: number, revision: number) => {
+        if (serverRowsById.has(id) || !covered(timestamp)) return false;
+        rememberEvictedRevision(store.evicted, id, revision);
+        return true;
+      };
+      store.socketRows = store.socketRows.filter(
+        (row) =>
+          !excluded(row.feedItemId, row.sortTimestamp, row.revision ?? 0),
+      );
+      store.pending.forEach(({ event }, id) => {
+        if (excluded(id, Date.parse(event.occurredAt), event.revision))
+          store.pending.delete(id);
+      });
+    }
     const folded = foldRealtimeRows(
       store.socketRows,
       store.revisedRows,
       serverRowsById,
     );
-    if (!folded.changed) {
+    if (
+      !folded.changed &&
+      !freshWindow &&
+      !droppedFromWindow.length &&
+      priorSize === store.evicted.size
+    ) {
       return;
     }
     store.socketRows = folded.socketRows;
     store.revisedRows = folded.revisedRows;
-    publish();
-  }, [publish, realtimeScope, serverRowsById]);
+    publish(store);
+  }, [draft, newest, publish, realtimeScope, serverRowsById, unavailable]);
 
   useEffect(() => {
-    const { pending } = storeRef.current;
-    if (!realtimeScope) {
+    const store = draft();
+    const { pending } = store;
+    if (!isLive) {
       return undefined;
     }
     const canDrain = revealRequested || (!paused && nearTop);
@@ -541,6 +635,7 @@ export const useSocialFeedRealtime = (
       : -1;
     batch.forEach(([feedItemId, held], index) => {
       applyEvent(
+        store,
         held.event,
         revealRequested ? index === animatedRevealIndex : held.isNew,
       );
@@ -548,15 +643,11 @@ export const useSocialFeedRealtime = (
     });
 
     if (revealRequested) {
-      // Both updates share the transition: clearing the request before the
-      // view lands would count the revealed posts behind the pill again.
-      startTransition(() => {
-        publish();
-        setRevealRequested(false);
-      });
+      publish(store);
+      setRevealRequested(false);
       return undefined;
     }
-    publish();
+    publish(store);
     if (drainable.length <= batch.length) {
       return undefined;
     }
@@ -567,12 +658,13 @@ export const useSocialFeedRealtime = (
     return () => clearTimeout(nextBatchTimer);
   }, [
     applyEvent,
+    draft,
     drainVersion,
     holdNewPosts,
     nearTop,
     paused,
     publish,
-    realtimeScope,
+    isLive,
     revealRequested,
   ]);
 
@@ -670,8 +762,8 @@ export const useSocialFeedRealtime = (
   }, []);
 
   const hasPendingUpdate = useCallback(
-    (feedItemId: string) => storeRef.current.pending.has(feedItemId),
-    [],
+    (feedItemId: string) => snapshot().pending.has(feedItemId),
+    [snapshot],
   );
 
   const realtime = useMemo<SocialFeedRealtimeState>(

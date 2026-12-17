@@ -1,6 +1,7 @@
-import type { Position } from '@metamask/social-controllers';
-import { act, renderHook } from '@testing-library/react-native';
-import { useSelector } from 'react-redux';
+import { createElement, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { resetSocialSession, type Position } from '#app/core/Social';
+import { act, cleanup, renderHook } from '@testing-library/react-native';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import {
@@ -8,7 +9,6 @@ import {
   confirmPendingPosts,
   getPendingPostsSnapshot,
   type PendingPostEntry,
-  resetPendingPosts,
 } from './pendingPostsStore';
 import {
   getConfirmationSchedule,
@@ -16,9 +16,13 @@ import {
   usePendingPostsOverlay,
 } from './usePendingPostsOverlay';
 
-jest.mock('react-redux', () => ({ useSelector: jest.fn(() => true) }));
 jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => null,
+}));
+
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  useSocialRealtimeActive: () => true,
 }));
 
 const OWNER = 'viewer-profile';
@@ -221,27 +225,64 @@ describe('getConfirmationSchedule', () => {
 });
 
 describe('usePendingPostsOverlay', () => {
+  let client: QueryClient;
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client }, children);
   beforeEach(() => {
-    resetPendingPosts();
-    jest.mocked(useSelector).mockReturnValue(true);
+    client = new QueryClient();
+  });
+  afterEach(() => {
+    cleanup();
+    client.clear();
+    jest.useRealTimers();
   });
 
-  it('releases nothing when a surface without an owner is refreshed', async () => {
-    addPendingPost({
+  it('keeps the Trending confirmation after row eviction until refresh', async () => {
+    addPendingPost(client, {
       ownerProfileId: OWNER,
       post: { ...buildPost('pending-comment-1'), commentId: 'comment-1' },
     });
-    confirmPendingPosts([
+    const served = serverRow('served', 'comment-1', 'position-1');
+    confirmPendingPosts(client, [served], undefined, 'trending');
+    const { result } = renderHook(
+      () =>
+        usePendingPostsOverlay({
+          surface: 'trending',
+          ownerProfileId: OWNER,
+          serverPosts: [],
+          refetch: async () => undefined,
+        }),
+      { wrapper },
+    );
+
+    expect(result.current.pinnedPosts).toEqual([
+      { ...served, id: 'pending-comment-1' },
+    ]);
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(result.current.pinnedPosts).toEqual([]);
+  });
+
+  it('releases nothing when a surface without an owner is refreshed', async () => {
+    addPendingPost(client, {
+      ownerProfileId: OWNER,
+      post: { ...buildPost('pending-comment-1'), commentId: 'comment-1' },
+    });
+    confirmPendingPosts(client, [
       { ...buildPost('server-row'), commentId: 'comment-1' },
     ]);
     const refetch = jest.fn(async () => undefined);
-    const { result } = renderHook(() =>
-      usePendingPostsOverlay({
-        surface: 'posts',
-        ownerProfileId: undefined,
-        serverPosts: [],
-        refetch,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePendingPostsOverlay({
+          surface: 'posts',
+          ownerProfileId: undefined,
+          serverPosts: [],
+          refetch,
+        }),
+      { wrapper },
     );
 
     await act(async () => {
@@ -249,77 +290,88 @@ describe('usePendingPostsOverlay', () => {
     });
 
     expect(refetch).toHaveBeenCalledTimes(1);
-    expect(getPendingPostsSnapshot()[0].dismissedOn.posts).toBe(false);
+    expect(getPendingPostsSnapshot(client)[0].dismissedOn.posts).toBe(false);
   });
 
   it('releases the owner’s settled posts on their surface’s refresh', async () => {
-    addPendingPost({
+    addPendingPost(client, {
       ownerProfileId: OWNER,
       post: { ...buildPost('pending-comment-1'), commentId: 'comment-1' },
     });
-    confirmPendingPosts([
+    confirmPendingPosts(client, [
       { ...buildPost('server-row'), commentId: 'comment-1' },
     ]);
-    const { result } = renderHook(() =>
-      usePendingPostsOverlay({
-        surface: 'posts',
-        ownerProfileId: OWNER,
-        serverPosts: [],
-        refetch: async () => undefined,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePendingPostsOverlay({
+          surface: 'posts',
+          ownerProfileId: OWNER,
+          serverPosts: [],
+          refetch: async () => undefined,
+        }),
+      { wrapper },
     );
 
     await act(async () => {
       await result.current.refresh();
     });
 
-    expect(getPendingPostsSnapshot()[0].dismissedOn.posts).toBe(true);
+    expect(getPendingPostsSnapshot(client)[0].dismissedOn.posts).toBe(true);
   });
 
-  it('does not refetch a feed that streams its posts in', () => {
-    jest.useFakeTimers();
-    addPendingPost({
+  it.each([
+    { isActive: true, refetchUntilServed: true, expected: 1 },
+    { isActive: false, refetchUntilServed: true, expected: 0 },
+    { isActive: true, refetchUntilServed: false, expected: 0 },
+  ])(
+    'polls only active non-streaming feeds: %o',
+    async ({ isActive, refetchUntilServed, expected }) => {
+      jest.useFakeTimers();
+      addPendingPost(client, {
+        ownerProfileId: OWNER,
+        post: { ...buildPost('pending-comment-1'), commentId: 'comment-1' },
+      });
+      const refetch = jest.fn(async () => undefined);
+      renderHook(
+        () =>
+          usePendingPostsOverlay({
+            surface: 'trending',
+            ownerProfileId: OWNER,
+            serverPosts: [],
+            refetch,
+            isActive,
+            refetchUntilServed,
+          }),
+        { wrapper },
+      );
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1_000);
+      });
+
+      expect(refetch).toHaveBeenCalledTimes(expected);
+    },
+  );
+
+  it('removes viewer pins on retirement even when the profile ID repeats', () => {
+    addPendingPost(client, {
       ownerProfileId: OWNER,
       post: { ...buildPost('pending-comment-1'), commentId: 'comment-1' },
     });
-    const refetch = jest.fn(async () => undefined);
-    renderHook(() =>
-      usePendingPostsOverlay({
-        surface: 'trending',
-        ownerProfileId: OWNER,
-        serverPosts: [],
-        refetch,
-        refetchUntilServed: false,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePendingPostsOverlay({
+          surface: 'trending',
+          ownerProfileId: OWNER,
+          serverPosts: [],
+          refetch: async () => undefined,
+        }),
+      { wrapper },
     );
+    expect(result.current.pinnedPosts).toHaveLength(1);
 
-    act(() => {
-      jest.advanceTimersByTime(60_000);
-    });
+    act(resetSocialSession);
 
-    expect(refetch).not.toHaveBeenCalled();
-    jest.useRealTimers();
-  });
-
-  it('clears every pending post when the wallet locks', () => {
-    addPendingPost({
-      ownerProfileId: OWNER,
-      post: { ...buildPost('pending-comment-1'), commentId: 'comment-1' },
-    });
-    const { rerender } = renderHook(() =>
-      usePendingPostsOverlay({
-        surface: 'following',
-        ownerProfileId: OWNER,
-        serverPosts: [],
-        refetch: async () => undefined,
-      }),
-    );
-
-    jest.mocked(useSelector).mockReturnValue(false);
-    act(() => {
-      rerender({});
-    });
-
-    expect(getPendingPostsSnapshot()).toEqual([]);
+    expect(result.current.pinnedPosts).toEqual([]);
   });
 });

@@ -15,7 +15,7 @@ import {
   TokenDetailsSource,
   type TokenDetailsRouteParams,
 } from '../../../app/components/UI/TokenDetails/constants/constants';
-import { TOKEN_HOLDERS_FIXTURE } from '../../../app/components/UI/TokenDetails/components/tabs/holders/tokenHolders.fixture';
+import { createTokenHoldersPage } from '#app/core/Social/testUtils';
 import {
   buildSecurityData,
   feature,
@@ -51,10 +51,9 @@ const HOLDER_NAMES = {
 
 export const TOKEN_DETAILS_V1_HOLDER_NAMES = HOLDER_NAMES;
 
+const holdersPage = createTokenHoldersPage();
 const holderByName = (name: string) => {
-  const item = TOKEN_HOLDERS_FIXTURE.items.find(
-    (entry) => entry.actor.name === name,
-  );
+  const item = holdersPage.items.find((entry) => entry.actor.name === name);
   if (!item) {
     throw new Error(`Missing holders fixture row ${name}`);
   }

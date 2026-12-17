@@ -1,23 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import {
+  hashKey,
   useInfiniteQuery,
   useQueryClient,
-  type InfiniteData,
 } from '@tanstack/react-query';
-import type { FeedResponse } from '@metamask/social-controllers';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
-import {
-  formatSocialQueryErrorMessage,
-  useLogSocialQueryError,
-} from '../../../../util/social/socialServiceTelemetry';
-import {
-  FEED_PAGE_LIMIT,
-  buildSocialFeedQueryKey,
-  fetchSocialFeedPage,
-  getSocialFeedNextPageParam,
-  getSocialFeedPreviousPageParam,
-} from './socialFeedQueries';
 import type { TraderFeedRow, SocialV1FeedPost } from '../types';
 import { mapFeedItem } from '../utils/mapFeedItem';
 import { toSocialFeedPosts } from '../utils/toSocialFeedPosts';
@@ -26,14 +15,19 @@ import {
   retainStableFeedPost,
   type StableFeedPostEntry,
 } from './stableFeedPost';
-import { getRowSortTimestamp } from './socialFeedRealtime';
+import { getRowSortTimestamp } from './feedRows';
 import {
+  FEED_PAGE_LIMIT,
+  getSocialScope,
+  isFeedUnavailable,
+  socialFeedOptions,
   toSocialFeedItemMatcher,
   toSocialFeedRealtimeScope,
   toSocialFeedRequest,
-  type SocialFeedRequest,
+  useSocialRealtimeActive,
+  useSocialScope,
   type SocialFeedSource,
-} from './socialFeedSource';
+} from '#app/core/Social';
 import {
   useSocialFeedRealtime,
   type SocialFeedRealtimeState,
@@ -49,12 +43,6 @@ export interface UseSocialFeedOptions {
   /** Items per page. Part of the cache key. */
   pageSize?: number;
   /**
-   * How long loaded pages stay fresh. Defaults to TanStack's, or to never
-   * while realtime streams. A second observer of a streamed feed passes
-   * `Infinity` so it does not reload the pages under the reader.
-   */
-  staleTime?: number;
-  /**
    * Keeps only matching posts. With realtime, also drops non-matching new
    * posts before they are held or counted. Memoize it.
    */
@@ -69,13 +57,8 @@ export interface UseSocialFeedOptions {
   holdNewPosts?: boolean;
   /** Social V1-only tracing for the first real initial-page request. */
   performance?: Readonly<{ tab: SocialDataFetchTab }>;
-  /**
-   * Most pages kept loaded. Going past it drops the page at the other end;
-   * `loadPrevious` fetches a dropped newer page again. Only for a list that
-   * calls `loadPrevious` when scrolled back up and keeps its scroll position
-   * when rows above it change. Unset keeps every page.
-   */
-  maxPages?: number;
+  /** Only lists with scroll anchoring and a loadPrevious handler can evict. */
+  windowed?: boolean;
 }
 
 export interface SocialFeedState {
@@ -110,34 +93,7 @@ export interface SocialFeedState {
   realtime?: SocialFeedRealtimeState;
 }
 
-const IDLE_QUERY_KEY = ['SocialFeed', 'idle'] as const;
-
 const EMPTY_ROWS: TraderFeedRow[] = [];
-
-const EMPTY_PAGE: FeedResponse = {
-  items: [],
-  pagination: { olderCursor: null, newerCursor: null },
-};
-
-const TELEMETRY_OPERATION: Record<SocialFeedRequest['action'], string> = {
-  'SocialService:fetchFeed': 'fetch_feed',
-  'SocialService:fetchTokenFeed': 'fetch_token_feed',
-  'SocialService:fetchTraderFeed': 'fetch_trader_feed',
-};
-
-const toTelemetryQueryParams = (
-  request: SocialFeedRequest | null,
-): Record<string, string | boolean> | undefined => {
-  if (!request) {
-    return undefined;
-  }
-  return Object.fromEntries(
-    Object.entries(request.options).map(([key, value]) => [
-      key,
-      Array.isArray(value) ? value.join(',') : (value as string | boolean),
-    ]),
-  );
-};
 
 /** Newest event first. Stable for equal timestamps (preserves API order). */
 const byTimestampDesc = (a: TraderFeedRow, b: TraderFeedRow): number =>
@@ -149,7 +105,7 @@ const byTimestampDesc = (a: TraderFeedRow, b: TraderFeedRow): number =>
  *
  * Owns the whole data path so a surface only has to say which feed it wants:
  * identifier normalisation, the unlock gate, cursor pagination, refresh to the
- * first page, Sentry telemetry, and mapping rows into feed posts. A `null`
+ * first page, performance tracing, and mapping rows into feed posts. A `null`
  * source, or one with no feed (unsupported chain, native asset), stays idle
  * and reports an empty, non-loading feed.
  */
@@ -160,16 +116,18 @@ export const useSocialFeed = (
   const {
     enabled = true,
     pageSize = FEED_PAGE_LIMIT,
-    staleTime,
     filterPost,
     realtime = false,
     paused = false,
     nearTop = true,
     holdNewPosts = false,
     performance,
-    maxPages,
+    windowed = false,
   } = options;
   const isUnlocked = useSelector(selectIsUnlocked);
+  const scope = useSocialScope();
+  const available = useSocialRealtimeActive();
+  const network = useNetworkTier();
   const queryClient = useQueryClient();
   const initialRequestAccountedForRef = useRef(false);
 
@@ -185,35 +143,35 @@ export const useSocialFeed = (
     () => (realtimeScope ? toSocialFeedItemMatcher(request) : null),
     [realtimeScope, request],
   );
-  const resolvedStaleTime = staleTime ?? (realtimeScope ? Infinity : undefined);
-  const queryKey = useMemo(
-    () =>
-      request ? buildSocialFeedQueryKey(request, pageSize) : IDLE_QUERY_KEY,
-    [pageSize, request],
+  const active =
+    Boolean(request) &&
+    enabled &&
+    Boolean(isUnlocked) &&
+    available &&
+    network !== 'NONE';
+  const feed = useMemo(
+    () => socialFeedOptions(request, pageSize, scope, { windowed }),
+    [pageSize, request, scope, windowed],
   );
-  const streamKey = useMemo(() => JSON.stringify(queryKey), [queryKey]);
+  const { queryKey } = feed;
+  const streamKey = hashKey(queryKey);
 
   const query = useInfiniteQuery({
-    queryKey,
-    queryFn: ({
-      pageParam,
-      direction,
-    }: {
-      pageParam?: string;
-      direction?: 'forward' | 'backward';
-    }) => {
-      const fetchPage = () =>
-        request
-          ? fetchSocialFeedPage(
-              request,
-              pageSize,
-              pageParam,
-              direction === 'backward' ? 'newer' : 'older',
-            )
-          : Promise.resolve(EMPTY_PAGE);
+    ...feed,
+    // Allow a cold load anywhere. Once loaded, defer automatic reads (including
+    // invalidation) until replacing the newest window cannot move the reader.
+    enabled: ({ state }) =>
+      active &&
+      (!state.data?.pages.length ||
+        (!paused &&
+          nearTop &&
+          (!windowed || state.data.pageParams[0] === undefined))),
+    refetchOnMount: !realtimeScope,
+    queryFn: (context) => {
+      const fetchPage = () => feed.queryFn(context);
 
       if (
-        pageParam !== undefined ||
+        context.pageParam !== undefined ||
         !performance ||
         initialRequestAccountedForRef.current
       ) {
@@ -224,45 +182,30 @@ export const useSocialFeed = (
       return measureSocialDataFetch({
         tab: performance.tab,
         cacheState:
-          queryClient.getQueryData<InfiniteData<FeedResponse>>(queryKey) ===
-          undefined
-            ? 'cold'
-            : 'warm',
+          queryClient.getQueryData(queryKey) === undefined ? 'cold' : 'warm',
         request: fetchPage,
       });
     },
-    getNextPageParam: getSocialFeedNextPageParam,
-    ...(maxPages !== undefined
-      ? { maxPages, getPreviousPageParam: getSocialFeedPreviousPageParam }
-      : {}),
-    initialPageParam: undefined as string | undefined,
-    enabled: Boolean(request) && enabled && isUnlocked,
-    // ReactQueryService marks TanStack focused on foreground before React
-    // commits enabled:false after auto-lock, so a focus or reconnect refetch
-    // could run queryFn while the wallet is locked.
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-    // A stale refetch reloads every loaded page and moves rows under a reader
-    // who scrolled down; realtime refreshes through its catch-up instead.
-    ...(resolvedStaleTime !== undefined
-      ? { staleTime: resolvedStaleTime }
-      : {}),
   });
 
   useEffect(() => {
     if (
       performance &&
+      !realtimeScope &&
       query.data !== undefined &&
       !query.isFetching &&
       !initialRequestAccountedForRef.current
     ) {
       initialRequestAccountedForRef.current = true;
     }
-  }, [query.data, query.isFetching, performance]);
+  }, [query.data, query.isFetching, performance, realtimeScope]);
 
-  const pages = query.data?.pages;
-  const isGlobalFeed = request?.action === 'SocialService:fetchFeed';
+  // A denied read clears the stored window before TanStack reports the error.
+  // A successful empty feed still contains one page with an empty items list.
+  const unavailable =
+    isFeedUnavailable(query.error) || query.data?.pages.length === 0;
+  const pages = unavailable ? undefined : query.data?.pages;
+  const isGlobalFeed = request?.action === 'fetchFeed';
 
   const rows = useMemo(() => {
     if (!request || !pages || pages.length === 0) {
@@ -304,16 +247,6 @@ export const useSocialFeed = (
     return next;
   }, [rows]);
 
-  const error = query.error ?? null;
-  useLogSocialQueryError(error, {
-    surface: 'trader_feed',
-    operation: request ? TELEMETRY_OPERATION[request.action] : 'fetch_feed',
-    extraMessage: 'Social feed fetch failed',
-    source: 'useSocialFeed',
-    endpoint: 'feed',
-    queryParams: toTelemetryQueryParams(request),
-  });
-
   const {
     hasNextPage,
     hasPreviousPage,
@@ -324,24 +257,26 @@ export const useSocialFeed = (
     isError,
     refetch,
   } = query;
-  const isWindowedBelowTop = maxPages !== undefined && hasPreviousPage;
+  const isWindowedBelowTop = windowed && hasPreviousPage;
 
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage && !isError) {
-      fetchNextPage().catch(() => undefined);
+    if (active && hasNextPage && !isFetchingNextPage && !isError) {
+      fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
     }
-  }, [fetchNextPage, hasNextPage, isError, isFetchingNextPage]);
+  }, [active, fetchNextPage, hasNextPage, isError, isFetchingNextPage]);
 
   const loadPrevious = useCallback(() => {
     if (
+      active &&
       isWindowedBelowTop &&
       !isFetchingPreviousPage &&
       !isFetchingNextPage &&
       !isError
     ) {
-      fetchPreviousPage().catch(() => undefined);
+      fetchPreviousPage({ cancelRefetch: false }).catch(() => undefined);
     }
   }, [
+    active,
     fetchPreviousPage,
     isError,
     isFetchingNextPage,
@@ -350,28 +285,58 @@ export const useSocialFeed = (
   ]);
 
   const refresh = useCallback(async () => {
-    if (!request) {
+    if (!active || !request || scope !== getSocialScope()) {
       return;
     }
-    // Refetch only the newest page (the stale list stays visible meanwhile,
-    // so no skeleton flash), dropping the other pages. The kept page's cursor
-    // is cleared because `maxPages` may have dropped the newest page.
-    queryClient.setQueryData<InfiniteData<FeedResponse>>(queryKey, (old) =>
-      old
-        ? {
-            pages: old.pages.slice(0, 1),
-            pageParams: [undefined],
-          }
-        : old,
-    );
-    await refetch();
-  }, [queryClient, queryKey, refetch, request]);
+    if (!pages?.length) {
+      await refetch({ cancelRefetch: false });
+      return;
+    }
+    await queryClient.cancelQueries({ queryKey, exact: true });
+    await queryClient.invalidateQueries({
+      queryKey,
+      exact: true,
+      refetchType: 'none',
+    });
+    if (scope === getSocialScope()) {
+      await queryClient
+        .infiniteQuery(
+          socialFeedOptions(request, pageSize, scope, {
+            reset: true,
+            windowed,
+          }),
+        )
+        .catch(() => undefined);
+    }
+  }, [
+    active,
+    pageSize,
+    pages?.length,
+    queryClient,
+    queryKey,
+    refetch,
+    request,
+    scope,
+    windowed,
+  ]);
+
+  const reconcile = useCallback(async () => {
+    if (active && scope === getSocialScope()) {
+      await refetch({ cancelRefetch: false });
+    }
+  }, [active, refetch, scope]);
 
   const live = useSocialFeedRealtime(
-    { rows, dataUpdatedAt, refresh },
+    {
+      rows,
+      dataUpdatedAt,
+      refresh: reconcile,
+      newest: !isWindowedBelowTop ? pages?.[0] : undefined,
+      unavailable,
+    },
     {
       realtimeScope,
-      active: Boolean(request) && enabled && isUnlocked,
+      active: active && !unavailable,
       paused,
       // New posts go above the newest post, which is not loaded.
       nearTop: nearTop && !isWindowedBelowTop,
@@ -388,7 +353,7 @@ export const useSocialFeed = (
 
   const hasRequest = Boolean(request);
   return {
-    posts: live ? live.posts : filteredPosts,
+    posts: !unavailable && live ? live.posts : filteredPosts,
     rows,
     isLoading: hasRequest && query.isLoading,
     isFetchingNextPage: hasRequest && isFetchingNextPage,
@@ -397,7 +362,7 @@ export const useSocialFeed = (
     hasPreviousPage: hasRequest && isWindowedBelowTop && !isError,
     isFetchingPreviousPage: hasRequest && isFetchingPreviousPage,
     loadPrevious,
-    error: hasRequest ? formatSocialQueryErrorMessage(error) : null,
+    error: hasRequest && isError ? 'Feed unavailable' : null,
     refresh,
     dataUpdatedAt,
     ...(live ? { realtime: live.realtime } : {}),

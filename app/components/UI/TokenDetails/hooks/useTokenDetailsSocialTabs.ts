@@ -6,7 +6,7 @@ import { isUnsupportedPostTradeAsset } from '../../../Views/SocialLeaderboard/Po
 import {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,
-} from '../../SocialFeed/data/feed-constants';
+} from '#app/core/Social';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectMemecoinTdpV1TabConfigOrder } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { STABLECOIN_TOKEN_SYMBOLS } from '../../Money/constants/moneyTokens';

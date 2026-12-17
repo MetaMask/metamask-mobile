@@ -3,7 +3,7 @@ import {
   AvatarToken,
   AvatarTokenSize,
 } from '@metamask/design-system-react-native';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import { isCaipChainId } from '@metamask/utils';
 import { getAssetImageUrl } from '../../Bridge/hooks/useAssetMetadata/utils';
 import PerpsTokenLogo from '../../Perps/components/PerpsTokenLogo';

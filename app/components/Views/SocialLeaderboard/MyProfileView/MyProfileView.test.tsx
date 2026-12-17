@@ -41,7 +41,7 @@ import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,
-} from '../../../UI/SocialFeed/data/feed-constants';
+} from '#app/core/Social';
 import type { SocialFeedState } from '../../../UI/SocialFeed/data/useSocialFeed';
 import type {
   UseTraderPositionsOptions,

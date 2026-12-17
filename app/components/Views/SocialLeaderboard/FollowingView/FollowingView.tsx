@@ -24,8 +24,10 @@ import { reportSocialServiceFailure } from '../../../../util/social/socialServic
 import SocialFeed, {
   type SocialFeedProps,
 } from '../../../UI/SocialFeed/components/SocialFeed';
-import { invalidateFollowingFeed } from '../../../UI/SocialFeed/data/socialFeedQueries';
-import type { SocialFeedQuery } from '../../../UI/SocialFeed/data/socialFeedSource';
+import {
+  invalidateFollowingFeed,
+  type SocialFeedQuery,
+} from '#app/core/Social';
 import type {
   SocialFeedPageHandle,
   SocialV1FeedPost,

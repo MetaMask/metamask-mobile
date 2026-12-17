@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { FeedResponse } from '@metamask/social-controllers';
-import { SOCIAL_FEED_QUERY_ACTIONS } from '../data/socialFeedQueries';
+import { feedPrefix } from '#app/core/Social';
 import { readAuthorComment, type CommentEngagement } from '../reactions';
 
 const patchPage = (
@@ -61,14 +61,12 @@ export const patchFeedCommentEngagementInCache = (
   commentId: string,
   engagement: CommentEngagement,
 ): void => {
-  for (const action of SOCIAL_FEED_QUERY_ACTIONS) {
-    const feedQueries = queryClient.getQueriesData<InfiniteData<FeedResponse>>({
-      queryKey: [action],
-    });
-    for (const [queryKey] of feedQueries) {
-      queryClient.setQueryData<InfiniteData<FeedResponse>>(queryKey, (old) =>
-        patchInfiniteFeedData(old, commentId, engagement),
-      );
-    }
+  const feedQueries = queryClient.getQueriesData<InfiniteData<FeedResponse>>({
+    queryKey: feedPrefix(),
+  });
+  for (const [queryKey] of feedQueries) {
+    queryClient.setQueryData<InfiniteData<FeedResponse>>(queryKey, (old) =>
+      patchInfiniteFeedData(old, commentId, engagement),
+    );
   }
 };

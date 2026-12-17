@@ -1,48 +1,47 @@
 import React from 'react';
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   mockFeedResponse,
   mockSpotFeedItem,
 } from '../../../../UI/SocialFeed/mocks/coreFeed.mock';
-import { FEED_PAGE_LIMIT } from '../../../../UI/SocialFeed/data/socialFeedQueries';
+import { FEED_PAGE_LIMIT } from '#app/core/Social';
 import { mockOpenPerpsFeedItem } from '../../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import { useSelector } from 'react-redux';
-import {
-  addPendingPost,
-  resetPendingPosts,
-} from '../../pendingPosts/pendingPostsStore';
+import { addPendingPost } from '../../pendingPosts/pendingPostsStore';
 import { useMyProfilePosts } from './useMyProfilePosts';
 
-const mockCall = jest.fn();
-
-jest.mock('../../../../../core/Engine', () => ({
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
+const serve = jest.fn();
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: { context: {}, controllerMessenger: {} },
+}));
+jest.mock('#app/core/ReactQueryService', () => ({
   __esModule: true,
   default: {
-    controllerMessenger: {
-      _brand: 'rootMessenger',
-      call(this: unknown, ...args: unknown[]) {
-        if (!this || (this as { _brand?: string })._brand !== 'rootMessenger') {
-          throw new TypeError("Cannot read property 'getAction' of undefined");
-        }
-        return mockCall(...args);
-      },
-    },
+    queryClient: new (jest.requireActual(
+      '@tanstack/react-query',
+    ).QueryClient)(),
   },
 }));
+jest.mock('#app/hooks/useNetworkTier', () => ({ useNetworkTier: () => null }));
+afterEach(() => {
+  clearSocialTestSession();
+  jest.restoreAllMocks();
+});
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => true),
-}));
-
-jest.mock('../../../../../hooks/useNetworkTier', () => ({
-  useNetworkTier: () => null,
-}));
-
-jest.mock('../../../../../util/social/socialServiceTelemetry', () => ({
-  useLogSocialQueryError: jest.fn(),
-  formatSocialQueryErrorMessage: (error: unknown) =>
-    error ? (error instanceof Error ? error.message : String(error)) : null,
 }));
 
 jest.mock('../../../../UI/SocialFeed/utils/mapFeedItem', () => ({
@@ -64,23 +63,32 @@ jest.mock('../../../../UI/SocialFeed/utils/toSocialFeedPosts', () => ({
     })),
 }));
 
-const createWrapper = () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
-  });
-  return ({ children }: { children: React.ReactNode }) =>
-    React.createElement(QueryClientProvider, { client }, children);
-};
+let client: QueryClient;
+const wrapper = ({ children }: { children: React.ReactNode }) =>
+  React.createElement(QueryClientProvider, { client }, children);
 
 describe('useMyProfilePosts', () => {
-  beforeEach(() => {
-    jest.resetAllMocks();
+  afterEach(() => {
+    cleanup();
+    client.clear();
+  });
+  beforeEach(async () => {
+    serve.mockReset();
     jest.mocked(useSelector).mockReturnValue(true);
-    resetPendingPosts();
+    await setupSocialTestSession();
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const { pathname, searchParams } = new URL(String(input));
+      return jsonResponse(
+        await serve(pathname, Object.fromEntries(searchParams)),
+      );
+    });
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
   });
 
   it('dates each post by its comment rather than its trade', async () => {
-    mockCall.mockResolvedValueOnce(
+    serve.mockResolvedValueOnce(
       mockFeedResponse([
         mockSpotFeedItem({
           authorComment: {
@@ -94,7 +102,7 @@ describe('useMyProfilePosts', () => {
     );
 
     const { result } = renderHook(() => useMyProfilePosts('0xabc'), {
-      wrapper: createWrapper(),
+      wrapper,
     });
 
     await waitFor(() => expect(result.current.posts).toHaveLength(1));
@@ -102,8 +110,8 @@ describe('useMyProfilePosts', () => {
   });
 
   it('shows the owner’s pending post on top of their Posts', async () => {
-    mockCall.mockResolvedValueOnce(mockFeedResponse([mockSpotFeedItem()]));
-    addPendingPost({
+    serve.mockResolvedValueOnce(mockFeedResponse([mockSpotFeedItem()]));
+    addPendingPost(client, {
       ownerProfileId: 'viewer-profile',
       post: {
         id: 'pending-comment-1',
@@ -117,7 +125,7 @@ describe('useMyProfilePosts', () => {
 
     const { result } = renderHook(
       () => useMyProfilePosts('0xabc', { ownerProfileId: 'viewer-profile' }),
-      { wrapper: createWrapper() },
+      { wrapper },
     );
 
     await waitFor(() => expect(result.current.posts).toHaveLength(2));
@@ -125,8 +133,8 @@ describe('useMyProfilePosts', () => {
   });
 
   it('keeps pending posts off someone else’s profile', async () => {
-    mockCall.mockResolvedValueOnce(mockFeedResponse([mockSpotFeedItem()]));
-    addPendingPost({
+    serve.mockResolvedValueOnce(mockFeedResponse([mockSpotFeedItem()]));
+    addPendingPost(client, {
       ownerProfileId: 'viewer-profile',
       post: {
         id: 'pending-comment-1',
@@ -139,7 +147,7 @@ describe('useMyProfilePosts', () => {
     });
 
     const { result } = renderHook(() => useMyProfilePosts('0xother'), {
-      wrapper: createWrapper(),
+      wrapper,
     });
 
     await waitFor(() => expect(result.current.posts).toHaveLength(1));
@@ -147,38 +155,37 @@ describe('useMyProfilePosts', () => {
   });
 
   it('fetches commented-only posts for the owner address', async () => {
-    mockCall.mockResolvedValueOnce(mockFeedResponse([mockSpotFeedItem()]));
+    serve.mockResolvedValueOnce(mockFeedResponse([mockSpotFeedItem()]));
 
     const { result } = renderHook(() => useMyProfilePosts('0xabc'), {
-      wrapper: createWrapper(),
+      wrapper,
     });
 
     await waitFor(() => expect(result.current.posts).toHaveLength(1));
-    expect(mockCall).toHaveBeenCalledWith('SocialService:fetchTraderFeed', {
-      addressOrId: '0xabc',
-      commentedOnly: true,
-      limit: FEED_PAGE_LIMIT,
+    expect(serve).toHaveBeenCalledWith('/api/v1/traders/0xabc/feed', {
+      commentedOnly: 'true',
+      limit: String(FEED_PAGE_LIMIT),
     });
   });
 
   it('does not fetch when addressOrId is missing', () => {
     const { result } = renderHook(() => useMyProfilePosts(undefined), {
-      wrapper: createWrapper(),
+      wrapper,
     });
 
     expect(result.current.posts).toHaveLength(0);
-    expect(mockCall).not.toHaveBeenCalled();
+    expect(serve).not.toHaveBeenCalled();
   });
 
   it('paginates using the older cursor when loadMore is called', async () => {
-    mockCall
+    serve
       .mockResolvedValueOnce(mockFeedResponse([mockSpotFeedItem()], 'cursor-1'))
       .mockResolvedValueOnce(
         mockFeedResponse([mockSpotFeedItem({ positionId: 'position-2' })]),
       );
 
     const { result } = renderHook(() => useMyProfilePosts('0xabc'), {
-      wrapper: createWrapper(),
+      wrapper,
     });
 
     await waitFor(() => expect(result.current.hasNextPage).toBe(true));
@@ -188,10 +195,9 @@ describe('useMyProfilePosts', () => {
     });
 
     await waitFor(() => expect(result.current.posts.length).toBeGreaterThan(1));
-    expect(mockCall).toHaveBeenLastCalledWith('SocialService:fetchTraderFeed', {
-      addressOrId: '0xabc',
-      commentedOnly: true,
-      limit: FEED_PAGE_LIMIT,
+    expect(serve).toHaveBeenLastCalledWith('/api/v1/traders/0xabc/feed', {
+      commentedOnly: 'true',
+      limit: String(FEED_PAGE_LIMIT),
       olderThan: 'cursor-1',
     });
   });

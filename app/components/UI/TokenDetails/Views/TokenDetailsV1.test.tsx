@@ -38,7 +38,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import type { QuickBuyTarget } from '../../QuickBuy';
 import { useSocialFeed } from '../../SocialFeed';
 import { mapFeedItem } from '../../SocialFeed/utils/mapFeedItem';
-import { TOKEN_HOLDERS_FIXTURE } from '../components/tabs/holders/tokenHolders.fixture';
+import { createTokenHoldersPage } from '#app/core/Social/testUtils';
 import type { SocialV1FeedPost } from '../../SocialFeed/types';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
@@ -140,7 +140,7 @@ const mockUseTokenHolders = jest.requireMock(
  * from the fixture so the row the tab renders is a real mapped position.
  */
 const withHolders = (overrides: Record<string, unknown> = {}) => {
-  const core = TOKEN_HOLDERS_FIXTURE.items[0];
+  const core = createTokenHoldersPage().items[0];
   const item = mapFeedItem(core);
   return mockUseTokenHolders.mockReturnValue(
     holdersState({ rows: [{ item, core }], ...overrides }),

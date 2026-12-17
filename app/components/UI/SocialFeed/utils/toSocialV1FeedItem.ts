@@ -2,7 +2,7 @@ import type {
   FeedItem as CoreFeedItem,
   Position,
   Trade,
-} from '@metamask/social-controllers';
+} from '#app/core/Social';
 import type {
   TraderFeedRow,
   SocialV1FeedItem,

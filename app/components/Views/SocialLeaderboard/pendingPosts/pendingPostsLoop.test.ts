@@ -1,15 +1,13 @@
 // Regression: "Maximum update depth exceeded" after posting. Two mounted
 // surfaces each serve their own object for the same comment, and a stale entry
 // keeps the confirm effect armed, so identity-based confirmation ping-ponged.
-import type { Position } from '@metamask/social-controllers';
-import { renderHook } from '@testing-library/react-native';
+import { createElement, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Position } from '#app/core/Social';
+import { cleanup, renderHook } from '@testing-library/react-native';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
-import {
-  addPendingPost,
-  resetPendingPosts,
-  subscribePendingPosts,
-} from './pendingPostsStore';
+import { addPendingPost, getPendingPostsSnapshot } from './pendingPostsStore';
 import { usePendingPostsOverlay } from './usePendingPostsOverlay';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn(() => true) }));
@@ -18,6 +16,9 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
 }));
 
 const OWNER = 'viewer-profile';
+let client: QueryClient;
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(QueryClientProvider, { client }, children);
 
 const buildPost = (
   id: string,
@@ -32,7 +33,7 @@ const buildPost = (
 });
 
 const addEntry = (commentId: string, positionId: string) =>
-  addPendingPost({
+  addPendingPost(client, {
     ownerProfileId: OWNER,
     post: {
       ...buildPost(`pending-${commentId}`, {
@@ -52,7 +53,13 @@ const servedBy = (surface: string) => [
 ];
 
 describe('pending posts: two surfaces + one stale entry', () => {
-  beforeEach(() => resetPendingPosts());
+  beforeEach(() => {
+    client = new QueryClient();
+  });
+  afterEach(() => {
+    cleanup();
+    client.clear();
+  });
 
   it.each([
     ['with a stale entry', true],
@@ -66,7 +73,8 @@ describe('pending posts: two surfaces + one stale entry', () => {
     addEntry('new-comment', 'position-new');
 
     let notifications = 0;
-    const unsubscribe = subscribePendingPosts(() => {
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated') return;
       notifications += 1;
       if (notifications > 200) {
         // Stands in for React's "Maximum update depth exceeded" so the run
@@ -82,26 +90,33 @@ describe('pending posts: two surfaces + one stale entry', () => {
     const refetch = jest.fn().mockResolvedValue(undefined);
 
     // Profile Posts tab and the Trending feed mounted behind it.
-    renderHook(() =>
-      usePendingPostsOverlay({
-        surface: 'trending',
-        ownerProfileId: OWNER,
-        serverPosts: trendingServer,
-        refetch,
-      }),
-    );
-    expect(() =>
-      renderHook(() =>
+    renderHook(
+      () =>
         usePendingPostsOverlay({
-          surface: 'posts',
+          surface: 'trending',
           ownerProfileId: OWNER,
-          serverPosts: postsServer,
+          serverPosts: trendingServer,
           refetch,
         }),
+      { wrapper },
+    );
+    expect(() =>
+      renderHook(
+        () =>
+          usePendingPostsOverlay({
+            surface: 'posts',
+            ownerProfileId: OWNER,
+            serverPosts: postsServer,
+            refetch,
+          }),
+        { wrapper },
       ),
     ).not.toThrow();
 
     unsubscribe();
+    expect(getPendingPostsSnapshot(client)[0].confirmedPost).toEqual(
+      trendingServer[0],
+    );
     expect(notifications).toBeLessThan(10);
   });
 });

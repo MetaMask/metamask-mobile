@@ -59,6 +59,23 @@ describe('toSocialFeedPosts', () => {
     expect(post.translations).toStrictEqual({ en: 'Hello' });
   });
 
+  it('keeps a legacy trader comment with no engagement', () => {
+    const row = buildRow();
+    Object.assign(row.core, {
+      authorComment: {
+        uid: 'legacy',
+        text: 'Still here',
+        timestamp: 1_700_000_000,
+      },
+    });
+
+    const [post] = toSocialFeedPosts([row]);
+
+    expect(post.commentId).toBe('legacy');
+    expect(post.reactions).toStrictEqual([]);
+    expect(post.userReaction).toBeNull();
+  });
+
   it('keeps a null Call language so the translate control can show', () => {
     const row = buildRow({
       authorComment: {

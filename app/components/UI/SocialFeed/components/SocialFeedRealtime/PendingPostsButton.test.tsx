@@ -5,7 +5,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 
 import { playImpact, playSelection } from '#app/util/haptics';
 import renderWithProvider from '#app/util/test/renderWithProvider';
-import { SOCIAL_FEED_REALTIME_BUFFER_SIZE } from '#app/components/UI/SocialFeed/data/socialFeedRealtime';
+import { SOCIAL_FEED_REALTIME_BUFFER_SIZE } from '#app/core/Social';
 import PendingPostsButton, {
   getPendingPostsAccessibilityLabel,
   getPendingPostsLabelParts,

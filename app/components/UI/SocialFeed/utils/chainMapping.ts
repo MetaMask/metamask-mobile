@@ -1,26 +1,9 @@
-import type { CaipChainId } from '@metamask/utils';
+import { chainNameToId } from '#app/core/Social';
+export { chainNameToId, isSupportedChain } from '#app/core/Social';
 import type { ImageSourcePropType } from 'react-native';
 import { NETWORKS_CHAIN_ID } from '../../../../constants/network';
 import { getNetworkImageSource } from '../../../../util/networks';
 import { HYPERLIQUID_CHAIN_NAME } from './perp';
-
-const CHAIN_NAME_TO_ID: Record<string, CaipChainId> = {
-  ethereum: 'eip155:1',
-  base: 'eip155:8453',
-  arbitrum: 'eip155:42161',
-  optimism: 'eip155:10',
-  polygon: 'eip155:137',
-  linea: 'eip155:59144',
-  bsc: 'eip155:56',
-  solana: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-  robinhood: 'eip155:4663',
-};
-
-export const chainNameToId = (chainName: string): CaipChainId | undefined =>
-  CHAIN_NAME_TO_ID[chainName.toLowerCase()];
-
-export const isSupportedChain = (chainName: string): boolean =>
-  chainName.toLowerCase() in CHAIN_NAME_TO_ID;
 
 /**
  * Social-api `tradeInFlight.chain` slugs the swap-comment DTO accepts.

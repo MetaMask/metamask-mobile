@@ -41,8 +41,10 @@ import type { SocialContentState } from '#app/components/UI/SocialLeaderboard/so
 import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { usePendingPostsOverlay } from '../../../Views/SocialLeaderboard/pendingPosts/usePendingPostsOverlay';
 import { useSocialTabFirstContentTrace } from '../../../Views/SocialLeaderboard/SocialV1View/performance/useSocialTabFirstContentTrace';
-import type { SocialFeedQuery } from '../data/socialFeedSource';
-import { SOCIAL_FEED_REVEAL_BATCH_SIZE } from '../data/socialFeedRealtime';
+import {
+  type SocialFeedQuery,
+  SOCIAL_FEED_REVEAL_BATCH_SIZE,
+} from '#app/core/Social';
 import { useSocialFeed } from '../data/useSocialFeed';
 import { useSocialLivePrices } from '../live/SocialLivePricesContext';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';
@@ -96,7 +98,6 @@ const LIST_DRAW_DISTANCE = {
  * Trending: `scope: 'trending'`) so deep scrolling does not grow memory
  * without bound. Profile and following feeds stay uncapped.
  */
-const SOCIAL_GLOBAL_FEED_MAX_PAGES = 10;
 const SOCIAL_GLOBAL_FEED_SCOPES: ReadonlySet<string> = new Set([
   'all',
   'trending',
@@ -280,6 +281,9 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   scrollTestID,
 }) => {
   const tw = useTailwind();
+  // Perps uses `enabled` for its visible tab and `isActive={false}` to
+  // keep the native refresh control even while that tab is visible.
+  const activeTab = location === 'perps_market_details' || isActive !== false;
   const floatingTabBarInset = useFloatingTabBarInset();
   const isFocused = useIsFocused();
   const networkTier = useNetworkTier();
@@ -337,10 +341,8 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     [isPerformanceEnabled, performanceTab],
   );
 
-  const maxPages =
-    SOCIAL_GLOBAL_FEED_SCOPES.has(scope) && profileId === undefined
-      ? SOCIAL_GLOBAL_FEED_MAX_PAGES
-      : undefined;
+  const windowed =
+    SOCIAL_GLOBAL_FEED_SCOPES.has(scope) && profileId === undefined;
 
   const {
     posts,
@@ -354,14 +356,14 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     dataUpdatedAt,
     realtime: live,
   } = useSocialFeed(query, {
-    enabled: isFocused && !isOffline && enabled,
+    enabled: isFocused && !isOffline && enabled && activeTab,
     realtime,
     paused,
     nearTop,
     holdNewPosts: networkTier === 'SLOW_CELLULAR',
     filterPost,
     performance: fetchPerformance,
-    maxPages,
+    windowed,
   });
   // A disabled query (offline, locked) reports not loading and no error.
   // That is not an empty feed; wait until a fetch has settled.
@@ -406,10 +408,8 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   }, [comparePosts, filterPost, isEntryHidden, overlaidPosts, pinnedPosts]);
   const { showSkeleton, showEmpty, showRetry } = getSocialFeedListState({
     postCount: visiblePosts.length,
-    // Offline, the query is off: placeholders until a first page exists,
-    // rather than claiming there are no trades.
-    isLoading: isLoading || (isOffline && dataUpdatedAt === undefined),
-    error,
+    isLoading: !isOffline && isLoading,
+    error: isOffline ? null : error,
   });
   const state = useMemo(
     () => ({ showSkeleton, showEmpty, showRetry }),
@@ -446,7 +446,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     previousListItemsRef.current = listItems;
     const wasWindowedBelowTop = hadPreviousPageRef.current;
     hadPreviousPageRef.current = hasPreviousPage;
-    if (maxPages === undefined || !wasWindowedBelowTop) {
+    if (!windowed || !wasWindowedBelowTop) {
       return;
     }
     const anchorKey = firstVisiblePostKeyRef.current;
@@ -480,7 +480,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
         })
         .catch(() => undefined);
     }
-  }, [hasPreviousPage, listItems, maxPages]);
+  }, [hasPreviousPage, listItems, windowed]);
 
   const firstContentState: SocialContentState | null =
     visiblePosts.length > 0
@@ -756,8 +756,9 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                     enabled ? (
                       <SocialFeedPlaceholder
                         state={state}
+                        offline={isOffline && dataUpdatedAt === undefined}
                         skeletonCount={
-                          isLowHardware || isOffline
+                          isLowHardware || networkTier === 'SLOW_CELLULAR'
                             ? CONSTRAINED_SKELETON_COUNT
                             : undefined
                         }

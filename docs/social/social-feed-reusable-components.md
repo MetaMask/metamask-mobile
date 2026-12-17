@@ -9,9 +9,9 @@ Work lands in the PR stages below. Tick items off as they merge.
 - A host page renders a filtered feed with one line and no data plumbing:
 
   ```tsx
-  <SocialFeed source={{ kind: 'perp', symbol: market.symbol }} location="perps_market_details" />
-  <SocialFeed source={{ kind: 'token', assetId }} location="token_details" />
-  <SocialFeed source={{ kind: 'trader', addressOrId: profileId }} location="trader_profile" />
+  <SocialFeed scope="all" chains={perpChains} assetIds={marketAssetIds} location="perps_market_details" />
+  <SocialFeed scope="all" chains={tokenChains} assetIds={tokenAssetIds} location="token_details" />
+  <SocialFeed scope="all" profileId={profileId} location="trader_profile" />
   ```
 
 - One data layer for every feed variant, instead of one hand-written infinite query per surface.
@@ -21,7 +21,7 @@ Work lands in the PR stages below. Tick items off as they merge.
 
 | Topic                                                       | Decision                                                                                                                                                                         |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Component input                                             | A single `source` prop typed as a discriminated union (see below), not `type` + `address`.                                                                                       |
+| Component input                                             | Pass `SocialFeedQuery` fields as props. Memoize the `chains` and `assetIds` arrays.                                                                                              |
 | Mocked enrichment (`*` values, verified badge, copy counts) | Hidden on host pages: those fields render only when a real value exists (null/undefined check). Social V1 keeps showing the mocked values so devs can see what is still missing. |
 | Perp markets listed on several HIP-3 DEXs                   | Fetch the related markets too (`xyz:NVDA` also shows `cash:NVDA`, …).                                                                                                            |
 | Empty feed on a host page                                   | Show a "No trades yet" message.                                                                                                                                                  |
@@ -33,7 +33,7 @@ Work lands in the PR stages below. Tick items off as they merge.
 
 ## API facts the design relies on
 
-All three routes return the same `FeedResponse` / `FeedItem` shape, so one mapper serves every source.
+All three routes return the same `FeedResponse` / `FeedItem` shape, so one mapper serves every source. Mobile sends an authenticated request for every feed to include viewer-specific data such as `userReaction`.
 
 | Source          | Route                                                                                                | Auth                                       |
 | --------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------ |
@@ -56,13 +56,7 @@ There is no "all DEXs" perp query: `xyz:NVDA` and `cash:NVDA` are separate feeds
 
 ## Target API
 
-```ts
-export type SocialFeedSource =
-  | { kind: 'all'; audience: 'all' | 'following' }
-  | { kind: 'token'; assetId: CaipAssetType }
-  | { kind: 'perp'; symbol: string }
-  | { kind: 'trader'; addressOrId: string; commentedOnly?: boolean };
-```
+Import `SocialFeedQuery` and `SocialFeedSource` from `#app/core/Social`. The component takes a `scope` and optional chain, asset, profile and comment filters. The hook also accepts legacy `token`, `perp` and `trader` sources for the dedicated routes.
 
 - `token` takes a CAIP-19 asset id because Token details already has one, and it carries chain, address and the Solana form in one value. A native asset (`slip44`) resolves to the global feed filtered to its chain; unsupported chains have no feed.
 - `perp` is separate from `token` for caller ergonomics (the Perps page has a symbol, not a chain); internally it becomes a token-route request on `hyperliquid`.
@@ -70,25 +64,23 @@ export type SocialFeedSource =
 
 Layers, top to bottom:
 
-1. `<SocialFeed source location />` — the drop-in. No scroll container of its own; self-gates on the feature flag; shows skeleton, error/retry, "No trades yet", then every loaded page. Loads the next page when its footer comes into view inside the host scroll.
+1. `<SocialFeed {...query} location={location} />` — the drop-in. Content mode uses the host scroll and loads the next page when its footer comes into view. Virtualized mode owns its list.
 2. `SocialFeedPostList` / `SocialFeedPostShell` — presentational cards.
 3. `useSocialFeed(source, options)` — data hook: posts plus pagination state.
-4. `toSocialFeedRequest(source)` / `socialFeedQueries` — identifier normalisation, query keys, fetchers.
+4. `toSocialFeedRequest(source)` / `socialFeedOptions` from `#app/core/Social` — identifier normalisation, scoped query keys, pagination and fetches. See the [Social data layer](../../app/core/Social/README.md).
 
 ## PR stages
 
 ### PR 1 — Shared data layer
 
-No UI change. Lands in `app/components/Views/SocialLeaderboard/SocialFeed/`; PR 2 moves the folder to `app/components/UI/SocialFeed/` together with the mappers it depends on.
+The shared data layer lives in `app/core/Social/`. Presentation hooks and mappers live in `app/components/UI/SocialFeed/`.
 
 - [x] `SocialFeedSource` type and `toSocialFeedRequest(source)` with the identifier rules above (CAIP-19 parsing, EVM lowercase, Solana/perp exact, native asset → chain-filtered global feed, unsupported chain → `null`).
-- [x] `socialFeedQueries`: one query-key rule (`[messengerAction, { ...requestOptions, limit }]`) and one typed fetcher per messenger action.
+- [x] `socialFeedOptions`: equivalent requests share one React Query entry within a viewer session. The key includes the normalised request and page size.
 - [x] `useSocialFeed(source | null, { enabled, pageSize })` returning `{ posts, rows, isLoading, isFetchingNextPage, hasNextPage, loadMore, error, refresh, dataUpdatedAt }`, with the unlock gate, no focus/reconnect refetch, refresh-to-first-page and Sentry telemetry in one place.
 - [x] `socialFeedSourceFromAsset({ chain, tokenAddress, tokenSymbol })` so any feed row or hot-token chip can build its own source (perps key on `tokenSymbol`).
-- [x] Rebuild `useSocialV1TokenFeed` and `useMyProfilePosts` on `useSocialFeed` (public signatures unchanged); remove the per-surface query helpers they replaced.
-- [x] `patchFeedCommentEngagementInCache` patches every feed cache (global, token, trader). It used to skip token-feed caches, so a reaction made in a token-filtered view went stale.
-- [x] Global feed key includes the page size so it stays shared between V0, V1 and `useSocialFeed`.
-- Trending / Following stay on `useTraderFeed` until PR 4 rewrites that page.
+- [x] Reuse `useSocialFeed` for `useMyProfilePosts` and token-filtered feeds.
+- [x] `changeCommentReaction` updates matching global, token and trader feeds for the current viewer.
 
 ### PR 2 — Move the feed into a shared module
 
@@ -97,7 +89,7 @@ Mostly file moves; no behaviour change. The move is its own commit so it can be 
 - [x] Create `app/components/UI/SocialFeed/` with a public `index.ts`. Perps and Token details live under `app/components/UI/`, and ADR 0020 keeps routes from reaching into each other's internals. The module imports nothing from `app/components/Views/`.
 - [x] Move the data layer, `mapFeedItem`, `toSocialV1FeedItem`, `wrapLiveFeedPosts` (renamed to `toSocialFeedPosts`; it is the production mapper, not a mock), reactions, the card components, the moderation sheet, `PositionTokenAvatar`, and their test fixtures.
 - [x] Move the shared social helpers the cards need (`formatters`, `chainMapping`, `perp`, `tradeAction`, `tradeTimestamp`, `klipyGifComment`) to `UI/SocialFeed/utils/`. They stay under `components/` rather than `app/util/` because `formatters` and `PositionTokenAvatar` depend on Perps and Bridge UI code.
-- [x] Move symbols the feed needed from route files into the module: `TraderFeedRow` and the mapped `FeedItem` types (`types.ts`), `FEED_PAGE_LIMIT` and `toFeedScope` (`data/`), and the trader-cohort constants (`utils/traderStats.ts`). Social V1 page-only types stay in `SocialV1View/feed/types.ts`.
+- [x] Move symbols the feed needed from route files into the module: `TraderFeedRow` and the mapped `FeedItem` types (`types.ts`) and the trader-cohort constants (`utils/traderStats.ts`). `#app/core/Social` owns `FEED_PAGE_LIMIT` and feed request types. Social V1 page-only types stay in `SocialV1View/feed/types.ts`.
 - [x] Move `TraderAvatar` out of `Views/Homepage`. Fourteen route-isolation suppressions that only covered these imports are gone.
 - [x] Extract `SocialFeedSkeleton`, `SocialFeedError` and a new `SocialFeedEmpty` ("No trades yet") from `EmptyShellTabPage`.
 - [x] Make `SocialEntryOptionsProvider` nest-safe (reuse an outer provider if one exists) so every feed gets working Hide / Block / Report.
@@ -113,10 +105,10 @@ Mostly file moves; no behaviour change. The move is its own commit so it can be 
 
 No "See all" screen and no new route. Perps market details and Token details already scroll, so a feed with its own scroll view would nest two scrollers. `<SocialFeed>` renders posts only. A footer sentinel calls `loadMore` when the host scroll brings it on screen, the same way Trending already pages from its own scroll end.
 
-- [x] `<SocialFeed source location title />`. Requests a normal page, then the next page when the footer is visible. Shows skeleton, error/retry, "No trades yet", then every loaded post. Mounts `SocialFeedSurfaceProvider` so invented values stay hidden. No `maxItems`. Hidden entirely while the social flag is off.
+- [x] `<SocialFeed {...query} location={location} title={title} />`. Requests a normal page, then the next page when the footer is visible. Shows skeleton, error/retry, "No trades yet", then every loaded post. Mounts `SocialFeedSurfaceProvider` so invented values stay hidden. No `maxItems`. Hidden entirely while the social flag is off.
 - [x] Rewrite `EmptyShellTabPage` as a composition on `useSocialFeed`: the selected hot-token chip becomes a `source`, and `HotTokensCarousel` becomes selection-only (drops `onTokenFeedChange` and the page's manual state syncing).
-- [x] Perp chips use the server feed through the `perp` source, instead of filtering loaded posts on the client. The chip's avatar chain and `symbol` (the raw market id) go to `socialFeedSourceFromAsset`.
-- [x] Move `useSocialV1Feed` onto `useSocialFeed({ kind: 'all' })`; composed posts stay a Trending-only layer.
+- [x] Perp chips use the server feed instead of filtering loaded posts on the client. `toFeedAssetId` maps the avatar chain, token address and raw market symbol to an asset filter.
+- [x] Use `useSocialFeed` with the selected feed scope; composed posts stay a Trending-only layer.
 
 ### PR 5 — Related perp markets
 
@@ -131,9 +123,9 @@ No "See all" screen and no new route. Perps market details and Token details alr
 
 ### PR 6 — Host integrations
 
-- [ ] Perps market details: `<SocialFeed source={{ kind: 'perp', symbol }} location="perps_market_details" />` at the bottom of the existing scroll, behind the social and perps feature flags.
-- [ ] Token details: `<SocialFeed source={{ kind: 'token', assetId }} location="token_details" />` in the existing scroll, behind the social feature flag. Native assets show their chain's feed; unsupported chains show nothing. The section title for a native asset should read as the chain's activity, since posts are not specific to ETH or SOL.
-- [ ] Trader profile: `<SocialFeed source={{ kind: 'trader', addressOrId }} location="trader_profile" />`.
+- [ ] Perps market details: filter by the market asset and Hyperliquid chain behind the social and perps feature flags.
+- [ ] Token details: filter by the token asset and chain in the existing scroll, behind the social feature flag.
+- [ ] Trader profile: filter by `profileId`.
 - [ ] Component view tests on each host covering loading, empty, error and populated states.
 
 ## Open questions

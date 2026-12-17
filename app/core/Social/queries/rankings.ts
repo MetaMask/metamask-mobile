@@ -1,4 +1,3 @@
-import { SocialApiError, SocialHttpError } from '../client/SocialApiError';
 import { queryOptions } from '@tanstack/react-query';
 import type { FetchLeaderboardOptions } from '../client/types';
 import { getSocialScope } from '../session';
@@ -41,8 +40,3 @@ export const quoteTokensOptions = (scope = getSocialScope()) =>
       return socialApiClient.fetchQuoteTokens(options);
     }),
   });
-
-export const isFeedUnavailable = (error: unknown): boolean =>
-  (error instanceof SocialHttpError &&
-    [401, 403, 404, 410].includes(error.httpStatus)) ||
-  (error instanceof SocialApiError && error.kind === 'auth');

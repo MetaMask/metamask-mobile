@@ -42,6 +42,8 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import {
   clearLeaderboardApiMock,
+  getLeaderboardMessengerSpy,
+  getSocialRequestSpy,
   setupLeaderboardApiMock,
 } from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import ClipboardManager from '../../../../core/ClipboardManager';
@@ -85,7 +87,8 @@ const serveQuoteTokens = (
   response: Promise<QuoteTokensResponse>,
   options?: Parameters<typeof setupLeaderboardApiMock>[0],
 ): jest.SpyInstance => {
-  const messenger = setupLeaderboardApiMock(options);
+  setupLeaderboardApiMock(options);
+  const messenger = getLeaderboardMessengerSpy();
   const delegate = messenger.getMockImplementation();
   messenger.mockImplementation((action: string, ...args: unknown[]) =>
     action === 'SocialService:fetchQuoteTokens'
@@ -734,7 +737,11 @@ describeForPlatforms('TokenDetailsV1', () => {
   it('queries Feed on first activation and keeps its empty state without showing Holders', async () => {
     setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
     __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
-    const messenger = serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+    serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+    const feedRequests = () =>
+      getSocialRequestSpy()
+        .mock.calls.map(([{ url }]) => new URL(url))
+        .filter(({ pathname }) => pathname === '/api/v1/feed');
 
     try {
       const { findByTestId, getByTestId, queryByTestId } =
@@ -743,22 +750,17 @@ describeForPlatforms('TokenDetailsV1', () => {
           tabConfigOrder: ['overview', 'feed', 'holders'],
         });
       await findByTestId(TokenDetailsIds.tab('feed'));
-      expect(messenger).not.toHaveBeenCalledWith(
-        'SocialService:fetchFeed',
-        expect.anything(),
-      );
+      expect(feedRequests()).toHaveLength(0);
 
       fireEvent.press(getByTestId(TokenDetailsIds.tab('feed')));
 
       expect(await findByTestId(TokenDetailsIds.feed.empty)).toBeOnTheScreen();
-      expect(messenger).toHaveBeenCalledWith(
-        'SocialService:fetchFeed',
-        expect.objectContaining({
-          scope: 'all',
-          chains: ['eip155:1'],
-          assetIds: [TOKEN_DETAILS_V1_ASSET_ID],
-        }),
-      );
+      const [{ searchParams }] = feedRequests();
+      expect(searchParams.get('scope')).toBe('all');
+      expect(searchParams.getAll('chains')).toEqual(['eip155:1']);
+      expect(searchParams.getAll('assetIds')).toEqual([
+        TOKEN_DETAILS_V1_ASSET_ID,
+      ]);
       expect(
         queryByTestId(TokenDetailsIds.tab('holders')),
       ).not.toBeOnTheScreen();

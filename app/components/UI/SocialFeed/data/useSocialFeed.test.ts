@@ -2,24 +2,25 @@ import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   hashKey,
-  hydrate,
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
-import { useLogSocialQueryError } from '../../../../util/social/socialServiceTelemetry';
-import { FEED_CAIP2_CHAINS } from './feed-constants';
-import { FEED_PAGE_LIMIT, buildSocialFeedQueryKey } from './socialFeedQueries';
+import {
+  cachePolicy,
+  sharedPostOptions,
+  FEED_CAIP2_CHAINS,
+  FEED_PAGE_LIMIT,
+  buildSocialFeedQueryKey,
+  toSocialFeedRequest,
+  type SocialFeedQuery,
+  type SocialFeedSource,
+} from '#app/core/Social';
 import {
   mockFeedResponse,
   mockPerpFeedItem,
   mockSpotFeedItem,
 } from '../mocks/coreFeed.mock';
-import {
-  toSocialFeedRequest,
-  type SocialFeedQuery,
-  type SocialFeedSource,
-} from './socialFeedSource';
 import { useSocialFeed } from './useSocialFeed';
 import {
   useSocialFeedRealtime,
@@ -31,7 +32,32 @@ import { mapFeedItem } from '../utils/mapFeedItem';
 import { toSocialFeedPosts } from '../utils/toSocialFeedPosts';
 import { measureSocialDataFetch } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
-const mockCall = jest.fn();
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
+const serve = jest.fn();
+const clients = new Set<QueryClient>();
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: { context: {}, controllerMessenger: {} },
+}));
+jest.mock('#app/core/ReactQueryService', () => ({
+  __esModule: true,
+  default: {
+    queryClient: new (jest.requireActual(
+      '@tanstack/react-query',
+    ).QueryClient)(),
+  },
+}));
+jest.mock('#app/hooks/useNetworkTier', () => ({ useNetworkTier: () => null }));
+afterEach(() => {
+  clients.forEach((client) => client.clear());
+  clients.clear();
+  clearSocialTestSession();
+  jest.restoreAllMocks();
+});
 
 jest.mock('./useSocialFeedRealtime', () => {
   const actual = jest.requireActual('./useSocialFeedRealtime');
@@ -41,29 +67,8 @@ jest.mock('./useSocialFeedRealtime', () => {
   };
 });
 
-jest.mock('../../../../core/Engine', () => ({
-  __esModule: true,
-  default: {
-    controllerMessenger: {
-      _brand: 'rootMessenger',
-      call(this: unknown, ...args: unknown[]) {
-        if (!this || (this as { _brand?: string })._brand !== 'rootMessenger') {
-          throw new TypeError("Cannot read property 'getAction' of undefined");
-        }
-        return mockCall(...args);
-      },
-    },
-  },
-}));
-
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => true),
-}));
-
-jest.mock('../../../../util/social/socialServiceTelemetry', () => ({
-  useLogSocialQueryError: jest.fn(),
-  formatSocialQueryErrorMessage: (error: unknown) =>
-    error ? (error instanceof Error ? error.message : String(error)) : null,
 }));
 
 jest.mock('#app/components/UI/SocialLeaderboard/socialPerformance', () => ({
@@ -73,7 +78,6 @@ jest.mock('#app/components/UI/SocialLeaderboard/socialPerformance', () => ({
 }));
 
 const mockUseSelector = jest.mocked(useSelector);
-const mockUseLogSocialQueryError = jest.mocked(useLogSocialQueryError);
 const mockUseSocialFeedRealtime = jest.mocked(useSocialFeedRealtime);
 const mockMeasureSocialDataFetch = jest.mocked(measureSocialDataFetch);
 
@@ -81,6 +85,7 @@ const createWrapper = (staleTime = 0) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime } },
   });
+  clients.add(client);
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
   return { client, wrapper };
@@ -98,12 +103,37 @@ const newerItem = mockSpotFeedItem({
 });
 
 describe('useSocialFeed', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
     mockUseSelector.mockReturnValue(true);
+    await setupSocialTestSession();
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const { pathname, searchParams } = new URL(String(input));
+      const params = {
+        ...Object.fromEntries(searchParams),
+        ...(searchParams.has('chains') && {
+          chains: searchParams.getAll('chains'),
+        }),
+        ...(searchParams.has('assetIds') && {
+          assetIds: searchParams.getAll('assetIds'),
+        }),
+      };
+      return jsonResponse(await serve(pathname, params));
+    });
     mockUseSocialFeedRealtime.mockImplementation(
       jest.requireActual('./useSocialFeedRealtime').useSocialFeedRealtime,
     );
+  });
+
+  it('overwrites a cached shared post on a later HTTP 404', async () => {
+    const { client } = createWrapper();
+    const options = sharedPostOptions('comment-1');
+    client.setQueryData(options.queryKey, mockSpotFeedItem());
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({}, 404));
+
+    await client.fetchQuery({ ...options, staleTime: 0 });
+
+    expect(client.getQueryData(options.queryKey)).toBeNull();
   });
 
   it('stays idle for a null source', () => {
@@ -111,7 +141,7 @@ describe('useSocialFeed', () => {
       wrapper: createWrapper().wrapper,
     });
 
-    expect(mockCall).not.toHaveBeenCalled();
+    expect(serve).not.toHaveBeenCalled();
     expect(result.current.posts).toEqual([]);
     expect(result.current.isLoading).toBe(false);
     expect(result.current.hasNextPage).toBe(false);
@@ -125,7 +155,7 @@ describe('useSocialFeed', () => {
       { wrapper: createWrapper().wrapper },
     );
 
-    expect(mockCall).not.toHaveBeenCalled();
+    expect(serve).not.toHaveBeenCalled();
     expect(result.current.isLoading).toBe(false);
   });
 
@@ -136,7 +166,7 @@ describe('useSocialFeed', () => {
       wrapper: createWrapper().wrapper,
     });
 
-    expect(mockCall).not.toHaveBeenCalled();
+    expect(serve).not.toHaveBeenCalled();
   });
 
   it('does not fetch when disabled', () => {
@@ -144,11 +174,11 @@ describe('useSocialFeed', () => {
       wrapper: createWrapper().wrapper,
     });
 
-    expect(mockCall).not.toHaveBeenCalled();
+    expect(serve).not.toHaveBeenCalled();
   });
 
   it('fetches a token source with the normalised contract and page size', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
+    serve.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
 
     const { result } = renderHook(
       () =>
@@ -164,18 +194,19 @@ describe('useSocialFeed', () => {
     );
 
     await waitFor(() => expect(result.current.posts).toHaveLength(1));
-    expect(mockCall).toHaveBeenCalledWith('SocialService:fetchTokenFeed', {
-      chain: 'ethereum',
-      contractAddress: '0x910037dc20fbdf3a347979a9553f3b8100b5efeb',
-      limit: 3,
-    });
+    expect(serve).toHaveBeenCalledWith(
+      '/api/v1/tokens/ethereum/0x910037dc20fbdf3a347979a9553f3b8100b5efeb/feed',
+      {
+        limit: '3',
+      },
+    );
     expect(result.current.rows[0]?.core.positionId).toBe('pos-spot-1');
     expect(result.current.posts[0]?.item.asset.symbol).toBe('PEPE');
     expect(result.current.dataUpdatedAt).toEqual(expect.any(Number));
   });
 
   it('loads every trader on the chain for a native asset', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([olderItem, newerItem]));
+    serve.mockResolvedValue(mockFeedResponse([olderItem, newerItem]));
 
     const { result } = renderHook(
       () =>
@@ -187,10 +218,10 @@ describe('useSocialFeed', () => {
     );
 
     await waitFor(() => expect(result.current.rows).toHaveLength(2));
-    expect(mockCall).toHaveBeenCalledWith('SocialService:fetchFeed', {
+    expect(serve).toHaveBeenCalledWith('/api/v1/feed', {
       scope: 'leaderboard',
       chains: ['eip155:1'],
-      limit: 3,
+      limit: '3',
     });
     expect(result.current.rows.map((row) => row.core.positionId)).toEqual([
       'newer',
@@ -199,7 +230,7 @@ describe('useSocialFeed', () => {
   });
 
   it('defaults to the shared feed page size', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([]));
+    serve.mockResolvedValue(mockFeedResponse([]));
 
     renderHook(
       () => useSocialFeed({ kind: 'trader', addressOrId: 'profile-1' }),
@@ -207,19 +238,18 @@ describe('useSocialFeed', () => {
     );
 
     await waitFor(() =>
-      expect(mockCall).toHaveBeenCalledWith('SocialService:fetchTraderFeed', {
-        addressOrId: 'profile-1',
-        limit: FEED_PAGE_LIMIT,
+      expect(serve).toHaveBeenCalledWith('/api/v1/traders/profile-1/feed', {
+        limit: String(FEED_PAGE_LIMIT),
       }),
     );
   });
 
   it('does not refetch on focus or reconnect', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([]));
+    serve.mockResolvedValue(mockFeedResponse([]));
     const { client, wrapper } = createWrapper();
 
     renderHook(() => useSocialFeed(perpSource), { wrapper });
-    await waitFor(() => expect(mockCall).toHaveBeenCalled());
+    await waitFor(() => expect(serve).toHaveBeenCalled());
 
     const observer = client.getQueryCache().getAll()[0]?.observers[0];
     expect(observer?.options.refetchOnWindowFocus).toBe(false);
@@ -227,7 +257,7 @@ describe('useSocialFeed', () => {
   });
 
   it('shares one cache entry between sources that normalise to the same request', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
+    serve.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
     const { client, wrapper } = createWrapper();
 
     const { result } = renderHook(
@@ -246,7 +276,7 @@ describe('useSocialFeed', () => {
 
     await waitFor(() => expect(result.current.lowercase.posts).toHaveLength(1));
     expect(result.current.checksummed.posts).toHaveLength(1);
-    expect(mockCall).toHaveBeenCalledTimes(1);
+    expect(serve).toHaveBeenCalledTimes(1);
     expect(client.getQueryCache().getAll()).toHaveLength(1);
   });
 
@@ -258,24 +288,24 @@ describe('useSocialFeed', () => {
     ] as const;
 
     it('sends assetIds with the chains on the global feed', async () => {
-      mockCall.mockResolvedValue(mockFeedResponse([]));
+      serve.mockResolvedValue(mockFeedResponse([]));
 
       renderHook(() => useSocialFeed({ ...trendingQuery, assetIds }), {
         wrapper: createWrapper().wrapper,
       });
 
       await waitFor(() =>
-        expect(mockCall).toHaveBeenCalledWith('SocialService:fetchFeed', {
+        expect(serve).toHaveBeenCalledWith('/api/v1/feed', {
           scope: 'trending',
           chains: [...FEED_CAIP2_CHAINS],
           assetIds: [...assetIds],
-          limit: FEED_PAGE_LIMIT,
+          limit: String(FEED_PAGE_LIMIT),
         }),
       );
     });
 
     it('sends the trader and commented-only options', async () => {
-      mockCall.mockResolvedValue(mockFeedResponse([]));
+      serve.mockResolvedValue(mockFeedResponse([]));
 
       renderHook(
         () =>
@@ -288,18 +318,18 @@ describe('useSocialFeed', () => {
       );
 
       await waitFor(() =>
-        expect(mockCall).toHaveBeenCalledWith('SocialService:fetchFeed', {
+        expect(serve).toHaveBeenCalledWith('/api/v1/feed', {
           scope: 'all',
           chains: [...FEED_CAIP2_CHAINS],
           profileId: 'profile-1',
-          commentedOnly: true,
-          limit: FEED_PAGE_LIMIT,
+          commentedOnly: 'true',
+          limit: String(FEED_PAGE_LIMIT),
         }),
       );
     });
 
     it('keys the cache on assetIds', async () => {
-      mockCall.mockResolvedValue(mockFeedResponse([]));
+      serve.mockResolvedValue(mockFeedResponse([]));
       const { client, wrapper } = createWrapper();
       const filteredQuery: SocialFeedQuery = { ...trendingQuery, assetIds };
 
@@ -311,7 +341,7 @@ describe('useSocialFeed', () => {
         { wrapper },
       );
 
-      await waitFor(() => expect(mockCall).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(serve).toHaveBeenCalledTimes(2));
       const filteredRequest = toSocialFeedRequest(filteredQuery);
       if (!filteredRequest) {
         throw new Error('Expected a request for the global feed');
@@ -326,7 +356,7 @@ describe('useSocialFeed', () => {
     });
 
     it('omits an empty assetIds filter and shares the unfiltered entry', async () => {
-      mockCall.mockResolvedValue(mockFeedResponse([]));
+      serve.mockResolvedValue(mockFeedResponse([]));
       const { client, wrapper } = createWrapper();
 
       renderHook(() => useSocialFeed({ ...trendingQuery, assetIds: [] }), {
@@ -334,17 +364,17 @@ describe('useSocialFeed', () => {
       });
 
       await waitFor(() =>
-        expect(mockCall).toHaveBeenCalledWith('SocialService:fetchFeed', {
+        expect(serve).toHaveBeenCalledWith('/api/v1/feed', {
           scope: 'trending',
           chains: [...FEED_CAIP2_CHAINS],
-          limit: FEED_PAGE_LIMIT,
+          limit: String(FEED_PAGE_LIMIT),
         }),
       );
       expect(client.getQueryCache().getAll()[0]?.queryHash).toBe(
         hashKey(
           buildSocialFeedQueryKey(
             {
-              action: 'SocialService:fetchFeed',
+              action: 'fetchFeed',
               options: { scope: 'trending', chains: FEED_CAIP2_CHAINS },
             },
             FEED_PAGE_LIMIT,
@@ -355,14 +385,14 @@ describe('useSocialFeed', () => {
 
     it('streams the scope while filtering by asset and keeps new posts to those assets', async () => {
       mockUseSocialFeedRealtime.mockReturnValue(null);
-      mockCall.mockResolvedValue(mockFeedResponse([]));
+      serve.mockResolvedValue(mockFeedResponse([]));
 
       renderHook(
         () => useSocialFeed({ scope: 'all', assetIds }, { realtime: true }),
         { wrapper: createWrapper().wrapper },
       );
 
-      await waitFor(() => expect(mockCall).toHaveBeenCalled());
+      await waitFor(() => expect(serve).toHaveBeenCalled());
       const options = mockUseSocialFeedRealtime.mock.lastCall?.[1];
       expect(options?.realtimeScope).toBe('all');
       expect(options?.streamKey).toContain(assetIds[0]);
@@ -371,23 +401,10 @@ describe('useSocialFeed', () => {
       ).toBe(true);
       expect(options?.matchesItem?.(mockSpotFeedItem())).toBe(false);
     });
-
-    it('keeps the pages fresh for the staleTime it is given', async () => {
-      mockCall.mockResolvedValue(mockFeedResponse([]));
-      const { client, wrapper } = createWrapper();
-
-      renderHook(() => useSocialFeed(trendingQuery, { staleTime: Infinity }), {
-        wrapper,
-      });
-      await waitFor(() => expect(mockCall).toHaveBeenCalled());
-
-      const observer = client.getQueryCache().getAll()[0]?.observers[0];
-      expect(observer?.options.staleTime).toBe(Infinity);
-    });
   });
 
   it('sorts the global feed newest first', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([olderItem, newerItem]));
+    serve.mockResolvedValue(mockFeedResponse([olderItem, newerItem]));
 
     const { result } = renderHook(
       () => useSocialFeed({ scope: 'leaderboard' }),
@@ -402,7 +419,7 @@ describe('useSocialFeed', () => {
   });
 
   it('keeps the API order on a scoped feed', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([olderItem, newerItem]));
+    serve.mockResolvedValue(mockFeedResponse([olderItem, newerItem]));
 
     const { result } = renderHook(() => useSocialFeed(perpSource), {
       wrapper: createWrapper().wrapper,
@@ -419,7 +436,7 @@ describe('useSocialFeed', () => {
     let resolveNextPage: (
       value: ReturnType<typeof mockFeedResponse>,
     ) => void = () => undefined;
-    mockCall.mockImplementation(
+    serve.mockImplementation(
       (_action: string, options: { olderThan?: string }) => {
         if (options.olderThan) {
           return new Promise((resolve) => {
@@ -443,117 +460,45 @@ describe('useSocialFeed', () => {
     act(() => {
       result.current.loadMore();
     });
-    expect(mockCall).toHaveBeenCalledTimes(2);
-    expect(mockCall).toHaveBeenLastCalledWith('SocialService:fetchTokenFeed', {
-      chain: 'hyperliquid',
-      contractAddress: 'BTC',
-      limit: FEED_PAGE_LIMIT,
-      olderThan: 'cursor-1',
-    });
+    expect(serve).toHaveBeenCalledTimes(2);
+    expect(serve).toHaveBeenLastCalledWith(
+      '/api/v1/tokens/hyperliquid/BTC/feed',
+      {
+        limit: String(FEED_PAGE_LIMIT),
+        olderThan: 'cursor-1',
+      },
+    );
 
     await act(async () => {
       resolveNextPage(mockFeedResponse([olderItem]));
     });
     await waitFor(() => expect(result.current.posts).toHaveLength(2));
 
-    mockCall.mockClear();
-    mockCall.mockResolvedValue(mockFeedResponse([newerItem]));
+    serve.mockClear();
+    serve.mockResolvedValue(mockFeedResponse([newerItem]));
     await act(async () => {
       await result.current.refresh();
     });
 
-    expect(mockCall).toHaveBeenCalledTimes(1);
-    expect(mockCall).toHaveBeenCalledWith('SocialService:fetchTokenFeed', {
-      chain: 'hyperliquid',
-      contractAddress: 'BTC',
-      limit: FEED_PAGE_LIMIT,
+    expect(serve).toHaveBeenCalledTimes(1);
+    expect(serve).toHaveBeenCalledWith('/api/v1/tokens/hyperliquid/BTC/feed', {
+      limit: String(FEED_PAGE_LIMIT),
     });
     await waitFor(() => expect(result.current.posts).toHaveLength(1));
   });
 
-  it('surfaces a fetch error, logs it, and does not page further', async () => {
-    mockCall.mockRejectedValue(new Error('feed down'));
+  it('surfaces a sanitized fetch error and does not page further', async () => {
+    jest.mocked(globalThis.fetch).mockResolvedValueOnce(jsonResponse({}, 429));
 
     const { result } = renderHook(() => useSocialFeed(perpSource), {
       wrapper: createWrapper().wrapper,
     });
 
-    await waitFor(() => expect(result.current.error).toBe('feed down'));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
     expect(result.current.hasNextPage).toBe(false);
     expect(result.current.posts).toEqual([]);
-    expect(mockUseLogSocialQueryError).toHaveBeenLastCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        operation: 'fetch_token_feed',
-        source: 'useSocialFeed',
-        queryParams: { chain: 'hyperliquid', contractAddress: 'BTC' },
-      }),
-    );
-
     result.current.loadMore();
-    expect(mockCall).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps paginated posts when a plain feed page hydrates under the service key', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
-    const { client, wrapper } = createWrapper();
-    const source: SocialFeedSource = {
-      kind: 'trader',
-      addressOrId: '0xabc',
-      commentedOnly: true,
-    };
-    const request = toSocialFeedRequest(source);
-    if (!request) {
-      throw new Error('trader source did not resolve to a feed request');
-    }
-    const infiniteKey = buildSocialFeedQueryKey(request, FEED_PAGE_LIMIT);
-    const serviceKey = [
-      'SocialService:fetchTraderFeed',
-      { addressOrId: '0xabc', commentedOnly: true, limit: FEED_PAGE_LIMIT },
-    ] as const;
-    const hydratedPage = mockFeedResponse([
-      mockSpotFeedItem({ positionId: 'hydrated-page' }),
-    ]);
-
-    const { result } = renderHook(() => useSocialFeed(source), { wrapper });
-
-    await waitFor(() => expect(result.current.posts).toHaveLength(1));
-
-    act(() => {
-      hydrate(client, {
-        queries: [
-          {
-            queryHash: hashKey(serviceKey),
-            queryKey: [...serviceKey],
-            dehydratedAt: Date.now() + 60_000,
-            state: {
-              data: hydratedPage,
-              dataUpdateCount: 1,
-              dataUpdatedAt: Date.now() + 60_000,
-              error: null,
-              errorUpdateCount: 0,
-              errorUpdatedAt: 0,
-              fetchFailureCount: 0,
-              fetchFailureReason: null,
-              fetchMeta: null,
-              isInvalidated: false,
-              status: 'success',
-              fetchStatus: 'idle',
-            },
-          },
-        ],
-      });
-    });
-
-    expect(hashKey(serviceKey)).not.toBe(hashKey(infiniteKey));
-    expect(result.current.posts).toHaveLength(1);
-    expect(result.current.error).toBeNull();
-    expect(client.getQueryData(infiniteKey)).toEqual(
-      expect.objectContaining({
-        pages: [expect.objectContaining({ items: expect.any(Array) })],
-      }),
-    );
-    expect(client.getQueryData(serviceKey)).toEqual(hydratedPage);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing on refresh or load-more without a source', async () => {
@@ -564,11 +509,11 @@ describe('useSocialFeed', () => {
     await result.current.refresh();
     result.current.loadMore();
 
-    expect(mockCall).not.toHaveBeenCalled();
+    expect(serve).not.toHaveBeenCalled();
   });
 
   it('applies filterPost to the posts but not the rows', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([olderItem, newerItem]));
+    serve.mockResolvedValue(mockFeedResponse([olderItem, newerItem]));
     const filterPost = (post: SocialV1FeedPost) =>
       post.position?.positionId === 'older';
 
@@ -589,13 +534,13 @@ describe('useSocialFeed', () => {
     };
 
     it('keeps realtime off and omits its state by default', async () => {
-      mockCall.mockResolvedValue(mockFeedResponse([]));
+      serve.mockResolvedValue(mockFeedResponse([]));
 
       const { result } = renderHook(() => useSocialFeed(trendingSource), {
         wrapper: createWrapper().wrapper,
       });
 
-      await waitFor(() => expect(mockCall).toHaveBeenCalled());
+      await waitFor(() => expect(serve).toHaveBeenCalled());
       expect(mockUseSocialFeedRealtime).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.objectContaining({ realtimeScope: null }),
@@ -666,7 +611,7 @@ describe('useSocialFeed', () => {
         },
       };
       mockUseSocialFeedRealtime.mockReturnValue(live);
-      mockCall.mockResolvedValue(mockFeedResponse([]));
+      serve.mockResolvedValue(mockFeedResponse([]));
 
       const { result } = renderHook(
         () => useSocialFeed(trendingSource, { realtime: true }),
@@ -677,18 +622,18 @@ describe('useSocialFeed', () => {
       expect(result.current.realtime).toBe(live.realtime);
     });
 
-    it('never marks the pages stale while streaming', async () => {
+    it('uses the named HTTP policy while streaming', async () => {
       mockUseSocialFeedRealtime.mockReturnValue(null);
-      mockCall.mockResolvedValue(mockFeedResponse([]));
+      serve.mockResolvedValue(mockFeedResponse([]));
       const { client, wrapper } = createWrapper();
 
       renderHook(() => useSocialFeed(trendingSource, { realtime: true }), {
         wrapper,
       });
-      await waitFor(() => expect(mockCall).toHaveBeenCalled());
+      await waitFor(() => expect(serve).toHaveBeenCalled());
 
       const observer = client.getQueryCache().getAll()[0]?.observers[0];
-      expect(observer?.options.staleTime).toBe(Infinity);
+      expect(observer?.options.staleTime).toBe(cachePolicy.feed.staleTime);
     });
 
     it('keeps every loaded page while streaming', async () => {
@@ -697,7 +642,7 @@ describe('useSocialFeed', () => {
         positionId: 'oldest',
         timestamp: 1_699_999_000,
       });
-      mockCall.mockImplementation(
+      serve.mockImplementation(
         (_action: string, options: { olderThan?: string }) => {
           if (options.olderThan === 'cursor-2') {
             return Promise.resolve(mockFeedResponse([oldestItem]));
@@ -724,7 +669,7 @@ describe('useSocialFeed', () => {
   });
 
   it('measures the first Social V1 initial-page request as cold', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
+    serve.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
 
     const { result } = renderHook(
       () =>
@@ -754,13 +699,17 @@ describe('useSocialFeed', () => {
       throw new Error('following source did not resolve to a feed request');
     }
     const { client, wrapper } = createWrapper();
-    client.setQueryData(buildSocialFeedQueryKey(request, FEED_PAGE_LIMIT), {
-      pages: [mockFeedResponse([mockSpotFeedItem()])],
-      pageParams: [undefined],
-    });
-    mockCall.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
+    client.setQueryData(
+      buildSocialFeedQueryKey(request, FEED_PAGE_LIMIT),
+      {
+        pages: [mockFeedResponse([mockSpotFeedItem()])],
+        pageParams: [undefined],
+      },
+      { updatedAt: Date.now() - cachePolicy.feed.staleTime - 1 },
+    );
+    serve.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()]));
 
-    renderHook(
+    const { result } = renderHook(
       () =>
         useSocialFeed(source, {
           performance: { tab: 'following' },
@@ -768,6 +717,8 @@ describe('useSocialFeed', () => {
       { wrapper },
     );
 
+    await waitFor(() => expect(serve).toHaveBeenCalledTimes(1));
+    expect(result.current.error).toBeNull();
     await waitFor(() =>
       expect(mockMeasureSocialDataFetch).toHaveBeenCalledWith(
         expect.objectContaining({ cacheState: 'warm' }),
@@ -796,14 +747,12 @@ describe('useSocialFeed', () => {
     );
     await waitFor(() => expect(result.current.posts).toHaveLength(1));
 
-    expect(mockCall).not.toHaveBeenCalled();
+    expect(serve).not.toHaveBeenCalled();
     expect(mockMeasureSocialDataFetch).not.toHaveBeenCalled();
   });
 
   it('does not measure pagination or refresh after the initial request', async () => {
-    mockCall.mockResolvedValue(
-      mockFeedResponse([mockSpotFeedItem()], 'cursor-1'),
-    );
+    serve.mockResolvedValue(mockFeedResponse([mockSpotFeedItem()], 'cursor-1'));
     const { result } = renderHook(
       () =>
         useSocialFeed(perpSource, {
@@ -816,7 +765,7 @@ describe('useSocialFeed', () => {
     act(() => {
       result.current.loadMore();
     });
-    await waitFor(() => expect(mockCall).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(serve).toHaveBeenCalledTimes(2));
     await act(async () => {
       await result.current.refresh();
     });
@@ -825,12 +774,12 @@ describe('useSocialFeed', () => {
   });
 
   it('does not measure shared feed requests without Social V1 context', async () => {
-    mockCall.mockResolvedValue(mockFeedResponse([]));
+    serve.mockResolvedValue(mockFeedResponse([]));
 
     renderHook(() => useSocialFeed(perpSource), {
       wrapper: createWrapper().wrapper,
     });
-    await waitFor(() => expect(mockCall).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(serve).toHaveBeenCalledTimes(1));
 
     expect(mockMeasureSocialDataFetch).not.toHaveBeenCalled();
   });

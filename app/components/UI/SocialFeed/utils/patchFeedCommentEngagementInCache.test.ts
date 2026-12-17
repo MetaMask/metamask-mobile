@@ -4,8 +4,10 @@ import { mockPerpFeedItem } from '../mocks/coreFeed.mock';
 import {
   buildSocialFeedQueryKey,
   FEED_PAGE_LIMIT,
-} from '../data/socialFeedQueries';
-import { toSocialFeedRequest, type FeedScope } from '../data/socialFeedSource';
+  toSocialFeedRequest,
+  type FeedScope,
+  feedPrefix,
+} from '#app/core/Social';
 import { readAuthorComment } from '../reactions';
 import { patchFeedCommentEngagementInCache } from './patchFeedCommentEngagementInCache';
 
@@ -62,7 +64,8 @@ describe('patchFeedCommentEngagementInCache', () => {
   it('updates authorComment engagement on the owner self-feed cache', () => {
     const queryClient = new QueryClient();
     const queryKey = [
-      'SocialService:fetchTraderFeed',
+      ...feedPrefix(),
+      'fetchTraderFeed',
       { addressOrId: '0xabc', commentedOnly: true, limit: 30 },
     ];
     queryClient.setQueryData(queryKey, {
@@ -90,7 +93,8 @@ describe('patchFeedCommentEngagementInCache', () => {
   it('updates authorComment engagement on token and perp feed caches', () => {
     const queryClient = new QueryClient();
     const queryKey = [
-      'SocialService:fetchTokenFeed',
+      ...feedPrefix(),
+      'fetchTokenFeed',
       { chain: 'hyperliquid', contractAddress: 'BTC', limit: 3 },
     ];
     queryClient.setQueryData(queryKey, {

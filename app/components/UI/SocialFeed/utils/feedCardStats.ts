@@ -1,12 +1,12 @@
 import type {
   FeedItem as CoreFeedItem,
   ProfileSummary,
-} from '@metamask/social-controllers';
+} from '#app/core/Social';
 
 /**
  * Feed-card fields social-api now returns beside a position. Optional on the
  * wire so a build that predates them still parses; this local view lets the
- * V1 mapper read them before `@metamask/social-controllers` is bumped.
+ * V1 mapper read them before `#app/core/Social` is bumped.
  */
 export type FeedCardActor = ProfileSummary & {
   /** 30-day win rate as a 0–1 ratio. */
@@ -20,7 +20,7 @@ export type FeedCardActor = ProfileSummary & {
   /**
    * Linked social accounts. Present on the wire when the trader connected X.
    * `parseFeedResponse` keeps unknown actor keys, so this is readable before
-   * `@metamask/social-controllers` types the field.
+   * `#app/core/Social` types the field.
    */
   socialHandles?: {
     twitter?: string | null;
