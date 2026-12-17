@@ -32,7 +32,7 @@ const unsubscribe = subscribeAppLifecycle(({ previous, current }) => {
 
 On module load, the capability seeds its state from `AppState.currentState` and attaches one `AppState.addEventListener('change', ...)` for the process lifetime. It tracks changes even when there are no subscribers. If the initial state is `background`, the next transition to `active` counts as a resume. The capability has no history from before module load.
 
-Listeners are isolated: a throwing listener is logged and does not prevent the remaining listeners from running. Repeated reports of the same state produce no event. There is no synthetic launch event; code that must run on mount uses `useEffect`.
+Listeners are isolated for synchronous exceptions: a throwing listener is logged and does not prevent the remaining listeners from running. Async listeners must handle their own rejections. Repeated reports of the same state produce no event. There is no synthetic launch event; code that must run on mount uses `useEffect`.
 
 ### Hooks
 

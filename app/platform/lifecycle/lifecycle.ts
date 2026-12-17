@@ -56,7 +56,8 @@ function notifyListeners(
   isBackgroundEntry: boolean,
 ): void {
   // Snapshot: a listener added during this notification must not receive a change that predates it.
-  for (const entry of [...listeners]) {
+  const snapshot = [...listeners];
+  for (const entry of snapshot) {
     if (
       !listeners.has(entry) ||
       !shouldNotify(entry.event, isResume, isBackgroundEntry)
@@ -114,8 +115,9 @@ export function getAppLifecycleState(): AppLifecycleState {
 }
 
 /**
- * Subscribes to normalized lifecycle transitions. Listeners are isolated: a
- * throwing listener is logged and does not stop the others.
+ * Subscribes to normalized lifecycle transitions. Listeners are isolated for
+ * synchronous exceptions: a throwing listener is logged and does not stop the
+ * others. Async listeners must handle their own rejections.
  */
 export function subscribeAppLifecycle(
   listener: AppLifecycleListener,
