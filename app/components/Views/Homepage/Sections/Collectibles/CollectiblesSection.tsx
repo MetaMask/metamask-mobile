@@ -20,7 +20,7 @@ import useHomeViewedEvent, {
 } from '../../hooks/useHomeViewedEvent';
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import { homepageSectionTitleTestId } from '../../Homepage.testIds';
-import { useHomePacks } from '../../../../UI/Collectibles/hooks/useHomePacks';
+import { useHomePacks } from '#app/features/Collectibles/hooks/useHomePacks';
 import { useFormatters } from '../../../../hooks/useFormatters';
 import type { HomePack } from '#app/features/Collectibles/types/packs';
 import { PackTile } from '#app/features/Collectibles/components/PackTile';
