@@ -26,7 +26,7 @@ import {
   type CarouselRenderItemInfo,
 } from 'react-native-reanimated-carousel';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { Image } from '../../primitives/Image';
+import { Image } from '#app/components/UI/primitives/Image';
 import {
   Button,
   ButtonVariant,
@@ -34,16 +34,17 @@ import {
   IconColor,
   IconName,
   IconSize,
+  Skeleton,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { useFormatters } from '../../../hooks/useFormatters';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { getHardwareTier } from '../../../../util/deviceCapability';
-import { View } from '../../primitives/View';
-import { Pressable } from '../../primitives/Pressable';
+import { useFormatters } from '#app/components/hooks/useFormatters';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { getHardwareTier } from '#app/util/deviceCapability';
+import { View } from '#app/components/UI/primitives/View';
+import { Pressable } from '#app/components/UI/primitives/Pressable';
 import { useHomePacks } from '../hooks/useHomePacks';
 import type { HomePack } from '../types/packs';
 import {
@@ -58,7 +59,7 @@ import {
   collectorCryptUrl,
   homeCarouselPacksLimit,
 } from '../Collectibles.constants';
-import Routes from '../../../../constants/navigation/Routes';
+import Routes from '#app/constants/navigation/Routes';
 import { ArtworkFallback } from './ArtworkFallback';
 
 export const slotRatio = 0.62;
@@ -400,11 +401,25 @@ function PackCarouselContent({ packs }: Props) {
   );
 }
 
+function PackCarouselSkeleton() {
+  return (
+    <View className="items-center gap-4 px-4">
+      <Skeleton className="h-[420px] w-[250px] rounded-xl" />
+      <Skeleton className="h-7 w-2/3" />
+      <Skeleton className="h-12 w-full rounded-full" />
+    </View>
+  );
+}
+
 export function PackCarousel() {
-  const { data: packs } = useHomePacks({
+  const { data: packs, isLoading } = useHomePacks({
     availableOnly: true,
     limit: homeCarouselPacksLimit,
   });
+
+  if (isLoading) {
+    return <PackCarouselSkeleton />;
+  }
 
   if (!packs?.length) {
     return null;

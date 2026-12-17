@@ -17,6 +17,8 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
   ButtonIcon,
+  ButtonSize,
+  ButtonVariant,
   IconName,
   TabEmptyState,
   Text,
@@ -297,7 +299,7 @@ function PackDetailContent({
     }
 
     if (isSoldOut) {
-      return strings('collectibles.buy_sheet.pack_unavailable');
+      return strings('collectibles.pack_detail.unavailable');
     }
 
     return undefined;
@@ -495,7 +497,26 @@ export function PackDetail() {
 
       {packs?.length && requestedPack ? (
         <PackDetailContent packs={packs} initialPackType={params.packType} />
-      ) : catalogue && !isLoading && !isError ? null : (
+      ) : catalogue && !isLoading && !isError ? (
+        packs?.length ? (
+          <View className="gap-2 p-4">
+            <Button
+              variant={ButtonVariant.Primary}
+              size={ButtonSize.Lg}
+              isFullWidth
+              isDisabled
+            >
+              {strings('collectibles.pack_detail.open_pack')}
+            </Button>
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+            >
+              {strings('collectibles.pack_detail.unavailable')}
+            </Text>
+          </View>
+        ) : null
+      ) : (
         renderFallback()
       )}
     </SafeAreaView>

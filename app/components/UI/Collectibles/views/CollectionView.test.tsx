@@ -294,7 +294,9 @@ describe('CollectionView', () => {
     );
 
     expect(
-      screen.getByText(strings('collectibles.collection.no_results')),
+      screen.getByText(
+        strings('collectibles.collection.no_results', { query: 'zzz' }),
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -327,7 +329,9 @@ describe('CollectionView', () => {
       screen.getByTestId(collectiblesTestIds.collectionValue),
     ).toHaveTextContent('$687.00');
     expect(
-      screen.getByText(strings('collectibles.collection.no_results')),
+      screen.getByText(
+        strings('collectibles.collection.no_results', { query: 'zzz' }),
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -343,7 +347,7 @@ describe('CollectionView', () => {
     );
 
     expect(announce).toHaveBeenCalledWith(
-      strings('collectibles.collection.no_results'),
+      strings('collectibles.collection.no_results', { query: 'zzz' }),
     );
   });
 

@@ -15,6 +15,7 @@ import {
   Button,
   ButtonIcon,
   ButtonIconSize,
+  ButtonSize,
   ButtonVariant,
   Icon,
   IconColor,
@@ -146,34 +147,41 @@ export function CollectibleCard() {
         {isLoading && <CardDetailsSkeleton />}
 
         {!card && !isLoading && (
-          <View
-            className="items-center gap-3 rounded-xl bg-muted p-5"
-            testID={collectiblesTestIds.revealedCardError}
-          >
-            <Icon
-              name={IconName.Danger}
-              size={IconSize.Lg}
-              color={IconColor.IconAlternative}
-            />
-            <Text variant={TextVariant.BodyMd} className="text-center">
-              {strings('collectibles.revealed_card.load_error')}
-            </Text>
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.TextAlternative}
-              className="text-center"
+          <View className="items-center p-6">
+            <View
+              className="h-60 w-40 items-center justify-center gap-3 rounded-xl bg-muted p-3"
+              testID={collectiblesTestIds.revealedCardError}
             >
-              {strings('collectibles.revealed_card.card_safe')}
-            </Text>
-            <Button
-              variant={ButtonVariant.Secondary}
-              onPress={() => {
-                refetch().catch(() => undefined);
-              }}
-              isDisabled={!isEnabled || isPaused}
-            >
-              {strings('collectibles.revealed_card.retry')}
-            </Button>
+              <Icon
+                name={IconName.Danger}
+                size={IconSize.Lg}
+                color={IconColor.IconAlternative}
+              />
+              <Text
+                variant={TextVariant.BodySm}
+                color={TextColor.TextAlternative}
+                className="text-center"
+              >
+                {strings('collectibles.revealed_card.load_error')}
+              </Text>
+              <Text
+                variant={TextVariant.BodySm}
+                color={TextColor.TextAlternative}
+                className="text-center"
+              >
+                {strings('collectibles.revealed_card.card_safe')}
+              </Text>
+              <Button
+                variant={ButtonVariant.Secondary}
+                size={ButtonSize.Sm}
+                onPress={() => {
+                  refetch().catch(() => undefined);
+                }}
+                isDisabled={!isEnabled || isPaused}
+              >
+                {strings('collectibles.revealed_card.retry')}
+              </Button>
+            </View>
           </View>
         )}
       </ScrollView>

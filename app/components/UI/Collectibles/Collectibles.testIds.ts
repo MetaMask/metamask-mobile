@@ -48,6 +48,7 @@ export const collectiblesTestIds = {
   slabPan: 'collectibles-slab-pan',
   slabImage: 'collectibles-slab-image',
   slabSkeleton: 'collectibles-slab-skeleton',
+  slabFallback: 'collectibles-slab-fallback',
   slabBackImage: 'collectibles-slab-back-image',
   slabBackSkeleton: 'collectibles-slab-back-skeleton',
   buybackSlider: 'collectibles-buyback-slider',

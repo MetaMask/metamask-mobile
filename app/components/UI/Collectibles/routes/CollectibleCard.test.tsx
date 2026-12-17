@@ -139,7 +139,7 @@ describe('CollectibleCard', () => {
     render(<CollectibleCard />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.slabSkeleton, {
+      screen.getByTestId(collectiblesTestIds.slabFallback, {
         includeHiddenElements: true,
       }),
     ).toBeOnTheScreen();
@@ -186,7 +186,7 @@ describe('CollectibleCard', () => {
     fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
 
     expect(
-      screen.getByTestId(collectiblesTestIds.slabSkeleton, {
+      screen.getByTestId(collectiblesTestIds.slabFallback, {
         includeHiddenElements: true,
       }),
     ).toBeOnTheScreen();

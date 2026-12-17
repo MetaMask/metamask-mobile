@@ -1,6 +1,9 @@
 import React, { type RefObject } from 'react';
 import {
   BottomSheetHeader,
+  Button,
+  ButtonSize,
+  ButtonVariant,
   Skeleton,
   Text,
   TextColor,
@@ -19,7 +22,7 @@ interface ContentProps {
 }
 
 function BuySheetContent({ packType, onClose }: ContentProps) {
-  const { data: pack, isPending } = usePackType(packType);
+  const { data: pack, isLoading, refetch } = usePackType(packType);
 
   if (pack) {
     return <BuySheetView pack={pack} onDismiss={onClose} />;
@@ -31,7 +34,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
         onClose={onClose}
         closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
       />
-      {isPending ? (
+      {isLoading ? (
         <View
           className="gap-4 px-4"
           testID={collectiblesTestIds.buySheetSkeleton}
@@ -40,13 +43,25 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
           <Skeleton className="h-12 w-full rounded-full" />
         </View>
       ) : (
-        <Text
-          variant={TextVariant.BodyMd}
-          color={TextColor.TextAlternative}
-          className="px-4 text-center"
-        >
-          {strings('collectibles.buy_sheet.pack_unavailable')}
-        </Text>
+        <View className="gap-3 px-4">
+          <Button
+            variant={ButtonVariant.Primary}
+            size={ButtonSize.Lg}
+            isFullWidth
+            onPress={() => {
+              refetch().catch(() => undefined);
+            }}
+          >
+            {strings('collectibles.buy_sheet.open_packs', { count: 1 })}
+          </Button>
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.ErrorDefault}
+            accessibilityRole="alert"
+          >
+            {strings('collectibles.buy_sheet.pack_unavailable')}
+          </Text>
+        </View>
       )}
     </>
   );
