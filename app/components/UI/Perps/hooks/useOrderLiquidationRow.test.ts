@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useOrderLiquidationRow } from './useOrderLiquidationRow';
 
 const mockEstimateCrossLiquidation = jest.fn();
@@ -64,5 +64,46 @@ describe('useOrderLiquidationRow', () => {
     expect(mockEstimateCrossLiquidation).not.toHaveBeenCalled();
     expect(result.current.contentKey).toBe('liquidation_price');
     expect(result.current.rawPrice).toBe('1900');
+  });
+
+  it('reports a recalculation while a new leverage is pending, keeping the old price', async () => {
+    const { result, rerender } = renderHook(
+      (params: Parameters<typeof useOrderLiquidationRow>[0]) =>
+        useOrderLiquidationRow(params),
+      { initialProps: baseParams },
+    );
+    await waitFor(() => expect(result.current.rawPrice).toBe('2183.6'));
+    expect(result.current.isCrossEstimateRecalculating).toBe(false);
+
+    let resolveEstimate: (value: {
+      status: 'price';
+      price: string;
+    }) => void = () => undefined;
+    mockEstimateCrossLiquidation.mockReturnValue(
+      new Promise((resolve) => {
+        resolveEstimate = resolve;
+      }),
+    );
+    rerender({ ...baseParams, leverage: 20 });
+
+    await waitFor(() =>
+      expect(result.current.isCrossEstimateRecalculating).toBe(true),
+    );
+    expect(result.current.isCrossEstimateLoading).toBe(false);
+    expect(result.current.rawPrice).toBe('2183.6');
+
+    await act(async () => {
+      resolveEstimate({ status: 'price', price: '2380.2' });
+    });
+    await waitFor(() => expect(result.current.rawPrice).toBe('2380.2'));
+    expect(result.current.isCrossEstimateRecalculating).toBe(false);
+  });
+
+  it('does not report a recalculation for an isolated order', () => {
+    const { result } = renderHook(() =>
+      useOrderLiquidationRow({ ...baseParams, isCrossOrder: false }),
+    );
+
+    expect(result.current.isCrossEstimateRecalculating).toBe(false);
   });
 });

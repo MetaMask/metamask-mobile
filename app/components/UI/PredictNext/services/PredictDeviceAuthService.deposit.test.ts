@@ -12,7 +12,7 @@ import {
   VenueProfileResolver,
   venueProfileSha256,
 } from '../auth/venueSigningProfiles';
-import { VENUE_PROFILE_ID } from '../auth/venueProfileContract';
+import { VENUE_SIGNING_LANES } from '../auth/venueProfileContract';
 import { RemoteVenueProfileClient } from '../auth/RemoteVenueProfileClient';
 import { VenueProfileStore } from '../auth/venueProfileStore';
 import { VENUE_PROFILE_REGISTRY_URL } from '../auth/venueProfileRegistryUrl';
@@ -24,6 +24,8 @@ import { installVenueProfileFixture } from '../../../../../tests/helpers/predict
 import { kalshiDepositSigningInputs } from '../adapters/remote/kalshiDepositSigning';
 import type { PredictAmount } from '../types';
 import envelope from '../contracts/v1/fixtures/funding-contract/deposit-envelope.json';
+
+const DEMO_PROFILE_ID = VENUE_SIGNING_LANES.demo.v1ProfileId;
 
 /**
  * `funding.deposit` signed by the real Engine signer under the bundled
@@ -216,7 +218,8 @@ describe('funding.deposit signing', () => {
       respond(url.endsWith('/revoked') ? TEST_VENUE_REVOKED_RAW : remote),
     );
     const resolver = new VenueProfileResolver({
-      getSigningProfile: async () => ({ id: VENUE_PROFILE_ID, version: 1 }),
+      profileId: DEMO_PROFILE_ID,
+      getSigningProfile: async () => ({ id: DEMO_PROFILE_ID, version: 1 }),
       client: new RemoteVenueProfileClient({
         baseUrl: VENUE_PROFILE_REGISTRY_URL,
         clientVersion: '7.60.0',
@@ -225,7 +228,7 @@ describe('funding.deposit signing', () => {
       }),
       store: new VenueProfileStore({
         environment: 'dev',
-        profileId: VENUE_PROFILE_ID,
+        profileId: DEMO_PROFILE_ID,
         storage: {
           getItem: async () => null,
           setItem: async () => undefined,
@@ -242,7 +245,7 @@ describe('funding.deposit signing', () => {
     });
 
     expect(decodeEnvelope(signed?.header.value ?? '').profile).toStrictEqual({
-      id: VENUE_PROFILE_ID,
+      id: DEMO_PROFILE_ID,
       version: 1,
       sha256: venueProfileSha256(remote),
     });

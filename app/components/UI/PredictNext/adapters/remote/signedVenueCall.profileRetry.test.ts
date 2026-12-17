@@ -4,11 +4,11 @@ import {
 } from '../../../../../../tests/fixtures/predict/venueProfiles';
 import { TemplateError } from '../../auth/signing/profileTemplates';
 import type { RemoteVenueProfileClient } from '../../auth/RemoteVenueProfileClient';
+import { VENUE_SIGNING_LANES } from '../../auth/venueProfileContract';
 import { VenueProfileStore } from '../../auth/venueProfileStore';
 import {
   setVenueProfileResolverForTesting,
   VENUE_PROFILE_ACQUISITION_TIMEOUT_MS,
-  VENUE_PROFILE_ID,
   VenueProfileResolver,
 } from '../../auth/venueSigningProfiles';
 import {
@@ -17,6 +17,8 @@ import {
   VenueProfilePreviewExpiredError,
   type SignedAttempt,
 } from './signedVenueCall';
+
+const DEMO_PROFILE_ID = VENUE_SIGNING_LANES.demo.v1ProfileId;
 
 jest.mock('../../../../../util/Logger', () => ({
   __esModule: true,
@@ -39,7 +41,7 @@ const build = () => {
   let stored: string | null = null;
   const store = new VenueProfileStore({
     environment: 'dev',
-    profileId: VENUE_PROFILE_ID,
+    profileId: DEMO_PROFILE_ID,
     storage: {
       getItem: async () => stored,
       setItem: async (_key, value) => {
@@ -51,7 +53,7 @@ const build = () => {
     },
   });
   const getSigningProfile = jest.fn(async () => ({
-    id: VENUE_PROFILE_ID,
+    id: DEMO_PROFILE_ID,
     version: 1,
   }));
   const client = {
@@ -64,6 +66,7 @@ const build = () => {
     ),
   };
   const resolver = new VenueProfileResolver({
+    profileId: DEMO_PROFILE_ID,
     store,
     getSigningProfile,
     client: client as unknown as RemoteVenueProfileClient,
@@ -108,7 +111,7 @@ describe('profile refetch retry', () => {
   it('requires another review when the pinned snapshot changes', async () => {
     const { resolver, refresh, getSigningProfile, store } = build();
     const profile = await resolver.ensure();
-    getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 2 });
+    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
     const sign = jest.fn().mockResolvedValue(SIGNED);
     const send = jest.fn().mockResolvedValue({
       status: 409,
@@ -140,7 +143,7 @@ describe('profile refetch retry', () => {
     client.fetchRevoked.mockResolvedValue({
       status: 'modified' as const,
       raw: JSON.stringify({
-        id: VENUE_PROFILE_ID,
+        id: DEMO_PROFILE_ID,
         revokedVersions: [profile.version],
       }),
     });
@@ -170,7 +173,7 @@ describe('profile refetch retry', () => {
   it('retries an unpinned mutation only when its snapshot changes', async () => {
     const { resolver, getSigningProfile, store } = build();
     await resolver.ensure();
-    getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 2 });
+    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
     const sign = jest
       .fn()
       .mockResolvedValueOnce(SIGNED)
@@ -203,7 +206,7 @@ describe('profile refetch retry', () => {
   it('retries an unpinned mutation whose version was admitted before the refusal', async () => {
     const { resolver, refresh, getSigningProfile, store } = build();
     await resolver.ensure();
-    getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 2 });
+    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
     await resolver.refresh();
     await expect(resolver.resolve()).resolves.toMatchObject({ version: 2 });
     const sign = jest
@@ -312,7 +315,7 @@ describe('profile refetch retry', () => {
 
   it('raises and persists the floor only after a successful mutation, across reloads', async () => {
     const { resolver, store, getSigningProfile, client } = build();
-    getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 2 });
+    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
     const profile = await resolver.ensure();
     expect((await store.load())?.floor).toBe(0);
     await sendSigned(
@@ -326,8 +329,9 @@ describe('profile refetch retry', () => {
       (reply) => reply,
     );
     expect((await store.load())?.floor).toBe(2);
-    getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 1 });
+    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 1 });
     const reloaded = new VenueProfileResolver({
+      profileId: DEMO_PROFILE_ID,
       store,
       getSigningProfile,
       client: client as unknown as RemoteVenueProfileClient,
@@ -342,7 +346,7 @@ describe('profile refetch retry', () => {
     const { resolver, getSigningProfile, store } = build();
     await resolver.ensure();
     const sign = jest.fn(async () => {
-      getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 2 });
+      getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
       await resolver.refresh();
       return SIGNED;
     });

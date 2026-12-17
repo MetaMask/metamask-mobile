@@ -14,7 +14,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   FontFamily,
-  FontWeight,
   Skeleton,
   Text,
   TextColor,
@@ -31,6 +30,7 @@ import { CardRarityGlow } from './CardRarityGlow';
 import { ArtworkFallback } from './ArtworkFallback';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { StatsRow } from '#app/components/UI/Collectibles/components/StatsRow';
 
 const styles = StyleSheet.create({
   grayscale: { filter: [{ grayscale: 1 }] },
@@ -314,43 +314,6 @@ function Slab({
   );
 }
 
-interface CardStat {
-  label: string;
-  value?: string | null;
-}
-
-interface Props {
-  stats: CardStat[];
-}
-
-export function CardStats({ stats }: Props) {
-  return (
-    <View className="mt-6 w-full flex-row">
-      {stats.map(({ label, value }, index) => (
-        <View
-          key={label}
-          className={`flex-1 items-center gap-1.5 px-1 ${index ? 'border-l border-border-muted' : ''}`}
-        >
-          <Text
-            variant={TextVariant.BodyLg}
-            fontWeight={FontWeight.Bold}
-            className="text-center"
-          >
-            {value === '' ? '-' : (value ?? '-')}
-          </Text>
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            className="text-center"
-          >
-            {label}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 export function CardDetails({
   card,
   isSold,
@@ -379,20 +342,20 @@ export function CardDetails({
   const name =
     (card.name === '' ? undefined : card.name) ??
     strings('collectibles.revealed_card.unnamed');
-  const subtitle = [card.year, card.set].filter(Boolean).join(' ');
   const grading = [card.gradingCompany, card.grade].filter(Boolean).join(' ');
   const rarity = card.rarity
     ? strings(`collectibles.revealed_card.rarity.${card.rarity}`)
     : undefined;
+  const subtitle = [card.set, rarity].filter(Boolean).join(' • ');
   const marketValue =
     card.insuredValue == null
       ? undefined
       : formatCurrency(usdFromBaseUnits(card.insuredValue), 'USD');
 
   return (
-    <View className="items-center">
+    <View className="items-center gap-4">
       {card.rarity && <CardRarityGlow rarity={card.rarity} variant="center" />}
-      <View className="z-10 w-full items-center pb-4">
+      <View className="z-10 w-full items-center">
         <Slab
           key={JSON.stringify([slabUri, backUri])}
           uri={slabUri}
@@ -419,17 +382,9 @@ export function CardDetails({
             {subtitle}
           </Text>
         ) : null}
-        {grading || rarity ? (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            className="text-center"
-          >
-            {[grading, rarity].filter(Boolean).join(' · ')}
-          </Text>
-        ) : null}
       </View>
-      <CardStats
+
+      <StatsRow
         stats={[
           {
             label: strings('collectibles.revealed_card.year'),

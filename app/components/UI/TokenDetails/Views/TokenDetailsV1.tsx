@@ -62,6 +62,7 @@ import SecurityTab from '../components/V1/SecurityTab/SecurityTab';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 import type { SecurityRowKey } from '../components/V1/SecurityTab/SecurityTab.types';
 import StatBar from '../components/V1/StatBar/StatBar';
+import { STAT_KEYS_BY_VARIANT } from '../components/V1/StatBar/StatBar.constants';
 import TokenAgeChip from '../components/V1/TokenAgeChip/TokenAgeChip';
 import TokenExplainerSheet from '../components/V1/TokenExplainerSheet/TokenExplainerSheet';
 import type { ExplainerCopy } from '../components/V1/TokenExplainerSheet/TokenExplainerSheet.types';
@@ -881,7 +882,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                     {/* The interval bar above the chart adds 8px of its own top padding. */}
                     <Box className="pb-2 pt-4">
                       <StatBar
-                        variant={variant}
+                        statKeys={STAT_KEYS_BY_VARIANT[variant]}
                         stats={statBarStats}
                         onStatPress={handleRowExplain}
                       />

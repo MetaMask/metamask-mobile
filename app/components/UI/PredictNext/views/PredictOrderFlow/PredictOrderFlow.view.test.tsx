@@ -44,6 +44,7 @@ import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-liv
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import {
+  BOTH_VENUES_PREDICT_CONFIG,
   composePredictNextOrderService,
   configurePredictNextCatalog,
   configurePredictNextFeeds,
@@ -55,6 +56,7 @@ import {
   makePredictNextSellReceipt,
   messengerCall,
   mockPredictNextMessenger,
+  predictVenueState,
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 
@@ -730,8 +732,9 @@ describe('PredictOrderFlow', () => {
     const openIn = (
       Component: React.ComponentType,
       geolocation?: { country: string; region?: string },
+      options?: Parameters<typeof renderPredictOrderFlow>[1],
     ) => {
-      renderPredictOrderFlow(Component, { geolocation });
+      renderPredictOrderFlow(Component, { geolocation, ...options });
       fireEvent.press(screen.getByTestId(PROBE_BUTTON));
     };
 
@@ -888,6 +891,91 @@ describe('PredictOrderFlow', () => {
           ),
         ).toBeOnTheScreen();
       });
+
+      it('keeps the category sheet unchanged without a switch or terms link', async () => {
+        stubBalance({ termsUrl: 'https://kalshi.com/regulatory/agreement' });
+        openIn(CryptoBuyProbe, MICHIGAN, {
+          predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+          venueState: predictVenueState('kalshi'),
+        });
+
+        await waitFor(() => {
+          expect(
+            screen.getByTestId(VenueUnavailableSheetTestIds.DESCRIPTION),
+          ).toHaveTextContent(
+            "Crypto markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+          );
+          expect(
+            screen.getByTestId(VenueUnavailableSheetTestIds.CLOSE),
+          ).toHaveTextContent(strings('predict_next.venue_unavailable.button'));
+          expect(
+            screen.queryByTestId(VenueUnavailableSheetTestIds.SWITCH),
+          ).not.toBeOnTheScreen();
+          expect(
+            screen.queryByTestId(VenueUnavailableSheetTestIds.TERMS_LINK),
+          ).not.toBeOnTheScreen();
+        }, SHEET_LOAD);
+      });
+    });
+
+    it('does not offer a switch when the blocked Venue is not the Active Venue', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(BuyProbe, PORTUGAL, {
+        predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+        venueState: predictVenueState('polymarket'),
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(VenueUnavailableSheetTestIds.DESCRIPTION),
+        ).toHaveTextContent(
+          "Kalshi isn't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+        expect(
+          screen.getByTestId(VenueUnavailableSheetTestIds.CLOSE),
+        ).toHaveTextContent(strings('predict_next.venue_unavailable.button'));
+        expect(
+          screen.queryByTestId(VenueUnavailableSheetTestIds.SWITCH),
+        ).not.toBeOnTheScreen();
+      }, SHEET_LOAD);
+      expect(blockedEvents(trackEvent)).toEqual([
+        [
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              block_reason: 'geo_blocked',
+              attempted_action: 'buy',
+              resolution_offered: 'none',
+            }),
+          }),
+        ],
+      ]);
+    });
+
+    it('reports switch_venue when another Venue is selectable', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(BuyProbe, PORTUGAL, {
+        predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+        venueState: predictVenueState('kalshi'),
+      });
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(VenueUnavailableSheetTestIds.SHEET),
+          ).toBeOnTheScreen(),
+        SHEET_LOAD,
+      );
+      expect(blockedEvents(trackEvent)).toEqual([
+        [
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              block_reason: 'geo_blocked',
+              attempted_action: 'buy',
+              resolution_offered: 'switch_venue',
+            }),
+          }),
+        ],
+      ]);
     });
 
     it('opens the buy when the catalog has no restrictions', async () => {
