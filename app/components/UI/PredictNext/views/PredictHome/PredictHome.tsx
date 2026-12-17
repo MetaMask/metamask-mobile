@@ -49,7 +49,8 @@ import type {
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../PredictDeposit';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
-import { KalshiWalletActivationCard } from '../../walletActivation';
+import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
+import { useHomeKalshiActivationStatus } from '../../walletActivation';
 import { useVenueActionGuard } from '../../venueRestrictions';
 import {
   BalanceSummary,
@@ -579,6 +580,7 @@ const PredictHomeView = ({
     onSectionLayout,
     onScrollSettled,
   } = useVisibleSections({ keys: sectionKeys, scrollY });
+  const activationStatus = useHomeKalshiActivationStatus(venueId);
   const summaryQuery = usePortfolioSummary(venueId);
   const openPositions = useOpenPositionCount(venueId);
   const shownEventCount = useMemo(
@@ -740,11 +742,12 @@ const PredictHomeView = ({
                   }
                 />
               )}
-              <GetStartedBanner setupGuard={venueGuard} />
-              <KalshiWalletActivationCard
-                venueId={venueId}
-                setupGuard={venueGuard}
-              />
+              {venueId === KALSHI_VENUE_ID ? (
+                <GetStartedBanner
+                  setupGuard={venueGuard}
+                  activationStatus={activationStatus}
+                />
+              ) : null}
               <PortfolioActions
                 variant={isGlassHeader ? 'glass' : 'standard'}
                 onPositionsPress={openPortfolio}

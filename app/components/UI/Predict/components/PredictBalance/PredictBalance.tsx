@@ -262,6 +262,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
       )}
       <Box className="px-4">
         <TitleHub
+          title=""
           className="w-full"
           amount={
             <SensitiveText

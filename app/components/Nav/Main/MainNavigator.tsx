@@ -141,7 +141,6 @@ import { useSocialScrollOffset } from './HomeTabs/socialScrollOffset';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import AccountsDrawerHost from './HomeTabs/AccountsDrawerHost';
-import { useHomeTabFlatParamsBridge } from './homeTabFlatParamsBridge';
 import {
   TabSelectionContext,
   useIsTabRouteSelected,

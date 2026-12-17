@@ -212,11 +212,7 @@ const PerpsHomeView = () => {
   const isPerpsProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
   const [trackProSwitchExposure, setTrackProSwitchExposure] = useState(false);
   const [commitProSwitch, setCommitProSwitch] = useState(false);
-  const { getProSwitchTarget } = usePerpsHeaderEntryNavigation({
-    // Arm exposure only after a committed switch into Pro. Viewing Lite, or
-    // opening the chooser and then staying in Lite, must not enroll the user.
-    trackExposure: trackProSwitchExposure,
-  });
+  const { getProSwitchTarget } = usePerpsHeaderEntryNavigation();
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const isGlass = useIsGlassSurfaceEnabled(selectPerpsBrandRefreshEnabled);
   const { mode: perpsMode, setMode: setPerpsMode } = usePerpsMode();
@@ -228,7 +224,6 @@ const PerpsHomeView = () => {
   const handleModeChange = useCallback(
     async (nextMode: PerpsMode): Promise<boolean> => {
       const openedChooser = await openPerpsModeSelectionIfNeeded(navigation, {
-        entry: 'home',
         source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
       });
       if (openedChooser) {
@@ -497,8 +492,6 @@ const PerpsHomeView = () => {
     orders,
     ordersError,
     retryOrders,
-    activityError,
-    retryActivity,
     watchlistMarkets,
     suggestedWatchlistMarkets,
     perpsMarkets, // Crypto markets (renamed from trendingMarkets)
@@ -506,7 +499,6 @@ const PerpsHomeView = () => {
     stocksMarkets, // Equity markets only
     forexMarkets,
     recentlyAddedMarkets,
-    recentActivity,
     sortBy,
     isLoading,
   } = usePerpsHomeData({});
@@ -670,9 +662,6 @@ const PerpsHomeView = () => {
     // 30 days, or when the feature flag is off.
     if (isRecentlyAddedVisible)
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.RECENTLY_ADDED);
-    // Recent activity shows a skeleton while loading, then self-hides when empty.
-    if (activityError || isLoading.activity || recentActivity.length > 0)
-      sections.push(PERPS_EVENT_VALUE.SECTION_NAME.RECENT_ACTIVITY);
     return sections;
   }, [
     isLoading,
@@ -690,8 +679,6 @@ const PerpsHomeView = () => {
     commoditiesMarkets,
     stocksMarkets,
     forexMarkets,
-    recentActivity,
-    activityError,
     ordersError,
   ]);
 
@@ -1137,8 +1124,6 @@ const PerpsHomeView = () => {
       orders,
       ordersError,
       retryOrders,
-      retryActivity,
-      activityError,
       privacyMode,
       positionsSubtitle,
       positionsSubtitleColor,
@@ -1169,7 +1154,6 @@ const PerpsHomeView = () => {
       stocksMarkets,
       forexMarkets,
       sortBy,
-      recentActivity,
       handleSectionLayout,
       moreItems,
       isMultiProviderEnabled,
@@ -1305,7 +1289,6 @@ const PerpsHomeView = () => {
             <PerpsModeToggle
               mode={perpsMode}
               onChange={handleModeChange}
-              variant="active"
               enableHaptics
               isCapsule={isBrandRefresh}
               source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
@@ -1347,6 +1330,7 @@ const PerpsHomeView = () => {
           }
         >
           <TitleHub
+            title=""
             testID={PerpsHomeViewSelectorsIDs.HOME_HEADING}
             titleEndAccessory={titleEndAccessory}
             titleProps={{

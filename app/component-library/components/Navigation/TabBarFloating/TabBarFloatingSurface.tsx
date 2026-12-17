@@ -45,7 +45,7 @@ const TabBarFloatingSurface = ({
   const sharedProps = { pointerEvents, testID, onLayout };
   const resolvedClassNameStyle = tw.style(className);
   const outerFlexStyle: ViewStyle | undefined =
-    resolvedClassNameStyle.flex !== undefined
+    typeof resolvedClassNameStyle.flex === 'number'
       ? { flex: resolvedClassNameStyle.flex }
       : undefined;
 

@@ -153,6 +153,7 @@ export interface AssetOverviewContentProps {
   }) => void;
   securityData?: TokenSecurityData | null;
   headerSpacer?: React.ReactNode;
+  statBar?: React.ReactNode;
   renderTabs?: (overview: React.ReactNode) => React.ReactNode;
   /**
    * Asset identity row (logo, name, ticker/address) rendered directly above
@@ -249,7 +250,6 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   } = usePerpsActions({
     symbol: token.symbol,
     token,
-    fromTokenDetails: true,
     transactionActiveAbTests: token.transactionActiveAbTests,
   });
 
