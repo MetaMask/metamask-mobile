@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl, ActivityIndicator } from 'react-native';
+import { FlatList, ActivityIndicator } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
@@ -25,6 +25,7 @@ import type { OndoGmActivityEntryDto } from '../../../../core/Engine/controllers
 import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 type ActivityListItem =
@@ -200,23 +201,24 @@ const OndoCampaignPortfolioView: React.FC = () => {
           includesTopInset
         />
 
-        <FlatList<ActivityListItem>
-          data={groupedItems}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          onEndReached={onEndReached}
-          onEndReachedThreshold={0.3}
-          ListHeaderComponent={renderHeader}
-          ListFooterComponent={renderFooter}
-          ListEmptyComponent={renderEmpty}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={refreshActivity}
+        <PullToRefresh refreshing={isRefreshing} onRefresh={refreshActivity}>
+          {({ scrollProps, refreshControl, renderScrollComponent }) => (
+            <FlatList<ActivityListItem>
+              data={groupedItems}
+              renderItem={renderItem}
+              keyExtractor={keyExtractor}
+              onEndReached={onEndReached}
+              onEndReachedThreshold={0.3}
+              ListHeaderComponent={renderHeader}
+              ListFooterComponent={renderFooter}
+              ListEmptyComponent={renderEmpty}
+              {...scrollProps}
+              renderScrollComponent={renderScrollComponent}
+              refreshControl={refreshControl}
+              showsVerticalScrollIndicator={false}
             />
-          }
-          showsVerticalScrollIndicator={false}
-        />
+          )}
+        </PullToRefresh>
       </SafeAreaView>
     </ErrorBoundary>
   );

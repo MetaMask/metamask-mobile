@@ -1866,6 +1866,7 @@
       "see_more": "See more",
       "see_less": "See less",
       "translating": "Translating...",
+      "translated": "Translated",
       "translated_to_english": "Translated to English",
       "failed": "Couldn't translate.",
       "try_again": "Try again"
@@ -2567,6 +2568,10 @@
       "description": "Protect your margin, lock in gains",
       "set_button": "Set",
       "edit_button": "Edit"
+    },
+    "other_exchange_position": {
+      "message": "You have an open {{symbol}} position on {{exchange}}.",
+      "view": "View position"
     },
     "stop_loss_prompt": {
       "near_liquidation_title": "You are only {{distance}}% from liquidation",
@@ -3401,8 +3406,10 @@
       "invalidAddressFormat": "Invalid address format: {{address}}",
       "depositValidation": {
         "assetIdRequired": "AssetId is required for deposit validation",
+        "amountInvalid": "Enter a valid deposit amount of at least 1 USDC",
         "amountRequired": "Amount is required and must be greater than 0",
-        "amountPositive": "Amount must be a positive number"
+        "amountPositive": "Amount must be a positive number",
+        "invalidConfirmation": "Start a new deposit to continue."
       },
       "withdrawValidation": {
         "missingParams": "Missing required parameters for withdrawal",
@@ -4400,6 +4407,7 @@
       "trending": "Trending",
       "football": "Football",
       "basketball": "Basketball",
+      "tennis": "Tennis",
       "finance": "Finance",
       "politics": "Politics",
       "culture": "Culture",
@@ -4580,7 +4588,22 @@
         "q1": "1st quarter",
         "q2": "2nd quarter",
         "q3": "3rd quarter",
-        "q4": "4th quarter"
+        "q4": "4th quarter",
+        "match_lines": "Match lines",
+        "sets": "Sets",
+        "games": "Games",
+        "match_winner": "Match winner"
+      },
+      "tennis": {
+        "serving": "serving",
+        "seed_accessibility_label": "seed {{seed}}",
+        "sets_won_accessibility_label": {
+          "one": "{{count}} set won",
+          "other": "{{count}} sets won"
+        },
+        "set_tiebreak_accessibility_label": "{{games}}, tiebreak {{tiebreak}}",
+        "games_accessibility_label": "games per set {{games}}",
+        "points_accessibility_label": "{{points}} in the current game"
       },
       "position": {
         "title": "{{side}} · {{name}}",
@@ -4710,7 +4733,18 @@
       "retry": "Try again",
       "cash_out": "Cash out",
       "buy": "Buy",
-      "venue_changed": "Your prediction market changed. Close this order to continue."
+      "venue_changed": "Your prediction market changed. Close this order to continue.",
+      "opposite_position": {
+        "reduces_other": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_held_one": "This will sell {{sold}} of your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_remaining_one": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} share.",
+        "closes_other": "This will sell all {{held}} of your {{heldSide}} shares. You won't hold any shares in this market.",
+        "closes_one": "This will sell your {{held}} {{heldSide}} share. You won't hold any shares in this market.",
+        "flips_other": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_held_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_remaining_one": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} share.",
+        "flips_both_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} share."
+      }
     },
     "order_receipt": {
       "filled_title": "Order filled",
@@ -4733,8 +4767,11 @@
       "sell_rejected_description": "The venue refused this order. Nothing was sold and your position is untouched.",
       "reconciling_title": "Still confirming your order",
       "reconciling_description": "We're still confirming what happened with your order. Keep checking here, or find the outcome in your History later.",
+      "reconciling_sheet_description": "We're still confirming what happened with your order. This can take a few minutes. We'll show the result here.",
       "keep_checking": "Keep checking",
       "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "check_unchanged_just_now": "No update yet. Checked just now.",
+      "check_unchanged_minutes": "No update yet. Checked {{count}} min ago.",
       "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Try again",
       "needs_review_title": "We couldn't confirm this order",
@@ -6069,6 +6106,7 @@
   },
   "collectibles": {
     "title": "Collectibles",
+    "history": "History",
     "trade_menu": {
       "description": "Explore packs and cards"
     },
@@ -6114,11 +6152,12 @@
       "total": "Total",
       "no_fees": "No fees",
       "open_packs": {
-        "one": "Open {{count}} pack",
-        "other": "Open {{count}} packs"
+        "one": "Open {{count}} pack • {{price}}",
+        "other": "Open {{count}} packs • {{price}}"
       },
       "add_funds": "Add funds",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "insufficient_funds_try_usdc": "Add funds to your Solana USDC balance or choose another token.",
       "insufficient_funds": "Insufficient funds",
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
@@ -6127,6 +6166,13 @@
       "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "You must be 18 or older to purchase",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "purchase_pending": "Your purchase is still processing. Check its status to continue.",
+      "purchase_status_failed": "We couldn't check your purchase status. Try checking again.",
+      "payment_token_unavailable": "This payment token is unavailable. Choose another token to continue.",
+      "payment_asset_rejected": "This purchase can’t use the selected token. Choose another payment method.",
+      "check_purchase_status": "Check purchase status",
+      "partial_purchase": "Payment confirmed for {{purchased}} of {{quantity}} packs. Some packs did not finish opening.",
+      "view_card": "View card",
       "price_details_title": "Price details",
       "price_details_cta": "Got it",
       "price_details_packs": "Packs",
@@ -6514,6 +6560,9 @@
     "seedphrase_not_backed_up": "Important! Secret Recovery Phrase not backed up",
     "seedphrase_backed_up": "Secret Recovery Phrase backed up",
     "back_up_now": "Back up now",
+    "not_backed_up": "Not backed up",
+    "wallet_not_backed_up": "Important! {{walletName}} isn't backed up",
+    "wallets_not_backed_up": "Important! {{count}} wallets aren't backed up",
     "back_up_again": "Back up again",
     "view_hint": "View hint",
     "privacy_mode": "Privacy mode",
@@ -10965,6 +11014,16 @@
         "average_apy": "30-day average APY",
         "average_apy_value": "{{value}}% APY",
         "average_apy_zero": "—",
+        "incentives_rate": "Incentives rate",
+        "incentives_rate_value": "{{value}}%",
+        "platform_fee": "Platform fee",
+        "platform_fee_value": "{{value}}%",
+        "platform_fee_description": "A yearly fee on your MetaMask Money balance. Your APY already reflects this fee.",
+        "performance_fee": "Performance fee",
+        "performance_fee_value": "{{value}}%",
+        "performance_fee_description": "A share of the yield MetaMask Money earns, charged only when it hits its performance target. Your APY already reflects this fee.",
+        "incentives_rate_description": "Extra yield that MetaMask pays from its own funds, with support from Monad. It’s included in the APY and can change or end at any time.",
+        "fee_tooltip_got_it": "Got it",
         "lockup_period": "Lockup period",
         "lockup_period_value": "None",
         "managed_by": "Managed by",
@@ -12646,10 +12705,16 @@
       "confirm_button": "Confirm"
     },
     "add_wallet": "Add wallet",
+    "add_wallet_create": "Create a new wallet",
+    "add_wallet_create_description": "Generate a new Secret Recovery Phrase",
     "add_wallet_srp_description": "Using your Secret Recovery Phrase",
     "add_wallet_private_key_description": "Via a Private Key",
     "add_wallet_hardware_description": "Using Bluetooth or a QR code",
     "add_hardware_wallet": "Add a hardware wallet",
+    "create_wallet_error_title": "Couldn't create wallet",
+    "create_wallet_error_message": "Something went wrong while creating your wallet. Please try again.",
+    "wallet_created_toast": "{{walletName}} created",
+    "wallet_created_toast_fallback": "Wallet created",
     "syncing": "Syncing",
     "link_metamask_extension": "Import from MetaMask extension",
     "link_metamask_extension_description": "Scan the QR code in your extension",

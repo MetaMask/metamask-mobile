@@ -245,9 +245,19 @@ class TabBarComponent {
           500,
         );
         if (!alreadyOpen) {
+          // Short existence probe, then tap without re-reading displayed/enabled.
+          // On Android CI, waitForEnabled on tab-bar-item-Trending routinely
+          // burns 20–70s (implicit-wait thrash) and starves 150s browser smokes
+          // before navigateToBrowserView finishes (ENS / download / phishing).
+          const exploreTabVisible = await Utilities.isElementVisible(
+            this.tabBarExploreButton,
+            2_000,
+          );
           await Gestures.waitAndTap(this.tabBarExploreButton, {
             elemDescription: 'Tab Bar - Explore Button',
             timeout: 5_000,
+            checkForDisplayed: !exploreTabVisible,
+            checkEnabled: false,
           });
         }
         await Assertions.expectElementToBeVisible(exploreBrowserButton(), {
