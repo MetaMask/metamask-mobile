@@ -1,5 +1,6 @@
 import '../mocks';
 import React from 'react';
+import { hashKey } from '@tanstack/react-query';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import {
@@ -16,7 +17,7 @@ import { initialStateWatchlist } from '../presets/watchlist';
 import { tokenWatchlistQueryKeys } from '../../../app/components/UI/Assets/watchlist/hooks/watchlist-query-keys';
 import {
   createQueryCachePersistence,
-  QUERY_CACHE_VERSION,
+  QUERY_CACHE_BUSTER,
 } from '../../../app/core/ReactQueryService/queryCachePersistence';
 import { WATCHLIST_QUERY_STALE_TIME_MS } from '../../../app/components/UI/Assets/watchlist/hooks/useTokenWatchlistQuery';
 import type { WatchlistTokenMetadata } from '../../../app/components/UI/Assets/watchlist/utils/getTokens';
@@ -44,15 +45,30 @@ const createRestoredWatchlistQueryClient = (
 ) => {
   const queryClient = createComponentViewQueryClient();
   const now = Date.now();
+  const queryKey = tokenWatchlistQueryKeys.hydrated;
+  const dataUpdatedAt = now - WATCHLIST_QUERY_STALE_TIME_MS - 1;
   const snapshot = JSON.stringify({
-    version: QUERY_CACHE_VERSION,
-    entries: [
-      {
-        queryKey: tokenWatchlistQueryKeys.hydrated,
-        data: [...tokens],
-        updatedAt: now - WATCHLIST_QUERY_STALE_TIME_MS - 1,
-      },
-    ],
+    buster: QUERY_CACHE_BUSTER,
+    timestamp: now,
+    clientState: {
+      mutations: [],
+      queries: [
+        {
+          queryKey,
+          queryHash: hashKey(queryKey),
+          state: {
+            data: [...tokens],
+            dataUpdatedAt,
+            status: 'success',
+            fetchStatus: 'idle',
+            isInvalidated: false,
+            error: null,
+          },
+          meta: { persist: true },
+          dehydratedAt: dataUpdatedAt,
+        },
+      ],
+    },
   });
   createQueryCachePersistence({
     storage: {

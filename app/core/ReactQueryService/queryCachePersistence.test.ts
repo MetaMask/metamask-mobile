@@ -1,7 +1,8 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, hashKey } from '@tanstack/react-query';
 
 import {
   createQueryCachePersistence,
+  QUERY_CACHE_BUSTER,
   QUERY_CACHE_STORAGE_KEY,
   QUERY_CACHE_TTL_MS,
   QUERY_CACHE_VERSION,
@@ -63,15 +64,60 @@ const registerPersistedQuery = (
 ): void => {
   queryClient.getQueryCache().build(queryClient, {
     queryKey,
-    meta: meta as Record<string, unknown>,
+    meta,
   });
 };
 
+interface TestQuery {
+  queryKey: readonly unknown[];
+  data: unknown;
+  updatedAt: unknown;
+  meta?: unknown;
+}
+
+const toDehydratedQuery = ({
+  queryKey,
+  data,
+  updatedAt,
+  meta = { persist: true },
+}: TestQuery) => ({
+  queryKey,
+  queryHash: hashKey(queryKey),
+  state: {
+    data,
+    dataUpdatedAt: updatedAt,
+    status: 'success',
+    fetchStatus: 'idle',
+    isInvalidated: false,
+    error: null,
+  },
+  meta,
+  dehydratedAt: updatedAt,
+});
+
+const createDocument = (
+  queries: TestQuery[],
+  options: { buster?: string; timestamp?: number } = {},
+): string =>
+  JSON.stringify({
+    buster: options.buster ?? QUERY_CACHE_BUSTER,
+    timestamp: options.timestamp ?? 0,
+    clientState: {
+      mutations: [],
+      queries: queries.map(toDehydratedQuery),
+    },
+  });
+
+interface PersistedQueryEntry {
+  queryKey: unknown;
+  state: { data: unknown; dataUpdatedAt: number };
+}
+
 const findEntry = (storage: TestStorage, queryKey: readonly unknown[]) => {
-  const payload = JSON.parse(storage.value() ?? '{"entries":[]}') as {
-    entries: { queryKey: unknown; data: unknown; updatedAt: number }[];
+  const payload = JSON.parse(storage.value() ?? '{}') as {
+    clientState?: { queries?: PersistedQueryEntry[] };
   };
-  return payload.entries.find(
+  return payload.clientState?.queries?.find(
     (entry) => JSON.stringify(entry.queryKey) === JSON.stringify(queryKey),
   );
 };
@@ -92,21 +138,18 @@ describe('createQueryCachePersistence', () => {
     const now = 1_000_000;
     const queryClient = createQueryClient();
     const storage = createStorage(
-      JSON.stringify({
-        version: QUERY_CACHE_VERSION,
-        entries: [
-          {
-            queryKey: WATCHLIST_KEY,
-            data: TOKENS,
-            updatedAt: now - 1000,
-          },
-          {
-            queryKey: OTHER_KEY,
-            data: TOKENS,
-            updatedAt: now - QUERY_CACHE_TTL_MS - 1,
-          },
-        ],
-      }),
+      createDocument([
+        {
+          queryKey: WATCHLIST_KEY,
+          data: TOKENS,
+          updatedAt: now - 1000,
+        },
+        {
+          queryKey: OTHER_KEY,
+          data: TOKENS,
+          updatedAt: now - QUERY_CACHE_TTL_MS - 1,
+        },
+      ]),
     );
     const cache = createQueryCachePersistence({
       storage,
@@ -128,24 +171,38 @@ describe('createQueryCachePersistence', () => {
     const queryClient = createQueryClient();
     const storage = createStorage(
       JSON.stringify({
-        version: QUERY_CACHE_VERSION,
-        entries: [
-          {
-            queryKey: [],
-            data: TOKENS,
-            updatedAt: now - 1000,
-          },
-          {
-            queryKey: ['bad-timestamp'],
-            data: TOKENS,
-            updatedAt: '1000',
-          },
-          {
-            queryKey: WATCHLIST_KEY,
-            data: TOKENS,
-            updatedAt: now - 1000,
-          },
-        ],
+        buster: QUERY_CACHE_BUSTER,
+        timestamp: now,
+        clientState: {
+          mutations: [],
+          queries: [
+            toDehydratedQuery({
+              queryKey: [],
+              data: TOKENS,
+              updatedAt: now - 1000,
+            }),
+            {
+              ...toDehydratedQuery({
+                queryKey: ['bad-timestamp'],
+                data: TOKENS,
+                updatedAt: now - 1000,
+              }),
+              state: {
+                data: TOKENS,
+                dataUpdatedAt: '1000',
+                status: 'success',
+                fetchStatus: 'idle',
+                isInvalidated: false,
+                error: null,
+              },
+            },
+            toDehydratedQuery({
+              queryKey: WATCHLIST_KEY,
+              data: TOKENS,
+              updatedAt: now - 1000,
+            }),
+          ],
+        },
       }),
     );
     const cache = createQueryCachePersistence({
@@ -163,16 +220,16 @@ describe('createQueryCachePersistence', () => {
   it('ignores documents written under a different cache version', () => {
     const queryClient = createQueryClient();
     const storage = createStorage(
-      JSON.stringify({
-        version: QUERY_CACHE_VERSION + 1,
-        entries: [
+      createDocument(
+        [
           {
             queryKey: WATCHLIST_KEY,
             data: TOKENS,
             updatedAt: Date.now(),
           },
         ],
-      }),
+        { buster: `${QUERY_CACHE_VERSION + 1}` },
+      ),
     );
     const cache = createQueryCachePersistence({
       storage,
@@ -182,22 +239,20 @@ describe('createQueryCachePersistence', () => {
     cache.hydrate(queryClient);
 
     expect(queryClient.getQueryData(WATCHLIST_KEY)).toBeUndefined();
+    expect(storage.remove).toHaveBeenCalled();
   });
 
   it('rejects entries with timestamps far in the future', () => {
     const now = 1_000_000;
     const queryClient = createQueryClient();
     const storage = createStorage(
-      JSON.stringify({
-        version: QUERY_CACHE_VERSION,
-        entries: [
-          {
-            queryKey: WATCHLIST_KEY,
-            data: TOKENS,
-            updatedAt: now + 60 * 60 * 1000,
-          },
-        ],
-      }),
+      createDocument([
+        {
+          queryKey: WATCHLIST_KEY,
+          data: TOKENS,
+          updatedAt: now + 60 * 60 * 1000,
+        },
+      ]),
     );
     const cache = createQueryCachePersistence({
       storage,
@@ -255,13 +310,17 @@ describe('createQueryCachePersistence', () => {
     await flushMicrotasks();
 
     const payload = JSON.parse(storage.value() ?? '{}') as {
-      version: number;
-      entries: { queryKey: unknown; data: unknown }[];
+      buster: string;
+      clientState: {
+        queries: { queryKey: unknown; state: { data: unknown } }[];
+      };
     };
-    expect(payload.version).toStrictEqual(QUERY_CACHE_VERSION);
-    expect(payload.entries).toHaveLength(1);
-    expect(payload.entries[0]?.queryKey).toStrictEqual(WATCHLIST_KEY);
-    expect(payload.entries[0]?.data).toStrictEqual(TOKENS);
+    expect(payload.buster).toStrictEqual(QUERY_CACHE_BUSTER);
+    expect(payload.clientState.queries).toHaveLength(1);
+    expect(payload.clientState.queries[0]?.queryKey).toStrictEqual(
+      WATCHLIST_KEY,
+    );
+    expect(payload.clientState.queries[0]?.state.data).toStrictEqual(TOKENS);
     expect(logger).toHaveBeenCalledWith(
       '[query-cache-persistence] write entries=1',
     );
@@ -273,16 +332,13 @@ describe('createQueryCachePersistence', () => {
     const restoredUpdatedAt = now - 5000;
     const queryClient = createQueryClient();
     const storage = createStorage(
-      JSON.stringify({
-        version: QUERY_CACHE_VERSION,
-        entries: [
-          {
-            queryKey: WATCHLIST_KEY,
-            data: TOKENS,
-            updatedAt: restoredUpdatedAt,
-          },
-        ],
-      }),
+      createDocument([
+        {
+          queryKey: WATCHLIST_KEY,
+          data: TOKENS,
+          updatedAt: restoredUpdatedAt,
+        },
+      ]),
     );
     const cache = createQueryCachePersistence({
       storage,
@@ -296,9 +352,9 @@ describe('createQueryCachePersistence', () => {
     queryClient.setQueryData(OTHER_KEY, TOKENS, { updatedAt: now - 1000 });
     await flushMicrotasks();
 
-    expect(findEntry(storage, WATCHLIST_KEY)?.updatedAt).toStrictEqual(
-      restoredUpdatedAt,
-    );
+    expect(
+      findEntry(storage, WATCHLIST_KEY)?.state.dataUpdatedAt,
+    ).toStrictEqual(restoredUpdatedAt);
     cache.stop();
   });
 
@@ -374,14 +430,14 @@ describe('createQueryCachePersistence', () => {
     queryClient.setQueryData(OTHER_KEY, TOKENS);
     await flushMicrotasks();
 
-    expect(findEntry(storage, WATCHLIST_KEY)?.data).toStrictEqual(TOKENS);
-    expect(findEntry(storage, OTHER_KEY)?.data).toStrictEqual(TOKENS);
+    expect(findEntry(storage, WATCHLIST_KEY)?.state.data).toStrictEqual(TOKENS);
+    expect(findEntry(storage, OTHER_KEY)?.state.data).toStrictEqual(TOKENS);
 
     resolveMutation();
     await mutationPromise;
     await flushMicrotasks();
 
-    expect(findEntry(storage, WATCHLIST_KEY)?.data).toStrictEqual([]);
+    expect(findEntry(storage, WATCHLIST_KEY)?.state.data).toStrictEqual([]);
     cache.stop();
   });
 
@@ -404,7 +460,7 @@ describe('createQueryCachePersistence', () => {
     queryClient.setQueryData(OTHER_KEY, TOKENS);
     await flushMicrotasks();
 
-    expect(findEntry(storage, OTHER_KEY)?.data).toStrictEqual(TOKENS);
+    expect(findEntry(storage, OTHER_KEY)?.state.data).toStrictEqual(TOKENS);
     expect(findEntry(storage, WATCHLIST_KEY)).toBeUndefined();
     cache.stop();
   });
