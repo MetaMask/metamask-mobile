@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -307,7 +307,12 @@ describe('LeaderboardShellTabPage', () => {
       StyleSheet.flatten(
         screen.getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
       ),
-    ).toEqual(expect.objectContaining({ top: 132, height: 96 }));
+    ).toEqual(
+      expect.objectContaining({
+        top: 132,
+        height: Platform.OS === 'ios' ? 76 : 96,
+      }),
+    );
     expect(typeof scroll.props.renderScrollComponent).toBe('function');
   });
 
