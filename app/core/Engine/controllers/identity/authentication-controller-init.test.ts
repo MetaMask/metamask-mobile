@@ -149,7 +149,7 @@ describe('AuthenticationControllerInit', () => {
             },
           },
         },
-      } as unknown as typeof requestMock.persistedState;
+      };
 
       authenticationControllerInit(requestMock);
 

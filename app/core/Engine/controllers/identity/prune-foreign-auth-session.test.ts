@@ -57,6 +57,19 @@ describe('pruneForeignAuthSession', () => {
     ).toBeUndefined();
   });
 
+  it('keeps sessions without a cached access token', () => {
+    const state = {
+      isSignedIn: true,
+      srpSessionData: {
+        'srp-1': {
+          profile: { canonicalProfileId: 'canonical-id' },
+        },
+      },
+    } as unknown as Partial<AuthenticationControllerState>;
+
+    expect(pruneForeignAuthSession(state, Env.PRD)).toBe(state);
+  });
+
   it('keeps matching sessions and drops foreign siblings', () => {
     const state = {
       isSignedIn: true,

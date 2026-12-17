@@ -33,6 +33,9 @@ function tokenIssuer(token: string): string | undefined {
  * dev/UAT/exp build to a prod build on the same app storage can therefore
  * reuse a token the target API rejects with `JWKSNoMatchingKey`.
  *
+ * Sessions without a cached access token are preserved because they carry no
+ * token that could be reused against another environment.
+ *
  * @param state - Persisted AuthenticationController state.
  * @param env - Environment the controller is being initialized for.
  * @returns The state with foreign sessions removed, or `undefined` when none
@@ -49,7 +52,11 @@ export function pruneForeignAuthSession(
   const expectedIssuer = normalizeIssuer(getEnvUrls(env).oidcApiUrl);
   const entries = Object.entries(state.srpSessionData);
   const matchingEntries = entries.filter(([, session]) => {
-    const issuer = tokenIssuer(session.token?.accessToken ?? '');
+    const accessToken = session?.token?.accessToken;
+    if (!accessToken) {
+      return true;
+    }
+    const issuer = tokenIssuer(accessToken);
     return (
       expectedIssuer !== undefined &&
       issuer !== undefined &&
