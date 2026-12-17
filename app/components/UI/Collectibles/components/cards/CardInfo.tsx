@@ -9,10 +9,10 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../../locales/i18n';
-import ClipboardManager from '../../../../core/ClipboardManager';
-import { View } from '../../primitives/View';
-import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import { strings } from '../../../../../../locales/i18n';
+import ClipboardManager from '#app/core/ClipboardManager';
+import { View } from '#app/components/UI/primitives/View';
+import type { ApiCard } from '#app/components/UI/Collectibles/services/clients/CollectiblesApiCard.schema';
 
 interface RowProps {
   label: string;

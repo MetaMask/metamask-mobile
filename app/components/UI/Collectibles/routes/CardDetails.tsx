@@ -21,24 +21,33 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
-import { useFormatters } from '../../../hooks/useFormatters';
-import { View } from '../../primitives/View';
-import { CardDetails, CardDetailsSkeleton } from '../components/CardDetails';
-import { CardInfo, CardInfoSkeleton } from '../components/CardInfo';
-import { CardOptionsSheet } from '../components/CardOptionsSheet';
-import type { SheetRef } from '../components/Sheet';
-import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
-import { hourMs, minuteMs } from '../Collectibles.constants';
-import { collectiblesTestIds } from '../Collectibles.testIds';
-import { useCollectiblesCard } from '../hooks/collectibles-api/useCollectiblesCard';
-import { useCurrentTime } from '../hooks/useCurrentTime';
-import { useShareCard } from '../hooks/useShareCard';
-import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import HeaderStandardGlass from '#app/component-library/components-temp/HeaderStandardGlass';
+import { useFormatters } from '#app/components/hooks/useFormatters';
+import { View } from '#app/components/UI/primitives/View';
+import {
+  CardDetails,
+  CardDetailsSkeleton,
+} from '#app/components/UI/Collectibles/components/CardDetails';
+import {
+  CardInfo,
+  CardInfoSkeleton,
+} from '#app/components/UI/Collectibles/components/cards/CardInfo';
+import { CardOptionsSheet } from '#app/components/UI/Collectibles/components/cards/CardOptionsSheet';
+import type { SheetRef } from '#app/components/UI/Collectibles/components/Sheet';
+import { SwipeToConfirmButton } from '#app/components/UI/Collectibles/components/SwipeToConfirmButton';
+import {
+  hourMs,
+  minuteMs,
+} from '#app/components/UI/Collectibles/Collectibles.constants';
+import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
+import { useCollectiblesCard } from '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesCard';
+import { useCurrentTime } from '#app/components/UI/Collectibles/hooks/useCurrentTime';
+import { useShareCard } from '#app/components/UI/Collectibles/hooks/useShareCard';
+import { usdFromBaseUnits } from '#app/components/UI/Collectibles/providers/pack-partner/utils/format';
 import type {
   collectiblesRoutes,
   CollectiblesStackParamList,
-} from '../routeNames';
+} from '#app/components/UI/Collectibles/routeNames';
 
 function getTimeLeftLabel(timeLeftMs: number) {
   if (timeLeftMs < hourMs) {

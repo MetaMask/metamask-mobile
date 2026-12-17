@@ -8,9 +8,12 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../../locales/i18n';
-import { View } from '../../primitives/View';
-import { Sheet, type SheetRef } from './Sheet';
+import { strings } from '../../../../../../locales/i18n';
+import { View } from '#app/components/UI/primitives/View';
+import {
+  Sheet,
+  type SheetRef,
+} from '#app/components/UI/Collectibles/components/Sheet';
 
 interface CardOption {
   iconName: IconName;
