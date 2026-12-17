@@ -287,7 +287,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
 
   const metamaskFee = preview?.fees?.metamaskFee ?? 0;
   const total = currentValue;
-  const { feeBreakdown, originalFeeBreakdown } = buildPredictFeeBreakdowns({
+  const { feeBreakdown } = buildPredictFeeBreakdowns({
     preview,
     side: Side.SELL,
     order: preview?.minAmountReceived ?? 0,
@@ -504,8 +504,6 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
               disabled={!preview}
               loading={isPreviewLoading}
               total={total}
-              originalTotal={originalFeeBreakdown?.total}
-              feePolicy={preview?.feePolicy}
               handleFeesInfoPress={handleFeesInfoPress}
             />
             <View style={styles.cashOutButtonContainer}>
@@ -524,7 +522,6 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
         <PredictFeeBreakdownSheet
           providerFee={feeBreakdown.exchangeFee}
           metamaskFee={feeBreakdown.metamaskFee}
-          originalTotal={originalFeeBreakdown?.total}
           feePolicy={preview?.feePolicy}
           sharePrice={currentPrice}
           contractCount={preview?.maxAmountSpent ?? 0}

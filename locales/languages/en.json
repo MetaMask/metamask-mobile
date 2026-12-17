@@ -5544,6 +5544,7 @@
       "provider_fee_label": "Polymarket fee",
       "provider_fee": "Provider fee",
       "metamask_fee": "MetaMask fee",
+      "zero_fee_with_orange": "$0 with Orange",
       "total": "Total",
       "estimated_points": "Est. points",
       "points_tooltip": "Points",
