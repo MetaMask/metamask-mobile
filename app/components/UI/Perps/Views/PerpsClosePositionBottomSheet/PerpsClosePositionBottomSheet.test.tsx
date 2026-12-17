@@ -934,6 +934,14 @@ describe('PerpsClosePositionBottomSheet', () => {
       ).toBeNull();
     });
 
+    it('keeps the error row above the confirm button when there is no error', () => {
+      const { getByTestId } = renderSheet();
+
+      expect(
+        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.ERROR_SLOT),
+      ).toBeOnTheScreen();
+    });
+
     it('hides the fee rate while an error is showing', () => {
       usePerpsClosePositionValidationMock.mockReturnValue({
         ...defaultPerpsClosePositionValidationMock,

@@ -284,14 +284,17 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
 
           <SectionDivider className="mx-4 my-3" />
 
-          {displayedErrors.length > 0 ? (
-            <Box className="min-h-[22px] justify-center px-4">
+          <Box
+            className="min-h-[22px] justify-center px-4"
+            testID={PerpsClosePositionBottomSheetSelectorsIDs.ERROR_SLOT}
+          >
+            {displayedErrors.length > 0 ? (
               <PerpsValidationErrors
                 errors={displayedErrors}
                 className="justify-center"
               />
-            </Box>
-          ) : null}
+            ) : null}
+          </Box>
 
           <BottomSheetFooter
             primaryButtonProps={{
