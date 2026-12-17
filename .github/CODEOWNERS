@@ -64,7 +64,7 @@ app/core/NavigationService                                  @MetaMask/mobile-pla
 app/core/Engine/messengers/                                 @MetaMask/mobile-platform
 app/core/Engine/utils/                                      @MetaMask/mobile-platform
 app/core/Engine/constants/                                  @MetaMask/mobile-platform
-app/core/Engine/Engine.test.ts                              @MetaMask/mobile-platform
+app/core/Engine/Engine.test.ts                              @MetaMask/mobile-platform @MetaMask/qa
 app/core/Engine/Engine.ts                                   @MetaMask/mobile-platform
 app/core/Engine/index.ts                                    @MetaMask/mobile-platform
 app/core/Engine/README.md                                   @MetaMask/mobile-platform
@@ -184,6 +184,7 @@ app/core/Engine/messengers/accounts-controller-messenger    @MetaMask/accounts-e
 app/core/SnapKeyring                                        @MetaMask/accounts-engineers
 app/core/SnapKeyring/**/*.test.*                             @MetaMask/accounts-engineers @MetaMask/qa
 **/Identity/**                                              @MetaMask/accounts-engineers
+**/Identity/**/*.test.*                                      @MetaMask/accounts-engineers @MetaMask/qa
 **/identity/**                                              @MetaMask/accounts-engineers
 **/identity/**/*.test.*                                      @MetaMask/accounts-engineers @MetaMask/qa
 # Co-owned. Either team can approve, so universal-kyc is not a required reviewer.
@@ -223,9 +224,9 @@ app/core/Engine/controllers/bridge-status-controller     @MetaMask/swaps-enginee
 # Braze
 **/*Braze*/ @MetaMask/engagement
 **/*Braze* @MetaMask/engagement
-**/*Braze*/**/*.test.*                                       @MetaMask/engagement @MetaMask/qa
 **/*braze*/ @MetaMask/engagement
 **/*braze* @MetaMask/engagement
+**/*Braze*/**/*.test.*                                       @MetaMask/engagement @MetaMask/qa
 # Notifications — directories (list, details, state, controllers, tests)
 **/Notifications/** @MetaMask/engagement
 **/Notifications/**/*.test.*                                 @MetaMask/engagement @MetaMask/qa
@@ -234,6 +235,7 @@ app/core/Engine/controllers/bridge-status-controller     @MetaMask/swaps-enginee
 **/notifications/** @MetaMask/engagement
 **/notifications/**/*.test.*                                 @MetaMask/engagement @MetaMask/qa
 **/notification/** @MetaMask/engagement
+**/notification/**/*.test.*                                  @MetaMask/engagement @MetaMask/qa
 # Notifications — paths not covered by directory wildcards above
 app/components/Views/Settings/NotificationsSettings/ @MetaMask/engagement
 app/core/NotificationManager.js @MetaMask/engagement
@@ -301,16 +303,22 @@ app/selectors/featureFlagController/chompApi/ @MetaMask/money-account
 # Card product UI that lives under Money.
 # Must stay below **/Money/** — last matching pattern wins.
 app/components/UI/Money/components/MoneyMetaMaskCard/      @MetaMask/card
+app/components/UI/Money/components/MoneyMetaMaskCard/**/*.test.* @MetaMask/card @MetaMask/qa
 app/components/UI/Money/components/MoneyLinkCardSheet/     @MetaMask/card
+app/components/UI/Money/components/MoneyLinkCardSheet/**/*.test.* @MetaMask/card @MetaMask/qa
 app/components/UI/Money/components/MoneyCardTiltAnimation/ @MetaMask/card
+app/components/UI/Money/components/MoneyCardTiltAnimation/**/*.test.* @MetaMask/card @MetaMask/qa
 app/components/UI/Money/components/MoneyCardFlipAnimation/ @MetaMask/card
+app/components/UI/Money/components/MoneyCardFlipAnimation/**/*.test.* @MetaMask/card @MetaMask/qa
 app/components/UI/Money/utils/moneyMetaMaskCardMode.ts     @MetaMask/card
 app/components/UI/Money/utils/moneyMetaMaskCardMode.test.ts @MetaMask/card @MetaMask/qa
 # Money 2-step verification. Must stay below **/Money/** — last matching pattern wins.
 app/components/UI/Money/components/MoneyMfa/       @MetaMask/mfa-team @MetaMask/money-account
 app/components/UI/Money/components/MoneyMfa/**/*.test.*      @MetaMask/mfa-team @MetaMask/money-account @MetaMask/qa
 app/components/UI/Money/Views/MoneyMfaIntroView/   @MetaMask/mfa-team @MetaMask/money-account
+app/components/UI/Money/Views/MoneyMfaIntroView/**/*.test.* @MetaMask/mfa-team @MetaMask/money-account @MetaMask/qa
 app/components/UI/Money/hooks/useMoneyMfa*         @MetaMask/mfa-team @MetaMask/money-account
+app/components/UI/Money/hooks/useMoneyMfa*.test.*   @MetaMask/mfa-team @MetaMask/money-account @MetaMask/qa
 app/lib/Money/mfa/                                 @MetaMask/mfa-team @MetaMask/money-account
 app/lib/Money/mfa/**/*.test.*                                @MetaMask/mfa-team @MetaMask/money-account @MetaMask/qa
 app/core/MpcMoneyKeyring/                          @MetaMask/mfa-team
@@ -463,6 +471,7 @@ app/components/Views/Settings/**/*.test.*                    @MetaMask/mobile-co
 app/components/Views/Settings/NotificationsSettings @MetaMask/mobile-core-ux @MetaMask/engagement
 app/components/Views/Settings/NotificationsSettings/**/*.test.* @MetaMask/mobile-core-ux @MetaMask/engagement @MetaMask/qa
 app/components/Views/Settings/SecuritySettings/Sections/MfaSection @MetaMask/accounts-engineers
+app/components/Views/Settings/SecuritySettings/Sections/MfaSection/**/*.test.* @MetaMask/accounts-engineers @MetaMask/qa
 app/components/Views/TermsAndConditions          @MetaMask/mobile-core-ux
 app/components/Views/MultichainTransactionsView  @MetaMask/mobile-core-ux
 app/components/Views/UnifiedTransactionsView     @MetaMask/mobile-core-ux
@@ -638,10 +647,15 @@ app/core/Analytics/events/activity/                         @MetaMask/mobile-cor
 app/components/Views/ActivityDetails/templates/Perps/       @MetaMask/perps @MetaMask/mobile-core-ux
 app/components/Views/ActivityDetails/templates/Perps/**/*.test.* @MetaMask/perps @MetaMask/mobile-core-ux @MetaMask/qa
 app/components/Views/ActivityDetails/templates/Ramps/       @MetaMask/money-movement @MetaMask/mobile-core-ux
+app/components/Views/ActivityDetails/templates/Ramps/**/*.test.* @MetaMask/money-movement @MetaMask/mobile-core-ux @MetaMask/qa
 app/components/Views/ActivityDetails/templates/Earn/        @MetaMask/money-account @MetaMask/mobile-core-ux
+app/components/Views/ActivityDetails/templates/Earn/**/*.test.* @MetaMask/money-account @MetaMask/mobile-core-ux @MetaMask/qa
 app/util/activity-adapters/adapters/earn/                   @MetaMask/money-account @MetaMask/mobile-core-ux
+app/util/activity-adapters/adapters/earn/**/*.test.*         @MetaMask/money-account @MetaMask/mobile-core-ux @MetaMask/qa
 app/components/Views/ActivityList/perps/                    @MetaMask/perps @MetaMask/mobile-core-ux
+app/components/Views/ActivityList/perps/**/*.test.*          @MetaMask/perps @MetaMask/mobile-core-ux @MetaMask/qa
 app/util/activity-adapters/adapters/perps/                  @MetaMask/perps @MetaMask/mobile-core-ux
+app/util/activity-adapters/adapters/perps/**/*.test.*        @MetaMask/perps @MetaMask/mobile-core-ux @MetaMask/qa
 
 # Networks Team
 app/util/networks                                           @MetaMask/networks
