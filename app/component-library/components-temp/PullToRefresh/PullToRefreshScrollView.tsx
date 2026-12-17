@@ -16,6 +16,7 @@ const PullToRefreshScrollView = forwardRef<
       children,
       refreshing,
       onRefresh,
+      enableAnimation,
       indicatorTopInset,
       refreshControlTopInset,
       indicatorBottomInset,
@@ -31,6 +32,7 @@ const PullToRefreshScrollView = forwardRef<
     <PullToRefresh
       refreshing={refreshing}
       onRefresh={onRefresh}
+      enableAnimation={enableAnimation}
       indicatorTopInset={indicatorTopInset}
       refreshControlTopInset={refreshControlTopInset}
       indicatorBottomInset={indicatorBottomInset}

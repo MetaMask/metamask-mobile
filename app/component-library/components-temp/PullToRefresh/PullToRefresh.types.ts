@@ -6,9 +6,11 @@ import type {
   ScrollView,
   ScrollViewProps,
 } from 'react-native';
+import type { useRiveFile } from '@rive-app/react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
 export type RefreshHandler = () => void | Promise<void>;
+export type PullToRefreshRiveSource = Parameters<typeof useRiveFile>[0];
 
 export interface PullToRefreshScrollProps {
   /**
@@ -81,6 +83,13 @@ export interface PullToRefreshProps {
    */
   topScrollOffset?: number;
   /**
+   * Enables the custom Fox Rive pull-to-refresh animation (default `true`).
+   * Set to `false` to fall back to the native `RefreshControl` (e.g. for
+   * screens that genuinely require the native spinner) while keeping haptics,
+   * accessibility announcements, and focus gating.
+   */
+  enableAnimation?: boolean;
+  /**
    * Controls whether the Rive indicator and custom pull gesture are active (default `true`).
    * Pass `isFocused` or a pager tab's `isActive` flag so background tabs unmount Rive.
    */
@@ -100,10 +109,26 @@ export interface PullToRefreshProps {
   updatedAnnouncement?: string;
 }
 
+export interface PullToRefreshBaseProps extends PullToRefreshProps {
+  /** Rive animation source passed to `useRiveFile`. */
+  riveSource?: PullToRefreshRiveSource;
+  /** Callback fired when the pull gesture crosses the commit threshold. */
+  onThresholdReached?: () => void;
+  /** Callback fired when a refresh attempt starts. */
+  onRefreshStart?: () => void;
+  /** Error reporter for Rive load/binding/refresh failures. */
+  onError?: (error: Error, context: string) => void;
+  /** Tint color for the native iOS `RefreshControl` fallback. */
+  tintColor?: string;
+  /** Spinner colors for the native Android `RefreshControl` fallback. */
+  colors?: string[];
+}
+
 export interface PullToRefreshScrollViewProps {
   children: React.ReactNode;
   refreshing: boolean;
   onRefresh: RefreshHandler;
+  enableAnimation?: boolean;
   indicatorTopInset?: number;
   refreshControlTopInset?: number;
   indicatorBottomInset?: number;

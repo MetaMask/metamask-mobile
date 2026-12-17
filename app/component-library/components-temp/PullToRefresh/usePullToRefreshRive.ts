@@ -15,8 +15,6 @@ import {
   type ViewModelNumberProperty,
 } from '@rive-app/react-native';
 import { type SharedValue, useSharedValue } from 'react-native-reanimated';
-import PullRefreshAnimation from '../../../animations/pull_refresh.riv';
-import Logger from '../../../util/Logger';
 import {
   RIVE_ARTBOARD_NAME,
   RIVE_IS_PULLING_PATH,
@@ -24,10 +22,13 @@ import {
   RIVE_PULL_PROGRESS_PATH,
   clamp,
 } from './pullToRefreshConstants';
+import type { PullToRefreshRiveSource } from './PullToRefresh.types';
 
 export interface UsePullToRefreshRiveOptions {
   enabled: boolean;
   pullDistance: SharedValue<number>;
+  riveSource?: PullToRefreshRiveSource;
+  onError?: (error: Error, context: string) => void;
 }
 
 type RiveHookResult = ReturnType<typeof useRive>;
@@ -55,6 +56,8 @@ export interface UsePullToRefreshRiveResult {
 export const usePullToRefreshRive = ({
   enabled,
   pullDistance,
+  riveSource,
+  onError,
 }: UsePullToRefreshRiveOptions): UsePullToRefreshRiveResult => {
   const pullDistanceShared = pullDistance;
   const [hasRiveError, setHasRiveError] = useState(false);
@@ -64,7 +67,7 @@ export const usePullToRefreshRive = ({
   // the RiveView below is gated, which is what actually runs the runtime and
   // autoplays; gating the input instead made focus restarts land ~1s late and
   // showed up as a visible jump as the indicator subtree appeared.
-  const { riveFile, error: riveFileError } = useRiveFile(PullRefreshAnimation);
+  const { riveFile, error: riveFileError } = useRiveFile(riveSource);
   const { instance, error: instanceError } = useViewModelInstance(riveFile, {
     artboardName: RIVE_ARTBOARD_NAME,
     async: true,
@@ -79,7 +82,7 @@ export const usePullToRefreshRive = ({
 
   const handleRiveError = useCallback(
     (riveError: RiveError) => {
-      Logger.error(
+      onError?.(
         new Error(riveError.message),
         `PullToRefresh: Rive error (${riveError.type})`,
       );
@@ -88,7 +91,7 @@ export const usePullToRefreshRive = ({
       setBindingReady(false);
       setHasRiveError(true);
     },
-    [pullDistanceShared, riveReadyShared],
+    [onError, pullDistanceShared, riveReadyShared],
   );
 
   useEffect(() => {
@@ -96,7 +99,7 @@ export const usePullToRefreshRive = ({
     // on a fresh parse. A genuine load failure is therefore reported even while
     // the indicator is inactive.
     if (riveFileError && !isMissingRiveFileError(riveFileError)) {
-      Logger.error(riveFileError, 'PullToRefresh: Rive file failed to load');
+      onError?.(riveFileError, 'PullToRefresh: Rive file failed to load');
       pullDistanceShared.value = 0;
       riveReadyShared.value = false;
       setBindingReady(false);
@@ -107,10 +110,7 @@ export const usePullToRefreshRive = ({
     // asynchronous file load is still pending. That is not a runtime failure
     // and must not permanently force the native refresh-control fallback.
     if (riveFile && instanceError && !isMissingRiveFileError(instanceError)) {
-      Logger.error(
-        instanceError,
-        'PullToRefresh: Rive View Model failed to load',
-      );
+      onError?.(instanceError, 'PullToRefresh: Rive View Model failed to load');
       pullDistanceShared.value = 0;
       riveReadyShared.value = false;
       setBindingReady(false);
@@ -118,6 +118,7 @@ export const usePullToRefreshRive = ({
     }
   }, [
     instanceError,
+    onError,
     pullDistanceShared,
     riveFile,
     riveFileError,

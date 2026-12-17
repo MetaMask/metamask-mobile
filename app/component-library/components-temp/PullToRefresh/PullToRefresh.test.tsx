@@ -1540,4 +1540,35 @@ describe('PullToRefresh', () => {
       riveModule.useRiveFile = originalUseRiveFile;
     }
   });
+
+  it('falls back to native RefreshControl when enableAnimation is false while keeping haptics', () => {
+    const onRefresh = jest.fn();
+    const { queryByTestId, UNSAFE_getByType } = render(
+      <PullToRefresh
+        refreshing={false}
+        onRefresh={onRefresh}
+        enableAnimation={false}
+      >
+        {({ scrollProps, refreshControl }) => (
+          <ScrollView {...scrollProps} refreshControl={refreshControl}>
+            <View testID="pull-refresh-content" />
+          </ScrollView>
+        )}
+      </PullToRefresh>,
+    );
+
+    expect(queryByTestId(PullToRefreshTestIds.INDICATOR)).toBeNull();
+    const refreshControl = UNSAFE_getByType(
+      jest.requireActual<typeof import('react-native')>('react-native')
+        .RefreshControl,
+    );
+    expect(refreshControl.props.enabled).toBe(true);
+
+    act(() => {
+      refreshControl.props.onRefresh();
+    });
+
+    expect(fireImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
 });
