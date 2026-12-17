@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { CaipAssetType, Hex } from '@metamask/utils';
+import { CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
 
 import { BridgeTokenMetadata } from '../../constants/tokens';

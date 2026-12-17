@@ -10,7 +10,7 @@ import Engine from '../../core/Engine';
 import Logger from '../../util/Logger';
 import { selectPrimaryMoneyAccount } from '../../selectors/moneyAccountController';
 import type { RootState } from '../../reducers';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 jest.mock('../../core/Engine', () => ({
   __esModule: true,
