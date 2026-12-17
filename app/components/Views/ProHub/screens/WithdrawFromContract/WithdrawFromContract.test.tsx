@@ -85,42 +85,24 @@ describe('WithdrawFromContract', () => {
     jest.clearAllMocks();
   });
 
+  const ids = WithdrawFromContractTestIds;
+
   it('completes the happy path from statement to confirmation and returns to Pro Hub', () => {
     const { getByTestId, getByText, queryByTestId } = renderScreen();
 
-    // Step 1: Statement
-    expect(
-      getByTestId(WithdrawFromContractTestIds.STATEMENT_STEP),
-    ).toBeOnTheScreen();
+    expect(getByTestId(ids.STATEMENT_STEP)).toBeOnTheScreen();
+    fireEvent.changeText(getByTestId(ids.NAME_INPUT), 'Jane Doe');
     fireEvent.changeText(
-      getByTestId(WithdrawFromContractTestIds.NAME_INPUT),
-      'Jane Doe',
-    );
-    fireEvent.changeText(
-      getByTestId(WithdrawFromContractTestIds.ADDRESS_INPUT),
+      getByTestId(ids.ADDRESS_INPUT),
       'Hauptstraße 12, 10115 Berlin, Germany',
     );
-    fireEvent.press(
-      getByTestId(WithdrawFromContractTestIds.STATEMENT_CONTINUE_BUTTON),
-    );
+    fireEvent.press(getByTestId(ids.STATEMENT_CONTINUE_BUTTON));
 
-    // Step 2: Reason survey
-    expect(
-      getByTestId(WithdrawFromContractTestIds.REASON_STEP),
-    ).toBeOnTheScreen();
-    fireEvent.press(
-      getByTestId(
-        `${WithdrawFromContractTestIds.REASON_OPTION_PREFIX}changed_mind`,
-      ),
-    );
-    fireEvent.press(
-      getByTestId(WithdrawFromContractTestIds.REASON_CONTINUE_BUTTON),
-    );
+    expect(getByTestId(ids.REASON_STEP)).toBeOnTheScreen();
+    fireEvent.press(getByTestId(`${ids.REASON_OPTION_PREFIX}changed_mind`));
+    fireEvent.press(getByTestId(ids.REASON_CONTINUE_BUTTON));
 
-    // Step 3: Confirm bottom sheet
-    expect(
-      getByTestId(WithdrawFromContractTestIds.CONFIRM_SHEET),
-    ).toBeOnTheScreen();
+    expect(getByTestId(ids.CONFIRM_SHEET)).toBeOnTheScreen();
     expect(
       getByText(
         strings('pro_hub.withdraw_from_contract.confirm_sheet_refund_title', {
@@ -128,18 +110,11 @@ describe('WithdrawFromContract', () => {
         }),
       ),
     ).toBeOnTheScreen();
-    fireEvent.press(
-      getByTestId(WithdrawFromContractTestIds.CONFIRM_WITHDRAWAL_BUTTON),
-    );
+    fireEvent.press(getByTestId(ids.CONFIRM_WITHDRAWAL_BUTTON));
 
-    // Step 4: Confirmation screen
-    expect(
-      queryByTestId(WithdrawFromContractTestIds.CONFIRM_SHEET),
-    ).not.toBeOnTheScreen();
-    expect(
-      getByTestId(WithdrawFromContractTestIds.CONFIRMATION_STEP),
-    ).toBeOnTheScreen();
-    fireEvent.press(getByTestId(WithdrawFromContractTestIds.CLOSE_BUTTON));
+    expect(queryByTestId(ids.CONFIRM_SHEET)).not.toBeOnTheScreen();
+    expect(getByTestId(ids.CONFIRMATION_STEP)).toBeOnTheScreen();
+    fireEvent.press(getByTestId(ids.CLOSE_BUTTON));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.ROOT);
   });
@@ -147,45 +122,25 @@ describe('WithdrawFromContract', () => {
   it('closes the confirmation sheet when Keep Orange is pressed', () => {
     const { getByTestId, queryByTestId } = renderScreen();
 
-    fireEvent.press(
-      getByTestId(WithdrawFromContractTestIds.STATEMENT_CONTINUE_BUTTON),
-    );
-    fireEvent.press(
-      getByTestId(WithdrawFromContractTestIds.REASON_SKIP_BUTTON),
-    );
+    fireEvent.press(getByTestId(ids.STATEMENT_CONTINUE_BUTTON));
+    fireEvent.press(getByTestId(ids.REASON_SKIP_BUTTON));
+    expect(getByTestId(ids.CONFIRM_SHEET)).toBeOnTheScreen();
 
-    expect(
-      getByTestId(WithdrawFromContractTestIds.CONFIRM_SHEET),
-    ).toBeOnTheScreen();
-
-    fireEvent.press(
-      getByTestId(WithdrawFromContractTestIds.KEEP_ORANGE_BUTTON),
-    );
-
-    expect(
-      queryByTestId(WithdrawFromContractTestIds.CONFIRM_SHEET),
-    ).not.toBeOnTheScreen();
-    expect(
-      getByTestId(WithdrawFromContractTestIds.REASON_STEP),
-    ).toBeOnTheScreen();
+    fireEvent.press(getByTestId(ids.KEEP_ORANGE_BUTTON));
+    expect(queryByTestId(ids.CONFIRM_SHEET)).not.toBeOnTheScreen();
+    expect(getByTestId(ids.REASON_STEP)).toBeOnTheScreen();
   });
 
   it('steps back from reason to statement and exits on back from statement', () => {
     const { getByTestId } = renderScreen();
 
-    fireEvent.press(
-      getByTestId(WithdrawFromContractTestIds.STATEMENT_CONTINUE_BUTTON),
-    );
-    expect(
-      getByTestId(WithdrawFromContractTestIds.REASON_STEP),
-    ).toBeOnTheScreen();
+    fireEvent.press(getByTestId(ids.STATEMENT_CONTINUE_BUTTON));
+    expect(getByTestId(ids.REASON_STEP)).toBeOnTheScreen();
 
-    fireEvent.press(getByTestId(WithdrawFromContractTestIds.BACK_BUTTON));
-    expect(
-      getByTestId(WithdrawFromContractTestIds.STATEMENT_STEP),
-    ).toBeOnTheScreen();
+    fireEvent.press(getByTestId(ids.BACK_BUTTON));
+    expect(getByTestId(ids.STATEMENT_STEP)).toBeOnTheScreen();
 
-    fireEvent.press(getByTestId(WithdrawFromContractTestIds.BACK_BUTTON));
+    fireEvent.press(getByTestId(ids.BACK_BUTTON));
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 });

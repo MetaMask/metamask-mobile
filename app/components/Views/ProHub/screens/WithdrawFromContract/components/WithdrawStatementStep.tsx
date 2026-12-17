@@ -23,6 +23,37 @@ import { useTheme } from '../../../../../../util/theme';
 import { strings } from '../../../../../../../locales/i18n';
 import { WithdrawFromContractTestIds } from '../WithdrawFromContract.testIds';
 
+interface DateRowProps {
+  label: string;
+  value: string;
+  testID: string;
+}
+
+const DateRow = ({ label, value, testID }: DateRowProps) => (
+  <Box
+    flexDirection={BoxFlexDirection.Row}
+    alignItems={BoxAlignItems.Center}
+    justifyContent={BoxJustifyContent.Between}
+    className="py-3"
+    testID={testID}
+  >
+    <Text
+      variant={TextVariant.BodyMd}
+      fontWeight={FontWeight.Medium}
+      color={TextColor.TextAlternative}
+    >
+      {label}
+    </Text>
+    <Text
+      variant={TextVariant.BodyMd}
+      fontWeight={FontWeight.Medium}
+      color={TextColor.TextDefault}
+    >
+      {value}
+    </Text>
+  </Box>
+);
+
 export interface WithdrawStatementStepProps {
   consumerName: string;
   consumerAddress: string;
@@ -120,51 +151,16 @@ const WithdrawStatementStep = ({
         </Box>
 
         <Box>
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Between}
-            className="py-3"
+          <DateRow
+            label={strings('pro_hub.withdraw_from_contract.subscribed_on')}
+            value={subscribedOn}
             testID={WithdrawFromContractTestIds.SUBSCRIBED_ON_ROW}
-          >
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextAlternative}
-            >
-              {strings('pro_hub.withdraw_from_contract.subscribed_on')}
-            </Text>
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextDefault}
-            >
-              {subscribedOn}
-            </Text>
-          </Box>
-
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Between}
-            className="py-3"
+          />
+          <DateRow
+            label={strings('pro_hub.withdraw_from_contract.today_date')}
+            value={todayDate}
             testID={WithdrawFromContractTestIds.TODAY_DATE_ROW}
-          >
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextAlternative}
-            >
-              {strings('pro_hub.withdraw_from_contract.today_date')}
-            </Text>
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextDefault}
-            >
-              {todayDate}
-            </Text>
-          </Box>
+          />
         </Box>
       </ScrollView>
 
