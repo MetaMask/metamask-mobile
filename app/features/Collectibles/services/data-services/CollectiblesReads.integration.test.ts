@@ -460,4 +460,30 @@ describe('Collectibles reads through the unified data service', () => {
       );
     },
   );
+
+  it('rereads observed categories when they are invalidated', async () => {
+    const refreshed = {
+      categories: [{ id: 'pokemon', name: 'Pokémon', sortOrder: 1 }],
+      categoryByPackType: {},
+    };
+    h.fetchMock
+      .mockResolvedValueOnce(
+        response({ categories: [], categoryByPackType: {} }),
+      )
+      .mockResolvedValueOnce(response(refreshed));
+    const queryKey = [
+      'CollectiblesApiDataService:getCategories',
+      environment,
+      null,
+    ] as const;
+    await h.ui.query({ queryKey });
+
+    await h.service.invalidateQueries({ queryKey });
+
+    expect(h.fetchMock).toHaveBeenCalledTimes(2);
+    expect(h.fetchMock.mock.calls[1][0]).toBe(
+      'https://collectibles.test/v1/categories',
+    );
+    await expect(h.ui.query({ queryKey })).resolves.toEqual(refreshed);
+  });
 });
