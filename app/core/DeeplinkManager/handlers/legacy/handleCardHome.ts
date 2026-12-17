@@ -38,17 +38,26 @@ import { selectInternalAccounts } from '../../../../selectors/accountsController
 export const handleCardHome = () => {
   DevLogger.log('[handleCardHome] Starting card home deeplink handling');
 
-  let fetchLinks: ((options: { force: boolean }) => Promise<void>) | undefined;
+  let controller:
+    | {
+        fetchCardLinks?: (options: { force: boolean }) => Promise<void>;
+      }
+    | undefined;
   try {
-    fetchLinks = Engine.context?.CardController?.fetchCardLinks;
+    controller = Engine.context?.CardController;
   } catch {
-    fetchLinks = undefined;
+    controller = undefined;
   }
-  if (fetchLinks) {
-    fetchLinks({ force: true }).then(routeCardHome, routeCardHome);
+  // Keep the method bound. A bare reference runs with `this` unset and the
+  // refresh rejects before it reads links.
+  const fetchLinks = controller?.fetchCardLinks?.bind(controller);
+  if (!fetchLinks) {
+    routeCardHome();
     return;
   }
-  routeCardHome();
+  Promise.resolve()
+    .then(() => fetchLinks({ force: true }))
+    .then(routeCardHome, routeCardHome);
 };
 
 function routeCardHome(): void {
