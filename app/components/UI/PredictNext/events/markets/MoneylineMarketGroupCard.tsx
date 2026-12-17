@@ -31,6 +31,8 @@ export interface MoneylineMarketGroupCardProps {
   /** `flag` for tennis Players. Defaults to Team logos. */
   logoVariant?: TeamLogoVariant;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
+  /** Opens an option's Market rules from its Team name. */
+  onRulesPress?: (market: PredictMarket) => void;
 }
 
 const toSelection = (outcome: PredictOutcome): GameSelection | undefined =>
@@ -72,6 +74,7 @@ export const MoneylineMarketGroupCard = React.memo(
     game,
     logoVariant,
     onOrder,
+    onRulesPress,
   }: MoneylineMarketGroupCardProps) => {
     const { colors } = useTheme();
     const teamColors = useGameTeamColors(game);
@@ -131,6 +134,7 @@ export const MoneylineMarketGroupCard = React.memo(
         markets={markets}
         describeRow={describeRow}
         onOrder={onOrder}
+        onRulesPress={onRulesPress}
         testIds={MoneylineMarketGroupCardTestIds}
       />
     );

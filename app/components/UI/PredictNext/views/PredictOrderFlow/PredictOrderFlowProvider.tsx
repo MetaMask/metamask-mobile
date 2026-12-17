@@ -39,6 +39,7 @@ import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 import {
   isVenueBlocked,
   useVenueRestriction,
+  useVenueSwitchOffer,
   VenueUnavailableSheet,
 } from '../../venueRestrictions';
 
@@ -285,6 +286,11 @@ const SupportedOrderFlowSheet = ({
   }
   const rejected =
     admission.status === 'pending' && capabilities.status !== 'loading';
+  const { switchVenue } = useVenueSwitchOffer(intent.venueId);
+  const canSwitchVenue =
+    admission.status === 'regionBlocked' &&
+    admission.category === undefined &&
+    switchVenue !== undefined;
   const { reportBlocked } = useReportBlockedAction(intent.venueId);
   const trackedBlockRef = useRef(false);
   useEffect(() => {
@@ -293,10 +299,10 @@ const SupportedOrderFlowSheet = ({
       reportBlocked(
         PredictError.from(PredictErrorCode.GEO_BLOCKED),
         admission.attemptedAction,
-        { resolutionOffered: 'none' },
+        { resolutionOffered: canSwitchVenue ? 'switch_venue' : 'none' },
       );
     }
-  }, [admission, reportBlocked]);
+  }, [admission, canSwitchVenue, reportBlocked]);
   // The provider wraps the PredictNext stack, so the deposit is reached
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();

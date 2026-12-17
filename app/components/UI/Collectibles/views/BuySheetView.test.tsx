@@ -83,7 +83,10 @@ describe('BuySheetView', () => {
 
     expect(
       screen.getByText(
-        strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+        strings('collectibles.buy_sheet.open_packs', {
+          count: 1,
+          price: formatCurrency(25, 'USD'),
+        }),
       ),
     ).toBeOnTheScreen();
   });
@@ -94,18 +97,21 @@ describe('BuySheetView', () => {
 
     fireEvent.press(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 10 }),
+        name: '10',
       }),
     );
 
     expect(
       screen.getByText(
-        strings('collectibles.buy_sheet.open_packs', { count: 10 }),
+        strings('collectibles.buy_sheet.open_packs', {
+          count: 10,
+          price: formatCurrency(244.9, 'USD'),
+        }),
       ),
     ).toBeOnTheScreen();
     expect(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 10 }),
+        name: '10',
       }),
     ).toBeSelected();
     expect(
@@ -135,7 +141,10 @@ describe('BuySheetView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+        name: strings('collectibles.buy_sheet.open_packs', {
+          count: 1,
+          price: formatCurrency(25, 'USD'),
+        }),
       }),
     ).toBeEnabled();
   });
@@ -193,7 +202,10 @@ describe('BuySheetView', () => {
 
     expect(
       screen.getByText(
-        strings('collectibles.buy_sheet.open_packs', { count: 2 }),
+        strings('collectibles.buy_sheet.open_packs', {
+          count: 2,
+          price: formatCurrency(50, 'USD'),
+        }),
       ),
     ).toBeOnTheScreen();
   });
@@ -203,16 +215,16 @@ describe('BuySheetView', () => {
 
     fireEvent.press(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 10 }),
+        name: '10',
       }),
     );
 
-    // Both the chip and the stepper label show "10 packs" after selection
     expect(
-      screen.getAllByText(
+      screen.getByText(
         strings('collectibles.buy_sheet.pack_count', { count: 10 }),
       ),
-    ).toHaveLength(2);
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '10' })).toBeSelected();
   });
 
   it('selects the 20 packs chip at the cap', () => {
@@ -220,13 +232,13 @@ describe('BuySheetView', () => {
 
     fireEvent.press(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
+        name: '20',
       }),
     );
 
     expect(
       screen.getAllByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
+        name: '20',
       })[0],
     ).toBeSelected();
   });
@@ -236,13 +248,13 @@ describe('BuySheetView', () => {
 
     fireEvent.press(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
+        name: '20',
       }),
     );
 
     expect(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 10 }),
+        name: '10',
       }),
     ).not.toBeSelected();
   });
@@ -330,7 +342,10 @@ describe('BuySheetView', () => {
 
     expect(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+        name: strings('collectibles.buy_sheet.open_packs', {
+          count: 1,
+          price: formatCurrency(25, 'USD'),
+        }),
       }),
     ).toBeDisabled();
   });
@@ -345,7 +360,7 @@ describe('BuySheetView', () => {
     expect(screen.getByLabelText('Increase quantity')).toBeDisabled();
     expect(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 5 }),
+        name: '5',
       }),
     ).toBeDisabled();
     expect(

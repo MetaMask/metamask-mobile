@@ -137,7 +137,7 @@ const MarketHistoryContent = ({
   const chartSeries = useMemo<PredictMarketChartSeries[]>(
     () =>
       series
-        .filter((entry) => entry.points.length >= 2)
+        .filter((entry) => entry.points.length >= 1)
         .map((entry) => ({
           id: entry.id,
           label: entry.label,
