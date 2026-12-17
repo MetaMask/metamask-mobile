@@ -15,6 +15,7 @@ jest.mock('./venueProfileStore');
 jest.mock('./RemoteVenueProfileClient', () => ({
   RemoteVenueProfileClient: jest.fn(() => ({
     fetchProfile: jest.fn().mockRejectedValue(new Error('offline')),
+    fetchRevoked: jest.fn().mockResolvedValue({ status: 'not-modified' }),
   })),
 }));
 jest.mock('../adapters/remote/PredictApiReadClient', () => ({
@@ -55,5 +56,59 @@ describe('default venue profile resolver', () => {
     jest.mocked(analytics.isEnabled).mockReturnValue(false);
     expect(readOptions.getAnalyticsEnabled()).toBe(false);
     expect(analytics.isEnabled).toHaveBeenCalledTimes(2);
+  });
+
+  it('wires the production profile id to the resolver and store when MM_API_ENV=prod', async () => {
+    const originalApiEnv = process.env.MM_API_ENV;
+    const originalPredictApiUrl = process.env.MM_PREDICT_API_URL;
+    process.env.MM_API_ENV = 'prod';
+    delete process.env.MM_PREDICT_API_URL;
+    jest.resetModules();
+
+    try {
+      const [
+        { VenueProfileStore },
+        { RemoteVenueProfileClient: FreshRemoteVenueProfileClient },
+        { refreshVenueProfile: refreshFreshVenueProfile },
+      ] = await Promise.all([
+        import('./venueProfileStore'),
+        import('./RemoteVenueProfileClient'),
+        import('./venueSigningProfiles'),
+      ]);
+
+      const fetchRevoked = jest
+        .fn()
+        .mockResolvedValue({ status: 'not-modified' });
+      jest.mocked(FreshRemoteVenueProfileClient).mockImplementationOnce(
+        () =>
+          ({
+            fetchProfile: jest.fn().mockRejectedValue(new Error('offline')),
+            fetchRevoked,
+          }) as unknown as InstanceType<typeof FreshRemoteVenueProfileClient>,
+      );
+
+      await refreshFreshVenueProfile(true);
+
+      expect(jest.mocked(VenueProfileStore)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          environment: 'prod',
+          profileId: 'kalshi-prod-signing',
+        }),
+      );
+      expect(fetchRevoked).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'kalshi-prod-signing' }),
+      );
+    } finally {
+      if (originalApiEnv === undefined) {
+        delete process.env.MM_API_ENV;
+      } else {
+        process.env.MM_API_ENV = originalApiEnv;
+      }
+      if (originalPredictApiUrl === undefined) {
+        delete process.env.MM_PREDICT_API_URL;
+      } else {
+        process.env.MM_PREDICT_API_URL = originalPredictApiUrl;
+      }
+    }
   });
 });
