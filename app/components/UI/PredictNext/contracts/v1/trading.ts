@@ -109,6 +109,14 @@ const receiptStatus = enums([
   'needs_manual_review',
 ] as const);
 
+/** Why the venue refused a `rejected` Order. The backend sends it only then. */
+const orderRejectionCode = enums([
+  'insufficient_balance',
+  'insufficient_position',
+  'market_closed',
+  'venue_rejected',
+] as const);
+
 /** Shared Receipt header reported for either action. `quotedContracts`
  * accepts hundredths for both: a receipt reports an Order already
  * committed, so it must parse whatever count the backend reports. */
@@ -119,6 +127,7 @@ const receiptHeader = {
   marketId: entityId,
   side,
   status: receiptStatus,
+  rejectionCode: optional(orderRejectionCode),
   quotedContracts: positiveContracts,
   venueOrderId: nullable(entityId),
   averageFillPrice: nullable(decimal),

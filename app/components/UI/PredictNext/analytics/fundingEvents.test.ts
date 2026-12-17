@@ -108,6 +108,22 @@ describe('buildDepositStepProperties', () => {
   });
 });
 
+describe('deposit step backend code', () => {
+  it('sends the backend refusal code with its failed step', () => {
+    expect(
+      buildDepositStepProperties(
+        {
+          status: 'client_failed',
+          failure_reason: 'deposit_rejected',
+          failure_stage: 'prepare',
+          backend_code: 'deposit_address_invalid',
+        },
+        {},
+      ),
+    ).toMatchObject({ backend_code: 'deposit_address_invalid' });
+  });
+});
+
 describe('buildDepositApiStatusProperties', () => {
   it.each([
     'awaiting_transfer',
@@ -240,6 +256,43 @@ describe('depositOutcomeSteps', () => {
         status: 'client_failed',
         failure_reason: failureReason,
         failure_stage: stage,
+      },
+    ]);
+  });
+
+  it('sends the API refusal code on a failed prepare step', () => {
+    expect(
+      depositOutcomeSteps({
+        kind: 'failed',
+        stage: 'prepare',
+        error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+          metadata: { bodyCode: 'deposit_address_invalid' },
+        }),
+      }),
+    ).toEqual([
+      {
+        status: 'client_failed',
+        failure_reason: 'deposit_rejected',
+        failure_stage: 'prepare',
+        backend_code: 'deposit_address_invalid',
+      },
+    ]);
+  });
+
+  it('leaves out a refusal code this build does not send', () => {
+    expect(
+      depositOutcomeSteps({
+        kind: 'failed',
+        stage: 'prepare',
+        error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+          metadata: { bodyCode: 'unrecognized_refusal' },
+        }),
+      }),
+    ).toStrictEqual([
+      {
+        status: 'client_failed',
+        failure_reason: 'deposit_rejected',
+        failure_stage: 'prepare',
       },
     ]);
   });

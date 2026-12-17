@@ -614,6 +614,13 @@ export type PredictOrderReceiptStatus =
   | 'reconciliation_required'
   | 'needs_manual_review';
 
+/** Why the venue refused a `rejected` Order; absent on every other status. */
+export type PredictOrderRejectionCode =
+  | 'insufficient_balance'
+  | 'insufficient_position'
+  | 'market_closed'
+  | 'venue_rejected';
+
 /** Shared header of a committed Order's canonical result. One Order
  * produces exactly one Order Receipt, and repeated Commits of the same
  * `previewId` converge on it. Nullable fill fields are null until the
@@ -627,6 +634,8 @@ interface PredictOrderReceiptBase {
   marketId: PredictEntityId;
   side: PredictOutcomeSide;
   status: PredictOrderReceiptStatus;
+  /** Present only on a `rejected` receipt: the venue's reason. */
+  rejectionCode?: PredictOrderRejectionCode;
   /** Contracts the committed Order Preview quoted; never zero, with at most
    * two decimals. */
   quotedContracts: number;

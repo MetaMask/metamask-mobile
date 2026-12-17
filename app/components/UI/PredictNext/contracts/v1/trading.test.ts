@@ -466,6 +466,55 @@ describe('parsePredictOrderReceipt', () => {
     ).toThrow();
   });
 
+  const rejectedReceipt = {
+    ...validReceipt,
+    status: 'rejected',
+    venueOrderId: null,
+    averageFillPrice: null,
+    fee: null,
+    filledContracts: null,
+    actualSpend: null,
+    payoutExposure: null,
+  };
+
+  const rejectedSellReceipt = {
+    ...validSellReceipt,
+    status: 'rejected',
+    venueOrderId: null,
+    averageFillPrice: null,
+    fee: null,
+    filledContracts: null,
+    actualProceeds: null,
+    netProceeds: null,
+  };
+
+  it.each([
+    ['buy', rejectedReceipt],
+    ['sell', rejectedSellReceipt],
+  ] as const)(
+    'accepts a rejected %s receipt that names the venue reason',
+    (_action, fixture) => {
+      const receipt = parsePredictOrderReceipt({
+        ...fixture,
+        rejectionCode: 'insufficient_balance',
+      });
+
+      expect(receipt).toMatchObject({
+        status: 'rejected',
+        rejectionCode: 'insufficient_balance',
+      });
+    },
+  );
+
+  it('rejects a rejection code the venue does not define', () => {
+    expect(() =>
+      parsePredictOrderReceipt({
+        ...rejectedReceipt,
+        rejectionCode: 'unexpected_refusal',
+      }),
+    ).toThrow();
+  });
+
   it('rejects an unknown status', () => {
     expect(() =>
       parsePredictOrderReceipt({ ...validReceipt, status: 'cancelled' }),
