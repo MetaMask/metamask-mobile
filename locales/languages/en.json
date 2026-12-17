@@ -12442,7 +12442,6 @@
     "fee_includes": "Includes",
     "fee_percentage": "{{feePercentage}}%",
     "fee_percentage_meta_mask": "{{feePercentage}}% MetaMask fee",
-    "no_fees_with_orange": "No fees with Orange",
     "no_mm_fee_with_orange": "No MetaMask fee with Orange",
     "fee_with_orange": "Includes {{feePercentage}}% fee with Orange",
     "fee_disclaimer": "Includes {{feePercentage}}% MetaMask fee",

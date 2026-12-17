@@ -32,10 +32,7 @@ import {
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds.ts';
 import type { TransactionActiveAbTestEntry } from '../../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import { RewardsDiscountBadge } from '../../../../Rewards/components/RewardsDiscountBadge';
-import {
-  getSubscriptionFeeText,
-  useFeeDisclaimer,
-} from '../../../hooks/useFeeDisclaimer';
+import { useFeeDisclaimer } from '../../../hooks/useFeeDisclaimer';
 import RebateBanner from '../../../../shared/RebateBanner';
 import { SWAPS_REBATE_BANNER_TEST_ID } from '../../../components/SwapsRebateBanner';
 import { useTheme } from '../../../../../../util/theme/index.ts';
@@ -61,22 +58,14 @@ export const BridgeMarketViewFooter = ({
   const { quotesLastFetched } = useSelector(selectBridgeControllerState);
 
   const { activeQuote, isLoading, needsNewQuote } = useBridgeQuoteDataContext();
-  const {
-    discountBadge,
-    infoText,
-    infoSuffix,
-    baseFeePercentage,
-    feePercentage,
-  } = useFeeDisclaimer({ activeQuote });
+  const { discountBadge, infoText, infoSuffix, baseFeePercentage } =
+    useFeeDisclaimer({ activeQuote });
 
   const isRewardsTierBadge =
     discountBadge?.type === DiscountType.VIP ||
     discountBadge?.type === DiscountType.SUBSCRIPTION;
   const isSubscriptionDiscount =
     discountBadge?.type === DiscountType.SUBSCRIPTION;
-  const subscriptionFeeText = isSubscriptionDiscount
-    ? getSubscriptionFeeText(feePercentage)
-    : undefined;
 
   const isFreeBadge = discountBadge?.type === DiscountType.FREE;
 
@@ -140,7 +129,7 @@ export const BridgeMarketViewFooter = ({
                   variant={TextVariant.BodyXs}
                   color={TextColor.TextAlternative}
                 >
-                  {subscriptionFeeText}
+                  {infoSuffix}
                 </Text>
               ) : (
                 <>

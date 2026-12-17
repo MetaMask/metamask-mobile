@@ -523,9 +523,7 @@ describe('BridgeMarketViewFooter', () => {
         expect(disclaimer).not.toHaveTextContent(
           strings('bridge.fee_percentage', { feePercentage: 0.875 }),
         );
-        expect(disclaimer).not.toHaveTextContent(
-          strings('bridge.no_fees_with_orange'),
-        );
+        expect(disclaimer).not.toHaveTextContent('No fees with Orange');
       });
     });
 

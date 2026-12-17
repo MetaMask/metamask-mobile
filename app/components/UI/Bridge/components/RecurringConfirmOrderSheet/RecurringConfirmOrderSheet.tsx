@@ -38,10 +38,7 @@ import { getIntlNumberFormatter } from '../../../../../util/intl';
 import { getNetworkImageSource } from '../../../../../util/networks';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { useBridgeQuoteDataContext } from '../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
-import {
-  getSubscriptionFeeText,
-  useFeeDisclaimer,
-} from '../../hooks/useFeeDisclaimer';
+import { useFeeDisclaimer } from '../../hooks/useFeeDisclaimer';
 import useIsInsufficientBalance from '../../hooks/useInsufficientBalance';
 import { useHasSufficientGas } from '../../hooks/useHasSufficientGas';
 import type { BridgeToken } from '../../types';
@@ -247,21 +244,13 @@ const RecurringConfirmOrderSheet = ({
     : hasInsufficientGas
       ? strings('bridge.insufficient_gas')
       : strings('bridge.recurring.confirm');
-  const {
-    discountBadge,
-    infoText,
-    infoSuffix,
-    baseFeePercentage,
-    feePercentage,
-  } = useFeeDisclaimer({ activeQuote });
+  const { discountBadge, infoText, infoSuffix, baseFeePercentage } =
+    useFeeDisclaimer({ activeQuote });
   const isRewardsTierBadge =
     discountBadge?.type === DiscountType.VIP ||
     discountBadge?.type === DiscountType.SUBSCRIPTION;
   const isSubscriptionDiscount =
     discountBadge?.type === DiscountType.SUBSCRIPTION;
-  const subscriptionFeeText = isSubscriptionDiscount
-    ? getSubscriptionFeeText(feePercentage)
-    : undefined;
   const showQuoteSkeletons = isLoading;
   const hasFeeDisclaimer =
     Boolean(infoText) || Boolean(infoSuffix) || Boolean(discountBadge);
@@ -559,7 +548,7 @@ const RecurringConfirmOrderSheet = ({
               color={TextColor.TextAlternative}
               className="text-center"
             >
-              {subscriptionFeeText}
+              {infoSuffix}
             </Text>
           ) : (
             <>

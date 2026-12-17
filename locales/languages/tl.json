@@ -12126,7 +12126,6 @@
     "fee_includes": "Kabilang ang",
     "fee_percentage": "{{feePercentage}}%",
     "fee_percentage_meta_mask": "{{feePercentage}}% bayad sa MetaMask",
-    "no_fees_with_orange": "No fees with Orange",
     "fee_disclaimer": "Kabilang ang {{feePercentage}}% na bayad sa MetaMask",
     "discount_badge_promo": "Promo",
     "discount_badge_free": "Libre",
