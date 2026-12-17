@@ -91,16 +91,6 @@ jest.mock(
   }),
 );
 
-jest.mock('../../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
-  const MockReact = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: () =>
-      MockReact.createElement(View, { testID: 'rewards-vip-badge' }),
-  };
-});
-
 jest.mock(
   '../../../../Rewards/components/RewardsDiscountBadge/RewardsDiscountBadge',
   () => {
@@ -399,7 +389,7 @@ describe('BridgeMarketViewFooter', () => {
     it.each([
       {
         discountType: 'vip',
-        expectedBadgeTestId: 'rewards-vip-badge',
+        expectedBadgeTestId: null,
         expectedBadgeLabel: undefined,
       },
       {
@@ -438,12 +428,17 @@ describe('BridgeMarketViewFooter', () => {
           },
         }));
 
-        const { getByTestId, getByText } = renderFooter(
+        const { getByTestId, getByText, queryByTestId } = renderFooter(
           buildActiveQuoteState(),
         );
 
         await waitFor(() => {
-          expect(getByTestId(expectedBadgeTestId)).toBeTruthy();
+          if (expectedBadgeTestId) {
+            expect(getByTestId(expectedBadgeTestId)).toBeTruthy();
+          } else {
+            expect(queryByTestId('rewards-vip-badge')).toBeNull();
+            expect(queryByTestId('rewards-discount-badge')).toBeNull();
+          }
           if (expectedBadgeLabel) {
             expect(getByText(expectedBadgeLabel)).toBeTruthy();
           }
@@ -495,7 +490,7 @@ describe('BridgeMarketViewFooter', () => {
       });
     });
 
-    it('shows no-fee copy without a fee percentage for subscription discount', async () => {
+    it('shows the no-fee Orange line and no badge when the subscription fee is fully discounted', async () => {
       jest.mocked(useBridgeQuoteDataContext).mockImplementation(() => ({
         ...mockUseBridgeQuoteData,
         activeQuote: {
@@ -514,16 +509,91 @@ describe('BridgeMarketViewFooter', () => {
         },
       }));
 
-      const { getByTestId } = renderFooter(buildActiveQuoteState());
+      const { getByTestId, queryByTestId } = renderFooter(
+        buildActiveQuoteState(),
+      );
 
       await waitFor(() => {
-        expect(getByTestId('rewards-vip-badge')).toBeTruthy();
-        expect(
-          getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER),
-        ).toHaveTextContent(`0.875%${strings('bridge.no_fees_with_orange')}`);
-        expect(
-          getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER),
-        ).not.toHaveTextContent('MetaMask fee');
+        const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
+        expect(queryByTestId('rewards-vip-badge')).toBeNull();
+        expect(queryByTestId('rewards-discount-badge')).toBeNull();
+        expect(disclaimer).toHaveTextContent(
+          strings('bridge.no_mm_fee_with_orange'),
+        );
+        expect(disclaimer).not.toHaveTextContent(
+          strings('bridge.fee_percentage', { feePercentage: 0.875 }),
+        );
+        expect(disclaimer).not.toHaveTextContent(
+          strings('bridge.no_fees_with_orange'),
+        );
+      });
+    });
+
+    it('shows the remaining Orange fee and no badge when the subscription fee is partial', async () => {
+      jest.mocked(useBridgeQuoteDataContext).mockImplementation(() => ({
+        ...mockUseBridgeQuoteData,
+        activeQuote: {
+          ...mockQuoteWithMetadata,
+          quote: {
+            feeData: {
+              metabridge: [
+                {
+                  quoteBpsFee: 43.5,
+                  baseBpsFee: 87.5,
+                  discountType: 'subscription',
+                },
+              ],
+            },
+          } as unknown as QuoteResponse['quote'],
+        },
+      }));
+
+      const { getByTestId, queryByTestId } = renderFooter(
+        buildActiveQuoteState(),
+      );
+
+      await waitFor(() => {
+        const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
+        expect(queryByTestId('rewards-vip-badge')).toBeNull();
+        expect(disclaimer).toHaveTextContent(
+          strings('bridge.fee_with_orange', { feePercentage: 0.435 }),
+        );
+        expect(disclaimer).not.toHaveTextContent(
+          strings('bridge.fee_percentage', { feePercentage: 0.875 }),
+        );
+      });
+    });
+
+    it('shows the remaining Orange fee and no badge when the subscription fee has no cut', async () => {
+      jest.mocked(useBridgeQuoteDataContext).mockImplementation(() => ({
+        ...mockUseBridgeQuoteData,
+        activeQuote: {
+          ...mockQuoteWithMetadata,
+          quote: {
+            feeData: {
+              metabridge: [
+                {
+                  quoteBpsFee: 87.5,
+                  baseBpsFee: 87.5,
+                  discountType: 'subscription',
+                },
+              ],
+            },
+          } as unknown as QuoteResponse['quote'],
+        },
+      }));
+
+      const { getByTestId, queryByTestId } = renderFooter(
+        buildActiveQuoteState(),
+      );
+
+      await waitFor(() => {
+        const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
+        expect(queryByTestId('rewards-vip-badge')).toBeNull();
+        expect(disclaimer).toHaveTextContent(
+          strings('bridge.fee_with_orange', { feePercentage: 0.875 }),
+        );
+        expect(disclaimer).not.toHaveTextContent('MetaMask fee');
       });
     });
 

@@ -31,9 +31,11 @@ import {
 } from '@metamask/design-system-react-native';
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds.ts';
 import type { TransactionActiveAbTestEntry } from '../../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
-import MembershipVipBadge from '../../../../shared/MembershipVipBadge';
 import { RewardsDiscountBadge } from '../../../../Rewards/components/RewardsDiscountBadge';
-import { useFeeDisclaimer } from '../../../hooks/useFeeDisclaimer';
+import {
+  getSubscriptionFeeText,
+  useFeeDisclaimer,
+} from '../../../hooks/useFeeDisclaimer';
 import RebateBanner from '../../../../shared/RebateBanner';
 import { SWAPS_REBATE_BANNER_TEST_ID } from '../../../components/SwapsRebateBanner';
 import { useTheme } from '../../../../../../util/theme/index.ts';
@@ -59,12 +61,22 @@ export const BridgeMarketViewFooter = ({
   const { quotesLastFetched } = useSelector(selectBridgeControllerState);
 
   const { activeQuote, isLoading, needsNewQuote } = useBridgeQuoteDataContext();
-  const { discountBadge, infoText, infoSuffix, baseFeePercentage } =
-    useFeeDisclaimer({ activeQuote });
+  const {
+    discountBadge,
+    infoText,
+    infoSuffix,
+    baseFeePercentage,
+    feePercentage,
+  } = useFeeDisclaimer({ activeQuote });
 
   const isRewardsTierBadge =
     discountBadge?.type === DiscountType.VIP ||
     discountBadge?.type === DiscountType.SUBSCRIPTION;
+  const isSubscriptionDiscount =
+    discountBadge?.type === DiscountType.SUBSCRIPTION;
+  const subscriptionFeeText = isSubscriptionDiscount
+    ? getSubscriptionFeeText(feePercentage)
+    : undefined;
 
   const isFreeBadge = discountBadge?.type === DiscountType.FREE;
 
@@ -118,46 +130,49 @@ export const BridgeMarketViewFooter = ({
             gap={2}
             testID={BridgeViewSelectorsIDs.FEE_DISCLAIMER}
           >
-            {discountBadge && !isFreeBadge ? (
-              isRewardsTierBadge ? (
-                <MembershipVipBadge
-                  hasProEntitlement={
-                    discountBadge.type === DiscountType.SUBSCRIPTION
-                  }
-                />
-              ) : (
-                <RewardsDiscountBadge label={discountBadge.label} />
-              )
+            {discountBadge && !isFreeBadge && !isRewardsTierBadge ? (
+              <RewardsDiscountBadge label={discountBadge.label} />
             ) : null}
 
             <Box flexDirection={BoxFlexDirection.Row} gap={1}>
-              {infoText ? (
+              {isSubscriptionDiscount ? (
                 <Text
                   variant={TextVariant.BodyXs}
                   color={TextColor.TextAlternative}
-                  className={isFreeBadge ? 'line-through' : ''}
                 >
-                  {infoText}
+                  {subscriptionFeeText}
                 </Text>
-              ) : null}
+              ) : (
+                <>
+                  {infoText ? (
+                    <Text
+                      variant={TextVariant.BodyXs}
+                      color={TextColor.TextAlternative}
+                      className={isFreeBadge ? 'line-through' : ''}
+                    >
+                      {infoText}
+                    </Text>
+                  ) : null}
 
-              {baseFeePercentage && (
-                <Text
-                  variant={TextVariant.BodyXs}
-                  color={TextColor.TextAlternative}
-                  className="line-through"
-                >
-                  {baseFeePercentage}
-                </Text>
-              )}
+                  {baseFeePercentage && (
+                    <Text
+                      variant={TextVariant.BodyXs}
+                      color={TextColor.TextAlternative}
+                      className="line-through"
+                    >
+                      {baseFeePercentage}
+                    </Text>
+                  )}
 
-              {infoSuffix && (
-                <Text
-                  variant={TextVariant.BodyXs}
-                  color={TextColor.TextAlternative}
-                >
-                  {infoSuffix}
-                </Text>
+                  {infoSuffix && (
+                    <Text
+                      variant={TextVariant.BodyXs}
+                      color={TextColor.TextAlternative}
+                    >
+                      {infoSuffix}
+                    </Text>
+                  )}
+                </>
               )}
 
               {discountBadge && isFreeBadge ? (

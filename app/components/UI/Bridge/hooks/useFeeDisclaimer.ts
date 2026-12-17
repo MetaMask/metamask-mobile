@@ -7,6 +7,14 @@ import { isNullOrUndefined } from '@metamask/utils';
 import { useMemo } from 'react';
 import { strings } from '../../../../../locales/i18n';
 
+/** Charged fees below this percent are treated as no MetaMask fee. */
+export const ORANGE_NO_FEE_BELOW_PERCENT = 0.01;
+
+export const getSubscriptionFeeText = (feePercentage: number): string =>
+  feePercentage < ORANGE_NO_FEE_BELOW_PERCENT
+    ? strings('bridge.no_mm_fee_with_orange')
+    : strings('bridge.fee_with_orange', { feePercentage });
+
 /**
  * Checks if the fee is discounted and returns the appropriate strings to display in the fee disclaimer.
 

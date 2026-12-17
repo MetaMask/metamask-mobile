@@ -38,7 +38,10 @@ import { getIntlNumberFormatter } from '../../../../../util/intl';
 import { getNetworkImageSource } from '../../../../../util/networks';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { useBridgeQuoteDataContext } from '../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
-import { useFeeDisclaimer } from '../../hooks/useFeeDisclaimer';
+import {
+  getSubscriptionFeeText,
+  useFeeDisclaimer,
+} from '../../hooks/useFeeDisclaimer';
 import useIsInsufficientBalance from '../../hooks/useInsufficientBalance';
 import { useHasSufficientGas } from '../../hooks/useHasSufficientGas';
 import type { BridgeToken } from '../../types';
@@ -61,8 +64,6 @@ import { selectBridgeRecurringBuyDefaultPriceTolerance } from '../../../../../se
 
 const QUOTE_VALUE_SKELETON_WIDTH = 72;
 const QUOTE_VALUE_SKELETON_HEIGHT = 20;
-/** Charged fees below this percent are treated as no MetaMask fee. */
-const ORANGE_NO_FEE_BELOW_PERCENT = 0.01;
 
 const NETWORK_BADGE_SIZE = 10;
 
@@ -259,9 +260,7 @@ const RecurringConfirmOrderSheet = ({
   const isSubscriptionDiscount =
     discountBadge?.type === DiscountType.SUBSCRIPTION;
   const subscriptionFeeText = isSubscriptionDiscount
-    ? feePercentage < ORANGE_NO_FEE_BELOW_PERCENT
-      ? strings('bridge.no_mm_fee_with_orange')
-      : strings('bridge.fee_with_orange', { feePercentage })
+    ? getSubscriptionFeeText(feePercentage)
     : undefined;
   const showQuoteSkeletons = isLoading;
   const hasFeeDisclaimer =
