@@ -19,6 +19,7 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'BackendWebSocketService',
   'AccountActivityService',
   'OHLCVService',
+  'LaunchpadTokenDetailsService',
   'MultichainAccountService',
   'SnapAccountService',
   'GeolocationApiService',

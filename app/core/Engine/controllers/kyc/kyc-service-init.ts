@@ -8,6 +8,14 @@ const DEFAULT_IDOS_ENCLAVE_BASE_URL =
 const DEFAULT_IDOS_RELAY_BASE_URL = 'https://relay.playground.idos.network';
 
 /**
+ * Resolves the idOS relay base URL used by {@link KycService}.
+ *
+ * @returns The configured `IDOS_RELAY_URL` or the UAT default.
+ */
+export const getIdosRelayBaseUrl = (): string =>
+  process.env.IDOS_RELAY_URL || DEFAULT_IDOS_RELAY_BASE_URL;
+
+/**
  * Initialize the KycService.
  *
  * Stateless HTTP client for the Universal KYC backend. Used by
@@ -32,7 +40,7 @@ export const kycServiceInit: MessengerClientInitFunction<
     baseUrl: process.env.KYC_API_URL || DEFAULT_KYC_API_BASE_URL,
     idosEnclaveBaseUrl:
       process.env.IDOS_ENCLAVE_URL || DEFAULT_IDOS_ENCLAVE_BASE_URL,
-    idosRelayBaseUrl: process.env.IDOS_RELAY_URL || DEFAULT_IDOS_RELAY_BASE_URL,
+    idosRelayBaseUrl: getIdosRelayBaseUrl(),
   });
 
   return { controller };

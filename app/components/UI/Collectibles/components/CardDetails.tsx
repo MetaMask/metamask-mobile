@@ -365,11 +365,11 @@ export function CardDetails({
   const name =
     (card.name === '' ? undefined : card.name) ??
     strings('collectibles.revealed_card.unnamed');
-  const subtitle = [card.year, card.set].filter(Boolean).join(' ');
   const grading = [card.gradingCompany, card.grade].filter(Boolean).join(' ');
   const rarity = card.rarity
     ? strings(`collectibles.revealed_card.rarity.${card.rarity}`)
     : undefined;
+  const subtitle = [card.set, rarity].filter(Boolean).join(' • ');
   const marketValue =
     card.insuredValue == null
       ? undefined
@@ -403,15 +403,6 @@ export function CardDetails({
             className="text-center"
           >
             {subtitle}
-          </Text>
-        ) : null}
-        {grading || rarity ? (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            className="text-center"
-          >
-            {[grading, rarity].filter(Boolean).join(' · ')}
           </Text>
         ) : null}
       </View>

@@ -83,6 +83,55 @@ describe('OutcomeRow', () => {
         lineHeight: 22,
       });
     });
+
+    it('renders a plain label that is not a button without onLabelPress', () => {
+      render(<OutcomeRow.Label label="Over" color={TEAM_COLOR} />);
+
+      expect(screen.getByText('Over')).toBeOnTheScreen();
+      expect(screen.queryByRole('button')).not.toBeOnTheScreen();
+    });
+
+    it('makes the label a button with its hint when onLabelPress is given', () => {
+      const onLabelPress = jest.fn();
+      render(
+        <OutcomeRow.Label
+          label="Over"
+          percent={48}
+          color={TEAM_COLOR}
+          lineTestID="line"
+          onLabelPress={onLabelPress}
+          labelAccessibilityHint="Opens the rules"
+          labelTestID="label"
+        />,
+      );
+
+      fireEvent.press(screen.getByTestId('line'));
+      expect(onLabelPress).not.toHaveBeenCalled();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Over' }));
+
+      expect(onLabelPress).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('label')).toHaveProp(
+        'accessibilityHint',
+        'Opens the rules',
+      );
+    });
+
+    it('gives a short label a 44pt tap target that stops short of the price', () => {
+      render(
+        <OutcomeRow.Label
+          label="Tie"
+          color={TEAM_COLOR}
+          onLabelPress={jest.fn()}
+          labelTestID="label"
+        />,
+      );
+
+      const label = screen.getByTestId('label');
+      expect(label).toHaveStyle({ minWidth: 44 });
+      // 12 + 24pt line height + 8 = 44pt tall, with no slop toward the price.
+      expect(label).toHaveProp('hitSlop', { top: 12, bottom: 8, left: 8 });
+    });
   });
 
   describe('Price', () => {
