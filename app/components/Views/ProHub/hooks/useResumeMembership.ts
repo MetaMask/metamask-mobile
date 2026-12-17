@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import { selectMoneyAccountPlusSubscription } from '../../../../selectors/subscriptionController';
@@ -34,6 +35,25 @@ export function useResumeMembership(): UseResumeMembershipResult {
   const dismissResumedSheet = useCallback(() => {
     setIsResumedSheetVisible(false);
   }, []);
+
+  // Live regions miss users whose focus stays on the action that started the
+  // resume. Announce both states so VoiceOver and TalkBack hear them
+  // (WCAG 4.1.3 status messages, 3.3.1 error identification).
+  useEffect(() => {
+    if (!isResuming) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(
+      strings('pro_hub.membership.resume_in_progress'),
+    );
+  }, [isResuming]);
+
+  useEffect(() => {
+    if (!errorMessage) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(errorMessage);
+  }, [errorMessage]);
 
   const resumeMembership = useCallback(async () => {
     if (

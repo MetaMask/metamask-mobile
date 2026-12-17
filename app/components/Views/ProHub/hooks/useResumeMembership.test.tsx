@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import {
@@ -254,5 +255,40 @@ describe('useResumeMembership', () => {
 
     expect(result.current.errorMessage).toBeNull();
     expect(mockUnCancelSubscription).toHaveBeenCalledTimes(2);
+  });
+
+  it('announces when resume is in progress and when it fails', async () => {
+    const announceSpy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    let rejectResume: ((error: Error) => void) | undefined;
+    mockUnCancelSubscription.mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        rejectResume = reject;
+      }),
+    );
+    const { result } = renderResumeHook({
+      ...subscription,
+      cancelAtPeriodEnd: true,
+    });
+
+    let resumePromise: Promise<void> | undefined;
+    act(() => {
+      resumePromise = result.current.resumeMembership();
+    });
+
+    expect(announceSpy).toHaveBeenCalledWith(
+      strings('pro_hub.membership.resume_in_progress'),
+    );
+
+    await act(async () => {
+      rejectResume?.(new Error('request failed'));
+      await resumePromise;
+    });
+
+    expect(announceSpy).toHaveBeenCalledWith(
+      strings('pro_hub.membership.resume_failed'),
+    );
+    announceSpy.mockRestore();
   });
 });

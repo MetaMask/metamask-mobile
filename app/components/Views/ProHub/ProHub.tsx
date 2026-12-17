@@ -23,7 +23,7 @@ import { ProHubTestIds } from './ProHub.testIds';
 import {
   ALSO_INCLUDED_ITEMS,
   CARD_SPEND_ALLOWANCE_USD,
-  MOCK_PRO_HUB_STATS,
+  MUSD_BACK_RATE_LABEL,
   TRADE_ALLOWANCE_ROUTES,
   type ProHubDetailRoute,
   type TradeAllowanceId,
@@ -48,7 +48,6 @@ import {
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
-import { useResumeAnnouncements } from './hooks/useResumeAnnouncements';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
 import { useProHubCardEarnings } from './hooks/useProHubCardEarnings';
 import { useProHubTotalEarnings } from './hooks/useProHubTotalEarnings';
@@ -76,8 +75,6 @@ import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBa
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { PullToRefreshScrollView } from '../../../component-library/components-temp/PullToRefresh';
-
-const formatPercent = (value: number): string => `${value}%`;
 
 /** Text that the earnings formatter returns when the amount is unknown. */
 const FAILED_EARNINGS_PLACEHOLDER = '—';
@@ -268,8 +265,6 @@ const ProHub = () => {
     );
   }, [navigation]);
 
-  useResumeAnnouncements(isResuming, resumeErrorMessage);
-
   const handleMembershipAlertAction = useCallback(
     (action: MembershipAlertAction) => {
       switch (action) {
@@ -372,7 +367,7 @@ const ProHub = () => {
                 onPress={handleGetCard}
                 isSubscriptionTrialing={isTrialing}
                 showBannerBackground={!isLowEndDevice}
-                cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
+                cashbackRate={MUSD_BACK_RATE_LABEL}
               />
 
               <Box className="mb-7 mt-8">
@@ -424,7 +419,7 @@ const ProHub = () => {
                 <BenefitRow
                   title={strings('pro_hub.your_benefits.card')}
                   headerLabel={strings('pro_hub.your_benefits.back', {
-                    rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
+                    rate: MUSD_BACK_RATE_LABEL,
                   })}
                   // TODO: placeholder. The bar stays empty until card spend data
                   // is integrated. Then pass the share of the allowance spent.
@@ -487,7 +482,7 @@ const ProHub = () => {
       {isResumedSheetVisible && (
         <ResumeMembershipSheet
           apy={moneyBalanceApy}
-          rate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
+          rate={MUSD_BACK_RATE_LABEL}
           onClose={dismissResumedSheet}
         />
       )}

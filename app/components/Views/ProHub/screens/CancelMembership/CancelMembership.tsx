@@ -30,10 +30,8 @@ import CancelSurveyStep from './components/CancelSurveyStep';
 import CancelStayStep from './components/CancelStayStep';
 import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
 import { useResumeMembership } from '../../hooks/useResumeMembership';
-import { useResumeAnnouncements } from '../../hooks/useResumeAnnouncements';
 import { MUSD_BACK_RATE_LABEL } from '../../ProHub.constants';
 
-/** Cashback stays fixed until the membership API exposes the rate. */
 /** Shown when the premium vault rate is not in the cache yet. */
 const MISSING_PREMIUM_APY = '—';
 
@@ -113,8 +111,6 @@ const CancelMembership = () => {
     dismissResumedSheet();
     navigation.goBack();
   }, [dismissResumedSheet, navigation]);
-
-  useResumeAnnouncements(isResuming, resumeErrorMessage);
 
   const handleCancelConfirm = useCallback(async () => {
     if (isSubmittingRef.current || isNavigatingRef.current) return;

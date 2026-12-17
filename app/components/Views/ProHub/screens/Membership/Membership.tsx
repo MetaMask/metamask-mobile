@@ -52,12 +52,10 @@ import HeaderBaseGlass from '../../../../../component-library/components-temp/He
 import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import { MUSD_BACK_RATE_LABEL } from '../../ProHub.constants';
-import { useResumeAnnouncements } from '../../hooks/useResumeAnnouncements';
 import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
 
 /** Shown when the premium vault rate is not in the cache yet. */
 const MISSING_PREMIUM_APY = '—';
-/** Cashback stays fixed until the membership API exposes the rate. */
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 interface SectionHeadingProps {
@@ -293,8 +291,6 @@ const Membership = () => {
   const handleCancelMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.CANCEL_MEMBERSHIP);
   }, [navigation]);
-
-  useResumeAnnouncements(isResuming, resumeErrorMessage);
 
   useEffect(() => {
     if (!isOpeningInvoices) {

@@ -1,5 +1,4 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
 import {
   render,
   fireEvent,
@@ -1148,11 +1147,7 @@ describe('ProHub', () => {
       expect(mockDismissResumedSheet).toHaveBeenCalledTimes(1);
     });
 
-    it('announces resume and shows the failure on the banner', () => {
-      const announceSpy = jest.spyOn(
-        AccessibilityInfo,
-        'announceForAccessibility',
-      );
+    it('shows the resume failure on the banner', () => {
       mockIsResuming = true;
       mockResumeErrorMessage = strings('pro_hub.membership.resume_failed');
       mockUseMembershipBannerModel.mockReturnValue({
@@ -1171,12 +1166,6 @@ describe('ProHub', () => {
 
       const { getByTestId } = renderProHub();
 
-      expect(announceSpy).toHaveBeenCalledWith(
-        strings('pro_hub.membership.resume_in_progress'),
-      );
-      expect(announceSpy).toHaveBeenCalledWith(
-        strings('pro_hub.membership.resume_failed'),
-      );
       expect(
         getByTestId(ProHubTestIds.MEMBERSHIP_RESUME_ERROR),
       ).toHaveTextContent(strings('pro_hub.membership.resume_failed'));
