@@ -373,29 +373,14 @@ const AssetStackFlow = (props: ForwardedParamsHostProps) => (
   </NativeStack.Navigator>
 );
 
-const WalletTabStackFlow = () => {
-  const defaultScreenOptions = useDefaultStackScreenOptions();
-  const perpsEnabledFlag = useSelector(selectPerpsEnabledFlag);
-  const isPerpsEnabled = useMemo(() => perpsEnabledFlag, [perpsEnabledFlag]);
+const WalletTabScreen = (
+  props: React.ComponentProps<typeof WalletWithMessenger>,
+): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(props.route.key);
   return (
-    <NativeStack.Navigator
-      initialRouteName={'WalletView'}
-      screenOptions={defaultScreenOptions}
-    >
-      <NativeStack.Screen
-        name="WalletView"
-        component={WalletWithMessenger}
-        options={{ animation: 'none' }}
-      />
-      {/* Perps presented inside the Home tab: no slide, tab bar stays visible. */}
-      {isPerpsEnabled && (
-        <NativeStack.Screen
-          name={Routes.PERPS.ROOT}
-          component={PerpsScreenStack}
-          options={{ animation: 'none' }}
-        />
-      )}
-    </NativeStack.Navigator>
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <WalletWithMessenger {...props} />
+    </TabSelectionContext.Provider>
   );
 };
 
