@@ -13,6 +13,7 @@ import { KALSHI_RESEND_COOLDOWN_MS } from '../../KalshiEmailCode';
 import { sendCodeWithRetryDialog } from '../../codeNotSentAlert';
 import { errorMessage } from '../../hooks/useKalshiAction';
 import {
+  flushKalshiState,
   KALSHI_VENDOR,
   logKalshiError,
   refreshKalshiStep,
@@ -283,6 +284,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
           code,
         }),
       );
+      flushKalshiState();
       return undefined;
     } catch (caught) {
       logKalshiError(caught);

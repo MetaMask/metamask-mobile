@@ -23,6 +23,7 @@ import {
 import { errorMessage } from '../../hooks/useKalshiAction';
 import { useKalshiMfa, type KalshiMfaSession } from '../../hooks/useKalshiMfa';
 import {
+  flushKalshiState,
   KALSHI_VENDOR,
   logKalshiError,
   refreshKalshiStep,
@@ -374,6 +375,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
           }),
         ),
       );
+      flushKalshiState();
       return undefined;
     } catch (caught) {
       const linkOutcome = getKalshiLinkOutcome(caught);
