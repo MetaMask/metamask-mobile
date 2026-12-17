@@ -41,6 +41,7 @@ import {
 } from './utils/buildAssetsBalanceUpdateFromPush';
 import NotificationManager from '../NotificationManager';
 import Logger from '../../util/Logger';
+import { endpointMapService } from '../EndpointMap';
 import { ensureError } from '../../util/errorUtils';
 import { isZero } from '../../util/lodash';
 import { initializeRpcProviderDomains } from '../../util/rpc-domain-utils';
@@ -72,6 +73,7 @@ import { multichainTransactionsControllerInit } from './controllers/multichain-t
 import { multichainAccountServiceInit } from './controllers/multichain-account-service/multichain-account-service-init';
 import { snapAccountServiceInit } from './controllers/snap-account-service/snap-account-service-init';
 import { SnapKeyring } from '@metamask/eth-snap-keyring';
+import { syncEndpointMapWithConfigRegistry } from '@metamask/config-registry-controller';
 import {
   cronjobControllerInit,
   executionServiceInit,
@@ -256,6 +258,11 @@ export class Engine {
    * snaps lifecycle hooks.
    */
   appStateListener: NativeEventSubscription;
+
+  /**
+   * Unsubscribes from endpoint map switches (default <-> China).
+   */
+  endpointMapUnsubscribe?: () => void;
 
   subjectMetadataController: SubjectMetadataController;
 
@@ -878,6 +885,24 @@ export class Engine {
         }
       },
     );
+
+    // Requests that failed while the endpoint map was switching (default <->
+    // China) can leave RPC connectivity marked unavailable. Re-check the
+    // selected network once the new map is active.
+    this.endpointMapUnsubscribe?.();
+    this.endpointMapUnsubscribe = endpointMapService.onMapChange(() => {
+      networkController.lookupNetwork().catch((error) => {
+        Logger.log('Network lookup after endpoint map switch failed: ', error);
+      });
+    });
+
+    // Keep the runtime China endpoint map in sync with periodic
+    // ConfigRegistryController refreshes (post-unlock Client Config API polls).
+    syncEndpointMapWithConfigRegistry({
+      endpointMapService,
+      messenger: this.controllerMessenger,
+      initialState: configRegistryController.state,
+    });
 
     this.configureControllersOnNetworkChange();
     this.handleVaultBackup();
@@ -1513,6 +1538,7 @@ export class Engine {
     this.controllerMessenger.clearSubscriptions();
 
     this.appStateListener?.remove();
+    this.endpointMapUnsubscribe?.();
 
     // Cleanup AppStateWebSocketManager
     this.appStateWebSocketManager.cleanup();

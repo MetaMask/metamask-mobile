@@ -33,7 +33,11 @@ describe('configRegistry selectors', () => {
     it('returns default state when ConfigRegistryController is missing', () => {
       const state = { engine: { backgroundState: {} } };
       const result = getConfigRegistryState(state);
-      expect(result.configs).toEqual({ networks: {}, eventsConfig: null });
+      expect(result.configs).toEqual({
+        networks: {},
+        eventsConfig: null,
+        chinaEndpointMap: null,
+      });
       expect(result.version).toBeNull();
       expect(result.lastFetched).toBeNull();
       expect(result.etag).toBeNull();

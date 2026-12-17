@@ -26,8 +26,26 @@ import {
 } from '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';
 import { swapQuoteFetchTrace } from '../../../../components/UI/Bridge/utils/swapQuoteFetchTrace';
 import packageJSON from '../../../../../package.json';
+import { createEndpointMapFetch } from '@metamask/config-registry-controller/endpoint-map';
+import { endpointMapService } from '../../../EndpointMap';
+import { wrapSendWithEndpointMapRequestLog } from '../../../EndpointMap/requestDebugLog';
 
 const { version: clientVersion } = packageJSON;
+
+// expo/fetch is a separate transport from global.fetch, so it needs the
+// endpoint map gate and host rewrite of its own.
+const expoFetchWithEndpointMap = createEndpointMapFetch<
+  string,
+  RequestInit,
+  Awaited<ReturnType<typeof expoFetch>>
+>(
+  endpointMapService,
+  wrapSendWithEndpointMapRequestLog(
+    endpointMapService,
+    async (nextUrl, nextOptions) =>
+      await expoFetch(nextUrl.toString(), nextOptions),
+  ),
+);
 
 export const handleBridgeFetch = async (
   url: RequestInfo | URL,
@@ -40,9 +58,9 @@ export const handleBridgeFetch = async (
     swapQuoteFetchTrace.markStreamRequest();
     const traceId = swapQuoteFetchTrace.mark('stream_fetch_start_ms');
     if (!traceId) {
-      return expoFetch(urlString, options);
+      return expoFetchWithEndpointMap(urlString, options);
     }
-    const response = await expoFetch(urlString, options);
+    const response = await expoFetchWithEndpointMap(urlString, options);
     swapQuoteFetchTrace.mark('stream_headers_ms', traceId);
     const { body } = response;
     if (body) {
@@ -71,7 +89,7 @@ export const handleBridgeFetch = async (
   }
 
   if (urlString.includes('Stream')) {
-    return expoFetch(urlString, options);
+    return expoFetchWithEndpointMap(urlString, options);
   }
 
   if (urlString.includes('/obtainGaslessBatch')) {
@@ -84,7 +102,8 @@ export const handleBridgeFetch = async (
 // Quote streams use expo/fetch, whose connection pool is separate from React
 // Native fetch, so only a request through it warms the stream's connection.
 export const warmUpBridgeConnection = (): void => {
-  expoFetch(`${BRIDGE_API_BASE_URL}/health`)
+  const url = `${BRIDGE_API_BASE_URL}/health`;
+  expoFetch(url, endpointMapService.withCirruswayHeaders(url))
     .then(async (response) => response.text())
     .catch(() => undefined);
 };
