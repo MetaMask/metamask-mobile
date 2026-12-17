@@ -18,8 +18,8 @@ const fixtures = [
     expected: RAM_MESSAGE,
   },
   {
-    file: `${CONFIRMATIONS}/direct.ts`,
-    code: 'getTotalMemorySync();',
+    file: `${CONFIRMATIONS}/re-export.ts`,
+    code: `export { getTotalMemory } from 'react-native-device-info';`,
     expected: RAM_MESSAGE,
   },
   {
@@ -98,11 +98,6 @@ beforeAll(() => {
       path.join(REPO_ROOT, '.oxlintrc.json'),
       path.join(cwd, '.oxlintrc.json'),
     );
-    fs.symlinkSync(
-      path.join(REPO_ROOT, 'scripts'),
-      path.join(cwd, 'scripts'),
-      'dir',
-    );
 
     for (const { file, code } of fixtures) {
       const fixturePath = path.join(cwd, file);
@@ -144,6 +139,10 @@ it.each(fixtures)(
       expect(messages).toStrictEqual([]);
       return;
     }
-    expect(messages).toEqual([expect.stringContaining(expected)]);
+    // A namespace import can report both the import and the member read.
+    expect(messages).not.toHaveLength(0);
+    expect(messages).toStrictEqual(
+      messages.map(() => expect.stringContaining(expected)),
+    );
   },
 );

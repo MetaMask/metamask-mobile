@@ -1,12 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "import"],
-  "jsPlugins": [
-    {
-      "name": "device-capability",
-      "specifier": "./scripts/oxlint-device-capability-fence.mts"
-    }
-  ],
   "options": {
     "typeAware": true
   },
@@ -283,10 +277,80 @@
         "app/util/deviceCapability/**",
         "app/**/*.test.{ts,tsx,js,jsx}",
         "app/**/*.spec.{ts,tsx,js,jsx}",
-        "app/__mocks__/**"
+        "app/__mocks__/**",
+        "app/platform/permissions/**",
+        "app/components/UI/Card/components/ImmersveKYCModal/ImmersveKYCModal.tsx",
+        "app/core/HardwareWallet/adapters/shared/ledger-permissions.ts"
       ],
       "rules": {
-        "device-capability/no-direct-ram-reads": "error"
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-native-device-info",
+                "importNames": ["getTotalMemory", "getTotalMemorySync"],
+                "message": "Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "react-native-permissions",
+                  "react-native-permissions/*"
+                ],
+                "message": "Use app/platform/permissions for device permissions."
+              }
+            ]
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "getTotalMemory",
+            "message": "Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info."
+          },
+          {
+            "property": "getTotalMemorySync",
+            "message": "Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "app/platform/permissions/**",
+        "app/components/UI/Card/components/ImmersveKYCModal/ImmersveKYCModal.tsx",
+        "app/core/HardwareWallet/adapters/shared/ledger-permissions.ts"
+      ],
+      "excludeFiles": [
+        "app/**/*.test.{ts,tsx,js,jsx}",
+        "app/**/*.spec.{ts,tsx,js,jsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-native-device-info",
+                "importNames": ["getTotalMemory", "getTotalMemorySync"],
+                "message": "Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info."
+              }
+            ]
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "getTotalMemory",
+            "message": "Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info."
+          },
+          {
+            "property": "getTotalMemorySync",
+            "message": "Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info."
+          }
+        ]
       }
     },
     {
