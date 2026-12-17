@@ -18,6 +18,10 @@ import {
   TrxScope,
 } from '@metamask/keyring-api';
 import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
+import {
+  METAMASK_CONNECT_UNKNOWN_ORIGIN,
+  WALLETCONNECT_UNKNOWN_ORIGIN,
+} from '../WalletConnect/multichain/router';
 
 jest.mock('../Engine', () => {
   const controllerMessengerCall = jest.fn().mockImplementation((method) => {
@@ -48,6 +52,7 @@ jest.mock('../Engine', () => {
       subscribe: jest.fn(),
       tryUnsubscribe: jest.fn(),
       unsubscribe: jest.fn(),
+      revoke: jest.fn(),
       // Mirror Messenger#delegate so child messengers created by the bridges
       // route their delegated actions back to the mocked `call` above.
       delegate: jest.fn(({ messenger, actions }) => {
@@ -191,7 +196,7 @@ jest.mock('@metamask/eth-json-rpc-filters/subscriptionManager', () => () => ({
   },
 }));
 
-function setupBackgroundBridge(url, isMMSDK = false) {
+function setupBackgroundBridge(url, isMMSDK = false, overrides = {}) {
   // Arrange
   const {
     AccountsController,
@@ -275,6 +280,7 @@ function setupBackgroundBridge(url, isMMSDK = false) {
     isRemoteConn: true,
     isMMSDK,
     ...defaultBridgeParams,
+    ...overrides,
   });
 
   // Setup the engine property to support sendNotificationEip1193
@@ -2173,6 +2179,262 @@ describe('BackgroundBridge', () => {
       );
 
       loggerSpy.mockRestore();
+    });
+  });
+
+  describe('WalletConnect multichain engine', () => {
+    const TRON_SCOPE = 'tron:728126428';
+
+    const CAIP25_CAVEAT = {
+      type: Caip25CaveatType,
+      value: {
+        requiredScopes: {},
+        optionalScopes: {
+          [TRON_SCOPE]: {
+            accounts: ['tron:728126428:TAddr'],
+            methods: ['signTransaction', 'signMessage'],
+            notifications: [],
+          },
+        },
+        isMultichainOrigin: true,
+        sessionProperties: {},
+      },
+    };
+
+    const setupWalletConnectBridge = (url = 'https://dapp.example/path') =>
+      setupBackgroundBridge(url, false, {
+        isRemoteConn: false,
+        isWalletConnect: true,
+        channelId: 'channel-id-1',
+        wcRequestActions: {
+          approveRequest: jest.fn(),
+          rejectRequest: jest.fn(),
+          updateSession: jest.fn(),
+          emitEvent: jest.fn(),
+        },
+        getApprovedHosts: undefined,
+        sendMessage: undefined,
+      });
+
+    const setupMetaMaskConnectBridge = (url = 'https://dapp.example') =>
+      setupBackgroundBridge(url, true, {
+        isRemoteConn: true,
+        isMMSDK: true,
+        sdkVersion: 'v2',
+        channelId: 'mmconnect-id-1',
+      });
+
+    const invokeTransactionRequest = (bridge, id) =>
+      bridge.handleMultichainRequest({
+        jsonrpc: '2.0',
+        id,
+        method: 'wallet_invokeMethod',
+        params: {
+          scope: TRON_SCOPE,
+          request: { method: 'signTransaction', params: {} },
+        },
+      });
+
+    /**
+     * Answer the delegated multichain actions for bridges constructed while
+     * this override is installed; the bridge's constructor delegates through
+     * `Engine.controllerMessenger.delegate`, so the override must be in place
+     * before the bridge is built.
+     */
+    const installMultichainActionHandlers = ({
+      serveCaveat = true,
+      handleRequestArgs,
+      handleRequestResult,
+    } = {}) => {
+      const originalDelegate =
+        Engine.controllerMessenger.delegate.getMockImplementation();
+      Engine.controllerMessenger.delegate.mockImplementation(
+        ({ messenger, actions }) => {
+          actions.forEach((action) => {
+            messenger._internalRegisterDelegatedActionHandler(
+              action,
+              (...args) => {
+                if (action === 'PermissionController:getCaveat') {
+                  return serveCaveat ? CAIP25_CAVEAT : undefined;
+                }
+                if (action === 'MultichainRoutingService:getSupportedMethods') {
+                  return ['signTransaction', 'signMessage'];
+                }
+                if (action === 'MultichainRoutingService:handleRequest') {
+                  handleRequestArgs?.push(args[0]);
+                  return handleRequestResult ?? { signature: '0xsig' };
+                }
+                return undefined;
+              },
+            );
+          });
+        },
+      );
+      return () => {
+        Engine.controllerMessenger.delegate.mockImplementation(
+          originalDelegate,
+        );
+      };
+    };
+
+    it('builds a multichain engine for WalletConnect bridges', () => {
+      const bridge = setupWalletConnectBridge();
+
+      expect(bridge.multichainEngine).not.toBeNull();
+    });
+
+    it('keeps the Snap-visible origin as the unspoofable channel id', async () => {
+      // Security invariant: the origin a Snap sees for a WalletConnect
+      // request is the per-session channel id, so every session remains a
+      // distinct principal. It must never be the dapp's self-reported URL.
+      const handleRequestArgs = [];
+      const restore = installMultichainActionHandlers({ handleRequestArgs });
+
+      try {
+        const bridge = setupWalletConnectBridge();
+        await invokeTransactionRequest(bridge, 1);
+
+        expect(handleRequestArgs[0].origin).toBe('channel-id-1');
+      } finally {
+        restore();
+      }
+    });
+
+    it('stamps the WalletConnect metrics origin from the dApp URL origin', async () => {
+      const handleRequestArgs = [];
+      const restore = installMultichainActionHandlers({ handleRequestArgs });
+
+      try {
+        const bridge = setupWalletConnectBridge(
+          'https://dapp.example/swap?referrer=x&token=secret#section',
+        );
+        await invokeTransactionRequest(bridge, 1);
+
+        // Only the URL origin is reported: the dApp URL is self-reported, so
+        // its path, query, and fragment never reach analytics.
+        expect(handleRequestArgs[0].request.originMetadata).toStrictEqual({
+          transport: 'walletconnect',
+          selfReportedOrigin: 'https://dapp.example',
+        });
+      } finally {
+        restore();
+      }
+    });
+
+    it('resolves the WalletConnect metrics origin to the constant for a non-http(s) dApp URL', async () => {
+      const handleRequestArgs = [];
+      const restore = installMultichainActionHandlers({ handleRequestArgs });
+
+      try {
+        const bridge = setupWalletConnectBridge('wc://dapp.example');
+        await invokeTransactionRequest(bridge, 1);
+
+        expect(handleRequestArgs[0].request.originMetadata).toStrictEqual({
+          transport: 'walletconnect',
+          selfReportedOrigin: WALLETCONNECT_UNKNOWN_ORIGIN,
+        });
+      } finally {
+        restore();
+      }
+    });
+
+    it('stamps the MetaMask Connect metrics origin from the connection dApp URL origin', async () => {
+      const handleRequestArgs = [];
+      const restore = installMultichainActionHandlers({ handleRequestArgs });
+
+      try {
+        const bridge = setupMetaMaskConnectBridge('https://dapp.example/app');
+        await invokeTransactionRequest(bridge, 1);
+
+        expect(handleRequestArgs[0].request.originMetadata).toStrictEqual({
+          transport: 'mmconnect',
+          selfReportedOrigin: 'https://dapp.example',
+        });
+      } finally {
+        restore();
+      }
+    });
+
+    it('resolves the MetaMask Connect metrics origin to the constant for a non-http(s) dApp URL', async () => {
+      const handleRequestArgs = [];
+      const restore = installMultichainActionHandlers({ handleRequestArgs });
+
+      try {
+        const bridge = setupMetaMaskConnectBridge('metamask://connect');
+        await invokeTransactionRequest(bridge, 1);
+
+        expect(handleRequestArgs[0].request.originMetadata).toStrictEqual({
+          transport: 'mmconnect',
+          selfReportedOrigin: METAMASK_CONNECT_UNKNOWN_ORIGIN,
+        });
+      } finally {
+        restore();
+      }
+    });
+
+    it('routes requests through the real engine and surfaces its unauthorized response', async () => {
+      // No CAIP-25 caveat is served for the channel, so the engine's
+      // multichain middleware answers unauthorized — proving the request ran
+      // through the real middleware stack.
+      const restore = installMultichainActionHandlers({ serveCaveat: false });
+
+      try {
+        const bridge = setupWalletConnectBridge();
+        const response = await invokeTransactionRequest(bridge, 1);
+
+        expect(response.error).toMatchObject({ code: 4100 });
+      } finally {
+        restore();
+      }
+    });
+
+    it('throws when the bridge has no multichain engine', async () => {
+      const bridge = setupWalletConnectBridge();
+      bridge.multichainEngine = null;
+
+      await expect(
+        bridge.handleMultichainRequest({ jsonrpc: '2.0', id: 1 }),
+      ).rejects.toThrow('Multichain engine is not available');
+    });
+
+    it('destroys the multichain engine and revokes the delegated messenger when a WalletConnect bridge disconnects', () => {
+      const bridge = setupWalletConnectBridge();
+      const engine = { destroy: jest.fn() };
+      bridge.multichainEngine = engine;
+
+      bridge.onDisconnect();
+
+      expect(engine.destroy).toHaveBeenCalledTimes(1);
+      expect(bridge.multichainEngine).toBeNull();
+      expect(Engine.controllerMessenger.revoke).toHaveBeenCalledWith({
+        messenger: bridge.multichainApiMethodMiddlewareMessenger,
+        actions: expect.any(Array),
+      });
+    });
+
+    it('leaves the multichain engine teardown to its stream but still revokes the messenger for non-WalletConnect bridges', () => {
+      const bridge = setupBackgroundBridge('https://www.mock.io');
+      const engine = { destroy: jest.fn() };
+      bridge.multichainEngine = engine;
+
+      bridge.onDisconnect();
+
+      expect(engine.destroy).not.toHaveBeenCalled();
+      expect(Engine.controllerMessenger.revoke).toHaveBeenCalledWith({
+        messenger: bridge.multichainApiMethodMiddlewareMessenger,
+        actions: expect.any(Array),
+      });
+    });
+
+    it('builds neither a multichain engine nor a delegated messenger for MMSDK v1 bridges', () => {
+      const bridge = setupBackgroundBridge('https://www.mock.io', true);
+
+      expect(bridge.multichainEngine).toBeNull();
+      expect(bridge.multichainApiMethodMiddlewareMessenger).toBeUndefined();
+
+      bridge.onDisconnect();
+
+      expect(Engine.controllerMessenger.revoke).not.toHaveBeenCalled();
     });
   });
 });

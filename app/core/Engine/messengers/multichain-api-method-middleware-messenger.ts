@@ -50,6 +50,29 @@ export type MultichainApiMethodMiddlewareActions =
   | GetSessionScopesActions;
 
 /**
+ * The names of the actions delegated to a
+ * `MultichainApiMethodMiddlewareMessenger`. Used both to delegate and to
+ * revoke the delegation when the owning bridge tears down.
+ */
+export const MULTICHAIN_API_METHOD_MIDDLEWARE_ACTION_NAMES = [
+  'AccountsController:listAccounts',
+  'AnalyticsController:trackEvent',
+  'AccountTreeController:getAccountContextByAddress',
+  'AccountTreeController:getAccountGroupObject',
+  'MultichainRoutingService:getSupportedAccounts',
+  'MultichainRoutingService:getSupportedMethods',
+  'MultichainRoutingService:handleRequest',
+  'MultichainRoutingService:isSupportedScope',
+  'NetworkController:findNetworkClientIdByChainId',
+  'NetworkController:getNetworkConfigurationByChainId',
+  'NetworkController:getState',
+  'PermissionController:getCaveat',
+  'PermissionController:requestPermissions',
+  'PermissionController:revokePermission',
+  'PermissionController:updateCaveat',
+] as const;
+
+/**
  * The messenger used by the `@metamask/multichain-api-middleware` method
  * handlers.
  */
@@ -78,23 +101,7 @@ export function getMultichainApiMethodMiddlewareMessenger(
 
   rootMessenger.delegate({
     messenger,
-    actions: [
-      'AccountsController:listAccounts',
-      'AnalyticsController:trackEvent',
-      'AccountTreeController:getAccountContextByAddress',
-      'AccountTreeController:getAccountGroupObject',
-      'MultichainRoutingService:getSupportedAccounts',
-      'MultichainRoutingService:getSupportedMethods',
-      'MultichainRoutingService:handleRequest',
-      'MultichainRoutingService:isSupportedScope',
-      'NetworkController:findNetworkClientIdByChainId',
-      'NetworkController:getNetworkConfigurationByChainId',
-      'NetworkController:getState',
-      'PermissionController:getCaveat',
-      'PermissionController:requestPermissions',
-      'PermissionController:revokePermission',
-      'PermissionController:updateCaveat',
-    ],
+    actions: [...MULTICHAIN_API_METHOD_MIDDLEWARE_ACTION_NAMES],
     events: [],
   });
 

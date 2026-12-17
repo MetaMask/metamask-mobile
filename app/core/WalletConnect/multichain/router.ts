@@ -1,118 +1,73 @@
-import type { CaipAccountId, CaipChainId, Json } from '@metamask/utils';
-import type { OriginMetadata } from '@metamask/snaps-sdk';
-import Engine from '../../Engine';
-import {
-  isNonEvmTransactionErrorEnvelope,
-  isNonEvmTransactionMethod,
-  trackNonEvmDappTransactionFailed,
-} from '../../Analytics/dapp-transaction-failed-metrics';
-import { getWalletConnectSessionId } from '../wc-analytics';
-import type { RpcMethod, RpcResponse, RpcSpec } from './types';
+import type { CaipChainId } from '@metamask/utils';
+import type {
+  MultichainEngineCaller,
+  RpcMethod,
+  RpcResponse,
+  RpcSpec,
+} from './types';
 
 /**
- * Build a Snap caller bound to one Snap RPC spec, routing each request
- * through the MultichainRoutingService.
+ * Analytics origin reported for WalletConnect sessions whose self-reported
+ * dApp URL is missing, unparsable, or not http(s): a transport-wide constant,
+ * so the `origin` property stays aggregatable and no per-session identifier
+ * (channel id or hash of it) ever enters analytics.
+ */
+export const WALLETCONNECT_UNKNOWN_ORIGIN = 'walletconnect_unknown';
+
+/**
+ * Analytics origin reported for MetaMask Connect (MMSDK v2) connections whose
+ * self-reported dApp URL is missing, unparsable, or not http(s): a
+ * transport-wide constant, for the same reason.
+ */
+export const METAMASK_CONNECT_UNKNOWN_ORIGIN = 'metamask_connect_unknown';
+
+/**
+ * Build a Snap caller bound to one Snap RPC spec, routing each mapped request
+ * through the requesting connection's multichain engine. That engine is the
+ * standard CAIP-25 pipeline: `wallet_invokeMethod` on it resolves the
+ * session's CAIP-25 scopes against the channel id, routes to the
+ * MultichainRoutingService, and reports `Dapp Transaction Failed` for failed
+ * transaction methods, exactly as for every other transport.
  *
- * Failures of the transaction methods are reported once as
- * `Dapp Transaction Failed` before the original error or error envelope is
- * propagated unchanged. WalletConnect requests bypass the multichain API
- * middleware, which reports the same event for the requests it handles, so
- * this is the interim WalletConnect emission point until WalletConnect
- * requests are routed through the middleware.
+ * @param args - The arguments.
+ * @param args.scope - The CAIP-2 scope the request was made on.
+ * @param args.request - The mapped Snap-spec request.
+ * @param args.callMultichainEngine - Routes the mapped request through the
+ * connection's multichain engine.
+ * @returns The engine's response for the mapped request.
  */
 export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
   return async <Method extends RpcMethod<Spec>>({
-    origin,
-    originMetadata,
-    connectedAddresses,
     scope,
-    requestId,
     request,
+    callMultichainEngine,
   }: {
-    /**
-     * Unspoofable identifier of the requesting WalletConnect session (the
-     * wallet-generated channel id). Forwarded to the Snap as the request
-     * origin so each session remains a distinct principal. Never pass the
-     * dapp's self-reported URL or a shared transport-wide constant here.
-     */
-    origin: string;
-    originMetadata: OriginMetadata;
-    connectedAddresses: CaipAccountId[];
     scope: CaipChainId;
-    requestId: number;
     request: { method: Method; params: Spec[Method]['params'] };
-  }): Promise<RpcResponse<Spec, Method>> => {
-    const isDappTransaction = isNonEvmTransactionMethod(request.method);
-    // Resolved lazily: only the emission sites need it, and every routed
-    // request passes through here.
-    const getMetricsOrigin = () =>
-      resolveSessionMetricsOrigin(originMetadata.selfReportedOrigin, origin);
-
-    try {
-      const result = (await Engine.controllerMessenger.call(
-        'MultichainRoutingService:handleRequest',
-        {
-          connectedAddresses,
-          origin,
-          originMetadata,
-          scope,
-          request: {
-            jsonrpc: '2.0' as const,
-            id: requestId,
-            method: request.method,
-            ...(request.params
-              ? { params: request.params as Record<string, Json> | Json[] }
-              : {}),
-          },
-        },
-      )) as RpcResponse<Spec, Method>;
-
-      if (
-        isDappTransaction &&
-        isNonEvmTransactionErrorEnvelope(result as unknown as Json)
-      ) {
-        trackNonEvmDappTransactionFailed(Engine.controllerMessenger, {
-          origin: getMetricsOrigin(),
-          scope,
-          method: request.method,
-          error: (result as unknown as { error: Json }).error,
-        });
-      }
-
-      return result;
-    } catch (error) {
-      if (isDappTransaction) {
-        trackNonEvmDappTransactionFailed(Engine.controllerMessenger, {
-          origin: getMetricsOrigin(),
-          scope,
-          method: request.method,
-          error,
-        });
-      }
-      throw error;
-    }
-  };
+    callMultichainEngine: MultichainEngineCaller;
+  }): Promise<RpcResponse<Spec, Method>> =>
+    callMultichainEngine({ scope, request });
 }
 
 /**
- * Normalize a WalletConnect session's self-reported dapp URL into the origin
- * recorded on `Dapp Transaction Failed`.
+ * Normalize a connection's self-reported dApp URL into the origin recorded on
+ * `Dapp Transaction Failed`.
  *
- * Only `scheme://host[:port]` is kept: the URL is dapp self-reported, so its
+ * Only `scheme://host[:port]` is kept: the URL is dApp self-reported, so its
  * path, query, and fragment never reach analytics. A missing, unparsable, or
- * non-http(s) value falls back to the session's hashed `remote_session_id`
- * (`getWalletConnectSessionId`), the same non-identifying stand-in every
- * other WalletConnect analytics event uses, so the raw pairing topic / channel
- * id never enters analytics.
+ * non-http(s) value falls back to the given transport-wide constant, so the
+ * `origin` property stays aggregatable and no per-session identifier (channel
+ * id, connection id, or a hash of either) ever enters analytics.
  *
- * @param selfReportedOrigin - The dapp URL self-reported in the session's peer
- * metadata, if any.
- * @param origin - The unspoofable channel id the session requests with.
- * @returns The URL origin, or the session's hashed id.
+ * @param selfReportedOrigin - The dApp URL self-reported by the connection, if
+ * any.
+ * @param fallbackOrigin - The transport-wide constant to report when the URL
+ * carries no usable http(s) origin.
+ * @returns The URL origin, or the fallback constant.
  */
-function resolveSessionMetricsOrigin(
+export function resolveSessionMetricsOrigin(
   selfReportedOrigin: string,
-  origin: string,
+  fallbackOrigin: string,
 ): string {
   try {
     if (selfReportedOrigin) {
@@ -122,7 +77,7 @@ function resolveSessionMetricsOrigin(
       }
     }
   } catch {
-    // Unparsable URL: fall back to the hashed session id below.
+    // Unparsable URL: fall back to the transport constant below.
   }
-  return getWalletConnectSessionId(origin);
+  return fallbackOrigin;
 }
