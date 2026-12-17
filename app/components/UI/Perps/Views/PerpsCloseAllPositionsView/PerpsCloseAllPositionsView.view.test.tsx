@@ -194,8 +194,35 @@ describe('PerpsCloseAllPositionsView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows the receive amount as unavailable until the close fee is quoted', async () => {
+  it('shows the loading skeleton and a disabled Close until the close fee is quoted', async () => {
     calculateFees.mockReturnValue(new Promise(() => undefined));
+
+    const { stream } = renderPerpsCloseAllPositionsView({
+      streamOverrides: { positions },
+    });
+    act(() => {
+      stream.emitPrices(livePrices);
+    });
+
+    expect(
+      await screen.findByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.LOADING_SKELETON,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+      ),
+    ).toBeDisabled();
+  });
+
+  it('shows the receive amount as unavailable when the close fee quote fails', async () => {
+    calculateFees.mockRejectedValue(new Error('fee quote failed'));
 
     const { stream } = renderPerpsCloseAllPositionsView({
       streamOverrides: { positions },
@@ -209,6 +236,11 @@ describe('PerpsCloseAllPositionsView', () => {
         PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
       ),
     ).toHaveTextContent('--');
+    expect(
+      screen.queryByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.LOADING_SKELETON,
+      ),
+    ).not.toBeOnTheScreen();
   });
 
   it('keeps the receive amount when a live tick carries only one symbol', async () => {
@@ -388,5 +420,83 @@ describe('PerpsCloseAllPositionsView with two exchanges', () => {
         symbols: ['BTC'],
       });
     });
+  });
+
+  it('shows the loading skeleton and disables Close while the selected exchange is requoted', async () => {
+    const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
+    const hyperliquidPosition: Position = {
+      ...positions[0],
+      providerId: 'hyperliquid',
+    };
+    const lighterPosition: Position = {
+      ...positions[1],
+      providerId: 'lighter',
+    };
+    let releaseLighterQuote: (() => void) | undefined;
+    calculateFees.mockImplementation(({ symbol }: { symbol: string }) => {
+      if (symbol === 'BTC') {
+        return new Promise((resolve) => {
+          releaseLighterQuote = () =>
+            resolve({
+              feeRate: 0.00145,
+              feeAmount: 0,
+              protocolFeeRate: 0.00045,
+              protocolFeeAmount: 0,
+              metamaskFeeRate: 0.001,
+              metamaskFeeAmount: 0,
+            });
+        });
+      }
+      return Promise.resolve({
+        feeRate: 0.00145,
+        feeAmount: 0,
+        protocolFeeRate: 0.00045,
+        protocolFeeAmount: 0,
+        metamaskFeeRate: 0.001,
+        metamaskFeeAmount: 0,
+      });
+    });
+
+    renderPerpsCloseAllPositionsView({
+      ...twoVenue,
+      streamOverrides: {
+        ...twoVenue.streamOverrides,
+        positions: [hyperliquidPosition, lighterPosition],
+      },
+    });
+
+    expect(
+      await screen.findByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
+      ),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByText('Lighter (1)'));
+
+    expect(
+      await screen.findByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.LOADING_SKELETON,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+      ),
+    ).toBeDisabled();
+
+    await act(async () => {
+      releaseLighterQuote?.();
+    });
+
+    expect(
+      await screen.findByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+      ),
+    ).toBeEnabled();
   });
 });
