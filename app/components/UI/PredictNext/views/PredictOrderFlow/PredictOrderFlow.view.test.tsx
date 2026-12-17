@@ -9,9 +9,17 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
+import NetInfo from '@react-native-community/netinfo';
 import { Text, Button } from '@metamask/design-system-react-native';
+import {
+  Messenger,
+  MOCK_ANY_NAMESPACE,
+  type MockAnyNamespace,
+} from '@metamask/messenger';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 
 import { strings } from '../../../../../../locales/i18n';
+import { DesignSystemBottomSheetMockSelectorsIDs } from '../../../../../../tests/component-view/designSystemBottomSheetMock.testIds';
 import {
   createComponentViewQueryClient,
   getRouteParamsProbeTestId,
@@ -36,6 +44,7 @@ import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-liv
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import {
+  BOTH_VENUES_PREDICT_CONFIG,
   composePredictNextOrderService,
   configurePredictNextCatalog,
   configurePredictNextFeeds,
@@ -47,6 +56,7 @@ import {
   makePredictNextSellReceipt,
   messengerCall,
   mockPredictNextMessenger,
+  predictVenueState,
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 
@@ -63,7 +73,10 @@ const makeUnresolvedSellReceipt = (status: string) =>
   });
 import Engine from '../../../../../core/Engine';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
-import type { PredictOrderService } from '../../services/PredictOrderService';
+import type {
+  PredictOrderService,
+  PredictOrderServiceOrderResolvedEvent,
+} from '../../services/PredictOrderService';
 import { PredictOrderFlowTestIds } from './internal/PredictOrderFlow.testIds';
 import { usePredictOrderFlow } from './PredictOrderFlowProvider';
 import type {
@@ -94,6 +107,7 @@ const PROBE_BUTTON = 'order-flow-probe-open';
 const SHEET_LOAD = { timeout: 10000 };
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
 /** How many preview requests have reached the stub. */
 let quotesRequested = 0;
@@ -289,14 +303,22 @@ const previewCalls = (): { url: string; body: unknown }[] =>
 const stubBalance = (
   venueStatus?: { termsUrl?: string },
   available = '123.12',
+  positions?: (cursor?: string) => unknown,
 ) =>
-  mockPredictNextMessenger(async (action: string) => {
+  mockPredictNextMessenger(async (action: string, ...params: unknown[]) => {
     if (action === 'PredictPortfolioService:getBalance') {
       return Promise.resolve({
         venueId: 'kalshi',
         currency: 'USD',
         available,
       });
+    }
+    if (action === 'PredictPortfolioService:getPositions') {
+      return Promise.resolve(
+        positions
+          ? positions(params[2] as string | undefined)
+          : { venueId: KALSHI_VENUE_ID, positions: [] },
+      );
     }
     if (action === 'PredictMarketDataService:getVenueStatus') {
       return Promise.resolve({
@@ -710,8 +732,9 @@ describe('PredictOrderFlow', () => {
     const openIn = (
       Component: React.ComponentType,
       geolocation?: { country: string; region?: string },
+      options?: Parameters<typeof renderPredictOrderFlow>[1],
     ) => {
-      renderPredictOrderFlow(Component, { geolocation });
+      renderPredictOrderFlow(Component, { geolocation, ...options });
       fireEvent.press(screen.getByTestId(PROBE_BUTTON));
     };
 
@@ -868,6 +891,91 @@ describe('PredictOrderFlow', () => {
           ),
         ).toBeOnTheScreen();
       });
+
+      it('keeps the category sheet unchanged without a switch or terms link', async () => {
+        stubBalance({ termsUrl: 'https://kalshi.com/regulatory/agreement' });
+        openIn(CryptoBuyProbe, MICHIGAN, {
+          predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+          venueState: predictVenueState('kalshi'),
+        });
+
+        await waitFor(() => {
+          expect(
+            screen.getByTestId(VenueUnavailableSheetTestIds.DESCRIPTION),
+          ).toHaveTextContent(
+            "Crypto markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+          );
+          expect(
+            screen.getByTestId(VenueUnavailableSheetTestIds.CLOSE),
+          ).toHaveTextContent(strings('predict_next.venue_unavailable.button'));
+          expect(
+            screen.queryByTestId(VenueUnavailableSheetTestIds.SWITCH),
+          ).not.toBeOnTheScreen();
+          expect(
+            screen.queryByTestId(VenueUnavailableSheetTestIds.TERMS_LINK),
+          ).not.toBeOnTheScreen();
+        }, SHEET_LOAD);
+      });
+    });
+
+    it('does not offer a switch when the blocked Venue is not the Active Venue', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(BuyProbe, PORTUGAL, {
+        predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+        venueState: predictVenueState('polymarket'),
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(VenueUnavailableSheetTestIds.DESCRIPTION),
+        ).toHaveTextContent(
+          "Kalshi isn't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+        expect(
+          screen.getByTestId(VenueUnavailableSheetTestIds.CLOSE),
+        ).toHaveTextContent(strings('predict_next.venue_unavailable.button'));
+        expect(
+          screen.queryByTestId(VenueUnavailableSheetTestIds.SWITCH),
+        ).not.toBeOnTheScreen();
+      }, SHEET_LOAD);
+      expect(blockedEvents(trackEvent)).toEqual([
+        [
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              block_reason: 'geo_blocked',
+              attempted_action: 'buy',
+              resolution_offered: 'none',
+            }),
+          }),
+        ],
+      ]);
+    });
+
+    it('reports switch_venue when another Venue is selectable', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(BuyProbe, PORTUGAL, {
+        predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+        venueState: predictVenueState('kalshi'),
+      });
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(VenueUnavailableSheetTestIds.SHEET),
+          ).toBeOnTheScreen(),
+        SHEET_LOAD,
+      );
+      expect(blockedEvents(trackEvent)).toEqual([
+        [
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              block_reason: 'geo_blocked',
+              attempted_action: 'buy',
+              resolution_offered: 'switch_venue',
+            }),
+          }),
+        ],
+      ]);
     });
 
     it('opens the buy when the catalog has no restrictions', async () => {
@@ -3013,6 +3121,326 @@ describe('PredictOrderFlow', () => {
     expect(observeCalls().length).toBeGreaterThan(0);
   }, 30000);
 
+  describe('an Order still in progress after the Commit (PRED-1707)', () => {
+    const stubInProgressCommit = (): { next: FetchReply } => {
+      const reads: { next: FetchReply } = {
+        next: { body: makeUnresolvedReceipt('pending') },
+      };
+      let commits = 0;
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => {
+          commits += 1;
+          return commits === 1
+            ? { body: makeUnresolvedReceipt('reconciliation_required') }
+            : reads.next;
+        },
+      });
+      return reads;
+    };
+
+    const pressBackdrop = (): void => {
+      fireEvent.press(
+        within(screen.getByTestId(PredictOrderFlowTestIds.SHEET)).getByTestId(
+          DesignSystemBottomSheetMockSelectorsIDs.CLOSE,
+        ),
+      );
+    };
+
+    type ResolutionEvent = PredictOrderServiceOrderResolvedEvent['payload'][0];
+
+    const composeObservedOrderService = (): ResolutionEvent[] => {
+      Engine.context.PredictOrderService.destroy();
+      const root = new Messenger<MockAnyNamespace, never, never>({
+        namespace: MOCK_ANY_NAMESPACE,
+      });
+      const resolved: ResolutionEvent[] = [];
+      const subscriber = root as unknown as Pick<
+        Messenger<
+          MockAnyNamespace,
+          never,
+          PredictOrderServiceOrderResolvedEvent
+        >,
+        'subscribe'
+      >;
+      subscriber.subscribe('PredictOrderService:orderResolved', (payload) =>
+        resolved.push(payload),
+      );
+      (Engine.context as Record<string, unknown>).PredictOrderService =
+        composeOrderService(root, { backgroundObservationDelaysMs: [1000] });
+      return resolved;
+    };
+
+    it('says the check happened when Keep checking finds the Order still in progress', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      stubInProgressCommit();
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.CHECK_UNCHANGED),
+        ).toHaveTextContent(
+          strings('predict_next.order_receipt.check_unchanged_just_now'),
+        ),
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
+      ).toBeOnTheScreen();
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.check_unchanged_just_now'),
+      );
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('replaces the no-update line with the failure when the next check gets no answer', async () => {
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_UNCHANGED,
+        {},
+        SHEET_LOAD,
+      );
+
+      reads.next = { status: 500, body: {} };
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+        ).toHaveTextContent(strings('predict_next.order_receipt.check_failed')),
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.CHECK_UNCHANGED),
+      ).toBeNull();
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('announces the outcome once when Keep checking itself finds the Order not filled', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const resolved = composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      const keepChecking = await screen.findByTestId(
+        PredictOrderFlowTestIds.KEEP_CHECKING,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+      fireEvent.press(keepChecking);
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_NOT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      await waitFor(() =>
+        expect(announce).toHaveBeenCalledWith(
+          strings('predict_next.order_receipt.not_filled_title'),
+        ),
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(resolved).toEqual([expect.objectContaining({ presented: true })]);
+    }, 30000);
+
+    it('announces only the result of a retry after a failed check', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const reads = stubInProgressCommit();
+      reads.next = { status: 500, body: {} };
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_FAILED,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      reads.next = { body: makeUnresolvedReceipt('pending') };
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_UNCHANGED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.check_unchanged_just_now'),
+      );
+    }, 30000);
+
+    it('announces the failure once when a retry after a failed check fails again', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const reads = stubInProgressCommit();
+      reads.next = { status: 500, body: {} };
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_FAILED,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+        ).toBeEnabled(),
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.check_failed'),
+      );
+    }, 30000);
+
+    it('shows a not-filled outcome the background observation finds in the open sheet, not as a toast', async () => {
+      const resolved = composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_NOT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(resolved).toEqual([
+        expect.objectContaining({
+          presented: true,
+          outcome: expect.objectContaining({ status: 'settled' }),
+        }),
+      ]);
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('stays open on a tap outside the sheet while the Order is unresolved', async () => {
+      composeObservedOrderService();
+      stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      pressBackdrop();
+
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
+      ).toBeOnTheScreen();
+    }, 30000);
+
+    it('hands an unresolved Order to the completion notification when Done closes the sheet', async () => {
+      const resolved = composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.DONE));
+      await waitFor(() =>
+        expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull(),
+      );
+
+      // Leaving hands the outcome to the completion notification.
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+      await waitFor(
+        () =>
+          expect(resolved).toEqual([
+            expect.objectContaining({ presented: false }),
+          ]),
+        SHEET_LOAD,
+      );
+    }, 30000);
+
+    it('closes on a tap outside the sheet again once the outcome is known', async () => {
+      composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_NOT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+
+      pressBackdrop();
+
+      await waitFor(() =>
+        expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull(),
+      );
+    }, 30000);
+  });
+
   describe('a Buy whose Commit answer is lost', () => {
     const UNKNOWN_OUTCOME_COPY =
       'Order outcome could not be confirmed. Check your activity or contact support.';
@@ -3585,6 +4013,446 @@ describe('PredictOrderFlow', () => {
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
     ).toBeOnTheScreen();
+  });
+
+  describe('buying the opposite side of a held Position', () => {
+    const [windowEvent] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+    const windowMarket = windowEvent.markets[0];
+    const [upOutcome] = windowMarket.outcomes;
+    const downPosition = makePredictNextPosition({
+      venueId: KALSHI_VENUE_ID,
+      marketId: windowMarket.id,
+      side: 'no',
+      shares: '5.00',
+      context: {
+        eventId: windowEvent.id,
+        eventTitle: windowEvent.title,
+        marketQuestion: windowMarket.question,
+        outcomeLabel: 'Down',
+      },
+    });
+    const UpDownBuyProbe = () => (
+      <BuyOrderProbe
+        event={windowEvent}
+        market={windowMarket}
+        outcome={upOutcome}
+      />
+    );
+
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({
+        type: 'wifi',
+        isInternetReachable: true,
+      });
+    });
+
+    afterEach(() => {
+      netInfoMock.__resetMockNetInfo();
+    });
+
+    const stubPositions = (positions: readonly unknown[]) =>
+      stubBalance(undefined, '123.12', () => ({
+        venueId: KALSHI_VENUE_ID,
+        positions: [...positions],
+      }));
+
+    /** Flat 90¢ quotes: $2, $5 and $8 buy 2, 5 and 8 shares. */
+    const stubUpDownQuotes = () => {
+      let quoteNumber = 0;
+      stubFetch((_url, init) => {
+        const body = JSON.parse(init?.body as string) as {
+          amount: string;
+          marketId: string;
+          side: string;
+        };
+        quoteNumber += 1;
+        const reply = quoteFlatBook(body.amount, {
+          priceCents: 90,
+          balance: '123.12',
+        });
+        return {
+          ...reply,
+          body: {
+            ...(reply.body as Record<string, unknown>),
+            previewId: `${String(quoteNumber).padStart(8, '0')}-1111-4222-8333-444455556666`,
+            marketId: body.marketId,
+            side: body.side,
+          },
+        };
+      });
+    };
+
+    /** An Up/Down-like market with custom Outcome labels and a held No Position. */
+    const makeLabelledMarket = (yesLabel: string, noLabel: string) => {
+      const [yesOutcome, noOutcome] = windowMarket.outcomes;
+      const market: PredictMarket = {
+        ...windowMarket,
+        outcomes: [
+          { ...yesOutcome, label: yesLabel },
+          { ...noOutcome, label: noLabel },
+        ],
+      };
+      const event: PredictEvent = { ...windowEvent, markets: [market] };
+      const position = makePredictNextPosition({
+        venueId: KALSHI_VENUE_ID,
+        marketId: market.id,
+        side: 'no',
+        shares: '5.00',
+        context: {
+          eventId: event.id,
+          eventTitle: event.title,
+          marketQuestion: market.question,
+          outcomeLabel: noLabel,
+        },
+      });
+      const LabelledBuyProbe = () => (
+        <BuyOrderProbe
+          event={event}
+          market={market}
+          outcome={market.outcomes[0]}
+        />
+      );
+      return { position, LabelledBuyProbe };
+    };
+
+    it.each([
+      [
+        'reduces',
+        '2',
+        "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+      ],
+      [
+        'closes',
+        '5',
+        "This will sell all 5 of your Down shares. You won't hold any shares in this market.",
+      ],
+      [
+        'flips',
+        '8',
+        "This will sell your 5 Down shares. You'll hold 3 Up shares.",
+      ],
+    ] as const)(
+      'shows the note when the order %s the held Position',
+      async (_name, amount, copy) => {
+        stubPositions([downPosition]);
+        stubUpDownQuotes();
+
+        await openSheet(UpDownBuyProbe);
+        await typeAndQuote(amount);
+
+        await waitFor(
+          () =>
+            expect(
+              screen.getByTestId(
+                PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE,
+              ),
+            ).toHaveTextContent(copy, { exact: true }),
+          SHEET_LOAD,
+        );
+      },
+      30000,
+    );
+
+    it('updates the note when the entered amount changes', async () => {
+      stubPositions([downPosition]);
+      stubUpDownQuotes();
+
+      await openSheet(UpDownBuyProbe);
+      await typeAndQuote('2');
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+
+      replaceAmount('2', '8');
+      await awaitQuote();
+      await expectQuoteEnabled();
+
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+      ).toHaveTextContent(
+        "This will sell your 5 Down shares. You'll hold 3 Up shares.",
+        { exact: true },
+      );
+    }, 30000);
+
+    it('uses localized Yes/No when the market labels both sides the same', async () => {
+      const { position, LabelledBuyProbe } = makeLabelledMarket(
+        'Wolves',
+        'Wolves',
+      );
+      stubPositions([position]);
+      stubUpDownQuotes();
+
+      await openSheet(LabelledBuyProbe);
+      await typeAndQuote('8');
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell your 5 No shares. You'll hold 3 Yes shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+    }, 30000);
+
+    it('falls back to localized sides when the market labels are empty', async () => {
+      const { position, LabelledBuyProbe } = makeLabelledMarket('', '');
+      stubPositions([position]);
+      stubUpDownQuotes();
+
+      await openSheet(LabelledBuyProbe);
+      await typeAndQuote('2');
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell 2 of your 5 No shares. You'll hold 3 No shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+    }, 30000);
+
+    it('hides the note while the changed amount is re-quoting', async () => {
+      stubPositions([downPosition]);
+      let quoteNumber = 0;
+      let releaseReQuote: (() => void) | undefined;
+      fetchMock.mockImplementation(async (_url, init) => {
+        noteQuoteRequested();
+        quoteNumber += 1;
+        const body = JSON.parse(init?.body as string) as {
+          amount: string;
+          marketId: string;
+          side: string;
+        };
+        const reply = quoteFlatBook(body.amount, {
+          priceCents: 90,
+          balance: '123.12',
+        });
+        const responseBody = {
+          ...(reply.body as Record<string, unknown>),
+          previewId: `${String(quoteNumber).padStart(8, '0')}-1111-4222-8333-444455556666`,
+          marketId: body.marketId,
+          side: body.side,
+        };
+        let servedCounted = false;
+        const makeResponse = (): Response => {
+          const response = {
+            ok: true,
+            status: 200,
+            json: async () => {
+              if (!servedCounted) {
+                servedCounted = true;
+                quotesServed += 1;
+              }
+              return responseBody;
+            },
+          } as Response;
+          response.clone = () => response;
+          return response;
+        };
+        if (quoteNumber === 1) {
+          return makeResponse();
+        }
+        return new Promise<Response>((resolve) => {
+          releaseReQuote = () => resolve(makeResponse());
+        });
+      });
+
+      await openSheet(UpDownBuyProbe);
+      await typeAndQuote('2');
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+
+      replaceAmount('2', '8');
+      await awaitNextQuoteRequested();
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+        ).not.toBeOnTheScreen(),
+      );
+
+      await act(async () => releaseReQuote?.());
+      await expectQuoteEnabled();
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell your 5 Down shares. You'll hold 3 Up shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+    }, 30000);
+
+    it.each([
+      ['no Position', []],
+      [
+        'a Position on the same side',
+        [makePredictNextPosition({ ...downPosition, side: 'yes' })],
+      ],
+      [
+        'a Position in another Market',
+        [
+          makePredictNextPosition({
+            ...downPosition,
+            marketId: 'KXBTC15M-26NOV261830-15',
+          }),
+        ],
+      ],
+      [
+        'a resolved opposite Position',
+        [makePredictNextPosition({ ...downPosition, status: 'settled' })],
+      ],
+    ] as const)(
+      'shows no note with %s',
+      async (_name, positions) => {
+        stubPositions(positions);
+        stubUpDownQuotes();
+
+        await openSheet(UpDownBuyProbe);
+        await typeAndQuote('2');
+
+        await waitFor(() =>
+          expect(messengerCall).toHaveBeenCalledWith(
+            'PredictPortfolioService:getPositions',
+            KALSHI_VENUE_ID,
+            { limit: 20 },
+          ),
+        );
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+        ).not.toBeOnTheScreen();
+      },
+      30000,
+    );
+
+    it('finds the held opposite Position on a later Positions page', async () => {
+      stubBalance(undefined, '123.12', (cursor) => {
+        if (cursor === undefined) {
+          return {
+            venueId: KALSHI_VENUE_ID,
+            positions: [],
+            nextCursor: 'page-2',
+          };
+        }
+        if (cursor === 'page-2') {
+          return { venueId: KALSHI_VENUE_ID, positions: [downPosition] };
+        }
+        throw new Error(`Unexpected Positions cursor: ${String(cursor)}`);
+      });
+      stubUpDownQuotes();
+
+      await openSheet(UpDownBuyProbe);
+      await typeAndQuote('2');
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+      expect(messengerCall).toHaveBeenCalledWith(
+        'PredictPortfolioService:getPositions',
+        KALSHI_VENUE_ID,
+        { limit: 20 },
+        'page-2',
+      );
+    }, 30000);
+
+    it('places the order directly from the Buy tap while the note is shown', async () => {
+      const previewId = 'b3c2a1d0-1111-4222-8333-444455556666';
+      stubPositions([downPosition]);
+      stubFetch(
+        (_url, init) => {
+          const body = JSON.parse(init?.body as string) as {
+            amount: string;
+            marketId: string;
+            side: string;
+          };
+          const reply = quoteFlatBook(body.amount, {
+            priceCents: 90,
+            balance: '123.12',
+          });
+          return {
+            ...reply,
+            body: {
+              ...(reply.body as Record<string, unknown>),
+              previewId,
+              marketId: body.marketId,
+              side: body.side,
+            },
+          };
+        },
+        {
+          commit: () => ({
+            body: makeReceipt({
+              previewId,
+              marketId: windowMarket.id,
+              side: 'yes',
+              requestedMaxSpend: '2.00',
+              quotedContracts: 2,
+              filledContracts: '2.00',
+              actualSpend: '1.80',
+              averageFillPrice: '0.9000',
+              fee: '0.04',
+              payoutExposure: '2.00',
+            }),
+          }),
+        },
+      );
+
+      await openSheet(UpDownBuyProbe);
+      await typeAndQuote('2');
+
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE),
+          ).toHaveTextContent(
+            "This will sell 2 of your 5 Down shares. You'll hold 3 Down shares.",
+            { exact: true },
+          ),
+        SHEET_LOAD,
+      );
+      const buy = screen.getByTestId(PredictOrderFlowTestIds.REVIEW);
+      expect(buy).toHaveTextContent('Buy', { exact: true });
+      fireEvent.press(buy);
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
   });
 
   describe('sell mode (Cash Out)', () => {

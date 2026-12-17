@@ -11,6 +11,12 @@ import { NetworkAddedBottomSheetSelectorsIDs } from './NetworkAddedBottomSheet.t
 import { selectNetworkConfigurations } from '../../../selectors/networkController';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../util/test/analyticsMock';
+import checkSafeNetwork from '../../../core/RPCMethods/networkChecker.util';
+
+// checkSafeNetwork performs a real HTTP request to chainid.network. Mocked so
+// the request never leaves the suite: an unresolved response used to outlive
+// the Jest environment and fail the next suite running in the same worker.
+jest.mock('../../../core/RPCMethods/networkChecker.util');
 
 jest.mock('../../../util/networks', () => ({
   ...jest.requireActual('../../../util/networks'),
@@ -46,6 +52,9 @@ type MockVal = any;
 const mockNetworkControllerAddNetwork = jest.mocked(
   Engine.context.NetworkController.addNetwork,
 );
+
+const mockCheckSafeNetwork = jest.mocked(checkSafeNetwork);
+mockCheckSafeNetwork.mockResolvedValue([]);
 
 const mockIdentify = jest.fn();
 jest.mock('../../../components/hooks/useAnalytics/useAnalytics');

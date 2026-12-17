@@ -39,8 +39,8 @@ const TRADE_ON_ROW_LOGO_SIZE = 12;
 /**
  * The "Trade on [venue ⌄]" trigger under the Long/Short buttons
  * One centered control: the "Trade on" label and a pill tag
- * carrying the venue's mark, its name, and a chevron. Hidden by the
- * caller unless two or more venues list the market.
+ * carrying the venue's mark, its name, and a chevron. Read-only when
+ * only one venue lists the market.
  */
 const PerpsTradeOnRow: React.FC<PerpsTradeOnRowProps> = ({
   providerId,

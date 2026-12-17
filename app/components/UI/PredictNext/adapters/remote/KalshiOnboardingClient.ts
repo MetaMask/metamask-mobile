@@ -11,8 +11,10 @@ import {
   buildPredictApiHeaders,
   type AnalyticsEnabledGetter,
 } from '../../utils/predictApiHeaders';
+import type { VenueSigningLane } from '../../auth/venueProfileContract';
 import {
   buildOnboardingVenueAuthorization,
+  resolveOnboardingSigningLane,
   signOnboardingRequest,
   toOnboardingSigningContext,
   VENUE_AUTHORIZATION_HEADER,
@@ -67,6 +69,8 @@ export interface KalshiOnboardingClientOptions {
   signDeviceProof: (message: Uint8Array) => Promise<Uint8Array>;
   /** Drops the cached A2T after `venue_authorization_invalid`. */
   invalidateA2t: () => void;
+  /** Signing lane; defaults to the lane of the current Predict cluster. */
+  signingLane?: VenueSigningLane;
 }
 
 interface RawResponse {
@@ -229,12 +233,14 @@ export class KalshiOnboardingClient {
     const send = async (): Promise<RawResponse> => {
       throwIfAborted(input.signal);
       const context = await this.#resolveContext();
+      const lane = this.#options.signingLane ?? resolveOnboardingSigningLane();
       const signatures = await Promise.all(
         [input.request, ...(input.alsoSign ?? [])].map((request) =>
           signOnboardingRequest(request, context, {
             sign: this.#options.signDeviceProof,
             requestId: () => uuidv4(),
             now: () => Math.floor(Date.now() / 1000),
+            lane,
           }),
         ),
       );
@@ -245,6 +251,7 @@ export class KalshiOnboardingClient {
           context,
           values: input.body,
           signatures,
+          lane,
         }),
       };
       return this.#send(

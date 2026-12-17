@@ -4,6 +4,7 @@ import { toHex } from '@metamask/controller-utils';
 import {
   TransactionMeta,
   TransactionType,
+  generateEIP7702BatchTransaction,
   hasTransactionType,
   updateEIP7702BatchData,
 } from '@metamask/transaction-controller';
@@ -189,19 +190,40 @@ function commitPayAmountUpdate({
           ];
         }
       } else if (calls.length) {
-        const { nestedTransactions, transactionData } = updateEIP7702BatchData({
-          from: meta.txParams.from as Hex,
-          transactions: meta.nestedTransactions ?? [],
-          updates: calls.map(
-            ({ nestedTransactionIndex, transactionData: data }) => ({
-              transactionIndex: nestedTransactionIndex,
-              transactionData: data,
-            }),
-          ),
-        });
+        const isFullBatchReplacement = calls.some((call) => Boolean(call.to));
 
-        meta.nestedTransactions = nestedTransactions;
-        meta.txParams.data = transactionData;
+        if (isFullBatchReplacement) {
+          const nextNestedTransactions = calls.map(
+            ({ to, transactionData: data, type, value }) => ({
+              to,
+              data,
+              type,
+              value,
+            }),
+          );
+          const batchTx = generateEIP7702BatchTransaction(
+            meta.txParams.from as Hex,
+            nextNestedTransactions,
+          );
+
+          meta.nestedTransactions = nextNestedTransactions;
+          meta.txParams.data = batchTx.data;
+        } else {
+          const { nestedTransactions, transactionData } =
+            updateEIP7702BatchData({
+              from: meta.txParams.from as Hex,
+              transactions: meta.nestedTransactions ?? [],
+              updates: calls.map(
+                ({ nestedTransactionIndex, transactionData: data }) => ({
+                  transactionIndex: nestedTransactionIndex,
+                  transactionData: data,
+                }),
+              ),
+            });
+
+          meta.nestedTransactions = nestedTransactions;
+          meta.txParams.data = transactionData;
+        }
       }
 
       if (requiredAssetAmount && meta.requiredAssets?.length) {

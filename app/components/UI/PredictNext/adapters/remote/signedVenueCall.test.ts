@@ -14,7 +14,7 @@ jest.mock('../../../../../util/Logger', () => ({
 
 jest.mock('../../auth/venueSigningProfiles', () => ({
   resolveVenueProfile: jest.fn().mockResolvedValue({}),
-  refreshVenueProfileAfterRefusal: jest.fn().mockResolvedValue(false),
+  refreshVenueProfile: jest.fn().mockResolvedValue(undefined),
   confirmVenueProfileVersion: jest.fn().mockResolvedValue(undefined),
 }));
 
