@@ -49,10 +49,7 @@ const PredictUnavailable = forwardRef<
   const [isVisible, setIsVisible] = useState(false);
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
-  const { selectableVenues, selectVenue } = useVenueSelection({
-    component: 'region_block',
-    entryPoint: 'region_block',
-  });
+  const { selectableVenues, selectVenue } = useVenueSelection();
   const canSwitchToKalshi = selectableVenues.includes('kalshi');
 
   const handleSheetClosed = useCallback(() => {

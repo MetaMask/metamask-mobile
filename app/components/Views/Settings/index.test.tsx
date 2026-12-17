@@ -146,13 +146,11 @@ describe('Settings', () => {
     ).toBeOnTheScreen();
     expect(getByTestId(SettingsViewSelectorsIDs.GROUP_MORE)).toBeOnTheScreen();
   });
-  it('does not render contacts (account menu entry)', () => {
-    const { queryByTestId } = renderWithProvider(<Settings />, {
+  it('renders contacts settings button', () => {
+    const { getByTestId } = renderWithProvider(<Settings />, {
       state: initialState,
     });
-    expect(
-      queryByTestId(SettingsViewSelectorsIDs.CONTACTS),
-    ).not.toBeOnTheScreen();
+    expect(getByTestId(SettingsViewSelectorsIDs.CONTACTS)).toBeOnTheScreen();
   });
   it('render feature request button', () => {
     const { getByTestId } = renderWithProvider(<Settings />, {
@@ -170,13 +168,13 @@ describe('Settings', () => {
     );
     expect(experimentalSettings).toBeDefined();
   });
-  it('does not render about metamask (account menu entry)', () => {
-    const { queryByTestId } = renderWithProvider(<Settings />, {
+  it('renders about metamask settings button', () => {
+    const { getByTestId } = renderWithProvider(<Settings />, {
       state: initialState,
     });
     expect(
-      queryByTestId(SettingsViewSelectorsIDs.ABOUT_METAMASK),
-    ).not.toBeOnTheScreen();
+      getByTestId(SettingsViewSelectorsIDs.ABOUT_METAMASK),
+    ).toBeOnTheScreen();
   });
   it('does not render request feature (account menu entry)', () => {
     const { queryByTestId } = renderWithProvider(<Settings />, {
@@ -200,13 +198,11 @@ describe('Settings', () => {
     });
     expect(queryByTestId(SettingsViewSelectorsIDs.LOCK)).not.toBeOnTheScreen();
   });
-  it('does not render permissions (account menu entry)', () => {
-    const { queryByTestId } = renderWithProvider(<Settings />, {
+  it('renders permissions settings button', () => {
+    const { getByTestId } = renderWithProvider(<Settings />, {
       state: initialState,
     });
-    expect(
-      queryByTestId(SettingsViewSelectorsIDs.PERMISSIONS),
-    ).not.toBeOnTheScreen();
+    expect(getByTestId(SettingsViewSelectorsIDs.PERMISSIONS)).toBeOnTheScreen();
   });
   it('renders backup and sync settings button and navigates to correct page on press', () => {
     const { getByTestId } = renderWithProvider(<Settings />, {

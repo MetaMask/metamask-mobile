@@ -419,26 +419,20 @@ jest.mock('../components/ShareTokenBottomSheet', () => {
 const mockInlineHeaderProps: Record<string, unknown>[] = [];
 
 jest.mock('../components/TokenDetailsInlineHeader', () => {
-  const { Pressable: MockPressable, Text: MockText } =
-    jest.requireActual('react-native');
+  const {
+    Pressable: MockPressable,
+    Text: MockText,
+    View: MockView,
+  } = jest.requireActual('react-native');
   return {
     TokenDetailsInlineHeader: (
       props: React.ComponentProps<typeof TokenDetailsInlineHeader>,
     ) => {
       mockInlineHeaderProps.push(props);
-      const {
-        token,
-        description,
-        titleEndAccessory,
-        onBackPress,
-        onPriceAlertPress,
-        onSharePress,
-      } = props;
+      const { token, onBackPress, onPriceAlertPress, onSharePress } = props;
       return (
         <>
           <MockText>{token.symbol}</MockText>
-          {titleEndAccessory}
-          {description}
           <MockPressable testID="mock-back" onPress={onBackPress} />
           {onPriceAlertPress && (
             <MockPressable
@@ -450,6 +444,17 @@ jest.mock('../components/TokenDetailsInlineHeader', () => {
             <MockPressable testID="mock-share" onPress={onSharePress} />
           )}
         </>
+      );
+    },
+    TokenDetailsAssetIdentity: (props: Record<string, unknown>) => {
+      mockInlineHeaderProps.push(props);
+      const { token, titleEndAccessory, description } = props;
+      return (
+        <MockView testID="token-details-asset-identity">
+          <MockText>{(token as { symbol?: string })?.symbol}</MockText>
+          {titleEndAccessory}
+          {description}
+        </MockView>
       );
     },
   };
@@ -601,7 +606,7 @@ describe('TokenDetailsV1', () => {
   });
 
   it('renders the meme-TDP body with the token symbol in the header', () => {
-    const { getByTestId, getByText } = render(
+    const { getByTestId, getAllByText } = render(
       <TokenDetailsV1
         token={baseToken}
         variant={TokenDetailsVariant.Memecoin}
@@ -609,11 +614,15 @@ describe('TokenDetailsV1', () => {
     );
 
     expect(getByTestId(TOKEN_DETAILS_V1_TEST_ID)).toBeTruthy();
-    expect(getByText('PEPE')).toBeTruthy();
+    expect(getByTestId('token-details-asset-identity')).toBeTruthy();
+    expect(getAllByText('PEPE').length).toBeGreaterThan(0);
     // V1 must thread tdp_version='v3' to the header (security-badge sheet) and
     // the actions row (below-chart Buy/Send/Receive events); both default to
     // 'v2', so dropping the prop would silently mislabel V1 as legacy.
     expect(mockInlineHeaderProps[0]).toEqual(
+      expect.objectContaining({ token: baseToken }),
+    );
+    expect(mockInlineHeaderProps.at(-1)).toEqual(
       expect.objectContaining({ tdpVersion: 'v3' }),
     );
     expect(mockActionsSectionProps[0]).toEqual(

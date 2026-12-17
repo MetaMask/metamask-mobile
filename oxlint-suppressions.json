@@ -7991,9 +7991,6 @@
   "app/components/UI/Predict/components/PredictSearchOverlay/PredictSearchOverlay.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
     }
   },
   "app/components/UI/Predict/components/PredictShareButton/PredictShareButton.test.tsx": {
@@ -12963,7 +12960,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/TokenDetails/components/TokenDetailsStickyFooter.test.tsx": {
@@ -13791,9 +13788,6 @@
     }
   },
   "app/components/Views/AccountsMenu/AccountsMenu.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },

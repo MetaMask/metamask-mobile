@@ -1,1 +1,6 @@
-export { default, CAPSULE_ITEM_HIT_SLOP } from './CapsuleGlass';
+export {
+  default,
+  CAPSULE_ITEM_HIT_SLOP,
+  getCapsuleGlassIconColor,
+  getCapsuleGlassTextColor,
+} from './CapsuleGlass';

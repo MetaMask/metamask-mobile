@@ -1083,11 +1083,6 @@
       "count": 1
     }
   },
-  "app/components/Views/TrendingView/components/PillRow.tsx": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/Views/WalletConnectSessions/index.js": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 4

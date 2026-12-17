@@ -1,20 +1,30 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import { Pressable, type TextInput } from 'react-native';
 import { useSelector } from 'react-redux';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
-  HeaderSearchVariant as GlassHeaderSearchVariant,
+  ButtonIconSize,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
+  Input,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import Reanimated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import { usePredictSearchMarketData } from '../../hooks/usePredictSearchMarketData';
 import { useDebouncedValue } from '../../../../hooks/useDebouncedValue';
 import { deduplicateSeriesMarkets } from '../../utils/feed';
 import { selectPredictUpDownEnabledFlag } from '../../selectors/featureFlags';
-import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { PredictMarket as PredictMarketType } from '../../types';
 import { PredictEventValues } from '../../constants/eventNames';
 import PredictMarket from '../PredictMarket';
@@ -23,10 +33,9 @@ import PredictOffline from '../PredictOffline';
 import { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
 import { useTheme } from '../../../../../util/theme';
-import HeaderSearch, {
-  HeaderSearchVariant,
-} from '../../../../../component-library/components-temp/HeaderSearch';
-import HeaderSearchGlass from '../../../../../component-library/components-temp/HeaderSearchGlass';
+import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
+import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
 import {
   PredictSearchSelectorsIDs,
   getPredictSearchSelector,
@@ -66,7 +75,27 @@ const PredictSearchOverlay: React.FC<PredictSearchOverlayProps> = ({
 }) => {
   const tw = useTailwind();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const inputRef = useRef<TextInput>(null);
+  const popScale = useSharedValue(0.92);
+
+  useEffect(() => {
+    if (!isVisible) {
+      popScale.value = 0.92;
+      return undefined;
+    }
+    popScale.value = withTiming(1, {
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+    });
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isVisible, popScale]);
+
+  const popContainerStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: popScale.value }],
+  }));
   const debouncedSearchQuery = useDebouncedValue(
     searchQuery,
     SEARCH_DEBOUNCE_MS,
@@ -74,7 +103,6 @@ const PredictSearchOverlay: React.FC<PredictSearchOverlayProps> = ({
   const isDebouncing = searchQuery !== debouncedSearchQuery;
 
   const upDownEnabled = useSelector(selectPredictUpDownEnabledFlag);
-  const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   const refine = upDownEnabled ? deduplicateSeriesMarkets : undefined;
 
   const { marketData, totalResults, isFetching, error, refetch } =
@@ -165,51 +193,67 @@ const PredictSearchOverlay: React.FC<PredictSearchOverlayProps> = ({
   }
 
   return (
-    <Box
-      style={tw.style('absolute inset-0 z-20', {
-        paddingTop: insets.top,
-        backgroundColor: colors.background.default,
-      })}
+    <Reanimated.View
+      style={[
+        tw.style('absolute inset-0 z-20', {
+          backgroundColor: colors.background.default,
+        }),
+        popContainerStyle,
+      ]}
     >
-      <Box className="w-full py-2">
-        {isBrandRefresh ? (
-          <HeaderSearchGlass
-            isFloating={false}
-            variant={GlassHeaderSearchVariant.Inline}
-            onPressCancelButton={onClose}
-            textFieldSearchProps={{
-              value: searchQuery,
-              onChangeText: onSearchChange,
-              onPressClearButton: () => onSearchChange(''),
-              placeholder: strings('predict.search_placeholder'),
-              inputAccessibilityLabel: strings('predict.search_placeholder'),
-              autoFocus: true,
-              clearButtonProps: {
-                testID: PredictSearchSelectorsIDs.CLEAR_BUTTON,
-              },
-            }}
+      <HeaderHubGlass
+        isFloating={false}
+        includesTopInset
+        title={strings('wallet.predict')}
+        titleMode="always"
+        leadingItem="avatar"
+        endAccessory={
+          <ButtonIconGlass
+            isCapsule
+            size={ButtonIconSize.Md}
+            iconName={IconName.Close}
+            onPress={onClose}
+            accessibilityLabel={strings('navigation.close')}
           />
-        ) : (
-          <HeaderSearch
-            variant={HeaderSearchVariant.Inline}
-            onPressCancelButton={onClose}
-            cancelButtonProps={{
-              // ButtonBase applies self-start when not full width, which top-aligns the
-              // Cancel control vs. the centered TextFieldSearch row.
-              style: { alignSelf: 'center' },
-            }}
-            textFieldSearchProps={{
-              value: searchQuery,
-              onChangeText: onSearchChange,
-              onPressClearButton: () => onSearchChange(''),
-              placeholder: strings('predict.search_placeholder'),
-              autoFocus: true,
-              clearButtonProps: {
-                testID: PredictSearchSelectorsIDs.CLEAR_BUTTON,
-              },
-            }}
+        }
+      />
+
+      <Box className="w-full px-4 pb-2 pt-1">
+        <CapsuleGlass className="h-11 gap-3 px-4">
+          <Icon
+            name={IconName.Search}
+            size={IconSize.Md}
+            color={IconColor.IconDefault}
           />
-        )}
+          <Input
+            ref={inputRef}
+            value={searchQuery}
+            onChangeText={onSearchChange}
+            placeholder={strings('predict.search_placeholder')}
+            accessibilityLabel={strings('predict.search_placeholder')}
+            autoFocus
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            isStateStylesDisabled
+            className="flex-1 border-0 bg-transparent px-0"
+          />
+          {Boolean(searchQuery) && (
+            <Pressable
+              onPress={() => onSearchChange('')}
+              accessibilityRole="button"
+              accessibilityLabel={strings('wallet.clear_search')}
+              hitSlop={8}
+              testID={PredictSearchSelectorsIDs.CLEAR_BUTTON}
+            >
+              <Icon
+                name={IconName.CircleX}
+                size={IconSize.Md}
+                color={IconColor.IconDefault}
+              />
+            </Pressable>
+          )}
+        </CapsuleGlass>
       </Box>
 
       <Box className="flex-1">
@@ -250,7 +294,7 @@ const PredictSearchOverlay: React.FC<PredictSearchOverlayProps> = ({
           />
         )}
       </Box>
-    </Box>
+    </Reanimated.View>
   );
 };
 

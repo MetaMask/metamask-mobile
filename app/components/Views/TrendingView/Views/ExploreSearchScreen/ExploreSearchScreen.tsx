@@ -67,7 +67,10 @@ import {
 } from '../../search/useExploreSearch';
 import PerpsSectionProvider from '../../feeds/perps/PerpsSectionProvider';
 import SitesSearchFooter from '../../../../UI/Sites/components/SitesSearchFooter/SitesSearchFooter';
-import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
+import {
+  FloatingTabBarInsetContext,
+  useFloatingTabBarInset,
+} from '../../../../../component-library/components/Navigation/TabBarFloating';
 import { strings } from '../../../../../../locales/i18n';
 import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import { MAX_ITEMS_PER_SECTION } from '../../search/viewMoreLabel';
@@ -85,6 +88,10 @@ import {
   getTrimmedInitialQuery,
   type ExploreSearchRouteParams,
 } from './ExploreSearchScreen.types';
+// eslint-disable-next-line import-x/no-restricted-paths -- TMCU-1969 prototype
+import PrototypeSearchComposer, {
+  PROTOTYPE_SEARCH_COMPOSER_HEIGHT,
+} from '../../../../Nav/Main/HomeTabs/PrototypeSearchComposer';
 import { useHomepageSearchPaste } from '../../search/useHomepageSearchPaste';
 import {
   HOME_SEARCH_TRANSITION_DURATION,
@@ -92,6 +99,7 @@ import {
 } from '../../../../../util/homepageSearchTransition';
 
 const ALL_PILL_KEY = 'all' as const;
+const PILL_ROW_INSET = 60;
 type ActivePill = typeof ALL_PILL_KEY | SearchFeedId;
 
 const SEARCH_LOADING_FEEDS: SearchFeedId[] = [
@@ -279,7 +287,10 @@ const FullFeedList: React.FC<FullFeedListProps> = ({
         data={data}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        contentContainerStyle={tw.style(`px-4 pb-[${floatingTabBarInset}px]`)}
+        contentContainerStyle={[
+          tw.style(`px-4 pb-[${floatingTabBarInset}px]`),
+          { paddingTop: PILL_ROW_INSET },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -413,12 +424,6 @@ const ExploreSearchContent: React.FC<ExploreSearchContentProps> = ({
 
   return (
     <Box className="flex-1">
-      <PillRow
-        pills={pills}
-        activeKey={activePill}
-        onSelect={handlePillSelect}
-        testIdPrefix="explore-search"
-      />
       {showFeedList ? (
         <FullFeedList
           key={activePill}
@@ -442,8 +447,17 @@ const ExploreSearchContent: React.FC<ExploreSearchContentProps> = ({
           onViewMore={handleViewMoreSelect}
           emptyFeedTitle={emptyFeedTitle}
           activeTab={activePill}
+          topInset={PILL_ROW_INSET}
         />
       )}
+      <Box pointerEvents="box-none" className="absolute inset-x-0 top-0 z-10">
+        <PillRow
+          pills={pills}
+          activeKey={activePill}
+          onSelect={handlePillSelect}
+          testIdPrefix="explore-search"
+        />
+      </Box>
     </Box>
   );
 };
@@ -809,6 +823,8 @@ const ExploreSearchScreen: React.FC = () => {
     />
   );
 
+  const composerAtBottom = routeParams?.composerAtBottom === true;
+
   const shouldMountSearchContent = shouldMountExploreSearchContent({
     isHomeSearchAnimationComplete,
     isHomepageSearch,
@@ -825,32 +841,50 @@ const ExploreSearchScreen: React.FC = () => {
         }}
         className="flex-1 bg-default"
       >
-        <ExploreSearchHeader
-          browserTabsCount={browserTabsCount}
-          exploreSearchBar={exploreSearchBar}
-          homeSearchAnimatedStyle={homeSearchAnimatedStyle}
-          isGlass={isSearchGlass}
-          isHomepageSearch={isHomepageSearch}
-          onBrowserTabsPress={handleBrowserTabsPress}
-          searchOrigin={searchOrigin}
-          showBrowserTabsButton={showBrowserTabsButton}
-        />
+        {composerAtBottom ? null : (
+          <ExploreSearchHeader
+            browserTabsCount={browserTabsCount}
+            exploreSearchBar={exploreSearchBar}
+            homeSearchAnimatedStyle={homeSearchAnimatedStyle}
+            isGlass={isSearchGlass}
+            isHomepageSearch={isHomepageSearch}
+            onBrowserTabsPress={handleBrowserTabsPress}
+            searchOrigin={searchOrigin}
+            showBrowserTabsButton={showBrowserTabsButton}
+          />
+        )}
 
         {isBasicFunctionalityEnabled ? (
-          <PerpsSectionProvider>
-            {shouldMountSearchContent ? (
-              <ExploreSearchContent
-                searchQuery={searchQuery}
-                redactSearchQuery={isClipboardQuery}
-                entryPoint={routeParams?.entryPoint}
-              />
-            ) : (
-              <ExploreSearchLoadingContent />
-            )}
-          </PerpsSectionProvider>
+          <FloatingTabBarInsetContext.Provider
+            value={
+              composerAtBottom
+                ? insets.bottom + PROTOTYPE_SEARCH_COMPOSER_HEIGHT + 24
+                : 0
+            }
+          >
+            <PerpsSectionProvider>
+              {shouldMountSearchContent ? (
+                <ExploreSearchContent
+                  searchQuery={searchQuery}
+                  redactSearchQuery={isClipboardQuery}
+                  entryPoint={routeParams?.entryPoint}
+                />
+              ) : (
+                <ExploreSearchLoadingContent />
+              )}
+            </PerpsSectionProvider>
+          </FloatingTabBarInsetContext.Provider>
         ) : (
           <BasicFunctionalityEmptyState />
         )}
+        {composerAtBottom ? (
+          <PrototypeSearchComposer
+            value={searchQuery}
+            onChangeText={handleSearchChange}
+            onClose={handleSearchCancel}
+            autoFocus={isBasicFunctionalityEnabled}
+          />
+        ) : null}
       </Box>
     </Box>
   );

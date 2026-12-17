@@ -37,6 +37,8 @@ export interface UseMetamaskOrangeEntryResult {
   label: string;
   /** Tracks the Accounts Menu Orange click and opens the hub or subscription flow. */
   onPress: () => void;
+  /** Opens the subscriptions onboarding screen (ProSubscription). */
+  onPressMembership: () => void;
 }
 
 /**
@@ -113,10 +115,27 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
     });
   }, [isKnownNonMember, isMember, labelKey, navigation, trackButtonClicked]);
 
+  const onPressMembership = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      component_name: COMPONENT_NAMES.ACCOUNTS_MENU_ORANGE,
+      button_intent: MONEY_BUTTON_INTENTS.GET_PRO,
+      label_key: 'accounts_menu.membership',
+      redirect_target: SCREEN_NAMES.PRO_SUBSCRIPTION,
+    });
+
+    // TMCU-1969 prototype: the Orange row opens the subscriptions onboarding
+    // screen (ProSubscription / Benefits).
+    navigation.navigate(Routes.PRO_SUBSCRIPTION.ROOT, {
+      source: 'accounts_menu',
+    });
+  }, [navigation, trackButtonClicked]);
+
   return {
     showOrangeEntry,
     isMember,
     label: strings(labelKey),
     onPress,
+    onPressMembership,
   };
 }

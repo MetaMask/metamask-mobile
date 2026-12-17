@@ -1,8 +1,15 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
+import { IconColor, TextColor } from '@metamask/design-system-react-native';
+import { lightTheme } from '@metamask/design-tokens';
 import { render, screen } from '@testing-library/react-native';
 
-import CapsuleGlass from './CapsuleGlass';
+import { colorWithOpacity } from '../../../util/colors/colorWithOpacity';
+import CapsuleGlass, {
+  CAPSULE_GLASS_SELECTED_TINT_OPACITY,
+  getCapsuleGlassIconColor,
+  getCapsuleGlassTextColor,
+} from './CapsuleGlass';
 
 const mockUseLiquidGlass = jest.fn();
 jest.mock('../../hooks/useLiquidGlass', () => ({
@@ -160,6 +167,84 @@ describe('CapsuleGlass', () => {
       expect(
         StyleSheet.flatten(screen.getByTestId(CAPSULE_TEST_ID).props.style),
       ).toEqual(expect.objectContaining({ marginTop: 16 }));
+    });
+  });
+
+  describe('isSelected', () => {
+    it('applies inverted neutral frosted tintColor on native Liquid Glass when selected', () => {
+      mockUseLiquidGlass.mockReturnValue({
+        isGlassEnabled: true,
+        glassColorScheme: 'dark',
+        isBlurEnabled: false,
+        blurTint: 'systemChromeMaterialDark',
+      });
+
+      render(
+        <CapsuleGlass testID={CAPSULE_TEST_ID} isSelected>
+          <Text>selected</Text>
+        </CapsuleGlass>,
+      );
+
+      expect(mockGlassView).toHaveBeenCalledWith(
+        expect.objectContaining({
+          glassEffectStyle: 'regular',
+          colorScheme: 'dark',
+          isInteractive: true,
+          tintColor: colorWithOpacity(
+            lightTheme.colors.icon.default,
+            CAPSULE_GLASS_SELECTED_TINT_OPACITY,
+          ),
+        }),
+      );
+    });
+
+    it('omits tintColor on native Liquid Glass when unselected', () => {
+      mockUseLiquidGlass.mockReturnValue({
+        isGlassEnabled: true,
+        glassColorScheme: 'dark',
+        isBlurEnabled: false,
+        blurTint: 'systemChromeMaterialDark',
+      });
+
+      render(
+        <CapsuleGlass testID={CAPSULE_TEST_ID} isSelected={false}>
+          <Text>unselected</Text>
+        </CapsuleGlass>,
+      );
+
+      expect(mockGlassView).toHaveBeenCalledTimes(1);
+      expect(mockGlassView.mock.calls[0][0].tintColor).toBeUndefined();
+      expect('tintColor' in mockGlassView.mock.calls[0][0]).toBe(false);
+    });
+
+    it('renders a borderless inverted neutral capsule on non-glass fallbacks when selected', () => {
+      mockUseLiquidGlass.mockReturnValue({
+        isGlassEnabled: false,
+        glassColorScheme: 'light',
+        isBlurEnabled: true,
+        blurTint: 'systemChromeMaterialLight',
+      });
+
+      render(
+        <CapsuleGlass testID={CAPSULE_TEST_ID} isSelected>
+          <Text>selected</Text>
+        </CapsuleGlass>,
+      );
+
+      expect(mockGlassView).not.toHaveBeenCalled();
+      expect(mockBlurView).not.toHaveBeenCalled();
+      const style = StyleSheet.flatten(
+        screen.getByTestId(CAPSULE_TEST_ID).props.style,
+      );
+      expect(style.backgroundColor).toBe(lightTheme.colors.icon.default);
+      expect(style.borderWidth).toBeUndefined();
+    });
+
+    it('returns inverse foreground tokens when selected and default tokens when unselected', () => {
+      expect(getCapsuleGlassTextColor(true)).toBe(TextColor.InfoInverse);
+      expect(getCapsuleGlassTextColor(false)).toBe(TextColor.TextDefault);
+      expect(getCapsuleGlassIconColor(true)).toBe(IconColor.IconInverse);
+      expect(getCapsuleGlassIconColor(false)).toBe(IconColor.IconDefault);
     });
   });
 });

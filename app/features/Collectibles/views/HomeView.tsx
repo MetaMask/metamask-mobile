@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { TabView, type SceneRendererProps } from 'react-native-tab-view';
 import { strings } from '../../../../locales/i18n';
 import TabViewBar, {
@@ -12,6 +12,7 @@ import { CollectionView } from './CollectionView';
 import { MarketplaceView } from './MarketplaceView';
 import { collectiblesTabs, type CollectiblesTab } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { resetTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 
 interface Props {
   tab?: CollectiblesTab;
@@ -66,10 +67,19 @@ export function HomeView({
 }: Readonly<Props>): React.JSX.Element {
   const index = Math.max(collectiblesTabs.indexOf(tab ?? 'popular'), 0);
 
+  // Switching inner tabs always reveals the pill nav at the top of the new tab.
+  const handleIndexChange = useCallback(
+    (nextIndex: number) => {
+      resetTradeScrollOffset();
+      onTabChange(collectiblesTabs[nextIndex]);
+    },
+    [onTabChange],
+  );
+
   return (
     <TabView
       navigationState={{ index, routes }}
-      onIndexChange={(i) => onTabChange(collectiblesTabs[i])}
+      onIndexChange={handleIndexChange}
       renderScene={(props) =>
         renderScene({
           ...props,

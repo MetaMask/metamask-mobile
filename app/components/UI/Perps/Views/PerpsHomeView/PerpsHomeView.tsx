@@ -4,6 +4,7 @@ import React, {
   useRef,
   useEffect,
   useMemo,
+  useContext,
 } from 'react';
 import {
   View,
@@ -33,7 +34,9 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  ButtonAnimated,
   FontFamily,
+  FontWeight,
   Icon,
   IconColor,
   IconName,
@@ -50,17 +53,18 @@ import {
 import { useStyles } from '../../../../../component-library/hooks';
 import { strings } from '../../../../../../locales/i18n';
 import {
+  formatPnl,
+  formatPercentage,
   formatPerpsBalance,
-  formatPerpsFiat,
   formatCrossMarginRatio,
 } from '../../utils/formatUtils';
-import { formatAccountPnl } from '../../utils/positionDisplay';
 import {
   useBottomSafeAreaInset,
   usePerpsHomeData,
   usePerpsNavigation,
   usePerpsMeasurement,
   usePerpsHomeSectionTracking,
+  usePerpsMode,
 } from '../../hooks';
 import { usePerpsSectionNearViewport } from '../../hooks/usePerpsSectionNearViewport';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
@@ -78,11 +82,19 @@ import {
   selectPerpsTopMoversEnabledFlag,
   selectPerpsRecentlyAddedEnabledFlag,
   selectPerpsWatchlistEnabledFlag,
+  selectPerpsProModeEnabledFlag,
 } from '../../selectors/featureFlags';
 import {
   selectPerpsNetwork,
   selectPerpsWatchlistMarkets,
 } from '../../selectors/perpsController';
+import PerpsModeToggle, { PerpsMode } from '../../components/PerpsModeToggle';
+import { usePerpsHeaderEntryNavigation } from '../../hooks/usePerpsHeaderEntryNavigation';
+import { openPerpsModeSelectionIfNeeded } from '../../utils/openPerpsModeSelection';
+import {
+  resetToPerpsHomeTarget,
+  withHomeDroppedFromHistory,
+} from '../../utils/perpsModeSwitch';
 import { usePerpsCategories } from '../../hooks/usePerpsCategories';
 import { useHasNewMarkets } from '../../hooks/useHasNewMarkets';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -105,8 +117,6 @@ import PerpsHomeSection from '../../components/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
 import PerpsRowSkeleton from '../../components/PerpsRowSkeleton';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
-import { getHardwareTier } from '../../../../../util/deviceCapability';
-import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import PerpsAvailableBalanceLabel from '../../components/PerpsAvailableBalanceLabel';
 import WhatsHappeningSection from '../../../../UI/WhatsHappening';
 import { WhatsHappeningSource } from '../../../../UI/WhatsHappening/constants';
@@ -146,13 +156,14 @@ import PerpsCancelAllOrdersView from '../PerpsCancelAllOrdersView/PerpsCancelAll
 import PerpsMoreSection from '../../components/PerpsMoreSection';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import CapsuleGlass, {
-  CAPSULE_ITEM_HIT_SLOP,
-} from '../../../../../component-library/components-temp/CapsuleGlass';
+import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
-import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
+import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
+import { FloatingTabBarInsetContext } from '../../../../../component-library/components/Navigation/TabBarFloating';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import { useAccountName } from '../../../../hooks/useAccountName';
+import { useAccountGroupName } from '../../../../hooks/multichainAccounts/useAccountGroupName';
 import PerpsCompetitionBanner from '../../components/PerpsCompetitionBanner';
 import PerpsOutreachBanner from '../../components/PerpsOutreachBanner';
 import PerpsProducts from '../../components/PerpsProducts';
@@ -198,8 +209,56 @@ const PerpsHomeView = () => {
   );
   const isWatchlistEnabled = useSelector(selectPerpsWatchlistEnabledFlag);
   const { showExploreTable } = usePerpsHomeExploreAbTest();
+  const isPerpsProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
+  const [trackProSwitchExposure, setTrackProSwitchExposure] = useState(false);
+  const [commitProSwitch, setCommitProSwitch] = useState(false);
+  const { getProSwitchTarget } = usePerpsHeaderEntryNavigation();
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const isGlass = useIsGlassSurfaceEnabled(selectPerpsBrandRefreshEnabled);
+  const { mode: perpsMode, setMode: setPerpsMode } = usePerpsMode();
+
+  const accountName = useAccountName();
+  const accountGroupName = useAccountGroupName();
+  const displayName = accountGroupName ?? accountName;
+
+  const handleModeChange = useCallback(
+    async (nextMode: PerpsMode): Promise<boolean> => {
+      const openedChooser = await openPerpsModeSelectionIfNeeded(navigation, {
+        source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      });
+      if (openedChooser) {
+        return false;
+      }
+
+      // Chooser already completed — flip immediately without the sheet.
+      setPerpsMode(nextMode);
+      // Discard Perps Home while Pro is active (TAT-3612). Navigation runs
+      // in an effect so Experiment Viewed is emitted before the reset.
+      if (nextMode === PerpsMode.Pro) {
+        setTrackProSwitchExposure(true);
+        setCommitProSwitch(true);
+      }
+      return true;
+    },
+    [navigation, setPerpsMode],
+  );
+
+  const hasCommittedProSwitchRef = useRef(false);
+  useEffect(() => {
+    if (!commitProSwitch || hasCommittedProSwitchRef.current) {
+      return;
+    }
+    hasCommittedProSwitchRef.current = true;
+
+    resetToPerpsHomeTarget(
+      navigation,
+      getProSwitchTarget(
+        withHomeDroppedFromHistory({
+          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        }),
+      ),
+    );
+  }, [commitProSwitch, getProSwitchTarget, navigation]);
   // Mirrors PerpsProducts' own visibility check (enabled + has categories,
   // or a "New" pill on its own when there are no categories but at least
   // one recently listed market — see useHasNewMarkets).
@@ -360,16 +419,12 @@ const PerpsHomeView = () => {
     },
   });
 
+  // Get balance state directly from Redux
   const { account: perpsAccount } = usePerpsLiveAccount({ throttleMs: 1000 });
-  const isAggregatePartial = perpsAccount?.aggregate?.status === 'partial';
   const totalBalance = perpsAccount?.totalBalance || '0';
   const spendableBalance = perpsAccount?.spendableBalance || '0';
   const totalBn = BigNumber(totalBalance);
   const isBalanceEmpty = !totalBn.isFinite() || totalBn.isZero();
-  const isAggregatedBalance = Boolean(
-    perpsAccount?.providerStates &&
-      Object.keys(perpsAccount.providerStates).length > 1,
-  );
 
   const {
     isCrossMarginEnabled,
@@ -386,27 +441,10 @@ const PerpsHomeView = () => {
     () => setIsBalanceSheetVisible(false),
     [],
   );
-  const { isMultiProviderEnabled } = usePerpsProvider();
-  // A failed venue leaves the aggregate a subtotal. With the per-exchange
-  // breakdown the loaded total stays visible beside that venue's error;
-  // without it the total is unknown.
-  const isBalanceUnknown =
-    isAggregatePartial && !(isMultiProviderEnabled && isAggregatedBalance);
-  // Required by the repo device-capability rule (AGENTS.md, "Device
-  // capability"): a screen that renders a list skeleton reads both tiers and
-  // applies the UX matrix in app/util/deviceCapability/README.md. Hardware
-  // picks the position skeleton length. Network NONE shows the
-  // positions already on the stream instead of a spinner. Null stays on the
-  // full skeleton, so an unknown device or transport is not treated as low-end
-  // or offline.
-  const hardwareTier = getHardwareTier();
-  const networkTier = useNetworkTier();
-  const positionSkeletonCount = hardwareTier === 'LOW' ? 1 : 2;
-  const showPositionLoadingSkeleton = networkTier !== 'NONE';
   const crossMarginBannerSeverity = getCrossMarginRatioAlert(crossMarginTone);
 
   let availableBalance: React.ReactNode;
-  if (!isBalanceEmpty && !isBalanceUnknown) {
+  if (!isBalanceEmpty) {
     const availableBalanceLabel = (
       <PerpsAvailableBalanceLabel
         spendableBalance={spendableBalance}
@@ -414,39 +452,39 @@ const PerpsHomeView = () => {
         variant={TextVariant.BodySm}
       />
     );
-    availableBalance =
-      isCrossMarginEnabled ||
-      (isMultiProviderEnabled && isAggregatedBalance) ? (
-        <Pressable
-          onPress={openBalanceSheet}
-          accessibilityRole="button"
-          testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON}
+    availableBalance = isCrossMarginEnabled ? (
+      <Pressable
+        onPress={openBalanceSheet}
+        accessibilityRole="button"
+        testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON}
+      >
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={1}
+          accessible={false}
         >
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            gap={1}
-            accessible={false}
-          >
-            {availableBalanceLabel}
-            <Icon
-              name={IconName.ArrowRight}
-              size={IconSize.Sm}
-              color={IconColor.IconAlternative}
-              testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_CHEVRON}
-            />
-          </Box>
-        </Pressable>
-      ) : (
-        availableBalanceLabel
-      );
+          {availableBalanceLabel}
+          <Icon
+            name={IconName.ArrowRight}
+            size={IconSize.Sm}
+            color={IconColor.IconAlternative}
+            testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_CHEVRON}
+          />
+        </Box>
+      </Pressable>
+    ) : (
+      availableBalanceLabel
+    );
   }
 
   const network = useSelector(selectPerpsNetwork);
   const isTestnet = network === 'testnet';
+  const { isMultiProviderEnabled } = usePerpsProvider();
 
-  // P&L for positions subtitle; unknown until the account loads
-  const unrealizedPnl = perpsAccount?.unrealizedPnl;
+  // Calculate P&L for positions subtitle
+  const unrealizedPnl = perpsAccount?.unrealizedPnl || '0';
+  const roe = parseFloat(perpsAccount?.returnOnEquity || '0');
 
   // Fetch all home screen data
   const {
@@ -467,7 +505,8 @@ const PerpsHomeView = () => {
   const isExploreVisible =
     showExploreTable && (isLoading.markets || exploreTabs.length > 0);
 
-  // Gated by the Recently Added flag.
+  // Independently gates the section from the Terminal backend flag that
+  // supplies `listedAt` data, so it can be hidden even when that data flows.
   const isRecentlyAddedVisible =
     isRecentlyAddedEnabled && recentlyAddedMarkets.length > 0;
 
@@ -482,11 +521,10 @@ const PerpsHomeView = () => {
   const hasPositions = positions.length > 0;
   const { positionsSubtitle, positionsSubtitleColor, positionsSubtitleSuffix } =
     useMemo(() => {
-      const parsedPnl = parseFloat(unrealizedPnl ?? '');
-      const pnlNum = Number.isFinite(parsedPnl) ? parsedPnl : undefined;
+      const pnlNum = parseFloat(unrealizedPnl);
 
       // Open (filled) positions only — hide when flat so spacing matches homepage sections
-      if (!hasPositions || isAggregatePartial) {
+      if (!hasPositions) {
         return {
           positionsSubtitle: undefined,
           positionsSubtitleColor: undefined,
@@ -495,15 +533,13 @@ const PerpsHomeView = () => {
       }
 
       const color =
-        pnlNum === undefined
-          ? TextColor.TextDefault
-          : pnlNum > 0
-            ? TextColor.SuccessDefault
-            : pnlNum < 0
-              ? TextColor.ErrorDefault
-              : TextColor.TextDefault;
+        pnlNum > 0
+          ? TextColor.SuccessDefault
+          : pnlNum < 0
+            ? TextColor.ErrorDefault
+            : TextColor.TextDefault;
 
-      const subtitle = formatAccountPnl(perpsAccount);
+      const subtitle = `${formatPnl(pnlNum)} (${formatPercentage(roe, 1)})`;
       const suffix = strings('perps.unrealized_pnl');
 
       return {
@@ -511,10 +547,10 @@ const PerpsHomeView = () => {
         positionsSubtitleColor: color,
         positionsSubtitleSuffix: suffix,
       };
-    }, [hasPositions, isAggregatePartial, perpsAccount, unrealizedPnl]);
+    }, [hasPositions, unrealizedPnl, roe]);
 
   // Determine if any data is loading for initial load tracking
-  // Orders load via WebSocket instantly, only track positions and markets
+  // Orders and activity load via WebSocket instantly, only track positions and markets
   const isAnyLoading = isLoading.positions || isLoading.markets;
 
   // Performance tracking: Measure screen load time until data is displayed
@@ -732,6 +768,8 @@ const PerpsHomeView = () => {
       defaultMarketTypeFilter: 'all',
       source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
       fromHome: true,
+      animation: 'fade',
+      animationDuration: 180,
       button_clicked: PERPS_EVENT_VALUE.BUTTON_CLICKED.MAGNIFYING_GLASS,
       button_location: PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
       ...(transactionActiveAbTests?.length ? { transactionActiveAbTests } : {}),
@@ -805,9 +843,7 @@ const PerpsHomeView = () => {
     () => [
       {
         key: 'positions',
-        visible:
-          (showPositionLoadingSkeleton && isLoading.positions) ||
-          positions.length > 0,
+        visible: isLoading.positions || positions.length > 0,
         onLayout: handleSectionLayout(PERPS_EVENT_VALUE.SECTION_NAME.POSITIONS),
         content: (
           <PerpsHomeSection
@@ -816,18 +852,16 @@ const PerpsHomeView = () => {
             subtitleColor={positionsSubtitleColor}
             subtitleSuffix={privacyMode ? undefined : positionsSubtitleSuffix}
             subtitleTestID={PerpsHomeViewSelectorsIDs.POSITIONS_PNL_VALUE}
-            isLoading={showPositionLoadingSkeleton && isLoading.positions}
+            isLoading={isLoading.positions}
             isEmpty={positions.length === 0}
             showWhenEmpty={false}
             onActionPress={handleCloseAllPress}
-            renderSkeleton={() => (
-              <PerpsRowSkeleton count={positionSkeletonCount} />
-            )}
+            renderSkeleton={() => <PerpsRowSkeleton count={2} />}
           >
             <View>
               {positions.map((position, index) => (
                 <PerpsCard
-                  key={`${position.symbol}-${position.providerId ?? 'venue'}-${index}`}
+                  key={`${position.symbol}-${index}`}
                   position={position}
                   source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
                   source_section={PERPS_EVENT_VALUE.SOURCE_SECTION.POSITIONS}
@@ -1086,8 +1120,6 @@ const PerpsHomeView = () => {
     ],
     [
       isLoading,
-      positionSkeletonCount,
-      showPositionLoadingSkeleton,
       positions,
       orders,
       ordersError,
@@ -1181,14 +1213,19 @@ const PerpsHomeView = () => {
     [styles.fixedFooter, bottomSafeAreaInset],
   );
 
+  const floatingTabBarInset = useContext(FloatingTabBarInsetContext);
+
   const scrollContentContainerStyle = useMemo(
     () => [
       styles.scrollViewContent,
       { paddingTop: floatingHeaderInset },
       showsFixedFooter
-        ? { paddingBottom: 0 }
+        ? { paddingBottom: floatingTabBarInset }
         : {
-            paddingBottom: FIXED_BOTTOM_CONTAINER_PADDING + bottomSafeAreaInset,
+            paddingBottom:
+              FIXED_BOTTOM_CONTAINER_PADDING +
+              bottomSafeAreaInset +
+              floatingTabBarInset,
           },
     ],
     [
@@ -1196,6 +1233,7 @@ const PerpsHomeView = () => {
       floatingHeaderInset,
       showsFixedFooter,
       bottomSafeAreaInset,
+      floatingTabBarInset,
     ],
   );
 
@@ -1217,75 +1255,58 @@ const PerpsHomeView = () => {
     return undefined;
   }, [isTestnet]);
 
-  // Always navigate to wallet home to avoid navigation loops (tutorial/onboarding flow)
-  const handleBackPress = perpsNavigation.navigateToWallet;
-
-  // With the brand refresh, the header actions share one glass capsule, so the
-  // icons must not paint their own background over it.
-  const headerIconClassName = isBrandRefresh ? 'bg-transparent' : undefined;
-  const headerIconHitSlop = isBrandRefresh ? CAPSULE_ITEM_HIT_SLOP : undefined;
-  const headerActionButtons = (
-    <>
-      <ButtonIcon
-        iconName={IconName.Clock}
-        size={ButtonIconSize.Md}
-        onPress={perpsNavigation.navigateToActivity}
-        accessibilityLabel={strings('perps.home.recent_activity')}
-        testID={PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON}
-        className={headerIconClassName}
-        hitSlop={headerIconHitSlop}
-      />
-      <ButtonIcon
-        iconName={IconName.Search}
-        size={ButtonIconSize.Md}
-        onPress={handleSearchToggle}
-        accessibilityLabel="Search"
-        testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
-        className={headerIconClassName}
-        hitSlop={headerIconHitSlop}
-      />
-      {isMultiProviderEnabled ? (
-        <ButtonIcon
-          iconName={IconName.Setting}
-          size={ButtonIconSize.Md}
-          onPress={handleSettingsPress}
-          accessibilityLabel={strings('perps.settings.title')}
-          testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
-          className={headerIconClassName}
-          hitSlop={headerIconHitSlop}
-        />
-      ) : null}
-    </>
-  );
-  const headerActions = isBrandRefresh ? (
-    <CapsuleGlass className="gap-2 px-1">{headerActionButtons}</CapsuleGlass>
-  ) : (
-    <Box
-      accessible={false}
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      gap={2}
-    >
-      {headerActionButtons}
-    </Box>
+  // No back arrow: Home is a tab destination with a profile avatar.
+  const headerActions = (
+    <ButtonIconGlass
+      isCapsule={isBrandRefresh}
+      size={ButtonIconSize.Md}
+      iconName={IconName.Search}
+      onPress={handleSearchToggle}
+      accessibilityLabel="Search"
+      testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
+    />
   );
 
   const header = (
-    <HeaderStandardAnimatedGlass
-      isGlass={isBrandRefresh}
+    <HeaderHubGlass
       onLayout={handleFloatingHeaderLayout}
       includesTopInset={headerIncludesTopInset}
       scrollY={headerScrollY}
       titleSectionHeight={titleSectionHeightSv}
       title={perpsScreenTitle}
-      onBack={handleBackPress}
-      backButtonProps={{
-        accessibilityLabel: 'Back',
-        testID: PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON,
-      }}
-      endAccessory={headerActions}
-      // Drop the equal-width slots so the title centers between back and actions.
-      startAccessoryWrapperProps={{ style: undefined }}
+      titleMode="always"
+      leadingItem="avatar"
+      leadingAccessibilityLabel={displayName}
+      leadingTestID={PerpsHomeViewSelectorsIDs.ACCOUNT_AVATAR_BUTTON}
+      endAccessory={
+        <Box
+          accessible={false}
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={2}
+        >
+          {isPerpsProModeEnabled ? (
+            <PerpsModeToggle
+              mode={perpsMode}
+              onChange={handleModeChange}
+              enableHaptics
+              isCapsule={isBrandRefresh}
+              source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
+            />
+          ) : null}
+          {headerActions}
+          {isMultiProviderEnabled ? (
+            <ButtonIconGlass
+              isCapsule={isBrandRefresh}
+              iconName={IconName.Setting}
+              size={ButtonIconSize.Md}
+              onPress={handleSettingsPress}
+              accessibilityLabel="Settings"
+              testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
+            />
+          ) : null}
+        </Box>
+      }
       testID="perps-home"
     />
   );
@@ -1309,49 +1330,24 @@ const PerpsHomeView = () => {
           }
         >
           <TitleHub
+            title=""
             testID={PerpsHomeViewSelectorsIDs.HOME_HEADING}
-            title={perpsScreenTitle}
             titleEndAccessory={titleEndAccessory}
             titleProps={{
               testID: `${PerpsHomeViewSelectorsIDs.HOME_HEADING}-title`,
             }}
             amount={
-              !isBalanceEmpty || isBalanceUnknown ? (
-                isMultiProviderEnabled && isAggregatedBalance ? (
-                  <Pressable
-                    onPress={openBalanceSheet}
-                    accessibilityRole="button"
-                    testID={PerpsHomeViewSelectorsIDs.BALANCE_BUTTON}
-                  >
-                    <SensitiveText
-                      variant={TextVariant.AmountDisplayLg}
-                      fontFamily={FontFamily.Hero}
-                      color={TextColor.TextDefault}
-                      testID={
-                        PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE
-                      }
-                      isHidden={privacyMode}
-                      length={SensitiveTextLength.Medium}
-                    >
-                      {isBalanceUnknown
-                        ? formatPerpsFiat(undefined)
-                        : formatPerpsBalance(totalBalance)}
-                    </SensitiveText>
-                  </Pressable>
-                ) : (
-                  <SensitiveText
-                    variant={TextVariant.AmountDisplayLg}
-                    fontFamily={FontFamily.Hero}
-                    color={TextColor.TextDefault}
-                    testID={PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE}
-                    isHidden={privacyMode}
-                    length={SensitiveTextLength.Medium}
-                  >
-                    {isBalanceUnknown
-                      ? formatPerpsFiat(undefined)
-                      : formatPerpsBalance(totalBalance)}
-                  </SensitiveText>
-                )
+              !isBalanceEmpty ? (
+                <SensitiveText
+                  variant={TextVariant.AmountDisplayLg}
+                  fontFamily={FontFamily.Hero}
+                  color={TextColor.TextDefault}
+                  testID={PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE}
+                  isHidden={privacyMode}
+                  length={SensitiveTextLength.Medium}
+                >
+                  {formatPerpsBalance(totalBalance)}
+                </SensitiveText>
               ) : undefined
             }
             bottomLabel={availableBalance}
@@ -1404,7 +1400,7 @@ const PerpsHomeView = () => {
         </Box>
       )}
 
-      {/* Header — scroll-linked compact title */}
+      {/* Header — scroll-linked compact title; Lite pill stays in endAccessory */}
       {isBrandRefresh ? (
         <View style={styles.scrollView}>
           {/* Mounted before the content so assistive tech reads the header first. */}

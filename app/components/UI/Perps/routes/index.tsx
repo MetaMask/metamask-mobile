@@ -535,7 +535,7 @@ const PerpsScreenStack = () => {
                 }
                 initialParams={{
                   variant: 'full',
-                  title: strings('perps.home.markets'),
+                  title: strings('perps.title'),
                   showBalanceActions: false,
                   showBottomNav: false,
                 }}

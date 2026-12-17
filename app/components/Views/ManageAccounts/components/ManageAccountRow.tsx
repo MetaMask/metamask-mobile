@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { Pressable } from 'react-native';
 import { AccountGroupObject } from '@metamask/account-tree-controller';
 import type { AccountGroupId } from '@metamask/account-api';
 import {
@@ -7,8 +8,10 @@ import {
   BoxFlexDirection,
   ButtonIcon,
   ButtonIconSize,
+  Icon,
   IconColor,
   IconName,
+  IconSize,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
@@ -127,11 +130,10 @@ const ManageAccountRow = ({
         />
       ) : null}
       {showsHideToggle ? (
-        <ButtonIcon
-          iconName={isHidden ? IconName.EyeSlash : IconName.Eye}
-          size={ButtonIconSize.Md}
+        <Pressable
           onPress={handleToggleHidden}
-          isDisabled={false}
+          disabled={false}
+          hitSlop={8}
           accessibilityLabel={strings(
             isHidden
               ? 'multichain_accounts.account_details.unhide_account'
@@ -139,11 +141,15 @@ const ManageAccountRow = ({
           )}
           accessibilityRole="button"
           testID={getManageAccountRowEyeToggleId(accountGroup.id)}
-          style={tw.style('ml-3')}
-          iconProps={{
-            testID: getManageAccountRowEyeIconId(accountGroup.id),
-          }}
-        />
+          style={tw.style('ml-2 items-center justify-center')}
+        >
+          <Icon
+            name={isHidden ? IconName.EyeSlash : IconName.Eye}
+            size={IconSize.Md}
+            color={IconColor.IconAlternative}
+            testID={getManageAccountRowEyeIconId(accountGroup.id)}
+          />
+        </Pressable>
       ) : null}
     </Box>
   );

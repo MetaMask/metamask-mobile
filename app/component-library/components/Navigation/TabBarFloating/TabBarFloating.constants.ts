@@ -78,6 +78,17 @@ export const TAB_BAR_FLOATING_BLUR_INTENSITY = 60;
 /** Surface colour over the glass trade tray: 0 is pure glass, 1 is opaque. */
 export const TRADE_TRAY_GLASS_FILL_OPACITY = 0.5;
 
+/**
+ * Alpha of the selected-tab fill over the bar's glass material. Kept low so
+ * the blur reads through; the active tab should tint the material, not cover
+ * it. White over dark chrome, black over light chrome (UIKit vibrancy).
+ */
+export const TAB_BAR_FLOATING_ACTIVE_FILL_OPACITY_DARK = 0.22;
+export const TAB_BAR_FLOATING_ACTIVE_FILL_OPACITY_LIGHT = 0.08;
+
+/** Alpha of the hairline drawn around the selected-tab glass fill. */
+export const TAB_BAR_FLOATING_ACTIVE_BORDER_OPACITY = 0.28;
+
 /** Alpha of the hairline drawn around the glass tray. */
 export const TRADE_TRAY_GLASS_BORDER_OPACITY = 0.5;
 

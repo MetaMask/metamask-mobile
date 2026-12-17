@@ -125,11 +125,22 @@ import TabBarFloating, {
 import { TAB_BAR_FLOATING_HEIGHT } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.constants';
 import { getTabBarFloatingBottomPadding } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.utils';
 import { useHomeNavBarConfig } from '../../Views/Homepage/hooks/useHomeNavBarConfig';
-import { useHomeTabDefinitions } from './HomeTabs/useHomeTabDefinitions';
-import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
+import {
+  TRADE_TAB_ROUTE,
+  useHomeTabDefinitions,
+} from './HomeTabs/useHomeTabDefinitions';
+import PrototypeTradeTabScene from './HomeTabs/PrototypeTradeTabScene';
+import PrototypeSearchBar, {
+  PROTOTYPE_SEARCH_BAR_SPACE,
+} from './HomeTabs/PrototypeSearchBar';
+import { PROTOTYPE_TRADE_PILL_NAV_SPACE } from './HomeTabs/PrototypeTradePillNav';
+import { useExploreScrollOffset } from './HomeTabs/exploreScrollOffset';
+import { useHomepageScrollOffset } from './HomeTabs/homepageScrollOffset';
+import { useMoneyScrollOffset } from './HomeTabs/moneyScrollOffset';
+import { useSocialScrollOffset } from './HomeTabs/socialScrollOffset';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
-import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
+import AccountsDrawerHost from './HomeTabs/AccountsDrawerHost';
 import {
   TabSelectionContext,
   useIsTabRouteSelected,
@@ -154,6 +165,7 @@ import Routes from '../../../constants/navigation/Routes';
 import {
   transparentModalStackOptions,
   slideFromRightNativeOptions,
+  slideFromLeftNativeOptions,
   fadeNativeOptions,
   fullScreenModalSlideFromBottomNativeOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
@@ -689,6 +701,7 @@ const HOME_TAB_COMPONENTS = {
   // Rewards stays mounted. Leaving the tab used to throw the tree away, so
   // every return rebuilt the screen. Data refreshes on focus instead.
   rewards: RewardsHome,
+  trade: PrototypeTradeTabScene,
 } satisfies Record<Exclude<HomeTabKey, 'social'>, unknown>;
 
 const HomeTabSheetHosts = ({ children }: { children: React.ReactNode }) => (
@@ -725,6 +738,23 @@ const HomeTabs = () => {
     getTabBarFloatingBottomPadding(safeAreaInsets.bottom) +
     TAB_BAR_FLOATING_HEIGHT;
   const [floatingTabBarHeight, setFloatingTabBarHeight] = useState(0);
+  // TMCU-1969 prototype: the search bar floats above the bar on the main tabs.
+  const [focusedNativeTab, setFocusedNativeTab] = useState<string>(
+    Routes.WALLET.HOME,
+  );
+  // The search bar stays off the Trade tab (it floats its pill nav there) and
+  // off the Browser surface.
+  const showsPrototypeSearchBar =
+    focusedNativeTab !== TRADE_TAB_ROUTE &&
+    focusedNativeTab !== Routes.BROWSER.HOME;
+  // The Trade tab floats its pill nav above the tab bar instead.
+  const showsPrototypeTradePillNav = focusedNativeTab === TRADE_TAB_ROUTE;
+  // Home, Explore, Money, and Social tabs drive scroll-hide for the floating
+  // search bar; other tabs keep the bar shown.
+  const homepageScrollOffset = useHomepageScrollOffset();
+  const exploreScrollOffset = useExploreScrollOffset();
+  const moneyScrollOffset = useMoneyScrollOffset();
+  const socialScrollOffset = useSocialScrollOffset();
   const isSocialTabEnabled = useSelector(selectSocialLeaderboardEnabled);
 
   const showSocialTab =
@@ -752,9 +782,6 @@ const HomeTabs = () => {
       showSocialTabNewBadge,
       trackMoneyTabPress,
     });
-  const systemSlotTab = useNativeSystemSlotTab(
-    homeNavBarConfig.trailingNavBarAction,
-  );
 
   // Control only: a modal trigger the bar handles itself.
   const tradeOptions: ExtendedBottomTabNavigationOptions = {
@@ -835,9 +862,6 @@ const HomeTabs = () => {
   const tabComponentFor = (tab: HomeTabDefinition) =>
     tab.key === 'social' ? SocialV1View : HOME_TAB_COMPONENTS[tab.key];
   const nativeTabs = tabs.filter((tab) => !tab.isHidden);
-  const nativeSocialTabIndex = nativeTabs.findIndex(
-    (tab) => tab.key === 'social',
-  );
 
   const renderJsTabScreen = (tab: HomeTabDefinition) => (
     <JsTab.Screen
@@ -880,10 +904,19 @@ const HomeTabs = () => {
         {isMoneyAccountEnabled ? (
           <MoneyTabPressTracker onRegister={registerMoneyTabPressTracker} />
         ) : null}
-        <FloatingTabBarInsetContext.Provider value={nativeTabBarInset}>
+        <FloatingTabBarInsetContext.Provider
+          value={
+            nativeTabBarInset +
+            (showsPrototypeSearchBar ? PROTOTYPE_SEARCH_BAR_SPACE : 0) +
+            (showsPrototypeTradePillNav ? PROTOTYPE_TRADE_PILL_NAV_SPACE : 0)
+          }
+        >
           <Box className="flex-1">
             <NativeTab.Navigator
               initialRouteName={Routes.WALLET.HOME}
+              screenListeners={({ route }) => ({
+                focus: () => setFocusedNativeTab(route.name),
+              })}
               screenOptions={{
                 headerShown: false,
                 // Mount on first visit like the JS navigator; the native
@@ -897,20 +930,23 @@ const HomeTabs = () => {
                 overrideScrollViewContentInsetAdjustmentBehavior: false,
               }}
             >
+              {/* TMCU-1969 prototype: five tabs and no detached trailing button. */}
               {nativeTabs.map(renderNativeTabScreen)}
-              <NativeTab.Screen
-                name={systemSlotTab.name}
-                options={systemSlotTab.options}
-                listeners={systemSlotTab.listeners}
-                component={systemSlotTab.component}
-              />
             </NativeTab.Navigator>
-            {showSocialTabNewBadge && nativeSocialTabIndex >= 0 ? (
-              <NativeSocialTabBadge
-                tabIndex={nativeSocialTabIndex}
-                tabCount={nativeTabs.length}
-              />
-            ) : null}
+            <PrototypeSearchBar
+              isVisible={showsPrototypeSearchBar}
+              scrollY={
+                focusedNativeTab === Routes.WALLET.HOME
+                  ? homepageScrollOffset
+                  : focusedNativeTab === Routes.TRENDING_VIEW
+                    ? exploreScrollOffset
+                    : focusedNativeTab === Routes.MONEY.ROOT
+                      ? moneyScrollOffset
+                      : focusedNativeTab === Routes.SOCIAL.TAB
+                        ? socialScrollOffset
+                        : undefined
+              }
+            />
           </Box>
         </FloatingTabBarInsetContext.Provider>
       </HomeTabSheetHosts>
@@ -950,6 +986,12 @@ const HomeTabs = () => {
     </HomeTabSheetHosts>
   );
 };
+
+const HomeTabsWithDrawer = () => (
+  <AccountsDrawerHost>
+    <HomeTabs />
+  </AccountsDrawerHost>
+);
 
 const Webview = () => (
   <NativeStack.Navigator screenOptions={{ headerShown: false }}>
@@ -1063,7 +1105,7 @@ const MainNavigator = () => {
       screenOptions={defaultScreenOptions}
       initialRouteName={'Home'}
     >
-      <NativeStack.Screen name="Home" component={HomeTabs} />
+      <NativeStack.Screen name="Home" component={HomeTabsWithDrawer} />
       {/*
        * Fallback home for Rewards. Treatment gives the tab slot to Social, so
        * `navigate(REWARDS_VIEW)` from the header has no tab to land on and
@@ -1451,7 +1493,11 @@ const MainNavigator = () => {
           <NativeStack.Screen
             name={Routes.PERPS.ROOT}
             component={PerpsScreenStack}
-            options={slideFromRightNativeOptions}
+            options={{
+              ...slideFromRightNativeOptions,
+              // Matches the Home tab registration so deep links also skip the slide.
+              animation: 'none',
+            }}
           />
           <NativeStack.Screen
             name={Routes.PERPS.TUTORIAL}

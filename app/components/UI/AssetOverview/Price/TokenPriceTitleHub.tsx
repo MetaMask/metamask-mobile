@@ -118,7 +118,7 @@ export const TokenPriceTitleHub = ({
 
   return (
     <TitleHub
-      className="px-4 pb-3 pt-4"
+      className="px-4 pb-3 pt-0"
       title={undefined}
       amount={
         isLoading ? (

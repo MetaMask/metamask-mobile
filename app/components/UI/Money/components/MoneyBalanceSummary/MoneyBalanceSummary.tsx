@@ -293,27 +293,23 @@ const MoneyBalanceSummary = ({
     return (
       <TitleHub
         testID={MoneyBalanceSummaryTestIds.CONTAINER}
-        // TitleHub hardcodes gap-1. gap-0 is listed after it so the amount's
-        // 24px margin is the only space under the title.
-        className="gap-0 px-4 pb-3"
         title={strings('money.title')}
         titleProps={{ testID: MoneyBalanceSummaryTestIds.TITLE }}
         amount={renderBalanceSlot()}
         amountWrapperProps={{
-          className: 'mt-6',
           testID: MoneyBalanceSummaryTestIds.AMOUNT,
         }}
         bottomLabel={apyLabel}
-        bottomLabelWrapperProps={{ className: 'mt-1' }}
+        className="px-4 py-5"
       />
     );
   }
 
-  // The tab title lives in HeaderRoot, which centers a 32px line in a 56px
-  // bar and leaves 12px under "Money". 4px here makes that gap 16px.
+  // With no title above the balance, match the 16px rhythm used by Perps
+  // (py-5 on TitleHub) so the gap to the action buttons is 16px.
   return (
     <Box
-      className="gap-1 px-4 pt-1"
+      className="gap-1 px-4 pb-5 pt-1"
       testID={MoneyBalanceSummaryTestIds.CONTAINER}
     >
       {renderBalanceSlot()}

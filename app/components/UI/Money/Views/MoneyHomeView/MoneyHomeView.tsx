@@ -15,6 +15,7 @@ import {
 } from '../../../../hooks/useNativeHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useAnimatedReaction } from 'react-native-reanimated';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
 import {
@@ -37,6 +38,13 @@ import MoneyHeader, {
   type MoneyHeaderProps,
   useMoneyNativeHeader,
 } from '../../components/MoneyHeader';
+import MoneyMoreMenuButton from '../../components/MoneyMoreMenuButton/MoneyMoreMenuButton';
+import { moneyScrollOffset } from '../../../../Nav/Main/HomeTabs/moneyScrollOffset';
+import { MoneyHeaderTestIds } from '../../components/MoneyHeader/MoneyHeader.testIds';
+import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import MoneyBalanceSummary from '../../components/MoneyBalanceSummary';
@@ -816,10 +824,12 @@ const MoneyHomeView = () => {
 
   const isBrandRefresh = useSelector(selectMoneyBrandRefreshEnabled) === true;
   const isGlass = useIsGlassSurfaceEnabled(selectMoneyBrandRefreshEnabled);
+  // TMCU-1969 prototype: replace the Money tab header with HeaderHubGlass.
+  const isHeaderHubPrototype = !isPushed;
   const isNativeHeader = useMoneyNativeHeader({
     onMenuPress: handleMenuPress,
     onBack: isPushed ? handleBackPress : undefined,
-    isEnabled: isBrandRefresh,
+    isEnabled: isBrandRefresh && !isHeaderHubPrototype,
     isMfaEnabled: mfaStatus === 'enabled',
     onMfaBadgePress: handleMfaBadgePress,
     isMfaBadgeHighlighted,
@@ -827,7 +837,18 @@ const MoneyHomeView = () => {
 
   const { scrollY, scrollDistance, onScroll } =
     useNativeHeaderScroll(isNativeHeader);
-  const isFloatingHeader = isBrandRefresh && !isNativeHeader;
+
+  useAnimatedReaction(
+    () => scrollY.value,
+    (next) => {
+      if (!isPushed) {
+        moneyScrollOffset.value = next;
+      }
+    },
+    [isPushed],
+  );
+  const isFloatingHeader =
+    (isBrandRefresh || isHeaderHubPrototype) && !isNativeHeader;
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
     useHeaderGlassInset(isFloatingHeader, insets.top);
   // UIKit already accounts for its automatic inset when placing the native
@@ -843,6 +864,9 @@ const MoneyHomeView = () => {
     },
     [setTitleSectionHeight],
   );
+
+  // TMCU-1969 prototype: Home header wiring for the Money tab.
+  const hasAccountsMenuAttention = useAccountsMenuAttention();
 
   // Built as a whole object so each arm matches one side of the header's
   // props union; spreading a partial would widen both arms to optional.
@@ -1535,13 +1559,26 @@ const MoneyHomeView = () => {
       testID={MoneyHomeViewTestIds.CONTAINER}
     >
       {/* Mounted before the content so assistive tech reads the header first. */}
-      {!isNativeHeader && (
+      {isHeaderHubPrototype ? (
+        <HeaderHubGlass
+          testID={MoneyHeaderTestIds.CONTAINER}
+          leadingItem="avatar"
+          hasUnreadDot={hasAccountsMenuAttention}
+          title={strings('money.title')}
+          titleMode="scroll"
+          scrollY={scrollY}
+          titleSectionHeight={titleSectionHeightSv}
+          topInset={insets.top}
+          endAccessory={<MoneyMoreMenuButton />}
+          onLayout={handleFloatingHeaderLayout}
+        />
+      ) : !isNativeHeader ? (
         <MoneyHeader
           {...headerProps}
           isGlass={isFloatingHeader}
           onLayout={isFloatingHeader ? handleFloatingHeaderLayout : undefined}
         />
-      )}
+      ) : null}
       <PullToRefreshScrollView
         refreshing={refreshing}
         onRefresh={handlePullRefresh}
@@ -1571,7 +1608,11 @@ const MoneyHomeView = () => {
             scrolled away, which the banner pushes further down when shown. */}
         <Box
           testID={MoneyHomeViewTestIds.TITLE_SECTION}
-          onLayout={isPushed ? handleTitleSectionLayout : undefined}
+          onLayout={
+            isPushed || isHeaderHubPrototype
+              ? handleTitleSectionLayout
+              : undefined
+          }
         >
           <MoneyMfaStatusBanner
             status={mfaStatus}

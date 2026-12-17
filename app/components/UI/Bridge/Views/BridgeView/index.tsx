@@ -460,11 +460,6 @@ const BridgeView = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         title={headerTitle}
-        onBack={handleBack}
-        backButtonProps={{
-          testID: BridgeViewSelectorsIDs.BACK_BUTTON,
-          accessibilityLabel: strings('navigation.back'),
-        }}
         endButtonIconProps={endButtonIconProps}
         includesTopInset
       />

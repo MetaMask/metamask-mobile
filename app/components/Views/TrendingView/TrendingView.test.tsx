@@ -1,10 +1,20 @@
 import React from 'react';
-import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
+import {
+  render,
+  renderHook,
+  fireEvent,
+  act,
+  waitFor,
+} from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { analytics } from '../../../util/analytics/analytics';
+import {
+  closeAccountsDrawer,
+  useAccountsDrawerOpen,
+} from '../../../hooks/prototypeAccountsDrawer';
 import { EXPLORE_TAB_INDEX } from '../../../constants/navigation/exploreTabIndices';
 
 const mockNavigate = jest.fn();
@@ -191,7 +201,6 @@ import { selectIsEvmNetworkSelected } from '../../../selectors/multichainNetwork
 import { selectEnabledNetworksByNamespace } from '../../../selectors/networkEnablementController';
 import { selectSelectedInternalAccountByScope } from '../../../selectors/multichainAccounts/accounts';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
-import { selectExploreBrandRefreshEnabled } from '../../../selectors/featureFlagController/exploreBrandRefresh';
 import { useSelector } from 'react-redux';
 import Routes from '../../../constants/navigation/Routes';
 
@@ -237,6 +246,22 @@ const mockUseIsExploreHeaderRefreshEnabled = jest.fn();
 jest.mock('./hooks/useIsExploreHeaderRefreshEnabled', () => ({
   useIsExploreHeaderRefreshEnabled: () =>
     mockUseIsExploreHeaderRefreshEnabled(),
+}));
+
+const mockUseAccountsMenuAttention = jest.fn();
+jest.mock('../../hooks/useAccountsMenuAttention', () => ({
+  useAccountsMenuAttention: () => mockUseAccountsMenuAttention(),
+}));
+
+// The HeaderHubGlass leading avatar reads the shared prototype profile state.
+jest.mock(
+  '../../../components/Views/SocialLeaderboard/MyProfileView/hooks/useMyProfile',
+  () => ({
+    useMyProfile: () => ({ profile: null }),
+  }),
+);
+jest.mock('../../../hooks/prototypeProfileState', () => ({
+  usePrototypeProfileToggle: () => [false, jest.fn()],
 }));
 
 jest.mock('../../../util/analytics/analytics', () => ({
@@ -368,6 +393,7 @@ describe('TrendingView', () => {
     mockIsEnabled.mockReturnValue(true);
     mockUseIsGlassSurfaceEnabled.mockReturnValue(false);
     mockUseIsExploreHeaderRefreshEnabled.mockReturnValue(false);
+    mockUseAccountsMenuAttention.mockReturnValue(false);
     mockAddListener.mockReturnValue(jest.fn());
     mockRouteParams = {};
     mockPagerProps = undefined;
@@ -376,103 +402,31 @@ describe('TrendingView', () => {
       delete mockTabRenderCounts[key];
     }
     mockCryptoActiveTabLog.length = 0;
+    closeAccountsDrawer();
 
     mockUseSelector.mockImplementation(createMockSelectorImplementation());
   });
 
-  describe('browser button states', () => {
-    it('displays add icon when no browser tabs are open', () => {
-      mockUseSelector.mockImplementation(
-        createMockSelectorImplementation({ browserTabsCount: 0 }),
-      );
-
-      const { getByTestId, queryByText } = renderTrendingView();
-
-      const browserButton = getByTestId('trending-view-browser-button');
-      expect(browserButton).toBeOnTheScreen();
-      expect(queryByText(/^\d+$/)).toBeNull();
-    });
-
-    it('displays tab count when one browser tab is open', () => {
-      mockUseSelector.mockImplementation(
-        createMockSelectorImplementation({ browserTabsCount: 1 }),
-      );
-
-      const { getByText } = renderTrendingView();
-
-      expect(getByText('1')).toBeOnTheScreen();
-    });
-
-    it('displays tab count when multiple browser tabs are open', () => {
-      mockUseSelector.mockImplementation(
-        createMockSelectorImplementation({ browserTabsCount: 5 }),
-      );
-
-      const { getByText } = renderTrendingView();
-
-      expect(getByText('5')).toBeOnTheScreen();
-    });
-
-    it('displays tab count when many browser tabs are open', () => {
-      mockUseSelector.mockImplementation(
-        createMockSelectorImplementation({ browserTabsCount: 99 }),
-      );
-
-      const { getByText } = renderTrendingView();
-
-      expect(getByText('99')).toBeOnTheScreen();
-    });
-
-    it('opens new tab with portfolio URL when no tabs exist', () => {
-      mockUseSelector.mockImplementation(
-        createMockSelectorImplementation({ browserTabsCount: 0 }),
-      );
-
-      const { getByTestId } = renderTrendingView();
-
-      const browserButton = getByTestId('trending-view-browser-button');
-      fireEvent.press(browserButton);
-
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.BROWSER.HOME,
-        expect.objectContaining({
-          newTabUrl: expect.stringContaining('?metamaskEntry=mobile'),
-          fromTrending: true,
-        }),
-      );
-    });
-
-    it('opens tabs view when tabs already exist', () => {
+  describe('header actions (TMCU-1969 prototype)', () => {
+    // The prototype moved search into the floating bar above the tab bar and
+    // dropped the browser shortcut from the Explore header.
+    it('does not render the browser button in the header', () => {
       mockUseSelector.mockImplementation(
         createMockSelectorImplementation({ browserTabsCount: 3 }),
       );
 
-      const { getByTestId } = renderTrendingView();
+      const { queryByTestId } = renderTrendingView();
 
-      const browserButton = getByTestId('trending-view-browser-button');
-      fireEvent.press(browserButton);
-
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.BROWSER.HOME,
-        expect.objectContaining({
-          showTabsView: true,
-          fromTrending: true,
-        }),
-      );
-      // Existing tabs open the tabs view directly.
-      expect(mockNavigate).not.toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          newTabUrl: expect.anything(),
-        }),
-      );
+      expect(queryByTestId('trending-view-browser-button')).toBeNull();
     });
-  });
 
-  it('renders title in header', () => {
-    const { getByText } = renderTrendingView();
+    it('does not render the search button in the header', () => {
+      const { queryByTestId } = renderTrendingView();
 
-    expect(getByText('Explore')).toBeOnTheScreen();
+      expect(
+        queryByTestId(TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_BUTTON),
+      ).toBeNull();
+    });
   });
 
   it('wraps screen in SafeAreaView', () => {
@@ -483,7 +437,7 @@ describe('TrendingView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders HeaderRoot', () => {
+  it('renders HeaderHubGlass', () => {
     const { getByTestId } = renderTrendingView();
 
     expect(
@@ -491,86 +445,30 @@ describe('TrendingView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders search bar button', () => {
-    const { getByTestId } = renderTrendingView();
+  it('opens the accounts drawer when the leading avatar is pressed', () => {
+    const drawerState = renderHook(() => useAccountsDrawerOpen());
+    const { getByLabelText } = renderTrendingView();
 
-    const searchButton = getByTestId(
-      TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_BUTTON,
-    );
+    expect(drawerState.result.current).toBe(false);
 
-    expect(searchButton).toBeOnTheScreen();
+    fireEvent.press(getByLabelText('Account'));
+
+    // TMCU-1969 prototype: the avatar opens the X-style accounts drawer
+    // instead of navigating to the Accounts menu screen.
+    expect(drawerState.result.current).toBe(true);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('keeps the muted search bar when the Explore brand refresh is off', () => {
+  it('moves search to the floating bar above the tab bar', () => {
     const { queryByTestId } = renderTrendingView();
 
     expect(
-      queryByTestId(TrendingViewSelectorsIDs.EXPLORE_SEARCH_BAR_GLASS),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('draws the search bar as glass when the Explore brand refresh is on', () => {
-    mockUseIsGlassSurfaceEnabled.mockReturnValue(true);
-
-    const { getByTestId } = renderTrendingView();
-
-    expect(mockUseIsGlassSurfaceEnabled).toHaveBeenCalledWith(
-      selectExploreBrandRefreshEnabled,
+      queryByTestId(TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_BUTTON),
+    ).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalledWith(
+      Routes.EXPLORE_SEARCH,
+      expect.anything(),
     );
-    expect(
-      getByTestId(TrendingViewSelectorsIDs.EXPLORE_SEARCH_BAR_GLASS),
-    ).toBeOnTheScreen();
-  });
-
-  it('draws the browser tabs button as glass when the Explore brand refresh is on', () => {
-    mockUseIsGlassSurfaceEnabled.mockReturnValue(true);
-    mockUseIsExploreHeaderRefreshEnabled.mockReturnValue(true);
-    mockUseSelector.mockImplementation(
-      createMockSelectorImplementation({ browserTabsCount: 2 }),
-    );
-
-    const { getByTestId } = renderTrendingView();
-
-    expect(
-      getByTestId(TrendingViewSelectorsIDs.BROWSER_TABS_BUTTON_GLASS),
-    ).toBeOnTheScreen();
-  });
-
-  it('navigates to ExploreSearch route when search bar is pressed', () => {
-    const { getByTestId } = renderTrendingView();
-
-    const searchButton = getByTestId(
-      TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_BUTTON,
-    );
-    fireEvent.press(searchButton);
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.EXPLORE_SEARCH, {
-      entryPoint: 'explore',
-    });
-  });
-
-  it('tracks the search opened event with the explore entry point', () => {
-    const { getByTestId } = renderTrendingView();
-
-    fireEvent.press(
-      getByTestId(TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_BUTTON),
-    );
-
-    const openedEvent = (
-      analytics.trackEvent as jest.MockedFunction<typeof analytics.trackEvent>
-    ).mock.calls
-      .map(([event]) => event)
-      .find((event) => event.properties?.interaction_type === 'opened');
-
-    expect(openedEvent?.name).toBe(
-      MetaMetricsEvents.EXPLORE_SEARCH_INTERACTED.category,
-    );
-    expect(openedEvent?.properties).toEqual({
-      interaction_type: 'opened',
-      search_query: '',
-      entry_point: 'explore',
-      search_session_id: expect.any(String),
-    });
   });
 
   describe('tab switching', () => {

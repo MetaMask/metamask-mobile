@@ -4071,7 +4071,7 @@
     "failed_to_load_market_data": "Failed to load market data",
     "data_updates_automatically": "Data updates automatically every few seconds",
     "tap_to_retry": "Tap to retry",
-    "search_by_token_symbol": "Search",
+    "search_by_token_symbol": "Search Markets",
     "no_favorites_found": "No markets in watchlist",
     "no_favorites_description": "Tap the star icon on any market to add it to your watchlist",
     "watchlist": {
@@ -6126,7 +6126,8 @@
     "title": "Collectibles",
     "history": "History",
     "trade_menu": {
-      "description": "Explore packs and cards"
+      "description": "Explore packs and cards",
+      "new_badge": "New"
     },
     "home": {
       "empty": "No packs available",
@@ -6498,6 +6499,8 @@
     "notifications": "Notifications",
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "Join MetaMask Orange",
+    "membership": "Membership",
+    "membership_active": "Active",
     "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
     "buy": "Buy",
     "scan": "Scan"
@@ -6549,9 +6552,11 @@
     "title": "Settings",
     "groups": {
       "general": "General",
+      "accounts": "Accounts",
       "security_and_privacy": "Security and privacy",
       "transactions_and_assets": "Transactions and assets",
-      "more": "More"
+      "more": "More",
+      "develop": "Develop"
     },
     "current_conversion": "Base currency",
     "current_language": "Current language",
@@ -6694,6 +6699,7 @@
     "no_permissions": "No permissions",
     "no_permissions_desc": "If you connect an account to a site or an app, you’ll see it here.",
     "security_title": "Security and privacy",
+    "security_row_title": "Security",
     "back": "Back",
     "security_desc": "Privacy settings, MetaMetrics, private key, Secret Recovery Phrase, and IPFS gateway.",
     "networks_title": "Networks",
@@ -7443,6 +7449,7 @@
     "earn_button": "Earn",
     "perps_button": "Perps",
     "predict_button": "Predictions",
+    "collectibles_button": "Collectibles",
     "add_collectible_button": "Add",
     "info": "Info",
     "batch_sell": "Batch Sell",

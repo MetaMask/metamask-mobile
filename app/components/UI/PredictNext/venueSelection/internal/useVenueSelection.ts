@@ -6,14 +6,7 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import type { RootState } from '../../../../../reducers';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import {
-  readPredictVisitEntry,
-  usePredictAnalytics,
-  usePredictVisit,
-  type PredictAnalyticsComponent,
-  type PredictAnalyticsEntryPoint,
-  type PredictVisitEntry,
-} from '../../analytics';
+import { usePredictAnalytics, usePredictVisit } from '../../analytics';
 import { describePickedVenue } from '../../analytics/venueSelectionChange';
 import {
   selectSelectableVenues,
@@ -31,41 +24,15 @@ export interface VenueSelection {
   selectVenue: (venue: PredictConfiguredVenue) => void;
 }
 
-export interface VenueSelectionOptions {
-  /** The surface that selected the Venue, sent as `predict_component`. */
-  component?: PredictAnalyticsComponent;
-  /** The entry point recorded on the new Predict visit. */
-  entryPoint?: PredictAnalyticsEntryPoint;
-}
-
-const readNavigationVisitEntry = (
-  navigation: AppNavigationProp,
-): PredictVisitEntry | undefined => {
-  let current: AppNavigationProp | undefined = navigation;
-  while (current) {
-    const route = current
-      .getState()
-      ?.routes.find(({ name }) => name === Routes.PREDICT.ROOT);
-    if (route) {
-      return readPredictVisitEntry(route.params);
-    }
-    current = current.getParent<AppNavigationProp | undefined>();
-  }
-  return undefined;
-};
-
 /**
  * The venue picker's state and its one action. Selecting a Venue only
  * writes the Venue Selection Preference: resolution, availability,
  * eligibility and readiness keep applying unchanged.
  */
-export const useVenueSelection = ({
-  component = 'venue_picker',
-  entryPoint = 'venue_picker',
-}: VenueSelectionOptions = {}): VenueSelection => {
+export const useVenueSelection = (): VenueSelection => {
   const navigation = useNavigation<AppNavigationProp>();
   const store = useStore<RootState>();
-  const { trackEvent } = usePredictAnalytics({ component });
+  const { trackEvent } = usePredictAnalytics({ component: 'venue_picker' });
   const visit = usePredictVisit();
   const selectableVenues = useSelector(selectSelectableVenues);
   const activeVenueResolution = useActiveVenue();
@@ -92,26 +59,27 @@ export const useVenueSelection = ({
           { surfaceVenue: activeVenue },
         );
       }
-      const visitEntry = visit?.read().entry ??
-        readNavigationVisitEntry(navigation) ?? {
-          attributionSource: 'organic',
-        };
-      // Re-enter the root route at its home, without legacy market-list
-      // parameters. Pop to it in one action so a modal on top closes
-      // deterministically; the preference change remounts the branch.
-      navigation.navigate(
-        Routes.PREDICT.ROOT,
-        {
+      // Only re-enter `Routes.PREDICT.ROOT` when hosted inside it. When
+      // `PredictRoot` is embedded directly in a tab (e.g. `PrototypeTradeTabScene`),
+      // navigating to `Routes.PREDICT.ROOT` pushes a new stack screen with a
+      // slide-in transition instead of remounting in place.
+      const parentState = navigation.getParent()?.getState();
+      const isOnPredictRoot =
+        parentState?.routes[parentState.index]?.name === Routes.PREDICT.ROOT;
+      if (isOnPredictRoot) {
+        // Re-enter the root route at its home, without legacy market-list
+        // parameters. Navigate before the preference lands: the change remounts
+        // this screen.
+        navigation.navigate(Routes.PREDICT.ROOT, {
           screen: Routes.PREDICT.MARKET_LIST,
           // The visit keeps where it came from; only how it reached this
           // Venue's home changes.
           predictEntry: {
-            ...visitEntry,
-            entryPoint,
+            ...(visit?.read().entry ?? { attributionSource: 'organic' }),
+            entryPoint: 'venue_picker',
           },
-        },
-        { pop: true },
-      );
+        });
+      }
       // The root route remounts on the chosen Venue's home. Order handling
       // reacts to the resolved Active Venue, not to this call.
       Engine.controllerMessenger.call(
@@ -119,7 +87,7 @@ export const useVenueSelection = ({
         venue,
       );
     },
-    [activeVenue, entryPoint, navigation, store, trackEvent, visit],
+    [activeVenue, navigation, store, trackEvent, visit],
   );
 
   return { selectableVenues, activeVenue, selectVenue };

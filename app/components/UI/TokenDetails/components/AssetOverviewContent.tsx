@@ -128,7 +128,6 @@ export interface AssetOverviewContentProps {
 
   timePeriod: TimePeriod;
   setTimePeriod: (period: TimePeriod) => void;
-  /** Unused, like `Price`'s own prop of the same name; kept so callers compile. */
   chartNavigationButtons: TimePeriod[];
 
   // Currency
@@ -154,9 +153,13 @@ export interface AssetOverviewContentProps {
   }) => void;
   securityData?: TokenSecurityData | null;
   headerSpacer?: React.ReactNode;
-  /** Rendered between the price header and the chart, as on Token Details V1. */
   statBar?: React.ReactNode;
   renderTabs?: (overview: React.ReactNode) => React.ReactNode;
+  /**
+   * Asset identity row (logo, name, ticker/address) rendered directly above
+   * the price/balance hero with a 12px bottom margin.
+   */
+  assetIdentity?: React.ReactNode;
 
   // Exit action tracking
   onExitAction?: () => void;
@@ -197,6 +200,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   hasInsufficientCoverage,
   timePeriod,
   setTimePeriod,
+  chartNavigationButtons,
   currentCurrency,
   onBuy,
   onSend,
@@ -207,8 +211,8 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   onMarketInsightsDisplayResolved,
   securityData,
   headerSpacer,
-  statBar,
   renderTabs,
+  assetIdentity,
   onExitAction,
   onPerpsMarketResolved,
   mostRecentOrder,
@@ -486,12 +490,13 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             <AssetActivateCard token={token} chainName="Stellar" />
           ) : null}
 
-          {/* Composed from its parts, which is what `Price` renders, so the
-              stat bar can sit between the header and the chart. */}
-          <Price.Provider
+          {assetIdentity}
+
+          <Price
             asset={token}
             prices={prices}
             timePeriod={timePeriod}
+            chartNavigationButtons={chartNavigationButtons}
             setTimePeriod={setTimePeriod}
             priceDiff={priceDiff}
             currentCurrency={currentCurrency}
@@ -500,11 +505,8 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             isLoading={isLoading}
             hasInsufficientCoverage={hasInsufficientCoverage}
             marketStatsAssetId={marketStatsAssetId}
-          >
-            <Price.Header />
-            {statBar}
-            <Price.Chart uniformSpacing isGlass={isGlass} />
-          </Price.Provider>
+            isGlass={isGlass}
+          />
           {!isTokenTradable(token as BridgeToken) && (
             <View style={styles.marketClosedActionButtonContainer}>
               <MarketClosedActionButton

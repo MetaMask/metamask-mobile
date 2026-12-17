@@ -12,6 +12,7 @@ export type HomeTabKey =
   | 'browser'
   | 'activity'
   | 'money'
+  | 'trade'
   | 'rewards'
   | 'social';
 

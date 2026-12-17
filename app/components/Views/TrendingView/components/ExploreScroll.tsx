@@ -2,6 +2,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
 } from 'react';
@@ -14,6 +15,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { PullToRefreshScrollView } from '../../../../component-library/components-temp/PullToRefresh';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
+import { setExploreScrollOffset } from '../../../Nav/Main/HomeTabs/exploreScrollOffset';
 
 export interface ExploreViewportBounds {
   screenY: number;
@@ -93,11 +95,20 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
     });
   }, [measureViewport]);
 
+  useEffect(() => {
+    if (isActive) {
+      setExploreScrollOffset(0);
+    }
+  }, [isActive]);
+
   const handleScroll = useCallback(
-    (_event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (isActive) {
+        setExploreScrollOffset(event.nativeEvent.contentOffset.y);
+      }
       notifyScrollSubscribers();
     },
-    [notifyScrollSubscribers],
+    [isActive, notifyScrollSubscribers],
   );
 
   const handleLayout = useCallback(() => {
@@ -123,7 +134,7 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
         indicatorBottomInset={12}
         scrollViewProps={{
           testID,
-          style: tw.style('flex-1 pt-3'),
+          style: tw.style('flex-1 pt-2'),
           contentContainerStyle: tw.style(`pb-[${16 + floatingTabBarInset}px]`),
           showsVerticalScrollIndicator: false,
           scrollEventThrottle: 16,

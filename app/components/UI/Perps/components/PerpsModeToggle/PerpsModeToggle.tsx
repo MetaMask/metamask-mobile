@@ -13,11 +13,7 @@ import { type PerpsModeToggleProps } from './PerpsModeToggle.types';
 import PerpsModeSwitchPill from './PerpsModeSwitchPill';
 
 /**
- * Lite ⇄ Pro mode switch for the Perps market header (TAT-3551).
- *
- * Renders a single outlined pill showing only the active mode. Pro uses the
- * theme-specific gold treatment from Figma; Lite uses neutral tokens. Pressing
- * it requests the opposite mode.
+ * Reusable Lite ⇄ Pro mode toggle for Perps entry points (TAT-3551).
  */
 const PerpsModeToggle: React.FC<PerpsModeToggleProps> = ({
   mode,
@@ -29,7 +25,12 @@ const PerpsModeToggle: React.FC<PerpsModeToggleProps> = ({
   const { track } = usePerpsEventTracking();
 
   const handleChange = useCallback(
-    async (nextMode: PerpsMode): Promise<boolean> => {
+    async (value: string): Promise<boolean> => {
+      const nextMode = value as PerpsMode;
+      if (nextMode === mode) {
+        return false;
+      }
+
       // Defer analytics until the parent confirms the mode was applied.
       // Chooser gate handlers return false when they open the sheet instead of
       // switching — otherwise we would count dismissals as mode switches.
@@ -46,29 +47,26 @@ const PerpsModeToggle: React.FC<PerpsModeToggleProps> = ({
       });
       return true;
     },
-    [onChange, source, track],
+    [mode, onChange, source, track],
   );
 
-  const isPro = mode === PerpsMode.Pro;
-  const proLabel = strings('perps.mode.pro');
   const liteLabel = strings('perps.mode.lite');
-  const currentModeLabel = isPro ? proLabel : liteLabel;
+  const proLabel = strings('perps.mode.pro');
+  const isPro = mode === PerpsMode.Pro;
   const nextModeLabel = isPro ? liteLabel : proLabel;
+  const currentModeLabel = isPro ? proLabel : liteLabel;
 
   return (
     <PerpsModeSwitchPill
-      currentModeLabel={currentModeLabel}
-      isPro={isPro}
+      mode={mode}
+      liteLabel={liteLabel}
+      proLabel={proLabel}
       enableHaptics={enableHaptics}
       isCapsule={isCapsule}
-      onSwitchRequest={() =>
-        handleChange(isPro ? PerpsMode.Lite : PerpsMode.Pro)
-      }
+      onSelectMode={(nextMode) => handleChange(nextMode)}
       accessibilityLabel={strings(
         'perps.mode.active_pill_accessibility_label',
-        {
-          mode: currentModeLabel,
-        },
+        { mode: currentModeLabel },
       )}
       accessibilityHint={strings('perps.mode.active_pill_accessibility_hint', {
         mode: nextModeLabel,

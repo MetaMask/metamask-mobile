@@ -1,13 +1,31 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
+  Box,
+  ButtonAnimated,
+  ButtonBase,
+  ButtonBaseSize,
   ButtonIcon,
   ButtonIconSize,
+  FontWeight,
+  Icon,
+  IconColor,
   IconName,
+  IconSize,
+  Text,
+  TextColor,
+  TextVariant,
   type ButtonIconProps,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import ButtonIconGlass from '../../../../component-library/components-temp/ButtonIconGlass';
-import { CAPSULE_ITEM_HIT_SLOP } from '../../../../component-library/components-temp/CapsuleGlass';
+import CapsuleGlass, {
+  CAPSULE_ITEM_HIT_SLOP,
+} from '../../../../component-library/components-temp/CapsuleGlass';
+import GlassPopoverMenu, {
+  type GlassPopoverAnchorRect,
+} from '../../../../component-library/components-temp/GlassPopoverMenu/GlassPopoverMenu';
 import { strings } from '../../../../../locales/i18n';
 import {
   selectSelectableVenues,
@@ -15,18 +33,21 @@ import {
 } from '../implementation';
 import { PredictVenueSelectorTestIds } from './PredictVenueSelector.testIds';
 import { useVenueSelection } from './internal/useVenueSelection';
-import { VenueSelectorSheet } from './internal/VenueSelectorSheet';
+import { VenueIcon } from './internal/VenueIcon';
+import { VENUE_LABEL_KEYS } from './internal/VenueSelectorSheet';
+
+const POPOVER_WIDTH = 216;
+const HEADER_VENUE_ICON_SIZE = 32;
+const POPOVER_VENUE_ICON_SIZE = 28;
 
 export interface PredictVenueSelectorButtonProps {
   /**
    * `standard` matches an MMDS header icon; `glass` matches the glass capsule
-   * icons of a floating header (`HeaderStandardGlass`); `glass-group` is
+   * icons of a floating header (`HeaderHubGlass`); `glass-group` is
    * seated in a capsule the caller shares with its other header icons. Every
-   * variant draws the same sliders icon.
+   * variant draws the same sliders icon, except `pill`.
    */
-  variant: 'standard' | 'glass' | 'glass-group';
-  /** Identifies the standalone glass capsule, separate from the button. */
-  capsuleTestID?: string;
+  variant: 'standard' | 'glass' | 'glass-group' | 'pill';
 }
 
 const hasVenueChoice = (venues: readonly PredictConfiguredVenue[]): boolean =>
@@ -41,23 +62,59 @@ export const useIsVenueSelectorShown = (): boolean =>
   hasVenueChoice(useSelector(selectSelectableVenues));
 
 /**
- * Header icon that opens the venue picker and sets the Venue Selection
- * Preference. It renders nothing unless venue selection is enabled and more
- * than one Venue is rolled out (`selectSelectableVenues`), so a header can
- * always place it next to its search icon.
+ * Header icon that opens a glass popover menu to pick the active Venue and
+ * sets the Venue Selection Preference. It renders nothing unless venue
+ * selection is enabled and more than one Venue is rolled out
+ * (`selectSelectableVenues`), so a header can always place it next to its
+ * search icon.
  */
 export const PredictVenueSelectorButton = ({
   variant,
-  capsuleTestID,
 }: PredictVenueSelectorButtonProps) => {
-  const { selectableVenues, activeVenue, selectVenue } = useVenueSelection();
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const tw = useTailwind();
 
-  const openSheet = useCallback(() => setIsSheetOpen(true), []);
-  const closeSheet = useCallback(() => setIsSheetOpen(false), []);
+  const { selectableVenues, activeVenue, selectVenue } = useVenueSelection();
+  const triggerRef = useRef<View>(null);
+  const pendingVenueRef = useRef<PredictConfiguredVenue | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [anchor, setAnchor] = useState<GlassPopoverAnchorRect | null>(null);
+
+  const handleOpen = useCallback(() => {
+    triggerRef.current?.measureInWindow((x, y, width, height) => {
+      setAnchor({ x, y, width, height });
+      setIsOpen(true);
+    });
+  }, []);
+
+  const handleClose = useCallback(() => {
+    pendingVenueRef.current = null;
+    setIsOpen(false);
+  }, []);
+
+  const handleModalDismiss = useCallback(() => {
+    const nextVenue = pendingVenueRef.current;
+    pendingVenueRef.current = null;
+    if (nextVenue) {
+      selectVenue(nextVenue);
+    }
+  }, [selectVenue]);
+
   const handleSelect = useCallback(
-    (venue: PredictConfiguredVenue) => selectVenue(venue),
-    [selectVenue],
+    (venue: PredictConfiguredVenue) => {
+      if (venue === activeVenue) {
+        pendingVenueRef.current = null;
+        setIsOpen(false);
+        return;
+      }
+      if (Platform.OS === 'ios') {
+        pendingVenueRef.current = venue;
+        setIsOpen(false);
+      } else {
+        setIsOpen(false);
+        selectVenue(venue);
+      }
+    },
+    [activeVenue, selectVenue],
   );
 
   if (!hasVenueChoice(selectableVenues)) {
@@ -67,7 +124,7 @@ export const PredictVenueSelectorButton = ({
   const buttonProps: ButtonIconProps = {
     iconName: IconName.Customize,
     size: ButtonIconSize.Md,
-    onPress: openSheet,
+    onPress: handleOpen,
     testID: PredictVenueSelectorTestIds.BUTTON,
     accessibilityLabel: strings('predict_next.venue_selector.button_label'),
     accessibilityRole: 'button',
@@ -75,32 +132,126 @@ export const PredictVenueSelectorButton = ({
 
   const renderButton = (): React.JSX.Element => {
     switch (variant) {
-      case 'glass':
+      case 'pill':
         return (
-          <ButtonIconGlass
-            isCapsule
-            capsuleTestID={capsuleTestID}
-            {...buttonProps}
-          />
+          <CapsuleGlass nonGlassClassName="border-0">
+            <ButtonBase
+              size={ButtonBaseSize.Sm}
+              className="h-10 min-w-14 rounded-full bg-transparent px-3"
+              onPress={handleOpen}
+              testID={PredictVenueSelectorTestIds.BUTTON}
+              accessibilityLabel={strings(
+                'predict_next.venue_selector.button_label',
+              )}
+              accessibilityRole="button"
+            >
+              <Text variant={TextVariant.BodySm} fontWeight={FontWeight.Medium}>
+                {activeVenue ? strings(VENUE_LABEL_KEYS[activeVenue]) : ''}
+              </Text>
+            </ButtonBase>
+          </CapsuleGlass>
         );
+      case 'glass':
+        if (activeVenue) {
+          return (
+            <ButtonAnimated
+              onPress={handleOpen}
+              accessibilityRole="button"
+              accessibilityLabel={strings(
+                'predict_next.venue_selector.button_label',
+              )}
+              hitSlop={CAPSULE_ITEM_HIT_SLOP}
+              testID={PredictVenueSelectorTestIds.BUTTON}
+            >
+              <CapsuleGlass className="w-10 justify-center">
+                <VenueIcon venue={activeVenue} size={HEADER_VENUE_ICON_SIZE} />
+              </CapsuleGlass>
+            </ButtonAnimated>
+          );
+        }
+        return <ButtonIconGlass isCapsule {...buttonProps} />;
       case 'glass-group':
         return <ButtonIcon {...buttonProps} hitSlop={CAPSULE_ITEM_HIT_SLOP} />;
       default:
+        if (activeVenue) {
+          return (
+            <ButtonAnimated
+              onPress={handleOpen}
+              accessibilityRole="button"
+              accessibilityLabel={strings(
+                'predict_next.venue_selector.button_label',
+              )}
+              hitSlop={CAPSULE_ITEM_HIT_SLOP}
+              testID={PredictVenueSelectorTestIds.BUTTON}
+            >
+              <VenueIcon venue={activeVenue} size={HEADER_VENUE_ICON_SIZE} />
+            </ButtonAnimated>
+          );
+        }
         return <ButtonIcon {...buttonProps} />;
     }
   };
 
+  const menuContent = (
+    <Box className="w-full py-1">
+      {selectableVenues.map((venue, index) => {
+        const isSelected = venue === activeVenue;
+        const label = strings(VENUE_LABEL_KEYS[venue]);
+        return (
+          <React.Fragment key={venue}>
+            {index > 0 ? <Box className="mx-3 h-px bg-border-muted" /> : null}
+            <Pressable
+              onPress={() => handleSelect(venue)}
+              accessibilityRole="menuitem"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={label}
+              testID={PredictVenueSelectorTestIds.option(venue)}
+              style={({ pressed }) =>
+                tw.style(
+                  'h-12 flex-row items-center justify-between px-4',
+                  pressed && 'bg-pressed',
+                )
+              }
+            >
+              <Box className="flex-row items-center gap-3">
+                <VenueIcon venue={venue} size={POPOVER_VENUE_ICON_SIZE} />
+                <Text
+                  variant={TextVariant.BodyMd}
+                  fontWeight={
+                    isSelected ? FontWeight.Medium : FontWeight.Regular
+                  }
+                  color={TextColor.TextDefault}
+                >
+                  {label}
+                </Text>
+              </Box>
+              {isSelected ? (
+                <Icon
+                  name={IconName.Check}
+                  size={IconSize.Sm}
+                  color={IconColor.IconDefault}
+                />
+              ) : null}
+            </Pressable>
+          </React.Fragment>
+        );
+      })}
+    </Box>
+  );
+
   return (
-    <>
+    <View ref={triggerRef} collapsable={false}>
       {renderButton()}
-      {isSheetOpen ? (
-        <VenueSelectorSheet
-          venues={selectableVenues}
-          activeVenue={activeVenue}
-          onSelect={handleSelect}
-          onClose={closeSheet}
-        />
-      ) : null}
-    </>
+      <GlassPopoverMenu
+        visible={isOpen}
+        anchor={anchor}
+        width={POPOVER_WIDTH}
+        accessibilityLabel={strings('predict_next.venue_selector.button_label')}
+        onClose={handleClose}
+        onDismiss={handleModalDismiss}
+      >
+        {menuContent}
+      </GlassPopoverMenu>
+    </View>
   );
 };

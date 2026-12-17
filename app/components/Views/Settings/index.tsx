@@ -1,9 +1,16 @@
 import React, { useCallback } from 'react';
 
-import { StyleSheet, ScrollView } from 'react-native';
+import { StyleSheet } from 'react-native';
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import SettingsDrawer from '../../UI/SettingsDrawer';
 import { strings } from '../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -17,10 +24,12 @@ import { createSnapsSettingsListNavDetails } from '../Snaps/SnapsSettingsList/Sn
 import { navigateWithDetails } from '../../../util/navigation/navUtils';
 import { CAN_INSTALL_THIRD_PARTY_SNAPS } from '../../../constants/snaps';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
+import { ManageAccountsViewedSource } from '../../../core/Analytics/events/accounts';
 import { isNotificationsFeatureEnabled } from '../../../util/notifications';
 import { isTestEnvironment } from '../../../util/test/utils';
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -53,6 +62,13 @@ const Settings = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+  const { inset: headerInset, onLayout: handleHeaderLayout } =
+    useHeaderGlassInset(isGlassHeader, insets.top);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const styles = createStyles(colors);
   const navigation = useNavigation<AppNavigationProp>();
@@ -70,6 +86,12 @@ const Settings = () => {
   const onPressGeneral = () => {
     trackEvent(createEventBuilder(MetaMetricsEvents.SETTINGS_GENERAL).build());
     navigation.navigate('GeneralSettings');
+  };
+
+  const onPressManageAccounts = () => {
+    navigation.navigate(Routes.MANAGE_ACCOUNTS_VIEW, {
+      source: ManageAccountsViewedSource.AccountMenu,
+    });
   };
 
   const onPressAdvanced = () => {
@@ -110,6 +132,18 @@ const Settings = () => {
     navigation.navigate(Routes.RAMP.SETTINGS);
   };
 
+  const onPressContacts = () => {
+    navigation.navigate(Routes.SETTINGS.CONTACTS);
+  };
+
+  const onPressNetworks = () => {
+    navigation.navigate(Routes.SETTINGS.NETWORKS_MANAGEMENT);
+  };
+
+  const onPressPermissions = () => {
+    navigation.navigate(Routes.SETTINGS.SDK_SESSIONS_MANAGER);
+  };
+
   const onPressExperimental = () => {
     trackEvent(
       createEventBuilder(MetaMetricsEvents.SETTINGS_EXPERIMENTAL).build(),
@@ -128,6 +162,10 @@ const Settings = () => {
     navigation.navigate(Routes.FEATURE_FLAG_OVERRIDE);
   };
 
+  const onPressAbout = () => {
+    navigation.navigate(Routes.SETTINGS.COMPANY);
+  };
+
   const onPressSnaps = () => {
     navigateWithDetails(navigation, createSnapsSettingsListNavDetails());
   };
@@ -135,22 +173,30 @@ const Settings = () => {
   const oauthFlow = useSelector(selectSeedlessOnboardingLoginFlow);
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={styles.wrapper}>
+    <SafeAreaView style={styles.wrapper} edges={['left', 'right']}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
-        isFloating={false}
+        isFloating={isGlassHeader}
+        scrollY={scrollY}
+        onLayout={isGlassHeader ? handleHeaderLayout : undefined}
         title={strings('app_settings.title')}
         onBack={handleBack}
         backButtonProps={{ testID: SettingsViewSelectorsIDs.BACK_BUTTON }}
         testID={SettingsViewSelectorsIDs.SETTINGS_HEADER}
         includesTopInset
       />
-      <ScrollView
-        style={styles.wrapper}
+      <Animated.ScrollView
+        style={tw.style('flex-1')}
+        contentContainerStyle={{
+          paddingTop: headerInset,
+          paddingBottom: insets.bottom,
+        }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         testID={SettingsViewSelectorsIDs.SETTINGS_SCROLL_ID}
       >
         <Box
-          style={tw.style('px-4 py-3')}
+          style={tw.style('px-4 pb-2 pt-3')}
           testID={SettingsViewSelectorsIDs.GROUP_GENERAL}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -172,9 +218,25 @@ const Settings = () => {
           />
         )}
 
-        <SectionDivider marginVertical={1} className="mx-4" />
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
         <Box
-          style={tw.style('px-4 py-3')}
+          style={tw.style('px-4 pb-2 pt-0')}
+          testID={SettingsViewSelectorsIDs.GROUP_ACCOUNTS}
+        >
+          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+            {strings('app_settings.groups.accounts')}
+          </Text>
+        </Box>
+        <SettingsDrawer
+          onPress={onPressManageAccounts}
+          title={strings('multichain_accounts.manage_accounts.title')}
+          startAccessory={renderIcon(IconName.Wallet)}
+          testID={SettingsViewSelectorsIDs.MANAGE_ACCOUNTS}
+        />
+
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+        <Box
+          style={tw.style('px-4 pb-2 pt-0')}
           testID={SettingsViewSelectorsIDs.GROUP_SECURITY_AND_PRIVACY}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -183,7 +245,7 @@ const Settings = () => {
         </Box>
         <SettingsDrawer
           onPress={onPressSecurity}
-          title={strings('app_settings.security_title')}
+          title={strings('app_settings.security_row_title')}
           startAccessory={renderIcon(IconName.Lock)}
           warning={
             !oauthFlow && !seedphraseBackedUp
@@ -193,15 +255,21 @@ const Settings = () => {
           testID={SettingsViewSelectorsIDs.SECURITY}
         />
         <SettingsDrawer
+          onPress={onPressPermissions}
+          title={strings('accounts_menu.permissions')}
+          startAccessory={renderIcon(IconName.SecurityTick)}
+          testID={SettingsViewSelectorsIDs.PERMISSIONS}
+        />
+        <SettingsDrawer
           onPress={onPressBackupAndSync}
           title={strings('backupAndSync.title')}
           startAccessory={renderIcon(IconName.SecurityTime)}
           testID={SettingsViewSelectorsIDs.BACKUP_AND_SYNC}
         />
 
-        <SectionDivider marginVertical={1} className="mx-4" />
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
         <Box
-          style={tw.style('px-4 py-3')}
+          style={tw.style('px-4 pb-2 pt-0')}
           testID={SettingsViewSelectorsIDs.GROUP_TRANSACTIONS_AND_ASSETS}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -214,10 +282,22 @@ const Settings = () => {
           startAccessory={renderIcon(IconName.AttachMoney)}
           testID={SettingsViewSelectorsIDs.ON_RAMP}
         />
+        <SettingsDrawer
+          onPress={onPressNetworks}
+          title={strings('app_settings.networks_title')}
+          startAccessory={renderIcon(IconName.Hierarchy)}
+          testID={SettingsViewSelectorsIDs.NETWORKS}
+        />
+        <SettingsDrawer
+          onPress={onPressContacts}
+          title={strings('app_settings.contacts_title')}
+          startAccessory={renderIcon(IconName.Bookmark)}
+          testID={SettingsViewSelectorsIDs.CONTACTS}
+        />
 
-        <SectionDivider marginVertical={1} className="mx-4" />
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
         <Box
-          style={tw.style('px-4 py-3')}
+          style={tw.style('px-4 pb-2 pt-0')}
           testID={SettingsViewSelectorsIDs.GROUP_MORE}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -244,6 +324,23 @@ const Settings = () => {
           startAccessory={renderIcon(IconName.Flask)}
           testID={SettingsViewSelectorsIDs.EXPERIMENTAL}
         />
+        <SettingsDrawer
+          title={strings('app_settings.info_title')}
+          onPress={onPressAbout}
+          startAccessory={renderIcon(IconName.Info)}
+          testID={SettingsViewSelectorsIDs.ABOUT_METAMASK}
+        />
+
+        {/* TMCU-1969 prototype: developer-only entries grouped separately. */}
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+        <Box
+          style={tw.style('px-4 pb-2 pt-0')}
+          testID={SettingsViewSelectorsIDs.GROUP_DEVELOP}
+        >
+          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+            {strings('app_settings.groups.develop')}
+          </Text>
+        </Box>
         {
           /**
            * This drawer is only visible in test mode.
@@ -274,7 +371,7 @@ const Settings = () => {
             startAccessory={renderIcon(IconName.Details)}
           />
         )}
-      </ScrollView>
+      </Animated.ScrollView>
     </SafeAreaView>
   );
 };

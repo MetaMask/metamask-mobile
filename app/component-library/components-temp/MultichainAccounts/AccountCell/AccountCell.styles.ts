@@ -8,8 +8,8 @@ const styleSheet = (params: { theme: Theme; vars: unknown }) => {
   return StyleSheet.create({
     container: {
       gap: 16,
-      paddingTop: 16,
-      paddingBottom: 16,
+      paddingTop: 12,
+      paddingBottom: 12,
       minHeight: 68,
     },
     avatar: {
@@ -33,7 +33,7 @@ const styleSheet = (params: { theme: Theme; vars: unknown }) => {
     },
     accountNameText: {
       minWidth: 0,
-      flex: 1,
+      flexShrink: 1,
     },
     accountSubRow: {
       display: 'flex',
@@ -46,6 +46,12 @@ const styleSheet = (params: { theme: Theme; vars: unknown }) => {
     },
     networkBadge: {
       marginTop: 1,
+    },
+    // Sits 8px to the right of the account name (TMCU-1969 prototype).
+    linkedTag: {
+      alignSelf: 'center',
+      marginLeft: 8,
+      flexShrink: 0,
     },
     checkIcon: {
       marginLeft: 8,

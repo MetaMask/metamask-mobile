@@ -44,17 +44,10 @@ import {
 } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { PRICE_API_BASE_URL } from '../../../../constants/urls';
 import { usePriceApiHost } from '../context/PriceApiHostContext';
+import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { TokenDetailsIds } from '../testIds';
 import type { TokenDetailsV1TabKey } from '../constants/constants';
-import { TokenStatKey } from '../constants/tokenStats';
-import { StatBarSelectors } from '../components/V1/StatBar/StatBar.testIds';
-import {
-  MEMECOIN_STAT_KEYS,
-  NATIVE_STAT_KEYS,
-  STANDARD_STAT_KEYS,
-} from '../components/V1/StatBar/StatBar.constants';
-import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 
 const mockIsUnsupportedPostTradeAsset = jest.fn(
   (_tokenAddress: string, _chain: string) => false,
@@ -324,10 +317,16 @@ jest.mock('./TokenDetailsV1', () => ({
 const mockTokenDetailsInlineHeader = jest.fn(
   (_props: Record<string, unknown>) => null,
 );
-jest.mock('../components/TokenDetailsInlineHeader', () => ({
-  TokenDetailsInlineHeader: (props: Record<string, unknown>) =>
-    mockTokenDetailsInlineHeader(props),
-}));
+jest.mock('../components/TokenDetailsInlineHeader', () => {
+  const { View: MockView } = jest.requireActual('react-native');
+  return {
+    TokenDetailsInlineHeader: (props: Record<string, unknown>) =>
+      mockTokenDetailsInlineHeader(props),
+    TokenDetailsAssetIdentity: () => (
+      <MockView testID="token-details-asset-identity" />
+    ),
+  };
+});
 
 const mockShareTokenBottomSheet = jest.fn(
   (_props: Record<string, unknown>) => null,
@@ -344,6 +343,7 @@ jest.mock('../components/ShareTokenBottomSheet', () => {
   };
 });
 
+let mockLatestAssetOverviewContentProps: Record<string, unknown>[] = [];
 let mockLatestOnBuy: (() => void) | undefined;
 let mockLatestOnSend: (() => Promise<void> | void) | undefined;
 let mockLatestOnMarketInsightsDisclaimerPress: (() => void) | undefined;
@@ -379,8 +379,8 @@ jest.mock('../components/AssetOverviewContent', () => {
   const { View } = jest.requireActual('react-native');
   const AssetOverviewContentMock = ({
     headerSpacer,
-    statBar,
     renderTabs,
+    assetIdentity,
     onMarketInsightsDisplayResolved,
     onPerpsMarketResolved,
     onBuy,
@@ -391,8 +391,8 @@ jest.mock('../components/AssetOverviewContent', () => {
     priceDiff,
   }: {
     headerSpacer?: React.ReactNode;
-    statBar?: React.ReactNode;
     renderTabs?: (overview: React.ReactNode) => React.ReactNode;
+    assetIdentity?: React.ReactNode;
     onMarketInsightsDisplayResolved?: (params: {
       isDisplayed: boolean;
       severity: string | undefined;
@@ -408,6 +408,7 @@ jest.mock('../components/AssetOverviewContent', () => {
     currentPrice?: number;
     priceDiff?: number;
   }) => {
+    mockLatestAssetOverviewContentProps.push({ assetIdentity });
     const insightsTokenKey = `${token?.address ?? ''}:${token?.chainId ?? ''}:${token?.symbol ?? ''}`;
     // Capture the latest handlers in a deps-less effect (runs every render, no
     // state updates → no loop). This avoids depending on the unstable inline
@@ -444,7 +445,7 @@ jest.mock('../components/AssetOverviewContent', () => {
           accessibilityLabel={`${currentPrice ?? ''}:${priceDiff ?? ''}`}
         />
         {headerSpacer}
-        {statBar}
+        {assetIdentity}
         {renderTabs?.(null)}
       </View>
     );
@@ -582,6 +583,7 @@ jest.mock('../../../../util/trace', () => ({
 describe('TokenDetails', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockLatestAssetOverviewContentProps = [];
     mockUseMoneyAssetOverviewCtas.mockReturnValue({
       apyPercent: undefined,
       footerLabelLocalized: undefined,
@@ -1899,58 +1901,6 @@ describe('TokenDetails', () => {
     });
   });
 
-  describe('stat bar', () => {
-    const MEMECOIN_ONLY_KEYS = MEMECOIN_STAT_KEYS.filter(
-      (key) => !STANDARD_STAT_KEYS.includes(key),
-    );
-
-    it('shows the standard stats, holders included, for an ERC20', () => {
-      const { getByTestId, queryByTestId } = render(<TokenDetails />);
-
-      expect(getByTestId(StatBarSelectors.BAR)).toBeOnTheScreen();
-      STANDARD_STAT_KEYS.forEach((key) =>
-        expect(getByTestId(StatBarSelectors.cell(key))).toBeOnTheScreen(),
-      );
-      MEMECOIN_ONLY_KEYS.forEach((key) =>
-        expect(queryByTestId(StatBarSelectors.cell(key))).toBeNull(),
-      );
-    });
-
-    it('drops holders for a native asset', () => {
-      mockRouteParams.mockReturnValue({
-        ...defaultRouteParams,
-        address: '0x0000000000000000000000000000000000000000',
-        symbol: 'ETH',
-        name: 'Ether',
-        isETH: true,
-        isNative: true,
-      });
-
-      const { getByTestId, queryByTestId } = render(<TokenDetails />);
-
-      NATIVE_STAT_KEYS.forEach((key) =>
-        expect(getByTestId(StatBarSelectors.cell(key))).toBeOnTheScreen(),
-      );
-      [TokenStatKey.Holders, ...MEMECOIN_ONLY_KEYS].forEach((key) =>
-        expect(queryByTestId(StatBarSelectors.cell(key))).toBeNull(),
-      );
-    });
-
-    it('opens the stat explainer when a label is pressed', () => {
-      const { getByTestId, getByText } = render(<TokenDetails />);
-
-      fireEvent.press(
-        getByTestId(StatBarSelectors.label(TokenStatKey.MarketCap)),
-      );
-
-      expect(
-        getByText(
-          strings(EXPLAINER_KEYS_BY_ROW[TokenStatKey.MarketCap].description),
-        ),
-      ).toBeOnTheScreen();
-    });
-  });
-
   describe('watchlist star button', () => {
     it('passes starButton ReactNode to header', () => {
       render(<TokenDetails />);
@@ -2006,6 +1956,7 @@ describe('TokenDetails', () => {
       socialEnabled = true,
     }: { socialEnabled?: boolean } = {}) => {
       mockUseSelector.mockImplementation((selector) => {
+        if (selector === selectIsSocialV1Enabled) return socialEnabled;
         if (selector === selectSocialLeaderboardEnabled) return socialEnabled;
         if (selector === selectMemecoinTdpV1TabConfigOrder)
           return FULL_TAB_ORDER;
@@ -2366,7 +2317,14 @@ describe('TokenDetails', () => {
     });
   });
 
-  describe('header live price on scroll', () => {
+  describe('asset identity live price on scroll', () => {
+    const getAssetIdentityDescription = () => {
+      const lastCall = mockLatestAssetOverviewContentProps.at(-1) as {
+        assetIdentity?: { props?: { description?: unknown } };
+      };
+      return lastCall?.assetIdentity?.props?.description;
+    };
+
     const scrollTo = (
       getByTestId: (id: string) => Parameters<typeof fireEvent.scroll>[0],
       y: number,
@@ -2379,25 +2337,19 @@ describe('TokenDetails', () => {
     it('shows the contract address (no description) before scrolling', () => {
       render(<TokenDetails />);
 
-      expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
-        expect.objectContaining({ description: undefined }),
-      );
+      expect(getAssetIdentityDescription()).toBeUndefined();
     });
 
-    it('swaps the header subtitle to the live price once scrolled, and back when returning to top', () => {
+    it('swaps the asset identity subtitle to the live price once scrolled, and back when returning to top', () => {
       const { getByTestId } = render(<TokenDetails />);
 
       scrollTo(getByTestId, 120);
 
-      expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
-        expect.objectContaining({ description: expect.anything() }),
-      );
+      expect(getAssetIdentityDescription()).not.toBeUndefined();
 
       scrollTo(getByTestId, 0);
 
-      expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
-        expect.objectContaining({ description: undefined }),
-      );
+      expect(getAssetIdentityDescription()).toBeUndefined();
     });
 
     it('keeps the contract address when there is no live price', () => {
@@ -2410,9 +2362,7 @@ describe('TokenDetails', () => {
 
       scrollTo(getByTestId, 120);
 
-      expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
-        expect.objectContaining({ description: undefined }),
-      );
+      expect(getAssetIdentityDescription()).toBeUndefined();
     });
   });
 

@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   BottomSheet,
-  BottomSheetFooter,
-  ButtonsAlignment,
+  Button,
+  ButtonSize,
+  ButtonVariant,
   Checkbox,
   Text,
   TextVariant,
@@ -93,19 +94,28 @@ const SupportConsentSheet = () => {
         className="px-4 pb-4"
         testID={SUPPORT_CONSENT_SHEET_TEST_IDS.SAVE_PREFERENCE}
       />
-      <BottomSheetFooter
-        buttonsAlignment={ButtonsAlignment.Horizontal}
-        primaryButtonProps={{
-          children: strings('support_consent.confirm'),
-          onPress: handleConfirm,
-          testID: SUPPORT_CONSENT_SHEET_TEST_IDS.CONFIRM,
-        }}
-        secondaryButtonProps={{
-          children: strings('support_consent.reject'),
-          onPress: handleReject,
-          testID: SUPPORT_CONSENT_SHEET_TEST_IDS.REJECT,
-        }}
-      />
+      {/* TMCU-1969 prototype: stacked actions with Continue on top. The MMDS
+          vertical footer puts secondary first, so render the buttons directly. */}
+      <Button
+        variant={ButtonVariant.Primary}
+        size={ButtonSize.Lg}
+        isFullWidth
+        className="mx-4"
+        onPress={handleConfirm}
+        testID={SUPPORT_CONSENT_SHEET_TEST_IDS.CONFIRM}
+      >
+        {strings('support_consent.confirm')}
+      </Button>
+      <Button
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Lg}
+        isFullWidth
+        className="mx-4 mt-4"
+        onPress={handleReject}
+        testID={SUPPORT_CONSENT_SHEET_TEST_IDS.REJECT}
+      >
+        {strings('support_consent.reject')}
+      </Button>
     </BottomSheet>
   );
 };

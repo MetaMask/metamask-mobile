@@ -9,9 +9,6 @@ import {
   type ButtonIconProps,
 } from '@metamask/design-system-react-native';
 import ButtonIconGlass from '../../../../../../component-library/components-temp/ButtonIconGlass';
-import CapsuleGlass, {
-  CAPSULE_ITEM_HIT_SLOP,
-} from '../../../../../../component-library/components-temp/CapsuleGlass';
 import {
   PredictVenueSelectorButton,
   useIsVenueSelectorShown,
@@ -37,7 +34,8 @@ const searchButtonProps = (onSearch: () => void): ButtonIconProps => ({
 
 /**
  * Home's end header icons: the venue selector and Search. With glass they
- * share a capsule when both are present. A single icon gets a circle.
+ * share one capsule, which keeps a capsule's padding even around a single
+ * icon. Each keeps its own tap target.
  */
 export const HomeHeaderActions = ({
   variant,
@@ -58,35 +56,23 @@ export const HomeHeaderActions = ({
     );
   }
 
-  if (!onSearch) {
-    return isVenueSelectorShown ? (
-      <PredictVenueSelectorButton
-        variant="glass"
-        capsuleTestID={PredictHomeTestIds.HEADER_ACTIONS}
-      />
-    ) : null;
+  if (!isVenueSelectorShown && !onSearch) {
+    return null;
   }
 
-  if (!isVenueSelectorShown) {
-    return (
-      <ButtonIconGlass
-        isCapsule
-        capsuleTestID={PredictHomeTestIds.HEADER_ACTIONS}
-        {...searchButtonProps(onSearch)}
-      />
-    );
-  }
-
+  // TMCU-1969 prototype: the venue is a named pill beside the search
+  // capsule, like the Perps Lite/Pro switcher.
   return (
-    <CapsuleGlass
-      className="gap-1 px-2"
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      gap={2}
       testID={PredictHomeTestIds.HEADER_ACTIONS}
     >
-      <PredictVenueSelectorButton variant="glass-group" />
-      <ButtonIcon
-        {...searchButtonProps(onSearch)}
-        hitSlop={CAPSULE_ITEM_HIT_SLOP}
-      />
-    </CapsuleGlass>
+      <PredictVenueSelectorButton variant="glass" />
+      {onSearch ? (
+        <ButtonIconGlass isCapsule {...searchButtonProps(onSearch)} />
+      ) : null}
+    </Box>
   );
 };

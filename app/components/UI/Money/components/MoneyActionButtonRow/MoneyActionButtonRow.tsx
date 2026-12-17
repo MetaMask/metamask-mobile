@@ -49,7 +49,7 @@ const MoneyActionButtonRow = ({
 }: MoneyActionButtonRowProps) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
-    className="gap-2 px-4 pb-2 pt-8"
+    className="gap-2 px-4 py-2"
     testID={MoneyActionButtonRowTestIds.CONTAINER}
   >
     <Box style={styles.slot}>

@@ -1,6 +1,11 @@
 import { renderHook, act } from '@testing-library/react-native';
 import { usePredictStackedHeader } from './usePredictStackedHeader';
 
+jest.mock('#app/components/Nav/Main/HomeTabs/tradeScrollOffset', () => ({
+  setTradeScrollOffset: jest.fn(),
+  resetTradeScrollOffset: jest.fn(),
+}));
+
 const mockSharedValues: { value: unknown }[] = [];
 
 jest.mock('react-native-reanimated', () => ({

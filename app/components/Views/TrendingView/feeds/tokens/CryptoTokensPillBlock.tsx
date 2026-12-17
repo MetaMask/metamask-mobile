@@ -418,7 +418,7 @@ const CryptoTokensPillBlock: React.FC<CryptoTokensPillBlockProps> = ({
             ListHeaderComponent={listHeader}
             ListFooterComponent={listFooter}
             contentContainerStyle={tw.style(
-              `pt-3 pb-[${16 + floatingTabBarInset}px]`,
+              `pt-2 pb-[${16 + floatingTabBarInset}px]`,
             )}
             keyboardShouldPersistTaps="handled"
             maintainVisibleContentPosition={{ disabled: true }}

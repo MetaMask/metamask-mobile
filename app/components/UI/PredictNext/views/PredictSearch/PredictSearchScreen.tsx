@@ -17,12 +17,20 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Box,
   Button,
+  ButtonIconSize,
   ButtonVariant,
-  HeaderSearch,
-  HeaderSearchVariant,
+  IconName,
   Text,
   TextColor,
 } from '@metamask/design-system-react-native';
+import Reanimated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useDebouncedValue } from '../../../../hooks/useDebouncedValue';
 import {
@@ -37,6 +45,9 @@ import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
 import { strings } from '../../../../../../locales/i18n';
 import { PredictSearchScreenTestIds } from './PredictSearchScreen.testIds';
+import PrototypeSearchComposer, {
+  PROTOTYPE_SEARCH_COMPOSER_HEIGHT,
+} from '../../../../Nav/Main/HomeTabs/PrototypeSearchComposer';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { usePredictAnalytics } from '../../analytics';
 import type { PredictSearchInteractionType } from '../../analytics/discovery';
@@ -233,12 +244,12 @@ export const PredictSearchScreen = () => {
       }),
     [navigation, trackSearch],
   );
-  const handleClear = useCallback(() => {
-    trackSearch('cleared');
-    setQuery('');
-  }, [trackSearch]);
+  // TMCU-1969 prototype: results scroll clear of the bottom search field.
   const listContentContainerStyle = useMemo(
-    () => tw.style('px-3', { paddingBottom: insets.bottom + 24 }),
+    () =>
+      tw.style('px-3', {
+        paddingBottom: insets.bottom + PROTOTYPE_SEARCH_COMPOSER_HEIGHT + 24,
+      }),
     [tw, insets.bottom],
   );
 
@@ -315,34 +326,58 @@ export const PredictSearchScreen = () => {
     );
   }
 
+  const popScale = useSharedValue(0.9);
+  const popOpacity = useSharedValue(0);
+
+  useEffect(() => {
+    popScale.value = withTiming(1, {
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+    });
+    popOpacity.value = withTiming(1, {
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [popOpacity, popScale]);
+
+  const popContainerStyle = useAnimatedStyle(() => ({
+    opacity: popOpacity.value,
+    transform: [{ scale: popScale.value }],
+  }));
+
   return (
-    <Box
+    <Reanimated.View
       testID={PredictSearchScreenTestIds.VIEW}
-      className="flex-1 bg-default"
-      style={{ paddingTop: insets.top }}
+      style={[tw.style('flex-1 bg-default'), popContainerStyle]}
     >
-      <HeaderSearch
-        variant={HeaderSearchVariant.Inline}
-        className="px-4"
-        onPressCancelButton={handleClose}
-        cancelButtonProps={{ testID: PredictSearchScreenTestIds.CANCEL }}
-        textFieldSearchProps={{
-          value: query,
-          onChangeText: setQuery,
-          onPressClearButton: handleClear,
-          placeholder: strings('predict_next.search.placeholder'),
-          inputAccessibilityLabel: strings('predict_next.search.placeholder'),
-          autoFocus: true,
-          inputProps: {
-            autoCorrect: false,
-            maxLength: SEARCH_QUERY_MAX_LENGTH,
-            returnKeyType: 'search',
-            testID: PredictSearchScreenTestIds.INPUT,
-          },
-          clearButtonProps: { testID: PredictSearchScreenTestIds.CLEAR },
-        }}
+      <HeaderHubGlass
+        isFloating={false}
+        includesTopInset
+        title={strings('predict_next.home.title')}
+        titleMode="always"
+        leadingItem="avatar"
+        endAccessory={
+          <ButtonIconGlass
+            isCapsule
+            size={ButtonIconSize.Md}
+            iconName={IconName.Close}
+            onPress={handleClose}
+            accessibilityLabel={strings('navigation.close')}
+          />
+        }
       />
       <Box className="flex-1 pt-2">{content}</Box>
-    </Box>
+      {/* TMCU-1969 prototype: the field sits above the keyboard, like Home search. */}
+      <PrototypeSearchComposer
+        value={query}
+        onChangeText={setQuery}
+        onClose={handleClose}
+        autoFocus
+        placeholder={strings('predict_next.search.placeholder')}
+        maxLength={SEARCH_QUERY_MAX_LENGTH}
+        inputTestID={PredictSearchScreenTestIds.INPUT}
+        closeTestID={PredictSearchScreenTestIds.CANCEL}
+      />
+    </Reanimated.View>
   );
 };

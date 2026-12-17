@@ -133,6 +133,18 @@ const TabBarFloating = ({
           descriptors[previousRoute?.key]?.options?.onLeave?.();
           previousTabIndexRef.current = index;
         }
+        // TMCU-1969 prototype: the Trade tab opens the trade menu and never takes focus.
+        if (options.rootScreenName === Routes.MODAL.TRADE_WALLET_ACTIONS) {
+          navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
+            screen: Routes.MODAL.TRADE_WALLET_ACTIONS,
+            params: {
+              hasBottomNotch: false,
+              anchorsToTabBar: true,
+              opensFromCenterTab: true,
+            },
+          });
+          return;
+        }
         options.callback?.();
         // Lets a focused screen react to its own tab being tapped again.
         navigation.emit({
@@ -172,6 +184,7 @@ const TabBarFloating = ({
           key={key}
           testID={key}
           iconName={icon}
+          usesArrowsDownUpIcon={tabBarIconKey === TabBarIconKey.Actions}
           label={labelText}
           isActive={isSelected}
           onPress={onPress}

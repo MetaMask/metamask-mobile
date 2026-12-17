@@ -66,6 +66,8 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
   refreshControl,
   scrollProps,
   renderScrollComponent,
+  onScroll,
+  scrollEventThrottle,
   testID = 'perps-market-list',
 }) => {
   const { styles } = useStyles(styleSheet, {});
@@ -206,6 +208,8 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
       {...scrollProps}
       renderScrollComponent={renderScrollComponent}
       refreshControl={refreshControl}
+      onScroll={onScroll}
+      scrollEventThrottle={scrollEventThrottle}
       removeClippedSubviews
       showsVerticalScrollIndicator={false}
       testID={testID}

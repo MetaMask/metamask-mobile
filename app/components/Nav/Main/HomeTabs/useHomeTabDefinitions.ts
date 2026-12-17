@@ -22,6 +22,8 @@ import { NATIVE_TAB_ICONS } from './homeTabs.icons';
 import { shouldHideRewardsTabBar } from './homeTabs.mappers';
 import type { HomeTabDefinition } from './homeTabs.types';
 
+export const TRADE_TAB_ROUTE = 'PrototypeTradeTab';
+
 export interface UseHomeTabDefinitionsParams {
   isMoneyAccountVisible: boolean;
   showSocialTab: boolean;
@@ -125,15 +127,6 @@ export const useHomeTabDefinitions = ({
       freezeOnBlur: false,
     };
 
-    const activity: HomeTabDefinition = {
-      key: 'activity',
-      name: Routes.TRANSACTIONS_VIEW,
-      iconKey: TabBarIconKey.Activity,
-      rootScreenName: Routes.TRANSACTIONS_VIEW,
-      nativeIcon: NATIVE_TAB_ICONS.activity,
-      freezeOnBlur: false,
-    };
-
     const money: HomeTabDefinition = {
       key: 'money',
       name: Routes.MONEY.ROOT,
@@ -141,6 +134,16 @@ export const useHomeTabDefinitions = ({
       rootScreenName: Routes.MONEY.HOME,
       nativeIcon: NATIVE_TAB_ICONS.money,
       onPress: trackMoneyTabPress,
+    };
+
+    // TMCU-1969 prototype: tapping Trade selects the tab natively; the scene
+    // renders its surfaces directly (no popover menu).
+    const trade: HomeTabDefinition = {
+      key: 'trade',
+      name: TRADE_TAB_ROUTE,
+      iconKey: TabBarIconKey.Actions,
+      rootScreenName: Routes.MODAL.TRADE_WALLET_ACTIONS,
+      nativeIcon: NATIVE_TAB_ICONS.trade,
     };
 
     const rewards: HomeTabDefinition = {
@@ -171,8 +174,10 @@ export const useHomeTabDefinitions = ({
         home,
         explore,
         browser,
-        isMoneyAccountVisible ? money : activity,
+        // TMCU-1969 prototype: Trade sits in the middle; Money ends the bar.
+        trade,
         social,
+        ...(isMoneyAccountVisible ? [money] : []),
       ];
     }
 
@@ -180,8 +185,9 @@ export const useHomeTabDefinitions = ({
       home,
       explore,
       browser,
-      isMoneyAccountVisible ? money : activity,
+      trade,
       ...(showSocialTab ? [social] : [rewards]),
+      ...(isMoneyAccountVisible ? [money] : []),
     ];
   }, [
     accountsLength,

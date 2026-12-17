@@ -12,6 +12,8 @@ import tabIconSocial from '../../../../images/tab-icons/social.png';
 import tabIconSocialSelected from '../../../../images/tab-icons/social-selected.png';
 import tabIconTrade from '../../../../images/tab-icons/trade.png';
 import tabIconTradeClose from '../../../../images/tab-icons/trade-close.png';
+import tabIconTradeSwap from '../../../../images/tab-icons/trade-swap.png';
+import tabIconTradeSwapSelected from '../../../../images/tab-icons/trade-swap-selected.png';
 import type { HomeTabKey, NativeTabIconPair } from './homeTabs.types';
 
 /** Rasterised from the design-system glyphs the floating bar draws; tinted by UIKit. */
@@ -28,6 +30,8 @@ export const NATIVE_TAB_ICONS: Record<
   },
   rewards: { source: tabIconRewards, selectedSource: tabIconRewardsSelected },
   social: { source: tabIconSocial, selectedSource: tabIconSocialSelected },
+  // TMCU-1969 prototype: Phosphor arrows-down-up.
+  trade: { source: tabIconTradeSwap, selectedSource: tabIconTradeSwapSelected },
 };
 
 /** The floating bar's 24pt `Add` glyph, plain and rotated into a close mark. */

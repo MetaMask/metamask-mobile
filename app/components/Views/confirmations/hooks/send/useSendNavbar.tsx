@@ -3,6 +3,7 @@ import { useNavigation, useNavigationState } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
 import { ConfirmationHeader } from '../../components/UI/navbar/navbar';
+import SendReceiveHeaderActions from '../../components/send/SendReceiveHeaderActions';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { useSendActions } from './useSendActions';
@@ -80,6 +81,7 @@ export function useSendNavbar() {
           title={strings('send.title')}
           onBack={handleCancelPress}
           backButtonProps={{ testID: 'send-navbar-back-button' }}
+          endAccessory={<SendReceiveHeaderActions />}
           includesTopInset
         />
       ),

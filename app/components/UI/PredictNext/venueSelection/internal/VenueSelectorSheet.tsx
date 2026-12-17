@@ -4,11 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   BottomSheet,
   Box,
-  FontWeight,
   ListItemSelect,
-  Text,
-  TextColor,
-  TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
@@ -19,24 +15,10 @@ import BottomSheetHeaderGlass from '../../../../../component-library/components-
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
-const VENUE_COPY_KEYS: Record<
-  PredictConfiguredVenue,
-  { label: string; description: string }
-> = {
-  polymarket: {
-    label: 'predict_next.venue_selector.venues.polymarket',
-    description: 'predict_next.venue_selector.venue_descriptions.polymarket',
-  },
-  kalshi: {
-    label: 'predict_next.venue_selector.venues.kalshi',
-    description: 'predict_next.venue_selector.venue_descriptions.kalshi',
-  },
+export const VENUE_LABEL_KEYS: Record<PredictConfiguredVenue, string> = {
+  polymarket: 'predict_next.venue_selector.venues.polymarket',
+  kalshi: 'predict_next.venue_selector.venues.kalshi',
 };
-
-const DESCRIPTION_PROPS = {
-  fontWeight: FontWeight.Regular,
-  className: 'mt-0.5',
-} as const;
 
 const styles = StyleSheet.create({
   gestureRoot: {
@@ -109,14 +91,6 @@ export const VenueSelectorSheet = ({
               >
                 {strings('predict_next.venue_selector.title')}
               </BottomSheetHeaderGlass>
-              <Text
-                variant={TextVariant.BodySm}
-                fontWeight={FontWeight.Regular}
-                color={TextColor.TextAlternative}
-                className="px-4 py-3"
-              >
-                {strings('predict_next.venue_selector.subtitle')}
-              </Text>
               <Box className="pb-4">
                 {venues.map((venue) => {
                   const isSelected = venue === activeVenue;
@@ -124,11 +98,7 @@ export const VenueSelectorSheet = ({
                     <ListItemSelect
                       key={venue}
                       testID={PredictVenueSelectorTestIds.option(venue)}
-                      title={strings(VENUE_COPY_KEYS[venue].label)}
-                      description={strings(VENUE_COPY_KEYS[venue].description)}
-                      descriptionProps={DESCRIPTION_PROPS}
-                      accessoryGap={4}
-                      className="py-4"
+                      title={strings(VENUE_LABEL_KEYS[venue])}
                       isSelected={isSelected}
                       showSelectedIcon
                       accessibilityRole="radio"

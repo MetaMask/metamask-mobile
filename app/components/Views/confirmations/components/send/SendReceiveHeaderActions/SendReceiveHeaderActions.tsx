@@ -1,0 +1,59 @@
+import React, { useCallback } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import {
+  ButtonIcon,
+  ButtonIconSize,
+  IconName,
+} from '@metamask/design-system-react-native';
+
+import CapsuleGlass, {
+  CAPSULE_ITEM_HIT_SLOP,
+} from '../../../../../../component-library/components-temp/CapsuleGlass';
+import { strings } from '../../../../../../../locales/i18n';
+import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
+import { navigateWithDetails } from '../../../../../../util/navigation/navUtils';
+import {
+  createQRScannerNavDetails,
+  QRTabSwitcherScreens,
+  // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+} from '../../../../QRTabSwitcher';
+
+// Transparent background so the glass material stays visible.
+const HEADER_ICON_BUTTON_CLASS = 'bg-transparent';
+
+export const SendReceiveHeaderActionsIds = {
+  SCAN_BUTTON: 'send-receive-header-scan-button',
+};
+
+/**
+ * Right-side glass capsule for the Send / Receive headers: Scan icon button.
+ */
+const SendReceiveHeaderActions = (): React.JSX.Element => {
+  const navigation = useNavigation<AppNavigationProp>();
+
+  const handleScanPress = useCallback(() => {
+    navigateWithDetails(
+      { navigate: navigation.navigate },
+      createQRScannerNavDetails({
+        initialScreen: QRTabSwitcherScreens.Scanner,
+        disableTabber: true,
+      }),
+    );
+  }, [navigation]);
+
+  return (
+    <CapsuleGlass className="px-2">
+      <ButtonIcon
+        iconName={IconName.Scan}
+        onPress={handleScanPress}
+        size={ButtonIconSize.Md}
+        accessibilityLabel={strings('wallet.scan')}
+        testID={SendReceiveHeaderActionsIds.SCAN_BUTTON}
+        hitSlop={CAPSULE_ITEM_HIT_SLOP}
+        className={HEADER_ICON_BUTTON_CLASS}
+      />
+    </CapsuleGlass>
+  );
+};
+
+export default SendReceiveHeaderActions;
