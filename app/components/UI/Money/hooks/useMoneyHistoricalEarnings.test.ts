@@ -5,7 +5,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
-import { useMoneyHistoricalEarnings } from './useMoneyHistoricalEarnings';
+import {
+  getMoneyHistoricalEarningsQueryKey,
+  useMoneyHistoricalEarnings,
+} from './useMoneyHistoricalEarnings';
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -64,6 +67,21 @@ describe('useMoneyHistoricalEarnings', () => {
     mockUseQueryClient.mockReturnValue({
       invalidateQueries: mockInvalidateQueries,
     } as never);
+  });
+
+  it('builds the Messenger argument-shaped query key', () => {
+    const normalizedAddress = MOCK_ADDRESS.toLowerCase();
+
+    const queryKey = getMoneyHistoricalEarningsQueryKey(
+      normalizedAddress,
+      MOCK_CHAIN_ID,
+    );
+
+    expect(queryKey).toEqual([
+      MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+      normalizedAddress,
+      { chainId: MOCK_CHAIN_ID },
+    ]);
   });
 
   it('queries historical earnings with normalized account and chain ID', () => {

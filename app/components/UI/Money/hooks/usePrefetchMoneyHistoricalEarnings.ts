@@ -6,7 +6,7 @@ import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountCon
 import { useNetworkTierState } from '../../../../hooks/useNetworkTier';
 import Logger from '../../../../util/Logger';
 import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
-import { getMoneyHistoricalEarningsQueryOptions } from './useMoneyHistoricalEarnings';
+import { getMoneyHistoricalEarningsQueryKey } from './useMoneyHistoricalEarnings';
 
 interface UsePrefetchMoneyHistoricalEarningsOptions {
   enabled: boolean;
@@ -39,7 +39,12 @@ export const usePrefetchMoneyHistoricalEarnings = ({
     }
 
     queryClient
-      .query(getMoneyHistoricalEarningsQueryOptions(normalizedAddress, chainId))
+      .query({
+        queryKey: getMoneyHistoricalEarningsQueryKey(
+          normalizedAddress,
+          chainId,
+        ),
+      })
       .catch((error: unknown) => {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
