@@ -27,7 +27,6 @@ import {
   setExistingUser,
   logIn,
   passwordSet,
-  setMoneySplashSeen,
 } from '../../actions/user';
 import { clearOnboarding } from '../../actions/onboarding';
 import {
@@ -4668,9 +4667,6 @@ describe('Authentication', () => {
       expect(createDataDeletionTaskMock).toHaveBeenCalledTimes(1);
       expect(removeItemSpy).toHaveBeenCalledWith(OPTIN_META_METRICS_UI_SEEN);
       expect(deleteWalletMockDispatch).toHaveBeenCalledWith(clearOnboarding());
-      expect(deleteWalletMockDispatch).toHaveBeenCalledWith(
-        setMoneySplashSeen(false),
-      );
       expect(EngineClass.disableAutomaticVaultBackup).toBe(false);
     });
   });
