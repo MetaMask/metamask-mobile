@@ -20,7 +20,6 @@ import {
 import {
   selectPerpsLighterProviderEnabledFlag,
   selectPerpsProModeEnabledFlag,
-  selectPerpsTerminalBackendEnabledFlag,
 } from '../../../../components/UI/Perps/selectors/featureFlags';
 import { isLighterProviderEnabled } from '../../../../components/UI/Perps/utils/lighterFeatureFlags';
 import {
@@ -320,9 +319,7 @@ export const resolvePerpsSymbol = async (
     const markets = await Promise.race([
       controller.getMarkets({
         standalone: true,
-        useTerminalApi: selectPerpsTerminalBackendEnabledFlag(
-          ReduxService.store.getState(),
-        ),
+        useTerminalApi: true,
       }),
       new Promise<never>((_, reject) =>
         setTimeout(

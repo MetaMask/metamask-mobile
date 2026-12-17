@@ -6,9 +6,8 @@ function item(packType: string, price: string, categoryId = 'others') {
 }
 
 const categories = [
-  { id: 'sports', name: 'Sports', sortOrder: 2 },
   { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
-  { id: 'empty', name: 'Empty', sortOrder: 3 },
+  { id: 'sports', name: 'Sports', sortOrder: 2 },
 ];
 
 describe('buildPacksCatalog', () => {
@@ -47,24 +46,13 @@ describe('buildPacksCatalog', () => {
     expect(packs[0].categoryId).toBeUndefined();
   });
 
-  it('orders chips by the API sort order and drops chips with no open pack', () => {
-    const { categories: chips } = buildPacksCatalog(
-      [
-        item('a', '10000000', 'sports'),
-        item('b', '20000000', 'pokemon'),
-        createPackTypeItem({
-          packType: 'sold-out',
-          categoryId: 'empty',
-          availableCount: 0,
-        }),
-      ],
+  it('preserves the full API menu when the items match a single category', () => {
+    const result = buildPacksCatalog(
+      [item('a', '10000000', 'sports')],
       categories,
     );
 
-    expect(chips).toEqual([
-      { id: 'pokemon', name: 'Pokémon' },
-      { id: 'sports', name: 'Sports' },
-    ]);
+    expect(result.categories).toEqual(categories);
   });
 
   it('shows every pack by price with no chips when there are no categories', () => {

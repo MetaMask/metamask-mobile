@@ -3907,6 +3907,38 @@ describe('handleUniversalLink', () => {
       expect(handleRewardsUrl).toHaveBeenCalled();
     });
 
+    it.each(['execute', 'resolve'] as const)(
+      'leaves ref with the dapp without storing a referral in %s mode',
+      async (mode) => {
+        const link = buildLink(
+          `${ACTIONS.DAPP}/example.com/path`,
+          '?ref=partner123',
+        );
+
+        await handleUniversalLink({
+          instance,
+          handled,
+          ...link,
+          browserCallBack: mockBrowserCallBack,
+          source: 'test-source',
+          mode,
+        });
+
+        const openDapp =
+          mode === 'execute'
+            ? mockHandleBrowserUrl
+            : mockCreateDappDeeplinkIntent;
+        expect(openDapp).toHaveBeenCalledWith(
+          expect.objectContaining({
+            url: 'https://example.com/path?ref=partner123',
+          }),
+        );
+        expect(mockDispatch).not.toHaveBeenCalledWith(
+          expect.objectContaining({ type: setPendingReferralCode.type }),
+        );
+      },
+    );
+
     it('stores the code from a swap link and still opens the swap', async () => {
       const link = buildLink(ACTIONS.SWAP, '?ref=kol123');
 

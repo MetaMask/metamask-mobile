@@ -1,4 +1,7 @@
-import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
+import {
+  getPerpsDisplaySymbol,
+  PERPS_DISPLAY_PRECISION,
+} from '@metamask/perps-controller';
 import { BigNumber } from 'bignumber.js';
 import {
   useCallback,
@@ -39,6 +42,7 @@ export interface UsePerpsProSizeInputParams {
   effectivePrice: number;
   szDecimals: number;
   maxPossibleAmount: number;
+  isMaxAmountKnown: boolean;
   maxDigits?: number;
   /**
    * When true, the size field stays empty and slider drags are visual-only
@@ -59,6 +63,12 @@ export interface UsePerpsProSizeInputResult {
   effectiveUsdAmount: string;
   /** Exact base intent; slider previews continue to express a quote budget. */
   exactAssetAmount?: string;
+  /**
+   * Coin size the user typed, to send as the order size instead of
+   * re-deriving it from the USD projection. Undefined for USD, slider and
+   * canonical (projected) sizes.
+   */
+  typedAssetSize?: string;
   /** True when the user last committed the slider at its maximum. */
   isAtMaxAmount: boolean;
   commitPendingSliderPreview: () => boolean;
@@ -174,6 +184,7 @@ export const usePerpsProSizeInput = ({
   effectivePrice,
   szDecimals,
   maxPossibleAmount,
+  isMaxAmountKnown,
   maxDigits,
   keepSizeEmpty = false,
   preserveMaxIntent = false,
@@ -221,7 +232,10 @@ export const usePerpsProSizeInput = ({
     preserveAssetIntent && assetDraftState.source === 'user';
   const [isSizeFocused, setIsSizeFocused] = useState(false);
   const [sliderPreview, setSliderPreview] = useState<string | null>(null);
-  const [isAtMaxAmount, setIsAtMaxAmount] = useState(false);
+  const sliderDisabled = !isMaxAmountKnown || maxPossibleAmount <= 0;
+  const sliderDisabledRef = useRef(sliderDisabled);
+  const [sliderAtMax, setIsAtMaxAmount] = useState(false);
+  const isAtMaxAmount = !sliderDisabled && sliderAtMax;
   const sliderPreviewRef = useRef<string | null>(null);
   const sliderAtMaxRef = useRef(false);
   const lastUsdAmountRef = useRef(usdAmount);
@@ -252,6 +266,15 @@ export const usePerpsProSizeInput = ({
     clearSliderPreview();
     clearSliderMaxIntent();
   }, [clearSliderMaxIntent, clearSliderPreview]);
+
+  // A gesture can finish through callbacks captured before the quote cleared.
+  useLayoutEffect(() => {
+    sliderDisabledRef.current = sliderDisabled;
+    if (sliderDisabled) {
+      clearSliderPreview();
+      clearSliderMaxIntent();
+    }
+  }, [clearSliderMaxIntent, clearSliderPreview, sliderDisabled]);
 
   const wasKeepSizeEmptyRef = useRef(keepSizeEmpty);
   useEffect(() => {
@@ -411,7 +434,7 @@ export const usePerpsProSizeInput = ({
         ? preserveAssetIntent
           ? undefined
           : getDecimalPlaces(szDecimals)
-        : 2,
+        : PERPS_DISPLAY_PRECISION.UsdInput,
       acceptedDecimalSeparators: ['.', ','],
     }),
     [maxDigits, preserveAssetIntent, showsAssetSize, szDecimals],
@@ -534,20 +557,14 @@ export const usePerpsProSizeInput = ({
       return;
     }
 
-    // Snap the asset field to the USD→asset round-trip so the display matches
-    // deriveOrderSizing / provider size (USD cents half-up, szDecimals down).
-    // Keep the committed USD (not re-derived from the snapped asset) so cents
-    // do not drift a second time after snap.
+    // The typed coin amount is the order size (`typedAssetSize`). Keep it as
+    // typed; the committed USD is only its projection, so a cents round trip
+    // cannot change the size sent.
     const nextUsdAmount = getUsdFromAsset(finalizedDraft, effectivePrice);
-    const snappedAssetAmount = getAssetFromUsd(
-      nextUsdAmount,
-      effectivePrice,
-      szDecimals,
-    );
     setUsdDraft(nextUsdAmount);
     setAssetDraftState({
-      value: snappedAssetAmount,
-      source: 'canonical',
+      value: finalizedDraft,
+      source: 'user',
       projected: true,
     });
     commitUsdAmount(nextUsdAmount || '0');
@@ -692,9 +709,8 @@ export const usePerpsProSizeInput = ({
       return usdAmount || '0';
     }
 
-    // Dirty asset drafts re-project against the live price. Once clean (after
-    // blur snap), use the committed USD so szDecimals snap does not re-round
-    // cents and change order sizing.
+    // A typed coin size re-projects against the live price. A canonical coin
+    // projection uses the committed USD.
     if (assetDraftState.source === 'user') {
       return getUsdFromAsset(assetDraft, effectivePrice) || '0';
     }
@@ -715,6 +731,9 @@ export const usePerpsProSizeInput = ({
 
   const onSliderValueChange = useCallback(
     (value: number) => {
+      if (sliderDisabledRef.current) {
+        return;
+      }
       const nextUsdAmount = clampSliderUsdAmount(value, maxPossibleAmount);
       const atMax = value >= maxPossibleAmount;
       sliderPreviewRef.current = nextUsdAmount;
@@ -758,6 +777,9 @@ export const usePerpsProSizeInput = ({
 
   const onSliderDragEnd = useCallback(
     (value: number) => {
+      if (sliderDisabledRef.current) {
+        return;
+      }
       const nextUsdAmount = clampSliderUsdAmount(value, maxPossibleAmount);
       const atMax = value >= maxPossibleAmount;
       if (keepSizeEmpty) {
@@ -873,6 +895,7 @@ export const usePerpsProSizeInput = ({
         maxPossibleAmount,
       ),
       maximumValue: Math.max(0, maxPossibleAmount),
+      disabled: sliderDisabled,
       onValueChange: onSliderValueChange,
       onDragEnd: onSliderDragEnd,
       onDragCancel: onSliderDragCancel,
@@ -884,6 +907,7 @@ export const usePerpsProSizeInput = ({
       onSliderDragCancel,
       onSliderDragEnd,
       onSliderValueChange,
+      sliderDisabled,
       sliderPreview,
     ],
   );
@@ -898,6 +922,14 @@ export const usePerpsProSizeInput = ({
       !isAtMaxAmount &&
       !keepSizeEmpty
         ? finalizeNumericTextInput(assetDraft)
+        : undefined,
+    typedAssetSize:
+      assetDraftState.source === 'user' &&
+      (showsAssetSize || hasAssetIntent) &&
+      sliderPreview === null &&
+      !isAtMaxAmount &&
+      !keepSizeEmpty
+        ? finalizeNumericTextInput(assetDraft) || undefined
         : undefined,
     isAtMaxAmount,
     commitPendingSliderPreview,

@@ -1,34 +1,15 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
-import type { BridgeToken } from '#app/components/UI/Bridge/types';
+import { usdcSolanaAsset } from '#app/components/UI/PayWith/constants';
 import type { SheetRef } from '#app/components/UI/Collectibles/components/Sheet';
 import { strings } from '../../../../locales/i18n';
 import { PayWithSheet } from './PayWithSheet';
 
-const mockToken: BridgeToken = {
-  symbol: 'USDC',
-  name: 'USD Coin',
-  address: '0xusdc',
-  chainId: '0x1',
-  decimals: 6,
-  balance: '100',
-  tokenFiatAmount: 100,
-};
+const mockToken = usdcSolanaAsset;
 
 jest.mock('#app/components/UI/Collectibles/components/Sheet', () => ({
   Sheet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-jest.mock('#app/components/UI/PayWith/TokenPickerList', () => ({
-  TokenPickerList: ({ onSelect }: { onSelect: (t: BridgeToken) => void }) => {
-    const { TouchableOpacity, Text } = jest.requireActual('react-native');
-    return (
-      <TouchableOpacity testID="pick-token" onPress={() => onSelect(mockToken)}>
-        <Text>USDC</Text>
-      </TouchableOpacity>
-    );
-  },
 }));
 
 const createRef = () => ({
@@ -37,13 +18,7 @@ const createRef = () => ({
 
 describe('PayWithSheet', () => {
   it('renders the sheet title', () => {
-    render(
-      <PayWithSheet
-        ref={createRef()}
-        selectedToken={null}
-        onSelect={jest.fn()}
-      />,
-    );
+    render(<PayWithSheet ref={createRef()} tokens={[]} onSelect={jest.fn()} />);
 
     expect(
       screen.getByText(strings('collectibles.buy_sheet.pay_with')),
@@ -54,9 +29,9 @@ describe('PayWithSheet', () => {
     const ref = createRef();
     const onSelect = jest.fn();
 
-    render(<PayWithSheet ref={ref} selectedToken={null} onSelect={onSelect} />);
+    render(<PayWithSheet ref={ref} tokens={[mockToken]} onSelect={onSelect} />);
 
-    fireEvent.press(screen.getByTestId('pick-token'));
+    fireEvent.press(screen.getByText(mockToken.metadata.name));
 
     expect(onSelect).toHaveBeenCalledWith(mockToken);
     expect(ref.current.dismiss).toHaveBeenCalled();

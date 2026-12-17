@@ -4,7 +4,7 @@ import { PredictError, PredictErrorCode } from '../errors';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import type { PredictVenueCapabilitiesUnavailableReason } from '../capabilities/types';
 import type { PredictVenueId } from '../types';
-import { getKalshiOnboardingStateFromKyc } from './accountReadiness';
+import { getKalshiOnboardingStateFromKyc } from '../accountReadiness';
 import { PREDICT_ANALYTICS_VENUES } from './sharedProperties';
 
 /** What the user was doing when a Venue was unavailable or an action was

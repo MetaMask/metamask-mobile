@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { renderHook } from '@testing-library/react-native';
+import { useQuery } from '@metamask/react-data-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
@@ -10,8 +11,13 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock('@tanstack/react-query', () => ({
+jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(),
+}));
+
+const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: jest.fn(),
 }));
 
 jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
@@ -20,6 +26,7 @@ jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
 
 const mockUseSelector = jest.mocked(useSelector);
 const mockUseQuery = jest.mocked(useQuery);
+const mockUseQueryClient = jest.mocked(useQueryClient);
 
 const VAULT_CONFIG = {
   boringVault: '0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa',
@@ -55,6 +62,10 @@ describe('useMoneyVaultComposition', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     setSelector();
+    mockUseQuery.mockReturnValue({ refetch: jest.fn() } as never);
+    mockUseQueryClient.mockReturnValue({
+      invalidateQueries: mockInvalidateQueries,
+    } as never);
   });
 
   it('uses the configured vault address and chain ID', () => {
@@ -70,11 +81,12 @@ describe('useMoneyVaultComposition', () => {
     expect(queryOptions.enabled).toBe(true);
   });
 
-  it('uses the shared query function without UI retries', () => {
+  it('delegates freshness and retries to the data service', () => {
     renderHook(() => useMoneyVaultComposition());
 
     expect(getQueryOptions()).not.toHaveProperty('queryFn');
-    expect(getQueryOptions()).toHaveProperty('retry', false);
+    expect(getQueryOptions()).not.toHaveProperty('staleTime');
+    expect(getQueryOptions()).not.toHaveProperty('retry');
   });
 
   it('combines valid configuration with caller enablement', () => {
@@ -97,5 +109,36 @@ describe('useMoneyVaultComposition', () => {
     renderHook(() => useMoneyVaultComposition());
 
     expect(getQueryOptions().enabled).toBe(false);
+  });
+
+  it('invalidates matching service and UI caches when refresh is called', async () => {
+    const { result } = renderHook(() => useMoneyVaultComposition());
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
+          VAULT_CONFIG.boringVault.toLowerCase(),
+          { chainId: 143 },
+        ],
+      },
+      { throwOnError: true },
+    );
+    expect(result.current).not.toHaveProperty('refetch');
+  });
+
+  it('does not invalidate caches when configuration is missing', async () => {
+    setSelector({});
+    const { result } = renderHook(() => useMoneyVaultComposition());
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
   });
 });

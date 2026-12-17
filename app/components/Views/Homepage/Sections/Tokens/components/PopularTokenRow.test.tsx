@@ -4,6 +4,7 @@ import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import PopularTokenRow from './PopularTokenRow';
 import type { PopularToken } from '../hooks/usePopularTokens';
 import { TokenDetailsSource } from '../../../../../UI/TokenDetails/constants/constants';
+import I18n from '../../../../../../../locales/i18n';
 
 const mockNavigate = jest.fn();
 const mockGoToBuy = jest.fn();
@@ -142,6 +143,37 @@ describe('PopularTokenRow', () => {
       // Price without trailing bullet (no "•" after it)
       expect(screen.getByText('$99.99')).toBeOnTheScreen();
       expect(screen.queryByText(/\$\d+\.\d+\s+•\s*$/)).toBeNull();
+    });
+
+    it('formats the price and change in the app language with a plain $', () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'es';
+      const token = createMockToken({ price: 1234.56, priceChange1d: 5.25 });
+
+      renderWithProvider(<PopularTokenRow token={token} />);
+
+      I18n.locale = originalLocale;
+      expect(screen.getByText(/^1234,56\s\$/)).toBeOnTheScreen();
+      expect(screen.getByText(/^\+5,25\s%$/)).toBeOnTheScreen();
+    });
+
+    it('reformats the price and change when the app language changes', () => {
+      const originalLocale = I18n.locale;
+      const token = createMockToken({ price: 1234.56, priceChange1d: 5.25 });
+      const { rerender } = renderWithProvider(
+        <PopularTokenRow token={token} />,
+      );
+      expect(screen.getByText(/^\$1,234\.56/)).toBeOnTheScreen();
+
+      try {
+        I18n.locale = 'es';
+        rerender(<PopularTokenRow token={token} />);
+
+        expect(screen.getByText(/^1234,56\s\$/)).toBeOnTheScreen();
+        expect(screen.getByText(/^\+5,25\s%$/)).toBeOnTheScreen();
+      } finally {
+        I18n.locale = originalLocale;
+      }
     });
 
     it('renders Buy button', () => {
