@@ -1,0 +1,1208 @@
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ActionListItem/ActionListItem.cjs b/node_modules/@metamask/design-system-react-native/dist/components/ActionListItem/ActionListItem.cjs
+index ac26604..1488c96 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ActionListItem/ActionListItem.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ActionListItem/ActionListItem.cjs
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.ActionListItem = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const Box_1 = require("../Box/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ActionListItem/ActionListItem.mjs b/node_modules/@metamask/design-system-react-native/dist/components/ActionListItem/ActionListItem.mjs
+index d77a013..5194450 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ActionListItem/ActionListItem.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ActionListItem/ActionListItem.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useCallback } from "react";
+ const React = $importDefault($React);
+ import { Pressable } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/AvatarBase/AvatarBase.cjs b/node_modules/@metamask/design-system-react-native/dist/components/AvatarBase/AvatarBase.cjs
+index ca1e45a..a83f70c 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/AvatarBase/AvatarBase.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/AvatarBase/AvatarBase.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.AvatarBase = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/AvatarBase/AvatarBase.mjs b/node_modules/@metamask/design-system-react-native/dist/components/AvatarBase/AvatarBase.mjs
+index c43ef39..f07de3e 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/AvatarBase/AvatarBase.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/AvatarBase/AvatarBase.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { AvatarBaseShape, AvatarBaseSize } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/AvatarGroup/AvatarGroup.cjs b/node_modules/@metamask/design-system-react-native/dist/components/AvatarGroup/AvatarGroup.cjs
+index 94238f8..d1d9385 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/AvatarGroup/AvatarGroup.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/AvatarGroup/AvatarGroup.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.AvatarGroup = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/AvatarGroup/AvatarGroup.mjs b/node_modules/@metamask/design-system-react-native/dist/components/AvatarGroup/AvatarGroup.mjs
+index 990631f..1e75339 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/AvatarGroup/AvatarGroup.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/AvatarGroup/AvatarGroup.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { AvatarBaseShape, AvatarGroupSize, AvatarGroupVariant, TextColor } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useCallback } from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/AvatarIcon/AvatarIcon.cjs b/node_modules/@metamask/design-system-react-native/dist/components/AvatarIcon/AvatarIcon.cjs
+index 2303c34..aabe8f6 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/AvatarIcon/AvatarIcon.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/AvatarIcon/AvatarIcon.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.AvatarIcon = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const AvatarBase_1 = require("../AvatarBase/index.cjs");
+ const Icon_1 = require("../Icon/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/AvatarIcon/AvatarIcon.mjs b/node_modules/@metamask/design-system-react-native/dist/components/AvatarIcon/AvatarIcon.mjs
+index 16f417c..be5303e 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/AvatarIcon/AvatarIcon.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/AvatarIcon/AvatarIcon.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { AvatarBaseShape, AvatarIconSeverity, AvatarIconSize } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { AvatarBase } from "../AvatarBase/index.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BadgeCount/BadgeCount.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BadgeCount/BadgeCount.cjs
+index 85f9a64..1b94fbb 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BadgeCount/BadgeCount.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BadgeCount/BadgeCount.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BadgeCount = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BadgeCount/BadgeCount.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BadgeCount/BadgeCount.mjs
+index 30e838a..2655015 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BadgeCount/BadgeCount.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BadgeCount/BadgeCount.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BadgeCountSize } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BadgeIcon/BadgeIcon.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BadgeIcon/BadgeIcon.cjs
+index 8510a65..3f73256 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BadgeIcon/BadgeIcon.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BadgeIcon/BadgeIcon.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BadgeIcon = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const Icon_1 = require("../Icon/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BadgeIcon/BadgeIcon.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BadgeIcon/BadgeIcon.mjs
+index ab7ba13..ebbc639 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BadgeIcon/BadgeIcon.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BadgeIcon/BadgeIcon.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { IconColor, IconSize } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BadgeStatus/BadgeStatus.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BadgeStatus/BadgeStatus.cjs
+index a19dda9..4841596 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BadgeStatus/BadgeStatus.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BadgeStatus/BadgeStatus.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BadgeStatus = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const BadgeStatus_constants_1 = require("./BadgeStatus.constants.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BadgeStatus/BadgeStatus.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BadgeStatus/BadgeStatus.mjs
+index 739d0ad..7d57dc9 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BadgeStatus/BadgeStatus.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BadgeStatus/BadgeStatus.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BadgeStatusSize } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BadgeWrapper/BadgeWrapper.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BadgeWrapper/BadgeWrapper.cjs
+index b105f0a..8de93a2 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BadgeWrapper/BadgeWrapper.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BadgeWrapper/BadgeWrapper.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BadgeWrapper = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const CIRCULAR_ANCHOR_EDGE_INSET = '7%';
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BadgeWrapper/BadgeWrapper.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BadgeWrapper/BadgeWrapper.mjs
+index 704c931..bbdc44f 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BadgeWrapper/BadgeWrapper.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BadgeWrapper/BadgeWrapper.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BadgeWrapperPosition, BadgeWrapperPositionAnchorShape } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BannerBase/BannerBase.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BannerBase/BannerBase.cjs
+index c929a79..b3eaad0 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BannerBase/BannerBase.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BannerBase/BannerBase.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BannerBase = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_tokens_1 = require("@metamask-previews/design-tokens");
++const design_tokens_1 = require("@metamask/design-tokens");
+ const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+ const Box_1 = require("../Box/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BannerBase/BannerBase.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BannerBase/BannerBase.mjs
+index 9f2d838..269c192 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BannerBase/BannerBase.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BannerBase/BannerBase.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BannerBaseActionButtonLayout, BoxAlignItems, BoxBackgroundColor, BoxFlexDirection, ButtonIconSize, ButtonSize, ButtonVariant, FontWeight, IconName, TextVariant } from "@metamask-previews/design-system-shared";
+-import { typography } from "@metamask-previews/design-tokens";
++import { typography } from "@metamask/design-tokens";
+ import $React, { useState } from "react";
+ const React = $importDefault($React);
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheet/BottomSheet.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheet/BottomSheet.cjs
+index 25fcd48..9a92986 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheet/BottomSheet.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheet/BottomSheet.cjs
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BottomSheet = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const react_native_safe_area_context_1 = require("react-native-safe-area-context");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheet/BottomSheet.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheet/BottomSheet.mjs
+index 8aee691..6599a98 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheet/BottomSheet.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheet/BottomSheet.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
+ const React = $importDefault($React);
+ import { BackHandler, KeyboardAvoidingView, Platform } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
+index 47f47d7..358260e 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
+@@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BottomSheetDialog = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
+-const design_tokens_1 = require("@metamask-previews/design-tokens");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
++const design_tokens_1 = require("@metamask/design-tokens");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const react_native_gesture_handler_1 = require("react-native-gesture-handler");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.cjs
+index d7d856c..5f69c55 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.cjs
+@@ -1,7 +1,7 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.DEFAULT_BOTTOMSHEETDIALOG_DISMISSTHRESHOLD = exports.DEFAULT_BOTTOMSHEETDIALOG_SWIPETHRESHOLD_DURATION = exports.DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION = void 0;
+-const design_tokens_1 = require("@metamask-previews/design-tokens");
++const design_tokens_1 = require("@metamask/design-tokens");
+ // Defaults
+ /**
+  * The animation duration used for initial render.
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.d.cts b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.d.cts
+index be2966b..9ad2a2f 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.d.cts
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.d.cts
+@@ -1,4 +1,4 @@
+-import { AnimationDuration } from "@metamask-previews/design-tokens";
++import { AnimationDuration } from "@metamask/design-tokens";
+ /**
+  * The animation duration used for initial render.
+  */
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.d.mts b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.d.mts
+index d2b527d..29e2942 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.d.mts
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.d.mts
+@@ -1,4 +1,4 @@
+-import { AnimationDuration } from "@metamask-previews/design-tokens";
++import { AnimationDuration } from "@metamask/design-tokens";
+ /**
+  * The animation duration used for initial render.
+  */
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.mjs
+index 0b49be5..cca18fa 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.constants.mjs
+@@ -1,4 +1,4 @@
+-import { AnimationDuration } from "@metamask-previews/design-tokens";
++import { AnimationDuration } from "@metamask/design-tokens";
+ // Defaults
+ /**
+  * The animation duration used for initial render.
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
+index 5cc980e..012f980 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
+@@ -4,8 +4,8 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { Theme, useTailwind, useTheme } from "@metamask-previews/design-system-twrnc-preset";
+-import { darkTheme, lightTheme } from "@metamask-previews/design-tokens";
++import { Theme, useTailwind, useTheme } from "@metamask/design-system-twrnc-preset";
++import { darkTheme, lightTheme } from "@metamask/design-tokens";
+ import $React, { forwardRef, useCallback, useMemo, useRef, useImperativeHandle } from "react";
+ const React = $importDefault($React);
+ import { View, Platform, KeyboardAvoidingView } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetFooter/BottomSheetFooter.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetFooter/BottomSheetFooter.cjs
+index 3c1eeaf..54810cf 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetFooter/BottomSheetFooter.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetFooter/BottomSheetFooter.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BottomSheetFooter = void 0;
+ // Third party dependencies.
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ // External dependencies.
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetFooter/BottomSheetFooter.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetFooter/BottomSheetFooter.mjs
+index fe80f5f..4698c4a 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetFooter/BottomSheetFooter.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetFooter/BottomSheetFooter.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ // Third party dependencies.
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.cjs
+index 803b465..2a1fdb6 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.cjs
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.BottomSheetOverlay = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const BottomSheetOverlay_constants_1 = require("./BottomSheetOverlay.constants.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.cjs
+index e004573..f24896d 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.cjs
+@@ -1,7 +1,7 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.DEFAULT_OVERLAY_ANIMATION_DURATION = void 0;
+-const design_tokens_1 = require("@metamask-previews/design-tokens");
++const design_tokens_1 = require("@metamask/design-tokens");
+ // Defaults
+ exports.DEFAULT_OVERLAY_ANIMATION_DURATION = design_tokens_1.AnimationDuration.Fast;
+ //# sourceMappingURL=BottomSheetOverlay.constants.cjs.map
+\ No newline at end of file
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.d.cts b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.d.cts
+index 5930cb3..b1fee1a 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.d.cts
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.d.cts
+@@ -1,3 +1,3 @@
+-import { AnimationDuration } from "@metamask-previews/design-tokens";
++import { AnimationDuration } from "@metamask/design-tokens";
+ export declare const DEFAULT_OVERLAY_ANIMATION_DURATION = AnimationDuration.Fast;
+ //# sourceMappingURL=BottomSheetOverlay.constants.d.cts.map
+\ No newline at end of file
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.d.mts b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.d.mts
+index 1a5413d..ad8d520 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.d.mts
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.d.mts
+@@ -1,3 +1,3 @@
+-import { AnimationDuration } from "@metamask-previews/design-tokens";
++import { AnimationDuration } from "@metamask/design-tokens";
+ export declare const DEFAULT_OVERLAY_ANIMATION_DURATION = AnimationDuration.Fast;
+ //# sourceMappingURL=BottomSheetOverlay.constants.d.mts.map
+\ No newline at end of file
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.mjs
+index 75f88d6..32ff043 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.constants.mjs
+@@ -1,4 +1,4 @@
+-import { AnimationDuration } from "@metamask-previews/design-tokens";
++import { AnimationDuration } from "@metamask/design-tokens";
+ // Defaults
+ export const DEFAULT_OVERLAY_ANIMATION_DURATION = AnimationDuration.Fast;
+ //# sourceMappingURL=BottomSheetOverlay.constants.mjs.map
+\ No newline at end of file
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.mjs
+index c03c8a7..250c6ea 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetOverlay/BottomSheetOverlay.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useEffect, useRef } from "react";
+ const React = $importDefault($React);
+ import { Animated, Easing, TouchableOpacity } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Box/Box.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Box/Box.cjs
+index 71f2037..e134dd3 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Box/Box.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Box/Box.cjs
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Box = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const Box_constants_1 = require("./Box.constants.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Box/Box.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Box/Box.mjs
+index 5850935..b381cc0 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Box/Box.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Box/Box.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { forwardRef } from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ButtonBase/ButtonBase.cjs b/node_modules/@metamask/design-system-react-native/dist/components/ButtonBase/ButtonBase.cjs
+index 981e1dd..698983d 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ButtonBase/ButtonBase.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ButtonBase/ButtonBase.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.ButtonBase = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+ const Box_1 = require("../Box/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ButtonBase/ButtonBase.mjs b/node_modules/@metamask/design-system-react-native/dist/components/ButtonBase/ButtonBase.mjs
+index 30cbc41..d60c034 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ButtonBase/ButtonBase.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ButtonBase/ButtonBase.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BoxAlignItems, BoxFlexDirection, ButtonBaseSize, FontWeight, TextColor } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useMemo } from "react";
+ const React = $importDefault($React);
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ButtonFilter/ButtonFilter.cjs b/node_modules/@metamask/design-system-react-native/dist/components/ButtonFilter/ButtonFilter.cjs
+index 685c9d3..6e8b6d7 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ButtonFilter/ButtonFilter.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ButtonFilter/ButtonFilter.cjs
+@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ };
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.ButtonFilter = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+ const ButtonBase_1 = require("../ButtonBase/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ButtonFilter/ButtonFilter.mjs b/node_modules/@metamask/design-system-react-native/dist/components/ButtonFilter/ButtonFilter.mjs
+index 6443328..f73b22f 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ButtonFilter/ButtonFilter.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ButtonFilter/ButtonFilter.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ButtonIcon/ButtonIcon.cjs b/node_modules/@metamask/design-system-react-native/dist/components/ButtonIcon/ButtonIcon.cjs
+index 44cca7a..ef94dae 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ButtonIcon/ButtonIcon.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ButtonIcon/ButtonIcon.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.ButtonIcon = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const Icon_1 = require("../Icon/index.cjs");
+ const ButtonAnimated_1 = require("../temp-components/ButtonAnimated/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ButtonIcon/ButtonIcon.mjs b/node_modules/@metamask/design-system-react-native/dist/components/ButtonIcon/ButtonIcon.mjs
+index 42553ac..1455821 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ButtonIcon/ButtonIcon.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ButtonIcon/ButtonIcon.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { IconColor, ButtonIconSize, ButtonIconVariant } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useState } from "react";
+ const React = $importDefault($React);
+ import { Icon } from "../Icon/index.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Card/Card.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Card/Card.cjs
+index 2e0dac7..4d3a65f 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Card/Card.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Card/Card.cjs
+@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ };
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Card = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const Card = ({ children, isInteractive = false, className, style, accessibilityRole, ...props }) => {
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Card/Card.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Card/Card.mjs
+index 2fbfe03..0bb5a7d 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Card/Card.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Card/Card.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { Pressable, View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Checkbox/Checkbox.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Checkbox/Checkbox.cjs
+index fdd4a1c..ea88e1f 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Checkbox/Checkbox.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Checkbox/Checkbox.cjs
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Checkbox = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Checkbox/Checkbox.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Checkbox/Checkbox.mjs
+index 05303bf..a4d2a72 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Checkbox/Checkbox.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Checkbox/Checkbox.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { forwardRef, useRef, useImperativeHandle, useCallback, useEffect } from "react";
+ const React = $importDefault($React);
+ import { Pressable, Animated, Easing } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/FilterButtonGroup/FilterButtonGroup.cjs b/node_modules/@metamask/design-system-react-native/dist/components/FilterButtonGroup/FilterButtonGroup.cjs
+index 5afe9e8..c1b59a5 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/FilterButtonGroup/FilterButtonGroup.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/FilterButtonGroup/FilterButtonGroup.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.FilterButtonGroup = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const FilterButtonGroup = ({ value, onChange, variant, children, className, style, contentContainerStyle, ...scrollRest }) => {
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/FilterButtonGroup/FilterButtonGroup.mjs b/node_modules/@metamask/design-system-react-native/dist/components/FilterButtonGroup/FilterButtonGroup.mjs
+index 84c1dd8..5e30abf 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/FilterButtonGroup/FilterButtonGroup.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/FilterButtonGroup/FilterButtonGroup.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { FilterButtonGroupContext } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useMemo } from "react";
+ const React = $importDefault($React);
+ import { ScrollView } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/HeaderBase/HeaderBase.cjs b/node_modules/@metamask/design-system-react-native/dist/components/HeaderBase/HeaderBase.cjs
+index 505431f..12d05a9 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/HeaderBase/HeaderBase.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/HeaderBase/HeaderBase.cjs
+@@ -36,7 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.HeaderBase = void 0;
+ // Third party dependencies.
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const react_native_safe_area_context_1 = require("react-native-safe-area-context");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/HeaderBase/HeaderBase.mjs b/node_modules/@metamask/design-system-react-native/dist/components/HeaderBase/HeaderBase.mjs
+index b22fb2d..cdd18b9 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/HeaderBase/HeaderBase.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/HeaderBase/HeaderBase.mjs
+@@ -6,7 +6,7 @@ function $importDefault(module) {
+ }
+ // Third party dependencies.
+ import { TextVariant } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useCallback, useState } from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.cjs b/node_modules/@metamask/design-system-react-native/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.cjs
+index dbbca49..1bc36e0 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.cjs
+@@ -38,7 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.HeaderStandardAnimated = void 0;
+ // Third party dependencies.
+-const design_tokens_1 = require("@metamask-previews/design-tokens");
++const design_tokens_1 = require("@metamask/design-tokens");
+ const react_1 = __importDefault(require("react"));
+ const react_native_reanimated_1 = __importStar(require("react-native-reanimated"));
+ // External dependencies.
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.mjs b/node_modules/@metamask/design-system-react-native/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.mjs
+index 9c78d67..a1951d2 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ // Third party dependencies.
+-import { AnimationDuration } from "@metamask-previews/design-tokens";
++import { AnimationDuration } from "@metamask/design-tokens";
+ import $React from "react";
+ const React = $importDefault($React);
+ import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from "react-native-reanimated";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/HeaderSubpage/HeaderSubpage.cjs b/node_modules/@metamask/design-system-react-native/dist/components/HeaderSubpage/HeaderSubpage.cjs
+index 9a23cfb..86930dc 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/HeaderSubpage/HeaderSubpage.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/HeaderSubpage/HeaderSubpage.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.HeaderSubpage = void 0;
+ // Third party dependencies.
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const react_native_safe_area_context_1 = require("react-native-safe-area-context");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/HeaderSubpage/HeaderSubpage.mjs b/node_modules/@metamask/design-system-react-native/dist/components/HeaderSubpage/HeaderSubpage.mjs
+index 68b4c78..b6d7e9b 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/HeaderSubpage/HeaderSubpage.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/HeaderSubpage/HeaderSubpage.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ // Third party dependencies.
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useMemo } from "react";
+ const React = $importDefault($React);
+ import { View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Icon/Icon.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Icon/Icon.cjs
+index 94ca66e..d742666 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Icon/Icon.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Icon/Icon.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Icon = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const Icon_assets_1 = require("./Icon.assets.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Icon/Icon.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Icon/Icon.mjs
+index 4a2ea15..643d68f 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Icon/Icon.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Icon/Icon.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { IconColor, IconSize } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { StyleSheet } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.cjs
+index eb6f9b3..0e2013f 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.cjs
+@@ -2,8 +2,8 @@
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Input = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
+-const design_tokens_1 = require("@metamask-previews/design-tokens");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
++const design_tokens_1 = require("@metamask/design-tokens");
+ const react_1 = require("react");
+ const react_native_1 = require("react-native");
+ const Text_constants_1 = require("../Text/Text.constants.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.constants.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.constants.cjs
+index 553a065..86e9ed2 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.constants.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.constants.cjs
+@@ -2,7 +2,7 @@
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.MAP_TEXT_VARIANT_INPUT_METRICS = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_tokens_1 = require("@metamask-previews/design-tokens");
++const design_tokens_1 = require("@metamask/design-tokens");
+ /**
+  * Typographic metrics for Input: same tokens as `text-*` utilities but **without** `lineHeight`.
+  * React Native `TextInput` aligns single-line text more predictably when line height is not set
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.constants.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.constants.mjs
+index 130223b..bc1859b 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.constants.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.constants.mjs
+@@ -1,5 +1,5 @@
+ import { TextVariant } from "@metamask-previews/design-system-shared";
+-import { typography } from "@metamask-previews/design-tokens";
++import { typography } from "@metamask/design-tokens";
+ /**
+  * Typographic metrics for Input: same tokens as `text-*` utilities but **without** `lineHeight`.
+  * React Native `TextInput` aligns single-line text more predictably when line height is not set
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.mjs
+index e329070..c36fbb9 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Input/Input.mjs
+@@ -1,6 +1,6 @@
+ import { FontFamily, TextVariant } from "@metamask-previews/design-system-shared";
+-import { Theme, useTailwind, useTheme } from "@metamask-previews/design-system-twrnc-preset";
+-import { darkTheme, lightTheme } from "@metamask-previews/design-tokens";
++import { Theme, useTailwind, useTheme } from "@metamask/design-system-twrnc-preset";
++import { darkTheme, lightTheme } from "@metamask/design-tokens";
+ import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
+ import { Platform, TextInput } from "react-native";
+ import { TWCLASSMAP_TEXT_VARIANT_FONTWEIGHT, TWCLASSMAP_TEXT_FONTWEIGHT } from "../Text/Text.constants.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/KeyValueRow/KeyValueRow.cjs b/node_modules/@metamask/design-system-react-native/dist/components/KeyValueRow/KeyValueRow.cjs
+index 3acb169..c809c58 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/KeyValueRow/KeyValueRow.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/KeyValueRow/KeyValueRow.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.KeyValueRow = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const Box_1 = require("../Box/index.cjs");
+ const ButtonIcon_1 = require("../ButtonIcon/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/KeyValueRow/KeyValueRow.mjs b/node_modules/@metamask/design-system-react-native/dist/components/KeyValueRow/KeyValueRow.mjs
+index 9b42231..69bb56d 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/KeyValueRow/KeyValueRow.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/KeyValueRow/KeyValueRow.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BoxAlignItems, BoxFlexDirection, ButtonIconSize, FontWeight, IconColor, KeyValueRowVariant, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { Box } from "../Box/index.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/KeyValueSelect/KeyValueSelect.cjs b/node_modules/@metamask/design-system-react-native/dist/components/KeyValueSelect/KeyValueSelect.cjs
+index c1d4cea..b8d9593 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/KeyValueSelect/KeyValueSelect.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/KeyValueSelect/KeyValueSelect.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.KeyValueSelect = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/KeyValueSelect/KeyValueSelect.mjs b/node_modules/@metamask/design-system-react-native/dist/components/KeyValueSelect/KeyValueSelect.mjs
+index 84e279a..85edcd7 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/KeyValueSelect/KeyValueSelect.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/KeyValueSelect/KeyValueSelect.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { SelectButtonSize, SelectButtonVariant } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { forwardRef } from "react";
+ const React = $importDefault($React);
+ import { Pressable } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ListItem/ListItem.cjs b/node_modules/@metamask/design-system-react-native/dist/components/ListItem/ListItem.cjs
+index 46a03cb..dddef4b 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ListItem/ListItem.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ListItem/ListItem.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.ListItem = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/ListItem/ListItem.mjs b/node_modules/@metamask/design-system-react-native/dist/components/ListItem/ListItem.mjs
+index dd8044c..acaa453 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/ListItem/ListItem.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/ListItem/ListItem.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BoxAlignItems, BoxFlexDirection, ContentVariant } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { Pressable } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/MainActionButton/MainActionButton.cjs b/node_modules/@metamask/design-system-react-native/dist/components/MainActionButton/MainActionButton.cjs
+index 9641bf4..53f0ec0 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/MainActionButton/MainActionButton.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/MainActionButton/MainActionButton.cjs
+@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ };
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.MainActionButton = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+ const Box_1 = require("../Box/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/MainActionButton/MainActionButton.mjs b/node_modules/@metamask/design-system-react-native/dist/components/MainActionButton/MainActionButton.mjs
+index f1922e0..8b1c691 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/MainActionButton/MainActionButton.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/MainActionButton/MainActionButton.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/RadioButton/RadioButton.cjs b/node_modules/@metamask/design-system-react-native/dist/components/RadioButton/RadioButton.cjs
+index e4623ae..793ff60 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/RadioButton/RadioButton.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/RadioButton/RadioButton.cjs
+@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ };
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.RadioButton = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/RadioButton/RadioButton.mjs b/node_modules/@metamask/design-system-react-native/dist/components/RadioButton/RadioButton.mjs
+index 6384e68..8fef651 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/RadioButton/RadioButton.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/RadioButton/RadioButton.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { View, TouchableOpacity } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/SectionHeader/SectionHeader.cjs b/node_modules/@metamask/design-system-react-native/dist/components/SectionHeader/SectionHeader.cjs
+index 0eb817b..d85a356 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/SectionHeader/SectionHeader.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/SectionHeader/SectionHeader.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.SectionHeader = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/SectionHeader/SectionHeader.mjs b/node_modules/@metamask/design-system-react-native/dist/components/SectionHeader/SectionHeader.mjs
+index 11f4d4d..b95f54f 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/SectionHeader/SectionHeader.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/SectionHeader/SectionHeader.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BoxAlignItems, BoxFlexDirection, IconColor, IconName, IconSize, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { Pressable } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Skeleton/Skeleton.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Skeleton/Skeleton.cjs
+index f559132..ee0bf47 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Skeleton/Skeleton.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Skeleton/Skeleton.cjs
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Skeleton = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const Skeleton = ({ height, width, children, hideChildren = false, style, childrenWrapperProps, animatedViewProps, className, autoPlay = true, ...props }) => {
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Skeleton/Skeleton.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Skeleton/Skeleton.mjs
+index 2e783f7..f03d022 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Skeleton/Skeleton.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Skeleton/Skeleton.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useEffect, useRef } from "react";
+ const React = $importDefault($React);
+ import { Animated, View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Slider/Slider.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Slider/Slider.cjs
+index 7e1d60d..e2cac51 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Slider/Slider.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Slider/Slider.cjs
+@@ -38,7 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Slider = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const react_native_gesture_handler_1 = require("react-native-gesture-handler");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Slider/Slider.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Slider/Slider.mjs
+index 58a28ef..291062b 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Slider/Slider.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Slider/Slider.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { FontWeight, TextColor, TextVariant, SliderMarkColor } from "@metamask-previews/design-system-shared";
+-import { getThemeColors, useTailwind, useTheme } from "@metamask-previews/design-system-twrnc-preset";
++import { getThemeColors, useTailwind, useTheme } from "@metamask/design-system-twrnc-preset";
+ import $React, { useCallback, useMemo } from "react";
+ const React = $importDefault($React);
+ import { Pressable } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Spinner/Spinner.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Spinner/Spinner.cjs
+index 6604890..9dfcb4d 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Spinner/Spinner.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Spinner/Spinner.cjs
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Spinner = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const Icon_1 = require("../Icon/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Spinner/Spinner.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Spinner/Spinner.mjs
+index 0e053eb..f8f67a1 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Spinner/Spinner.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Spinner/Spinner.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useEffect, useRef } from "react";
+ const React = $importDefault($React);
+ import { Animated, Easing, View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Switch/Switch.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Switch/Switch.cjs
+index cb30fbc..fa85fdf 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Switch/Switch.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Switch/Switch.cjs
+@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ };
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Switch = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const react_native_1 = require("react-native");
+ const Text_1 = require("../Text/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Switch/Switch.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Switch/Switch.mjs
+index db1e793..f357cad 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Switch/Switch.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Switch/Switch.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { Switch as RNSwitch, Platform, View } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Tag/Tag.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Tag/Tag.cjs
+index ef2108e..3e439c5 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Tag/Tag.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Tag/Tag.cjs
+@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Tag = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+ const Box_1 = require("../Box/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Tag/Tag.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Tag/Tag.mjs
+index b5b6f66..579219c 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Tag/Tag.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Tag/Tag.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { BoxAlignItems, BoxFlexDirection, FontWeight, TagSeverity, TextVariant } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React from "react";
+ const React = $importDefault($React);
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Text/Text.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Text/Text.cjs
+index 47153b5..76b2f3d 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Text/Text.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Text/Text.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Text = void 0;
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const Text_constants_1 = require("./Text.constants.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Text/Text.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Text/Text.mjs
+index 0640e88..b7d1e83 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Text/Text.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Text/Text.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ import { FontFamily, FontStyle, FontWeight, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { useMemo } from "react";
+ const React = $importDefault($React);
+ import { Text as RNText } from "react-native";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/TextArea/TextArea.cjs b/node_modules/@metamask/design-system-react-native/dist/components/TextArea/TextArea.cjs
+index effcd75..f473631 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/TextArea/TextArea.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/TextArea/TextArea.cjs
+@@ -1,7 +1,7 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.TextArea = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = require("react");
+ const react_native_1 = require("react-native");
+ const Input_1 = require("../Input/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/TextArea/TextArea.mjs b/node_modules/@metamask/design-system-react-native/dist/components/TextArea/TextArea.mjs
+index 8920e84..dec23ea 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/TextArea/TextArea.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/TextArea/TextArea.mjs
+@@ -1,4 +1,4 @@
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import { forwardRef, useCallback, useEffect, useState } from "react";
+ import { TextInput } from "react-native";
+ import { Input } from "../Input/index.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/TextField/TextField.cjs b/node_modules/@metamask/design-system-react-native/dist/components/TextField/TextField.cjs
+index c58ed9d..ebaf34d 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/TextField/TextField.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/TextField/TextField.cjs
+@@ -1,7 +1,7 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.TextField = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = require("react");
+ const react_native_1 = require("react-native");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/TextField/TextField.mjs b/node_modules/@metamask/design-system-react-native/dist/components/TextField/TextField.mjs
+index 1cc3277..2ec5aa9 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/TextField/TextField.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/TextField/TextField.mjs
+@@ -1,4 +1,4 @@
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import { forwardRef, useCallback, useState } from "react";
+ import { View } from "react-native";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/TextFieldSearch/TextFieldSearch.cjs b/node_modules/@metamask/design-system-react-native/dist/components/TextFieldSearch/TextFieldSearch.cjs
+index fa35307..c4cdb76 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/TextFieldSearch/TextFieldSearch.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/TextFieldSearch/TextFieldSearch.cjs
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ })();
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.TextFieldSearch = void 0;
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const ButtonIcon_1 = require("../ButtonIcon/index.cjs");
+ const Icon_1 = require("../Icon/index.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/TextFieldSearch/TextFieldSearch.mjs b/node_modules/@metamask/design-system-react-native/dist/components/TextFieldSearch/TextFieldSearch.mjs
+index 7a981b7..d5114e0 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/TextFieldSearch/TextFieldSearch.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/TextFieldSearch/TextFieldSearch.mjs
+@@ -4,7 +4,7 @@ function $importDefault(module) {
+     }
+     return module;
+ }
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { forwardRef, useCallback } from "react";
+ const React = $importDefault($React);
+ import { ButtonIcon, ButtonIconSize } from "../ButtonIcon/index.mjs";
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toast.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toast.cjs
+index 3a5ccf5..049fb66 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toast.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toast.cjs
+@@ -6,8 +6,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.Toast = void 0;
+ // Third party dependencies.
+ const design_system_shared_1 = require("@metamask-previews/design-system-shared");
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
+-const design_tokens_1 = require("@metamask-previews/design-tokens");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
++const design_tokens_1 = require("@metamask/design-tokens");
+ const react_1 = __importDefault(require("react"));
+ // External dependencies.
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toast.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toast.mjs
+index 8fb3269..deba09a 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toast.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toast.mjs
+@@ -6,8 +6,8 @@ function $importDefault(module) {
+ }
+ // Third party dependencies.
+ import { BoxBackgroundColor, BoxBorderColor, ButtonSize, IconSize, TextColor } from "@metamask-previews/design-system-shared";
+-import { Theme, useTheme } from "@metamask-previews/design-system-twrnc-preset";
+-import { lightTheme } from "@metamask-previews/design-tokens";
++import { Theme, useTheme } from "@metamask/design-system-twrnc-preset";
++import { lightTheme } from "@metamask/design-tokens";
+ import $React from "react";
+ const React = $importDefault($React);
+ // External dependencies.
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toaster.cjs b/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toaster.cjs
+index 59c0830..ac7e845 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toaster.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toaster.cjs
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.toast = exports.Toaster = void 0;
+ // Third party dependencies.
+-const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
++const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
+ const react_1 = __importStar(require("react"));
+ const react_native_1 = require("react-native");
+ const react_native_gesture_handler_1 = require("react-native-gesture-handler");
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toaster.mjs b/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toaster.mjs
+index d976eb3..a1afc8c 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toaster.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/Toast/Toaster.mjs
+@@ -5,7 +5,7 @@ function $importDefault(module) {
+     return module;
+ }
+ // Third party dependencies.
+-import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
++import { useTailwind } from "@metamask/design-system-twrnc-preset";
+ import $React, { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+ const React = $importDefault($React);
+ import { Dimensions, Platform } from "react-native";
