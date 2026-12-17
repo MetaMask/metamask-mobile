@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { NetworkConfiguration } from '@metamask/network-controller';
 import {
   TransactionEnvelopeType,

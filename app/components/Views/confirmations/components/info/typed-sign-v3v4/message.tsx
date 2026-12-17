@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Hex, isValidHexAddress } from '@metamask/utils';
+import { isValidHexAddress } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { View } from 'react-native';
 
 import { strings } from '../../../../../../../locales/i18n';

@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useCallback } from 'react';
 
 import { updateAtomicBatchData } from '../../../../../util/transaction-controller';

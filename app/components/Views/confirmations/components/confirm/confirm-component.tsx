@@ -43,7 +43,7 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import type { MoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import AnimatedSpinner, { SpinnerSize } from '../../../../UI/AnimatedSpinner';

@@ -4,7 +4,7 @@ import {
   TransactionMeta,
   UserFeeLevel,
 } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 import { updateTransactionGasFees } from '../../../../../util/transaction-controller';
 import type { AdvancedGasFeePreferences } from '../../../../../core/Engine/controllers/preferences-controller-types';

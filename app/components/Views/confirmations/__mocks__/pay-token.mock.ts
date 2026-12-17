@@ -1,5 +1,6 @@
 import type { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
-import type { CaipAssetType, Hex } from '@metamask/utils';
+import type { CaipAssetType } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { useSelector } from 'react-redux';
 import {
   buildAssetIdIndex,

@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { isAddress as isSolanaAddress } from '@solana/addresses';
 import { useCallback, useEffect, useRef, useState } from 'react';
 

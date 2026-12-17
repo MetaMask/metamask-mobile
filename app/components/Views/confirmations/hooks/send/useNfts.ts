@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { isAddress as isEvmAddress } from 'ethers/lib/utils';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import Engine from '../../../../../core/Engine';
 
 import { selectSelectedAccountGroup } from '../../../../../selectors/multichainAccounts/accountTreeController';

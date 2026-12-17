@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { BigNumber } from 'bignumber.js';
 
 import { RootState } from '../../../../../../../../../reducers';

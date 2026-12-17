@@ -4,7 +4,7 @@ import {
   type TransactionBatchMeta,
   TransactionStatus,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { cloneDeep } from 'lodash';
 import { toHex } from 'viem';
 import { stakingDepositConfirmationState } from '../../../../../util/test/confirm-data-helpers';

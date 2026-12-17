@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux';
 import { useCallback, useMemo } from 'react';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { EthAccountType } from '@metamask/keyring-api';
 import type { AccountGroupId } from '@metamask/account-api';
 import { getNetworkBadgeSource } from '../../utils/network';
