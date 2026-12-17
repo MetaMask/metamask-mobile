@@ -384,6 +384,7 @@ export const PerpsCloseAllPositionsViewSelectorsIDs = {
   PNL_VALUE: 'perps-close-all-positions-pnl-value',
   PNL_ROW: 'perps-close-all-positions-pnl-row',
   EXCHANGE_SELECTOR: 'perps-close-all-positions-exchange-selector',
+  LOADING_SKELETON: 'perps-close-all-positions-loading-skeleton',
 } as const;
 
 export const PerpsCancelAllOrdersViewSelectorsIDs = {
