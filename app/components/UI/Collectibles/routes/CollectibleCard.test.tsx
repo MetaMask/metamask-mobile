@@ -145,11 +145,8 @@ describe('CollectibleCard', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText(mockRevealedCard.name)).toBeOnTheScreen();
     expect(
-      screen.getByText(`${mockRevealedCard.year} ${mockRevealedCard.set}`),
-    ).toBeOnTheScreen();
-    expect(
       screen.getByText(
-        `PSA 10 · ${strings('collectibles.revealed_card.rarity.rare')}`,
+        `${mockRevealedCard.set} • ${strings('collectibles.revealed_card.rarity.rare')}`,
       ),
     ).toBeOnTheScreen();
     expect(screen.getByText(formatCurrency(37, 'USD'))).toBeOnTheScreen();

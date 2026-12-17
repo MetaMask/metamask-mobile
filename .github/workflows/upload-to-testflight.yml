@@ -47,6 +47,10 @@ on:
         required: false
         type: string
         default: ''
+    secrets:
+      AWS_ROLE_APPLE_TESTFLIGHT:
+        description: 'AWS role that reads the App Store Connect API keys from Secrets Manager'
+        required: true
 
 permissions:
   contents: read

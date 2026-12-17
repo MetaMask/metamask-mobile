@@ -711,4 +711,19 @@ it('renders and disables button when input is empty or missing required field');
 
 Always run tests after changes • Confirm all pass before commit • **Do not add new `toMatchSnapshot()` calls** — migrate existing ones to explicit assertions or `toMatchInlineSnapshot()` when touching a test file
 
+## CI Selective Unit Test Runs
+
+On pull requests and merge queue (`merge_group`) runs, the `unit-tests` CI job (`.github/scripts/selective-unit-tests.mjs`) invokes Jest directly with `--findRelatedTests --passWithNoTests` for the files changed relative to `HEAD^1` (PRs) or `merge_group.base_sha` (merge queue). On PRs, coverage is scoped via `--collectCoverageFrom` to changed non-test JS/TS files under `app/` so SonarCloud's New Code Coverage gate stays accurate without instrumenting the full repo; global `test:validate-coverage` runs only on full-suite runs.
+
+The full unit-test suite runs automatically on:
+
+- `main` (`push`) and other non-PR/non-merge_group runs
+- Any PR or merge-queue run with more than 500 changed files
+- Any PR or merge-queue run that deletes or renames a snapshot, code file, or non-mocked asset under `app/` or `locales/` (exempting `*.test.*`, `*.spec.*`, and mocked `.svg`/`.png`/`.mp4` files)
+- Any PR or merge-queue run that changes `jest*.{js,ts,json}`, `babel*.{js,ts,json}`, `.babelrc`, `scripts/react-compiler.js`, `tsconfig*.json`, `coverage-thresholds.json`, `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`, `patches/**`, `app/util/test/**`, `app/util/testUtils/**`, or `**/__mocks__/**`
+
+If the changed-file diff cannot be computed, that shard fails instead of switching to the full suite, so every shard keeps the same test list.
+
+**Limitation**: Jest's `--findRelatedTests` resolves static imports and `require()` calls only. Dynamic imports (e.g. `import(variable)`) and string-path references (e.g. `fs.readFileSync('...')`) are not detected by selective runs; those suites still run in the full suite on `main`.
+
 **Resources**: [Contributor docs](https://github.com/MetaMask/contributor-docs/blob/main/docs/testing/unit-testing.md) • [Jest Matchers](https://jestjs.io/docs/using-matchers) • [React Native Testing Library](https://testing-library.com/docs/react-native-testing-library/intro/)
