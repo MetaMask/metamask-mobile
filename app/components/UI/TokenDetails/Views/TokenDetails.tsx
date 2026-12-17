@@ -65,11 +65,15 @@ import TokenDetailsV1TabBar, {
   useTokenDetailsV1Tabs,
 } from '../components/TokenDetailsV1TabBar';
 import SecurityTab from '../components/V1/SecurityTab/SecurityTab';
+import { SduiOverviewSectionsContainer } from '../components/tabs/sdui/SduiOverviewSections';
+import { SduiSurface } from '../../sdui/SduiSurface';
+import { useTdpSduiSpec } from '../hooks/useTdpSduiSpec';
+import { selectSduiTokenDetailsEnabled } from '../../../../selectors/featureFlagController/sduiTokenDetails';
 import { useTokenDetailsSocialTabs } from '../hooks/useTokenDetailsSocialTabs';
 import TokenDetailsFeedTab from '../components/tabs/FeedTab';
 import TokenSecurityHoldersTab from '../components/tabs/TokenSecurityHoldersTab';
 import { TokenStatKey } from '../constants/tokenStats';
-import { Text, TextVariant } from '@metamask/design-system-react-native';
+import { Box, Text, TextVariant } from '@metamask/design-system-react-native';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 import type { SecurityRowKey } from '../components/V1/SecurityTab/SecurityTab.types';
 import { SECURITY_ATTRIBUTION_EXPLAINER } from '../components/V1/SecurityAttribution/SecurityAttribution';
@@ -526,8 +530,15 @@ const TokenDetails: React.FC<{
       topHolders,
       symbol: token.symbol,
     });
+  const isSduiEnabled = useSelector(selectSduiTokenDetailsEnabled);
+  const { data: tdpSdui } = useTdpSduiSpec({
+    assetId: caip19AssetId,
+    enabled: isSduiEnabled,
+  });
+  const effectiveTabConfigOrder =
+    isSduiEnabled && tdpSdui?.tabs ? tdpSdui.tabs : tabConfigOrder;
   const tabs = useMemo<TokenDetailsV1TabKey[]>(() => {
-    const visibleTabs = tabConfigOrder.filter((tab) => {
+    const visibleTabs = effectiveTabConfigOrder.filter((tab) => {
       if (tab === 'feed') return showFeedTab;
       if (tab === 'holders') return showHoldersTab;
       return true;
@@ -537,7 +548,7 @@ const TokenDetails: React.FC<{
       ...visibleTabs,
       ...coreTabs.filter((tab) => !visibleTabs.includes(tab)),
     ];
-  }, [showFeedTab, showHoldersTab, tabConfigOrder]);
+  }, [showFeedTab, showHoldersTab, effectiveTabConfigOrder]);
   const landingTab = tabs[0];
   const userPickedTabRef = useRef(false);
   const recordTabPick = useCallback((): void => {
@@ -850,7 +861,25 @@ const TokenDetails: React.FC<{
             }
             testID={TokenDetailsIds.tabPage('overview')}
           >
-            {overview}
+            {isSduiEnabled && caip19AssetId ? (
+              <Box className="px-4 pb-6 pt-5">
+                <SduiOverviewSectionsContainer
+                  assetId={caip19AssetId}
+                  vsCurrency={currentCurrency}
+                  balanceState={{
+                    asset: token,
+                    tokenName: token.name || token.symbol,
+                    mainBalance: fiatBalance ?? '',
+                    secondaryBalance: tokenFormattedBalance,
+                    privacyMode,
+                  }}
+                  onCopyAddress={handleCopyAddress}
+                  fallback={overview}
+                />
+              </Box>
+            ) : (
+              overview
+            )}
             <ActivitySection token={token} includeNonEvm showEvmFooter />
           </View>
           {showFeedTab && caip19AssetId !== null && mountedTabs.has('feed') && (
@@ -887,14 +916,28 @@ const TokenDetails: React.FC<{
           )}
           {selectedTab === 'security' && (
             <View testID={TokenDetailsIds.tabPage('security')}>
-              <SecurityTab
-                facts={securityFacts}
-                stats={tokenStats}
-                onExplain={handleExplain}
-                onOpenContractDetails={openContractDetails}
-                onExplainAttribution={handleExplainAttribution}
-                fetchedMinutesAgo={fetchedMinutesAgo}
-              />
+              {isSduiEnabled && tdpSdui?.securitySpec ? (
+                <SduiSurface
+                  spec={tdpSdui.securitySpec}
+                  className="px-4 pb-6 pt-4"
+                  handlers={{
+                    explainRow: (params) => {
+                      if (typeof params?.rowKey === 'string') {
+                        handleExplain(params.rowKey as SecurityRowKey);
+                      }
+                    },
+                  }}
+                />
+              ) : (
+                <SecurityTab
+                  facts={securityFacts}
+                  stats={tokenStats}
+                  onExplain={handleExplain}
+                  onOpenContractDetails={openContractDetails}
+                  onExplainAttribution={handleExplainAttribution}
+                  fetchedMinutesAgo={fetchedMinutesAgo}
+                />
+              )}
             </View>
           )}
         </View>

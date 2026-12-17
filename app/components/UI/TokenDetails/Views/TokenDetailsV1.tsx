@@ -59,6 +59,9 @@ import ShareTokenBottomSheet from '../components/ShareTokenBottomSheet';
 import { SECURITY_ATTRIBUTION_EXPLAINER } from '../components/V1/SecurityAttribution/SecurityAttribution';
 import SecuritySocialSection from '../components/V1/SecuritySocialSection/SecuritySocialSection';
 import SecurityTab from '../components/V1/SecurityTab/SecurityTab';
+import { SduiSurface } from '../../sdui/SduiSurface';
+import { useTdpSduiSpec } from '../hooks/useTdpSduiSpec';
+import { selectSduiTokenDetailsEnabled } from '../../../../selectors/featureFlagController/sduiTokenDetails';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 import type { SecurityRowKey } from '../components/V1/SecurityTab/SecurityTab.types';
 import StatBar from '../components/V1/StatBar/StatBar';
@@ -559,9 +562,16 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   // layout be reshuffled without a release. It only ever takes tabs away: a
   // tab it lists still has to clear the two gates above.
   const tabConfigOrder = useSelector(selectMemecoinTdpV1TabConfigOrder);
+  const isSduiEnabled = useSelector(selectSduiTokenDetailsEnabled);
+  const { data: tdpSdui } = useTdpSduiSpec({
+    assetId: caip19AssetId,
+    enabled: isSduiEnabled,
+  });
+  const effectiveTabConfigOrder =
+    isSduiEnabled && tdpSdui?.tabs ? tdpSdui.tabs : tabConfigOrder;
 
   const visibleTabs = useMemo<TokenDetailsV1TabKey[]>(() => {
-    const tabs = tabConfigOrder.filter((tab) => {
+    const tabs = effectiveTabConfigOrder.filter((tab) => {
       if (tab === 'feed') {
         return showSocialTabs;
       }
@@ -575,7 +585,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     // strand the reader on an empty tab strip with no panel under it. Overview
     // is the backstop because it is the one tab no gate can take away.
     return tabs.length > 0 ? tabs : [FALLBACK_TAB];
-  }, [tabConfigOrder, showHoldersTab, showSocialTabs]);
+  }, [effectiveTabConfigOrder, showHoldersTab, showSocialTabs]);
   // Whichever tab survives first is where the page lands, so reordering the
   // config moves the landing tab with it. An empty feed still keeps its tab;
   // an empty holders list does not.
@@ -717,7 +727,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
         );
       }
       if (tab === 'security') {
-        return (
+        const nativeSecurityTab = (
           <SecurityTab
             facts={securityFacts}
             stats={tokenStats}
@@ -727,6 +737,24 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
             fetchedMinutesAgo={securityFetchedMinutesAgo}
           />
         );
+
+        if (isSduiEnabled && tdpSdui?.securitySpec) {
+          return (
+            <SduiSurface
+              spec={tdpSdui.securitySpec}
+              className="px-4 pb-6 pt-4"
+              handlers={{
+                explainRow: (params) => {
+                  if (typeof params?.rowKey === 'string') {
+                    handleRowExplain(params.rowKey as SecurityRowKey);
+                  }
+                },
+              }}
+            />
+          );
+        }
+
+        return nativeSecurityTab;
       }
       if (tab === 'feed' && showSocialTabs && caip19AssetId) {
         return (
@@ -760,6 +788,8 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
       handleAttributionPress,
       handleOpenContractSecurity,
       showSocialTabs,
+      isSduiEnabled,
+      tdpSdui?.securitySpec,
       hasBalanceValue,
       handleFeedEmptyChange,
       handleFeedCopyTrade,
