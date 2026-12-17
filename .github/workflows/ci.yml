@@ -1539,7 +1539,7 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=12288
           CV_SHARDS_JSON: ${{ needs.select-component-view-tests.outputs.shards_json }}
-          SHARD_INDEX: $SHARD
+          SHARD_INDEX: ${{ matrix.shard }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
