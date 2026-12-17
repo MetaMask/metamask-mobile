@@ -5,6 +5,9 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import Engine from '../../../../../core/Engine';
+import { brandColor, darkTheme, lightTheme } from '@metamask/design-tokens';
+import { StyleSheet } from 'react-native';
+import { AppThemeKey, type Theme } from '../../../../../util/theme/models';
 import { act, waitFor, within } from '@testing-library/react-native';
 import kalshiTennisMatch from '../../contracts/v1/fixtures/kalshi-tennis-match.json';
 import { parsePredictEvent } from '../../contracts/v1/marketData';
@@ -73,11 +76,19 @@ const serveEvent = (event: PredictEvent): void => {
   );
 };
 
-const renderMatch = async (event: PredictEvent) => {
+const darkAppTheme: Theme = {
+  colors: darkTheme.colors,
+  themeAppearance: AppThemeKey.dark,
+  typography: darkTheme.typography,
+  shadows: darkTheme.shadows,
+  brandColors: brandColor,
+};
+
+const renderMatch = async (event: PredictEvent, theme?: Theme) => {
   serveEvent(event);
   const view = renderPredictEventScreen(
     { venueId, eventId: event.id, titleSnapshot: event.title },
-    { remoteFeatureFlags: KALSHI_ENABLED },
+    { remoteFeatureFlags: KALSHI_ENABLED, theme },
   );
   const header = await view.findByTestId(
     PredictEventScreenTestIds.TENNIS_HEADER,
@@ -145,6 +156,63 @@ describe('PredictEventScreen tennis match', () => {
       ).props.contentFit,
     ).toBe('cover');
   });
+
+  it('shows the status first and the tournament in capitals below it', async () => {
+    const { header } = await renderMatch(liveMatch);
+
+    const status = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_STATUS,
+    );
+    const tournament = within(header).getByTestId(
+      PredictEventScreenTestIds.TENNIS_TOURNAMENT,
+    );
+    const texts = within(header).getAllByText(/^(LIVE|M25 Monastir)/u);
+
+    expect(texts).toEqual([status, tournament]);
+    expect(tournament).toHaveStyle({ textTransform: 'uppercase' });
+  });
+
+  it('centers the status and the tournament over the scoreboard', async () => {
+    const { header } = await renderMatch(liveMatch);
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.TENNIS_LABELS),
+    ).toHaveStyle({ alignItems: 'center' });
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.TENNIS_STATUS_ROW),
+    ).toHaveStyle({ justifyContent: 'center' });
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.TENNIS_TOURNAMENT),
+    ).toHaveStyle({ textAlign: 'center' });
+  });
+
+  it('draws the scoreboard on the screen background, without a card', async () => {
+    const { header } = await renderMatch(liveMatch);
+
+    const backgrounds = [
+      header,
+      ...within(header).UNSAFE_queryAllByProps({ accessible: true }),
+    ].map((node) => StyleSheet.flatten(node.props.style)?.backgroundColor);
+
+    expect(backgrounds).not.toContain(lightTheme.colors.background.muted);
+  });
+
+  it.each([
+    ['light', undefined, lightTheme.colors.icon.muted],
+    ['dark', darkAppTheme, darkTheme.colors.icon.muted],
+  ])(
+    'keeps the points divider a visible grey in %s mode',
+    async (_mode, theme, grey) => {
+      const { header } = await renderMatch(liveMatch, theme);
+
+      expect(
+        within(header).getByTestId(
+          PredictEventScreenTestIds.tennisPointsDivider('home'),
+          HIDDEN,
+        ),
+      ).toHaveStyle({ backgroundColor: grey });
+    },
+  );
 
   it('lists the first Player first and reads each row as one label', async () => {
     const { header } = await renderMatch(liveMatch);

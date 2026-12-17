@@ -180,15 +180,16 @@ _signing_flask_uat: &signing_flask_uat
 #   Setup:   rc, exp, dev, beta: [main]. Internal stays off until its App Store Connect app,
 #            iOS signing secrets (see _signing_internal_rc)
 #            and Firebase apps exist.
-#   Phase 0: rc, exp, dev, beta: [main, internal]
+#   Phase 0: exp, beta: [main, internal]; rc, dev: [main]. Internal testers move to beta
+#            instead of rc, so rc stays on MetaMask only.
 #   Phase 1: rc: [main]; exp, dev, beta: [internal]
 #   Phase 2: rc, exp, dev, beta: [internal]; main ships production only
 # validate-build-config.js rejects a list without main until CI can skip main uploads (Phase 1).
 distribution:
   rc: [main]
-  exp: [main]
+  exp: [main, internal]
   dev: [main]
-  beta: [main]
+  beta: [main, internal]
 
 # =============================================================================
 # Build Configurations

@@ -19,12 +19,7 @@ import OAuthService from '../../../../../../core/OAuthService/OAuthService';
 import { selectIsPna25Acknowledged } from '../../../../../../selectors/legalNotices';
 import { storePna25Acknowledged } from '../../../../../../actions/legalNotices';
 
-const { InteractionManager, Alert, Linking } =
-  jest.requireActual('react-native');
-
-InteractionManager.runAfterInteractions = jest.fn(async (callback) =>
-  callback(),
-);
+const { Alert, Linking } = jest.requireActual('react-native');
 
 const mockAlert = jest.fn();
 Alert.alert = mockAlert;
