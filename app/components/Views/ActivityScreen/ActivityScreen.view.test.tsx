@@ -1933,47 +1933,23 @@ describeForPlatforms('ActivityScreen — limit orders', () => {
 });
 
 describeForPlatforms('ActivityScreen — perps funds', () => {
-  let perpsController: PerpsControllerOverviewStubs;
+  let overview: ReturnType<typeof stubPerpsOverviewEngine>;
 
   beforeEach(() => {
-    ({ perpsController } = stubPerpsOverviewEngine());
+    overview = stubPerpsOverviewEngine();
     setupAccountsTransactionsApiMock([]);
   });
 
   afterEach(() => {
-    restorePerpsOverviewEngine(perpsController);
+    restorePerpsOverviewEngine(overview.perpsController);
     clearAccountsTransactionsApiMocks();
   });
 
-  it('shows venue badges on deposits and withdrawals from exchange history', async () => {
-    const { provider, seed } = stubPerpsOverviewEngine();
-    provider.getUserHistory.mockResolvedValue([
-      { ...seed.userHistory[0], providerId: 'hyperliquid' },
-      { ...seed.userHistory[1], providerId: 'lighter' },
-    ]);
-    const { getByLabelText } = renderPerpsOverview(
-      PerpsActivityFilter.Deposits,
-      'aggregated',
-    );
-
-    await waitFor(() => {
-      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
-      expect(getByLabelText('Lighter')).toBeOnTheScreen();
-    });
-  });
-
-  it('opens the right venue details for shared ledger hashes and prefers the known on-chain link', async () => {
-    const { provider, seed } = stubPerpsOverviewEngine();
-    const hash = `0x${'a'.repeat(64)}`;
-    const deposit = { ...seed.userHistory[0], txHash: hash };
-    provider.getUserHistory.mockResolvedValue([
-      { ...deposit, providerId: 'hyperliquid' },
-      { ...deposit, providerId: 'lighter' },
-    ]);
-    const { findByTestId, findByText } = renderActivityScreenViewWithRoutes({
-      state: initialStateActivityWithPerpsDetails([
-        buildActivityCvPerpsPayTransaction(hash),
-      ]).build(),
+  const renderWithDepositDetails = (walletHash?: string) =>
+    renderActivityScreenViewWithRoutes({
+      state: initialStateActivityWithPerpsDetails(
+        walletHash ? [buildActivityCvPerpsPayTransaction(walletHash)] : [],
+      ).build(),
       params: {
         initialTypeFilter: ActivityTypeFilter.Perps,
         initialPerpsFilter: PerpsActivityFilter.Deposits,
@@ -1990,19 +1966,64 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
       ],
     });
 
+  it('shows venue badges on deposits and withdrawals from exchange history', async () => {
+    const { provider, seed } = overview;
+    provider.getUserHistory.mockResolvedValue([
+      { ...seed.userHistory[0], providerId: 'hyperliquid' },
+      { ...seed.userHistory[1], providerId: 'lighter' },
+    ]);
+    const { getByLabelText } = renderPerpsOverview(
+      PerpsActivityFilter.Deposits,
+      'aggregated',
+    );
+
+    await waitFor(() => {
+      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(getByLabelText('Lighter')).toBeOnTheScreen();
+    });
+  });
+
+  it('opens the correct venue details when ledger hashes match', async () => {
+    const { provider, seed } = overview;
+    const deposit = seed.userHistory[0];
+    provider.getUserHistory.mockResolvedValue([
+      { ...deposit, providerId: 'hyperliquid' },
+      { ...deposit, providerId: 'lighter' },
+    ]);
+    const { findByTestId, findByText } = renderWithDepositDetails();
+
     fireEvent.press(
       await findByTestId(
         activityListRowTitleTestId(`deposit-lighter-${deposit.id}`),
       ),
     );
+
     expect(await findByText('Lighter')).toBeOnTheScreen();
+  });
+
+  it('prefers the on-chain explorer link for a ledger deposit that matches a wallet transaction', async () => {
+    const { provider, seed } = overview;
+    const hash = `0x${'a'.repeat(64)}`;
+    const deposit = {
+      ...seed.userHistory[0],
+      txHash: hash,
+      providerId: 'lighter',
+    };
+    provider.getUserHistory.mockResolvedValue([deposit]);
+    const { findByTestId, findByText } = renderWithDepositDetails(hash);
+    fireEvent.press(
+      await findByTestId(
+        activityListRowTitleTestId(`deposit-lighter-${deposit.id}`),
+      ),
+    );
 
     fireEvent.press(
       await findByText(strings('activity_details.view_on_block_explorer')),
     );
+
     expect(
       await findByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
-    ).toHaveTextContent(/arbiscan\.io\/tx\/0x[a-f0-9]{64}/);
+    ).toHaveTextContent(`https://arbiscan.io/tx/${hash}`, { exact: false });
   });
 
   it('shows Account funded and Perps withdrawal under Perps Deposits after load, and hides a Perps trade', async () => {
