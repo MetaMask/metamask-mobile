@@ -34,7 +34,10 @@ import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { formatPerpsBalance } from '../../utils/formatUtils';
 import { getPerpsBalanceBreakdown } from '../../utils/perpsBalanceBreakdown';
-import { formatAccountPnl } from '../../utils/positionDisplay';
+import {
+  formatAccountPnl,
+  getAccountPnlColor,
+} from '../../utils/positionDisplay';
 import PerpsBottomSheetTooltip from '../PerpsBottomSheetTooltip';
 import { PerpsInlineInfoScreen } from '../PerpsInlineInfoScreen/PerpsInlineInfoScreen';
 import { PerpsBalanceBottomSheetSelectorsIDs } from '../../Perps.testIds';
@@ -128,14 +131,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   const pnlValue =
     unrealizedPnl === undefined ? undefined : parseFloat(unrealizedPnl);
 
-  const pnlColor =
-    privacyMode || pnlValue === undefined
-      ? TextColor.TextDefault
-      : pnlValue > 0
-        ? TextColor.SuccessDefault
-        : pnlValue < 0
-          ? TextColor.ErrorDefault
-          : TextColor.TextDefault;
+  const pnlColor = getAccountPnlColor(pnlValue, privacyMode);
 
   const handleClose = useCallback(() => {
     bottomSheetRef.current?.onCloseBottomSheet();

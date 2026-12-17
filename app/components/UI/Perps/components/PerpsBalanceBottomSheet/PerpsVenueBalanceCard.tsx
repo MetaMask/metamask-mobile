@@ -22,7 +22,10 @@ import {
   VENUE_UNFUNDED_PNL,
 } from '../../utils/perpsBalanceBreakdown';
 import { formatPerpsBalance } from '../../utils/formatUtils';
-import { formatAccountPnl } from '../../utils/positionDisplay';
+import {
+  formatAccountPnl,
+  getAccountPnlColor,
+} from '../../utils/positionDisplay';
 import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
 import PerpsProviderLogos from '../PerpsProviderLogos';
 import PerpsCrossMarginSummary, {
@@ -30,16 +33,6 @@ import PerpsCrossMarginSummary, {
 } from './PerpsCrossMarginSummary';
 
 const VENUE_CARD_LOGO_SIZE = PERPS_AVAILABLE_BALANCE_LOGO_SIZE * 2;
-
-const getPnlColor = (
-  unrealizedPnl: number,
-  privacyMode: boolean,
-): TextColor => {
-  if (privacyMode) return TextColor.TextDefault;
-  if (unrealizedPnl > 0) return TextColor.SuccessDefault;
-  if (unrealizedPnl < 0) return TextColor.ErrorDefault;
-  return TextColor.TextDefault;
-};
 
 interface VenueHeaderProps {
   providerId: PerpsProviderType;
@@ -160,7 +153,7 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
             <SensitiveText
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
-              color={getPnlColor(unrealizedPnl, privacyMode)}
+              color={getAccountPnlColor(unrealizedPnl, privacyMode)}
               isHidden={privacyMode}
               length={SensitiveTextLength.Short}
               testID={getPerpsBalanceVenueSelector.pnl(providerId)}
