@@ -138,6 +138,8 @@ const newOverrides = [
       'app/components/UI/PredictNext/adapters/remote/KalshiOnboardingClient.test.ts',
       'app/components/UI/PredictNext/adapters/remote/kalshiOnboardingSigner.ts',
       'app/components/UI/PredictNext/adapters/remote/kalshiOnboardingSigner.test.ts',
+      'app/components/UI/PredictNext/auth/venueSigningProfiles.ts',
+      'app/components/UI/PredictNext/auth/venueSigningProfiles.defaultResolver.test.ts',
       'app/components/UI/PredictNext/config/predictClusterUrls.ts',
       'app/core/Engine/controllers/sentinel-api-service-init.test.ts',
       'app/core/coreBackendApiUrls.ts',

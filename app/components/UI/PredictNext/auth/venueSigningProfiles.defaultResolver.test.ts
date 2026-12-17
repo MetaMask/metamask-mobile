@@ -24,7 +24,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (override !== undefined) process.env.MM_PREDICT_API_URL = override;
+  if (override === undefined) delete process.env.MM_PREDICT_API_URL;
+  else process.env.MM_PREDICT_API_URL = override;
   global.fetch = original;
   jest.useRealTimers();
 });
@@ -40,6 +41,7 @@ const setup = async () => {
   const kalshi = { enabled: true, signingProfile: pin };
   let cacheTimestamp = Date.now();
   const refresh = jest.fn(async () => {
+    await Promise.resolve();
     cacheTimestamp = Date.now();
   });
   const isBasicFunctionalityEnabled = jest.fn(() => true);
@@ -139,4 +141,22 @@ it('reports an invalid pin separately from an expired flag', async () => {
   expect(jest.mocked(Logger.log).mock.calls).toEqual([
     ['PredictNext: venue profile refused', 'authorization_unavailable'],
   ]);
+});
+
+it('keeps API overrides out of the official profile store', async () => {
+  process.env.MM_PREDICT_API_URL = 'https://predict.example';
+  await setup();
+  const { VenueProfileStore } = await import('./venueProfileStore');
+  expect(VenueProfileStore).not.toHaveBeenCalled();
+});
+
+it('shares a flag refresh through cache publication across concurrent callers', async () => {
+  const { resolver, refresh, snapshot } = await setup();
+  jest.advanceTimersByTime(60 * 60 * 1000);
+  const results = await Promise.all([
+    resolver.ensureVenueProfile(),
+    resolver.ensureVenueProfile(),
+  ]);
+  expect(results).toEqual([snapshot, snapshot]);
+  expect(refresh).toHaveBeenCalledTimes(1);
 });

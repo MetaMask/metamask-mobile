@@ -249,6 +249,17 @@ describe('selectSigningProfilePin', () => {
     expect(selectPredictConfig(state)).toMatchObject(flagged(undefined));
   });
 
+  it('refuses an incomplete controller state without remote flags', () => {
+    const flags = createState(flagged(pin), undefined, Date.now()).engine
+      .backgroundState.RemoteFeatureFlagController;
+    expect(
+      selectSigningProfilePin({
+        ...flags,
+        remoteFeatureFlags: undefined,
+      } as unknown as typeof flags),
+    ).toBeUndefined();
+  });
+
   it('rejects local overrides, missing and future timestamps and disabled rollout', () => {
     const remote = flagged(pin);
     for (const state of [

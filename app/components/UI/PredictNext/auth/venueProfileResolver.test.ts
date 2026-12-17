@@ -113,6 +113,64 @@ describe('VenueProfileResolver', () => {
     }
   });
 
+  it('keeps a shared download alive until the last caller times out', async () => {
+    jest.useFakeTimers();
+    try {
+      const fetchProfile = jest.fn(
+        async ({ signal }: { signal?: AbortSignal }) =>
+          new Promise<Uint8Array>((resolve, reject) => {
+            signal?.addEventListener('abort', () =>
+              reject(new Error('aborted')),
+            );
+            setTimeout(() => resolve(bytes(TEST_VENUE_PROFILE_RAW)), 6000);
+          }),
+      );
+      const refreshFlags = jest.fn().mockImplementationOnce(
+        async () =>
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, 6000);
+          }),
+      );
+      const resolver = new VenueProfileResolver({
+        profileId: id,
+        getPin: () => v1,
+        client: { fetchProfile },
+        refreshFlags,
+        log: jest.fn(),
+      });
+      const first = resolver.ensure();
+      await jest.advanceTimersByTimeAsync(7000);
+      const second = resolver.ensure();
+      await jest.advanceTimersByTimeAsync(5000);
+      await expect(first).resolves.toBeUndefined();
+      await expect(second).resolves.toMatchObject({ version: 1 });
+      expect(fetchProfile).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('retries a rejected cache load without losing the persisted floor', async () => {
+    const store = new VenueProfileStore({ environment: 'dev', profileId: id });
+    const load = jest
+      .spyOn(store, 'load')
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValue({ floor: 2 });
+    const { fetchProfile, getPin, log } = setup();
+    const resolver = new VenueProfileResolver({
+      profileId: id,
+      getPin,
+      store,
+      client: { fetchProfile },
+      log,
+    });
+    await expect(resolver.ensure()).resolves.toBeUndefined();
+    await expect(resolver.ensure()).resolves.toBeUndefined();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(fetchProfile).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(expect.any(String), 'profile_below_floor');
+  });
+
   it('ignores a download that loses authorization in flight', async () => {
     const { resolver, getPin, fetchProfile } = setup();
     fetchProfile.mockImplementationOnce(async () => {

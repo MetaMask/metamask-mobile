@@ -41,7 +41,7 @@ export const selectSigningProfilePin = (
   ) {
     return undefined;
   }
-  const config = parsePredictConfig(flags.remoteFeatureFlags.predictConfig);
+  const config = parsePredictConfig(flags.remoteFeatureFlags?.predictConfig);
   const { kalshi } = config.venues;
   return config.enabled && kalshi.enabled ? kalshi.signingProfile : undefined;
 };

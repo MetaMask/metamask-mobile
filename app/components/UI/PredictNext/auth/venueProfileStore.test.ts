@@ -55,6 +55,17 @@ describe('venueProfileStore', () => {
     await expect(storeWith(storage).load()).resolves.toEqual(saved);
   });
 
+  it('keeps the floor but ignores old profile and revocation fields when raw is absent', async () => {
+    const storage = memoryStorage(
+      JSON.stringify({
+        floor: 2,
+        profiles: { 1: TEST_VENUE_PROFILE_RAW },
+        revokedRaw: '{}',
+      }),
+    );
+    await expect(storeWith(storage).load()).resolves.toEqual({ floor: 2 });
+  });
+
   it('returns undefined for a missing or corrupt cache entry', async () => {
     await expect(storeWith(memoryStorage()).load()).resolves.toBeUndefined();
     await expect(

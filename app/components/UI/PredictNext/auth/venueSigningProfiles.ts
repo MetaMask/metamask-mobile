@@ -518,7 +518,12 @@ const matches = (
 export class VenueProfileResolver {
   readonly #options: VenueProfileResolverOptions;
   #loading?: Promise<void>;
-  #pending?: { pin: SigningProfilePin; request: Promise<void> };
+  #pending?: {
+    pin: SigningProfilePin;
+    request: Promise<void>;
+    controller: AbortController;
+    waiters: number;
+  };
   #refused?: { pin: SigningProfilePin; at: number };
   #saving = Promise.resolve();
   #floor = 0;
@@ -556,7 +561,10 @@ export class VenueProfileResolver {
   }
 
   async #loadOnce(): Promise<void> {
-    this.#loading ??= this.#load();
+    this.#loading ??= this.#load().catch((error: unknown) => {
+      this.#loading = undefined;
+      throw error;
+    });
     return this.#loading;
   }
 
@@ -638,22 +646,7 @@ export class VenueProfileResolver {
           const age = Date.now() - this.#refused.at;
           if (age >= 0 && age < INVALID_PROFILE_RETRY_MS) return undefined;
         }
-        if (!matches(this.#pending?.pin, pin)) {
-          const request = this.#download(client, pin, signal);
-          this.#pending = { pin, request };
-          const clear = (): void => {
-            if (this.#pending?.request === request) this.#pending = undefined;
-          };
-          signal.addEventListener('abort', clear, { once: true });
-          try {
-            await request;
-          } finally {
-            signal.removeEventListener('abort', clear);
-            clear();
-          }
-        } else {
-          await this.#pending?.request;
-        }
+        await this.#waitForDownload(client, pin, signal);
         return this.resolve();
       }, VENUE_PROFILE_ACQUISITION_TIMEOUT_MS);
     } catch {
@@ -662,6 +655,39 @@ export class VenueProfileResolver {
           ? 'authorization_stale'
           : 'profile_fetch_failed',
       );
+    }
+  }
+
+  /** Each caller owns its deadline. Only the last one out cancels the GET. */
+  async #waitForDownload(
+    client: Pick<RemoteVenueProfileClient, 'fetchProfile'>,
+    pin: SigningProfilePin,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (!this.#pending || !matches(this.#pending.pin, pin)) {
+      const controller = new AbortController();
+      this.#pending = {
+        pin,
+        controller,
+        waiters: 0,
+        request: this.#download(client, pin, controller.signal),
+      };
+    }
+    const pending = this.#pending;
+    pending.waiters += 1;
+    const leave = (): void => {
+      pending.waiters -= 1;
+      if (pending.waiters === 0) {
+        if (this.#pending === pending) this.#pending = undefined;
+        if (signal.aborted) pending.controller.abort();
+      }
+    };
+    signal.addEventListener('abort', leave, { once: true });
+    try {
+      await pending.request;
+    } finally {
+      signal.removeEventListener('abort', leave);
+      if (!signal.aborted) leave();
     }
   }
 
@@ -733,6 +759,9 @@ const getDefaultResolver = (): VenueProfileResolver => {
     const storageEnvironment = process.env.MM_PREDICT_API_URL
       ? undefined
       : environment;
+    // The controller shares the HTTP call, but its joiners can return before
+    // the first caller has published the new cache timestamp and flags.
+    let refreshing: Promise<void> | undefined;
     defaultResolver = new VenueProfileResolver({
       getPin: () =>
         flags?.isBasicFunctionalityEnabled()
@@ -748,7 +777,10 @@ const getDefaultResolver = (): VenueProfileResolver => {
           flags?.isBasicFunctionalityEnabled() &&
           (force || !isSigningFlagFresh(flags.getState().cacheTimestamp))
         ) {
-          await flags.refresh();
+          refreshing ??= flags.refresh().finally(() => {
+            refreshing = undefined;
+          });
+          await refreshing;
         }
       },
       client: new RemoteVenueProfileClient({
