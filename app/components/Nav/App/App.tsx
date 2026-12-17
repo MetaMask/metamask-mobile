@@ -1279,6 +1279,7 @@ const AppFlow = () => {
         component={MultichainAccountPrivateKeyList}
         options={{
           animation: 'slide_from_right',
+          presentation: 'card',
           contentStyle: { backgroundColor: colors.background.default },
         }}
       />
