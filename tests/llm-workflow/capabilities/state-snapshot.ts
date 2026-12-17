@@ -6,6 +6,15 @@ import type {
   StateSnapshotCapability,
 } from '@metamask/client-mcp-core';
 import type { Page } from '@playwright/test';
+import type Routes from '../../../app/constants/navigation/Routes';
+import type { RootState } from '../../../app/reducers';
+
+type RouteName<Tree> = Tree extends string
+  ? Tree
+  : { [Key in keyof Tree]: RouteName<Tree[Key]> }[keyof Tree];
+type StoreExports = typeof import('../../../app/store');
+type NavigationServiceExports =
+  typeof import('../../../app/core/NavigationService/NavigationService');
 
 /** Leaf route names mapped to screen names; other routes pass through. */
 export const ROUTE_SCREENS: Record<string, ScreenName> = {
@@ -13,7 +22,7 @@ export const ROUTE_SCREENS: Record<string, ScreenName> = {
   Onboarding: 'onboarding-welcome',
   WalletView: 'home',
   Settings: 'settings',
-};
+} satisfies Partial<Record<RouteName<typeof Routes>, ScreenName>>;
 
 /** The app modules the state read finds in the Metro registry, by `verboseName`. */
 export const APP_MODULES = {
@@ -23,15 +32,36 @@ export const APP_MODULES = {
 
 const READ_TIMEOUT_MS = 2_000;
 
-// Runs in the app (dev bundle). Reads only the unlock flag, the route, the
-// selected account (shortened in the app) and the selected network: never the
-// vault, keyrings, secrets or balances.
-const READ_APP_STATE_EXPRESSION = `(() => {
-  const paths = ${JSON.stringify(Object.values(APP_MODULES))};
-  const modules = {};
+interface MetroModule {
+  verboseName?: string;
+  isInitialized: boolean;
+  publicModule: { exports: unknown };
+}
+
+interface MetroRequire {
+  getModules: () => Map<number, MetroModule>;
+}
+
+/**
+ * Runs in the app (dev bundle) as source text, so it may use only its
+ * parameters and JS globals. Reads only the unlock flag, the route, the
+ * selected account (shortened in the app) and the selected network: never the
+ * vault, keyrings, secrets or balances.
+ *
+ * @param metroRequire - The app's `__r`.
+ * @param modulePaths - {@link APP_MODULES}.
+ * @returns The read, or why it failed, as JSON.
+ */
+/* istanbul ignore next -- coverage counters would be out of scope in the app */
+function readAppState(
+  metroRequire: MetroRequire,
+  modulePaths: typeof APP_MODULES,
+): string {
+  const paths: string[] = Object.values(modulePaths);
+  const modules: Record<string, MetroModule> = {};
   let left = paths.length;
-  for (const mod of __r.getModules().values()) {
-    if (paths.indexOf(mod.verboseName) !== -1) {
+  for (const mod of metroRequire.getModules().values()) {
+    if (mod.verboseName && paths.includes(mod.verboseName)) {
       modules[mod.verboseName] = mod;
       if (--left === 0) break;
     }
@@ -41,31 +71,48 @@ const READ_APP_STATE_EXPRESSION = `(() => {
   if (paths.some((path) => !modules[path].isInitialized)) {
     return JSON.stringify({ loading: 'app modules not initialized' });
   }
-  const exportsByPath = {};
-  paths.forEach((path) => { exportsByPath[path] = modules[path].publicModule.exports; });
-  const store = exportsByPath[${JSON.stringify(APP_MODULES.store)}].store;
-  const navigation = exportsByPath[${JSON.stringify(APP_MODULES.navigation)}].default;
-  const engineState = store && store.getState().engine;
-  const bg = engineState && engineState.backgroundState;
-  if (!bg || !bg.KeyringController || !bg.AccountsController || !bg.NetworkController || !bg.MultichainNetworkController) {
+  const store: StoreExports['store'] | undefined = (
+    modules[modulePaths.store].publicModule.exports as StoreExports
+  ).store;
+  const navigation = (
+    modules[modulePaths.navigation].publicModule
+      .exports as NavigationServiceExports
+  ).default;
+  const bg: Partial<RootState['engine']['backgroundState']> | undefined =
+    store?.getState().engine.backgroundState;
+  if (
+    !bg?.KeyringController ||
+    !bg.AccountsController ||
+    !bg.NetworkController ||
+    !bg.MultichainNetworkController
+  ) {
     return JSON.stringify({ loading: 'the store is not ready' });
   }
   const route = navigation.getCurrentRoute();
   const accounts = bg.AccountsController.internalAccounts;
-  const account = accounts.accounts[accounts.selectedAccount];
-  const address = account && account.address;
+  const address = accounts.accounts[accounts.selectedAccount]?.address;
   const network = bg.NetworkController;
-  const evm = bg.MultichainNetworkController.isEvmSelected !== false;
-  const config = Object.values(network.networkConfigurationsByChainId).find((c) =>
-    c.rpcEndpoints.some((e) => e.networkClientId === network.selectedNetworkClientId));
+  const evm = bg.MultichainNetworkController.isEvmSelected;
+  const config = Object.values(network.networkConfigurationsByChainId).find(
+    (c) =>
+      c.rpcEndpoints.some(
+        (e) => e.networkClientId === network.selectedNetworkClientId,
+      ),
+  );
   return JSON.stringify({
     isUnlocked: bg.KeyringController.isUnlocked,
-    route: route ? route.name : null,
-    accountAddress: address ? address.slice(0, 6) + '\\u2026' + address.slice(-4) : null,
+    route: route?.name ?? null,
+    accountAddress: address
+      ? `${address.slice(0, 6)}\u2026${address.slice(-4)}`
+      : null,
     chainId: evm && config ? parseInt(config.chainId, 16) : null,
-    networkName: evm ? (config ? config.name : null) : bg.MultichainNetworkController.selectedMultichainNetworkChainId,
+    networkName: evm
+      ? (config?.name ?? null)
+      : bg.MultichainNetworkController.selectedMultichainNetworkChainId,
   });
-})()`;
+}
+
+const READ_APP_STATE_EXPRESSION = `(${readAppState.toString()})(__r, ${JSON.stringify(APP_MODULES)})`;
 
 // `hint` joins ExtensionState in the next client-mcp-core release.
 type MobileStateSnapshot = StateSnapshot & { hint?: string };
