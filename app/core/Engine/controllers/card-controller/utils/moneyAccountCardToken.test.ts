@@ -455,4 +455,23 @@ describe('isAnyMoneyAccountDelegatedForCard', () => {
       }),
     ).toBe(true);
   });
+
+  it('returns false for a premium vault token on another chain', () => {
+    const premium = '0x2222222222222222222222222222222222222222';
+
+    expect(
+      isAnyMoneyAccountDelegatedForCard({
+        fundingTokens: [
+          createFundingToken({
+            address: premium,
+            symbol: 'pvmUSD',
+            caipChainId: 'eip155:1',
+          }),
+        ],
+        vedaConfig: null,
+        premiumTokenAddress: premium,
+        premiumCaipChainId: 'eip155:143',
+      }),
+    ).toBe(false);
+  });
 });
