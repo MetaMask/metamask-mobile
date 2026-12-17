@@ -3,10 +3,6 @@
 const {
   routeIsolationZones,
 } = require('./scripts/eslint-route-isolation-zones');
-const {
-  deviceCapabilityFenceOverrides,
-  deviceCapabilityMemoryReadRule,
-} = require('./scripts/eslint-device-capability-fence');
 // Predict boundary fence (PRED-1399): outside Predict, import only
 // `app/components/UI/PredictNext/index.ts`. The zones carry both allowlists
 // (permanent composition wiring and the shrink-only burn-down list) in their
@@ -386,10 +382,6 @@ module.exports = {
         ],
       },
     },
-    // Device capability fence (app/util/deviceCapability is the only RAM-read
-    // owner). Declared right after the *.{ts,tsx} override so later narrower
-    // overrides replace it unless they opt in; see the confirmations override.
-    ...deviceCapabilityFenceOverrides,
     // MMQA-2174 / MMQA-2173: re-apply after *.{ts,tsx} override which replaces no-restricted-syntax
     {
       files: ['tests/page-objects/**/*.{js,ts}', 'tests/flows/**/*.{js,ts}'],
@@ -537,9 +529,6 @@ module.exports = {
               .join('|')}/]`,
             message: 'Avoid using global network selectors in confirmations',
           },
-          // This override replaces no-restricted-syntax; keep the
-          // device-capability RAM fence active in these files.
-          deviceCapabilityMemoryReadRule,
         ],
       },
     },

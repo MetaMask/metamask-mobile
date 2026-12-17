@@ -161,78 +161,6 @@ const FENCE_CASES: FenceCase[] = [
     code: 'jest.mock("react");\nconst detector = FrameworkDetector;\n',
     message: null,
   },
-  {
-    name: 'device-capability source bans direct RAM read calls',
-    file: 'app/components/UI/Money/hooks/useDeviceOrientation.ts',
-    code: 'const totalMemory = getTotalMemorySync();\n',
-    message:
-      'Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info.',
-  },
-  {
-    name: 'device-capability source bans member-access RAM reads',
-    file: 'app/components/UI/Money/hooks/useDeviceOrientation.ts',
-    code: 'const totalMemory = DeviceInfo.getTotalMemory();\n',
-    message:
-      'Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info.',
-  },
-  {
-    name: 'device-capability source bans computed member-access RAM reads',
-    file: 'app/components/UI/Money/hooks/useDeviceOrientation.ts',
-    code: 'const totalMemory = DeviceInfo["getTotalMemorySync"]();\n',
-    message:
-      'Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info.',
-  },
-  {
-    name: 'device-capability source bans importing RAM readers directly',
-    file: 'app/components/UI/Money/hooks/useDeviceOrientation.ts',
-    code: 'import { getTotalMemorySync } from "react-native-device-info";\n',
-    message:
-      'Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info.',
-  },
-  {
-    name: 'confirmations override keeps the device-capability RAM fence',
-    file: 'app/components/Views/confirmations/utils/fiat.ts',
-    code: 'const totalMemory = getTotalMemorySync();\n',
-    message:
-      'Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info.',
-  },
-  {
-    name: 'device-capability fence covers app JavaScript sources too',
-    file: 'app/util/device/index.js',
-    code: 'const totalMemory = getTotalMemorySync();\n',
-    message:
-      'Read device RAM through getHardwareTier() from app/util/deviceCapability instead of react-native-device-info.',
-  },
-  {
-    name: 'canonical device-capability module allows RAM reads',
-    file: 'app/util/deviceCapability/index.ts',
-    code: 'const totalMemory = getTotalMemorySync();\n',
-    message: null,
-  },
-  {
-    name: 'app test mocking the native RAM reader stays allowed',
-    file: 'app/components/UI/Money/hooks/useDeviceOrientation.test.ts',
-    code: 'const mock = { getTotalMemorySync: jest.fn() };\n',
-    message: null,
-  },
-  {
-    name: 'app spec mocking the native RAM reader stays allowed',
-    file: 'app/components/UI/Money/hooks/example.spec.ts',
-    code: 'const totalMemory = getTotalMemorySync();\n',
-    message: null,
-  },
-  {
-    name: 'app JavaScript manual mock for device-info stays allowed',
-    file: 'app/__mocks__/react-native-device-info.js',
-    code: 'export const getTotalMemorySync = () => 4 * 1024 ** 3;\n',
-    message: null,
-  },
-  {
-    name: 'app TypeScript manual mock for device-info stays allowed',
-    file: 'app/__mocks__/react-native-device-info.ts',
-    code: 'export const getTotalMemorySync = () => 4 * 1024 ** 3;\n',
-    message: null,
-  },
 ];
 
 interface ResolvedConfig {
@@ -304,10 +232,8 @@ const linter = new Linter({ cwd: REPO_ROOT });
 
 const lintSyntax = (file: string, code: string): string[] => {
   const rule = resolvedRules[file];
-  // A file outside every rule-bearing override (e.g. a JavaScript manual
-  // mock) has no no-restricted-syntax config and therefore no banned syntax.
   if (rule == null) {
-    return [];
+    throw new Error(`No ${RULE} config was resolved for ${file}`);
   }
   return linter
     .verify(
@@ -341,16 +267,12 @@ const selectorsOf = (rule: Linter.RuleEntry | null): string[] => {
 };
 
 describe('no-restricted-syntax fences', () => {
-  it('keeps the base bans and adds the device-capability RAM fence on an ordinary TypeScript file', () => {
+  it('keeps the base with and sequence bans on an ordinary TypeScript file', () => {
     const rule = resolvedRules['app/core/Engine/Engine.ts'];
 
     const selectors = selectorsOf(rule);
 
-    expect(selectors).toStrictEqual([
-      'WithStatement',
-      'SequenceExpression',
-      "Identifier[name=/^getTotalMemory(Sync)?$/], MemberExpression[computed=true][property.type='Literal'][property.value=/^getTotalMemory(Sync)?$/]",
-    ]);
+    expect(selectors).toStrictEqual(['WithStatement', 'SequenceExpression']);
   });
 
   it('keeps the base bans and the fake-timer ban on component-view helpers', () => {
@@ -583,10 +505,6 @@ describe('design-system spacing grid wiring', () => {
   it('keeps the base no-restricted-syntax bans on app source', () => {
     const selectors = selectorsOf(resolvedRules[SPACING_FILE]);
 
-    expect(selectors).toStrictEqual([
-      'WithStatement',
-      'SequenceExpression',
-      "Identifier[name=/^getTotalMemory(Sync)?$/], MemberExpression[computed=true][property.type='Literal'][property.value=/^getTotalMemory(Sync)?$/]",
-    ]);
+    expect(selectors).toStrictEqual(['WithStatement', 'SequenceExpression']);
   });
 });

@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "import"],
+  "jsPlugins": [
+    {
+      "name": "device-capability",
+      "specifier": "./scripts/oxlint-device-capability-fence.mts"
+    }
+  ],
   "options": {
     "typeAware": true
   },
@@ -269,6 +275,18 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["app/**/*.{ts,tsx,js,jsx}"],
+      "excludeFiles": [
+        "app/util/deviceCapability/**",
+        "app/**/*.test.{ts,tsx,js,jsx}",
+        "app/**/*.spec.{ts,tsx,js,jsx}",
+        "app/__mocks__/**"
+      ],
+      "rules": {
+        "device-capability/no-direct-ram-reads": "error"
       }
     },
     {
