@@ -113,62 +113,82 @@ describe('SocialFeedGif', () => {
     expect(timing).not.toHaveBeenCalled();
   });
 
-  it('fades out the skeleton over the loaded GIF and removes it when finished', async () => {
-    jest.mocked(useReducedMotion).mockReturnValue(false);
-    const start = jest.fn();
-    const timing = jest.spyOn(Animated, 'timing').mockReturnValue({
-      start,
-      stop: jest.fn(),
-      reset: jest.fn(),
-    });
-    render(
-      <SocialFeedGif uri="https://static.klipy.com/fade.gif" testID="gif" />,
-    );
-
-    loadGif();
-
-    expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
-    expect(timing).toHaveBeenCalledWith(
-      expect.any(Animated.Value),
-      expect.objectContaining({
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: true,
-        isInteraction: false,
-      }),
-    );
-
-    await act(async () => {
-      start.mock.calls[0][0]({ finished: true });
-    });
-
-    expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
-  });
-
-  it('shortens the fade on low-tier hardware on slow cellular and cancels it when hidden', () => {
-    jest.mocked(useReducedMotion).mockReturnValue(false);
-    jest.mocked(getHardwareTier).mockReturnValue('LOW');
-    jest.mocked(useNetworkTier).mockReturnValue('SLOW_CELLULAR');
+  describe('skeleton fade', () => {
+    const uri = 'https://static.klipy.com/fade.gif';
+    const start = jest.fn<
+      void,
+      Parameters<Animated.CompositeAnimation['start']>
+    >();
     const stop = jest.fn();
-    const timing = jest.spyOn(Animated, 'timing').mockReturnValue({
-      start: jest.fn(),
-      stop,
-      reset: jest.fn(),
+
+    beforeEach(() => {
+      jest.mocked(useReducedMotion).mockReturnValue(false);
+      start.mockClear();
+      stop.mockClear();
+      jest.spyOn(Animated, 'timing').mockReturnValue({
+        start,
+        stop,
+        reset: jest.fn(),
+      });
     });
-    const uri = 'https://static.klipy.com/short-fade.gif';
-    const { rerender } = render(<SocialFeedGif uri={uri} testID="gif" />);
 
-    loadGif();
+    it('starts a 150 ms native fade when the GIF loads', () => {
+      render(<SocialFeedGif uri={uri} testID="gif" />);
 
-    expect(timing).toHaveBeenCalledWith(
-      expect.any(Animated.Value),
-      expect.objectContaining({ duration: 100 }),
-    );
+      loadGif();
 
-    rerender(<SocialFeedGif uri={uri} testID="gif" visible={false} />);
+      expect(Animated.timing).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 0,
+          duration: 150,
+          useNativeDriver: true,
+          isInteraction: false,
+        }),
+      );
+    });
 
-    expect(stop).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
+    it('keeps the skeleton mounted while fading', () => {
+      render(<SocialFeedGif uri={uri} testID="gif" />);
+
+      loadGif();
+
+      expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
+    });
+
+    it('removes the skeleton when the fade finishes', async () => {
+      render(<SocialFeedGif uri={uri} testID="gif" />);
+      loadGif();
+
+      await act(async () => {
+        start.mock.calls[0][0]?.({ finished: true });
+      });
+
+      expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
+    });
+
+    it('uses a 100 ms fade on low-tier hardware on slow cellular', () => {
+      jest.mocked(getHardwareTier).mockReturnValue('LOW');
+      jest.mocked(useNetworkTier).mockReturnValue('SLOW_CELLULAR');
+      render(<SocialFeedGif uri={uri} testID="gif" />);
+
+      loadGif();
+
+      expect(Animated.timing).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({ duration: 100 }),
+      );
+    });
+
+    it('stops the fade when the GIF is hidden', () => {
+      const { rerender } = render(<SocialFeedGif uri={uri} testID="gif" />);
+      loadGif();
+
+      rerender(<SocialFeedGif uri={uri} testID="gif" visible={false} />);
+
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
+    });
   });
 
   it('hides the skeleton when the GIF fails to load', () => {
