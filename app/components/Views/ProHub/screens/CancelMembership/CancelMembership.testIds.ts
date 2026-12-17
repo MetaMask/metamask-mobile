@@ -16,6 +16,10 @@ export const CancelMembershipTestIds = {
   POST_CANCEL_SHEET_TITLE: 'cancel-membership-post-cancel-sheet-title',
   POST_CANCEL_SHEET_DESCRIPTION:
     'cancel-membership-post-cancel-sheet-description',
+  POST_CANCEL_SHEET_RESUME_BUTTON:
+    'cancel-membership-post-cancel-sheet-resume-button',
+  POST_CANCEL_SHEET_RESUME_ERROR:
+    'cancel-membership-post-cancel-sheet-resume-error',
   POST_CANCEL_SHEET_BUTTON: 'cancel-membership-post-cancel-sheet-button',
 } as const;
 

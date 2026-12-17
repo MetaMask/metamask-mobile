@@ -22,6 +22,8 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
+import kalshiTennisMatch from '../../contracts/v1/fixtures/kalshi-tennis-match.json';
+import { parsePredictEvent } from '../../contracts/v1/marketData';
 import { EventCardGame } from './EventCardGame';
 
 const createOutcome = (
@@ -1076,6 +1078,104 @@ describe('EventCardGame', () => {
       fireEvent.press(away);
 
       expect(onOrder).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tennis match', () => {
+    const tennisMatch = parsePredictEvent(kalshiTennisMatch);
+    const flagStyle = (selection: 'home' | 'away') =>
+      screen.getByTestId(
+        `predict-next-game-logo-${tennisMatch.id}-${selection}`,
+        HIDDEN,
+      );
+
+    it.each(['compact', 'featured'] as const)(
+      'lists each Player by full name with a round flag (%s)',
+      (variant) => {
+        renderCard(tennisMatch, { variant });
+
+        const away = screen.getByTestId(
+          `predict-next-game-team-label-${tennisMatch.id}-away`,
+        );
+        expect(away).toHaveTextContent('Maximilian Jones-Fernández');
+        expect(
+          screen.getByTestId(
+            `predict-next-game-team-label-${tennisMatch.id}-home`,
+          ),
+        ).toHaveTextContent('Alexander Smith');
+        expect(flagStyle('home').props.contentFit).toBe('cover');
+        expect(flagStyle('away').props.contentFit).toBe('cover');
+      },
+    );
+
+    it('lists the first Player first', () => {
+      renderCard(tennisMatch);
+
+      expect(
+        renderedSelections(`predict-next-game-team-${tennisMatch.id}`),
+      ).toEqual(['home', 'away']);
+    });
+
+    it('shows the games of each set, not sets won, while live', () => {
+      renderCard(tennisMatch);
+
+      const setText = (selection: 'home' | 'away', index: number) =>
+        screen.getByTestId(
+          `predict-next-game-score-${tennisMatch.id}-${selection}-set-${index}`,
+        );
+      expect(setText('home', 0)).toHaveTextContent('7');
+      expect(setText('home', 1)).toHaveTextContent('3');
+      expect(setText('home', 2)).toHaveTextContent('2');
+      expect(setText('away', 1)).toHaveTextContent('6');
+      expect(
+        screen.getByTestId(`predict-next-game-score-${tennisMatch.id}-home`),
+      ).not.toHaveTextContent(/^1$/u);
+    });
+
+    it('marks a won set and mutes a lost or running one', () => {
+      renderCard(tennisMatch);
+
+      const setText = (index: number) =>
+        screen.getByTestId(
+          `predict-next-game-score-${tennisMatch.id}-home-set-${index}`,
+        );
+      expect(setText(0)).toHaveStyle({
+        color: lightTheme.colors.text.default,
+      });
+      expect(setText(1)).toHaveStyle({
+        color: lightTheme.colors.text.alternative,
+      });
+    });
+
+    it('shows no score before the first set', () => {
+      const scheduled = parsePredictEvent({
+        ...kalshiTennisMatch,
+        sports: {
+          ...kalshiTennisMatch.sports,
+          game: {
+            ...kalshiTennisMatch.sports.game,
+            status: 'scheduled',
+            score: undefined,
+            tennis: { sets: [] },
+          },
+        },
+      });
+      renderCard(scheduled);
+
+      expect(
+        screen.queryByTestId(`predict-next-game-score-${scheduled.id}-home`),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows each Player with a flag and abbreviation on the small card', () => {
+      renderCard(tennisMatch, { variant: 'small' });
+
+      expect(
+        screen.getByTestId(
+          `predict-next-game-team-label-${tennisMatch.id}-home`,
+        ),
+      ).toHaveTextContent('SMI');
+      expect(flagStyle('home').props.contentFit).toBe('cover');
     });
   });
 });

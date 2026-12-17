@@ -7,6 +7,7 @@ import {
 } from '@metamask/perps-controller';
 import { getPerpsMarketRowItemSelector } from '../../Perps.testIds';
 import { strings } from '../../../../../../locales/i18n';
+import { lightTheme } from '@metamask/design-tokens';
 
 // The row's funding description for an unknown rate, built from its message key
 // so a copy change does not break the placeholder assertions.
@@ -804,6 +805,66 @@ describe('PerpsMarketRowItem', () => {
         screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('BTC')),
       ).toHaveTextContent('BTC');
       expect(screen.getByText('+0.00%')).toBeOnTheScreen();
+    });
+
+    it('colours a live loss red when its dollar change rounds to zero', () => {
+      mockUsePerpsLivePrices.mockReturnValue({
+        DOGE: { price: '0.043062', percentChange24h: '-4.6' },
+      });
+
+      render(
+        <PerpsMarketRowItem
+          market={{ ...mockMarketData, symbol: 'DOGE', price: '$0.04500' }}
+        />,
+      );
+
+      expect(screen.getByText('-4.60%')).toHaveStyle({
+        color: lightTheme.colors.error.default,
+      });
+    });
+
+    it('colours a live gain green', () => {
+      mockUsePerpsLivePrices.mockReturnValue({
+        DOGE: { price: '0.043062', percentChange24h: '4.6' },
+      });
+
+      render(
+        <PerpsMarketRowItem
+          market={{ ...mockMarketData, symbol: 'DOGE', price: '$0.04100' }}
+        />,
+      );
+
+      expect(screen.getByText('+4.60%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
+    });
+
+    it.each([
+      {
+        title: 'colours a loss red even when the dollar change shows +$0.00',
+        change24hPercent: '-4.60%',
+        value: -4.6,
+        color: lightTheme.colors.error.default,
+      },
+      {
+        title: 'colours a change shown as +0.00% green',
+        change24hPercent: '+0.00%',
+        value: -0.001,
+        color: lightTheme.colors.success.default,
+      },
+    ])('$title', ({ change24hPercent, value, color }) => {
+      render(
+        <PerpsMarketRowItem
+          market={{
+            ...mockMarketData,
+            change24h: '+$0.00',
+            change24hPercent,
+            numericValues: { change24hPercent: value },
+          }}
+        />,
+      );
+
+      expect(screen.getByText(change24hPercent)).toHaveStyle({ color });
     });
   });
 

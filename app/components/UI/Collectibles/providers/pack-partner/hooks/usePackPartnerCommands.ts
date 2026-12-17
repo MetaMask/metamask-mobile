@@ -26,7 +26,7 @@ type CommandMutation<Method extends Command> = UseMutationResult<
  * Cross-view/remount deduplication belongs to the controller-owned provider:
  * completePacks shares a run per account + batch/memo, sellCard per account + card.
  */
-function usePackPartnerCommand<Input, Output>(
+export function usePackPartnerCommand<Input, Output>(
   execute: (request: Input) => Promise<Output>,
 ): UseMutationResult<Output, Error, Input> {
   const offline = useNetworkTier() === 'NONE';

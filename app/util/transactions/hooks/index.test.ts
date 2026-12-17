@@ -232,6 +232,40 @@ describe('getTransactionControllerHooks', () => {
     );
   });
 
+  it('passes the hardware type lookup to the smart transaction hook', async () => {
+    let lookup: ((address?: string) => string | undefined) | undefined;
+    jest
+      .mocked(submitSmartTransactionHook)
+      .mockImplementation(async (submitRequest) => {
+        lookup = submitRequest.getAccountHardwareType;
+        return { transactionHash: '0xstx' };
+      });
+
+    const initMessenger = {
+      call: jest.fn((action: string) => {
+        if (action === 'PredictController:publish') {
+          return { transactionHash: undefined };
+        }
+        if (action === 'KeyringController:getState') {
+          return {
+            keyrings: [{ type: 'Ledger Hardware', accounts: ['0xabc'] }],
+          };
+        }
+        return undefined;
+      }),
+    } as unknown as TransactionControllerHookRequest['initMessenger'];
+
+    const hooks = getTransactionControllerHooks(
+      buildRequest({ initMessenger }),
+    );
+    await hooks.publish?.(MOCK_TRANSACTION_META);
+
+    expect(lookup?.('0xabc')).toBe('Ledger');
+    expect(initMessenger.call).toHaveBeenCalledWith(
+      'KeyringController:getState',
+    );
+  });
+
   it('returns undefined hash when no hook publishes the transaction', async () => {
     jest.mocked(accountSupports7702).mockResolvedValue(false);
     jest.mocked(submitSmartTransactionHook).mockResolvedValue({
@@ -301,6 +335,41 @@ describe('getTransactionControllerHooks', () => {
           }),
         }),
       }),
+    );
+  });
+
+  it('passes the hardware type lookup to the batch smart transaction hook', async () => {
+    let lookup: ((address?: string) => string | undefined) | undefined;
+    jest
+      .mocked(submitBatchSmartTransactionHook)
+      .mockImplementation(async (submitRequest) => {
+        lookup = submitRequest.getAccountHardwareType;
+        return { results: [] };
+      });
+
+    const initMessenger = {
+      call: jest.fn((action: string) => {
+        if (action === 'KeyringController:getState') {
+          return {
+            keyrings: [{ type: 'Ledger Hardware', accounts: ['0xabc'] }],
+          };
+        }
+        return undefined;
+      }),
+    } as unknown as TransactionControllerHookRequest['initMessenger'];
+
+    const hooks = getTransactionControllerHooks(
+      buildRequest({ initMessenger }),
+    );
+    await hooks.publishBatch?.({
+      from: '0x123',
+      networkClientId: 'selectedNetworkClientId',
+      transactions: [{ id: 'tx1', signedTx: '0xaaa', params: {} }],
+    });
+
+    expect(lookup?.('0xabc')).toBe('Ledger');
+    expect(initMessenger.call).toHaveBeenCalledWith(
+      'KeyringController:getState',
     );
   });
 
