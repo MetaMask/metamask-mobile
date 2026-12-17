@@ -2098,8 +2098,13 @@ describe('PerpsOrderView', () => {
     let previousPayController: PayControllerStub | undefined;
     let previousFetchGasFeeEstimates: unknown;
     let restoreFlushState: (() => void) | undefined;
+    let previousPayState: unknown;
 
     const payControllerKey = 'TransactionPayController';
+
+    const engineWithState = Engine as unknown as {
+      state?: Record<string, unknown>;
+    };
 
     const payControllerContext = () =>
       Engine.context as unknown as {
@@ -2134,9 +2139,6 @@ describe('PerpsOrderView', () => {
           },
         },
       };
-      const engineWithState = Engine as unknown as {
-        state?: Record<string, unknown>;
-      };
       engineWithState.state = {
         ...(engineWithState.state ?? {}),
         [payControllerKey]: nextController,
@@ -2153,6 +2155,11 @@ describe('PerpsOrderView', () => {
       moneyBalanceFetches = 0;
       moneyBalance = fundedMoneyBalance;
       orderViewStore = undefined;
+      // Pay quotes and totals written by an earlier test must not reach this one.
+      previousPayState = engineWithState.state?.[payControllerKey];
+      if (engineWithState.state) {
+        delete engineWithState.state[payControllerKey];
+      }
       const messengerCall = Engine.controllerMessenger.call as jest.Mock;
       const previousImplementation = messengerCall.getMockImplementation();
       messengerCall.mockImplementation((action: string, ...args: unknown[]) => {
@@ -2229,6 +2236,13 @@ describe('PerpsOrderView', () => {
       restoreFlushState?.();
       restoreFlushState = undefined;
       orderViewStore = undefined;
+      if (engineWithState.state) {
+        if (previousPayState === undefined) {
+          delete engineWithState.state[payControllerKey];
+        } else {
+          engineWithState.state[payControllerKey] = previousPayState;
+        }
+      }
     });
 
     const renderMoneyAccountOrder = (streamOverrides: PerpsStreamOverrides) => {
@@ -2407,6 +2421,16 @@ describe('PerpsOrderView', () => {
       await waitFor(() => {
         expect(writtenUsd().at(-1)).toBeGreaterThan(30);
       });
+      // Once the fee rate and price are known, the form can clamp the $120 size
+      // to what the balance allows, which writes a new Pay amount. Wait for the
+      // amount display and for writes to stop, so a test's quote answers the
+      // last request rather than one that is about to be replaced.
+      await screen.findByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE);
+      let settledWrites = -1;
+      while (settledWrites !== payAmountWrites.mock.calls.length) {
+        settledWrites = payAmountWrites.mock.calls.length;
+        await waitForDeferredOrderData();
+      }
       const emitTick = async (price: string) => {
         emitEthPrice(stream, '2', price);
         await waitForDeferredOrderData();
@@ -2448,7 +2472,7 @@ describe('PerpsOrderView', () => {
 
     const commitSixtyDollarSize = async () => {
       fireEvent.press(
-        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
+        await screen.findByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
       );
       await screen.findByTestId(
         PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
