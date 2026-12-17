@@ -300,7 +300,7 @@ describe('ManualBackupStep1', () => {
     it('navigates to ManualBackupStep2 after reveal and continue', async () => {
       const backupFlowContext = {
         analytics: {
-          referrer: 'money_backup_srp_card',
+          referrer: 'money_backup_srp_banner',
           hdEntropyIndex: 0,
         },
         completionRoute: {
