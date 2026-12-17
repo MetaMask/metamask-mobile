@@ -32,6 +32,7 @@ import { selectIsMoneyAccountGeoEligible } from '../selectors/eligibility';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import type { CardCashbackClaim } from '../../../../core/Engine/controllers/card-controller/types';
 import { selectCardCashbackClaim } from '../../../../selectors/cardController';
+import { selectAutorampTransactionStatusesById } from '../../../../selectors/rampsController';
 import Engine from '../../../../core/Engine';
 import { resolveCashbackClaim } from '../utils/cashbackClaim';
 import {
@@ -295,15 +296,19 @@ export function useMoneyActivityItems({
     isLoading: isMicrodepositsLoading,
     refetch: refetchMicrodeposits,
   } = useMoneyMicrodeposits(moneyAddress);
+  const autorampTransactionStatusesById = useSelector(
+    selectAutorampTransactionStatusesById,
+  );
   const mappedVbaTransfers = useMemo(
     () =>
       moneyAddress
         ? mapMoneyVbaTransfers(
             vbaTransfersResponse?.transfers ?? [],
             moneyAddress,
+            autorampTransactionStatusesById,
           )
         : { completed: [], pending: [], failed: [] },
-    [moneyAddress, vbaTransfersResponse],
+    [autorampTransactionStatusesById, moneyAddress, vbaTransfersResponse],
   );
   const completedVbaActivity = useMemo(
     () =>

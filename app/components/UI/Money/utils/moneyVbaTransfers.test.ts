@@ -120,6 +120,51 @@ describe('mapMoneyVbaTransfers', () => {
     ]);
   });
 
+  it('preserves RejectedMinAmount from provider status lookup on error transfers', () => {
+    const error = transfer({
+      transfer_id: 'TX-Below-Min',
+      status: 'error',
+      event_timestamp: '2026-10-22T00:00:00.000Z',
+    });
+
+    const result = mapMoneyVbaTransfers([error], WALLET, {
+      'tx-below-min': 'RejectedMinAmount',
+    });
+
+    expect(result.failed).toEqual([
+      expect.objectContaining({
+        id: 'TX-Below-Min',
+        status: 'RejectedMinAmount',
+      }),
+    ]);
+    expect(result.pending).toEqual([]);
+  });
+
+  it('keeps Failed when provider status lookup is non-terminal or missing', () => {
+    const staleProvider = transfer({
+      transfer_id: 'tx-stale',
+      status: 'error',
+      event_timestamp: '2026-10-22T00:00:00.000Z',
+    });
+    const missingProvider = transfer({
+      transfer_id: 'tx-missing',
+      status: 'error',
+      event_timestamp: '2026-10-22T00:00:01.000Z',
+    });
+
+    const result = mapMoneyVbaTransfers(
+      [staleProvider, missingProvider],
+      WALLET,
+      { 'tx-stale': 'FundsReviewInProgress' },
+    );
+
+    expect(result.failed.map((row) => [row.id, row.status])).toEqual([
+      ['tx-missing', 'Failed'],
+      ['tx-stale', 'Failed'],
+    ]);
+    expect(result.pending).toEqual([]);
+  });
+
   it('deduplicates completed transfers by settlement hash and sorts newest first', () => {
     const older = transfer({
       event_id: 'old',

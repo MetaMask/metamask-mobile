@@ -222,3 +222,38 @@ export const selectVbaCustomerAbilities = createSelector(
   selectRampsControllerState,
   (rampsControllerState) => rampsControllerState?.vbaCustomerAbilities ?? null,
 );
+
+const EMPTY_AUTORAMP_TRANSACTION_STATUSES: Readonly<Record<string, string>> =
+  {};
+
+const selectAutorampTransactionRecords = createSelector(
+  selectRampsControllerState,
+  (rampsControllerState) => rampsControllerState?.autorampTransactionRecords,
+);
+
+/**
+ * Last-seen raw MoonPay status per autoramp transaction id (lowercased),
+ * aggregated across tracked autoramps. Populated by
+ * `RampsController.refreshAutorampTransactions` so Money Activity rows from
+ * the Money Account API can distinguish specific rejection reasons (such as
+ * `RejectedMinAmount`) from a generic `error`.
+ */
+export const selectAutorampTransactionStatusesById = createSelector(
+  selectAutorampTransactionRecords,
+  (records): Readonly<Record<string, string>> => {
+    if (!records) {
+      return EMPTY_AUTORAMP_TRANSACTION_STATUSES;
+    }
+    const statusesById: Record<string, string> = {};
+    let hasEntry = false;
+    for (const record of Object.values(records)) {
+      for (const [transactionId, status] of Object.entries(
+        record.statuses ?? {},
+      )) {
+        statusesById[transactionId.toLowerCase()] = status;
+        hasEntry = true;
+      }
+    }
+    return hasEntry ? statusesById : EMPTY_AUTORAMP_TRANSACTION_STATUSES;
+  },
+);

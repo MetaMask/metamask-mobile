@@ -6,11 +6,13 @@
 
 export const AUTORAMP_COMPLETED_STATUS = 'Completed';
 
+export const AUTORAMP_BELOW_MINIMUM_STATUS = 'RejectedMinAmount';
+
 /** MoonPay refused the deposit (compliance or below the minimum amount). */
 export const AUTORAMP_REJECTED_STATUSES: ReadonlySet<string> = new Set([
   'RejectedAml',
   'RejectedFraud',
-  'RejectedMinAmount',
+  AUTORAMP_BELOW_MINIMUM_STATUS,
 ]);
 
 /** Vendor statuses that mean the transaction failed, as reported to analytics. */
@@ -33,6 +35,10 @@ export const AUTORAMP_TERMINAL_STATUSES: ReadonlySet<string> = new Set([
 
 export function isAutorampCompletedStatus(status: string): boolean {
   return status === AUTORAMP_COMPLETED_STATUS;
+}
+
+export function isAutorampBelowMinimumStatus(status: string): boolean {
+  return status === AUTORAMP_BELOW_MINIMUM_STATUS;
 }
 
 export function isAutorampFailedStatus(status: string): boolean {

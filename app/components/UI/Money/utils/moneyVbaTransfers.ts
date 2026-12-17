@@ -39,9 +39,22 @@ function isValidTransferRecord(
   );
 }
 
-function mapInFlightTransfer(item: VbaTransfer): NeobankBankTransferActivity {
+function mapInFlightTransfer(
+  item: VbaTransfer,
+  providerStatusesById?: Readonly<Record<string, string>>,
+): NeobankBankTransferActivity {
   const { transfer } = item;
-  const status = item.status === 'error' ? 'Failed' : 'Pending';
+  let status = 'Pending';
+  if (item.status === 'error') {
+    const providerStatus =
+      providerStatusesById?.[item.transfer_id.toLowerCase()];
+    // Only preserve a more specific provider status when it is itself failed,
+    // so a stale in-flight record can never downgrade an API error row.
+    status =
+      providerStatus && isNeobankFailedStatus(providerStatus)
+        ? providerStatus
+        : 'Failed';
+  }
   const destinationAmount =
     transfer.asset.toLowerCase() === 'musd' &&
     DECIMAL_AMOUNT_PATTERN.test(transfer.amount)
@@ -132,11 +145,15 @@ function sortNewestFirst<
  *
  * @param transfers - Validated transfer records from the preview data service.
  * @param walletAddress - Active Money Account wallet address.
+ * @param providerStatusesById - Optional map of lowercased transaction id to
+ * raw MoonPay status from `RampsController` so `error` rows keep specific
+ * rejection statuses like `RejectedMinAmount`.
  * @returns Completed mUSD deposits and processing/error activity, newest first.
  */
 export function mapMoneyVbaTransfers(
   transfers: readonly VbaTransfer[],
   walletAddress: string,
+  providerStatusesById?: Readonly<Record<string, string>>,
 ): MappedMoneyVbaTransfers {
   const completed: Extract<AccountsApiActivity, { kind: 'bank_transfer' }>[] =
     [];
@@ -155,7 +172,7 @@ export function mapMoneyVbaTransfers(
         continue;
       }
       seenTransferIds.add(item.transfer_id);
-      const providerActivity = mapInFlightTransfer(item);
+      const providerActivity = mapInFlightTransfer(item, providerStatusesById);
       (isNeobankFailedStatus(providerActivity.status) ? failed : pending).push(
         providerActivity,
       );

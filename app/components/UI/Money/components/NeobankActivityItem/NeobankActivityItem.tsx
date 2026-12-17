@@ -5,7 +5,10 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import Routes from '../../../../../constants/navigation/Routes';
 import { selectMoneyEnableActivityDetailsFlag } from '../../selectors/featureFlags';
 import type { NeobankBankTransferActivity } from '../../types/moneyActivity';
-import { neobankActivityDisplayInfo } from '../../utils/neobankActivity';
+import {
+  isNeobankBelowMinimumStatus,
+  neobankActivityDisplayInfo,
+} from '../../utils/neobankActivity';
 import ActivityRowView from '../MoneyActivityItem/ActivityRowView';
 
 export interface NeobankActivityItemProps {
@@ -27,6 +30,9 @@ const NeobankActivityItem = ({
     [activity],
   );
 
+  const isNavigable =
+    activityDetailsEnabled && !isNeobankBelowMinimumStatus(activity.status);
+
   const handlePress = useCallback(() => {
     navigation.navigate(Routes.MONEY.CARD_TRANSACTION_DETAILS, {
       neobankActivity: activity,
@@ -37,7 +43,7 @@ const NeobankActivityItem = ({
     <ActivityRowView
       id={activity.id}
       display={display}
-      onPress={activityDetailsEnabled ? handlePress : undefined}
+      onPress={isNavigable ? handlePress : undefined}
       privacyMode={privacyMode}
     />
   );

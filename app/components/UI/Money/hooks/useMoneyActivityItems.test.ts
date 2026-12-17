@@ -36,6 +36,7 @@ import {
 } from '../selectors/featureFlags';
 import { selectIsMoneyAccountGeoEligible } from '../selectors/eligibility';
 import { selectCardCashbackClaim } from '../../../../selectors/cardController';
+import { selectAutorampTransactionStatusesById } from '../../../../selectors/rampsController';
 import Engine from '../../../../core/Engine';
 
 jest.mock('./useMoneyAccountTransactions');
@@ -89,6 +90,7 @@ function mockEnrichmentFlags({
   pendingActivity = true,
   immersveCardHistoryInMoney = false,
   claim = null,
+  autorampTransactionStatusesById = {},
 }: {
   master?: boolean;
   enrichment?: boolean;
@@ -97,8 +99,12 @@ function mockEnrichmentFlags({
   pendingActivity?: boolean;
   immersveCardHistoryInMoney?: boolean;
   claim?: CardCashbackClaim | null;
+  autorampTransactionStatusesById?: Record<string, string>;
 } = {}) {
   mockUseSelector.mockImplementation((selector: unknown) => {
+    if (selector === selectAutorampTransactionStatusesById) {
+      return autorampTransactionStatusesById;
+    }
     if (selector === selectCardTransactionHistoryEnabled) {
       return master;
     }
@@ -1577,5 +1583,54 @@ describe('useMoneyActivityItems', () => {
     renderHook(() => useMoneyActivityItems());
 
     expect(mockClearCashbackClaim).toHaveBeenCalled();
+  });
+
+  it('enriches error VBA transfers with RejectedMinAmount from RampsController records', () => {
+    mockEnrichmentFlags({
+      pendingActivity: true,
+      autorampTransactionStatusesById: {
+        'tx-below-min': 'RejectedMinAmount',
+      },
+    });
+    mockUseMoneyAccountTransactions.mockReturnValue(
+      txResult({
+        moneyAddress: '0x1111111111111111111111111111111111111111',
+      }),
+    );
+    mockUseMoneyVbaTransfers.mockReturnValue({
+      data: {
+        transfers: [
+          {
+            event_id: 'event-1',
+            transfer_id: 'tx-below-min',
+            status: 'error',
+            event_timestamp: '2026-10-22T00:00:00.000Z',
+            updated_at: '2026-10-22T00:00:00.000Z',
+            transfer: {
+              sender_address: null,
+              recipient_address: '0x1111111111111111111111111111111111111111',
+              network: 'Monad',
+              amount: '1.00',
+              asset: 'mUSD',
+              transaction_hash: null,
+            },
+          },
+        ],
+      },
+      isLoading: false,
+      refetch: jest.fn(),
+    } as never);
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+
+    expect(result.current.buckets[MoneyActivityFilter.All]).toEqual([
+      expect.objectContaining({
+        kind: 'neobank',
+        tx: expect.objectContaining({
+          id: 'tx-below-min',
+          status: 'RejectedMinAmount',
+        }),
+      }),
+    ]);
   });
 });

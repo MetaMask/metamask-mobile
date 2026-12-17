@@ -6,6 +6,7 @@ import type { NeobankBankTransferActivity } from '../types/moneyActivity';
 import type { MoneyTransactionDisplayInfo } from '../hooks/useMoneyTransactionDisplayInfo';
 import { moneyFormatUsd } from './moneyFormatFiat';
 import {
+  isAutorampBelowMinimumStatus,
   isAutorampCompletedStatus,
   isAutorampFailedStatus,
   isAutorampTerminalStatus,
@@ -21,6 +22,10 @@ export function isNeobankPendingStatus(status: string): boolean {
 
 export function isNeobankFailedStatus(status: string): boolean {
   return isAutorampFailedStatus(status);
+}
+
+export function isNeobankBelowMinimumStatus(status: string): boolean {
+  return isAutorampBelowMinimumStatus(status);
 }
 
 export function isNeobankCompletedStatus(status: string): boolean {
@@ -90,6 +95,7 @@ export function neobankActivityDisplayInfo(
   activity: NeobankBankTransferActivity,
 ): MoneyTransactionDisplayInfo {
   const failed = isNeobankFailedStatus(activity.status);
+  const belowMinimum = isNeobankBelowMinimumStatus(activity.status);
   // NeoBank rows are off-chain only. Even MoonPay `Completed` is still pending
   // from Money's POV until mUSD lands and Accounts API emits bank_transfer.
   // The list amount uses the same fiat line as an on-chain deposit: full
@@ -103,11 +109,16 @@ export function neobankActivityDisplayInfo(
     fiatAmount = `+${moneyFormatUsd(destination.abs())}`;
   }
 
+  let label = strings('money.transaction.depositing');
+  if (belowMinimum) {
+    label = strings('money.transaction.below_minimum');
+  } else if (failed) {
+    label = strings('money.transaction.deposit_failed');
+  }
+
   return {
     description: strings('money.transaction.bank_transfer'),
-    label: failed
-      ? strings('money.transaction.deposit_failed')
-      : strings('money.transaction.depositing'),
+    label,
     primaryAmount: '',
     fiatAmount,
     isIncoming: true,

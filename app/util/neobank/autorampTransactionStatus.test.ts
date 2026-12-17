@@ -1,5 +1,6 @@
 import {
   AUTORAMP_FAILED_STATUSES,
+  isAutorampBelowMinimumStatus,
   isAutorampCompletedStatus,
   isAutorampFailedStatus,
   isAutorampTerminalStatus,
@@ -47,6 +48,15 @@ describe('autorampTransactionStatus', () => {
     it('matches only Completed', () => {
       expect(isAutorampCompletedStatus('Completed')).toBe(true);
       expect(isAutorampCompletedStatus('RejectedMinAmount')).toBe(false);
+    });
+  });
+
+  describe('isAutorampBelowMinimumStatus', () => {
+    it('matches only RejectedMinAmount', () => {
+      expect(isAutorampBelowMinimumStatus('RejectedMinAmount')).toBe(true);
+      expect(isAutorampBelowMinimumStatus('RejectedAml')).toBe(false);
+      expect(isAutorampBelowMinimumStatus('RejectedFraud')).toBe(false);
+      expect(isAutorampBelowMinimumStatus('Failed')).toBe(false);
     });
   });
 

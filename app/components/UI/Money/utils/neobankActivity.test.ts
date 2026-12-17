@@ -42,10 +42,23 @@ describe('neobankActivity', () => {
       },
     );
 
-    it.each(REJECTED_STATUSES)('labels a %s deposit as failed', (status) => {
-      const display = neobankActivityDisplayInfo(buildActivity(status));
+    it.each(['RejectedAml', 'RejectedFraud'])(
+      'labels a %s deposit as failed',
+      (status) => {
+        const display = neobankActivityDisplayInfo(buildActivity(status));
 
-      expect(display.label).toBe('Deposit failed');
+        expect(display.label).toBe('Deposit failed');
+        expect(display.status).toBe('failed');
+        expect(display.fiatAmount).toBe('+$0.00');
+      },
+    );
+
+    it('labels a RejectedMinAmount deposit as Below minimum', () => {
+      const display = neobankActivityDisplayInfo(
+        buildActivity('RejectedMinAmount'),
+      );
+
+      expect(display.label).toBe('Below minimum');
       expect(display.status).toBe('failed');
       expect(display.fiatAmount).toBe('+$0.00');
     });

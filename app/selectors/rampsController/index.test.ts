@@ -21,6 +21,7 @@ import {
   selectSelectedVbaWalletAddress,
   selectUsableVbaAutoramp,
   selectVbaCustomerAbilities,
+  selectAutorampTransactionStatusesById,
   selectTransak,
 } from './index';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
@@ -613,6 +614,42 @@ describe('RampsController Selectors', () => {
       expect(
         selectVbaCustomerAbilities.resultFunc(undefined as never),
       ).toBeNull();
+    });
+  });
+
+  describe('selectAutorampTransactionStatusesById', () => {
+    it('flattens raw statuses across autoramps keyed by lowercased transaction id', () => {
+      expect(
+        selectAutorampTransactionStatusesById.resultFunc({
+          'ar-1': {
+            syncedAt: 1,
+            statuses: {
+              'TX-1': 'RejectedMinAmount',
+              'tx-2': 'Completed',
+            },
+          },
+          'ar-2': {
+            syncedAt: 2,
+            statuses: {
+              'TX-3': 'RejectedAml',
+            },
+          },
+        }),
+      ).toEqual({
+        'tx-1': 'RejectedMinAmount',
+        'tx-2': 'Completed',
+        'tx-3': 'RejectedAml',
+      });
+    });
+
+    it('returns a stable empty object when no records exist', () => {
+      const first = selectAutorampTransactionStatusesById.resultFunc(
+        undefined as never,
+      );
+      const second = selectAutorampTransactionStatusesById.resultFunc({});
+
+      expect(first).toEqual({});
+      expect(first).toBe(second);
     });
   });
 });
