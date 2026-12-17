@@ -152,7 +152,7 @@ describe('PackDetail', () => {
 
     expect(openButton()).toBeDisabled();
     expect(
-      screen.getByText(strings('collectibles.buy_sheet.pack_unavailable')),
+      screen.getByText(strings('collectibles.pack_detail.unavailable')),
     ).toBeOnTheScreen();
   });
 
