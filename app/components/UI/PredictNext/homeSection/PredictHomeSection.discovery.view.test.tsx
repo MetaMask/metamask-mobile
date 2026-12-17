@@ -1,6 +1,7 @@
 import '../../../../../tests/component-view/mocks';
 import React, { createRef, useEffect, useMemo, useState } from 'react';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import {
@@ -349,6 +350,37 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
       expect(
         view.queryByTestId(PredictHomeSectionTestIds.POSITIONS),
       ).not.toBeOnTheScreen();
+    });
+
+    it('stretches the View more tile and every card wrapper to the row height', async () => {
+      const view = renderSection();
+
+      const discovery = await view.findByTestId(
+        PredictHomeSectionTestIds.DISCOVERY,
+      );
+      const card = await within(discovery).findByTestId(
+        PredictHomeTestIds.event('kalshi', 'ncaa-2'),
+      );
+      const viewMore = within(discovery).getByTestId(
+        PredictHomeSectionTestIds.DISCOVERY_VIEW_MORE,
+      );
+
+      expect(StyleSheet.flatten(viewMore.props.style)).toMatchObject({
+        alignSelf: 'stretch',
+      });
+
+      // The card's 300pt wrapper is the row child that stretches; the card fills it.
+      let wrapper = card.parent;
+      while (
+        wrapper &&
+        StyleSheet.flatten(wrapper.props.style)?.width !== 300
+      ) {
+        wrapper = wrapper.parent;
+      }
+      expect(wrapper).not.toBeNull();
+      expect(StyleSheet.flatten(wrapper?.props.style)).toMatchObject({
+        alignSelf: 'stretch',
+      });
     });
 
     it('reads only the Venue’s own Feeds, at the slot size, and never Polymarket markets', async () => {

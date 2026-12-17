@@ -127,7 +127,7 @@ const DiscoveryEventCard = React.memo(
     );
 
     return (
-      <Box className={CARD_WIDTH_CLASS}>
+      <Box className={`${CARD_WIDTH_CLASS} self-stretch`}>
         <PredictEventCard
           event={event}
           onPress={handlePress}
@@ -271,6 +271,9 @@ const DiscoveryCarousel = ({
         onPress={openHome}
         testID={WalletViewSelectorsIDs.HOMEPAGE_SECTION_TITLE('predictions')}
       />
+      {/* The row stretches each child to the tallest card. Each card's
+          EventCard.Root grows to fill its wrapper, and the View more tile
+          matches that height. */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -298,7 +301,7 @@ const DiscoveryCarousel = ({
             />
             <ViewMoreCard
               onPress={openHome}
-              className="w-[180px] flex-1"
+              className="w-[180px] self-stretch"
               testID={PredictHomeSectionTestIds.DISCOVERY_VIEW_MORE}
             />
           </>
