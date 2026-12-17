@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   ActivityIndicator,
@@ -32,7 +33,15 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useFeed } from '../../hooks/useFeed';
+import {
+  focusManager,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
+import { getFeedQueryOptions, useFeed } from '../../hooks/useFeed';
+import type { GetFeedResult } from '../../queries/marketDataQueries';
+import { useNetworkTierState } from '../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useEventsWithLiveData } from '../../hooks/useEventsWithLiveData';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
@@ -52,6 +61,7 @@ import { useLiveWindowCardEvents } from '../../hooks/useLiveWindowCardEvents';
 import type {
   PredictEntityId,
   PredictEvent,
+  PredictFeedId,
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
@@ -70,6 +80,10 @@ import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featu
 
 const FEED_PAGE_LIMIT = 20;
 const FEED_PARAMS = { limit: FEED_PAGE_LIMIT };
+const CATEGORY_PREFETCH_LIMIT = 2;
+const isAppFocused = (): boolean => focusManager.isFocused();
+const subscribeToAppFocus = (listener: () => void): (() => void) =>
+  focusManager.subscribe(listener);
 /**
  * Featured cards mounted per batch: about one screenful. A cached tab mounts
  * synchronously, so a full page (20 cards) would hold the frame for half a
@@ -110,8 +124,11 @@ interface PredictFeedContentProps {
   /** The supported tabs; never empty. */
   tabs: readonly FeedScreenTab[];
   initialTab: FeedScreenTab;
+  /** True when the route explicitly named a tab outside a Category chip. */
+  hasExplicitTab: boolean;
   /** The Home Category chip's Feed key, when one opened the screen. */
   categoryFeedId?: string;
+  isCategoryScreen: boolean;
   onBack: () => void;
   onOpenEvent: (event: PredictEvent) => void;
 }
@@ -254,15 +271,35 @@ const PredictFeedContent = ({
   definition,
   tabs,
   initialTab,
+  hasExplicitTab,
   categoryFeedId,
+  isCategoryScreen,
   onBack,
   onOpenEvent,
 }: PredictFeedContentProps) => {
   const tw = useTailwind();
   const isFocused = useIsFocused();
+  const isForeground = useSyncExternalStore(subscribeToAppFocus, isAppFocused);
+  const queryClient = useQueryClient();
+  const { tier: networkTier, isResolved: isNetworkResolved } =
+    useNetworkTierState();
+  const isOfflineRef = useRef(false);
+  isOfflineRef.current = isNetworkResolved && networkTier === 'NONE';
+  const [hardwareTier] = useState(getHardwareTier);
+  const prefetch = useRef<{
+    attempted: Set<PredictFeedId>;
+    pending?: Promise<unknown>;
+  }>({ attempted: new Set() });
   const listContentContainerStyle = useMemo(() => tw.style('px-3 pb-6'), [tw]);
   const listSwitchingStyle = useMemo(() => tw.style('opacity-50'), [tw]);
   const [selectedTabId, setSelectedTabId] = useState(initialTab.id);
+  const [fallbackState, setFallbackState] = useState<
+    'idle' | 'probing' | 'done'
+  >(() => (tabs.length > 1 && !hasExplicitTab ? 'idle' : 'done'));
+  const [fallbackTargetTabId, setFallbackTargetTabId] = useState<
+    string | undefined
+  >(undefined);
+  const userSelectedTabRef = useRef(false);
   // The tabs follow the press at once; the Feed below follows in a
   // non-blocking render, so mounting a cached tab's cards never holds the
   // highlight back.
@@ -275,10 +312,12 @@ const PredictFeedContent = ({
     fetchNextPage,
     hasNextPage,
     isError,
+    isFetching,
     isFetchingNextPage,
     isLoading,
     refetch,
   } = useFeed(venueId, activeTab.feedId, FEED_PARAMS);
+
   const activeTabIdRef = useRef(activeTab.id);
   // The live block is the list's header, so it stays mounted when it
   // scrolls out of view. Its cards release their live odds, index watch and
@@ -389,6 +428,160 @@ const PredictFeedContent = ({
     marketScope: 'card',
   });
   const hasInitialError = isError && events.length === 0;
+  const isOnInitialTab = activeTab.id === initialTab.id && !isSwitchingTab;
+  const hasInitialTabEvents =
+    isOnInitialTab && (events.length > 0 || liveWindowEvents.length > 0);
+  // A cached page can be refreshing in the background (`isLoading` is false
+  // then), so the opening tab only counts as settled once that refresh ends:
+  // an empty cached page must not send the screen to another tab when the
+  // refresh brings Events.
+  const isInitialTabSettled =
+    isOnInitialTab && !isLoading && !isFetching && !isLiveWindowsLoading;
+  const isInitialTabEmpty =
+    isOnInitialTab && !hasInitialError && !hasInitialTabEvents;
+  const isFindingNonEmptyTab =
+    fallbackState === 'probing' ||
+    (fallbackState === 'idle' && isInitialTabEmpty) ||
+    (fallbackTargetTabId !== undefined && activeTab.id !== fallbackTargetTabId);
+
+  useEffect(() => {
+    if (fallbackState !== 'idle' || !isInitialTabSettled) {
+      return;
+    }
+    setFallbackState(isInitialTabEmpty ? 'probing' : 'done');
+  }, [fallbackState, isInitialTabEmpty, isInitialTabSettled]);
+
+  // The opening tab gained Events while the other tabs were being probed:
+  // stay on it. Leaving `probing` cancels the pending probe below.
+  useEffect(() => {
+    if (fallbackState === 'probing' && hasInitialTabEvents) {
+      setFallbackState('done');
+    }
+  }, [fallbackState, hasInitialTabEvents]);
+
+  // When a multi-tab screen opens onto an empty default tab (for example a
+  // league with no scheduled matches), walk the remaining tabs in catalog
+  // order and select the first one with Events. A user tap always cancels it.
+  useEffect(() => {
+    if (fallbackState !== 'probing') {
+      return;
+    }
+    let cancelled = false;
+    const findFirstPopulatedTab = async (): Promise<void> => {
+      for (const tab of tabs) {
+        if (tab.id === initialTab.id) {
+          continue;
+        }
+        if (cancelled || userSelectedTabRef.current) {
+          return;
+        }
+        const options = getFeedQueryOptions(venueId, tab.feedId, FEED_PARAMS);
+        try {
+          const result: InfiniteData<GetFeedResult> | undefined =
+            isOfflineRef.current
+              ? queryClient.getQueryData<InfiniteData<GetFeedResult>>(
+                  options.queryKey,
+                )
+              : await queryClient.infiniteQuery<
+                  GetFeedResult,
+                  Error,
+                  InfiniteData<GetFeedResult>,
+                  typeof options.queryKey,
+                  string | undefined
+                >({
+                  ...options,
+                  pages: 1,
+                  retry: false,
+                });
+          const hasEvents =
+            result?.pages.some((page) => page.events.length > 0) ?? false;
+          if (hasEvents) {
+            if (!cancelled && !userSelectedTabRef.current) {
+              setFallbackTargetTabId(tab.id);
+              setSelectedTabId(tab.id);
+              setFallbackState('done');
+            }
+            return;
+          }
+        } catch {
+          // Skip a failing tab during fallback probing; tapping it still loads
+          // and shows its error state.
+        }
+      }
+      if (!cancelled && !userSelectedTabRef.current) {
+        setFallbackState('done');
+      }
+    };
+    findFirstPopulatedTab().catch(() => undefined);
+
+    return (): void => {
+      cancelled = true;
+    };
+  }, [fallbackState, initialTab.id, queryClient, tabs, venueId]);
+
+  const canPrefetchCategoryTabs =
+    isCategoryScreen &&
+    tabs.length > 1 &&
+    isFocused &&
+    isForeground &&
+    !isSwitchingTab &&
+    !isFindingNonEmptyTab &&
+    data !== undefined &&
+    !isError &&
+    isNetworkResolved &&
+    networkTier !== 'NONE' &&
+    networkTier !== 'SLOW_CELLULAR' &&
+    hardwareTier !== 'LOW';
+
+  useEffect(() => {
+    if (!canPrefetchCategoryTabs) {
+      return;
+    }
+
+    // Warm at most two uncached first pages per screen. This keeps speculative
+    // pages from crowding the service's list-event snapshot cache. The feed
+    // service keeps its transport retry policy; the UI doesn't retry a failed
+    // prefetch. Opening the tab still fetches normally.
+    let stopped = false;
+    const state = prefetch.current;
+    const warmTabs = async (): Promise<void> => {
+      // An earlier pass can still be finishing after a tab or focus change.
+      if (state.pending) {
+        await state.pending;
+      }
+      for (const tab of tabs) {
+        if (
+          stopped ||
+          !isAppFocused() ||
+          state.attempted.size >= CATEGORY_PREFETCH_LIMIT
+        ) {
+          break;
+        }
+        const options = getFeedQueryOptions(venueId, tab.feedId, FEED_PARAMS);
+        const query = queryClient.getQueryState(options.queryKey);
+        if (
+          tab.feedId !== activeTab.feedId &&
+          !state.attempted.has(tab.feedId) &&
+          query?.data === undefined &&
+          query?.status !== 'error'
+        ) {
+          state.attempted.add(tab.feedId);
+          state.pending = queryClient
+            .infiniteQuery({ ...options, pages: 1, retry: false })
+            .catch(() => undefined);
+          await state.pending;
+          state.pending = undefined;
+        }
+      }
+    };
+    warmTabs().catch(() => undefined);
+
+    return (): void => {
+      // Stop scheduling more tabs. A pending read may now be visible, so let
+      // the shared query finish.
+      stopped = true;
+    };
+  }, [activeTab.feedId, canPrefetchCategoryTabs, queryClient, tabs, venueId]);
 
   // Predict Feed Viewed: once for the opening tab and once per tab change,
   // when the tab's first read has settled.
@@ -407,7 +600,11 @@ const PredictFeedContent = ({
   const viewedTabIdRef = useRef<string | undefined>(undefined);
   // Both reads must land: until the live Feed does, its windows still sit in
   // the standard list, and a windows-only tab would read as empty.
-  const isFeedSettled = !isLoading && !isLiveWindowsLoading && !isSwitchingTab;
+  const isFeedSettled =
+    !isLoading &&
+    !isLiveWindowsLoading &&
+    !isSwitchingTab &&
+    !isFindingNonEmptyTab;
   const feedViewRef = useRef({
     eventsLoaded: events.length,
     liveWindows: liveWindowEvents.length,
@@ -456,7 +653,7 @@ const PredictFeedContent = ({
 
   usePredictNextMeasurement({
     traceName: TraceName.PredictNextFeedView,
-    conditions: [!isLoading],
+    conditions: [!isLoading && !isFindingNonEmptyTab],
     debugContext: {
       feedId: activeTab.feedId,
       eventCount: events.length,
@@ -482,6 +679,9 @@ const PredictFeedContent = ({
 
   const handleTabSelect = useCallback(
     (tabId: string) => {
+      userSelectedTabRef.current = true;
+      setFallbackState('done');
+      setFallbackTargetTabId(undefined);
       if (tabId !== selectedTabId) {
         const tab = getFeedScreenTab(tabs, tabId);
         trackFeedInteraction('tab_changed', {
@@ -567,17 +767,18 @@ const PredictFeedContent = ({
   // Loading and error show in the list, under the live block, so a slow or
   // failed standard Feed never hides the live cards. With no live cards the
   // loader and the error fill the screen, as they did.
+  const isContentLoading = isLoading || isFindingNonEmptyTab;
   const hasLiveWindows = liveWindowEvents.length > 0;
   let listEmpty: React.ReactElement | null = hasLiveWindows
     ? null
     : renderEmpty();
-  if (isLoading) {
+  if (isContentLoading) {
     listEmpty = <FeedLoading />;
   } else if (hasInitialError) {
     listEmpty = <FeedError onRetry={handleRetry} />;
   }
   const feedContent =
-    (isLoading || hasInitialError) && !hasLiveWindows ? (
+    (isContentLoading || hasInitialError) && !hasLiveWindows ? (
       listEmpty
     ) : (
       <FlatList
@@ -713,12 +914,19 @@ export const PredictFeedScreen = () => {
   return (
     <PredictFeedContent
       // A changed tab set restarts the tab selection.
-      key={definition.tabs.map(({ id }) => id).join()}
+      key={`${venueId}:${definition.tabs.map(({ id }) => id).join()}`}
       venueId={venueId}
       definition={definition}
       tabs={definition.tabs}
       initialTab={initialTab}
+      hasExplicitTab={
+        selectedTabId !== undefined && categoryFeedId === undefined
+      }
       categoryFeedId={categoryFeedId}
+      isCategoryScreen={
+        capabilities.status === 'ready' &&
+        capabilities.descriptor.categories.some((id) => id === definition.id)
+      }
       onBack={handleBack}
       onOpenEvent={handleOpenEvent}
     />

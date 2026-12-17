@@ -11,8 +11,13 @@ import {
   EXISTING_USER,
 } from '../../../constants/storage';
 import {
+  CommonActions,
+  createNavigationContainerRef,
   NavigationContainer,
+  NavigationProp,
   NavigationState,
+  ParamListBase,
+  StackActions,
   PartialState,
 } from '@react-navigation/native';
 import configureMockStore from 'redux-mock-store';
@@ -64,10 +69,7 @@ jest.mock(
     },
 );
 
-// No test here renders HOME_NAV. Loading the real Main navigator (wallet,
-// browser, every tab) more than doubles this file's import time and grows the
-// worker's memory by about half under CI coverage, which stalls tests past the
-// Jest timeout.
+// The mock keeps AppFlow routing tests focused on the AppFlow boundary.
 jest.mock('../Main', () => () => <MockView testID="mock-main" />);
 
 jest.mock('../../../core/NavigationService', () => ({
@@ -86,6 +88,10 @@ jest.mock('../../UI/Predict/hooks/usePredictToastRegistrations', () => ({
 
 jest.mock('../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations', () => ({
   useQuickBuyToastRegistrations: jest.fn().mockReturnValue([]),
+}));
+
+jest.mock('../../UI/Bridge/hooks/useBridgeToastRegistrations', () => ({
+  useBridgeToastRegistrations: jest.fn().mockReturnValue([]),
 }));
 
 jest.mock('../../Views/SocialLeaderboard/PostTradeShareBottomSheet', () => ({
@@ -179,9 +185,15 @@ jest.mock('../../Views/ImportNewSecretRecoveryPhrase', () => () => (
 jest.mock('../../UI/SeedphraseModal', () => () => (
   <MockView testID="mock-seedphrase-modal" />
 ));
-jest.mock('../../Views/ConnectQRHardware', () => () => (
-  <MockView testID="mock-qr-hw" />
-));
+let mockQrNavigation: Pick<NavigationProp<ParamListBase>, 'dispatch'>;
+jest.mock(
+  '../../Views/ConnectQRHardware',
+  () =>
+    ({ navigation }: { navigation: typeof mockQrNavigation }) => {
+      mockQrNavigation = navigation;
+      return <MockView testID="mock-qr-hw" />;
+    },
+);
 jest.mock('../../Views/LedgerSelectAccount', () => () => (
   <MockView testID="mock-ledger-select" />
 ));
@@ -731,11 +743,10 @@ describe('App', () => {
       expect(Routes.ONBOARDING.LOGIN).toBeDefined();
     });
 
-    it('has hardware wallet routes defined', () => {
-      expect(Routes.HW.CONNECT_LEDGER).toBeDefined();
-      expect(Routes.HW.CONNECT).toBeDefined();
-      expect(Routes.HW.SELECT_DEVICE).toBeDefined();
-      expect(Routes.HW.LEDGER_CONNECT).toBeDefined();
+    it('preserves the public hardware wallet route names', () => {
+      expect(Routes.HW.CONNECT).toBe('ConnectHardwareWalletFlow');
+      expect(Routes.HW.CONNECT_QR_DEVICE).toBe('ConnectQRHardwareFlow');
+      expect(Routes.HW.CONNECT_LEDGER).toBe('ConnectLedgerFlow');
     });
 
     it('has vault recovery routes defined', () => {
@@ -1085,14 +1096,6 @@ describe('App', () => {
 
     it('has import SRP routes defined', () => {
       expect(Routes.MULTI_SRP.IMPORT).toBeDefined();
-    });
-
-    it('has connect QR hardware flow defined', () => {
-      expect(Routes.HW.CONNECT).toBeDefined();
-    });
-
-    it('has ledger connect flow defined', () => {
-      expect(Routes.HW.LEDGER_CONNECT).toBeDefined();
     });
   });
 
@@ -1622,9 +1625,10 @@ describe('App', () => {
     ) => {
       const mockStore = configureMockStore();
       const store = mockStore(state);
+      const navigationRef = createNavigationContainerRef();
 
       const Providers = ({ children }: { children: React.ReactElement }) => (
-        <NavigationContainer initialState={routeState}>
+        <NavigationContainer initialState={routeState} ref={navigationRef}>
           <Provider store={store}>
             <ThemeContext.Provider value={mockTheme}>
               {children}
@@ -1633,7 +1637,7 @@ describe('App', () => {
         </NavigationContainer>
       );
 
-      return render(<App />, { wrapper: Providers });
+      return { ...render(<App />, { wrapper: Providers }), navigationRef };
     };
 
     it('renders OnboardingRootNav with nested OnboardingNav', async () => {
@@ -1780,43 +1784,95 @@ describe('App', () => {
       });
     });
 
-    it('renders ConnectQRHardwareFlow', async () => {
-      const routeState = {
-        index: 0,
-        routes: [{ name: 'ConnectQRHardwareFlow' }],
-      };
+    it.each([
+      { name: Routes.HW.CONNECT, testId: 'mock-select-hw' },
+      { name: Routes.HW.CONNECT_LEDGER, testId: 'mock-ledger-select' },
+      {
+        name: Routes.HW.CONNECT_QR_DEVICE,
+        params: { hideMarketingContent: true },
+        testId: 'mock-qr-hw',
+      },
+    ])(
+      'renders $name directly on AppFlow',
+      async ({ name, params, testId }) => {
+        const { getByTestId, navigationRef } = renderAppAtRoute({
+          index: 0,
+          routes: [{ name, params }],
+        });
 
-      const { getByTestId } = renderAppAtRoute(routeState);
+        await waitFor(() => {
+          expect(getByTestId(testId)).toBeOnTheScreen();
+          expect(navigationRef.getCurrentRoute()).toEqual(
+            expect.objectContaining({ name, params }),
+          );
+        });
+      },
+    );
 
-      await waitFor(() => {
-        expect(getByTestId('mock-qr-hw')).toBeTruthy();
+    describe.each([Routes.HW.CONNECT_QR_DEVICE, Routes.HW.CONNECT_LEDGER])(
+      '%s from the hardware picker',
+      (name) => {
+        const openDevice = () =>
+          renderAppAtRoute({
+            index: 2,
+            routes: [
+              { name: Routes.ONBOARDING.HOME_NAV, key: 'caller' },
+              { name: Routes.HW.CONNECT, key: 'picker' },
+              { name },
+            ],
+          });
+
+        it('inherits AppFlow presentation', () => {
+          const { navigationRef } = openDevice();
+
+          expect(navigationRef.getCurrentRoute()?.name).toBe(name);
+          expect(navigationRef.getCurrentOptions()).toMatchObject({
+            presentation: 'transparentModal',
+            animation: 'none',
+          });
+        });
+
+        it('returns to the same picker on Back', () => {
+          const { navigationRef } = openDevice();
+
+          act(() => navigationRef.goBack());
+
+          expect(navigationRef.getCurrentRoute()?.key).toBe('picker');
+        });
+
+        it('returns to the original caller on completion', () => {
+          const { navigationRef } = openDevice();
+
+          act(() => navigationRef.dispatch(StackActions.pop(2)));
+
+          expect(navigationRef.getCurrentRoute()?.key).toBe('caller');
+        });
+      },
+    );
+
+    it('handles the QR device reset on the navigator that owns HomeNav', async () => {
+      const { getByTestId, navigationRef } = renderAppAtRoute({
+        index: 1,
+        routes: [
+          { name: Routes.HW.CONNECT },
+          { name: Routes.HW.CONNECT_QR_DEVICE },
+        ],
       });
-    });
+      await waitFor(() => expect(getByTestId('mock-qr-hw')).toBeOnTheScreen());
 
-    it('renders LedgerConnectFlow', async () => {
-      const routeState = {
-        index: 0,
-        routes: [{ name: Routes.HW.CONNECT_LEDGER }],
-      };
-
-      const { getByTestId } = renderAppAtRoute(routeState);
-
-      await waitFor(() => {
-        expect(getByTestId('mock-ledger-select')).toBeTruthy();
+      act(() => {
+        mockQrNavigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: Routes.ONBOARDING.HOME_NAV }],
+          }),
+        );
       });
-    });
 
-    it('renders ConnectHardwareWalletFlow', async () => {
-      const routeState = {
-        index: 0,
-        routes: [{ name: Routes.HW.CONNECT }],
-      };
-
-      const { getByTestId } = renderAppAtRoute(routeState);
-
-      await waitFor(() => {
-        expect(getByTestId('mock-select-hw')).toBeTruthy();
-      });
+      expect(navigationRef.getRootState()?.routes).toEqual([
+        expect.objectContaining({ name: Routes.ONBOARDING.HOME_NAV }),
+      ]);
+      expect(getByTestId('mock-main')).toBeOnTheScreen();
     });
 
     it('renders the Login screen', async () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Engine from '../../../../core/Engine';
+import { useSelector } from 'react-redux';
 import {
   CandlePeriod,
   PERPS_CONSTANTS,
@@ -10,15 +10,17 @@ import {
 } from '@metamask/perps-controller';
 import {
   formatFundingRate,
-  formatLargeNumber,
   formatPerpsFiat,
-  LARGE_NUMBER_RANGES_DETAILED,
+  formatVolume,
   PRICE_RANGES_UNIVERSAL,
 } from '../utils/formatUtils';
 import { matchesPerpsProvider } from '../utils/marketUtils';
 import { usePerpsMarketContext } from './usePerpsMarketContext';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
+import { usePerpsStream } from '../providers/PerpsStreamManager';
 import Logger from '../../../../util/Logger';
+import { ensureError } from '../../../../util/errorUtils';
+import { selectPerpsNetwork } from '../selectors/perpsController';
 
 interface MarketStats {
   high24h: string;
@@ -57,6 +59,8 @@ export const usePerpsMarketStats = (
     isReady: isMarketContextReady,
     isConnectionInitialized,
   } = usePerpsMarketContext();
+  const stream = usePerpsStream();
+  const network = useSelector(selectPerpsNetwork);
   const marketStatsIdentity = `${symbol}|${providerId ?? ''}|${marketContextKey}`;
   const [marketData, setMarketData] = useState<MarketDataUpdate>({});
   const [marketDataSymbol, setMarketDataSymbol] = useState<string>();
@@ -102,7 +106,9 @@ export const usePerpsMarketStats = (
     providerId,
   });
 
-  // Subscribe to market data updates (funding, open interest, volume).
+  // Subscribe to market data updates (funding, open interest, volume) through
+  // the shared focused-price channel: the market screen already focuses this
+  // symbol there, so the stats add no venue subscription of their own.
   // Wait for the selected market context so an old provider cannot satisfy the
   // new generation during the reconnect window.
   useEffect(() => {
@@ -110,13 +116,18 @@ export const usePerpsMarketStats = (
 
     let unsubscribe: (() => void) | undefined;
     let isActive = true;
+    let hasResolvedSubscription = false;
+    // Starts true so the first healthy tick also clears an error left by an
+    // earlier subscription to this same market.
+    let hasUnclearedError = true;
+    let lastMarketData: MarketDataUpdate | undefined;
     // The aggregated stream merges exchanges, so a symbol listed on several
     // exchanges must be matched to the one this market belongs to.
-    const findSymbol = (update: PriceUpdate) =>
-      update.symbol === symbol &&
+    const matchesMarket = (update: PriceUpdate | undefined) =>
+      update?.symbol === symbol &&
       matchesPerpsProvider(update.providerId, providerId);
 
-    const callback = (updates: PriceUpdate[]) => {
+    const callback = (update: PriceUpdate | undefined) => {
       if (
         !isActive ||
         !isMarketContextReadyRef.current ||
@@ -125,28 +136,46 @@ export const usePerpsMarketStats = (
       ) {
         return;
       }
-      const update = updates.find(findSymbol);
-      if (update) {
-        setMarketDataErrorContextKey(undefined);
-        setMarketDataContextKey(marketContextKey);
-        setMarketDataSymbol(symbol);
-        // Only extract market data, ignore price changes to prevent re-renders
-        setMarketData((prev) => {
-          // Check if market data actually changed
-          if (
-            prev.funding === update.funding &&
-            prev.openInterest === update.openInterest &&
-            prev.volume24h === update.volume24h
-          ) {
-            return prev; // Return same reference if no change
-          }
-
-          return {
+      if (update === undefined) {
+        // The channel cleared its data, as on a reconnect to this same market.
+        // Drop the figures it delivered until the next fresh tick, which must
+        // resolve the market again even when its stats are unchanged.
+        hasResolvedSubscription = false;
+        lastMarketData = undefined;
+        setMarketData({});
+        setMarketDataContextKey(undefined);
+        setMarketDataSymbol(undefined);
+        return;
+      }
+      if (matchesMarket(update)) {
+        // Price ticks arrive many times per second; mark this subscription
+        // as resolved once instead of scheduling the same state on each tick.
+        if (!hasResolvedSubscription) {
+          hasResolvedSubscription = true;
+          setMarketDataContextKey(marketContextKey);
+          setMarketDataSymbol(symbol);
+        }
+        // The channel decides when its stream recovered: it also delivers rows
+        // cached by another price stream, and those keep the error.
+        if (hasUnclearedError && stream.focusedPrice.getError() === null) {
+          hasUnclearedError = false;
+          setMarketDataErrorContextKey(undefined);
+        }
+        // Only extract market data, ignore price changes to prevent re-renders.
+        // Compare here rather than in a state updater: an updater that returns
+        // the previous state still schedules a render on every tick.
+        if (
+          lastMarketData?.funding !== update.funding ||
+          lastMarketData?.openInterest !== update.openInterest ||
+          lastMarketData?.volume24h !== update.volume24h
+        ) {
+          lastMarketData = {
             funding: update.funding,
             openInterest: update.openInterest,
             volume24h: update.volume24h,
           };
-        });
+          setMarketData(lastMarketData);
+        }
 
         // Store initial price only once for high/low calculation fallback
         if (
@@ -162,27 +191,42 @@ export const usePerpsMarketStats = (
       }
     };
 
-    const subscribeToMarketData = async () => {
-      try {
-        // Subscribe to enhanced price updates that include market data
-        unsubscribe = Engine.context.PerpsController.subscribeToPrices({
-          symbols: [symbol],
-          includeMarketData: true,
-          callback,
-        });
-      } catch (error) {
-        if (!isActive) return;
-        setMarketDataErrorContextKey(marketContextKey);
-        Logger.error(
-          error instanceof Error ? error : new Error(String(error)),
-          {
-            tags: { feature: PERPS_CONSTANTS.FeatureName },
-            context: {
-              name: 'usePerpsMarketStats.subscribeToMarketData',
-              data: { message: 'Error subscribing to Perps market data' },
+    const reportError = (error: unknown) => {
+      if (!isActive) return;
+      hasUnclearedError = true;
+      setMarketDataErrorContextKey(marketContextKey);
+      Logger.error(
+        ensureError(error, 'usePerpsMarketStats.subscribeToMarketData'),
+        {
+          tags: {
+            feature: PERPS_CONSTANTS.FeatureName,
+            component: 'usePerpsMarketStats',
+            ...(providerId ? { provider: providerId } : {}),
+            network,
+          },
+          context: {
+            name: 'usePerpsMarketStats.subscribeToMarketData',
+            data: {
+              message: 'Error subscribing to Perps market data',
+              symbol,
+              provider: providerId,
+              network,
             },
           },
-        );
+        },
+      );
+    };
+
+    const subscribeToMarketData = async () => {
+      try {
+        unsubscribe = stream.focusedPrice.subscribeToSymbol({
+          symbol,
+          providerId,
+          callback,
+          onError: reportError,
+        });
+      } catch (error) {
+        reportError(error);
       }
     };
 
@@ -199,7 +243,9 @@ export const usePerpsMarketStats = (
     isMarketContextReady,
     marketContextKey,
     marketStatsIdentity,
+    network,
     providerId,
+    stream,
     symbol,
   ]);
 
@@ -224,35 +270,18 @@ export const usePerpsMarketStats = (
       initialPrice?.identity === marketStatsIdentity
         ? initialPrice.value
         : undefined;
-    const displayFallbackPrice =
-      fallbackPrice !== undefined && fallbackPrice > 0
-        ? formatPerpsFiat(fallbackPrice, {
-            ranges: PRICE_RANGES_UNIVERSAL,
-          })
-        : PERPS_CONSTANTS.FallbackPriceDisplay;
-
     return {
-      // 24h high/low from candlestick data, with fallback estimates (4 sig figs)
+      // 24h high/low from candlestick data only; a live price is not a range
       high24h:
         high > 0
           ? formatPerpsFiat(high, { ranges: PRICE_RANGES_UNIVERSAL })
-          : displayFallbackPrice,
+          : PERPS_CONSTANTS.FallbackPriceDisplay,
       low24h:
         low > 0
           ? formatPerpsFiat(low, { ranges: PRICE_RANGES_UNIVERSAL })
-          : displayFallbackPrice,
-      volume24h:
-        currentMarketData.volume24h !== undefined
-          ? `$${formatLargeNumber(currentMarketData.volume24h, {
-              ranges: LARGE_NUMBER_RANGES_DETAILED,
-            })}`
           : PERPS_CONSTANTS.FallbackPriceDisplay,
-      openInterest:
-        currentMarketData.openInterest !== undefined
-          ? `$${formatLargeNumber(currentMarketData.openInterest, {
-              ranges: LARGE_NUMBER_RANGES_DETAILED,
-            })}`
-          : PERPS_CONSTANTS.FallbackPriceDisplay,
+      volume24h: formatVolume(currentMarketData.volume24h),
+      openInterest: formatVolume(currentMarketData.openInterest),
       fundingRate: formatFundingRate(currentMarketData.funding),
       currentPrice: fallbackPrice,
       isLoading: !currentCandleData,

@@ -1,4 +1,9 @@
 import '../../../../../../tests/component-view/mocks';
+import NetInfo from '@react-native-community/netinfo';
+import { focusManager } from '@tanstack/react-query';
+import { getTotalMemorySync } from 'react-native-device-info';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
+import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
 import { renderPredictFeedScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import {
   PREDICT_NEXT_FEED_IDS,
@@ -12,7 +17,13 @@ import {
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
-import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  userEvent,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { lightTheme } from '@metamask/design-tokens';
 import {
   type PredictDecimal,
@@ -24,12 +35,14 @@ import {
   type PredictTimestamp,
 } from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
+import { EventCardTestIds } from '../../events/cards';
 import {
   NCAA_FEED_SCREEN_ID,
   NFL_FEED_SCREEN_ID,
   POLITICS_FEED_SCREEN_ID,
   SPORTS_FEED_SCREEN_ID,
 } from '../../navigation/feedScreens';
+import { marketDataQueries } from '../../queries/marketDataQueries';
 import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.testIds';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictOrderFlowTestIds } from '../PredictOrderFlow/internal/PredictOrderFlow.testIds';
@@ -114,6 +127,7 @@ interface FeedPage {
 type FeedResponseValue = readonly PredictEvent[] | FeedPage | Error;
 type FeedResponse =
   | FeedResponseValue
+  | Promise<FeedResponseValue>
   | ((cursor?: string) => FeedResponseValue);
 
 const messengerCall = Engine.controllerMessenger.call as unknown as jest.Mock;
@@ -145,16 +159,12 @@ const configureFeeds = (feeds: Partial<Record<string, FeedResponse>> = {}) => {
       const configured = feeds[feedId] ?? [];
       const result =
         typeof configured === 'function' ? configured(cursor) : configured;
-      if (result instanceof Error) {
-        return Promise.reject(result);
-      }
-
-      const page = Array.isArray(result) ? { events: result } : result;
-      return Promise.resolve({
-        venueId,
-        id: feedId,
-        title: feedId,
-        ...page,
+      return Promise.resolve(result).then((value) => {
+        if (value instanceof Error) {
+          throw value;
+        }
+        const page = Array.isArray(value) ? { events: value } : value;
+        return { venueId, id: feedId, title: feedId, ...page };
       });
     },
   );
@@ -211,6 +221,7 @@ const renderFeedScrolledToSecondPage = async () => {
 };
 
 describe('Politics Feed Screen', () => {
+  const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
   const {
     politicsTrump: TRUMP_FEED_ID,
     politicsCongress: CONGRESS_FEED_ID,
@@ -228,6 +239,12 @@ describe('Politics Feed Screen', () => {
       [CONGRESS_FEED_ID]: [congressEvent],
       [IRAN_FEED_ID]: [iranEvent],
     });
+  });
+
+  afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
+    jest.mocked(getTotalMemorySync).mockReturnValue(6 * 1024 ** 3);
+    act(() => focusManager.setFocused(undefined));
   });
 
   it('shows the Trump, Congress and Iran tabs in order with Trump selected', async () => {
@@ -315,21 +332,258 @@ describe('Politics Feed Screen', () => {
     },
   );
 
-  it('opens the Event screen from a Politics card', async () => {
+  const renderPoliticsFeed = () =>
+    renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: POLITICS_FEED_SCREEN_ID,
+    });
+
+  const waitForCongressPrefetch = async (): Promise<void> => {
+    // Prefetch is serial, so starting Iran means Congress has settled.
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+        TRUMP_FEED_ID,
+        CONGRESS_FEED_ID,
+        IRAN_FEED_ID,
+      ]),
+    );
+  };
+
+  it('waits for network classification before prefetching category tabs', async () => {
+    netInfoMock.__setMockNetInfo({
+      type: 'unknown',
+      isInternetReachable: null,
+    });
+    const view = renderPoliticsFeed();
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
+    );
+    expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+      TRUMP_FEED_ID,
+    ]);
+
+    act(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+
+    await waitForCongressPrefetch();
+  });
+
+  it('switches to a prefetched category tab without showing a skeleton', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const view = renderPoliticsFeed();
+    await waitForCongressPrefetch();
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('congress')));
+
+    expect(
+      view.queryByTestId(PredictFeedScreenTestIds.LOADING),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.getByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, congressEvent.id),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('loads the next page of a prefetched category tab', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const nextEvent = makePoliticsEvent(
+      'congress-2',
+      'Vote goes to the floor?',
+    );
+    configureFeeds({
+      [TRUMP_FEED_ID]: [trumpEvent],
+      [CONGRESS_FEED_ID]: (cursor) =>
+        cursor
+          ? [nextEvent]
+          : { events: [congressEvent], nextCursor: 'page-2' },
+      [IRAN_FEED_ID]: [iranEvent],
+    });
+    const view = renderPoliticsFeed();
+    await waitForCongressPrefetch();
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('congress')));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, congressEvent.id),
+    );
+
+    fireEvent(view.getByTestId(PredictFeedScreenTestIds.LIST), 'onEndReached');
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, nextEvent.id),
+    );
+    expect(getFeedCalls()).toContainEqual([
+      'PredictMarketDataService:getFeed',
+      KALSHI_VENUE_ID,
+      CONGRESS_FEED_ID,
+      { limit: 20 },
+      'page-2',
+    ]);
+  });
+
+  it('joins a pending sibling prefetch when opening that tab', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    let resolveCongress: (value: FeedResponseValue) => void = () => undefined;
+    const pendingCongress = new Promise<FeedResponseValue>((resolve) => {
+      resolveCongress = resolve;
+    });
+    configureFeeds({
+      [TRUMP_FEED_ID]: [trumpEvent],
+      [CONGRESS_FEED_ID]: pendingCongress,
+      [IRAN_FEED_ID]: [iranEvent],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: POLITICS_FEED_SCREEN_ID,
+    });
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+        TRUMP_FEED_ID,
+        CONGRESS_FEED_ID,
+      ]),
+    );
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('congress')));
+
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.LOADING),
+    ).toBeOnTheScreen();
+    expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+      TRUMP_FEED_ID,
+      CONGRESS_FEED_ID,
+    ]);
+    await act(async () => resolveCongress([congressEvent]));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, congressEvent.id),
+    );
+    expect(
+      getFeedCalls().filter(([, , id]) => id === CONGRESS_FEED_ID),
+    ).toHaveLength(1);
+  });
+
+  it('resumes prefetching category tabs when the app returns to the foreground', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    let resolveCongress: (value: FeedResponseValue) => void = () => undefined;
+    const pendingCongress = new Promise<FeedResponseValue>((resolve) => {
+      resolveCongress = resolve;
+    });
+    configureFeeds({
+      [TRUMP_FEED_ID]: [trumpEvent],
+      [CONGRESS_FEED_ID]: pendingCongress,
+      [IRAN_FEED_ID]: [iranEvent],
+    });
+    renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: POLITICS_FEED_SCREEN_ID,
+    });
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        CONGRESS_FEED_ID,
+      ),
+    );
+
+    act(() => focusManager.setFocused(false));
+    await act(async () => resolveCongress([congressEvent]));
+    expect(getFeedCalls().map(([, , feedId]) => feedId)).not.toContain(
+      IRAN_FEED_ID,
+    );
+    act(() => focusManager.setFocused(true));
+
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        IRAN_FEED_ID,
+      ),
+    );
+  });
+
+  it.each([
+    ['offline', 6, { type: 'none', isInternetReachable: false }],
+    [
+      'slow cellular',
+      6,
+      {
+        type: 'cellular',
+        isInternetReachable: true,
+        details: { cellularGeneration: '3g' },
+      },
+    ],
+    ['Wi-Fi on low RAM', 2, { type: 'wifi', isInternetReachable: true }],
+    ['VPN on low RAM', 2, { type: 'vpn', isInternetReachable: true }],
+  ] as const)(
+    'skips background prefetch on %s',
+    async (_label, ramGiB, netInfo) => {
+      jest.mocked(getTotalMemorySync).mockReturnValue(ramGiB * 1024 ** 3);
+      netInfoMock.__setMockNetInfo(netInfo);
+
+      const view = renderPredictFeedScreen({
+        venueId: KALSHI_VENUE_ID,
+        feedScreenId: POLITICS_FEED_SCREEN_ID,
+      });
+      await view.findByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
+      );
+
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+        TRUMP_FEED_ID,
+      ]);
+    },
+  );
+
+  it('skips a failed prefetch on tab switches but loads it when selected', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const congress = jest
+      .fn()
+      .mockReturnValueOnce(new Error('Feed unavailable'))
+      .mockReturnValue([congressEvent]);
+    configureFeeds({
+      [TRUMP_FEED_ID]: [trumpEvent],
+      [CONGRESS_FEED_ID]: congress,
+      [IRAN_FEED_ID]: [iranEvent],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: POLITICS_FEED_SCREEN_ID,
+    });
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        IRAN_FEED_ID,
+      ),
+    );
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('iran')));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, iranEvent.id),
+    );
+    expect(congress).toHaveBeenCalledTimes(1);
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('congress')));
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, congressEvent.id),
+    );
+    expect(congress).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['title', PredictHomeTestIds.eventContent(KALSHI_VENUE_ID, trumpEvent.id)],
+    [
+      'outcome label',
+      EventCardTestIds.outcomeContent(
+        PredictHomeTestIds.outcome(trumpEvent.id, 'yes'),
+      ),
+    ],
+  ])('opens the Event screen from a Politics card %s', async (_, testId) => {
     const view = renderPredictFeedScreen({
       venueId: KALSHI_VENUE_ID,
       feedScreenId: POLITICS_FEED_SCREEN_ID,
     });
 
-    fireEvent.press(
-      await view.findByTestId(
-        PredictHomeTestIds.eventContent(KALSHI_VENUE_ID, trumpEvent.id),
-      ),
-    );
+    await userEvent.setup().press(await view.findByTestId(testId));
 
-    expect(
-      await view.findByTestId(PredictEventScreenTestIds.VIEW),
-    ).toBeOnTheScreen();
+    await waitFor(() => {
+      expect(
+        view.getByTestId(PredictEventScreenTestIds.VIEW),
+      ).toBeOnTheScreen();
+    });
   });
 
   it('omits the Trump tab when the Venue lacks its Feed key', async () => {
@@ -369,6 +623,7 @@ describe('Politics Feed Screen', () => {
 
 describe('Feed Screens from the Venue catalog', () => {
   const nbaGameEvent = makeGameEvent('nba-game-1');
+  const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
   beforeEach(() => {
     messengerCall.mockReset();
@@ -379,12 +634,86 @@ describe('Feed Screens from the Venue catalog', () => {
     });
   });
 
+  afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
+  });
+
+  it('prefetches only Awards and Music in a four-tab Culture category', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const tabs = [
+      { id: 'all', title: 'All', feed: 'culture' },
+      { id: 'awards', title: 'Awards', feed: 'culture-awards' },
+      { id: 'music', title: 'Music', feed: 'culture-music' },
+      { id: 'people', title: 'People', feed: 'culture-people' },
+    ];
+    configurePredictNextCatalog({
+      ...KALSHI_STATIC_VENUE_CATALOG,
+      categories: [...KALSHI_STATIC_VENUE_CATALOG.categories, 'culture'],
+      feeds: {
+        ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+        ...Object.fromEntries(tabs.map(({ feed }) => [feed, feed])),
+      },
+      screens: [
+        ...KALSHI_STATIC_VENUE_CATALOG.screens,
+        { id: 'culture', title: 'Culture', tabs },
+      ],
+    });
+    let resolveAwards: (value: FeedResponseValue) => void = () => undefined;
+    const awards = new Promise<FeedResponseValue>((resolve) => {
+      resolveAwards = resolve;
+    });
+    const allEvent = makeEvent('culture-all-event', 'Culture top');
+    const peopleEvent = makeEvent('culture-people-event', 'Culture headline');
+    configureFeeds({
+      culture: [allEvent],
+      'culture-awards': awards,
+      'culture-people': [peopleEvent],
+    });
+    const queryClient = createComponentViewQueryClient();
+    const view = renderPredictFeedScreen(
+      { venueId: KALSHI_VENUE_ID, feedScreenId: 'culture' },
+      { queryClient },
+    );
+    const requestedFeeds = (): string[] =>
+      getFeedCalls().map(([, , feedId]) => feedId);
+    await waitFor(() =>
+      expect(requestedFeeds()).toEqual(['culture', 'culture-awards']),
+    );
+
+    await act(async () => resolveAwards([]));
+    const musicKey = marketDataQueries.getFeed(
+      KALSHI_VENUE_ID,
+      'culture-music' as PredictFeedId,
+      { limit: 20 },
+    ).queryKey;
+    await waitFor(() =>
+      expect(queryClient.getQueryState(musicKey)?.status).toBe('success'),
+    );
+
+    expect(requestedFeeds()).toEqual([
+      'culture',
+      'culture-awards',
+      'culture-music',
+    ]);
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('people')));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, peopleEvent.id),
+    );
+    expect(requestedFeeds()).toEqual([
+      'culture',
+      'culture-awards',
+      'culture-music',
+      'culture-people',
+    ]);
+  });
+
   it('shows a screen added only on the server, under its server titles', async () => {
     configurePredictNextCatalog({
       ...KALSHI_STATIC_VENUE_CATALOG,
       feeds: {
         ...KALSHI_STATIC_VENUE_CATALOG.feeds,
         'nba-games': 'sports-basketball-nba-games',
+        'nba-props': 'sports-basketball-nba-props',
       },
       screens: [
         ...KALSHI_STATIC_VENUE_CATALOG.screens,
@@ -392,7 +721,10 @@ describe('Feed Screens from the Venue catalog', () => {
           id: 'sports-basketball-nba',
           title: 'Basketball',
           subtitle: 'NBA',
-          tabs: [{ id: 'games', title: 'Matchups', feed: 'nba-games' }],
+          tabs: [
+            { id: 'games', title: 'Matchups', feed: 'nba-games' },
+            { id: 'props', title: 'Player props', feed: 'nba-props' },
+          ],
         },
       ],
     });
@@ -415,7 +747,7 @@ describe('Feed Screens from the Venue catalog', () => {
     expect(view.getByText('NBA')).toBeOnTheScreen();
     expect(
       feedScreenTabLabels(view.getByTestId(PredictFeedScreenTestIds.VIEW)),
-    ).toEqual(['Matchups']);
+    ).toEqual(['Matchups', 'Player props']);
   });
 
   it('shows a tab added only on the server to a screen the app knows', async () => {
@@ -609,7 +941,7 @@ describe('PredictFeedScreen', () => {
   });
 
   describe('Venue capabilities', () => {
-    it('shows only the tabs whose Feed key the Venue supports', async () => {
+    it('shows cards without a tab bar when the Venue supports only one Feed', async () => {
       configurePredictNextCatalog({
         ...KALSHI_STATIC_VENUE_CATALOG,
         feeds: { 'nfl-props': NFL_WIN_TOTALS_FEED_ID },
@@ -621,11 +953,11 @@ describe('PredictFeedScreen', () => {
         feedScreenId: NFL_FEED_SCREEN_ID,
       });
 
+      await view.findByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, gameEvent.id),
+      );
       expect(
-        await view.findByTestId(PredictFeedScreenTestIds.tab('props')),
-      ).toBeOnTheScreen();
-      expect(
-        view.queryByTestId(PredictFeedScreenTestIds.tab('games')),
+        view.queryByTestId(PredictFeedScreenTestIds.TABS),
       ).not.toBeOnTheScreen();
       expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
         NFL_WIN_TOTALS_FEED_ID,
@@ -1123,7 +1455,7 @@ describe('PredictFeedScreen', () => {
       ),
     ).toBeOnTheScreen();
     expect(within(propsCard).queryByText('Sports')).not.toBeOnTheScreen();
-    expect(within(propsCard).getByText('$1.5M')).toBeOnTheScreen();
+    expect(within(propsCard).getByText('$1.5M vol.')).toBeOnTheScreen();
   });
 
   it('shows a binary non-game Event as the default card with Yes and No rows', async () => {
@@ -1479,5 +1811,254 @@ describe('PredictFeedScreen', () => {
     });
 
     expect(liveDataCalls()).toEqual([]);
+  });
+});
+
+describe('Empty initial tab fallback', () => {
+  const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
+  const soccerTabs = [
+    { id: 'champions-league', title: 'Champions League', feed: 'soccer-ucl' },
+    { id: 'premier-league', title: 'Premier League', feed: 'soccer-epl' },
+    { id: 'la-liga', title: 'La Liga', feed: 'soccer-laliga' },
+  ];
+  const configureSoccerCatalog = () =>
+    configurePredictNextCatalog({
+      ...KALSHI_STATIC_VENUE_CATALOG,
+      categories: [...KALSHI_STATIC_VENUE_CATALOG.categories, 'soccer'],
+      feeds: {
+        ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+        soccer: 'soccer-ucl',
+        'soccer-ucl': 'soccer-ucl',
+        'soccer-epl': 'soccer-epl',
+        'soccer-laliga': 'soccer-laliga',
+      },
+      screens: [
+        ...KALSHI_STATIC_VENUE_CATALOG.screens,
+        { id: 'soccer', title: 'Soccer', tabs: soccerTabs },
+      ],
+    });
+
+  beforeEach(() => {
+    messengerCall.mockReset();
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    configureSoccerCatalog();
+  });
+
+  afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
+  });
+
+  it('defaults to the first league tab with events when the opening tab is empty', async () => {
+    const laLigaMatch = makeEvent('sevilla-santander', 'Sevilla vs Santander');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': [],
+      'soccer-laliga': [laLigaMatch],
+    });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      selectedTabId: 'champions-league',
+      categoryFeedId: 'soccer',
+    });
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+    expect(
+      view.getByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('stays on the empty opening tab when the user returns to it after fallback', async () => {
+    const laLigaMatch = makeEvent('sevilla-santander', 'Sevilla vs Santander');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': [],
+      'soccer-laliga': [laLigaMatch],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      selectedTabId: 'champions-league',
+      categoryFeedId: 'soccer',
+    });
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+
+    fireEvent.press(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')),
+    );
+    await view.findByTestId(PredictFeedScreenTestIds.EMPTY);
+    expect(view.getByTestId(PredictFeedScreenTestIds.EMPTY)).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('stays on the opening tab when its refresh replaces an empty cached page with events', async () => {
+    let resolveUcl: (value: FeedResponseValue) => void = () => undefined;
+    const pendingUcl = new Promise<FeedResponseValue>((resolve) => {
+      resolveUcl = resolve;
+    });
+    const uclMatch = makeEvent('real-bayern', 'Real Madrid vs Bayern');
+    const eplMatch = makeEvent('arsenal-chelsea', 'Arsenal vs Chelsea');
+    configureFeeds({
+      'soccer-ucl': pendingUcl,
+      'soccer-epl': [eplMatch],
+      'soccer-laliga': [],
+    });
+    const queryClient = createComponentViewQueryClient();
+    const uclKey = marketDataQueries.getFeed(
+      KALSHI_VENUE_ID,
+      'soccer-ucl' as PredictFeedId,
+      { limit: 20 },
+    ).queryKey;
+    // A stale, empty first page from an earlier visit.
+    queryClient.setQueryData(
+      uclKey,
+      {
+        pages: [
+          {
+            venueId: KALSHI_VENUE_ID,
+            id: 'soccer-ucl',
+            title: 'soccer-ucl',
+            events: [],
+          },
+        ],
+        pageParams: [undefined],
+      },
+      { updatedAt: 0 },
+    );
+    const view = renderPredictFeedScreen(
+      {
+        venueId: KALSHI_VENUE_ID,
+        feedScreenId: 'soccer',
+        selectedTabId: 'champions-league',
+        categoryFeedId: 'soccer',
+      },
+      { queryClient },
+    );
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        'soccer-ucl',
+      ),
+    );
+
+    await act(async () => resolveUcl([uclMatch]));
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, uclMatch.id),
+    );
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+    expect(
+      view.queryByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, eplMatch.id),
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('skips a failing tab during fallback and lands on the next tab with events', async () => {
+    const laLigaMatch = makeEvent('barca-sociedad', 'Barcelona vs Sociedad');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': new Error('EPL unavailable'),
+      'soccer-laliga': [laLigaMatch],
+    });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      categoryFeedId: 'soccer',
+    });
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+    expect(
+      view.getByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('stays on the first tab and shows empty when every tab is empty', async () => {
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': [],
+      'soccer-laliga': [],
+    });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      categoryFeedId: 'soccer',
+    });
+
+    await view.findByTestId(PredictFeedScreenTestIds.EMPTY);
+    expect(view.getByTestId(PredictFeedScreenTestIds.EMPTY)).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('cancels fallback probing when the user selects a tab manually', async () => {
+    let resolveEpl: (value: FeedResponseValue) => void = () => undefined;
+    const pendingEpl = new Promise<FeedResponseValue>((resolve) => {
+      resolveEpl = resolve;
+    });
+    const eplMatch = makeEvent('arsenal-chelsea', 'Arsenal vs Chelsea');
+    const laLigaMatch = makeEvent('valencia-espanyol', 'Valencia vs Espanyol');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': pendingEpl,
+      'soccer-laliga': [laLigaMatch],
+    });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      categoryFeedId: 'soccer',
+    });
+
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+        'soccer-ucl',
+        'soccer-epl',
+      ]),
+    );
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')));
+    await act(async () => resolveEpl([eplMatch]));
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+    expect(
+      view.getByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
   });
 });

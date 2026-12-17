@@ -44,7 +44,8 @@ import {
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
 import AgentStepHud from '../../../dev-tools/AgenticService/AgentStepHud';
-import { ToasterOverlay } from './ToasterOverlay';
+import { Toaster } from '@metamask/design-system-react-native';
+import { TOASTER_TOAST_TEST_ID } from './App.testIds';
 import AppShellEffects from './AppShellEffects';
 import PerpsWebSocketHealthToast, {
   WebSocketHealthToastProvider,
@@ -58,6 +59,7 @@ import {
 import { usePredictOrderAnalyticsRegistrations } from '../../UI/PredictNext/views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
+import { useBridgeToastRegistrations } from '../../UI/Bridge/hooks/useBridgeToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
 import AccountSelector from '../../Views/AccountSelector';
 import AddressSelector from '../../Views/AddressSelector';
@@ -822,64 +824,6 @@ const ImportSRPView = () => (
   </NativeStack.Navigator>
 );
 
-const ConnectQRHardwareFlow = ({
-  route,
-}: {
-  route: { params?: { hideMarketingContent?: boolean } };
-}) => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-    >
-      <NativeStack.Screen
-        name="ConnectQRHardware"
-        component={ConnectQRHardware}
-        initialParams={route?.params}
-        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
-const LedgerConnectFlow = () => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-      initialRouteName={Routes.HW.LEDGER_CONNECT}
-    >
-      <NativeStack.Screen
-        name={Routes.HW.LEDGER_CONNECT}
-        component={LedgerSelectAccount}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
-const ConnectHardwareWalletFlow = () => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-    >
-      <NativeStack.Screen
-        name={Routes.HW.SELECT_DEVICE}
-        component={SelectHardwareWallet}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
 const MultichainAccountDetails = () => {
   const route = useRoute();
 
@@ -1193,8 +1137,19 @@ const AppFlow = () => {
         />
         <NativeStack.Screen name="ImportSRPView" component={ImportSRPView} />
         <NativeStack.Screen
+          name="ManualBackupStep1"
+          component={ManualBackupStep1}
+        />
+        <NativeStack.Screen
+          name="ManualBackupStep2"
+          component={ManualBackupStep2}
+        />
+        <NativeStack.Screen
           name={Routes.HW.CONNECT}
-          component={ConnectHardwareWalletFlow}
+          component={SelectHardwareWallet}
+          options={{
+            contentStyle: { backgroundColor: colors.background.default },
+          }}
         />
         <NativeStack.Screen
           name={Routes.MULTICHAIN_ACCOUNTS.ACCOUNT_GROUP_DETAILS}
@@ -1228,12 +1183,18 @@ const AppFlow = () => {
         options={{ presentation: 'modal' }}
       />
       <NativeStack.Screen
-        name="ConnectQRHardwareFlow"
-        component={ConnectQRHardwareFlow}
+        name={Routes.HW.CONNECT_QR_DEVICE}
+        component={ConnectQRHardware}
+        options={{
+          contentStyle: { backgroundColor: colors.background.default },
+        }}
       />
       <NativeStack.Screen
         name={Routes.HW.CONNECT_LEDGER}
-        component={LedgerConnectFlow}
+        component={LedgerSelectAccount}
+        options={{
+          contentStyle: { backgroundColor: colors.background.default },
+        }}
       />
       {/*
         AppFlow owns the scanner. Onboarding, import, and the logged-in shell
@@ -1504,6 +1465,7 @@ const App: React.FC = () => {
   const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
+  const bridgeMoneyRegistrations = useBridgeToastRegistrations();
   const toastRegistrations = useMemo(
     () => [
       ...predictRegistrations,
@@ -1512,6 +1474,7 @@ const App: React.FC = () => {
       ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
+      ...bridgeMoneyRegistrations,
     ],
     [
       predictRegistrations,
@@ -1520,6 +1483,7 @@ const App: React.FC = () => {
       predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,
+      bridgeMoneyRegistrations,
     ],
   );
 
@@ -1530,12 +1494,7 @@ const App: React.FC = () => {
         <RampsBootstrap />
         <AppFlow />
         <MfaFlowLauncher />
-        {/*
-          ToasterOverlay mounts FullWindowOverlay only while a toast is active
-          on iOS so idle RNSFullWindowOverlay / UIWindow is not left in the
-          native hierarchy. See ToasterOverlay.tsx and DSYS-931 / #32973.
-        */}
-        <ToasterOverlay />
+        <Toaster testID={TOASTER_TOAST_TEST_ID} />
         <PerpsWebSocketHealthToast />
         {__DEV__ && <AgentStepHud />}
         <ControllerEventToastBridge registrations={toastRegistrations} />

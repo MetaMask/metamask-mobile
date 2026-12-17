@@ -14,6 +14,7 @@
 
 import '../../../../../../tests/component-view/mocks';
 import {
+  disposeHomeTopTradersSectionQueryClient,
   renderHomeTopTradersSection,
   restoreHomeTopTradersSectionStore,
   stubHomepageSectionMeasurement,
@@ -49,9 +50,6 @@ import {
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: asserts the shared homepage section title id
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
-import { LEADERBOARD_LANDING_FEED_AB_KEY } from '../../../SocialLeaderboard/SocialV0View/abTestConfig';
-// eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
-import { SOCIAL_V1_AB_KEY } from '../../../SocialLeaderboard/SocialV1View/abTestConfig';
 /* eslint-disable import-x/no-restricted-paths -- test-only: exercises the post-consent V1 navigation path */
 import {
   acceptSocialTerms,
@@ -72,7 +70,14 @@ const [alpha, beta, gamma] = mockLeaderboardTraders;
 
 const cardId = getTopTraderCardTestId;
 
-const abTestOverrides = (flags: Record<string, string>) => ({
+/** The React Query key of the notification preferences read (see `useNotificationStoragePreferences`). */
+const NOTIFICATION_PREFERENCES_QUERY_KEY = [
+  'AuthenticatedUserStorageService:getNotificationPreferences',
+];
+
+const abTestOverrides = (
+  flags: Record<string, { enabled: boolean; minimumVersion: string }>,
+) => ({
   engine: {
     backgroundState: {
       RemoteFeatureFlagController: { remoteFeatureFlags: flags },
@@ -106,6 +111,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
   afterEach(() => {
     restoreHomeTopTradersSectionStore();
+    disposeHomeTopTradersSectionQueryClient();
     clearLeaderboardApiMock();
     measurementSpy.mockRestore();
     resetFollowToggleSharedStateForTests();
@@ -116,14 +122,20 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   // -------------------------------------------------------------------------
 
   it('ranks the spot traders, unfollows one, follows the other, and opens their profile', async () => {
+    await acceptSocialTerms();
     renderHomeTopTradersSection(
       [
         {
-          name: Routes.SOCIAL.PROFILE,
-          Component: createRouteParamsProbe(Routes.SOCIAL.PROFILE),
+          name: Routes.SOCIAL.V1_PROFILE,
+          Component: createRouteParamsProbe(Routes.SOCIAL.V1_PROFILE),
         },
       ],
-      { presetOptions: { followingProfileIds: [alpha.profileId] } },
+      {
+        presetOptions: {
+          followingProfileIds: [alpha.profileId],
+          linkedSocialProfile: true,
+        },
+      },
     );
 
     // The idle placeholder is on screen before any data lands.
@@ -190,10 +202,11 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
     fireEvent.press(screen.getByTestId(cardId(beta.profileId)));
 
-    expect(await readRouteParams(Routes.SOCIAL.PROFILE)).toEqual({
+    expect(await readRouteParams(Routes.SOCIAL.V1_PROFILE)).toEqual({
       traderId: beta.profileId,
       traderName: beta.name,
       traderAddress: beta.addresses[0],
+      traderAvatarUri: beta.imageUrl,
       traderRank: beta.rank,
       source: 'home_carousel',
     });
@@ -214,7 +227,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
             backgroundState: {
               RemoteFeatureFlagController: {
                 remoteFeatureFlags: {
-                  [SOCIAL_V1_AB_KEY]: 'treatment',
+                  aiSocialLeaderboardEnabled: {
+                    enabled: true,
+                    minimumVersion: '0.0.0',
+                  },
                 },
               },
             },
@@ -305,60 +321,13 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Entry points: header / View more → Follow Trading home (A/B arms)
+  // Entry points: header / View more → Follow Trading home
   // -------------------------------------------------------------------------
 
-  it('opens the legacy leaderboard tab from the header with the homepage source when both experiments are in control', async () => {
-    renderHomeTopTradersSection([
-      {
-        name: Routes.SOCIAL.V0,
-        Component: createRouteParamsProbe(Routes.SOCIAL.V0),
-      },
-      { name: Routes.SOCIAL.V1 },
-    ]);
-    await findAlphaCard();
-
-    fireEvent.press(screen.getByTestId(SECTION_TITLE_ID));
-
-    expect(await readRouteParams(Routes.SOCIAL.V0)).toEqual({
-      source: 'home_carousel',
-      landingTab: 'leaderboard',
-    });
-    expect(
-      screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('lands on the Feed tab with the All audience from the View more card under the landing-feed treatment', async () => {
-    renderHomeTopTradersSection(
-      [
-        {
-          name: Routes.SOCIAL.V0,
-          Component: createRouteParamsProbe(Routes.SOCIAL.V0),
-        },
-      ],
-      {
-        overrides: abTestOverrides({
-          [LEADERBOARD_LANDING_FEED_AB_KEY]: 'treatment',
-        }),
-      },
-    );
-    await findAlphaCard();
-
-    fireEvent.press(screen.getByTestId(VIEW_MORE_CARD_ID));
-
-    expect(await readRouteParams(Routes.SOCIAL.V0)).toEqual({
-      source: 'home_carousel',
-      landingTab: 'feed',
-      landingFeedAudience: 'all',
-    });
-  });
-
-  it('switches to the Social tab without a landing tab when the Social V1 treatment is assigned', async () => {
+  it('switches to the Social tab when the Social V1 treatment is assigned', async () => {
     await acceptSocialTerms();
     renderHomeTopTradersSection(
       [
-        { name: Routes.SOCIAL.V0 },
         { name: Routes.SOCIAL.V1 },
         {
           name: Routes.HOME_TABS,
@@ -371,9 +340,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
             backgroundState: {
               RemoteFeatureFlagController: {
                 remoteFeatureFlags: {
-                  [SOCIAL_V1_AB_KEY]: 'treatment',
-                  // Even with a feed landing assigned, V1 owns its own landing.
-                  [LEADERBOARD_LANDING_FEED_AB_KEY]: 'treatment',
+                  aiSocialLeaderboardEnabled: {
+                    enabled: true,
+                    minimumVersion: '0.0.0',
+                  },
                 },
               },
               ProfileController: {
@@ -395,9 +365,6 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     expect(
       screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
     ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V0)),
-    ).not.toBeOnTheScreen();
   });
 
   it('opens the Social tab from the header without Social terms or a profile', async () => {
@@ -411,7 +378,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       ],
       {
         overrides: abTestOverrides({
-          [SOCIAL_V1_AB_KEY]: 'treatment',
+          aiSocialLeaderboardEnabled: {
+            enabled: true,
+            minimumVersion: '0.0.0',
+          },
         }),
       },
     );
@@ -434,7 +404,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     await acceptSocialTerms();
     renderHomeTopTradersSection([{ name: Routes.SOCIAL.PROFILE_ONBOARDING }], {
       overrides: abTestOverrides({
-        [SOCIAL_V1_AB_KEY]: 'treatment',
+        aiSocialLeaderboardEnabled: { enabled: true, minimumVersion: '0.0.0' },
       }),
     });
     await findAlphaCard();
@@ -461,14 +431,24 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   // -------------------------------------------------------------------------
 
   it('follows and then opens trading signals setup when both notification channels are off', async () => {
+    await acceptSocialTerms();
     clearLeaderboardApiMock();
     setupLeaderboardApiMock({
       notificationPrefs: { pushEnabled: false, inAppEnabled: false },
     });
-    renderHomeTopTradersSection([
-      { name: Routes.SOCIAL.TRADING_SIGNALS_SETUP },
-    ]);
+    const { queryClient } = renderHomeTopTradersSection(
+      [{ name: Routes.SOCIAL.TRADING_SIGNALS_SETUP }],
+      { presetOptions: { linkedSocialProfile: true } },
+    );
     await findAlphaCard();
+    // Setup reads the notification preferences before it decides what to open,
+    // and a Follow pressed while that read is loading skips setup. Wait for the
+    // read to succeed so the press sees the loaded state.
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState(NOTIFICATION_PREFERENCES_QUERY_KEY)?.status,
+      ).toBe('success'),
+    );
 
     await act(async () => {
       fireEvent.press(
@@ -476,11 +456,19 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       );
     });
 
-    expect(
-      await screen.findByTestId(
-        getRouteProbeTestId(Routes.SOCIAL.TRADING_SIGNALS_SETUP),
-      ),
-    ).toBeOnTheScreen();
+    await waitFor(
+      () =>
+        expect(
+          screen.queryByTestId(
+            getRouteProbeTestId(Routes.SOCIAL.TRADING_SIGNALS_SETUP),
+          ),
+        ).toBeOnTheScreen(),
+      {
+        // Async boundary: the follow write settles after the press, then setup
+        // opens, so allow loaded runners extra time to reach the route.
+        timeout: 5000,
+      },
+    );
     expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
       'SocialController:followTrader',
       expect.anything(),

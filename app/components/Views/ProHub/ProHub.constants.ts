@@ -2,8 +2,6 @@ import { IconName } from '@metamask/design-system-react-native';
 import Routes from '../../../constants/navigation/Routes';
 
 export interface ProHubStats {
-  /** Formatted currency string for mUSD back earnings. */
-  musdBack: string;
   /** Share of spend returned as mUSD, as a percentage. */
   musdBackRate: number;
 }
@@ -28,24 +26,15 @@ export interface AlsoIncludedItem {
 
 // TODO: replace with real API data once the membership endpoint is available.
 export const MOCK_PRO_HUB_STATS: ProHubStats = {
-  musdBack: '$0.00',
   musdBackRate: 3,
 };
 
-// TODO: replace with real data. The price comes from the plan. The stablecoin
-// amount is what the user holds outside the Money account.
-export const MOCK_MONEY_UPSELL = {
-  /** Annual membership price in USD. At 7% APY the break-even is $885. */
-  membershipAnnualPrice: 61.95,
-  /** Stablecoins held in other wallets, in USD. */
-  stablecoinsElsewhere: 15435.48,
-} as const;
+/** mUSD cashback rate label for Pro Hub screens, for example `3%`. */
+export const MUSD_BACK_RATE_LABEL = `${MOCK_PRO_HUB_STATS.musdBackRate}%`;
 
 // TODO: replace with real data once the membership endpoint reports savings
-// by product. Money comes from the live interest query. Card uses the same
-// mock as the hub row.
+// by product. Money comes from the live interest query and Card from Rewards.
 export const MOCK_BENEFIT_EARNINGS = {
-  card: MOCK_PRO_HUB_STATS.musdBack,
   swaps: '$0.00',
   perps: '$0.00',
   predict: '$0.00',

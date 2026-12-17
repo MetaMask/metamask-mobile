@@ -15,7 +15,6 @@ import React, { useCallback } from 'react';
 import { Switch, TouchableOpacity, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
@@ -39,7 +38,6 @@ import {
   useNotificationPreferences,
   type TxAmountThreshold,
 } from '../../SocialLeaderboard/NotificationPreferences/hooks';
-import { isSocialV1Treatment } from '../../SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { areTradingSignalsChannelsDisabled } from '../../SocialLeaderboard/NotificationPreferences/hooks/tradingSignalsChannels';
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
 import { navigateToSocialV1Profile } from '../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
@@ -163,19 +161,12 @@ const SocialAINotificationPreferencesContent = ({
 
   const handleTraderPress = useCallback(
     (traderId: string, traderName: string) => {
-      if (isSocialV1Treatment()) {
-        const trader = followedTraders.find((item) => item.id === traderId);
-        navigateToSocialV1Profile(navigation, {
-          traderId,
-          traderName,
-          traderAddress: trader?.address,
-          traderAvatarUri: trader?.avatarUri,
-        });
-        return;
-      }
-      navigation.navigate(Routes.SOCIAL.PROFILE, {
+      const trader = followedTraders.find((item) => item.id === traderId);
+      navigateToSocialV1Profile(navigation, {
         traderId,
         traderName,
+        traderAddress: trader?.address,
+        traderAvatarUri: trader?.avatarUri,
       });
     },
     [followedTraders, navigation],

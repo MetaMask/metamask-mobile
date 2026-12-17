@@ -46,6 +46,97 @@ To hide Predict for every user, turn off `predictTradingEnabled` and also either
 
 Account Readiness, Venue Status (`useVenueStatus`), and Venue Capabilities (`useVenueCapabilities`) stay separate and are never folded into `selectPredictAvailability`.
 
+## Kalshi request-signing profiles
+
+Before production, require LaunchDarkly approvals for changes to `predictConfig` with AppSec as an approver. Verify that Predict API, CI and deployment credentials cannot write to LaunchDarkly. Alert on changes to this flag in the LaunchDarkly audit log.
+
+Suggested text for the flag description:
+
+> For Kalshi signing, copy the supported `id`, `version` and `sha256` from Predict API's `yarn profiles:check` output. Use the **43-character unpadded base64url SHA-256** of the exact file bytes, not hex. A hex digest disables signing. Change only `venues.kalshi.signingProfile` in the intended release entries.
+
+### Cutover
+
+1. Deploy PRED-1794 first. For every supported ID and version, fetch `/v1/venues/kalshi/signing-profiles/{id}/versions/{version}` from **each replica**. Save the body without reformatting. Compare `openssl dgst -sha256 -binary profile.json | openssl base64 -A | tr '+/' '-_' | tr -d '='` with the reviewed API CI output. Stop on any mismatch. For rollback, publish a higher version as described below. Never lower the pin.
+2. In one independently reviewed LaunchDarkly change, edit the existing **predictConfig** variation for each environment. Mobile resolves its `versions` map locally: the highest three-part SemVer key at or below the effective app version wins. The flags request does not send the app version. Each entry contains a complete config, not a patch. Copy the config that already applies at each new boundary. Change only `venues.kalshi.signingProfile`, using the CI object with exactly `id`, `version` (positive integer) and `sha256` (43 unpadded base64url characters). Use `kalshi-demo-signing` for dev/UAT and `kalshi-prod-signing` for prod. Preserve `allowedKeys`, `aud`, `authProfileId`, rollout controls and every unrelated setting. For each affected release, compare the resolved JSON before and after with `venues.kalshi.signingProfile` removed. Stop if anything else changed.
+3. Keep the `0.0.0` default unpinned. For example, to authorize only 1.2.0 and 2.0.0, set v1 at `1.2.0` and v2 at `2.0.0`. Restore the corresponding configs without the pin at `1.2.1` and `2.0.1`. Without upper boundaries, later releases inherit the last pin. Check all intervening keys. Verify the resolved config on both builds and just outside each range after a successful flag fetch. A local override cannot authorize signing.
+4. On the same demo deployment, verify a signed portfolio read and an order on each release. Compare the envelope's profile fields to CI without recording credentials or signatures. Alter one response byte on a cold cache and confirm signing stops while browsing works. Retire v1 in the test API and verify it rejects even warm v1 requests while v2 still works.
+5. Builds that depend on the old discovery route must upgrade before they can sign after its removal. Coordinate that cutoff with the API owner. Keep every version needed by supported pin-aware builds until retirement. Obtain AppSec approval before production rollout.
+
+### Incident response
+
+- **Bad profile:** Do not point LaunchDarkly back to a lower version. Once the API accepts a signed mutation, the device refuses versions below that floor. Publish the last known good policy with a new, higher version, verify every replica and pin the new CI digest through the same approval process. Retire unsafe versions in the API.
+- **Flag delivery outage:** Signing stops when the last successful flag fetch is one hour old, even with verified bytes on disk. Market browsing and the wallet remain available. Restore client-config or LaunchDarkly delivery and reopen Predict or retry the signed action. A profile download cannot extend the deadline.
+- **Diagnosis:** In opted-in Sentry events, check the `PredictNext: venue profile refused` breadcrumb. `authorization_stale` means the cached timestamp expired or is in the future. Check flag delivery and device time. `authorization_unavailable` means no usable authorization: check Basic Functionality, rollout, release boundaries and pin format. For `hash_mismatch`, compare each replica's response bytes with the reviewed CI digest before changing the flag.
+
+[ADR-0007](./adr/0007-release-pinned-signing-profiles.md) covers cache expiry and the version floor.
+
+## Kalshi deposit-signing keys
+
+Use the same `predictConfig` JSON shape in each LaunchDarkly environment. Merge
+these fields into that environment's existing flag value; keep its rollout
+settings. For dev, add this under `venues.kalshi`:
+
+```json
+{
+  "aud": "<observed demo ISV admin ID from PRED-1666>",
+  "allowedKeys": [
+    {
+      "kid": "kalshi-demo-isv-deposit-2026-12",
+      "alg": "ES256",
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "<x from Kalshi's demo JWK>",
+      "y": "<y from Kalshi's demo JWK>",
+      "thumbprint": "ajhCN8jm2akqTB5zopY3diEt3V_3VtlMHhjzKiBGXEI",
+      "revoked": false
+    }
+  ]
+}
+```
+
+Luís must replace the placeholders with Kalshi's demo coordinates from Slack
+and the observed demo audience from PRED-1666. Kalshi did not give the demo key
+an expiry. In UAT and production, use the following under `venues.kalshi` and
+omit `aud` until Kalshi confirms the key and audience for each environment
+(PRED-1698 for the audience). Do not reuse demo values there.
+
+```json
+{
+  "allowedKeys": []
+}
+```
+
+| Field                    | Meaning                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aud`                    | Expected Kalshi ISV admin ID in the JWS. A nonblank string preserved as supplied for exact comparison.                                            |
+| `allowedKeys`            | Public keys for deposit responses. Omit it or use `[]` when no keys are available. Two keys can overlap during rotation.                          |
+| `kid`                    | Required nonblank JWK key ID from Kalshi's JWS protected header. If multiple otherwise valid keys use the same `kid`, mobile drops them all.      |
+| `alg`, `kty`, `crv`      | Required literals: `ES256`, `EC`, `P-256`.                                                                                                        |
+| `x`, `y`                 | Required 32-byte coordinates in canonical unpadded base64url. They must form a point on P-256.                                                    |
+| `thumbprint`             | Required RFC 7638 SHA-256 thumbprint in unpadded base64url. Mobile recomputes it from `crv`, `kty`, `x`, and `y` and drops the key on a mismatch. |
+| `notBefore`, `expiresAt` | Optional ISO 8601 UTC timestamps with at most millisecond precision. The start is inclusive and must precede the exclusive expiry.                |
+| `revoked`                | Required boolean. `true` removes the key once the device receives the flag update, regardless of its time window.                                 |
+
+Mobile drops malformed keys individually and strips fields outside the schema.
+The selector returns `unverified` before flags load or when it cannot supply
+both a usable key and an audience. Mobile refuses every `unverified` result
+before it builds or signs a transfer, including when no keys have loaded.
+
+**Release gate:** Before enabling UAT or production, confirm the environment's
+signing key and audience. With a test account and live dev/UAT configuration,
+verify a genuine sandbox deposit against the MetaMask Auth canonical profile ID
+(Kalshi JWT `sub`). Then change only the returned address and confirm the app
+refuses the deposit without reporting a transfer. Do not log the JWT or profile ID.
+A mismatch blocks Add funds. Do not work around it by reading an expected
+subject from the funding API or disabling the check.
+
+The flag cannot change the Predict API host. The host comes from build-time
+configuration, and the API must never accept a client-supplied deposit
+destination. The address comes from the funding plan on that host. An attacker
+who can edit the flag would still have to rewrite that API response to
+redirect a deposit. [ADR-0006](./adr/0006-kalshi-deposit-response-keys.md)
+records this decision and the limits of revocation with a cached flag snapshot.
+
 ## Consumers
 
 - `selectActiveVenue` and `useActiveVenue()` return `{ status: 'resolving' }` or `{ status: 'ready', venue, source, ignoredPreference? }`.

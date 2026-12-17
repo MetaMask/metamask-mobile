@@ -378,8 +378,8 @@ jest.mock('@react-navigation/native-stack', () => ({
   }),
 }));
 
-// trackOnboarding still defers through InteractionManager, and testSetup mocks
-// it as a no-op, so it has to run synchronously here for analytics assertions.
+// testSetup's InteractionManager mock does not invoke callbacks. Run them so
+// screens in this tree can finish work they still schedule that way.
 const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
   cb();
   return {
@@ -1058,7 +1058,7 @@ describe('Onboarding', () => {
       mockSeedlessOnboardingEnabled.mockReturnValue(true);
       (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
 
-      const stateWithAddDeviceSync = {
+      const stateWithQrSync = {
         ...mockInitialState,
         engine: {
           backgroundState: {
@@ -1069,7 +1069,7 @@ describe('Onboarding', () => {
               remoteFeatureFlags: {
                 ...mockInitialState.engine.backgroundState
                   .RemoteFeatureFlagController?.remoteFeatureFlags,
-                [FeatureFlagNames.addDeviceSyncEnabled]: true,
+                [FeatureFlagNames.qrSyncEnabled]: true,
               },
             },
           },
@@ -1080,7 +1080,7 @@ describe('Onboarding', () => {
         Onboarding,
         { name: 'Onboarding' },
         {
-          state: stateWithAddDeviceSync,
+          state: stateWithQrSync,
         },
       );
 

@@ -38,7 +38,7 @@ import { getDeviceIdForAddress } from '../../../../../core/HardwareWallet/helper
 import { usePostTradePromptResolver } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/usePostTradePromptResolver';
 import { resolveSwapSocialPostTrade } from '../../components/PostTradeBottomSheet/resolveSwapPostTradeShare';
 import { prefetchQuoteTokens } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
-import { selectIsSocialV1Enabled } from '../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../../selectors/profileController';
 import { resolveMoneyAccountOperation } from '../../../../../util/bridge/money-operations';
 
@@ -69,7 +69,7 @@ export const useBridgeConfirm = ({
   const sourceToken = useSelector(selectSourceToken);
   const destToken = useSelector(selectDestToken);
   const resolvePostTradePrompt = usePostTradePromptResolver();
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const linkedEvmAddress = useSelector(selectProfileControllerLinkedEvmAddress);
   const canOfferSocialShare = isSocialV1Enabled && Boolean(linkedEvmAddress);
 
@@ -163,8 +163,8 @@ export const useBridgeConfirm = ({
       dispatch(setIsSubmittingTx(true));
 
       const submittedTransaction = await withPostTradeNotificationSuppression(
-        () =>
-          submitBridgeTx({
+        async () =>
+          await submitBridgeTx({
             quoteResponse: activeQuote,
             location,
             transactionActiveAbTests,

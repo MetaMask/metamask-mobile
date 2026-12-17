@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { shouldIgnoreSpan } from '@sentry/core';
 import {
   Scope,
   captureFeedback,
@@ -24,6 +25,7 @@ import {
   isSentryEnabled,
   getNavIntegration,
   setupSentry,
+  EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
 } from './utils';
 import { DeepPartial } from '../test/renderWithProvider';
 import { RootState } from '../../reducers';
@@ -1497,6 +1499,53 @@ describe('getNavIntegration', () => {
   });
 });
 
+describe('EXPECTED_USER_STORAGE_404_IGNORE_SPANS', () => {
+  const WATCHLIST =
+    'https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist';
+  const CUSTOM_TOKENS =
+    'https://user-storage.api.cx.metamask.io/api/v1/preferences/custom-tokens';
+  const OTHER_HOST =
+    'https://other-storage.example.com/api/v1/preferences/assets-watchlist';
+
+  const isIgnored = ({
+    op,
+    name,
+    status,
+  }: {
+    op: string;
+    name: string;
+    status: number;
+  }): boolean =>
+    shouldIgnoreSpan(
+      {
+        description: name,
+        op,
+        attributes: { 'http.response.status_code': status },
+      },
+      EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+    );
+
+  it.each([
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 404 },
+    { op: 'http.client', name: `GET ${CUSTOM_TOKENS}`, status: 404 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 404 },
+  ])('ignores $op $name $status', (span) => {
+    expect(isIgnored(span)).toBe(true);
+  });
+
+  it.each([
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 200 },
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 500 },
+    { op: 'http.client', name: `PUT ${WATCHLIST}`, status: 404 },
+    { op: 'http.client', name: `GET ${OTHER_HOST}`, status: 404 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 200 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 500 },
+    { op: 'http.request', name: `GET ${OTHER_HOST}`, status: 404 },
+  ])('keeps $op $name $status', (span) => {
+    expect(isIgnored(span)).toBe(false);
+  });
+});
+
 describe('setupSentry', () => {
   const mockedInit = jest.mocked(sentryInit);
   const mockedSetTag = jest.mocked(sentrySetTag);
@@ -1678,6 +1727,54 @@ describe('setupSentry', () => {
     expect((result as { tags?: Record<string, string> }).tags?.perf_fix).toBe(
       'nav-tracing-v1',
     );
+  });
+
+  it.each([
+    ['ConnectHardwareWalletFlow', 'SelectHardwareWallet', 'navigation'],
+    ['ConnectQRHardwareFlow', 'ConnectQRHardware', 'navigation'],
+    ['ConnectLedgerFlow', 'LedgerConnect', 'navigation'],
+    ['WalletTabHome', 'WalletView', 'navigation'],
+    ['BrowserTabHome', 'BrowserView', 'navigation'],
+    ['SettingsView', 'SettingsView', 'navigation'],
+    ['WalletTabHome', 'WalletTabHome', 'task'],
+  ])('exports %s as %s for %s transactions', async (route, expected, op) => {
+    await setupSentry();
+    const data = {
+      'route.name': route,
+      'previous_route.name': 'BrowserTabHome',
+      'route.key': 'screen-key',
+    };
+
+    const result = mockedInit.mock.calls[0][0]?.beforeSendTransaction?.(
+      {
+        type: 'transaction',
+        transaction: route,
+        contexts: {
+          trace: {
+            op,
+            origin: 'auto.navigation.react_navigation',
+            trace_id: 'a'.repeat(32),
+            span_id: 'b'.repeat(16),
+            data,
+          },
+        },
+      },
+      {},
+    );
+
+    expect(result).toMatchObject({
+      transaction: expected,
+      contexts: {
+        trace: {
+          data: {
+            'route.name': expected,
+            'previous_route.name':
+              op === 'navigation' ? 'BrowserView' : 'BrowserTabHome',
+            'route.key': 'screen-key',
+          },
+        },
+      },
+    });
   });
 
   it('returns null from beforeSendTransaction when excludeEvents filters the event', async () => {

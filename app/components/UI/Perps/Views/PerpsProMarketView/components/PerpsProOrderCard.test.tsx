@@ -8,6 +8,10 @@ import PerpsProOrderCard from './PerpsProOrderCard';
 
 jest.mock('../../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
 
+jest.mock('../../../hooks/usePerpsVenueBadgeProviderId', () => ({
+  usePerpsVenueBadgeProviderId: jest.fn((id?: string) => id),
+}));
+
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: jest.fn(() => false),
@@ -77,6 +81,7 @@ describe('PerpsProOrderCard', () => {
           takeProfitPrice: '220',
           stopLossPrice: '130',
           detailedOrderType: 'Stop Market',
+          triggerOrderType: 'stop_market',
           reduceOnly: true,
           isTrigger: true,
         }}
@@ -244,6 +249,7 @@ describe('PerpsProOrderCard', () => {
         ...baseOrder,
         side: 'sell' as const,
         detailedOrderType: 'Take Profit Limit',
+        triggerOrderType: 'take_profit_limit' as const,
         orderType: 'limit' as const,
         reduceOnly: true,
         isTrigger: true,
@@ -258,6 +264,7 @@ describe('PerpsProOrderCard', () => {
         ...baseOrder,
         side: 'sell' as const,
         detailedOrderType: 'Take Profit Market',
+        triggerOrderType: 'take_profit_market' as const,
         orderType: 'market' as const,
         reduceOnly: true,
         isTrigger: true,
@@ -272,6 +279,7 @@ describe('PerpsProOrderCard', () => {
         ...baseOrder,
         side: 'sell' as const,
         detailedOrderType: 'Stop Limit',
+        triggerOrderType: 'stop_limit' as const,
         orderType: 'limit' as const,
         reduceOnly: true,
         isTrigger: true,
@@ -286,6 +294,7 @@ describe('PerpsProOrderCard', () => {
         ...baseOrder,
         side: 'buy' as const,
         detailedOrderType: 'Stop Market',
+        triggerOrderType: 'stop_market' as const,
         orderType: 'market' as const,
         reduceOnly: true,
         isTrigger: true,
@@ -405,6 +414,7 @@ describe('PerpsProOrderCard', () => {
         order={{
           ...baseOrder,
           detailedOrderType: 'Stop Market',
+          triggerOrderType: 'stop_market',
           orderType: 'market',
           isTrigger: true,
         }}
@@ -475,5 +485,15 @@ describe('PerpsProOrderCard', () => {
       expect(screen.queryByText('$220 / $130')).toBeNull();
       expect(screen.getAllByText(DOTS_SHORT).length).toBeGreaterThanOrEqual(2);
     });
+  });
+
+  it('passes the venue to the token logo for the badge', () => {
+    render(
+      <PerpsProOrderCard order={{ ...baseOrder, providerId: 'lighter' }} />,
+    );
+
+    expect(
+      screen.UNSAFE_getByType('PerpsTokenLogo' as never).props.providerId,
+    ).toBe('lighter');
   });
 });

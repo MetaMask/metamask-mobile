@@ -1,4 +1,7 @@
 import ImportSrpView from '../page-objects/importSrp/ImportSrpView';
+import AddWalletView from '../page-objects/Onboarding/AddWalletView';
+import ManualBackupStep1View from '../page-objects/Onboarding/ManualBackupStep1View';
+import ManualBackupStep2View from '../page-objects/Onboarding/ManualBackupStep2View';
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
 import AddAccountBottomSheet from '../page-objects/wallet/AddAccountBottomSheet';
 import ImportAccountView from '../page-objects/importAccount/ImportAccountView';
@@ -15,9 +18,14 @@ import AccountMenu from '../page-objects/AccountMenu/AccountMenu';
 import CommonView from '../page-objects/CommonView';
 import AccountDetails from '../page-objects/MultichainAccounts/AccountDetails';
 import EditAccountName from '../page-objects/MultichainAccounts/EditAccountName';
+import ManageAccounts from '../page-objects/MultichainAccounts/ManageAccounts';
+import AccountActionsBottomSheet from '../page-objects/wallet/AccountActionsBottomSheet';
+import EditAccountNameView from '../page-objects/wallet/EditAccountNameView';
+import Gestures from '../framework/Gestures';
 import Utilities from '../framework/Utilities';
 import ContactsView from '../page-objects/Settings/Contacts/ContactsView';
 import AddContactView from '../page-objects/Settings/Contacts/AddContactView';
+import ToastModal from '../page-objects/wallet/ToastModal';
 import {
   ensureAccountListOpenPlaywright,
   loginToAppPlaywright,
@@ -30,6 +38,23 @@ export const openImportSrpFromAccountList = async (): Promise<void> => {
   await AccountListBottomSheet.openAddAccountSheet();
   await AddAccountBottomSheet.tapImportSrp();
   await Assertions.expectElementToBeVisible(ImportSrpView.container);
+};
+
+/**
+ * Imports an SRP from the account list and waits until wallet home is ready.
+ * After Continue, navigation can pass through a loading/splash state and an
+ * import-success toast can cover the account-name label — settle both before
+ * callers assert the selected account.
+ */
+export const importSrpAndReturnToWalletHome = async (
+  mnemonic: string,
+  options: { walletHomeTimeout?: number } = {},
+): Promise<void> => {
+  await openImportSrpFromAccountList();
+  await ImportSrpView.enterSrp(mnemonic);
+  await ImportSrpView.tapImportButton();
+  await waitForWalletHomePlaywright(options.walletHomeTimeout ?? 20_000);
+  await ToastModal.waitForToastToDismiss({ appearTimeout: 10_000 });
 };
 
 export const goToImportSrp = async () => {
@@ -246,9 +271,107 @@ export const assertAccountCount = async (
   );
 };
 
+/** Taps back on Manage Accounts and waits for the account list to be visible again. */
+export const tapBackToAccountList = async (): Promise<void> => {
+  await ManageAccounts.waitForManageAccountsVisible();
+  await ManageAccounts.tapBackButton();
+  await AccountListBottomSheet.waitForAccountListVisible();
+};
+
+/**
+ * Detects whether the multichain account details UI is currently shown.
+ * Returns true if multichain flow is active, false if legacy flow is active.
+ */
+const detectMultichainFlow = async (): Promise<boolean> => {
+  if (await Utilities.isElementVisible(AccountDetails.container, 5000)) {
+    return true;
+  }
+  if (
+    await Utilities.isElementVisible(
+      AccountActionsBottomSheet.editAccount,
+      5000,
+    )
+  ) {
+    return false;
+  }
+  throw new Error(
+    'Unable to detect rename UI flow - neither multichain nor legacy UI elements found',
+  );
+};
+
+/** Handles the modern multichain rename flow. */
+const handleMultichainRename = async (newName: string): Promise<void> => {
+  await Utilities.waitForElementToBeVisible(AccountDetails.container, 5000);
+  await AccountDetails.tapEditAccountName();
+  await EditAccountName.updateAccountName(newName);
+  await EditAccountName.tapSave();
+  await AccountDetails.tapBackButton();
+};
+
+/** Handles the legacy rename flow. */
+const handleLegacyRename = async (newName: string): Promise<void> => {
+  await Gestures.typeText(EditAccountNameView.accountNameInput, newName, {
+    hideKeyboard: true,
+    clearFirst: true,
+  });
+  await EditAccountNameView.tapSave();
+};
+
+/**
+ * Force multichain rename flow (for testing edge cases - use with mocked feature flag).
+ * Use renameActiveAccount() instead for normal scenarios.
+ */
+export const renameActiveAccountMultichain = async (
+  newName: string,
+): Promise<void> => {
+  await handleMultichainRename(newName);
+};
+
+/**
+ * Force legacy rename flow (for testing edge cases - use with mocked feature flag).
+ * Use renameActiveAccount() instead for normal scenarios.
+ */
+export const renameActiveAccountLegacy = async (
+  newName: string,
+): Promise<void> => {
+  await AccountActionsBottomSheet.tapEditAccount();
+  await handleLegacyRename(newName);
+};
+
+/** This method adapts to feature flag changes for multichain accounts. */
+export const renameActiveAccount = async (newName: string): Promise<void> => {
+  if (await detectMultichainFlow()) {
+    await handleMultichainRename(newName);
+  } else {
+    await AccountActionsBottomSheet.tapEditAccount();
+    await handleLegacyRename(newName);
+  }
+};
+
 export const startExportForKeyring = async (keyringId: string) => {
   await TabBarComponent.tapSettings();
   await SettingsView.tapSecurityAndPrivacy();
   await SecurityAndPrivacyView.tapRevealSecretRecoveryPhraseButton();
   await SRPListItemComponent.tapListItem(keyringId);
+};
+
+/**
+ * Creates a new wallet (post-onboarding SRP) from the Account List and
+ * completes the 2-step manual Secret Recovery Phrase backup flow.
+ */
+export const createNewWalletAndBackupSrp = async (): Promise<void> => {
+  await AccountListBottomSheet.openAddWalletSheet();
+  await AddWalletView.expectScreenVisible();
+  await AddWalletView.tapCreateWallet();
+
+  await ManualBackupStep1View.expectScreenVisible();
+  await ManualBackupStep1View.tapRevealPhrase();
+  const seedWords = await ManualBackupStep1View.readSeedPhraseWords();
+  await ManualBackupStep1View.tapContinue();
+
+  await ManualBackupStep2View.expectScreenVisible();
+  await ManualBackupStep2View.completeMissingWords(seedWords);
+
+  await waitForWalletHomePlaywright();
+  await ToastModal.waitForToastToDismiss({ appearTimeout: 10_000 });
 };

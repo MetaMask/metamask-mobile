@@ -6,13 +6,12 @@ import React, {
   useState,
 } from 'react';
 import {
-  RefreshControl,
   ScrollView,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   FeatureId,
@@ -48,6 +47,7 @@ import { SwapsKeypad } from '../../../components/SwapsKeypad';
 import { GaslessQuickPickOptions } from '../../../components/GaslessQuickPickOptions';
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
 import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
+import { PullToRefreshScrollView } from '../../../../../../component-library/components-temp/PullToRefresh';
 import { useLimitOrderSwapInputs } from '../../../hooks/useLimitOrderSwapsInput';
 import { useLimitOrders } from '../../../hooks/useLimitOrders';
 import { BridgeLimitOrderFooterView } from './BridgeLimitOrderFooterView';
@@ -81,7 +81,7 @@ import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { formatSubscriptNotation } from '../../../../../../util/number/subscriptNotation';
 import {
-  formatMinimumReceived,
+  formatTokenAmount,
   getCurrencySymbol,
 } from '../../../utils/currencyUtils';
 import { formatAmountWithLocaleSeparators } from '../../../utils/formatAmountWithLocaleSeparators';
@@ -113,7 +113,7 @@ const FEE_TOKEN_ERROR_BANNER_TEST_IDS = {
 const formatTokenAmountValue = (
   amount: string | undefined,
   symbol: string | undefined,
-) => (amount && symbol ? `${formatMinimumReceived(amount)} ${symbol}` : '--');
+) => (amount && symbol ? `${formatTokenAmount(amount)} ${symbol}` : '--');
 
 const BridgeLimitOrderViewContent = ({
   location,
@@ -123,6 +123,7 @@ const BridgeLimitOrderViewContent = ({
   const tw = useTailwind();
   const dispatch = useDispatch();
   const navigation = useNavigation<AppNavigationProp>();
+  const isScreenFocused = useIsFocused();
   const costTolerance = useSelector(selectLimitOrderCostTolerance);
   const defaultCostTolerance = useSelector(
     selectBridgeLimitOrderDefaultCostTolerance,
@@ -186,7 +187,7 @@ const BridgeLimitOrderViewContent = ({
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
   let ordersRefetchInterval: number | undefined = LIMIT_ORDERS_REFETCH_INTERVAL;
-  if (networkTier === 'NONE') {
+  if (networkTier === 'NONE' || !isScreenFocused) {
     ordersRefetchInterval = undefined;
   } else if (hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR') {
     ordersRefetchInterval = LIMIT_ORDERS_CONSTRAINED_REFETCH_INTERVAL;
@@ -587,13 +588,27 @@ const BridgeLimitOrderViewContent = ({
     location,
   ]);
 
+  const marketComparisonLabel = marketComparison?.label;
+  const marketComparisonIsNegative = marketComparison?.isNegative;
+
   // Keeps the market-comparison label in sync everywhere it's shown: this
   // screen keeps running (and this effect keeps firing) behind the
   // confirmation modal, which reads the same Redux value instead of
-  // deriving its own, so the two surfaces never disagree.
+  // deriving its own, so the two surfaces never disagree. Depend on the
+  // displayed fields rather than the object identity so a fresh-but-equal
+  // comparison cannot re-trigger this effect on every render.
   useEffect(() => {
-    dispatch(setLimitOrderMarketComparison(marketComparison));
-  }, [dispatch, marketComparison]);
+    dispatch(
+      setLimitOrderMarketComparison(
+        marketComparisonLabel === undefined
+          ? undefined
+          : {
+              label: marketComparisonLabel,
+              isNegative: Boolean(marketComparisonIsNegative),
+            },
+      ),
+    );
+  }, [dispatch, marketComparisonLabel, marketComparisonIsNegative]);
 
   return (
     <Box className="flex-1 bg-default">
@@ -601,25 +616,23 @@ const BridgeLimitOrderViewContent = ({
         className="min-h-0 flex-1"
         testID={BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER}
       >
-        <ScrollView
+        <PullToRefreshScrollView
           ref={scrollViewRef}
-          testID={BridgeViewSelectorsIDs.LIMIT_ORDER_SCROLL}
-          style={tw.style('flex-1 min-h-0')}
-          contentContainerStyle={tw.style('grow', {
-            paddingBottom: keypadOverlap,
-          })}
-          onLayout={onScrollViewLayout}
-          onContentSizeChange={onContentSizeChange}
-          showsVerticalScrollIndicator={false}
-          onScrollBeginDrag={dismissInputAndKeypad}
-          onScroll={handleOrdersScroll}
-          scrollEventThrottle={16}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshingOrders}
-              onRefresh={handleOrdersRefresh}
-            />
-          }
+          refreshing={isRefreshingOrders}
+          onRefresh={handleOrdersRefresh}
+          scrollViewProps={{
+            testID: BridgeViewSelectorsIDs.LIMIT_ORDER_SCROLL,
+            style: tw.style('flex-1 min-h-0'),
+            contentContainerStyle: tw.style('grow', {
+              paddingBottom: keypadOverlap,
+            }),
+            onLayout: onScrollViewLayout,
+            onContentSizeChange,
+            showsVerticalScrollIndicator: false,
+            onScrollBeginDrag: dismissInputAndKeypad,
+            onScroll: handleOrdersScroll,
+            scrollEventThrottle: 16,
+          }}
         >
           <Box
             className="flex-1"
@@ -747,7 +760,7 @@ const BridgeLimitOrderViewContent = ({
               />
             </Box>
           </Box>
-        </ScrollView>
+        </PullToRefreshScrollView>
 
         <BridgeLimitOrderFooterView
           ctaDisabled={isCreateOrderDisabled}

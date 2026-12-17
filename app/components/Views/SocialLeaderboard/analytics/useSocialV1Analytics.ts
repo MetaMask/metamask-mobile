@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { SOCIAL_TERMS_VERSION } from '../terms/socialTermsAcceptance';
 import { withSocialAppBuild } from './socialAppBuild';
 import {
@@ -36,7 +36,8 @@ interface UseSocialScreenViewedOptions {
    * Sent on the view and on every interaction bound to it. Pass a memoized
    * object so the bound tracker stays stable.
    */
-  properties?: SocialScreenContextProperties;
+  properties?: SocialScreenContextProperties &
+    Pick<SocialScreenViewedProperties, 'post_id' | 'has_position'>;
   isActive?: boolean;
   /** Blur clears the latch. Manage Profile keeps one view for the visit. */
   resetWhenInactive?: boolean;
@@ -62,7 +63,7 @@ type SocialInteractionOutcome = NonNullable<
   SocialInteractionDetails['outcome']
 >;
 export const useSocialAnalytics = () => {
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const { track } = useSocialLeaderboardAnalytics();
   const trackMilestone = useCallback(
     (emission: SocialMilestoneEmission) => {

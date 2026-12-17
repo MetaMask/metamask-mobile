@@ -1,5 +1,4 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
 import {
   render,
   fireEvent,
@@ -21,6 +20,8 @@ import type { RootState } from '../../../reducers';
 import configureStore from '../../../util/test/configureStore';
 import ProHub from './ProHub';
 import { ProHubTestIds } from './ProHub.testIds';
+import { ResumeMembershipSheetTestIds } from './components/ResumeMembershipSheet';
+import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import {
   ALSO_INCLUDED_ITEMS,
   MOCK_PRO_HUB_STATS,
@@ -34,6 +35,7 @@ import {
   MembershipStatusKind,
 } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
+import { useProHubCardEarnings } from './hooks/useProHubCardEarnings';
 import { strings } from '../../../../locales/i18n';
 import Routes from '../../../constants/navigation/Routes';
 import { MoneyAccountPlusAccess } from '../../../hooks/useMoneyAccountPlusAccess';
@@ -43,8 +45,10 @@ import {
 } from './hooks/useMoneyAccountPlusBenefits';
 import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
 import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
+import { useMoneyDepositTokens } from '../../UI/Money/hooks/useMoneyDepositTokens';
 import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import type { MoneyDepositAsset } from '../../UI/Money/selectors/depositTokens';
 
 const mockCheckMoneyAccountBalance = jest.fn();
 
@@ -144,20 +148,34 @@ jest.mock('../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
   default: jest.fn(),
 }));
 
+const mockUseMoneyDepositTokens = jest.mocked(useMoneyDepositTokens);
+jest.mock('../../UI/Money/hooks/useMoneyDepositTokens', () => ({
+  useMoneyDepositTokens: jest.fn(),
+}));
+
 const mockUseMembershipBannerModel = jest.mocked(useMembershipBannerModel);
 jest.mock('./hooks/useMembershipBannerModel', () => ({
   useMembershipBannerModel: jest.fn(),
 }));
 
+const mockUseProHubCardEarnings = jest.mocked(useProHubCardEarnings);
+jest.mock('./hooks/useProHubCardEarnings', () => ({
+  useProHubCardEarnings: jest.fn(),
+}));
+
 let mockResumeMembership: jest.Mock;
+let mockDismissResumedSheet: jest.Mock;
 let mockIsResuming = false;
 let mockResumeErrorMessage: string | null = null;
+let mockIsResumedSheetVisible = false;
 
 jest.mock('./hooks/useResumeMembership', () => ({
   useResumeMembership: () => ({
     resumeMembership: mockResumeMembership,
     isResuming: mockIsResuming,
     errorMessage: mockResumeErrorMessage,
+    isResumedSheetVisible: mockIsResumedSheetVisible,
+    dismissResumedSheet: mockDismissResumedSheet,
   }),
 }));
 
@@ -199,14 +217,19 @@ const createState = ({
   status = SUBSCRIPTION_STATUSES.active,
   trialPeriodDays,
   subscriptions,
+  privacyMode = false,
 }: {
   status?: Subscription['status'];
   trialPeriodDays?: number;
   subscriptions?: Subscription[];
+  privacyMode?: boolean;
 } = {}): RootState =>
   ({
     engine: {
       backgroundState: {
+        PreferencesController: {
+          privacyMode,
+        },
         SubscriptionController: {
           subscriptions: subscriptions ?? [
             createPlusSubscription(status, trialPeriodDays),
@@ -226,11 +249,13 @@ const renderProHub = ({
   status,
   trialPeriodDays,
   subscriptions,
+  privacyMode = false,
 }: {
   isTrialing?: boolean;
   status?: Subscription['status'];
   trialPeriodDays?: number;
   subscriptions?: Subscription[];
+  privacyMode?: boolean;
 } = {}) =>
   render(
     <Provider
@@ -243,6 +268,7 @@ const renderProHub = ({
               : SUBSCRIPTION_STATUSES.active),
           trialPeriodDays,
           subscriptions,
+          privacyMode,
         }),
       )}
     >
@@ -289,8 +315,10 @@ describe('ProHub', () => {
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
     mockResumeMembership = jest.fn();
+    mockDismissResumedSheet = jest.fn();
     mockIsResuming = false;
     mockResumeErrorMessage = null;
+    mockIsResumedSheetVisible = false;
     mockSubscriptionsSettled = undefined;
     mockUseMoneyAccountPlusAccess.mockReturnValue(
       MoneyAccountPlusAccess.Subscriber,
@@ -301,6 +329,7 @@ describe('ProHub', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
     mockUseMoneyPremiumAccountInterest.mockReturnValue({
       sinceInceptionQuery: {
@@ -323,10 +352,24 @@ describe('ProHub', () => {
       model: ACTIVE_MEMBERSHIP_BANNER,
       subscription: undefined,
     });
+    mockUseProHubCardEarnings.mockReturnValue({
+      amount: '$0.00',
+      isLoading: false,
+    });
     mockUseMoneyAccountBalance.mockReturnValue({
       totalFiatFormatted: '$948.86',
       tokenTotal: new BigNumber('948.86'),
     } as ReturnType<typeof useMoneyAccountBalance>);
+    mockUseMoneyDepositTokens.mockReturnValue({
+      tokens: [
+        {
+          address: '0x1',
+          chainId: '0x1',
+          fiat: { balance: 15435.48, currency: 'usd' },
+        } as unknown as MoneyDepositAsset,
+      ],
+      isNoFeeToken: jest.fn(() => false),
+    });
   });
 
   // ── Access guard ───────────────────────────────────────────────────────────
@@ -526,10 +569,12 @@ describe('ProHub', () => {
 
     it('drops the banner gradient on a low-end device', () => {
       mockGetHardwareTier.mockReturnValue('LOW');
-      const { UNSAFE_queryByProps } = renderProHub();
+      const { queryByTestId } = renderProHub();
 
       expect(
-        UNSAFE_queryByProps({ name: 'orange-card-background' }),
+        queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_BACKGROUND, {
+          includeHiddenElements: true,
+        }),
       ).toBeNull();
     });
 
@@ -609,21 +654,87 @@ describe('ProHub', () => {
           rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
         }),
       );
-      // Mock card earnings are zero, so no earned label shows.
+      // Card earnings are zero, so no earned label shows.
       expect(queryByTestId(`${cardRow}-trailing`)).toBeNull();
     });
 
-    describe('in a dev build', () => {
+    it('renders the earned label on the card row when card cashback is positive', () => {
+      mockUseProHubCardEarnings.mockReturnValue({
+        amount: '$12.50',
+        isLoading: false,
+      });
+      const { getByTestId } = renderProHub();
+
+      const cardRow = ProHubTestIds.BENEFIT_ROW('card');
+      expect(getByTestId(`${cardRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.earned', { amount: '+$12.50' }),
+      );
+    });
+
+    describe('remaining assets and earnings', () => {
       beforeEach(() => {
-        setDevBuild(true);
+        setDevBuild(false);
       });
 
-      it('shows how much to add so the membership pays for itself', () => {
+      it.each([
+        { positions: [], amount: '+$1,232' },
+        {
+          positions: [{ current_value_usd: '400', current_apy: '0.0203' }],
+          amount: '+$1,032',
+        },
+        { positions: undefined, amount: '+$626.68/y' },
+      ])(
+        'uses vault earnings and the unrounded APY: $amount',
+        ({ positions, amount }) => {
+          mockUseMoneyPremiumVaultRate.mockReturnValue({
+            rate: '0.0406',
+            ratePercent: 4.1,
+            ratePercentFormatted: '4.1%',
+            vaultRateQuery: { data: positions && { positions } },
+          } as ReturnType<typeof useMoneyPremiumVaultRate>);
+          mockUseMoneyAccountBalance.mockReturnValue({
+            totalFiatFormatted: '$500.00',
+            tokenTotal: new BigNumber(500),
+          } as ReturnType<typeof useMoneyAccountBalance>);
+          mockUseMembershipBannerModel.mockReturnValue({
+            model: ACTIVE_MEMBERSHIP_BANNER,
+            subscription: {
+              ...createPlusSubscription(SUBSCRIPTION_STATUSES.active),
+              products: [
+                {
+                  name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+                  currency: 'usd',
+                  unitAmount: 5000,
+                  unitDecimals: 2,
+                },
+              ],
+            },
+          });
+
+          const { getByTestId } = renderProHub();
+
+          expect(
+            getByTestId(`${ProHubTestIds.MONEY_UPSELL}-amount`),
+          ).toHaveTextContent(amount);
+          expect(
+            getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+          ).toHaveTextContent('$500.00');
+          expect(
+            getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+          ).toHaveTextContent(
+            strings('pro_hub.member_pricing.available_currency', {
+              amount: '$15,435.48',
+            }),
+          );
+        },
+      );
+
+      it('shows yearly earnings when the subscription price is unavailable', () => {
         const { getByTestId } = renderProHub();
 
-        // 4.1% APY: break-even is $1,511. Balance is $948.86.
+        // 4.1% of $15,435.48 = $632.85/y.
         expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-          'Your membership could pay for itself if you add +$562.14 to your Money account',
+          'You could earn +$632.85/y if you add your idle assets',
         );
       });
 
@@ -637,16 +748,38 @@ describe('ProHub', () => {
         });
       });
 
-      it('shows the funds available outside the Money account', () => {
-        const { getByTestId } = renderProHub();
+      it('shows the add funds message without an available line when there are no deposit tokens and Money is empty', () => {
+        mockUseMoneyDepositTokens.mockReturnValue({
+          tokens: [],
+          isNoFeeToken: jest.fn(() => false),
+        });
+        mockUseMoneyAccountBalance.mockReturnValue({
+          totalFiatFormatted: '$0.00',
+          tokenTotal: new BigNumber('0'),
+        } as ReturnType<typeof useMoneyAccountBalance>);
 
-        expect(
-          getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
-        ).toHaveTextContent(
-          strings('pro_hub.member_pricing.available_currency', {
-            amount: '$15,435.48',
-          }),
+        const { getByTestId, queryByTestId } = renderProHub();
+
+        expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
+          strings('pro_hub.money_upsell.add_funds'),
         );
+        expect(
+          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toBeNull();
+      });
+
+      it('hides the message and available line when there are no deposit tokens and Money is funded', () => {
+        mockUseMoneyDepositTokens.mockReturnValue({
+          tokens: [],
+          isNoFeeToken: jest.fn(() => false),
+        });
+
+        const { queryByTestId } = renderProHub();
+
+        expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+        expect(
+          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toBeNull();
       });
     });
 
@@ -676,27 +809,7 @@ describe('ProHub', () => {
       expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
     });
 
-    describe('in a production build', () => {
-      beforeEach(() => {
-        setDevBuild(false);
-      });
-
-      it('hides the mock money message', () => {
-        const { queryByTestId } = renderProHub();
-
-        expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
-      });
-
-      it('hides the mock funds available line', () => {
-        const { queryByTestId } = renderProHub();
-
-        expect(
-          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
-        ).toBeNull();
-      });
-    });
-
-    it('hides the money message while the balance loads', () => {
+    it('hides the money message and available balance while the balance loads', () => {
       mockUseMoneyAccountBalance.mockReturnValue({
         totalFiatFormatted: undefined,
         tokenTotal: undefined,
@@ -705,6 +818,9 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub();
 
       expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+      expect(
+        queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+      ).toBeNull();
     });
 
     it('shows a placeholder, not $0.00, while the balance loads', () => {
@@ -1020,11 +1136,20 @@ describe('ProHub', () => {
       );
     });
 
-    it('announces resume and shows the failure on the banner', () => {
-      const announceSpy = jest.spyOn(
-        AccessibilityInfo,
-        'announceForAccessibility',
+    it('shows the resume confirmation sheet when visible and closes it on Let’s go', () => {
+      mockIsResumedSheetVisible = true;
+      const { getByTestId } = renderProHub();
+
+      expect(getByTestId(ResumeMembershipSheetTestIds.TITLE)).toHaveTextContent(
+        strings('pro_hub.membership.resume_sheet.title'),
       );
+
+      fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
+
+      expect(mockDismissResumedSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the resume failure on the banner', () => {
       mockIsResuming = true;
       mockResumeErrorMessage = strings('pro_hub.membership.resume_failed');
       mockUseMembershipBannerModel.mockReturnValue({
@@ -1043,12 +1168,6 @@ describe('ProHub', () => {
 
       const { getByTestId } = renderProHub();
 
-      expect(announceSpy).toHaveBeenCalledWith(
-        strings('pro_hub.membership.resume_in_progress'),
-      );
-      expect(announceSpy).toHaveBeenCalledWith(
-        strings('pro_hub.membership.resume_failed'),
-      );
       expect(
         getByTestId(ProHubTestIds.MEMBERSHIP_RESUME_ERROR),
       ).toHaveTextContent(strings('pro_hub.membership.resume_failed'));
@@ -1157,33 +1276,27 @@ describe('ProHub', () => {
 
   describe('pull to refresh', () => {
     it('reloads the hub data when the user pulls the content down', () => {
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
 
     it('sends no request when there is no network', () => {
       mockUseNetworkTier.mockReturnValue('NONE');
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).not.toHaveBeenCalled();
     });
 
     it('reloads the hub data when the network tier is unknown', () => {
       mockUseNetworkTier.mockReturnValue(null);
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
@@ -1311,5 +1424,25 @@ describe('ProHub', () => {
 
       expect(mockNavigate).toHaveBeenCalledWith(route);
     });
+  });
+
+  it('masks the hero, Money card balance, earned label, available amount, and upsell amount in privacy mode', () => {
+    const { getByTestId } = renderProHub({ privacyMode: true });
+
+    expect(getByTestId(ProHubTestIds.HERO_VALUE)).not.toHaveTextContent(
+      '+$12.50',
+    );
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+    ).not.toHaveTextContent('+$12.50');
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+    ).not.toHaveTextContent('$');
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+    ).not.toHaveTextContent('$15,435.48 available');
+    expect(
+      getByTestId(`${ProHubTestIds.MONEY_UPSELL}-amount`),
+    ).not.toHaveTextContent(/\$/);
   });
 });

@@ -65,11 +65,16 @@ import TokenDetailsV1TabBar, {
   useTokenDetailsV1Tabs,
 } from '../components/TokenDetailsV1TabBar';
 import SecurityTab from '../components/V1/SecurityTab/SecurityTab';
+import StatBar from '../components/V1/StatBar/StatBar';
+import {
+  NATIVE_STAT_KEYS,
+  STANDARD_STAT_KEYS,
+} from '../components/V1/StatBar/StatBar.constants';
 import { useTokenDetailsSocialTabs } from '../hooks/useTokenDetailsSocialTabs';
 import TokenDetailsFeedTab from '../components/tabs/FeedTab';
 import TokenSecurityHoldersTab from '../components/tabs/TokenSecurityHoldersTab';
 import { TokenStatKey } from '../constants/tokenStats';
-import { Text, TextVariant } from '@metamask/design-system-react-native';
+import { Box, Text, TextVariant } from '@metamask/design-system-react-native';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 import type { SecurityRowKey } from '../components/V1/SecurityTab/SecurityTab.types';
 import { SECURITY_ATTRIBUTION_EXPLAINER } from '../components/V1/SecurityAttribution/SecurityAttribution';
@@ -149,6 +154,7 @@ const styleSheet = (params: { theme: Theme }) => {
       isolation: 'isolate',
     },
     contentScroll: { flex: 1 },
+    scrollArea: { flex: 1 },
     pinnedTabBar: {
       position: 'absolute',
       top: 0,
@@ -960,6 +966,15 @@ const TokenDetails: React.FC<{
           />
         )
       }
+      statBar={
+        <Box>
+          <StatBar
+            statKeys={isNativeToken ? NATIVE_STAT_KEYS : STANDARD_STAT_KEYS}
+            stats={tokenStats}
+            onStatPress={handleExplain}
+          />
+        </Box>
+      }
       onExitAction={onCtaClicked}
       onPerpsMarketResolved={onPerpsMarketResolved}
       mostRecentOrder={mostRecentOrder}
@@ -990,36 +1005,38 @@ const TokenDetails: React.FC<{
         />
 
         <PriceChartProvider>
-          <PriceChartContext.Consumer>
-            {({ isChartBeingTouched }) => (
-              <ScrollView
-                ref={scrollViewRef}
-                style={styles.contentScroll}
-                contentContainerStyle={{ paddingBottom: footerHeight }}
-                onScroll={onScroll}
-                onLayout={handleScrollLayout}
-                scrollEnabled={!isChartBeingTouched}
-                scrollEventThrottle={16}
-                showsVerticalScrollIndicator={false}
-                testID={ActivitiesViewSelectorsIDs.CONTAINER}
-              >
-                {overviewContent}
-              </ScrollView>
-            )}
-          </PriceChartContext.Consumer>
-          <Animated.View
-            style={[styles.pinnedTabBar, pinnedTabBar.pinnedStyle]}
-            {...pinnedTabBar.pinnedProps}
-            testID={TokenDetailsIds.pinnedTabBarOverlay}
-          >
-            <TokenDetailsV1TabBar
-              activeTab={selectedTab}
-              onTabPress={handleTabPress}
-              tabs={tabs}
-              topInset={headerInset}
-              isPinnedCopy
-            />
-          </Animated.View>
+          <View style={styles.scrollArea}>
+            <PriceChartContext.Consumer>
+              {({ isChartBeingTouched }) => (
+                <ScrollView
+                  ref={scrollViewRef}
+                  style={styles.contentScroll}
+                  contentContainerStyle={{ paddingBottom: footerHeight }}
+                  onScroll={onScroll}
+                  onLayout={handleScrollLayout}
+                  scrollEnabled={!isChartBeingTouched}
+                  scrollEventThrottle={16}
+                  showsVerticalScrollIndicator={false}
+                  testID={ActivitiesViewSelectorsIDs.CONTAINER}
+                >
+                  {overviewContent}
+                </ScrollView>
+              )}
+            </PriceChartContext.Consumer>
+            <Animated.View
+              style={[styles.pinnedTabBar, pinnedTabBar.pinnedStyle]}
+              {...pinnedTabBar.pinnedProps}
+              testID={TokenDetailsIds.pinnedTabBarOverlay}
+            >
+              <TokenDetailsV1TabBar
+                activeTab={selectedTab}
+                onTabPress={handleTabPress}
+                tabs={tabs}
+                topInset={headerInset}
+                isPinnedCopy
+              />
+            </Animated.View>
+          </View>
         </PriceChartProvider>
       </View>
       {/* Outside the isolated content, so its sheets open above the glass header. */}

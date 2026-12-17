@@ -23,8 +23,6 @@ import type { LedgerTransactionModalParams } from '../../components/UI/LedgerMod
 // MFA params
 import type { MfaMethodDetailsParams } from '../../components/Views/Mfa/MfaMethodDetails/MfaMethodDetails';
 
-// Browser params
-import type { BrowserParams } from '../../components/Views/Browser/Browser.types';
 import type { ActivityDetailsParams } from '../../components/Views/ActivityDetails/ActivityDetails.types';
 import type {
   ConfirmationParams,
@@ -40,7 +38,6 @@ import type {
   SocialLeaderboardTabParams,
   SettingsStackParamList,
   SetPasswordFlowParamList,
-  WalletTabStackParamList,
   WebviewStackParamList,
 } from '../../components/Nav/Main/types/navigation';
 import type { Collectible } from '../../components/UI/CollectibleMedia/CollectibleMedia.types';
@@ -343,7 +340,7 @@ type TraderPositionViewParams =
   | {
       traderId: string;
       tokenSymbol: string;
-      /** Fast path: passed from TraderProfileView row-tap. No fetch fires. */
+      /** Fast path: passed from the trader row tap. No fetch fires. */
       position: Position;
       positionId?: string;
       /** Optional — fetched via useTraderProfile when absent. */
@@ -502,9 +499,7 @@ export interface SocialV1ProfileViewParams {
 export type RootStackParamList = {
   // Top-level routes
   ReviewModal: undefined;
-  WalletView: undefined;
   BrowserTabHome: HomeTabsParamList['BrowserTabHome'];
-  BrowserView: BrowserParams | undefined;
   AddBookmarkView: AddBookmarkParams;
   SettingsView: NavigatorScreenParams<SettingsStackParamList> | undefined;
   AccountHubView: undefined;
@@ -621,10 +616,8 @@ export type RootStackParamList = {
 
   // Hardware wallet routes
   ConnectHardwareWalletFlow: undefined;
-  SelectHardwareWallet: undefined;
   ConnectQRHardwareFlow: { hideMarketingContent?: boolean } | undefined;
   ConnectLedgerFlow: undefined;
-  LedgerConnect: undefined;
   LedgerMessageSignModal: LedgerMessageSignModalParams | undefined;
   LedgerTransactionModal: LedgerTransactionModalParams | undefined;
   QRSigningTransactionModal: undefined;
@@ -890,9 +883,6 @@ export type RootStackParamList = {
 
   // Wallet routes
   WalletTabHome: HomeTabsParamList['WalletTabHome'];
-  WalletTabStackFlow:
-    | NavigatorScreenParams<WalletTabStackParamList>
-    | undefined;
   WalletConnectSessionsView: undefined;
   DeFiFullView: NavigationAnalyticsRouteParams | undefined;
   NftFullView: undefined;
@@ -1008,7 +998,6 @@ export type RootStackParamList = {
   PerpsTPSL: PerpsNavigationParamList['PerpsTPSL'];
   PerpsAdjustMargin: PerpsNavigationParamList['PerpsAdjustMargin'];
   PerpsSelectModifyAction: PerpsNavigationParamList['PerpsSelectModifyAction'];
-  PerpsSelectAdjustMarginAction: PerpsNavigationParamList['PerpsSelectAdjustMarginAction'];
   PerpsSelectOrderType: PerpsNavigationParamList['PerpsSelectOrderType'];
   PerpsOrderDetailsView: PerpsNavigationParamList['PerpsOrderDetails'];
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];
@@ -1044,28 +1033,9 @@ export type RootStackParamList = {
   PredictAddFundsSheet: PredictAppRouteParamList['PredictAddFundsSheet'];
 
   // Social Leaderboard routes
-  SocialV0View:
-    | {
-        /** Analytics entry-point that opened the leaderboard. Narrowed at the
-         * receiver to LeaderboardScreenViewedSource. */
-        source?: string;
-        /** Set by onboarding when the user tapped "Allow notifications" but the
-         * OS denied permission. Shows a one-shot, auto-dismissing nudge banner
-         * on the leaderboard with a CTA to open device settings. */
-        showNotificationsBanner?: boolean;
-        /** Tab the Follow Trading surface should open on. Set by the homepage
-         * Top Traders entry points from the TSA-1042 landing A/B test; absent
-         * for every other entry point, which keeps the leaderboard landing. */
-        landingTab?: 'leaderboard' | 'feed';
-        /** Audience preselected on the Feed tab when `landingTab` is `feed`. */
-        landingFeedAudience?: 'all' | 'following';
-      }
-    | undefined;
   /**
-   * Social tab root (SOCIAL.TAB). Mounts SocialV1View or SocialV0View from
-   * TSA-1122, matching `getFollowTradingHomeRoute()`. Params are the V0
-   * shape plus `initialTab`; V1 reads `source` / `showNotificationsBanner` /
-   * `initialTab`.
+   * Social tab root (SOCIAL.TAB). Mounts SocialV1View. Params are `source`,
+   * `showNotificationsBanner`, and `initialTab`.
    */
   SocialLeaderboardTab: SocialLeaderboardTabParams | undefined;
   SocialV1View:
@@ -1076,6 +1046,7 @@ export type RootStackParamList = {
       }
     | undefined;
   SocialPostComposerView: SocialPostComposerViewParams | undefined;
+  SocialPostPage: { commentId: string; traderId?: string };
   SocialPostDecisionView: SocialPostDecisionViewParams;
   SocialPostAppealView: SocialPostAppealViewParams;
   SocialProfileOnboardingView:
@@ -1120,17 +1091,6 @@ export type RootStackParamList = {
   ManageProfileTradingActivityView: undefined;
   ManageProfileLinkedAccountView: undefined;
   EditProfileAvatarView: undefined;
-  TraderProfileView: {
-    traderId: string;
-    traderName: string;
-    /** Wallet address (LeaderboardEntry.addresses[0]); used as analytics key. */
-    traderAddress?: string;
-    /** Analytics entry-point that opened the profile. Narrowed at the
-     * receiver to TraderProfileScreenViewedSource. */
-    source?: string;
-    /** Leaderboard rank when arriving from leaderboard / home carousel. */
-    traderRank?: number;
-  };
   TraderPositionView: TraderPositionViewParams;
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;

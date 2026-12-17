@@ -41,7 +41,7 @@ export const getProfileGateSheetCopy = (
           : strings(`${PREFIX}.copy_trade_title_generic`),
         description: strings(`${PREFIX}.copy_trade_description`),
       };
-    default:
+    case SocialEvent.OnboardingTrigger.FOLLOW:
       return {
         title: username
           ? strings(`${PREFIX}.follow_title`, { username })
@@ -49,6 +49,11 @@ export const getProfileGateSheetCopy = (
         description: username
           ? strings(`${PREFIX}.follow_description`, { username })
           : strings(`${PREFIX}.follow_description_generic`),
+      };
+    default:
+      return {
+        title: strings(`${PREFIX}.generic_title`),
+        description: strings(`${PREFIX}.generic_description`),
       };
   }
 };

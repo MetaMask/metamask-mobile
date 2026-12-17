@@ -20,10 +20,11 @@ const tokenAssetsRegex =
   /^https:\/\/token\.api\.cx\.metamask\.io\/assets\?assetIds=.*&includeTokenSecurityData=true$/;
 
 // Matches the /assets endpoint variant used by the Watchlist getTokens helper
-// which requests market data and RWA data instead of token security data.
-// e.g. https://token.api.cx.metamask.io/assets?assetIds=eip155:1/erc20:0x...&includeMarketData=true&includeRwaData=true
+// which requests market data, RWA data and token security data.
+// Must be listed before tokenAssetsRegex, which also matches this URL.
+// e.g. https://token.api.cx.metamask.io/assets?assetIds=eip155:1/erc20:0x...&includeMarketData=true&includeRwaData=true&includeTokenSecurityData=true
 const tokenAssetsMarketDataRegex =
-  /^https:\/\/token\.api\.cx\.metamask\.io\/assets\?assetIds=.*&includeMarketData=true&includeRwaData=true$/;
+  /^https:\/\/token\.api\.cx\.metamask\.io\/assets\?assetIds=.*&includeMarketData=true&includeRwaData=true&includeTokenSecurityData=true$/;
 
 // Matches the v3 assets endpoint used by useERC20Tokens to fetch token metadata
 // e.g. https://tokens.api.cx.metamask.io/v3/assets?assetIds=eip155:1/erc20:0x...&includeIconUrl=true
@@ -86,12 +87,12 @@ export const TOKEN_API_MOCKS: MockEventsObject = {
       response: TOKEN_API_TOKENS_RESPONSE,
     },
     {
-      urlEndpoint: tokenAssetsRegex,
+      urlEndpoint: tokenAssetsMarketDataRegex,
       responseCode: 200,
       response: [],
     },
     {
-      urlEndpoint: tokenAssetsMarketDataRegex,
+      urlEndpoint: tokenAssetsRegex,
       responseCode: 200,
       response: [],
     },

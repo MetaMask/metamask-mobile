@@ -105,6 +105,31 @@ describe('Remote Feature Flags Helper', () => {
       });
     });
 
+    it('pins the Social kill switch off and lets a test override win', () => {
+      const defaultResponse = createRemoteFeatureFlagsMock().response as Record<
+        string,
+        unknown
+      >[];
+      const overrideResponse = createRemoteFeatureFlagsMock({
+        aiSocialLeaderboardEnabled: { enabled: true, minimumVersion: '0.0.0' },
+      }).response as Record<string, unknown>[];
+      const flagByName = (response: Record<string, unknown>[], name: string) =>
+        response.find((obj) => name in obj)?.[name];
+
+      expect(flagByName(defaultResponse, 'aiSocialLeaderboardEnabled')).toEqual(
+        {
+          enabled: false,
+          minimumVersion: '0.0.0',
+        },
+      );
+      expect(
+        flagByName(overrideResponse, 'aiSocialLeaderboardEnabled'),
+      ).toEqual({
+        enabled: true,
+        minimumVersion: '0.0.0',
+      });
+    });
+
     it('pins homeInterimHeaderNavBar off so floating tab bar does not hide trade-tab-bar-item-icon-container', () => {
       const flagByName = (response: Record<string, unknown>[], name: string) =>
         response.find((obj) => name in obj)?.[name];

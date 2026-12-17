@@ -9,7 +9,10 @@ import { extractOrderCode } from '../utils/extractOrderCode';
 const mockNavigate = jest.fn();
 const mockReset = jest.fn();
 const mockParentPop = jest.fn();
-const mockGetParent = jest.fn(() => ({ pop: mockParentPop }));
+const mockGetParent = jest.fn<
+  { pop: jest.Mock; getParent?: () => { goBack?: jest.Mock; pop?: jest.Mock } },
+  []
+>(() => ({ pop: mockParentPop }));
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -775,6 +778,97 @@ describe('useTransakRouting', () => {
 
       expect(mockLogoutFromProvider).toHaveBeenCalledWith(false);
       expect(mockNavigate).toHaveBeenCalledWith('RampEnterEmail');
+    });
+
+    it('swallows an HTTP 401 from getUserLimits for non-headless Unified Buy v2 without re-authenticating', async () => {
+      // Regression guard for the scoped 401 fix: a limits 401 in the aggregator
+      // (UB2) flow must stay logged-and-swallowed so the APPROVED flow continues
+      // to the widget. It must NOT be rethrown into the outer catch and trigger
+      // a logout + re-auth - that path belongs to headless (MMPay) only.
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        lastName: 'Doe',
+        mobileNumber: '+1',
+        dob: '1990-01-01',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'APPROVED',
+        kycType: 'SIMPLE',
+      });
+      mockGetUserLimits.mockRejectedValueOnce(
+        Object.assign(new Error('Unauthorized'), { httpStatus: 401 }),
+      );
+      mockRequestOtt.mockResolvedValue({ ott: 'test-ott' });
+      mockGeneratePaymentWidgetUrl.mockReturnValue(
+        'https://payment.example.com',
+      );
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(
+          mockQuote as never,
+          mockQuote.fiatAmount,
+        );
+      });
+
+      expect(mockLogoutFromProvider).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalledWith('RampEnterEmail');
+      // Flow proceeded past the swallowed limits error and built the widget.
+      expect(mockRequestOtt).toHaveBeenCalled();
+      expect(mockGeneratePaymentWidgetUrl).toHaveBeenCalled();
+    });
+
+    it('does not re-authenticate when refreshOrder returns 401 on the non-headless manual bank path', async () => {
+      // Regression guard for the scoped 401 fix: createOrder has already
+      // succeeded, so a refreshOrder 401 must stay terminal for UB2. If it were
+      // rethrown it would log the user out and re-run routeAfterAuthentication,
+      // creating a second order.
+      mockSelectedPaymentMethod = {
+        id: '/payments/bank-transfer',
+        isManualBankTransfer: true,
+      };
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        lastName: 'Doe',
+        mobileNumber: '+1',
+        dob: '1990-01-01',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'APPROVED',
+        kycType: 'SIMPLE',
+      });
+      mockGetUserLimits.mockResolvedValue({
+        remaining: { '1': 10000, '30': 50000, '365': 200000 },
+      });
+      mockTransakCreateOrder.mockResolvedValue({
+        id: 'order-123',
+        providerOrderId: 'order-123',
+        walletAddress: '0xabc',
+      });
+      mockRefreshOrder.mockRejectedValueOnce(
+        Object.assign(new Error('Unauthorized'), { httpStatus: 401 }),
+      );
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      await act(async () => {
+        await expect(
+          result.current.routeAfterAuthentication(
+            mockQuote as never,
+            mockQuote.fiatAmount,
+          ),
+        ).rejects.toThrow();
+      });
+
+      // createOrder fired exactly once and no re-auth was triggered, so no
+      // second order can be created.
+      expect(mockTransakCreateOrder).toHaveBeenCalledTimes(1);
+      expect(mockRefreshOrder).toHaveBeenCalledTimes(1);
+      expect(mockLogoutFromProvider).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalledWith('RampEnterEmail');
     });
 
     it('handles 401 in headless mode by passing amount, currency, and assetId to EnterEmail', async () => {
@@ -1557,9 +1651,22 @@ describe('useTransakRouting', () => {
       expect(mockRequestOtt).toHaveBeenCalled();
     });
 
-    it('routes getUserLimits infrastructure errors through failSession when headlessSessionId is set', async () => {
+    it('rethrows getUserLimits infrastructure errors without calling failSession or emitting RAMPS_ORDER_FAILED when headlessSessionId is set', async () => {
       const mockFailSession = jest.requireMock('../headless/sessionRegistry')
         .failSession as jest.Mock;
+      const mockGetSession = jest.requireMock('../headless/sessionRegistry')
+        .getSession as jest.Mock;
+      mockFailSession.mockReset();
+      mockGetSession.mockReturnValue({
+        id: 'headless-buy-fixa',
+        status: 'continued',
+        params: { rampSurface: 'money_account', amount: 100 },
+        callbacks: {
+          onOrderCreated: jest.fn(),
+          onError: jest.fn(),
+          onClose: jest.fn(),
+        },
+      });
       mockGetUserDetails.mockResolvedValue({
         firstName: 'John',
         address: {},
@@ -1595,10 +1702,11 @@ describe('useTransakRouting', () => {
       });
       expect(caught).toBeInstanceOf(Error);
 
-      expect(mockFailSession).toHaveBeenCalledWith(
-        'headless-buy-fixa',
-        networkError,
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
       );
+      expect(mockFailSession).not.toHaveBeenCalled();
       expect(mockRequestOtt).not.toHaveBeenCalled();
     });
 
@@ -2640,6 +2748,131 @@ describe('useTransakRouting', () => {
       expect(extractOrderCode(writtenOrderId)).toBe(
         extractOrderCode(refreshedOrder.providerOrderId),
       );
+    });
+
+    it('rethrows HTTP 401 from getUserLimits inside APPROVED to trigger re-auth instead of failing the order', async () => {
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        lastName: 'Doe',
+        mobileNumber: '+1',
+        dob: '1990-01-01',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'APPROVED',
+        kycType: 'SIMPLE',
+      });
+      mockGetUserLimits.mockRejectedValueOnce(
+        Object.assign(new Error('Unauthorized'), { httpStatus: 401 }),
+      );
+      mockGetSession.mockReturnValue({
+        id: 'hs-1',
+        params: {
+          assetId: 'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+          amount: 100,
+          currency: 'USD',
+        },
+      });
+
+      const { result } = renderHook(() => useTransakRouting(HEADLESS_CONFIG));
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(
+          mockQuote as never,
+          mockQuote.fiatAmount,
+        );
+      });
+
+      expect(mockLogoutFromProvider).toHaveBeenCalledWith(false);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'RampEnterEmail',
+        expect.objectContaining({
+          headlessSessionId: 'hs-1',
+        }),
+      );
+      expect(mockFailSession).not.toHaveBeenCalled();
+    });
+
+    it('rethrows HTTP 401 from requestOtt inside APPROVED to trigger re-auth', async () => {
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        lastName: 'Doe',
+        mobileNumber: '+1',
+        dob: '1990-01-01',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'APPROVED',
+        kycType: 'SIMPLE',
+      });
+      mockGetUserLimits.mockResolvedValue({
+        remaining: { '1': 10000, '30': 50000, '365': 200000 },
+      });
+      mockRequestOtt.mockRejectedValueOnce(
+        Object.assign(new Error('Token expired'), { httpStatus: 401 }),
+      );
+      mockGetSession.mockReturnValue({
+        id: 'hs-1',
+        params: {
+          assetId: 'eip155:1/slip44:60',
+          amount: 100,
+          currency: 'USD',
+        },
+      });
+
+      const { result } = renderHook(() => useTransakRouting(HEADLESS_CONFIG));
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(
+          mockQuote as never,
+          mockQuote.fiatAmount,
+        );
+      });
+
+      expect(mockLogoutFromProvider).toHaveBeenCalledWith(false);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'RampEnterEmail',
+        expect.objectContaining({
+          headlessSessionId: 'hs-1',
+        }),
+      );
+      expect(mockFailSession).not.toHaveBeenCalled();
+    });
+
+    it('dismisses headless checkout via outer navigator goBack when available (dismissHeadlessFlow)', async () => {
+      const mockOuterGoBack = jest.fn();
+      mockGetSession.mockReturnValue({
+        id: 'hs-1',
+        status: 'continued',
+        callbacks: {
+          onOrderCreated: jest.fn(),
+          onError: jest.fn(),
+          onClose: jest.fn(),
+        },
+      });
+
+      const handler = await runApprovedFlowHeadless();
+      expect(handler).not.toBeNull();
+      if (!handler) return;
+
+      mockGetParent.mockReturnValueOnce({
+        pop: mockParentPop,
+        getParent: () => ({ goBack: mockOuterGoBack }),
+      });
+
+      await act(async () => {
+        await Promise.resolve(
+          handler({
+            url: 'https://redirect.example.com?orderId=order-hs',
+          }),
+        );
+      });
+
+      expect(mockCloseSession).toHaveBeenCalledWith('hs-1', {
+        reason: 'completed',
+      });
+      expect(mockOuterGoBack).toHaveBeenCalledTimes(1);
+      expect(mockParentPop).not.toHaveBeenCalled();
     });
   });
 });

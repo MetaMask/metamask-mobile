@@ -56,10 +56,7 @@ import {
 import { MultichainRoutingService } from '@metamask/snaps-controllers';
 import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
 import { sortMultichainAccountsByLastSelected } from '../Permissions';
-import {
-  getPermittedEip155ChainIds,
-  getSessionCapabilities,
-} from '../RPCMethods/getSessionCapabilities';
+import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
 
 /**
  * Type definition for the GetRPCMethodMiddleware function.
@@ -211,8 +208,6 @@ export default class SnapBridge {
     );
 
     // Forward to metamask primary provider
-    // TODO: Investigate type difference here.
-    // @ts-expect-error: Type mismatch.
     engine.push(providerAsMiddleware(proxy.provider));
 
     return engine;
@@ -326,14 +321,7 @@ export default class SnapBridge {
         ),
         sortAccountIdsByLastSelected: sortMultichainAccountsByLastSelected,
         trackSessionCreatedEvent: () => undefined,
-        // Resolve the caveat at call time: wallet_createSession grants the
-        // permission before hydrating session properties, so the fresh
-        // caveat is visible here.
-        getCapabilities: ({ address }: { address: string }) =>
-          getSessionCapabilities(
-            address,
-            getPermittedEip155ChainIds(this.#snapId),
-          ),
+        getCapabilities: sessionCapabilities.getCapabilities,
       }),
     );
 

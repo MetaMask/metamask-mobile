@@ -242,13 +242,14 @@ jest.mock('../../../../../selectors/bridge', () => ({
 
 jest.mock(
   '../../../../../selectors/featureFlagController/gasFeesSponsored',
-  () => ({
-    getGasFeesSponsoredNetworkEnabled: jest.fn(
-      () => (chainId: string) =>
-        // Return true for Polygon (0x89) to test sponsored quotes
-        chainId === '0x89',
-    ),
-  }),
+  () => {
+    const isEnabled = (chainId: string) =>
+      // Return true for Polygon (0x89) to test sponsored quotes
+      chainId === '0x89';
+    return {
+      getGasFeesSponsoredNetworkEnabled: jest.fn(() => isEnabled),
+    };
+  },
 );
 
 const mockNavigate = jest.fn();
@@ -291,6 +292,10 @@ jest.mock('../../hooks/useLatestBalance', () => ({
       atomicBalance: actualEthers.BigNumber.from('2000000000000000000'), // 2 ETH
     };
   }),
+}));
+
+jest.mock('../../hooks/useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: jest.fn(() => undefined),
 }));
 
 jest.mock('../../hooks/useBridgeQuoteData', () => ({
@@ -1164,7 +1169,7 @@ describe('BridgeView', () => {
               image: '',
               name: 'Token A',
               symbol: 'TKA',
-              rwaData: { instrumentType: 'stock' } as BridgeToken['rwaData'],
+              rwaData: { instrumentType: 'stock' },
             },
             destToken: {
               address: '0x0000000000000000000000000000000000000002',
@@ -1701,14 +1706,23 @@ describe('BridgeView', () => {
           isExpired: false,
           needsNewQuote: false,
         };
+        jest
+          .mocked(useBridgeQuoteData as unknown as jest.Mock)
+          .mockImplementation(() => quoteData);
+        // New object required: lodash merge in createBridgeTestState can reuse
+        // the in-store BridgeController ref, so useSelector would skip the update.
         Object.assign(Engine, {
           state: {
-            BridgeController: createBridgeTestState({
-              bridgeControllerOverrides: {
-                quotes: [],
-                quotesLastFetched: null,
-              },
-            }).engine.backgroundState.BridgeController,
+            BridgeController: {
+              ...createBridgeTestState({
+                bridgeControllerOverrides: {
+                  quotes: [],
+                  quotesLastFetched: null,
+                },
+              }).engine.backgroundState.BridgeController,
+              quotes: [],
+              quotesLastFetched: null,
+            },
           },
         });
         act(() => {
@@ -2068,7 +2082,7 @@ describe('BridgeView', () => {
         sourceToken: mockDeepLinkSourceToken,
         destToken: mockDeepLinkDestToken,
         sourceAmount: '1000000',
-      } as BridgeRouteParams;
+      };
 
       // Update the mock state to include the deep link tokens and amount
       const testState = {
@@ -3053,7 +3067,9 @@ describe('BridgeView', () => {
       });
     };
 
-    const settlePager = (getByTestId: (testID: string) => ReactTestInstance) =>
+    const settlePager = async (
+      getByTestId: (testID: string) => ReactTestInstance,
+    ) =>
       firePagerEvent(getByTestId, 'pageScrollStateChanged', {
         pageScrollState: 'idle',
       });
@@ -3483,6 +3499,111 @@ describe('BridgeView', () => {
         ).toBeNull();
       });
       expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    describe('quote requests from drag previews', () => {
+      // Fake timers also replace the frozen global Date.now mock, which would
+      // otherwise keep lodash debounce from ever firing.
+      beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00.000Z') });
+        jest
+          .mocked(selectSourceWalletAddress)
+          .mockReturnValue('0x1234567890123456789012345678901234567890');
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+        jest.mocked(selectSourceWalletAddress).mockReset();
+      });
+
+      const renderOnLimitTabWithValidInputs = async () => {
+        mockRoute.params = {
+          sourcePage: 'test',
+          initialTab: BridgeTabKey.Limit,
+        } as BridgeRouteParams;
+        const testState = merge(
+          {},
+          createBridgeTestState({
+            bridgeReducerOverrides: { sourceAmount: '1.0' },
+          }),
+          {
+            engine: {
+              backgroundState: {
+                RemoteFeatureFlagController: {
+                  remoteFeatureFlags: {
+                    swapsLimitOrder: { enabled: true },
+                    swapsRecurringBuy: { enabled: true },
+                  },
+                },
+              },
+            },
+          },
+        ) as DeepPartial<RootState>;
+        const rendered = renderScreen(
+          BridgeView,
+          { name: Routes.BRIDGE.ROOT },
+          { state: testState },
+        );
+        mockRoute.params.initialTab = undefined;
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
+        expect(
+          rendered.getByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
+        ).toBeOnTheScreen();
+        return rendered;
+      };
+
+      it('does not request quotes while a drag from the Limit tab previews its neighbours', async () => {
+        const { getByTestId, queryByTestId } =
+          await renderOnLimitTabWithValidInputs();
+        const updateBridgeQuoteRequestParams = jest.mocked(
+          Engine.context.BridgeController.updateBridgeQuoteRequestParams,
+        );
+        updateBridgeQuoteRequestParams.mockClear();
+
+        await firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+          pageScrollState: 'dragging',
+        });
+        expect(
+          getByTestId(BridgeViewSelectorsIDs.BRIDGE_VIEW_SCROLL),
+        ).toBeOnTheScreen();
+        expect(
+          getByTestId(BridgeViewSelectorsIDs.RECURRING_BUY_CONTAINER),
+        ).toBeOnTheScreen();
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT * 2);
+        });
+
+        await settlePager(getByTestId);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT * 2);
+        });
+
+        expect(
+          queryByTestId(BridgeViewSelectorsIDs.BRIDGE_VIEW_SCROLL),
+        ).toBeNull();
+        expect(updateBridgeQuoteRequestParams).not.toHaveBeenCalled();
+      });
+
+      it('requests Market quotes once a drag from the Limit tab settles on Market', async () => {
+        const { getByTestId } = await renderOnLimitTabWithValidInputs();
+        const updateBridgeQuoteRequestParams = jest.mocked(
+          Engine.context.BridgeController.updateBridgeQuoteRequestParams,
+        );
+        updateBridgeQuoteRequestParams.mockClear();
+
+        await firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+          pageScrollState: 'dragging',
+        });
+        await firePagerEvent(getByTestId, 'pageSelected', { position: 0 });
+        await settlePager(getByTestId);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
+
+        expect(updateBridgeQuoteRequestParams).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('keeps the pager scrollable on the Market tab and leaves right swipes to the native back gesture on iOS', async () => {

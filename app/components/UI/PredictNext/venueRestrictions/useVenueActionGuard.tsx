@@ -1,12 +1,10 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { selectGeolocationStatus } from '../../../../selectors/geolocationController';
 import { useReportBlockedAction } from '../analytics/useVenueEvents';
 import type { PredictAttemptedAction } from '../analytics/venueEvents';
-import { useVenueCapabilities } from '../capabilities';
 import { PredictError, PredictErrorCode } from '../errors';
 import type { PredictVenueId } from '../types';
 import { isVenueBlocked, useVenueRestriction } from './useVenueRestriction';
+import { useVenueSwitchOffer } from './useVenueSwitchOffer';
 import { VenueUnavailableSheet } from './VenueUnavailableSheet';
 
 /** The actions a location rule blocks. Cash Out, Claim and Withdraw never
@@ -19,10 +17,6 @@ export type PredictRestrictedAction = Extract<
 export interface VenueActionGuard {
   /** Whether the Venue's location rules block every Market here. */
   isBlocked: boolean;
-  /** Whether `isBlocked` is final for now: the catalog read and any
-   * location fetch have finished. Anything that opens on its own waits for
-   * it, because both start out unblocked. */
-  isSettled: boolean;
   /**
    * Runs `action`, or, when the Venue is blocked here, opens the unavailable
    * sheet in its place and sends one `Predict Blocked`.
@@ -41,12 +35,7 @@ export const useVenueActionGuard = (
   venueId: PredictVenueId,
 ): VenueActionGuard => {
   const isBlocked = isVenueBlocked(useVenueRestriction(venueId));
-  const isCatalogSettled = useVenueCapabilities(venueId).status !== 'loading';
-  const locationStatus = useSelector(selectGeolocationStatus);
-  const isSettled =
-    isCatalogSettled &&
-    locationStatus !== 'loading' &&
-    locationStatus !== 'idle';
+  const { switchVenue } = useVenueSwitchOffer(venueId);
   const { reportBlocked } = useReportBlockedAction(venueId);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const isSheetOpenRef = useRef(false);
@@ -68,16 +57,15 @@ export const useVenueActionGuard = (
       reportBlocked(
         PredictError.from(PredictErrorCode.GEO_BLOCKED),
         attemptedAction,
-        { resolutionOffered: 'none' },
+        { resolutionOffered: switchVenue ? 'switch_venue' : 'none' },
       );
       setIsSheetOpen(true);
     },
-    [isBlocked, reportBlocked],
+    [isBlocked, reportBlocked, switchVenue],
   );
 
   return {
     isBlocked,
-    isSettled,
     guard,
     unavailableSheet: isSheetOpen ? (
       <VenueUnavailableSheet venueId={venueId} onClose={closeSheet} />

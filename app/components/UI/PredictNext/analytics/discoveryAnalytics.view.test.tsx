@@ -37,10 +37,13 @@ const sentEvents = (trackEvent: jest.SpyInstance): Sent[] =>
 const named = (trackEvent: jest.SpyInstance, event: { category: string }) =>
   sentEvents(trackEvent).filter(({ name }) => name === event.category);
 
-const renderKalshiPredict = () =>
+const renderKalshiPredict = ({
+  readyKalshi = false,
+}: { readyKalshi?: boolean } = {}): ReturnType<typeof renderPredictRoot> =>
   renderPredictRoot({
     predictConfig: KALSHI_ONLY,
     venueState: KALSHI_SESSION,
+    readyKalshi,
     entryParams: {
       predictEntry: {
         entryPoint: 'homepage_new_prediction',
@@ -84,6 +87,9 @@ describe('Predict discovery analytics', () => {
         named(trackEvent, MetaMetricsEvents.PREDICT_FEED_VIEWED),
       ).toHaveLength(1),
     );
+    expect(
+      named(trackEvent, MetaMetricsEvents.PREDICT_ASSET_VIEWED),
+    ).toHaveLength(0);
     fireEvent.press(
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'politics-1')),
     );
@@ -95,6 +101,15 @@ describe('Predict discovery analytics', () => {
         2,
       ),
     );
+
+    expect(named(trackEvent, MetaMetricsEvents.PREDICT_ASSET_VIEWED)).toEqual([
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          event_id: 'politics-1',
+          entry_point: 'homepage_new_prediction',
+        }),
+      }),
+    ]);
 
     // Only the events this visit is about: other Predict features report
     // their own alongside it (account setup, verification), and section
@@ -209,7 +224,7 @@ describe('Predict discovery analytics', () => {
 
   it('reports Home with its sections, balance and positions, and the first view as the start of the visit', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
-    const view = renderKalshiPredict();
+    const view = renderKalshiPredict({ readyKalshi: true });
     await view.findByTestId(PredictHomeTestIds.HOME);
 
     await waitFor(() =>
@@ -350,7 +365,7 @@ describe('Predict discovery analytics', () => {
     fireEvent.press(await view.findByTestId(PredictHomeTestIds.SEARCH));
     const input = await view.findByTestId(PredictSearchScreenTestIds.INPUT);
 
-    fireEvent.changeText(input, '  John Smith 555 0100 ');
+    fireEvent.changeText(input, '  John Smith (555) 01 ');
     await waitFor(() =>
       expect(
         named(trackEvent, MetaMetricsEvents.PREDICT_SEARCH_INTERACTED).map(
@@ -372,7 +387,7 @@ describe('Predict discovery analytics', () => {
       search_status: expect.any(String),
     });
     expect(JSON.stringify(sentEvents(trackEvent)).toLowerCase()).not.toMatch(
-      /john|smith|555/,
+      /john|smith|\(555\)/,
     );
   });
 });

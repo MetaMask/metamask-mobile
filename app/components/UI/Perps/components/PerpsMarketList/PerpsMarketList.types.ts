@@ -1,5 +1,6 @@
 import {
   type PerpsMarketData,
+  type PerpsProviderType,
   type SortField,
 } from '@metamask/perps-controller';
 import {
@@ -73,10 +74,10 @@ export interface PerpsMarketListProps {
    */
   showBadge?: boolean;
   /**
-   * Show the venue mark on rows that exist on only one provider.
-   * Leave this off when one provider is selected or Lighter is disabled.
+   * Venue mark shown on every row. Set it only when a single provider is
+   * selected; leave it undefined when all providers are shown.
    */
-  showSingleVenueBadges?: boolean;
+  venueBadgeProviderId?: PerpsProviderType;
   /**
    * Subscribe each visible row to its display symbol's live price.
    * @default true

@@ -4,6 +4,7 @@ import NavigationProvider from './NavigationProvider';
 import { useDispatch } from 'react-redux';
 import { View, Text } from 'react-native';
 import { onNavigationReady } from '../../../actions/navigation';
+import Routes from '../../../constants/navigation/Routes';
 import NavigationService from '../../../core/NavigationService';
 import {
   DarkTheme,
@@ -330,13 +331,16 @@ describe('NavigationProvider', () => {
     ).toBe('WalletView');
   });
 
-  it('records the leaf route when the focused tab changes', () => {
+  it('keeps the previous_screen names for direct Wallet and Browser tabs', () => {
     render(
       <NavigationProvider>
         <View />
       </NavigationProvider>,
     );
     resetNavigationAnalyticsAttributionForTests();
+
+    const wallet = { key: 'wallet', name: Routes.WALLET.HOME };
+    const browser = { key: 'browser', name: Routes.BROWSER.HOME };
 
     mockCapturedNavContainerProps.onStateChange?.({
       index: 0,
@@ -346,10 +350,7 @@ describe('NavigationProvider', () => {
           name: 'MainTabs',
           state: {
             index: 0,
-            routes: [
-              { key: 'wallet', name: 'WalletView' },
-              { key: 'browser', name: 'BrowserView' },
-            ],
+            routes: [wallet, browser],
           },
         },
       ],
@@ -362,25 +363,26 @@ describe('NavigationProvider', () => {
           name: 'MainTabs',
           state: {
             index: 1,
-            routes: [
-              { key: 'wallet', name: 'WalletView' },
-              { key: 'browser', name: 'BrowserView' },
-            ],
+            routes: [wallet, browser],
           },
         },
       ],
     } as NavigationState);
 
-    expect(
-      resolvePreviousScreenName({ name: 'BrowserView', key: 'browser' }),
-    ).toBe('WalletView');
+    expect(resolvePreviousScreenName(browser)).toBe('WalletView');
+    expect(resolvePreviousScreenName(wallet)).toBe('BrowserView');
   });
 
-  it('records the current route when navigation is ready', () => {
+  it.each([
+    ['WalletView', 'WalletView'],
+    [Routes.HW.CONNECT, 'SelectHardwareWallet'],
+    [Routes.HW.CONNECT_QR_DEVICE, 'ConnectQRHardware'],
+    [Routes.HW.CONNECT_LEDGER, 'LedgerConnect'],
+  ])('records %s as %s for previous_screen on ready', (name, expected) => {
     resetNavigationAnalyticsAttributionForTests();
     jest.mocked(NavigationService.getCurrentRoute).mockReturnValue({
-      key: 'wallet-ready',
-      name: 'WalletView',
+      key: 'current',
+      name,
       params: {},
     });
 
@@ -392,7 +394,7 @@ describe('NavigationProvider', () => {
 
     expect(
       resolvePreviousScreenName({ name: 'BrowserView', key: 'browser' }),
-    ).toBe('WalletView');
+    ).toBe(expected);
   });
 
   it('ignores an undefined navigation state', () => {

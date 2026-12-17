@@ -51,6 +51,7 @@ import {
   backendWebSocketServiceInit,
   accountActivityServiceInit,
   ohlcvServiceInit,
+  launchpadTokenDetailsServiceInit,
 } from './controllers/core-backend';
 import { assetsControllerInit } from './controllers/assets-controller/assets-controller-init';
 import { AppStateWebSocketManager } from '../AppStateWebSocketManager';
@@ -206,6 +207,20 @@ const samplePetnamesControllerInit: MessengerClientInitFunctionsByMessengerClien
     : () => ({ controller: undefined });
 
 /**
+ * Initializes the dev-only `WatchOnlyAccountService`. The literal env checks
+ * (the same gate as `isWatchOnlyAccountsBuildEnabled`) let Metro fold the
+ * condition, so release bundles do not include
+ * `@metamask/watch-only-account-service`.
+ */
+const watchOnlyAccountServiceInit: MessengerClientInitFunctionsByMessengerClientName['WatchOnlyAccountService'] =
+  process.env.METAMASK_ENVIRONMENT === 'dev' &&
+  process.env.MM_WATCH_ONLY_ACCOUNTS_ENABLED === 'true'
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the dev-only service out of prod bundles
+      require('./controllers/watch-only-account-service/watch-only-account-service-init')
+        .watchOnlyAccountServiceInit
+    : () => ({ controller: undefined });
+
+/**
  * Core controller responsible for composing other metamask controllers together
  * and exposing convenience methods for common wallet operations.
  */
@@ -339,6 +354,7 @@ export class Engine {
         BackendWebSocketService: backendWebSocketServiceInit,
         AccountActivityService: accountActivityServiceInit,
         OHLCVService: ohlcvServiceInit,
+        LaunchpadTokenDetailsService: launchpadTokenDetailsServiceInit,
         SnapAccountService: snapAccountServiceInit,
         MultichainRoutingService: multichainRoutingServiceInit,
         MultichainTransactionsController: multichainTransactionsControllerInit,
@@ -394,6 +410,7 @@ export class Engine {
         MoneyAccountUpgradeController: moneyAccountUpgradeControllerInit,
         MoneyAccountLifecycleController: moneyAccountLifecycleControllerInit,
         MfaRecoveryController: mfaRecoveryControllerInit,
+        WatchOnlyAccountService: watchOnlyAccountServiceInit,
       },
       persistedState: initialState as EngineState,
       baseControllerMessenger: this.controllerMessenger,
@@ -540,6 +557,8 @@ export class Engine {
     const accountActivityService =
       messengerClientsByName.AccountActivityService;
     const ohlcvService = messengerClientsByName.OHLCVService;
+    const launchpadTokenDetailsService =
+      messengerClientsByName.LaunchpadTokenDetailsService;
 
     const multichainTransactionsController =
       messengerClientsByName.MultichainTransactionsController;
@@ -612,6 +631,7 @@ export class Engine {
       BackendWebSocketService: backendWebSocketService,
       AccountActivityService: accountActivityService,
       OHLCVService: ohlcvService,
+      LaunchpadTokenDetailsService: launchpadTokenDetailsService,
       AccountsController: accountsController,
       MultichainTransactionsController: multichainTransactionsController,
       MultichainAccountService: multichainAccountService,
@@ -689,6 +709,13 @@ export class Engine {
       MoneyAccountLifecycleController:
         messengerClientsByName.MoneyAccountLifecycleController,
       MfaRecoveryController: messengerClientsByName.MfaRecoveryController,
+      // Only constructed in dev builds with the watch-only gate on.
+      ...(messengerClientsByName.WatchOnlyAccountService
+        ? {
+            WatchOnlyAccountService:
+              messengerClientsByName.WatchOnlyAccountService,
+          }
+        : {}),
     };
 
     const childControllers = Object.assign({}, this.context);

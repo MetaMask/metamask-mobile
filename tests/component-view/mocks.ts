@@ -33,6 +33,13 @@ jest.mock('../../app/core/Engine', () => {
     acceptPendingApproval: jest.fn().mockResolvedValue(undefined),
     rejectPendingApproval: jest.fn().mockResolvedValue(undefined),
     context: {
+      ApprovalController: {
+        // View tests seed pending approvals through `seedEngineTransactions`
+        // and the Perps prewarm, so a request is always considered pending.
+        // `rejectRequest` stays a no-op unless a renderer seeds its own stub.
+        hasRequest: jest.fn().mockReturnValue(true),
+        rejectRequest: jest.fn(),
+      },
       KeyringController: {
         state: {
           keyrings: [],
@@ -116,6 +123,7 @@ jest.mock('../../app/core/Engine', () => {
         state: {
           securityAlertsEnabled: true,
         },
+        setAdvancedGasFee: jest.fn(),
         setDismissSmartAccountSuggestionEnabled: jest.fn(),
         setSmartTransactionsOptInStatus: jest.fn(),
         setTokenNetworkFilter() {
@@ -315,6 +323,9 @@ jest.mock('../../app/core/Engine', () => {
           .fn()
           .mockResolvedValue({ results: [], next_cursor: null }),
       },
+      SocialService: {
+        invalidateQueries: jest.fn().mockResolvedValue(undefined),
+      },
       GeolocationController: {
         state: {
           location: 'US',
@@ -420,6 +431,16 @@ jest.mock('../../app/core/Engine', () => {
       },
       RampsController: {
         setSelectedToken: jest.fn(),
+        // Pure catalog read used by the unified buy gate (useRampNavigation /
+        // handleRampUrl) to resolve an intent asset id to its canonical catalog
+        // spelling. Mirrors the real controller's contract: `undefined` means
+        // the id is malformed, unlisted, or the catalog has not loaded. The
+        // default returns `undefined` ("catalog not loaded"), which matches
+        // these view tests where the Redux ramps catalog is empty — the gate
+        // then falls back to the raw intent id. Tests that seed a catalog in
+        // Redux get a consistent resolver via `wireRampsControllerForStore`;
+        // others can override this stub to return a specific canonical id.
+        getCanonicalAssetId: jest.fn(),
         setSelectedProvider: jest.fn(),
         setSelectedProviderForAsset: jest.fn().mockReturnValue(false),
         selectProviderForAsset: jest.fn().mockReturnValue(null),
@@ -458,10 +479,19 @@ jest.mock('../../app/core/Engine', () => {
         addTransactionBatch: jest.fn().mockResolvedValue({}),
         getTransactions: jest.fn().mockReturnValue([]),
         updateEditableParams: jest.fn(),
+        updateTransactionGasFees: jest.fn(),
         updateIncomingTransactions: jest.fn().mockResolvedValue(undefined),
         getNonceLock: jest
           .fn()
           .mockResolvedValue({ nextNonce: 0, releaseLock: jest.fn() }),
+      },
+      TransactionPayController: {
+        state: {
+          transactionData: {},
+        },
+        setTransactionConfig: jest.fn(),
+        updatePaymentToken: jest.fn(),
+        updateFiatPayment: jest.fn(),
       },
       NetworkController: {
         state: { networksMetadata: {}, networkConfigurationsByChainId: {} },

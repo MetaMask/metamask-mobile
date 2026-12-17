@@ -28,7 +28,12 @@ export const PREDICT_BANNER_STATE: Record<
 > = {
   getStarted: 'get_started',
   needMoreInfo: 'need_more_info',
-  stepUp: 'step_up',
+  retryStepUp: 'step_up',
+  retryIdentity: 'need_more_info',
+  retrySelfie: 'need_more_info',
+  retryDetails: 'need_more_info',
+  retryGeneric: 'need_more_info',
+  retryList: 'need_more_info',
   verifying: 'verifying',
   cantVerify: 'cant_verify',
   verified: 'verified',

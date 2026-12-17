@@ -1,106 +1,125 @@
-import { debounce } from 'lodash';
 import { useEffect, useMemo, useState } from 'react';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
+import type { LiquidationPriceParams } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
 
-interface LiquidationPriceParams {
-  entryPrice: number;
-  leverage: number;
-  direction: 'long' | 'short';
-  asset: string;
-}
+/** Isolated drafts only; `usePerpsCrossLiquidationEstimate` covers Cross. */
+type IsolatedLiquidationPriceParams = Omit<
+  LiquidationPriceParams,
+  'marginType'
+> & { marginType?: 'isolated' };
 
 interface LiquidationPriceOptions {
-  debounceMs?: number; // Optional debounce delay, defaults to 300ms
+  debounceMs?: number;
+  /** Selected wallet and network for an account-aware preview. */
+  contextKey?: string;
 }
 
 /**
- * Hook to calculate liquidation price based on trading parameters
- * @param params - Parameters for liquidation price calculation
- * @param options - Optional configuration including debounce delay
- * @returns The liquidation price, `undefined` while the estimate is unavailable
- * (invalid inputs, not yet calculated, or rejected). Format it for display.
+ * Requests an estimate for the current inputs and ignores results from an
+ * earlier order draft or trading context.
  */
 export const usePerpsLiquidationPrice = (
-  params: LiquidationPriceParams,
-  options?: LiquidationPriceOptions,
-): {
-  liquidationPrice: string | undefined;
-  isCalculating: boolean;
-  error: string | null;
-} => {
+  params: IsolatedLiquidationPriceParams,
+  { debounceMs = 0, contextKey }: LiquidationPriceOptions = {},
+) => {
   const { calculateLiquidationPrice } = usePerpsTrading();
-  const [liquidationPrice, setLiquidationPrice] = useState<string>();
-  const [isCalculating, setIsCalculating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const debounceMs = options?.debounceMs ?? 0;
-  const { entryPrice, leverage, direction, asset } = params;
-
-  const calculatePrice = useMemo(
-    () =>
-      debounce(async () => {
-        // Skip calculation if invalid parameters
-        if (entryPrice <= 0 || leverage <= 0 || !asset) {
-          setLiquidationPrice(undefined);
-          return;
-        }
-
-        try {
-          setIsCalculating(true);
-          setError(null);
-
-          const price = await calculateLiquidationPrice({
-            entryPrice,
-            leverage,
-            direction,
-            asset,
-            marginType: 'isolated', // We use isolated margin for all orders
-          });
-
-          setLiquidationPrice(price);
-        } catch (err) {
-          DevLogger.log('Error calculating liquidation price:', err);
-          const errorMessage =
-            err instanceof Error
-              ? err.message
-              : 'Failed to calculate liquidation price';
-
-          setError(errorMessage);
-
-          // A rejected estimate is unavailable, not a zero liquidation price.
-          setLiquidationPrice(undefined);
-        } finally {
-          setIsCalculating(false);
-        }
-      }, debounceMs),
+  const {
+    entryPrice,
+    leverage,
+    direction,
+    asset,
+    marginType = 'isolated',
+    positionSize,
+    providerId,
+  } = params;
+  const request = useMemo(
+    () => ({
+      contextKey,
+      params: {
+        entryPrice,
+        leverage,
+        direction,
+        asset,
+        marginType,
+        ...(positionSize !== undefined && { positionSize }),
+        ...(providerId !== undefined && { providerId }),
+      },
+    }),
     [
+      contextKey,
       entryPrice,
       leverage,
       direction,
       asset,
-      calculateLiquidationPrice,
-      debounceMs,
+      marginType,
+      positionSize,
+      providerId,
     ],
   );
+  const [result, setResult] = useState<{
+    request: typeof request;
+    price?: string;
+    error: string | null;
+  }>();
+  const canEstimate =
+    !!asset &&
+    Number.isFinite(entryPrice) &&
+    entryPrice > 0 &&
+    Number.isFinite(leverage) &&
+    leverage >= 1;
 
   useEffect(() => {
-    // Set calculating to true immediately when parameters change
-    if (entryPrice > 0 && leverage > 0 && asset) {
-      setIsCalculating(true);
-    }
+    if (!canEstimate) return;
 
-    calculatePrice()?.catch(() => undefined);
-
-    // Cleanup debounced function on unmount
-    return (): void => {
-      calculatePrice.cancel();
+    let current = true;
+    const updateEstimate = async () => {
+      try {
+        const { params: requested } = request;
+        const price = await calculateLiquidationPrice(requested);
+        if (current) setResult({ request, price, error: null });
+      } catch (err) {
+        if (!current) return;
+        DevLogger.log('Error calculating liquidation price:', err);
+        setResult({
+          request,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Failed to calculate liquidation price',
+        });
+      }
     };
-  }, [calculatePrice, entryPrice, leverage, asset]);
+    const timeout = setTimeout(() => {
+      void updateEstimate();
+    }, debounceMs);
+    return () => {
+      current = false;
+      clearTimeout(timeout);
+    };
+  }, [request, canEstimate, calculateLiquidationPrice, debounceMs]);
 
+  const currentResult =
+    canEstimate && result?.request === request ? result : undefined;
+  // While the draft only reprices, keep its last quote instead of flashing a
+  // placeholder; a quote for another account, market, venue, side, leverage or
+  // size never shows.
+  const lastResult =
+    canEstimate &&
+    result !== undefined &&
+    result.request.contextKey === contextKey &&
+    result.request.params.asset === asset &&
+    result.request.params.providerId === providerId &&
+    result.request.params.direction === direction &&
+    result.request.params.marginType === marginType &&
+    result.request.params.leverage === leverage &&
+    result.request.params.positionSize === positionSize
+      ? result
+      : undefined;
+  const shownResult = currentResult ?? lastResult;
   return {
-    liquidationPrice,
-    isCalculating,
-    error,
+    liquidationPrice: shownResult?.price,
+    isCalculating: canEstimate && currentResult === undefined,
+    error: currentResult?.error ?? null,
   };
 };

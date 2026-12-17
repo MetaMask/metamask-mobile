@@ -57,6 +57,7 @@ const buyReceipt = {
   venueOrderId: 'v-1',
   averageFillPrice: '0.46',
   fee: '0.82',
+  chargedFee: '0.41',
   requestedMaxSpend: '20.00',
   filledContracts: '41',
   actualSpend: '19.68',
@@ -98,7 +99,7 @@ describe('getReceiptProperties', () => {
     expect(getReceiptProperties(buyReceipt)).toEqual({
       operation_id: 'op-1',
       preview_id: 'preview-1',
-      total_fee_usd: 0.82,
+      total_fee_usd: 0.41,
       filled_share_count: 41,
       average_fill_price: 0.46,
       filled_amount_usd: 19.68,
@@ -121,8 +122,8 @@ describe('getReceiptProperties', () => {
     });
   });
 
-  it.each(['not_filled', 'rejected', 'needs_manual_review'] as const)(
-    'sends no fill on %s',
+  it.each(['not_filled', 'needs_manual_review'] as const)(
+    'sends no fill or failure reason on %s',
     (status) => {
       const properties = getReceiptProperties({ ...buyReceipt, status });
 
@@ -130,6 +131,38 @@ describe('getReceiptProperties', () => {
       expect(properties).not.toHaveProperty('failure_reason');
     },
   );
+
+  it.each([
+    ['insufficient_balance', 'insufficient_balance'],
+    ['insufficient_position', 'insufficient_position'],
+    ['market_closed', 'market_not_tradeable'],
+    ['venue_rejected', 'venue_rejected'],
+  ] as const)(
+    'maps %s to failure_reason %s on a rejected receipt',
+    (rejectionCode, failureReason) => {
+      const receipt = {
+        ...buyReceipt,
+        status: 'rejected',
+        rejectionCode,
+      } as PredictBuyOrderReceipt;
+
+      const properties = getReceiptProperties(receipt);
+
+      expect(properties).toMatchObject({ failure_reason: failureReason });
+      expect(properties).not.toHaveProperty('filled_share_count');
+    },
+  );
+
+  it('sends venue_rejected as failure_reason when a rejected receipt names no reason', () => {
+    const receipt = {
+      ...buyReceipt,
+      status: 'rejected',
+    } as PredictBuyOrderReceipt;
+
+    expect(getReceiptProperties(receipt)).toMatchObject({
+      failure_reason: 'venue_rejected',
+    });
+  });
 });
 
 describe('failure_reason', () => {

@@ -1,8 +1,10 @@
 const Routes = {
   MAIN_FLOW: 'Main',
   HOME_TABS: 'Home',
+  // Tab and analytics identity for Wallet home.
   WALLET_VIEW: 'WalletView',
   BROWSER_TAB_HOME: 'BrowserTabHome',
+  // Tab and analytics identity for Browser home.
   BROWSER_VIEW: 'BrowserView',
   ACCOUNTS_MENU_VIEW: 'AccountsMenuView',
   ACCOUNT_HUB_VIEW: 'AccountHubView',
@@ -101,10 +103,8 @@ const Routes = {
   },
   HW: {
     CONNECT: 'ConnectHardwareWalletFlow',
-    SELECT_DEVICE: 'SelectHardwareWallet',
     CONNECT_QR_DEVICE: 'ConnectQRHardwareFlow',
     CONNECT_LEDGER: 'ConnectLedgerFlow',
-    LEDGER_CONNECT: 'LedgerConnect',
   },
   LEDGER_MESSAGE_SIGN_MODAL: 'LedgerMessageSignModal',
   LEDGER_TRANSACTION_MODAL: 'LedgerTransactionModal',
@@ -335,7 +335,6 @@ const Routes = {
   },
   WALLET: {
     HOME: 'WalletTabHome',
-    TAB_STACK_FLOW: 'WalletTabStackFlow',
     WALLET_CONNECT_SESSIONS_VIEW: 'WalletConnectSessionsView',
     NFTS_FULL_VIEW: 'NftFullView',
     TOKENS_FULL_VIEW: 'TokensFullView',
@@ -430,7 +429,6 @@ const Routes = {
     TPSL: 'PerpsTPSL',
     ADJUST_MARGIN: 'PerpsAdjustMargin',
     SELECT_MODIFY_ACTION: 'PerpsSelectModifyAction',
-    SELECT_ADJUST_MARGIN_ACTION: 'PerpsSelectAdjustMarginAction',
     SELECT_ORDER_TYPE: 'PerpsSelectOrderType',
     ORDER_DETAILS: 'PerpsOrderDetailsView',
     PNL_HERO_CARD: 'PerpsPnlHeroCard',
@@ -463,8 +461,6 @@ const Routes = {
   SOCIAL: {
     ROOT: 'Social',
     TAB: 'SocialLeaderboardTab',
-    V0: 'SocialV0View',
-    PROFILE: 'TraderProfileView',
     MY_PROFILE: 'MyProfileView',
     V1_PROFILE: 'SocialV1ProfileView',
     FOLLOW_CONNECTIONS: 'FollowConnectionsView',
@@ -479,6 +475,7 @@ const Routes = {
     POSITION_SHEET: 'SocialPositionDetailsSheet',
     V1: 'SocialV1View',
     POST_COMPOSER: 'SocialPostComposerView',
+    POST_PAGE: 'SocialPostPage',
     POST_DECISION: 'SocialPostDecisionView',
     POST_APPEAL: 'SocialPostAppealView',
     PROFILE_ONBOARDING: 'SocialProfileOnboardingView',
@@ -570,6 +567,7 @@ const Routes = {
       MONEY_BALANCE_INFO_SHEET: 'MoneyBalanceInfoSheet',
       LINK_CARD_SHEET: 'MoneyLinkCardSheet',
       EARN_CRYPTO_INFO_SHEET: 'MoneyEarnCryptoInfoSheet',
+      TOOLTIP_SHEET: 'MoneyTooltipSheet',
       GEO_BLOCK_SHEET: 'MoneyGeoBlockSheet',
       DEEPLINK_MODAL: 'MoneyDeeplinkModal',
       MFA_PROMPT_SHEET: 'MoneyMfaPromptSheet',

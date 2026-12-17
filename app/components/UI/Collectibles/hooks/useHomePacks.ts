@@ -1,7 +1,2 @@
-import { useQuery } from '@tanstack/react-query';
-import { collectiblesHomePacksOptions } from '../queries/homePacks';
-
-/** Packs for the Home carousel. Served from mocks for now. */
-export function useHomePacks() {
-  return useQuery(collectiblesHomePacksOptions);
-}
+// Temporary compatibility re-export; delete once callers update
+export { useHomePacks } from '#app/features/Collectibles/hooks/useHomePacks';

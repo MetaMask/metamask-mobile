@@ -19,8 +19,6 @@ import {
   IconName,
   IconSize,
   SectionDivider,
-  Tag,
-  TagSeverity,
   Text,
   TextColor,
   TextVariant,
@@ -30,26 +28,29 @@ import { PAYMENT_TYPES } from '@metamask/subscription-controller';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import {
-  selectMoneyAccountPlusPricing,
-  selectMoneyAccountPlusSubscription,
-} from '../../../../../selectors/subscriptionController';
+import { selectMoneyAccountPlusSubscription } from '../../../../../selectors/subscriptionController';
 import { useOpenMembershipInvoices } from '../../hooks/useOpenMembershipInvoices';
 import { useResumeMembership } from '../../hooks/useResumeMembership';
 import {
   getMembershipManageAction,
+  hasPositiveEarnings,
   MembershipManageAction,
 } from '../../ProHub.utils';
+import { useProHubTotalEarnings } from '../../hooks/useProHubTotalEarnings';
 import MoneyLogo from '../../../../../images/money-logo.svg';
 import { MembershipTestIds } from './Membership.testIds';
-import { MEMBERSHIP_VALUE_DEFAULT } from './Membership.constants';
 import {
   getMembershipDetails,
   getRenewalRowLabelKey,
 } from './Membership.utils';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
 import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import { MUSD_BACK_RATE_LABEL } from '../../ProHub.constants';
+import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
 
+/** Shown when the premium vault rate is not in the cache yet. */
+const MISSING_PREMIUM_APY = '—';
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 interface SectionHeadingProps {
@@ -73,7 +74,6 @@ interface InfoRowProps {
   label: string;
   value: string;
   valueColor?: TextColor;
-  accessory?: React.ReactNode;
   testID?: string;
 }
 
@@ -81,7 +81,6 @@ const InfoRow = ({
   label,
   value,
   valueColor = TextColor.TextDefault,
-  accessory,
   testID,
 }: InfoRowProps) => (
   <Box
@@ -98,20 +97,13 @@ const InfoRow = ({
     >
       {label}
     </Text>
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      className="gap-x-3"
+    <Text
+      variant={TextVariant.BodyMd}
+      fontWeight={FontWeight.Medium}
+      color={valueColor}
     >
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={valueColor}
-      >
-        {value}
-      </Text>
-      {accessory}
-    </Box>
+      {value}
+    </Text>
   </Box>
 );
 
@@ -244,15 +236,22 @@ const Membership = () => {
   const { isGlassHeader } = useProHubDeviceProfile();
   const { top } = useSafeAreaInsets();
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
-  const plusPricing = useSelector(selectMoneyAccountPlusPricing);
   const membershipDetails = useMemo(
-    () => getMembershipDetails(subscription, plusPricing),
-    [plusPricing, subscription],
+    () => getMembershipDetails(subscription),
+    [subscription],
   );
+  const { amount: membershipValue } = useProHubTotalEarnings();
+  // Pro Hub already observes this query. Reuse the cache and skip a second poll.
+  const { ratePercentFormatted } = useMoneyPremiumVaultRate({
+    refetchInterval: false,
+  });
+  const resumeSheetApy = ratePercentFormatted ?? MISSING_PREMIUM_APY;
   const {
     resumeMembership,
     isResuming,
     errorMessage: resumeErrorMessage,
+    isResumedSheetVisible,
+    dismissResumedSheet,
   } = useResumeMembership();
   const {
     openInvoices,
@@ -274,28 +273,13 @@ const Membership = () => {
     void openInvoices();
   }, [openInvoices]);
 
+  const handleWithdrawFromContract = useCallback(() => {
+    // Withdrawal flow is not implemented yet.
+  }, []);
+
   const handleCancelMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.CANCEL_MEMBERSHIP);
   }, [navigation]);
-
-  // Live regions miss users whose focus stays on the row. Announce the
-  // in-flight and failure states so VoiceOver and TalkBack hear them
-  // (WCAG 4.1.3 status messages, 3.3.1 error identification).
-  useEffect(() => {
-    if (!isResuming) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(
-      strings('pro_hub.membership.resume_in_progress'),
-    );
-  }, [isResuming]);
-
-  useEffect(() => {
-    if (!resumeErrorMessage) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(resumeErrorMessage);
-  }, [resumeErrorMessage]);
 
   useEffect(() => {
     if (!isOpeningInvoices) {
@@ -343,28 +327,22 @@ const Membership = () => {
             {strings('pro_hub.membership.title')}
           </SectionHeading>
           <InfoRow
+            label={strings('pro_hub.membership.status')}
+            value={membershipDetails.status}
+            testID={MembershipTestIds.STATUS_ROW}
+          />
+          <InfoRow
             label={strings('pro_hub.membership.plan')}
             value={membershipDetails.plan}
-            accessory={
-              membershipDetails.trialLabel ? (
-                <Tag
-                  severity={TagSeverity.Info}
-                  startIconName={IconName.Clock}
-                  testID={MembershipTestIds.TRIAL_TAG}
-                >
-                  {membershipDetails.trialLabel}
-                </Tag>
-              ) : null
-            }
             testID={MembershipTestIds.PLAN_ROW}
           />
           <InfoRow
             label={strings('pro_hub.membership.membership_value')}
-            value={membershipDetails.membershipValue}
+            value={membershipValue}
             valueColor={
-              membershipDetails.membershipValue === MEMBERSHIP_VALUE_DEFAULT
-                ? TextColor.TextDefault
-                : TextColor.SuccessDefault
+              hasPositiveEarnings(membershipValue)
+                ? TextColor.SuccessDefault
+                : TextColor.TextDefault
             }
             testID={MembershipTestIds.LIFETIME_EARNINGS_ROW}
           />
@@ -378,62 +356,11 @@ const Membership = () => {
             {strings('pro_hub.membership.payment_details')}
           </SectionHeading>
 
-          {/* Total row — strikethrough original + discounted price + savings */}
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Between}
+          <InfoRow
+            label={strings('pro_hub.membership.total')}
+            value={membershipDetails.total}
             testID={MembershipTestIds.TOTAL_ROW}
-            className="py-4"
-          >
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextAlternative}
-            >
-              {strings('pro_hub.membership.total')}
-            </Text>
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              className="gap-x-3"
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={TextColor.TextDefault}
-                accessibilityLabel={
-                  membershipDetails.totalOriginal
-                    ? strings('pro_hub.membership.total_with_original_a11y', {
-                        original: membershipDetails.totalOriginal,
-                        total: membershipDetails.total,
-                      })
-                    : undefined
-                }
-              >
-                {membershipDetails.totalOriginal ? (
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    fontWeight={FontWeight.Medium}
-                    color={TextColor.TextAlternative}
-                    className="line-through"
-                  >
-                    {`${membershipDetails.totalOriginal} `}
-                  </Text>
-                ) : null}
-                {membershipDetails.total}
-              </Text>
-              {membershipDetails.savingsNote ? (
-                <Tag
-                  severity={TagSeverity.Info}
-                  startIconName={IconName.Tag}
-                  testID={MembershipTestIds.SAVINGS_TAG}
-                >
-                  {membershipDetails.savingsNote}
-                </Tag>
-              ) : null}
-            </Box>
-          </Box>
+          />
 
           {/* Paying with */}
           <Box
@@ -510,6 +437,14 @@ const Membership = () => {
               {invoicesErrorMessage}
             </Text>
           ) : null}
+          <ManageRow
+            label={strings('pro_hub.membership.withdraw_from_contract')}
+            description={strings(
+              'pro_hub.membership.withdraw_from_contract_description',
+            )}
+            onPress={handleWithdrawFromContract}
+            testID={MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW}
+          />
           <MembershipActionRow
             action={manageAction}
             isResuming={isResuming}
@@ -529,6 +464,13 @@ const Membership = () => {
           ) : null}
         </Box>
       </ScrollView>
+      {isResumedSheetVisible && (
+        <ResumeMembershipSheet
+          apy={resumeSheetApy}
+          rate={MUSD_BACK_RATE_LABEL}
+          onClose={dismissResumedSheet}
+        />
+      )}
     </View>
   );
 };

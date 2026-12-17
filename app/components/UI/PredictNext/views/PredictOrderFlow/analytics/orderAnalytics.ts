@@ -1,10 +1,14 @@
 import type { Json } from '@metamask/utils';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import { PREDICT_TRADE_FUNNEL_PROPERTIES } from '../../../analytics/sharedProperties';
+import type { PredictEventTracker } from '../../../analytics/usePredictAnalytics';
 import { PredictErrorCode } from '../../../errors';
 import { predictErrorRegistry } from '../../../errors/registry';
 import type {
   PredictEvent,
   PredictOrderPreview,
   PredictOrderReceipt,
+  PredictOrderRejectionCode,
 } from '../../../types';
 
 /** `status` of Predict Order: one step from sheet open to the result. */
@@ -62,7 +66,9 @@ export type PredictOrderAmountEntryMethod =
   | 'keypad'
   | 'preset_25'
   | 'preset_50'
-  | 'preset_75'
+  | 'preset_usd_10'
+  | 'preset_usd_25'
+  | 'preset_usd_50'
   | 'max';
 
 export type PredictOrderFailureStage = 'preview' | 'submit';
@@ -182,16 +188,37 @@ export const getQuoteProperties = (
   };
 };
 
-/** A receipt's result properties. Fills only on filled and partially
- * filled; the total fee once reported, never a split. */
+// Sell receipts don't supply chargedFee yet. The legacy fee can overstate it.
+const getChargedFee = (receipt: PredictOrderReceipt): number | undefined =>
+  toNumber(receipt.action === 'buy' ? receipt.chargedFee : undefined);
+
+/** A venue rejection reason as the order's `failure_reason`. `market_closed`
+ * shares `market_not_tradeable` with the commit refusal, since both mean the
+ * market cannot be traded now. */
+const REJECTION_FAILURE_REASONS: Record<PredictOrderRejectionCode, string> = {
+  insufficient_balance: 'insufficient_balance',
+  insufficient_position: 'insufficient_position',
+  market_closed: 'market_not_tradeable',
+  venue_rejected: 'venue_rejected',
+};
+
+/** A receipt's result properties. The fee is the venue charge, when known; a
+ * rejected receipt names the venue's reason as `failure_reason`. */
 export const getReceiptProperties = (
   receipt: PredictOrderReceipt,
 ): PredictOrderProperties => {
   const result: PredictOrderProperties = {
     operation_id: receipt.operationId,
     preview_id: receipt.previewId,
-    total_fee_usd: toNumber(receipt.fee),
+    total_fee_usd: getChargedFee(receipt),
   };
+  if (receipt.status === 'rejected') {
+    return {
+      ...result,
+      failure_reason:
+        REJECTION_FAILURE_REASONS[receipt.rejectionCode ?? 'venue_rejected'],
+    };
+  }
   if (receipt.status !== 'filled' && receipt.status !== 'partially_filled') {
     return result;
   }
@@ -203,6 +230,37 @@ export const getReceiptProperties = (
       receipt.action === 'buy' ? receipt.actualSpend : receipt.netProceeds,
     ),
   };
+};
+
+/** Sends the order status and its matching trade-funnel event, if any. */
+export const trackOrderEvent = (
+  tracker: PredictEventTracker,
+  properties: PredictOrderProperties,
+  receipt?: PredictOrderReceipt,
+): void => {
+  tracker.trackEvent(MetaMetricsEvents.PREDICT_ORDER, {
+    ...ORDER_CONSTANT_PROPERTIES,
+    ...properties,
+  });
+  if (properties.status === 'sheet_opened') {
+    tracker.trackEvent(MetaMetricsEvents.PREDICT_TRADE_CONSIDERED, {
+      ...PREDICT_TRADE_FUNNEL_PROPERTIES,
+      order_action: properties.order_action,
+      order_attempt_id: properties.order_attempt_id,
+    });
+  }
+  if (receipt?.status === 'filled' || receipt?.status === 'partially_filled') {
+    tracker.trackEvent(MetaMetricsEvents.PREDICT_TRADE_COMPLETED, {
+      ...PREDICT_TRADE_FUNNEL_PROPERTIES,
+      order_action: receipt.action,
+      operation_id: receipt.operationId,
+      preview_id: receipt.previewId,
+      usd_trade_value: toNumber(
+        receipt.action === 'buy' ? receipt.actualSpend : receipt.actualProceeds,
+      ),
+      total_fee_usd: getChargedFee(receipt),
+    });
+  }
 };
 
 const FAILURE_REASONS: Partial<Record<PredictErrorCode, string>> = {

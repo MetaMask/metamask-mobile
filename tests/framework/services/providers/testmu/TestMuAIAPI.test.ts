@@ -83,12 +83,58 @@ describe('session log retries', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('does not retry other errors', async () => {
-    fetchMock.mockResolvedValue(response(500));
+  it.each([408, 429, 500, 502, 503, 504])(
+    'retries transient HTTP %i responses until the log succeeds',
+    async (status) => {
+      fetchMock
+        .mockResolvedValueOnce(response(status))
+        .mockResolvedValueOnce(response(200, { ok: true }));
+
+      const result = await new TestMuAIAPI().getNetworkLogs('sess-1', 3, 0);
+
+      expect(result).toEqual({ ok: true });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('retries transient network/timeout errors until the log succeeds', async () => {
+    fetchMock
+      .mockRejectedValueOnce(
+        new Error('The operation was aborted due to timeout'),
+      )
+      .mockResolvedValueOnce(response(200, { ok: true }));
+
+    const result = await new TestMuAIAPI().getNetworkLogs('sess-1', 3, 0);
+
+    expect(result).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries transient errors while reading the response body', async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => {
+          throw new Error('unexpected end of JSON input');
+        },
+        text: async () => '',
+      })
+      .mockResolvedValueOnce(response(200, { ok: true }));
+
+    const result = await new TestMuAIAPI().getNetworkLogs('sess-1', 3, 0);
+
+    expect(result).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry non-retryable client errors', async () => {
+    fetchMock.mockResolvedValue(response(403));
 
     await expect(
       new TestMuAIAPI().getAppMetrics('sess-1', 5, 0),
-    ).rejects.toMatchObject({ status: 500 });
+    ).rejects.toMatchObject({ status: 403 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

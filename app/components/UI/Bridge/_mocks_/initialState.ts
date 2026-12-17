@@ -20,6 +20,7 @@ import { AccountTreeControllerState } from '@metamask/account-tree-controller';
 import type { RootState } from '../../../../reducers';
 
 jest.mock('../../../../util/remoteFeatureFlag', () => ({
+  ...jest.requireActual('../../../../util/remoteFeatureFlag'),
   hasMinimumRequiredVersion: jest.fn().mockReturnValue(true),
   validatedVersionGatedFeatureFlag: jest.fn(),
 }));
@@ -75,6 +76,7 @@ export const bridgeTestState = {
   engine: {
     backgroundState: {
       RemoteFeatureFlagController: {
+        cacheTimestamp: 1,
         remoteFeatureFlags: {
           bridgeConfig: {
             minimumVersion: '0.0.0',
