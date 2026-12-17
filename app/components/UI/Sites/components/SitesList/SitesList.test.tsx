@@ -8,7 +8,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
-  useSelector: () => false,
+  useSelector: () => true,
 }));
 
 // Records the props FlashList receives so the pull-to-refresh wiring can be

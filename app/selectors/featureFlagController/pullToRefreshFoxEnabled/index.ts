@@ -7,28 +7,24 @@ import {
   type VersionGatedFeatureFlag,
 } from '../../../util/remoteFeatureFlag';
 
-const DEFAULT_PULL_TO_REFRESH_FOX_KILL_SWITCH = false;
+const DEFAULT_PULL_TO_REFRESH_FOX_ENABLED = false;
 
 /**
- * Select whether the Rive Fox pull-to-refresh kill switch is active.
- * When true, `PullToRefresh` falls back to the native `RefreshControl`.
+ * Select whether the Rive Fox pull-to-refresh animation is enabled.
+ * Defaults to false (native `RefreshControl` fallback) when absent or invalid.
  * Supports version-gated `{ enabled, minimumVersion }` and boolean overrides.
- * Defaults to false (Rive Fox enabled) when the flag is absent or invalid.
  */
-export const selectPullToRefreshFoxKillSwitch = createSelector(
+export const selectPullToRefreshFoxEnabled = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags): boolean => {
     if (
-      !hasProperty(
-        remoteFeatureFlags,
-        FeatureFlagNames.pullToRefreshFoxKillSwitch,
-      )
+      !hasProperty(remoteFeatureFlags, FeatureFlagNames.pullToRefreshFoxEnabled)
     ) {
-      return DEFAULT_PULL_TO_REFRESH_FOX_KILL_SWITCH;
+      return DEFAULT_PULL_TO_REFRESH_FOX_ENABLED;
     }
 
     const rawFlag =
-      remoteFeatureFlags[FeatureFlagNames.pullToRefreshFoxKillSwitch];
+      remoteFeatureFlags[FeatureFlagNames.pullToRefreshFoxEnabled];
 
     if (typeof rawFlag === 'boolean') {
       return rawFlag;
@@ -37,7 +33,7 @@ export const selectPullToRefreshFoxKillSwitch = createSelector(
     const remoteFlag = rawFlag as unknown as VersionGatedFeatureFlag;
     return (
       validatedVersionGatedFeatureFlag(remoteFlag) ??
-      DEFAULT_PULL_TO_REFRESH_FOX_KILL_SWITCH
+      DEFAULT_PULL_TO_REFRESH_FOX_ENABLED
     );
   },
 );

@@ -32,7 +32,7 @@ jest.mock('../../../../util/deviceCapability', () => ({
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
-  useSelector: () => false,
+  useSelector: () => true,
 }));
 
 describe('ExploreScroll', () => {

@@ -30,7 +30,7 @@ import PullToRefresh, {
   PullToRefreshTestIds,
 } from './index';
 
-const mockUseSelector = jest.fn(() => false);
+const mockUseSelector = jest.fn(() => true);
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: (selector: unknown): unknown => mockUseSelector(selector),
@@ -218,7 +218,7 @@ describe('PullToRefresh', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     __resetRiveMocks();
-    mockUseSelector.mockReturnValue(false);
+    mockUseSelector.mockReturnValue(true);
     mockUseNetworkTier.mockReturnValue('WIFI');
     mockGetHardwareTier.mockReturnValue('HIGH');
     mockIsScreenReaderEnabled.mockResolvedValue(false);
@@ -1434,8 +1434,8 @@ describe('PullToRefresh', () => {
     }
   });
 
-  it('falls back to native RefreshControl when pullToRefreshFoxKillSwitch is active', () => {
-    mockUseSelector.mockReturnValue(true);
+  it('falls back to native RefreshControl when pullToRefreshFoxEnabled is false', () => {
+    mockUseSelector.mockReturnValue(false);
 
     const { getByTestId, queryByTestId } = renderPullToRefreshScrollView();
 

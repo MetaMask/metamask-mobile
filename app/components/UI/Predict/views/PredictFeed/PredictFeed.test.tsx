@@ -165,6 +165,13 @@ jest.mock('../../../PredictNext/venueSelection', () => ({
   PredictVenueSelectorButton: () => null,
 }));
 
+jest.mock(
+  '../../../../../selectors/featureFlagController/pullToRefreshFoxEnabled',
+  () => ({
+    selectPullToRefreshFoxEnabled: 'selectPullToRefreshFoxEnabled',
+  }),
+);
+
 jest.mock('../../selectors/featureFlags', () => ({
   ...jest.requireActual('../../selectors/featureFlags'),
   selectPredictFeaturedCarouselEnabledFlag:
@@ -412,6 +419,8 @@ describe('PredictFeed', () => {
           return mockIsUpDownEnabled;
         case 'selectPredictWimbledonTabFlag':
           return mockWimbledonTabFlag;
+        case 'selectPullToRefreshFoxEnabled':
+          return true;
         default:
           return undefined;
       }

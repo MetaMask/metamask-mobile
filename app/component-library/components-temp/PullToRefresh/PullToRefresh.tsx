@@ -37,7 +37,7 @@ import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../locales/i18n';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
-import { selectPullToRefreshFoxKillSwitch } from '../../../selectors/featureFlagController/pullToRefreshFoxKillSwitch';
+import { selectPullToRefreshFoxEnabled } from '../../../selectors/featureFlagController/pullToRefreshFoxEnabled';
 import { getHardwareTier } from '../../../util/deviceCapability';
 import { fireImpact, ImpactMoment } from '../../../util/haptics';
 import Logger from '../../../util/Logger';
@@ -189,10 +189,10 @@ const PullToRefresh = ({
     };
   }, [navigation]);
 
-  const isFoxKillSwitchActive = useSelector(selectPullToRefreshFoxKillSwitch);
+  const isFoxEnabled = useSelector(selectPullToRefreshFoxEnabled);
 
   const isRiveEligible =
-    !isFoxKillSwitchActive &&
+    isFoxEnabled &&
     !prefersReducedMotion &&
     !screenReaderEnabled &&
     networkTier !== 'NONE' &&

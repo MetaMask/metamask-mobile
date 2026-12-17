@@ -1,4 +1,4 @@
-import { selectPullToRefreshFoxKillSwitch } from './index';
+import { selectPullToRefreshFoxEnabled } from './index';
 import { FeatureFlagNames } from '../../../constants/featureFlags';
 import { hasMinimumRequiredVersion } from '../../../util/remoteFeatureFlag';
 
@@ -11,19 +11,19 @@ jest.mock('../../../util/remoteFeatureFlag', () => ({
   hasMinimumRequiredVersion: jest.fn(),
 }));
 
-describe('selectPullToRefreshFoxKillSwitch', () => {
+describe('selectPullToRefreshFoxEnabled', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(hasMinimumRequiredVersion).mockReturnValue(true);
   });
 
   it('defaults to false when the flag is absent', () => {
-    expect(selectPullToRefreshFoxKillSwitch.resultFunc({})).toBe(false);
+    expect(selectPullToRefreshFoxEnabled.resultFunc({})).toBe(false);
   });
 
   it('returns true when remote flag is valid and enabled', () => {
-    const result = selectPullToRefreshFoxKillSwitch.resultFunc({
-      [FeatureFlagNames.pullToRefreshFoxKillSwitch]: {
+    const result = selectPullToRefreshFoxEnabled.resultFunc({
+      [FeatureFlagNames.pullToRefreshFoxEnabled]: {
         enabled: true,
         minimumVersion: '1.0.0',
       },
@@ -33,8 +33,8 @@ describe('selectPullToRefreshFoxKillSwitch', () => {
   });
 
   it('returns false when remote flag is valid and disabled', () => {
-    const result = selectPullToRefreshFoxKillSwitch.resultFunc({
-      [FeatureFlagNames.pullToRefreshFoxKillSwitch]: {
+    const result = selectPullToRefreshFoxEnabled.resultFunc({
+      [FeatureFlagNames.pullToRefreshFoxEnabled]: {
         enabled: false,
         minimumVersion: '1.0.0',
       },
@@ -46,8 +46,8 @@ describe('selectPullToRefreshFoxKillSwitch', () => {
   it('returns false when minimum version is not met', () => {
     jest.mocked(hasMinimumRequiredVersion).mockReturnValue(false);
 
-    const result = selectPullToRefreshFoxKillSwitch.resultFunc({
-      [FeatureFlagNames.pullToRefreshFoxKillSwitch]: {
+    const result = selectPullToRefreshFoxEnabled.resultFunc({
+      [FeatureFlagNames.pullToRefreshFoxEnabled]: {
         enabled: true,
         minimumVersion: '99.0.0',
       },
@@ -57,24 +57,24 @@ describe('selectPullToRefreshFoxKillSwitch', () => {
   });
 
   it('returns true when boolean override is true', () => {
-    const result = selectPullToRefreshFoxKillSwitch.resultFunc({
-      [FeatureFlagNames.pullToRefreshFoxKillSwitch]: true,
+    const result = selectPullToRefreshFoxEnabled.resultFunc({
+      [FeatureFlagNames.pullToRefreshFoxEnabled]: true,
     });
 
     expect(result).toBe(true);
   });
 
   it('returns false when boolean override is false', () => {
-    const result = selectPullToRefreshFoxKillSwitch.resultFunc({
-      [FeatureFlagNames.pullToRefreshFoxKillSwitch]: false,
+    const result = selectPullToRefreshFoxEnabled.resultFunc({
+      [FeatureFlagNames.pullToRefreshFoxEnabled]: false,
     });
 
     expect(result).toBe(false);
   });
 
   it('defaults to false when the flag shape is invalid', () => {
-    const result = selectPullToRefreshFoxKillSwitch.resultFunc({
-      [FeatureFlagNames.pullToRefreshFoxKillSwitch]: { invalid: true },
+    const result = selectPullToRefreshFoxEnabled.resultFunc({
+      [FeatureFlagNames.pullToRefreshFoxEnabled]: { invalid: true },
     });
 
     expect(result).toBe(false);
