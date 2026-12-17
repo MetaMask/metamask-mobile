@@ -44,9 +44,10 @@ interface MetroRequire {
 
 /**
  * Runs in the app (dev bundle) as source text, so it may use only its
- * parameters and JS globals. Reads only the unlock flag, the route, the
- * selected account (shortened in the app) and the selected network: never the
- * vault, keyrings, secrets or balances.
+ * parameters and JS globals, and no named local functions (tsx's keepNames
+ * wraps them in an `__name` the app lacks). Reads only the unlock flag, the
+ * route, the selected account (shortened in the app) and the selected network:
+ * never the vault, keyrings, secrets or balances.
  *
  * @param metroRequire - The app's `__r`.
  * @param modulePaths - {@link APP_MODULES}.
