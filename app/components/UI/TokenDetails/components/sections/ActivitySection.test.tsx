@@ -11,6 +11,10 @@ import {
   type UseTokenTransactionsResult,
 } from '../../hooks/useTokenTransactions';
 import { type TokenDetailsRouteParams } from '../../constants/constants';
+import type {
+  HardwareTier,
+  NetworkTier,
+} from '../../../../../util/deviceCapability/types';
 import ActivitySection, {
   TOKEN_DETAILS_ACTIVITY_LOADING_MORE_TEST_ID,
   TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID,
@@ -51,6 +55,19 @@ jest.mock('../../../../Views/ActivityList/hooks/useLocalActivityItems', () => ({
 
 jest.mock('../../../../Views/ActivityList/useTransactionsQuery', () => ({
   useTransactionsQuery: jest.fn(() => ({ data: { pages: [] } })),
+  // Tests set fetchNextVisiblePage on the mocked query result.
+  useFetchNextVisiblePage: (query: { fetchNextVisiblePage?: unknown }) =>
+    query.fetchNextVisiblePage,
+}));
+
+let mockNetworkTier: NetworkTier | null = 'WIFI';
+jest.mock('../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockNetworkTier,
+}));
+
+const mockGetHardwareTier = jest.fn();
+jest.mock('../../../../../util/deviceCapability', () => ({
+  getHardwareTier: () => mockGetHardwareTier(),
 }));
 
 jest.mock('../../../../Views/ActivityList/getActivityDetailsRoute', () => ({
@@ -215,6 +232,8 @@ describe('ActivitySection', () => {
     jest.clearAllMocks();
     mockUseTransactionsQuery.mockReset();
     mockUseTransactionsQuery.mockImplementation(emptyTransactionsQueryResult);
+    mockNetworkTier = 'WIFI';
+    mockGetHardwareTier.mockReturnValue('HIGH');
     mockUseSelector.mockImplementation((selector: unknown) =>
       (selector as (state: undefined) => unknown)(undefined),
     );
@@ -720,6 +739,82 @@ describe('ActivitySection', () => {
       minVisibleItems: 3,
       countVisibleItems: expect.any(Function),
     });
+  });
+
+  const renderWithEmptyFirstPage = () => {
+    const mockFetchNextVisiblePage = jest.fn();
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: { pages: [{ data: [] }] },
+      hasNextPage: true,
+      fetchNextVisiblePage: mockFetchNextVisiblePage,
+    });
+    const view = render(<ActivitySection token={token} />);
+    return { ...view, mockFetchNextVisiblePage };
+  };
+
+  it.each<[HardwareTier | null, NetworkTier]>([
+    ['HIGH', 'NONE'],
+    ['HIGH', 'SLOW_CELLULAR'],
+    ['LOW', 'WIFI'],
+  ])(
+    'skips the first-screen fill on %s hardware with %s network',
+    (hardwareTier, networkTier) => {
+      mockGetHardwareTier.mockReturnValue(hardwareTier);
+      mockNetworkTier = networkTier;
+
+      const { mockFetchNextVisiblePage } = renderWithEmptyFirstPage();
+
+      expect(mockFetchNextVisiblePage).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each<[HardwareTier | null, NetworkTier | null]>([
+    ['LOW', null],
+    [null, 'FAST_CELLULAR'],
+  ])(
+    'fills the first screen on %s hardware with %s network',
+    (hardwareTier, networkTier) => {
+      mockGetHardwareTier.mockReturnValue(hardwareTier);
+      mockNetworkTier = networkTier;
+
+      const { mockFetchNextVisiblePage } = renderWithEmptyFirstPage();
+
+      expect(mockFetchNextVisiblePage).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('still loads older rows from View more on slow cellular', () => {
+    mockNetworkTier = 'SLOW_CELLULAR';
+    const mockFetchNextVisiblePage = jest.fn();
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: { pages: [{ data: [apiReceive('0xOnlyOne')] }] },
+      hasNextPage: true,
+      fetchNextVisiblePage: mockFetchNextVisiblePage,
+    });
+
+    const { getByTestId } = render(<ActivitySection token={token} />);
+    expect(mockFetchNextVisiblePage).not.toHaveBeenCalled();
+
+    fireEvent.press(getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID));
+
+    expect(mockFetchNextVisiblePage).toHaveBeenCalledWith({
+      minVisibleItems: 8,
+      countVisibleItems: expect.any(Function),
+    });
+  });
+
+  it('fills the first screen once the network is back', () => {
+    mockNetworkTier = 'NONE';
+    const { mockFetchNextVisiblePage, rerender } = renderWithEmptyFirstPage();
+    expect(mockFetchNextVisiblePage).not.toHaveBeenCalled();
+
+    mockNetworkTier = 'WIFI';
+    // New props object: the component is memoized.
+    rerender(<ActivitySection token={{ ...token }} />);
+
+    expect(mockFetchNextVisiblePage).toHaveBeenCalledTimes(1);
   });
 
   it('waits for a background refresh before filling the first screen', () => {

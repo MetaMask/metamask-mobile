@@ -79,6 +79,9 @@ jest.mock('../../hooks/useTokenCaipAssetId', () => ({
 }));
 jest.mock('../../../../Views/ActivityList/useTransactionsQuery', () => ({
   useTransactionsQuery: jest.fn(() => ({ data: { pages: [] } })),
+  // Tests set fetchNextVisiblePage on the mocked query result.
+  useFetchNextVisiblePage: (query: { fetchNextVisiblePage?: unknown }) =>
+    query.fetchNextVisiblePage,
 }));
 
 jest.mock('react-redux', () => ({

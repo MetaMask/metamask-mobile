@@ -2,7 +2,10 @@ import { renderHook, act } from '@testing-library/react-hooks';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { apiClient } from '../../../core/apiClient';
-import { useTransactionsQuery } from './useTransactionsQuery';
+import {
+  useFetchNextVisiblePage,
+  useTransactionsQuery,
+} from './useTransactionsQuery';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
@@ -29,6 +32,9 @@ jest.mock('./helpers/transformations', () => ({
 
 const mockUseSelector = useSelector as unknown as jest.Mock;
 const mockUseInfiniteQuery = useInfiniteQuery as unknown as jest.Mock;
+
+type PagingQuery = Parameters<typeof useFetchNextVisiblePage>[0];
+const asQueryResult = (query: object) => query as PagingQuery;
 
 function mockQuerySelectors({
   networks = ['eip155:1', 'eip155:137'],
@@ -166,6 +172,17 @@ describe('useTransactionsQuery', () => {
     ).toHaveBeenCalledWith(expect.objectContaining({ assetIds: undefined }));
   });
 
+  it('returns the query result without copying it', () => {
+    const queryResult = { data: undefined };
+    mockUseInfiniteQuery.mockReturnValue(queryResult);
+    mockQuerySelectors();
+
+    const { result } = renderHook(() => useTransactionsQuery());
+
+    // A copy would read every tracked field and re-render on all of them.
+    expect(result.current).toBe(queryResult);
+  });
+
   it('keeps paging past a matching page until the requested row count', async () => {
     const pages = [
       { data: [] },
@@ -181,20 +198,19 @@ describe('useTransactionsQuery', () => {
         data: { pages: pages.slice(0, pageIndex) },
       };
     });
-    mockUseInfiniteQuery.mockReturnValue({
+    const query = {
       data: { pages: pages.slice(0, 1) },
       hasNextPage: true,
       isFetchingNextPage: false,
       fetchNextPage,
-    });
-    mockQuerySelectors();
+    };
 
     const { result } = renderHook(() =>
-      useTransactionsQuery({ assetId: 'eip155:1/erc20:0xabc' }),
+      useFetchNextVisiblePage(asQueryResult(query)),
     );
 
     await act(async () => {
-      await result.current.fetchNextVisiblePage({ minVisibleItems: 3 });
+      await result.current({ minVisibleItems: 3 });
     });
 
     expect(fetchNextPage).toHaveBeenCalledTimes(3);
@@ -206,18 +222,19 @@ describe('useTransactionsQuery', () => {
       hasNextPage: true,
       data: { pages: [{ data: [] }] },
     }));
-    mockUseInfiniteQuery.mockReturnValue({
+    const query = {
       data: { pages: [{ data: [] }] },
       hasNextPage: true,
       isFetchingNextPage: false,
       fetchNextPage,
-    });
-    mockQuerySelectors();
+    };
 
-    const { result } = renderHook(() => useTransactionsQuery());
+    const { result } = renderHook(() =>
+      useFetchNextVisiblePage(asQueryResult(query)),
+    );
 
     await act(async () => {
-      await result.current.fetchNextVisiblePage({ minVisibleItems: 3 });
+      await result.current({ minVisibleItems: 3 });
     });
 
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
@@ -225,19 +242,20 @@ describe('useTransactionsQuery', () => {
 
   it('does not fetch while a background refresh is running', async () => {
     const fetchNextPage = jest.fn();
-    mockUseInfiniteQuery.mockReturnValue({
+    const query = {
       data: { pages: [{ data: [] }] },
       hasNextPage: true,
       isFetching: true,
       isFetchingNextPage: false,
       fetchNextPage,
-    });
-    mockQuerySelectors();
+    };
 
-    const { result } = renderHook(() => useTransactionsQuery());
+    const { result } = renderHook(() =>
+      useFetchNextVisiblePage(asQueryResult(query)),
+    );
 
     await act(async () => {
-      await result.current.fetchNextVisiblePage({ minVisibleItems: 3 });
+      await result.current({ minVisibleItems: 3 });
     });
 
     expect(fetchNextPage).not.toHaveBeenCalled();
@@ -252,18 +270,19 @@ describe('useTransactionsQuery', () => {
       hasNextPage: true,
       data: { pages },
     }));
-    mockUseInfiniteQuery.mockReturnValue({
+    const query = {
       data: { pages: pages.slice(0, 1) },
       hasNextPage: true,
       isFetchingNextPage: false,
       fetchNextPage,
-    });
-    mockQuerySelectors();
+    };
 
-    const { result } = renderHook(() => useTransactionsQuery());
+    const { result } = renderHook(() =>
+      useFetchNextVisiblePage(asQueryResult(query)),
+    );
 
     await act(async () => {
-      await result.current.fetchNextVisiblePage({
+      await result.current({
         minVisibleItems: 1,
         countVisibleItems: (items) =>
           items.filter((item) => item.hash !== '0xlocal').length,

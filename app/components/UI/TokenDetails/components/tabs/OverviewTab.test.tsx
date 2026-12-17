@@ -168,6 +168,9 @@ jest.mock('../../../ActivityListItemRow/ActivityListItemRow', () => {
 
 jest.mock('../../../../Views/ActivityList/useTransactionsQuery', () => ({
   useTransactionsQuery: jest.fn(() => ({ data: { pages: [] } })),
+  // Tests set fetchNextVisiblePage on the mocked query result.
+  useFetchNextVisiblePage: (query: { fetchNextVisiblePage?: unknown }) =>
+    query.fetchNextVisiblePage,
 }));
 
 const resetSectionMocks = () => {

@@ -31,7 +31,12 @@ import {
   type TransactionWithImportTime,
 } from '../../../Transactions/AssetDetailsActivityListItem.utils';
 import { filterDuplicateOutgoingTransactions } from '../../../Transactions/utils';
-import { useTransactionsQuery } from '../../../../Views/ActivityList/useTransactionsQuery';
+import {
+  useFetchNextVisiblePage,
+  useTransactionsQuery,
+} from '../../../../Views/ActivityList/useTransactionsQuery';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import type { TokenDetailsRouteParams } from '../../constants/constants';
 
 export const TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID =
@@ -83,6 +88,9 @@ function useGroupedTokenActivity({
   caipAssetId,
   selectedAddress,
 }: UseGroupedTokenActivityParams): GroupedTokenActivityResult {
+  const transactionsQuery = useTransactionsQuery(
+    caipAssetId ? { assetId: caipAssetId } : { enabled: false },
+  );
   const {
     data: apiEvmTransactions,
     hasNextPage,
@@ -91,10 +99,18 @@ function useGroupedTokenActivity({
     isLoading,
     isError,
     isFetchNextPageError,
-    fetchNextVisiblePage,
-  } = useTransactionsQuery(
-    caipAssetId ? { assetId: caipAssetId } : { enabled: false },
-  );
+  } = transactionsQuery;
+  const fetchNextVisiblePage = useFetchNextVisiblePage(transactionsQuery);
+  const networkTier = useNetworkTier();
+  // RAM is fixed for the process, and each read is a synchronous native call.
+  const [hardwareTier] = useState(getHardwareTier);
+  // Device capability matrix: the fill is prefetch on mount, so skip it
+  // offline, on slow cellular, and on LOW hardware with a known network.
+  // View more still loads older rows on request.
+  const canAutoFill =
+    networkTier !== 'NONE' &&
+    networkTier !== 'SLOW_CELLULAR' &&
+    !(hardwareTier === 'LOW' && networkTier !== null);
   const autoFillKey = caipAssetId ? `${selectedAddress}:${caipAssetId}` : '';
   const autoFilledKeyRef = useRef('');
 
@@ -233,7 +249,7 @@ function useGroupedTokenActivity({
     if (autoFilledKeyRef.current === autoFillKey) {
       return;
     }
-    if (isError || isFetchNextPageError) {
+    if (isError || isFetchNextPageError || !canAutoFill) {
       return;
     }
 
@@ -261,6 +277,7 @@ function useGroupedTokenActivity({
     isFetching,
     isError,
     isFetchNextPageError,
+    canAutoFill,
     fetchNextVisiblePage,
   ]);
 

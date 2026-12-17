@@ -88,7 +88,9 @@ export const useTransactionsQuery = (filters?: {
     [evmAddress, excludedTxHashes, filters?.assetId],
   );
 
-  const query = useInfiniteQuery({
+  // Returned as is: spreading it would read every field and turn off
+  // TanStack's tracked re-renders for every caller.
+  return useInfiniteQuery({
     ...queryOptions,
     select: selectFn,
     enabled:
@@ -98,10 +100,25 @@ export const useTransactionsQuery = (filters?: {
     staleTime: 5 * MINUTE,
     retry: false,
   });
+};
 
-  const { data, fetchNextPage, hasNextPage, isFetching } = query;
+type TransactionsQueryResult = ReturnType<typeof useTransactionsQuery>;
 
-  const fetchNextVisiblePage = useCallback(
+/**
+ * Fetches older pages until enough items are visible, at most
+ * `maxPagesPerVisibleFetch` pages per call. Kept apart from
+ * `useTransactionsQuery` so only callers that page read `isFetching`.
+ */
+export const useFetchNextVisiblePage = ({
+  data,
+  fetchNextPage,
+  hasNextPage,
+  isFetching,
+}: Pick<
+  TransactionsQueryResult,
+  'data' | 'fetchNextPage' | 'hasNextPage' | 'isFetching'
+>) =>
+  useCallback(
     async (options?: {
       minVisibleItems?: number;
       countVisibleItems?: (items: ActivityListItem[]) => number;
@@ -148,6 +165,3 @@ export const useTransactionsQuery = (filters?: {
     },
     [data?.pages, fetchNextPage, hasNextPage, isFetching],
   );
-
-  return { ...query, fetchNextVisiblePage };
-};
