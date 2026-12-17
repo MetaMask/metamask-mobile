@@ -11542,7 +11542,6 @@
       "network_fee": "网络费",
       "bridge_fee": "桥接服务商费用",
       "provider_fee": "服务商费用",
-      "lighter_fee": "Lighter 手续费",
       "sending": "发送中"
     },
     "title": {

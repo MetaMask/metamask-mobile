@@ -1,5 +1,5 @@
 import { usePackTypes } from './collectibles-api/usePackTypes';
-import { featuredPackTypesRequest } from '../Collectibles.constants';
+import { hottestPackTypesRequest } from '#app/components/UI/Collectibles/Collectibles.constants';
 import { homePackFrom, isPackAvailable } from '../utils/packTypes';
 
 interface Options {
@@ -8,7 +8,7 @@ interface Options {
 }
 
 export function useHomePacks({ availableOnly, limit }: Options = {}) {
-  const query = usePackTypes(featuredPackTypesRequest);
+  const query = usePackTypes(hottestPackTypesRequest);
   const items = availableOnly
     ? query.data?.items.filter(isPackAvailable)
     : query.data?.items;

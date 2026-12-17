@@ -11542,7 +11542,6 @@
       "network_fee": "Комиссия сети",
       "bridge_fee": "Комиссия поставщика моста",
       "provider_fee": "Комиссия поставщика",
-      "lighter_fee": "Комиссия Lighter",
       "sending": "Отправка"
     },
     "title": {

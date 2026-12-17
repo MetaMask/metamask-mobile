@@ -200,3 +200,91 @@ describe('PredictMarketHistory chart paths', () => {
     });
   });
 });
+
+describe('PredictMarketHistory with thin history', () => {
+  const mockHistoryPoints = (points: typeof historyPoints) => {
+    jest.mocked(useMarketHistory).mockReturnValue({
+      data: { points },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useMarketHistory>);
+  };
+
+  beforeEach(() => {
+    jest.mocked(createChartModel).mockClear();
+  });
+
+  it('draws a one-point history as a flat line instead of dropping it', () => {
+    mockHistoryPoints(historyPoints.slice(0, 1));
+    const view = render(
+      <PredictMarketHistory venueId={venueId} market={market} />,
+    );
+    fireEvent(view.getByTestId(PredictMarketHistoryTestIds.CHART), 'layout', {
+      nativeEvent: { layout: { width: 343, height: 150 } },
+    });
+
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.EMPTY),
+    ).not.toBeOnTheScreen();
+    expect(jest.mocked(createChartModel).mock.results.at(-1)).toMatchObject({
+      type: 'return',
+      value: {
+        series: [{ id: 'market-1-yes' }, { id: 'market-1-no' }],
+        timeDomain: [
+          Date.parse(historyPoints[0].timestamp),
+          expect.any(Number),
+        ],
+      },
+    });
+  });
+
+  it('shows the empty state when the history has no points', () => {
+    mockHistoryPoints([]);
+    const view = render(
+      <PredictMarketHistory venueId={venueId} market={market} />,
+    );
+
+    expect(
+      view.getByTestId(PredictMarketHistoryTestIds.EMPTY),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.CHART),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the empty state for a quoted standard Market with no history', () => {
+    mockHistoryPoints([]);
+    const view = render(
+      <PredictMarketHistory
+        venueId={venueId}
+        market={market}
+        isStandardEvent
+      />,
+    );
+
+    expect(
+      view.getByTestId(PredictMarketHistoryTestIds.EMPTY),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.CHART),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the empty state for quoted top Markets with no history', () => {
+    mockHistoryPoints([]);
+    const view = render(
+      <PredictTopMarketsHistory
+        venueId={venueId}
+        markets={[market, { ...market, id: 'market-2' as PredictEntityId }]}
+      />,
+    );
+
+    expect(
+      view.getByTestId(PredictMarketHistoryTestIds.EMPTY),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.CHART),
+    ).not.toBeOnTheScreen();
+  });
+});

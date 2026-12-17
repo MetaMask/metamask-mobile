@@ -24,6 +24,7 @@ export const ProHubTestIds = {
   MONEY_UPSELL: 'pro-hub-money-upsell',
   UNLOCK_MORE_VALUE: 'pro-hub-unlock-more-value',
   UNLOCK_MORE_VALUE_TITLE: 'pro-hub-unlock-more-value-title',
+  UNLOCK_MORE_VALUE_BACKGROUND: 'pro-hub-unlock-more-value-background',
   UNLOCK_MORE_VALUE_DESCRIPTION: 'pro-hub-unlock-more-value-description',
   GET_CARD_BUTTON: 'pro-hub-get-card-button',
   ALSO_INCLUDED_SECTION: 'pro-hub-also-included-section',
