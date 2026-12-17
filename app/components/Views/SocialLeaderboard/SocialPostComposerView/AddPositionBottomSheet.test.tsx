@@ -499,7 +499,7 @@ describe('AddPositionBottomSheet hidden position link', () => {
       );
 
       expect(screen.queryByTestId('position-row-PEPE')).toBeNull();
-      expect(screen.getByTestId('position-row-DOGE')).toBeTruthy();
+      expect(screen.getByTestId('position-row-DOGE')).toBeOnTheScreen();
     } finally {
       nowSpy.mockRestore();
     }
@@ -526,7 +526,7 @@ describe('AddPositionBottomSheet hidden position link', () => {
 
       expect(
         screen.getByTestId(AddPositionBottomSheetSelectorsIDs.EMPTY),
-      ).toBeTruthy();
+      ).toBeOnTheScreen();
     } finally {
       nowSpy.mockRestore();
     }
