@@ -34,7 +34,11 @@ export function useMainNotificationToggle() {
   const persistNotificationsToggle = useCallback(
     async (nextValue: boolean) => {
       const didSucceed = await switchNotifications(nextValue);
-      if (nextValue && didSucceed) {
+      if (!didSucceed) {
+        // useOptimisticToggleValue rolls back only when persistence rejects.
+        throw new Error('Failed to save the notifications toggle');
+      }
+      if (nextValue) {
         void promptOsPushPermission().catch(() => undefined);
       }
     },

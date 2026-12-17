@@ -125,7 +125,6 @@ export function useEnableNotifications(props?: UseEnableNotificationsProps) {
   const enableNotifications = useCallback(async (): Promise<boolean> => {
     assertIsFeatureEnabled();
     setError(null);
-    let enabled = true;
     try {
       await enableNotificationsHelper({
         hasMarketingConsent,
@@ -135,17 +134,17 @@ export function useEnableNotifications(props?: UseEnableNotificationsProps) {
         registerPushNotifications: false,
       });
     } catch (enableError) {
-      enabled = false;
       setError(enableError);
       if (throwOnError) {
         throw enableError;
       }
+      return false;
     }
     await togglePushNotification(true).catch(() => {
       /* Do Nothing */
     });
     await updateNotificationSubscriptionExpiration();
-    return enabled;
+    return true;
   }, [
     throwOnError,
     hasMarketingConsent,

@@ -89,7 +89,9 @@ describe('useNotifications - useEnableNotifications()', () => {
         loading: false,
         togglePushNotification: mockTogglePushNotification,
       });
-    const mockEnableNotifications = jest.spyOn(Actions, 'enableNotifications');
+    const mockEnableNotifications = jest
+      .spyOn(Actions, 'enableNotifications')
+      .mockResolvedValue(undefined);
     const mockSelectLoading = jest.spyOn(
       Selectors,
       'selectIsUpdatingMetamaskNotifications',
@@ -195,12 +197,13 @@ describe('useNotifications - useEnableNotifications()', () => {
     expect(mocks.mockTogglePushNotification).toHaveBeenCalled();
   });
 
-  it('creates an error when fails', async () => {
-    const { hook } = await arrangeAct((m) => {
+  it('skips push registration when enabling MetaMask notifications fails', async () => {
+    const { hook, mocks } = await arrangeAct((m) => {
       m.mockEnableNotifications.mockRejectedValue(new Error('Test Error'));
     });
 
     expect(hook.result.current.error).toBeDefined();
+    expect(mocks.mockTogglePushNotification).not.toHaveBeenCalled();
   });
 
   it('throws helper failures when requested by the caller', async () => {

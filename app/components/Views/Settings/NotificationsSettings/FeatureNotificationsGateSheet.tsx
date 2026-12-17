@@ -24,7 +24,7 @@ import {
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
-import { selectPushNotificationOsPromptRequested } from '../../../../selectors/onboarding';
+import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
 import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
@@ -36,7 +36,6 @@ import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView
 import { strings } from '../../../../../locales/i18n';
 import NotifCard from '../../../UI/Notification/NotifCard';
 import Logger from '../../../../util/Logger';
-import { promptOsPushPermissionIfNeeded } from '../../../../util/notifications/utils/promptOsPushPermission';
 
 export interface FeatureNotificationsGateSheetParams {
   feature: FeatureNotificationsGateFeature;
@@ -73,9 +72,7 @@ export const FeatureNotificationsGateSheet = () => {
   const basicFunctionalityEnabled = useSelector(
     (state: RootState) => state.settings.basicFunctionalityEnabled,
   );
-  const hasRequestedOsPrompt = useSelector(
-    selectPushNotificationOsPromptRequested,
-  );
+  const promptOsPushPermission = usePromptOsPushPermission();
   const { enableNotifications } = useEnableNotifications({
     nudgeEnablePush: false,
     throwOnError: true,
@@ -136,7 +133,7 @@ export const FeatureNotificationsGateSheet = () => {
 
     setIsEnabling(true);
     try {
-      await promptOsPushPermissionIfNeeded({ hasRequestedOsPrompt });
+      await promptOsPushPermission();
 
       if (!isMasterEnabled) {
         await enableNotifications();
@@ -177,7 +174,7 @@ export const FeatureNotificationsGateSheet = () => {
     enableNotifications,
     basicFunctionalityEnabled,
     feature,
-    hasRequestedOsPrompt,
+    promptOsPushPermission,
     isMasterEnabled,
     navigation,
     refetch,

@@ -53,7 +53,7 @@ The CTA is shared and already defined at `notifications.feature_gate.cta`; do no
 
 Add the notification preference key and its five localization keys to `FEATURE_NOTIFICATIONS_GATE_COPY` in [`featureNotificationsGateConfig.ts`](../../app/components/Views/Settings/NotificationsSettings/featureNotificationsGateConfig.ts).
 
-The registry only accepts keys from `NotificationPreferenceSection`, and the component only accepts keys present in the registry. TypeScript rejects both invalid preference keys and valid-but-unconfigured features. Currently configured: `priceAlerts`.
+The registry only accepts keys from `NotificationPreferenceSection`, and the component only accepts keys present in the registry. TypeScript rejects both invalid preference keys and valid-but-unconfigured features. Price Alerts mounts the gate on Create and Manage. Trading Signals (`socialAI`) opens the sheet directly through `useOpenTradingSignalsSetup` when the master switch is off.
 
 ### 3. Mount the gate
 
@@ -97,9 +97,9 @@ If a unit test renders the real gate, its tree needs both a TanStack `QueryClien
 
 ### When the sheet appears
 
-The gate waits for stored preferences to load, then presents the sheet when either:
+The gate waits for the preference lookup, then presents the sheet when either:
 
-- The global MetaMask notifications toggle is off.
+- The global MetaMask notifications toggle is off, including on a first install with no saved preferences.
 - Both push and in-app channels are off for the selected feature.
 
 Nothing is presented when the global toggle and at least one feature channel are enabled.
@@ -110,7 +110,7 @@ Pressing “Turn on notifications”:
 
 1. Opens the Basic Functionality consent sheet instead if Basic Functionality is disabled.
 2. Otherwise, enables the global notifications toggle when needed.
-3. Enables both push and in-app channels for the selected feature.
+3. Enables both push and in-app channels for the selected feature. These are cross-device preferences: denying OS permission on this device must not switch either channel off.
 
 With `autoDismiss` enabled, the sheet closes once the global toggle and at least one feature channel are on. The CTA enables both channels, but accepting either channel as satisfied also handles an existing or concurrent preference change.
 
@@ -140,10 +140,12 @@ The ref in `useGateSheetPresentation` stores the one bit of history needed to di
 
 ### OS push permission
 
-When the feature's push channel is enabled, the gate also checks the OS push permission:
+When the gate is blocked, the sheet owns the OS prompt. The host must not prompt behind the sheet or immediately send a user who just declined the native dialog to Settings.
 
-- If permission is granted, nothing happens.
+When the focused host already has master and feature push on, it checks OS permission once per activation through `usePromptOsPushPermission`:
+
+- If permission is granted, sync can recover a missing device registration without showing a dialog.
 - If the OS can still prompt, the native permission dialog appears.
 - If permission was previously denied, the user is directed to device settings.
 
-This check runs independently of sheet visibility. It therefore also covers users whose in-app notification preferences are already enabled while OS push permission remains off. The check is delayed until sheet opening interactions finish, and it is armed again whenever the feature's push channel is disabled.
+An in-app-only preference satisfies the gate without a push prompt. A pending check is cancelled if the screen loses focus, unmounts, or preferences become unsettled. Turning feature push off while in-app stays on re-arms the check for the next activation.

@@ -50,6 +50,7 @@ describe('PerpsNotificationTooltip', () => {
 
   const defaultHookReturn = {
     isVisible: false,
+    isCheckingPush: false,
     shouldShowTooltip: true,
     showTooltip: mockShowTooltip,
     hideTooltip: mockHideTooltip,
@@ -106,6 +107,29 @@ describe('PerpsNotificationTooltip', () => {
 
     afterEach(() => {
       jest.useRealTimers();
+    });
+
+    it('waits for the permission check before consuming the first order', () => {
+      jest.mocked(usePerpsNotificationTooltip).mockReturnValue({
+        ...defaultHookReturn,
+        isCheckingPush: true,
+        shouldShowTooltip: false,
+      });
+      const { rerender } = renderWithProvider(
+        <PerpsNotificationTooltip orderSuccess onComplete={mockOnComplete} />,
+      );
+      expect(mockMarkFirstOrderCompleted).not.toHaveBeenCalled();
+      expect(mockOnComplete).not.toHaveBeenCalled();
+
+      jest
+        .mocked(usePerpsNotificationTooltip)
+        .mockReturnValue(defaultHookReturn);
+      rerender(
+        <PerpsNotificationTooltip orderSuccess onComplete={mockOnComplete} />,
+      );
+      act(() => jest.advanceTimersByTime(3000));
+
+      expect(mockShowTooltip).toHaveBeenCalledTimes(1);
     });
 
     it('should show tooltip after delay when orderSuccess=true and shouldShowTooltip=true', () => {

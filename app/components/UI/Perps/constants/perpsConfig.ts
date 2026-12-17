@@ -228,6 +228,8 @@ export const PERPS_TPSL_PERCENT_DISPLAY_DECIMALS = 0;
  */
 export const MARGIN_REMOVAL_FRESH_LIMIT_HOLD_MS = 10_000;
 
+export const OTHER_EXCHANGE_POSITION_BANNER_RESHOW_MS = 24 * 60 * 60 * 1000;
+
 /**
  * TP/SL View UI configuration
  * Controls the Take Profit / Stop Loss screen behavior and display options

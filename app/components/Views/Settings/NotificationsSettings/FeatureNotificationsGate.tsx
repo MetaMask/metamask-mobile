@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { InteractionManager } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import type { AppStackNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
-import { selectPushNotificationOsPromptRequested } from '../../../../selectors/onboarding';
+import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import type { FeatureNotificationsGateFeature } from './featureNotificationsGateConfig';
-import { promptOsPushPermissionIfNeeded } from '../../../../util/notifications/utils/promptOsPushPermission';
 
 interface FeatureNotificationsGateStatus {
   isFeatureBlocked: boolean;
@@ -84,39 +81,55 @@ function useGateSheetPresentation({
 }
 
 /**
- * Prompts for the OS push permission whenever the feature push channel is on
- * but the OS permission is missing. Independent of the gate sheet: master and
- * push already on means the sheet never opens, but the user still needs the OS
- * permission to actually get notified.
- *
- * Prompts once per push-channel activation: turning push off arms the prompt
- * again for the next time it turns on.
+ * The gate sheet owns permission recovery for blocked users. Only prompt
+ * passively when the user enters with master and feature push already on.
  */
 function useOsPushPermissionPrompt({
+  isFeatureBlocked,
   isPushEnabled,
   isPreferencesReady,
 }: FeatureNotificationsGateStatus) {
+  const isFocused = useIsFocused();
   const hasPromptedRef = useRef(false);
-  const hasRequestedOsPrompt = useSelector(
-    selectPushNotificationOsPromptRequested,
-  );
+  const promptOsPushPermission = usePromptOsPushPermission();
 
   useEffect(() => {
+    // Only a settled preference can start or end a push activation.
+    if (!isPreferencesReady || !isFocused) {
+      return undefined;
+    }
+    if (isFeatureBlocked) {
+      // Turning on both channels in the sheet must not immediately send
+      // someone who just denied the native dialog to System Settings.
+      hasPromptedRef.current = true;
+      return undefined;
+    }
     if (!isPushEnabled) {
       hasPromptedRef.current = false;
-      return;
+      return undefined;
     }
 
-    if (!isPreferencesReady || hasPromptedRef.current) {
-      return;
+    if (hasPromptedRef.current) {
+      return undefined;
     }
 
-    hasPromptedRef.current = true;
-    // Defer so the sheet's open animation does not swallow the OS Alert.
-    InteractionManager.runAfterInteractions(() => {
-      void promptOsPushPermissionIfNeeded({ hasRequestedOsPrompt });
+    // Give gate navigation the first turn. Count only checks that actually start.
+    const promptId = setImmediate(() => {
+      hasPromptedRef.current = true;
+      void promptOsPushPermission();
     });
-  }, [hasRequestedOsPrompt, isPushEnabled, isPreferencesReady]);
+    return (): void => {
+      if (!hasPromptedRef.current) {
+        clearImmediate(promptId);
+      }
+    };
+  }, [
+    isFeatureBlocked,
+    isFocused,
+    isPushEnabled,
+    isPreferencesReady,
+    promptOsPushPermission,
+  ]);
 }
 
 export interface FeatureNotificationsGateProps {
@@ -161,7 +174,9 @@ export const FeatureNotificationsGate = ({
   const status: FeatureNotificationsGateStatus = {
     isFeatureBlocked: !isMasterEnabled || (!isPushEnabled && !isInAppEnabled),
     isPushEnabled,
-    isPreferencesReady: hasNotificationPreferences && !isPreferencesLoading,
+    // A first-time user with the master off has no AUS row until activation.
+    isPreferencesReady:
+      !isPreferencesLoading && (!isMasterEnabled || hasNotificationPreferences),
   };
 
   useGateSheetPresentation({ feature, autoDismiss, onDismiss, status });
