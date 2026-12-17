@@ -5,9 +5,8 @@
 # Keep test-specific rules after the corresponding owner rule (last match wins).
 *.test.*                                                    @MetaMask/mobile-platform @MetaMask/qa
 
-# Fallback for UI components without a more specific owner. Team rules below take precedence.
-app/components/UI/                                          @MetaMask/mobile-core-ux
-app/components/UI/**/*.test.*                               @MetaMask/mobile-core-ux @MetaMask/qa
+# Unowned UI component tests have no code owner (open to anyone). Team rules below take precedence.
+app/components/UI/**/*.test.*
 
 # Design System Team
 app/component-library/               @MetaMask/design-system-engineers
