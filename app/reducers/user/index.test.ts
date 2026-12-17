@@ -17,6 +17,7 @@ import {
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
 import { setMoneyAccountSrpBackupBannerDismissed } from '../../actions/user';
+import { clearOnboarding } from '../../actions/onboarding';
 
 describe('user reducer', () => {
   describe('initial state', () => {
@@ -83,6 +84,26 @@ describe('user reducer', () => {
         expect(newState.moneyAccountSrpBackupBannerDismissed).toBe(dismissed);
       },
     );
+  });
+
+  describe('CLEAR_ONBOARDING', () => {
+    it('resets wallet-scoped Money state', () => {
+      const currentState = {
+        ...userInitialState,
+        moneySplashSeen: true,
+        vbaSplashSeen: true,
+        moneyAccountSrpBackupBannerDismissed: true,
+      };
+
+      const newState = userReducer(currentState, clearOnboarding());
+
+      expect(newState).toEqual({
+        ...currentState,
+        moneySplashSeen: false,
+        vbaSplashSeen: false,
+        moneyAccountSrpBackupBannerDismissed: false,
+      });
+    });
   });
 
   describe('SRP_NOT_BACKED_UP', () => {
