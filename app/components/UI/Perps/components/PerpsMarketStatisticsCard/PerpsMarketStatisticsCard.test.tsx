@@ -315,7 +315,7 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
   });
 
-  it('shows a dash for an invalid live oracle price', () => {
+  it('shows a dash for a live oracle price of 0', () => {
     mockUsePerpsLivePrices.mockReturnValue({
       BTC: { price: '47500', oraclePrice: '0' },
     });
