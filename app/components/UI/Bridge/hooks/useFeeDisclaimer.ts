@@ -15,6 +15,39 @@ const getSubscriptionFeeText = (feePercentage: number): string =>
     ? strings('bridge.no_mm_fee_with_orange')
     : strings('bridge.fee_with_orange', { feePercentage });
 
+interface DiscountedFeeCopy {
+  infoSuffix: string | undefined;
+  baseFeePercentage: string | undefined;
+}
+
+const getDiscountedFeeCopy = (
+  isSubscriptionDiscount: boolean,
+  showDiscountedFee: boolean,
+  feePercentage: number,
+  struckBaseFee: string,
+): DiscountedFeeCopy => {
+  if (isSubscriptionDiscount) {
+    return {
+      infoSuffix: getSubscriptionFeeText(feePercentage),
+      baseFeePercentage: showDiscountedFee ? struckBaseFee : undefined,
+    };
+  }
+
+  if (showDiscountedFee) {
+    return {
+      infoSuffix: strings('bridge.fee_percentage_meta_mask', {
+        feePercentage,
+      }),
+      baseFeePercentage: struckBaseFee,
+    };
+  }
+
+  return {
+    infoSuffix: undefined,
+    baseFeePercentage: undefined,
+  };
+};
+
 /**
  * Checks if the fee is discounted and returns the appropriate strings to display in the fee disclaimer.
 
@@ -126,22 +159,12 @@ export const useFeeDisclaimer = ({
   const struckBaseFee = strings('bridge.fee_percentage', {
     feePercentage: baseFeePercentage,
   });
-  const discountedFeeCopy = isSubscriptionDiscount
-    ? {
-        infoSuffix: getSubscriptionFeeText(feePercentage),
-        baseFeePercentage: showDiscountedFee ? struckBaseFee : undefined,
-      }
-    : showDiscountedFee
-      ? {
-          infoSuffix: strings('bridge.fee_percentage_meta_mask', {
-            feePercentage,
-          }),
-          baseFeePercentage: struckBaseFee,
-        }
-      : {
-          infoSuffix: undefined,
-          baseFeePercentage: undefined,
-        };
+  const discountedFeeCopy = getDiscountedFeeCopy(
+    isSubscriptionDiscount,
+    showDiscountedFee,
+    feePercentage,
+    struckBaseFee,
+  );
 
   return {
     discountBadge,

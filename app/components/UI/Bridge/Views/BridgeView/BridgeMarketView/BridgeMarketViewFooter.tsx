@@ -44,6 +44,104 @@ interface Props {
   onGetNewQuote: () => void;
 }
 
+interface BridgeFeeLinesProps {
+  infoText?: string;
+  infoSuffix?: string;
+  baseFeePercentage?: string;
+  isFreeBadge: boolean;
+}
+
+type FeeDisclaimerResult = ReturnType<typeof useFeeDisclaimer>;
+
+interface BridgeFeeDisclaimerProps extends BridgeFeeLinesProps {
+  discountBadge: FeeDisclaimerResult['discountBadge'];
+  isRewardsTierBadge: boolean;
+  isSubscriptionDiscount: boolean;
+}
+
+const BridgeFeeLines = ({
+  infoText,
+  infoSuffix,
+  baseFeePercentage,
+  isFreeBadge,
+}: BridgeFeeLinesProps) => {
+  const infoClassName = isFreeBadge ? 'line-through' : '';
+
+  return (
+    <>
+      {infoText ? (
+        <Text
+          variant={TextVariant.BodyXs}
+          color={TextColor.TextAlternative}
+          className={infoClassName}
+        >
+          {infoText}
+        </Text>
+      ) : null}
+      {baseFeePercentage ? (
+        <Text
+          variant={TextVariant.BodyXs}
+          color={TextColor.TextAlternative}
+          className="line-through"
+        >
+          {baseFeePercentage}
+        </Text>
+      ) : null}
+      {infoSuffix ? (
+        <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
+          {infoSuffix}
+        </Text>
+      ) : null}
+    </>
+  );
+};
+
+const BridgeFeeDisclaimer = ({
+  discountBadge,
+  isFreeBadge,
+  isRewardsTierBadge,
+  isSubscriptionDiscount,
+  infoText,
+  infoSuffix,
+  baseFeePercentage,
+}: BridgeFeeDisclaimerProps) => (
+  <Box flexDirection={BoxFlexDirection.Column} gap={2}>
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      flexWrap={BoxFlexWrap.Wrap}
+      gap={2}
+      testID={BridgeViewSelectorsIDs.FEE_DISCLAIMER}
+    >
+      {discountBadge && !isFreeBadge && !isRewardsTierBadge ? (
+        <RewardsDiscountBadge label={discountBadge.label} />
+      ) : null}
+      <Box flexDirection={BoxFlexDirection.Row} gap={1}>
+        {isSubscriptionDiscount ? (
+          <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
+            {infoSuffix}
+          </Text>
+        ) : (
+          <BridgeFeeLines
+            infoText={infoText}
+            infoSuffix={infoSuffix}
+            baseFeePercentage={baseFeePercentage}
+            isFreeBadge={isFreeBadge}
+          />
+        )}
+        {discountBadge && isFreeBadge ? (
+          <Tag
+            severity={TagSeverity.Success}
+            testID={BridgeViewSelectorsIDs.FEE_DISCLAIMER_FREE_BADGE}
+          >
+            {discountBadge.label}
+          </Tag>
+        ) : null}
+      </Box>
+    </Box>
+  </Box>
+);
+
 export const BridgeMarketViewFooter = ({
   location,
   transactionActiveAbTests,
@@ -111,70 +209,15 @@ export const BridgeMarketViewFooter = ({
           transactionActiveAbTests={transactionActiveAbTests}
           onGetNewQuote={onGetNewQuote}
         />
-        <Box flexDirection={BoxFlexDirection.Column} gap={2}>
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            flexWrap={BoxFlexWrap.Wrap}
-            gap={2}
-            testID={BridgeViewSelectorsIDs.FEE_DISCLAIMER}
-          >
-            {discountBadge && !isFreeBadge && !isRewardsTierBadge ? (
-              <RewardsDiscountBadge label={discountBadge.label} />
-            ) : null}
-
-            <Box flexDirection={BoxFlexDirection.Row} gap={1}>
-              {isSubscriptionDiscount ? (
-                <Text
-                  variant={TextVariant.BodyXs}
-                  color={TextColor.TextAlternative}
-                >
-                  {infoSuffix}
-                </Text>
-              ) : (
-                <>
-                  {infoText ? (
-                    <Text
-                      variant={TextVariant.BodyXs}
-                      color={TextColor.TextAlternative}
-                      className={isFreeBadge ? 'line-through' : ''}
-                    >
-                      {infoText}
-                    </Text>
-                  ) : null}
-
-                  {baseFeePercentage && (
-                    <Text
-                      variant={TextVariant.BodyXs}
-                      color={TextColor.TextAlternative}
-                      className="line-through"
-                    >
-                      {baseFeePercentage}
-                    </Text>
-                  )}
-
-                  {infoSuffix && (
-                    <Text
-                      variant={TextVariant.BodyXs}
-                      color={TextColor.TextAlternative}
-                    >
-                      {infoSuffix}
-                    </Text>
-                  )}
-                </>
-              )}
-
-              {discountBadge && isFreeBadge ? (
-                <Tag
-                  severity={TagSeverity.Success}
-                  testID={BridgeViewSelectorsIDs.FEE_DISCLAIMER_FREE_BADGE}
-                >
-                  {discountBadge.label}
-                </Tag>
-              ) : null}
-            </Box>
-          </Box>
-        </Box>
+        <BridgeFeeDisclaimer
+          discountBadge={discountBadge}
+          isFreeBadge={isFreeBadge}
+          isRewardsTierBadge={isRewardsTierBadge}
+          isSubscriptionDiscount={isSubscriptionDiscount}
+          infoText={infoText}
+          infoSuffix={infoSuffix}
+          baseFeePercentage={baseFeePercentage}
+        />
       </Box>
     )
   );
