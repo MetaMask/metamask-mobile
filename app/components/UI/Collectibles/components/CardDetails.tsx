@@ -370,6 +370,7 @@ export function CardDetails({
           </Text>
         ) : null}
       </View>
+
       <StatsRow
         stats={[
           {
