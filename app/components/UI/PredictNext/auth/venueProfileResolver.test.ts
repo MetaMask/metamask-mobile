@@ -138,10 +138,12 @@ describe('VenueProfileResolver', () => {
         refreshFlags,
         log: jest.fn(),
       });
+
       const first = resolver.ensure();
       await jest.advanceTimersByTimeAsync(7000);
       const second = resolver.ensure();
       await jest.advanceTimersByTimeAsync(5000);
+
       await expect(first).resolves.toBeUndefined();
       await expect(second).resolves.toMatchObject({ version: 1 });
       expect(fetchProfile).toHaveBeenCalledTimes(1);
@@ -156,7 +158,9 @@ describe('VenueProfileResolver', () => {
       .spyOn(store, 'load')
       .mockRejectedValueOnce(new Error('unavailable'))
       .mockResolvedValue({ floor: 2 });
-    const { fetchProfile, getPin, log } = setup();
+    const fetchProfile = jest.fn();
+    const getPin = jest.fn(() => v1);
+    const log = jest.fn();
     const resolver = new VenueProfileResolver({
       profileId: id,
       getPin,
@@ -164,8 +168,12 @@ describe('VenueProfileResolver', () => {
       client: { fetchProfile },
       log,
     });
-    await expect(resolver.ensure()).resolves.toBeUndefined();
-    await expect(resolver.ensure()).resolves.toBeUndefined();
+
+    const first = await resolver.ensure();
+    const retry = await resolver.ensure();
+
+    expect(first).toBeUndefined();
+    expect(retry).toBeUndefined();
     expect(load).toHaveBeenCalledTimes(2);
     expect(fetchProfile).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(expect.any(String), 'profile_below_floor');

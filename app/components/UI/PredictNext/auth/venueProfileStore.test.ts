@@ -63,7 +63,10 @@ describe('venueProfileStore', () => {
         revokedRaw: '{}',
       }),
     );
-    await expect(storeWith(storage).load()).resolves.toEqual({ floor: 2 });
+
+    const saved = await storeWith(storage).load();
+
+    expect(saved).toEqual({ floor: 2 });
   });
 
   it('returns undefined for a missing or corrupt cache entry', async () => {

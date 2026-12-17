@@ -145,18 +145,22 @@ it('reports an invalid pin separately from an expired flag', async () => {
 
 it('keeps API overrides out of the official profile store', async () => {
   process.env.MM_PREDICT_API_URL = 'https://predict.example';
-  await setup();
   const { VenueProfileStore } = await import('./venueProfileStore');
+
+  await setup();
+
   expect(VenueProfileStore).not.toHaveBeenCalled();
 });
 
 it('shares a flag refresh through cache publication across concurrent callers', async () => {
   const { resolver, refresh, snapshot } = await setup();
   jest.advanceTimersByTime(60 * 60 * 1000);
+
   const results = await Promise.all([
     resolver.ensureVenueProfile(),
     resolver.ensureVenueProfile(),
   ]);
+
   expect(results).toEqual([snapshot, snapshot]);
   expect(refresh).toHaveBeenCalledTimes(1);
 });
