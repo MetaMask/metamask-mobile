@@ -260,18 +260,21 @@ describe('PerpsFeesDisplay', () => {
   });
 
   describe('Fee discount presentation', () => {
-    it('renders the member badge (not VIP) for a member discount', () => {
-      const { getByTestId, queryByTestId } = render(
+    it('does not render a badge for a member discount', () => {
+      const { queryByTestId } = render(
         <PerpsFeesDisplay
           fee={8.5}
           originalFee={10}
           feeDiscountPercentage={15}
           feeDiscountKind="member"
+          testID="fee"
         />,
       );
 
-      expect(getByTestId('rewards-member-badge')).toBeTruthy();
+      expect(queryByTestId('rewards-member-badge')).toBeNull();
       expect(queryByTestId('rewards-vip-badge')).toBeNull();
+      expect(queryByTestId('fee-original')).toBeTruthy();
+      expect(queryByTestId('fee')).toBeTruthy();
     });
 
     it('does not show a badge or strikethrough for a subscription without a discount percentage', () => {
