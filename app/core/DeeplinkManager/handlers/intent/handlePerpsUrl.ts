@@ -18,9 +18,11 @@ import {
   selectPerpsLastViewedMarketSymbol,
 } from '../../../../components/UI/Perps/selectors/perpsController';
 import {
+  selectPerpsLighterProviderEnabledFlag,
   selectPerpsProModeEnabledFlag,
   selectPerpsTerminalBackendEnabledFlag,
 } from '../../../../components/UI/Perps/selectors/featureFlags';
+import { isLighterProviderEnabled } from '../../../../components/UI/Perps/utils/lighterFeatureFlags';
 import {
   parsePerpsUtmFromPath,
   setPerpsUtmAttribution,
@@ -252,14 +254,19 @@ interface ResolvedPerpsMarket {
  * case-insensitively: the preloaded list first, otherwise a standalone fetch
  * that works before Perps is initialized (e.g. cold start). The fetch is
  * skipped when the input already matches the normalized symbol (e.g. 'BTC').
- * The match also names its venue, so the market opens where it is listed.
+ * The match also names its venue, so the market opens where it is listed:
+ * the preferred venue's row when it lists the market, then the saved
+ * default's, then any other. Lighter rows are skipped while the Lighter
+ * provider is off, so a stale cached row cannot open Lighter.
  * Falls back to the normalized symbol (lowercase dex, uppercase asset) when
  * the fetch is skipped, fails, misses its deadline, or nothing matches;
  * PerpsMarketDetailsView matches case-insensitively once its markets load.
  * @param rawSymbol The asset symbol from the deeplink (may include a dex prefix for HIP-3)
+ * @param preferredProvider Venue the link asks for; its row wins when it lists the market
  */
-const resolvePerpsSymbol = async (
+export const resolvePerpsSymbol = async (
   rawSymbol: string,
+  preferredProvider?: PerpsProviderType,
 ): Promise<ResolvedPerpsMarket> => {
   const { marketSource, symbol } = parseHip3Symbol(rawSymbol);
   const normalizedSymbol = marketSource ? `${marketSource}:${symbol}` : symbol;
@@ -267,20 +274,32 @@ const resolvePerpsSymbol = async (
   const resolve = (
     markets: { symbol: string; providerId?: PerpsProviderType }[],
   ): ResolvedPerpsMarket | undefined => {
+    const state = ReduxService.store.getState();
+    // Same gate as the in-app venue selector. The details screen keeps
+    // `market.providerId` when multi-provider is off, so a Lighter row must
+    // not be picked while Lighter is disabled.
+    const lighterEnabled =
+      isLighterProviderEnabled() &&
+      selectPerpsLighterProviderEnabledFlag(state);
     const matches = markets.filter(
-      (market) => market.symbol.toLowerCase() === lowerSymbol,
+      (market) =>
+        market.symbol.toLowerCase() === lowerSymbol &&
+        (lighterEnabled ||
+          market.providerId !== PROVIDER_CONFIG.LighterProvider),
     );
     if (matches.length === 0) {
       return undefined;
     }
     // The details screen falls back to a fixed venue, not the saved default,
-    // so carry the venue of the row that is opened: the saved default's when
-    // it lists the market, otherwise the venue that does. An unresolved
-    // default is the product default, as on the details screen and streams.
+    // so carry the venue of the row that is opened: the preferred venue's
+    // when it lists the market, then the saved default's, otherwise the venue
+    // that does. An unresolved default is the product default, as on the
+    // details screen and streams.
     const defaultProvider =
-      selectPerpsDefaultProvider(ReduxService.store.getState()) ??
-      PROVIDER_CONFIG.DefaultProvider;
+      selectPerpsDefaultProvider(state) ?? PROVIDER_CONFIG.DefaultProvider;
     const market =
+      (preferredProvider &&
+        matches.find((match) => match.providerId === preferredProvider)) ??
       matches.find((match) => match.providerId === defaultProvider) ??
       matches[0];
     return {
