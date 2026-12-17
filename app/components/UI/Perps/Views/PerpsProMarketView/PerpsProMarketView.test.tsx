@@ -423,6 +423,7 @@ jest.mock('../../hooks/stream', () => ({
     isInitialLoading: false,
   })),
   usePerpsLivePrices: jest.fn(() => ({})),
+  usePerpsLiveFocusedPrice: jest.fn(() => undefined),
 }));
 
 jest.mock('../../hooks/stream/usePerpsLiveCandles', () => ({
@@ -1072,6 +1073,20 @@ describe('PerpsProMarketView', () => {
         currentPrice: expect.any(Number),
         onLatestPriceChange: expect.any(Function),
       }),
+    );
+  });
+
+  it('shows the live price before candles have loaded', () => {
+    (
+      jest.requireMock('../../hooks/stream')
+        .usePerpsLiveFocusedPrice as jest.Mock
+    ).mockReturnValueOnce({ markPrice: '101', price: '100' });
+    mockPerpsMarketChartSection.mockClear();
+
+    renderView();
+
+    expect(mockPerpsMarketChartSection).toHaveBeenCalledWith(
+      expect.objectContaining({ currentPrice: 101 }),
     );
   });
 
