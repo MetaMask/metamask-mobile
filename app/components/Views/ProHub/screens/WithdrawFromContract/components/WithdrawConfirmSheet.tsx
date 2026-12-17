@@ -29,7 +29,7 @@ const WithdrawConfirmSheet = ({
     isInteractable={false}
     testID={WithdrawFromContractTestIds.CONFIRM_SHEET}
   >
-    <Box className="gap-6 px-6 pb-8 pt-2">
+    <Box className="gap-6 px-6 pb-4 pt-2">
       <Text variant={TextVariant.HeadingMd} color={TextColor.TextDefault}>
         {strings('pro_hub.withdraw_from_contract.confirm_sheet_title')}
       </Text>

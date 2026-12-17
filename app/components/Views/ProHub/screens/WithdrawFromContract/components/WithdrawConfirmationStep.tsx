@@ -128,7 +128,7 @@ const WithdrawConfirmationStep = ({
         </Box>
       </ScrollView>
 
-      <Box className="gap-3 px-4 pb-4 pt-2">
+      <Box className="gap-3 px-4 pt-2">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
