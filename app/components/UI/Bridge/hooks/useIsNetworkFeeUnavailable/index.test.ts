@@ -4,11 +4,29 @@ import {
   DeepPartial,
   toBridgeAssetV2,
   getNativeAssetForChainId,
+  RequestStatus,
 } from '@metamask/bridge-controller';
 import { mockQuoteWithMetadata } from '../../_mocks_/bridgeQuoteWithMetadata';
-import { isQuoteNetworkFeeUnavailable } from '.';
+import { renderHook } from '@testing-library/react-native';
+import { isQuoteNetworkFeeUnavailable, useIsNetworkFeePending } from '.';
 import { useBridgeQuoteData } from '../useBridgeQuoteData';
 import { mergeWith } from 'lodash';
+
+let mockQuotesLoadingStatus: RequestStatus | null = null;
+let mockQuoteFirstVariant = 'control';
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: (selector: (state: unknown) => unknown) => selector({}),
+}));
+jest.mock('../../../../../core/redux/slices/bridge', () => ({
+  selectBridgeControllerState: () => ({
+    quotesLoadingStatus: mockQuotesLoadingStatus,
+  }),
+}));
+jest.mock('../../utils/firstQuoteFlushAbTestConfig', () => ({
+  ...jest.requireActual('../../utils/firstQuoteFlushAbTestConfig'),
+  selectFirstQuoteAbTestVariant: () => mockQuoteFirstVariant,
+}));
 
 type ActiveQuote = ReturnType<typeof useBridgeQuoteData>['activeQuote'];
 
@@ -220,4 +238,27 @@ describe('isQuoteNetworkFeeUnavailable', () => {
       ),
     ).toBe(false);
   });
+});
+
+describe('useIsNetworkFeePending', () => {
+  const quoteWithoutFee = createQuote({
+    quote: { feeData: { network: [{ normalizedAmount: undefined }] } },
+  });
+
+  it.each([
+    ['treatment', RequestStatus.LOADING, quoteWithoutFee, true],
+    ['control', RequestStatus.LOADING, quoteWithoutFee, false],
+    ['treatment', RequestStatus.FETCHED, quoteWithoutFee, false],
+    ['treatment', RequestStatus.LOADING, createQuote(), false],
+  ])(
+    'handles variant %s with loading status %s',
+    (variant, loadingStatus, quote, expected) => {
+      mockQuoteFirstVariant = variant;
+      mockQuotesLoadingStatus = loadingStatus;
+
+      const { result } = renderHook(() => useIsNetworkFeePending(quote));
+
+      expect(result.current).toBe(expected);
+    },
+  );
 });

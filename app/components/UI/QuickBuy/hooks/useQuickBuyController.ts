@@ -135,7 +135,10 @@ import useIsInsufficientBalance from '../../Bridge/hooks/useInsufficientBalance'
 import { useInsufficientNativeReserveError } from '../../Bridge/hooks/useInsufficientNativeReserveError';
 import { useIsGasIncluded7702Supported } from '../../Bridge/hooks/useIsGasIncluded7702Supported';
 import { useIsGasIncludedSTXSendBundleSupported } from '../../Bridge/hooks/useIsGasIncludedSTXSendBundleSupported';
-import { useIsNetworkFeeUnavailable } from '../../Bridge/hooks/useIsNetworkFeeUnavailable';
+import {
+  useIsNetworkFeePending,
+  useIsNetworkFeeUnavailable,
+} from '../../Bridge/hooks/useIsNetworkFeeUnavailable';
 import { useLatestBalance } from '../../Bridge/hooks/useLatestBalance';
 import { useShouldRenderMaxOption } from '../../Bridge/hooks/useShouldRenderMaxOption';
 import { usePriceImpactViewData } from '../../Bridge/hooks/usePriceImpactViewData';
@@ -1094,6 +1097,7 @@ export function useQuickBuyController(
   );
 
   const isNetworkFeeUnavailable = useIsNetworkFeeUnavailable(activeQuote);
+  const isNetworkFeePending = useIsNetworkFeePending(activeQuote);
   const hasSufficientGas = useHasSufficientGas({ quote: activeQuote });
   const hasInsufficientGas =
     !isNetworkFeeUnavailable && hasSufficientGas === false;
@@ -2226,7 +2230,10 @@ export function useQuickBuyController(
   // An over-balance Sell keeps its "Sell" label; it is only disabled.
   const isOverBalanceSell = tradeMode === 'sell' && hasInsufficientBalance;
   if (!isPresetAddFundsMode && !hasNoPayWithFunds && !isOverBalanceSell) {
-    if (hasInsufficientBalance || isNetworkFeeUnavailable) {
+    if (
+      hasInsufficientBalance ||
+      (isNetworkFeeUnavailable && !isNetworkFeePending)
+    ) {
       buttonError = 'insufficient_balance';
     } else if (hasInsufficientNativeReserve) {
       buttonError = 'insufficient_native_reserve';
@@ -2244,7 +2251,7 @@ export function useQuickBuyController(
   if (
     !isPresetAddFundsMode &&
     !hasNoPayWithFunds &&
-    (isConfirmLoading || isBlockingQuoteLoad)
+    (isConfirmLoading || isBlockingQuoteLoad || isNetworkFeePending)
   ) {
     confirmButtonState = 'loading';
   }

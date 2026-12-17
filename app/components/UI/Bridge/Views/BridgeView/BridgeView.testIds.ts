@@ -61,6 +61,7 @@ export const BridgeViewSelectorsIDs = {
     'recurring-fee-tokens-unavailable-banner',
   RECURRING_FEE_TOKEN_RETRY_BUTTON: 'recurring-fee-token-retry-button',
   GASLESS_NETWORK_FEE: 'bridge-gasless-network-fee',
+  NETWORK_FEE_SKELETON: 'bridge-network-fee-skeleton',
 } as const;
 
 export type BridgeViewSelectorsIDsType = typeof BridgeViewSelectorsIDs;
