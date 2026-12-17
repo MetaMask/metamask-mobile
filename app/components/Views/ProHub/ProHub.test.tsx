@@ -569,10 +569,12 @@ describe('ProHub', () => {
 
     it('drops the banner gradient on a low-end device', () => {
       mockGetHardwareTier.mockReturnValue('LOW');
-      const { UNSAFE_queryByProps } = renderProHub();
+      const { queryByTestId } = renderProHub();
 
       expect(
-        UNSAFE_queryByProps({ name: 'orange-card-background' }),
+        queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_BACKGROUND, {
+          includeHiddenElements: true,
+        }),
       ).toBeNull();
     });
 

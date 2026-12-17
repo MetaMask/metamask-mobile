@@ -1119,6 +1119,31 @@ describe('PerpsProMarketView', () => {
     expect(getByText('40x')).toBeOnTheScreen();
   });
 
+  it('reports the market ready when the route symbol differs in case from the catalog', () => {
+    mockRouteParams = {
+      market: { symbol: 'KPEPE', name: 'kPEPE', providerId: 'hyperliquid' },
+    };
+    mockUsePerpsMarketsImpl.mockReturnValue({
+      markets: [
+        { symbol: 'kPEPE', maxLeverage: '10x', providerId: 'hyperliquid' },
+      ],
+      isLoading: false,
+      error: null,
+      hasResolvedInitialData: true,
+      refresh: jest.fn(),
+      isRefreshing: false,
+    });
+
+    renderView();
+
+    expect(mockUsePerpsMarketDetailSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        marketSource: expect.not.stringMatching(/^unknown$/),
+        sections: expect.objectContaining({ market: 'content' }),
+      }),
+    );
+  });
+
   it('keeps market readiness loading until the current stream resolves', () => {
     mockRouteParams = { market: { symbol: 'BTC', name: 'Bitcoin' } };
     mockUsePerpsMarketsImpl.mockReturnValue({
@@ -1664,6 +1689,37 @@ describe('PerpsProMarketView', () => {
       renderView();
 
       expect(mockRecordMarketViewed).toHaveBeenCalledWith('ETH');
+    });
+
+    it('records the routed grouped market when a Lite pick carries another exchange', () => {
+      const venues = [
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+        { symbol: 'BTC', providerId: 'lighter' },
+      ];
+      mockRouteParams = {
+        market: {
+          symbol: 'BTC',
+          price: '$90,000.00',
+          name: 'Bitcoin',
+          maxLeverage: '40x',
+          providerId: 'hyperliquid',
+          marketKey: 'btc',
+          venues,
+        } as MockRouteParams['market'],
+        providerId: 'lighter',
+      };
+      mockUsePerpsMarketsImpl.mockImplementation(() => ({
+        markets: [{ symbol: 'BTC', providerId: 'lighter', maxLeverage: '10x' }],
+        isLoading: false,
+        error: null,
+        hasResolvedInitialData: true,
+        refresh: jest.fn(),
+        isRefreshing: false,
+      }));
+
+      renderView();
+
+      expect(mockRecordMarketViewed).toHaveBeenCalledWith('BTC', 'btc', venues);
     });
 
     it('does not record a view when there is no market', () => {

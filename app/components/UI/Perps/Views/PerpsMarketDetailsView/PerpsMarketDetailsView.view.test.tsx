@@ -5,7 +5,7 @@
  * Run with: yarn test:view --testPathPattern="PerpsMarketDetailsView.view.test"
  */
 import '../../../../../../tests/component-view/mocks';
-import type { ComponentType } from 'react';
+import React, { type ComponentType } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
@@ -32,8 +32,16 @@ import {
   createFundedAccountForViews,
   createLongPositionForViews,
 } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
-import { renderPerpsMarketDetailsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import {
+  renderPerpsMarketDetailsView,
+  renderPerpsView,
+} from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import {
+  createRouteParamsProbe,
+  getRouteParamsProbeTestId,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
+import PerpsMarketDetailsView from './PerpsMarketDetailsView';
 import {
   SOCIAL_V1_AB_KEY,
   SocialV1Variant,
@@ -343,6 +351,43 @@ describe('PerpsMarketDetailsView', () => {
         expect(screen.queryByText('at trade[XYZ]')).toBeNull(),
       );
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
+    });
+
+    it('writes the picked exchange to the route so a Lite/Pro switch keeps it', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      const RouteParamsProbe = createRouteParamsProbe('PerpsMarketDetails');
+      const ViewWithRouteParams = () => (
+        <>
+          <PerpsMarketDetailsView />
+          <RouteParamsProbe />
+        </>
+      );
+      renderPerpsView(ViewWithRouteParams, 'PerpsMarketDetails', {
+        ...scenario,
+        initialParams: { market: hyperliquidMarket },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          positions: [],
+          marketData: [hyperliquidMarket, lighterMarket],
+        },
+      });
+      const probeId = getRouteParamsProbeTestId('PerpsMarketDetails');
+      expect(
+        JSON.parse(String((await screen.findByTestId(probeId)).props.children)),
+      ).not.toHaveProperty('providerId', 'lighter');
+
+      fireEvent.press(await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW));
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
+      );
+
+      await waitFor(() =>
+        expect(
+          JSON.parse(String(screen.getByTestId(probeId).props.children)),
+        ).toHaveProperty('providerId', 'lighter'),
+      );
     });
 
     it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {

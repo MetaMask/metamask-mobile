@@ -3,7 +3,7 @@ import { DevLogger } from '../../../../../../core/SDKConnect/utils/DevLogger';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import { PREDICT_MARKET_TYPES } from '../../../constants';
-import { useGameTeamColors } from '../../../events/game';
+import { getGameOutcomeLabel, useGameTeamColors } from '../../../events/game';
 import {
   ChoiceMarketGroupCard,
   MarketStandardCard,
@@ -120,6 +120,7 @@ const LabelledChoiceCard = ({
   title?: string;
   game?: PredictGame;
   onOrder: EventMarketLayoutCardProps['onOrder'];
+  onRulesPress: EventMarketLayoutCardProps['onRulesPress'];
 }): React.ReactElement => {
   const { colors } = useTheme();
   const teamColors = useGameTeamColors(game);
@@ -127,7 +128,7 @@ const LabelledChoiceCard = ({
     (_market: PredictMarket, yes: PredictOutcome) => {
       const selection = yes.gameSelection;
       return {
-        label: yes.label,
+        label: getGameOutcomeLabel(yes),
         color:
           game && (selection === 'home' || selection === 'away')
             ? teamColors[selection]
@@ -174,9 +175,9 @@ export const getLayoutCardMarketIds = (
 };
 
 /**
- * Renders one projected card with the component for its group's shape. Line
- * pickers have no title or rules button: the section header names them. A
- * threshold picker is the exception: it's titled with its label and line.
+ * Renders each projected card with the component for its group's shape.
+ * Game Lines rules open from Outcome labels; a team total's title names the
+ * Team but stays inert. A threshold picker opens rules from its title.
  */
 export const EventMarketLayoutCard = React.memo(
   ({
@@ -218,6 +219,7 @@ export const EventMarketLayoutCard = React.memo(
             game={game}
             logoVariant={logoVariant}
             onOrder={onOrder}
+            onRulesPress={onRulesPress}
           />
         );
       }
@@ -228,6 +230,7 @@ export const EventMarketLayoutCard = React.memo(
           title={label}
           game={game}
           onOrder={onOrder}
+          onRulesPress={onRulesPress}
         />
       );
     }
@@ -246,9 +249,20 @@ export const EventMarketLayoutCard = React.memo(
 
     switch (card.marketType) {
       case PREDICT_MARKET_TYPES.SPREAD:
-        return <SpreadMarketGroupCard {...groupProps} game={game} />;
+        return (
+          <SpreadMarketGroupCard
+            {...groupProps}
+            game={game}
+            onOutcomeRulesPress={onRulesPress}
+          />
+        );
       case PREDICT_MARKET_TYPES.TOTAL:
-        return <TotalMarketGroupCard {...groupProps} />;
+        return (
+          <TotalMarketGroupCard
+            {...groupProps}
+            onOutcomeRulesPress={onRulesPress}
+          />
+        );
       case PREDICT_MARKET_TYPES.THRESHOLD:
         return (
           <ThresholdMarketGroupCard
@@ -261,6 +275,7 @@ export const EventMarketLayoutCard = React.memo(
           <TotalMarketGroupCard
             {...groupProps}
             title={getTeamTotalTitle(card.markets, game)}
+            onOutcomeRulesPress={onRulesPress}
           />
         );
       default:
