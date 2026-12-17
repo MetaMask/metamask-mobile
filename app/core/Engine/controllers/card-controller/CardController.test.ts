@@ -3522,6 +3522,7 @@ describe('CardController — data pass-throughs', () => {
         status?: string;
         chainId?: string;
         txParams?: { to?: string; from?: string; data?: string };
+        nestedTransactions?: { to?: string; data?: string }[];
       }[];
     }
 
@@ -4459,6 +4460,62 @@ describe('CardController — data pass-throughs', () => {
           }),
           mockTokenSet,
         );
+      });
+
+      it('waits for a pending approve nested in a sponsored batch', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const requested = toTokenMinimalUnit('10', 6).toString();
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(zeroAllowances(premium)),
+        });
+        const handle = buildLinkMessenger({
+          transactionsStateOverride: [
+            {
+              id: 'pending-batch',
+              status: 'submitted',
+              chainId: '0x8f',
+              txParams: {
+                to: MONEY_ACCOUNT_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: '0xdeadbeef',
+              },
+              nestedTransactions: [
+                {
+                  to: TOKEN_ADDRESS,
+                  data: encodeErc20ApproveCalldata(
+                    DELEGATION_CONTRACT,
+                    requested,
+                  ),
+                },
+              ],
+            },
+            { id: 'tx-1', batchId: 'batch-1', hash: '0xpremium' },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        const linkPromise = controller.linkMoneyAccountCard({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: '10',
+          approveBothVaults: true,
+        });
+        await waitFor(() => handle.subscribedHandlers.length === 1);
+        handle.emitConfirmed({ id: 'pending-batch', hash: '0xstandard' });
+        await waitFor(() => handle.addTransactionBatchCalls.length === 1);
+        handle.emitConfirmed({ id: 'tx-1', hash: '0xpremium' });
+        await linkPromise;
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(1);
       });
 
       it('does not submit over a conflicting pending approval', async () => {
