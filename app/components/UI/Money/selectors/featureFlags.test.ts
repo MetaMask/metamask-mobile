@@ -11,6 +11,7 @@ import {
   selectMoneyEnableMfaFlag,
   selectMoneyHubEnabledFlag,
   selectMoneyEarningSectionEnabledFlag,
+  selectIsMoneySrpBackUpBannerEnabled,
   selectIsMoneyEarningsHistoryEnabledFlag,
   selectIsMoneyDepositBrazeCampaignEnabledFlag,
   selectMoneyDepositMinBalance,
@@ -764,6 +765,67 @@ describe('selectMoneyEarningSectionEnabledFlag', () => {
     const state = createState({ _unique: 'earning-section-no-local-flag' });
 
     expect(selectMoneyEarningSectionEnabledFlag(state as never)).toBe(false);
+  });
+});
+
+describe('selectIsMoneySrpBackUpBannerEnabled', () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...originalEnv };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it('returns true when the remote flag is enabled for the current version', () => {
+    mockedValidate.mockReturnValue(true);
+    const state = createState({
+      moneyAccountMoneySrpBackUpBannerEnabled: {
+        enabled: true,
+        minimumVersion: '0.0.0',
+      },
+    });
+
+    const result = selectIsMoneySrpBackUpBannerEnabled(state as never);
+
+    expect(result).toBe(true);
+  });
+
+  it('returns false when the remote flag is disabled', () => {
+    mockedValidate.mockReturnValue(false);
+    const state = createState({
+      moneyAccountMoneySrpBackUpBannerEnabled: {
+        enabled: false,
+        minimumVersion: '0.0.0',
+      },
+    });
+
+    const result = selectIsMoneySrpBackUpBannerEnabled(state as never);
+
+    expect(result).toBe(false);
+  });
+
+  it('uses the enabled local fallback when the remote flag is unavailable', () => {
+    mockedValidate.mockReturnValue(undefined);
+    process.env.MM_MONEY_SRP_BACKUP_BANNER_ENABLED = 'true';
+    const state = createState({ _unique: 'srp-banner-local-enabled' });
+
+    const result = selectIsMoneySrpBackUpBannerEnabled(state as never);
+
+    expect(result).toBe(true);
+  });
+
+  it('returns false when remote and local flags are unavailable', () => {
+    mockedValidate.mockReturnValue(undefined);
+    delete process.env.MM_MONEY_SRP_BACKUP_BANNER_ENABLED;
+    const state = createState({ _unique: 'srp-banner-no-local-flag' });
+
+    const result = selectIsMoneySrpBackUpBannerEnabled(state as never);
+
+    expect(result).toBe(false);
   });
 });
 

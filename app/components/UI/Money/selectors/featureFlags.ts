@@ -14,10 +14,7 @@ import {
   MUSD_TOKEN_ADDRESS,
   getTokenDisplaySymbol,
 } from '../../Earn/constants/musd';
-import {
-  getWildcardTokenListFromConfig,
-  WildcardTokenList,
-} from '../../Earn/utils/wildcardTokenList';
+import { WildcardTokenList } from '../../Earn/utils/wildcardTokenList';
 import {
   Erc20TokenAddressList,
   getErc20TokenAddressListFromConfig,
@@ -277,6 +274,17 @@ export const selectMoneyEarningSectionEnabledFlag = createSelector(
     const localFlag = process.env.MM_MONEY_EARNING_SECTION_ENABLED === 'true';
     const remoteFlag =
       remoteFeatureFlags?.earnMoneyEarningSectionEnabled as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
+export const selectIsMoneySrpBackUpBannerEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_MONEY_SRP_BACKUP_BANNER_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.moneyAccountMoneySrpBackUpBannerEnabled as unknown as VersionGatedFeatureFlag;
 
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
   },
