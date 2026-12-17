@@ -45,6 +45,8 @@ const PerpsExchangeSelector: React.FC<PerpsExchangeSelectorProps> = ({
           value={providerId}
           onPress={() => onChange(providerId)}
           testID={`${testID}-option-${providerId}`}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isSelected }}
         >
           <Box
             flexDirection={BoxFlexDirection.Row}

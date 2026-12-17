@@ -51,4 +51,32 @@ describe('PerpsExchangeSelector', () => {
 
     expect(onChange).toHaveBeenCalledWith('lighter');
   });
+
+  it('exposes each segment as a tab with its selected state', () => {
+    const { getByTestId } = render(
+      <PerpsExchangeSelector
+        options={options}
+        value="lighter"
+        onChange={jest.fn()}
+        testID="exchange-selector"
+      />,
+    );
+
+    expect(getByTestId('exchange-selector-option-hyperliquid')).toHaveProp(
+      'accessibilityRole',
+      'tab',
+    );
+    expect(getByTestId('exchange-selector-option-hyperliquid')).toHaveProp(
+      'accessibilityState',
+      expect.objectContaining({ selected: false }),
+    );
+    expect(getByTestId('exchange-selector-option-lighter')).toHaveProp(
+      'accessibilityRole',
+      'tab',
+    );
+    expect(getByTestId('exchange-selector-option-lighter')).toHaveProp(
+      'accessibilityState',
+      expect.objectContaining({ selected: true }),
+    );
+  });
 });
