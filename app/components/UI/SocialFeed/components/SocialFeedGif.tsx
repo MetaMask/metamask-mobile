@@ -1,5 +1,4 @@
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Image, StyleSheet, View, type ImageLoadEvent } from 'react-native';
 import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
 
@@ -9,11 +8,17 @@ const DEFAULT_ASPECT_RATIO = 1;
 const MIN_ASPECT_RATIO = 4 / 5;
 const MAX_ASPECT_RATIO = 3;
 
+const styles = StyleSheet.create({
+  fullWidth: { width: '100%' },
+});
+
 /**
  * Measured ratios by URI, so a recycled or remounted row lays out at the right
  * height straight away instead of jumping from square.
  */
 const aspectRatioCache = new Map<string, number>();
+const getCachedAspectRatio = (uri: string): number =>
+  aspectRatioCache.get(uri) ?? DEFAULT_ASPECT_RATIO;
 
 export const clampGifAspectRatio = (width: number, height: number): number => {
   if (!(width > 0) || !(height > 0)) {
@@ -33,58 +38,38 @@ export interface SocialFeedGifProps {
   visible?: boolean;
 }
 
-/** A feed or composer GIF at its own aspect ratio, full width. */
-const SocialFeedGif: React.FC<SocialFeedGifProps> = ({
-  uri,
-  testID,
-  visible = true,
-}) => {
-  const tw = useTailwind();
-  const [measured, setMeasured] = useState<{
-    uri: string;
-    ratio: number;
-  } | null>(null);
-  const [settledUri, setSettledUri] = useState<string | null>(null);
-  const isLoading = settledUri !== uri;
-  const aspectRatio =
-    (measured?.uri === uri ? measured.ratio : undefined) ??
-    aspectRatioCache.get(uri) ??
-    DEFAULT_ASPECT_RATIO;
-
-  useEffect(() => {
-    if (!visible) {
-      setSettledUri(null);
-    }
-  }, [visible]);
+/** One mounted image request and its loading overlay. */
+const SocialFeedGifImage: React.FC<
+  Pick<SocialFeedGifProps, 'uri' | 'testID'>
+> = ({ uri, testID }) => {
+  const [measuredAspectRatio, setMeasuredAspectRatio] = useState<number>();
+  const [isLoading, setIsLoading] = useState(true);
+  const aspectRatio = measuredAspectRatio ?? getCachedAspectRatio(uri);
 
   const handleLoad = useCallback(
     (event: ImageLoadEvent) => {
       const { width, height } = event.nativeEvent.source;
       const ratio = clampGifAspectRatio(width, height);
       aspectRatioCache.set(uri, ratio);
-      setMeasured({ uri, ratio });
-      setSettledUri(uri);
+      setMeasuredAspectRatio(ratio);
+      setIsLoading(false);
     },
     [uri],
   );
 
   const handleError = useCallback(() => {
-    setSettledUri(uri);
-  }, [uri]);
-
-  const frameStyle = [tw.style('w-full'), { aspectRatio }];
-  if (!visible) {
-    return <View style={frameStyle} testID={testID} />;
-  }
+    setIsLoading(false);
+  }, []);
 
   return (
-    <View style={tw.style('relative w-full')}>
+    <View style={styles.fullWidth}>
       <Image
         source={{ uri }}
         onLoad={handleLoad}
         onError={handleError}
+        fadeDuration={0}
         resizeMode="cover"
-        style={frameStyle}
+        style={[styles.fullWidth, { aspectRatio }]}
         testID={testID}
       />
       {isLoading ? (
@@ -98,6 +83,25 @@ const SocialFeedGif: React.FC<SocialFeedGifProps> = ({
       ) : null}
     </View>
   );
+};
+
+/** A feed or composer GIF at its own aspect ratio, full width. */
+const SocialFeedGif: React.FC<SocialFeedGifProps> = ({
+  uri,
+  testID,
+  visible = true,
+}) => {
+  if (!visible) {
+    return (
+      <View
+        style={[styles.fullWidth, { aspectRatio: getCachedAspectRatio(uri) }]}
+        testID={testID}
+      />
+    );
+  }
+
+  // Remount the image and its loading state when the source changes.
+  return <SocialFeedGifImage key={uri} uri={uri} testID={testID} />;
 };
 
 export default SocialFeedGif;

@@ -65,6 +65,14 @@ describe('SocialFeedGif', () => {
     expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
   });
 
+  it('disables the native fade for the skeleton-to-GIF handoff', () => {
+    const uri = 'https://static.klipy.com/no-fade.gif';
+
+    render(<SocialFeedGif uri={uri} testID="gif" />);
+
+    expect(screen.getByTestId('gif')).toHaveProp('fadeDuration', 0);
+  });
+
   it('hides the skeleton once the GIF loads', () => {
     render(<SocialFeedGif uri="https://static.klipy.com/g.gif" testID="gif" />);
 
@@ -94,6 +102,23 @@ describe('SocialFeedGif', () => {
     rerender(
       <SocialFeedGif uri="https://static.klipy.com/f2.gif" testID="gif" />,
     );
+
+    expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
+  });
+
+  it('shows the skeleton when returning to the first GIF before the second loads', () => {
+    const first = (
+      <SocialFeedGif uri="https://static.klipy.com/first.gif" testID="gif" />
+    );
+    const { rerender } = render(first);
+    fireEvent(screen.getByTestId('gif'), 'load', {
+      nativeEvent: { source: { width: 400, height: 300 } },
+    });
+
+    rerender(
+      <SocialFeedGif uri="https://static.klipy.com/second.gif" testID="gif" />,
+    );
+    rerender(first);
 
     expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
   });
