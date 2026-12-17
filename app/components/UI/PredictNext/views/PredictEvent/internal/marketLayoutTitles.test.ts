@@ -17,6 +17,10 @@ describe('getMarketLayoutTitle', () => {
     ['player_props', 'predict_next.event.market_layout.player_props'],
     ['anytime_touchdown', 'predict_next.event.market_layout.anytime_touchdown'],
     ['passing_yards', 'predict_next.event.market_layout.passing_yards'],
+    ['match_lines', 'predict_next.event.market_layout.match_lines'],
+    ['sets', 'predict_next.event.market_layout.sets'],
+    ['games', 'predict_next.event.market_layout.games'],
+    ['match_winner', 'predict_next.event.market_layout.match_winner'],
   ])('translates the known key %s', (key, titleId) => {
     expect(getMarketLayoutTitle(key)).toBe(strings(titleId));
   });
@@ -35,10 +39,44 @@ describe('getMarketLayoutTitle', () => {
   });
 });
 
+describe('getMarketLayoutTitle for soccer', () => {
+  it.each([
+    ['moneyline', 'predict_next.event.market_layout.soccer.match_result'],
+    ['total_points', 'predict_next.event.market_layout.soccer.total_goals'],
+    ['spread', 'predict_next.event.market_layout.soccer.goal_spread'],
+    [
+      'both_teams_to_score',
+      'predict_next.event.market_layout.soccer.both_teams_to_score',
+    ],
+    ['btts', 'predict_next.event.market_layout.soccer.both_teams_to_score'],
+    ['regulation', 'predict_next.event.market_layout.soccer.regulation'],
+  ])('names the soccer key %s its own way', (key, titleId) => {
+    expect(getMarketLayoutTitle(key, 'soccer')).toBe(strings(titleId));
+  });
+
+  it('falls back to the shared title for a key soccer does not rename', () => {
+    expect(getMarketLayoutTitle('game_lines', 'soccer')).toBe(
+      strings('predict_next.event.game_lines'),
+    );
+  });
+
+  it('keeps the shared title for other sports', () => {
+    expect(getMarketLayoutTitle('moneyline', 'basketball')).toBe(
+      strings('predict_next.event.market_layout.moneyline'),
+    );
+  });
+});
+
 describe('getMarketLayoutPeriodTitle', () => {
   it('titles a period without a subgroup as the full game', () => {
     expect(getMarketLayoutPeriodTitle(undefined)).toBe(
       strings('predict_next.event.market_layout.full_game'),
+    );
+  });
+
+  it('titles a soccer period by the Sport', () => {
+    expect(getMarketLayoutPeriodTitle('regulation', 'soccer')).toBe(
+      strings('predict_next.event.market_layout.soccer.regulation'),
     );
   });
 

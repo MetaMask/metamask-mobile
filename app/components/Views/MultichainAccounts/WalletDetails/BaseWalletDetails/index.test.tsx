@@ -609,6 +609,7 @@ describe('BaseWalletDetails', () => {
         expect(mockNavigate).toHaveBeenCalledTimes(1);
         expect(mockNavigate).toHaveBeenCalledWith('ManualBackupStep1', {
           isNewWallet: true,
+          backupFlow: true,
           keyringId: 'keyring:2',
         });
       });

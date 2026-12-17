@@ -39,7 +39,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 1: Navigate to Predict tab
       const timer1 = new TimerHelper(
-        'Time since user taps Predict button until Predict Market List is displayed',
+        'Predict tap → Predict home',
         { ios: 8000, android: 5000 },
         currentDeviceDetails.platform,
       );
@@ -57,7 +57,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 2: Open market details
       const timer2 = new TimerHelper(
-        'Time since user taps market card until Market Detail screen is visible',
+        'Market card tap → Market details',
         { ios: 1500, android: 1800 },
         currentDeviceDetails.platform,
       );
@@ -71,7 +71,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 3: Open About tab
       const timer3 = new TimerHelper(
-        'Time since user taps About tab until About tab is visible',
+        'About tab tap → About content',
         { ios: 750, android: 2500 },
         currentDeviceDetails.platform,
       );
@@ -93,7 +93,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
       if (hasOutcomesTab) {
         // Timer 4: Open Outcomes tab
         timer4 = new TimerHelper(
-          'Time since user taps Outcomes tab until Outcomes tab is visible',
+          'Outcomes tab tap → Outcomes content',
           { ios: 750, android: 4000 },
           currentDeviceDetails.platform,
         );

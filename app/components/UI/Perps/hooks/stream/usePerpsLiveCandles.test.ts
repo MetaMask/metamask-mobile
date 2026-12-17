@@ -492,6 +492,36 @@ describe('usePerpsLiveCandles', () => {
     expect(result.current.candleData).toBeNull();
   });
 
+  it('clears the stream error when candles resume on the same subscription', () => {
+    let capturedCallback: (data: CandleData) => void = jest.fn();
+    let capturedOnError: (err: Error) => void = jest.fn();
+    mockCandleSubscribe.mockImplementation((params) => {
+      capturedCallback = params.callback;
+      capturedOnError = params.onError;
+      return jest.fn();
+    });
+    const { result } = renderHook(() =>
+      usePerpsLiveCandles({
+        symbol: 'BTC',
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+      }),
+    );
+
+    act(() => {
+      capturedOnError(new Error('candle stream dropped'));
+    });
+    expect(result.current.error?.message).toBe('candle stream dropped');
+
+    act(() => {
+      capturedCallback(mockCandleData);
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.candleData).toEqual(mockCandleData);
+    expect(mockCandleSubscribe).toHaveBeenCalledTimes(1);
+  });
+
   it('does not fetch more history when symbol is empty', async () => {
     mockCandleSubscribe.mockReturnValue(jest.fn());
 
