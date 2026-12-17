@@ -1949,7 +1949,15 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
     renderActivityScreenViewWithRoutes({
       state: initialStateActivityWithPerpsDetails(
         walletHash ? [buildActivityCvPerpsPayTransaction(walletHash)] : [],
-      ).build(),
+      )
+        .withOverrides({
+          engine: {
+            backgroundState: {
+              PerpsController: { activeProvider: 'aggregated' },
+            },
+          },
+        })
+        .build(),
       params: {
         initialTypeFilter: ActivityTypeFilter.Perps,
         initialPerpsFilter: PerpsActivityFilter.Deposits,
@@ -1990,7 +1998,7 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
       { ...deposit, providerId: 'hyperliquid' },
       { ...deposit, providerId: 'lighter' },
     ]);
-    const { findByTestId, findByText } = renderWithDepositDetails();
+    const { findByTestId, getByText } = renderWithDepositDetails();
 
     fireEvent.press(
       await findByTestId(
@@ -1998,7 +2006,7 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
       ),
     );
 
-    expect(await findByText('Lighter')).toBeOnTheScreen();
+    await waitFor(() => expect(getByText('Lighter')).toBeOnTheScreen());
   });
 
   it('prefers the on-chain explorer link for a ledger deposit that matches a wallet transaction', async () => {
@@ -2010,7 +2018,8 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
       providerId: 'lighter',
     };
     provider.getUserHistory.mockResolvedValue([deposit]);
-    const { findByTestId, findByText } = renderWithDepositDetails(hash);
+    const { findByTestId, findByText, getByTestId } =
+      renderWithDepositDetails(hash);
     fireEvent.press(
       await findByTestId(
         activityListRowTitleTestId(`deposit-lighter-${deposit.id}`),
@@ -2021,9 +2030,11 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
       await findByText(strings('activity_details.view_on_block_explorer')),
     );
 
-    expect(
-      await findByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
-    ).toHaveTextContent(`https://arbiscan.io/tx/${hash}`, { exact: false });
+    await waitFor(() => {
+      expect(
+        getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
+      ).toHaveTextContent(`https://arbiscan.io/tx/${hash}`, { exact: false });
+    });
   });
 
   it('shows Account funded and Perps withdrawal under Perps Deposits after load, and hides a Perps trade', async () => {
@@ -2122,7 +2133,7 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
       } else {
         perpsController.getOrders.mockResolvedValue([]);
       }
-      const { findByText, queryByText } = renderPerpsOverview(
+      const { getByText, queryByText } = renderPerpsOverview(
         PerpsActivityFilter.Orders,
         'aggregated',
       );
@@ -2131,69 +2142,86 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
         'activity_view.empty_state.perps_sub_filter.description',
       );
 
-      expect(await findByText(failed ? warning : empty)).toBeOnTheScreen();
-      expect(queryByText(failed ? empty : warning)).not.toBeOnTheScreen();
-      if (failed) {
-        expect(announce).toHaveBeenCalledWith(warning);
-      } else {
-        expect(announce).not.toHaveBeenCalled();
-      }
+      await waitFor(() => {
+        expect(getByText(failed ? warning : empty)).toBeOnTheScreen();
+        expect(queryByText(failed ? empty : warning)).not.toBeOnTheScreen();
+        if (failed) {
+          expect(announce).toHaveBeenCalledWith(warning);
+        } else {
+          expect(announce).not.toHaveBeenCalled();
+        }
+      });
     },
   );
 
   it('announces a history warning only once while it stays visible', async () => {
     const readError = new Error('Orders unavailable');
     perpsController.getOrders.mockRejectedValue(readError);
-    const { findByText, getByTestId, queryByText } = renderPerpsOverview(
+    const { getByText, getByTestId, queryByText } = renderPerpsOverview(
       PerpsActivityFilter.Orders,
       'aggregated',
     );
     const warning = strings('activity_view.perps_history_unavailable');
-    const countWarningAnnouncements = () =>
-      announce.mock.calls.filter(([message]) => message === warning).length;
+    const countAnnouncements = (text: string) =>
+      announce.mock.calls.filter(([message]) => message === text).length;
     const refresh = async () => {
+      const updated = strings('common.updated');
+      const previousRefreshes = countAnnouncements(updated);
       await act(async () => {
-        await getByTestId(
+        getByTestId(
           ACTIVITY_LIST_CONTAINER,
         ).props.refreshControl.props.onRefresh();
       });
+      // The native refresh handler starts the request without returning its promise.
+      await waitFor(() =>
+        expect(countAnnouncements(updated)).toBe(previousRefreshes + 1),
+      );
     };
 
-    expect(await findByText(warning)).toBeOnTheScreen();
-    expect(countWarningAnnouncements()).toBe(1);
+    await waitFor(() => {
+      expect(getByText(warning)).toBeOnTheScreen();
+      expect(countAnnouncements(warning)).toBe(1);
+    });
 
     await refresh();
-    expect(await findByText(warning)).toBeOnTheScreen();
-    expect(countWarningAnnouncements()).toBe(1);
+    await waitFor(() => expect(getByText(warning)).toBeOnTheScreen());
+    expect(countAnnouncements(warning)).toBe(1);
 
     perpsController.getOrders.mockResolvedValue([]);
     await refresh();
-    expect(queryByText(warning)).not.toBeOnTheScreen();
+    await waitFor(() => expect(queryByText(warning)).not.toBeOnTheScreen());
 
     perpsController.getOrders.mockRejectedValue(readError);
     await refresh();
-    expect(await findByText(warning)).toBeOnTheScreen();
-    expect(countWarningAnnouncements()).toBe(2);
+    await waitFor(() => {
+      expect(getByText(warning)).toBeOnTheScreen();
+      expect(countAnnouncements(warning)).toBe(2);
+    });
   });
 
   it.each([true, false])(
     'shows an incomplete history warning instead of an empty state (healthy venue has trades: %s)',
     async (hasTrades) => {
       const { fills } = buildActivityCvPerpsOverviewEngineSeed();
-      perpsController.getOrderFills.mockRejectedValue(
-        new HistoryDiscoveryError({
-          partial: {
-            method: 'getOrderFills',
-            rows: hasTrades ? [{ ...fills[2], providerId: 'hyperliquid' }] : [],
-          },
-          failures: [
-            {
-              providerId: 'lighter',
-              errorCode: PERPS_ERROR_CODES.HISTORY_FAILED,
-            },
-          ],
-        }),
-      );
+      const healthyFills = hasTrades
+        ? [{ ...fills[2], providerId: 'hyperliquid' as const }]
+        : [];
+      jest
+        .mocked(Engine.context.PerpsController.getOrderFills)
+        .mockImplementation(async (params) => {
+          if (params?.throwOnUnavailable) {
+            throw new HistoryDiscoveryError({
+              partial: { method: 'getOrderFills', rows: healthyFills },
+              failures: [
+                {
+                  providerId: 'lighter',
+                  errorCode: PERPS_ERROR_CODES.HISTORY_FAILED,
+                },
+              ],
+            });
+          }
+          return healthyFills;
+        });
 
       const { getByText, queryByText, queryByLabelText } = renderPerpsOverview(
         PerpsActivityFilter.Trades,
@@ -2208,7 +2236,10 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
         expect(announce).toHaveBeenCalledWith(warning);
         if (hasTrades) {
           expect(queryByLabelText('HyperLiquid')).toBeOnTheScreen();
+        } else {
+          expect(queryByLabelText('HyperLiquid')).not.toBeOnTheScreen();
         }
+        expect(queryByLabelText('Lighter')).not.toBeOnTheScreen();
         expect(
           queryByText(
             strings('activity_view.empty_state.perps_sub_filter.description'),
