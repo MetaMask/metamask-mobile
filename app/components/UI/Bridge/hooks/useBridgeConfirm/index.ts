@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -37,7 +36,7 @@ import {
 import { getDeviceIdForAddress } from '../../../../../core/HardwareWallet/helpers';
 import { usePostTradePromptResolver } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/usePostTradePromptResolver';
 import { resolveSwapSocialPostTrade } from '../../components/PostTradeBottomSheet/resolveSwapPostTradeShare';
-import { prefetchQuoteTokens } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
+import { usePrefetchQuoteTokens } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../../selectors/profileController';
 import { resolveMoneyAccountOperation } from '../../../../../util/bridge/money-operations';
@@ -73,13 +72,7 @@ export const useBridgeConfirm = ({
   const linkedEvmAddress = useSelector(selectProfileControllerLinkedEvmAddress);
   const canOfferSocialShare = isSocialV1Enabled && Boolean(linkedEvmAddress);
 
-  // Only the social feed loads the quote-token list, and the share check needs
-  // it. Load it here so a swap made without visiting the feed can still share.
-  useEffect(() => {
-    if (canOfferSocialShare) {
-      prefetchQuoteTokens();
-    }
-  }, [canOfferSocialShare]);
+  usePrefetchQuoteTokens(canOfferSocialShare);
 
   const handleConfirm = async () => {
     if (!activeQuote || !walletAddress) {

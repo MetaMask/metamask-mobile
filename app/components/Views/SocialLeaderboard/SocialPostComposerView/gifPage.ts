@@ -16,12 +16,6 @@ export interface GifPage {
   hasNext: boolean;
 }
 
-export interface FetchGifPageParams {
-  query: string;
-  page: number;
-  locale: string;
-}
-
 export class GifPageParseError extends Error {
   constructor() {
     super('request_failed');

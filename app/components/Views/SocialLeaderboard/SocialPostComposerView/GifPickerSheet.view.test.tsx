@@ -1,16 +1,26 @@
 /**
  * Component-view tests for the composer GIF picker.
  *
- * Flag routing goes through real Redux. Only Engine.controllerMessenger is
- * stubbed for SocialService:fetchTrendingGifs and SocialService:searchGifs.
+ * Real Redux flags, Social session and query options; mocked HTTP responses.
  *
  * Run with:
  * yarn jest -c jest.config.view.js app/components/Views/SocialLeaderboard/SocialPostComposerView/GifPickerSheet.view.test.tsx --runInBand --silent --coverage=false
  */
 import '../../../../../tests/component-view/mocks';
+import '../../../../../tests/component-view/api-mocking/socialSession';
 
-import { fireEvent, screen } from '@testing-library/react-native';
-import Engine from '../../../../core/Engine';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '#app/__mocks__/@react-native-community/netinfo';
+import {
+  createGifItem,
+  createGifPageResponse,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
+import {
+  clearLeaderboardApiMock,
+  setupLeaderboardApiMock,
+} from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import { strings } from '../../../../../locales/i18n';
 import {
   gifPickerSheetHarness,
@@ -18,80 +28,99 @@ import {
 } from '../../../../../tests/component-view/renderers/socialLeaderboard';
 import { GifPickerSheetSelectorsIDs } from './GifPickerSheet.testIds';
 
-const GIF_PREVIEW_URL = 'https://static.klipy.com/sm.gif';
 const GIF_URL = 'https://static.klipy.com/md.gif';
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
-const gifPage = {
-  result: true,
-  data: {
-    has_next: false,
-    data: [
-      {
-        id: 'cheers',
-        title: 'Cheers',
-        file: {
-          sm: { gif: { url: GIF_PREVIEW_URL } },
-          md: { gif: { url: GIF_URL } },
-        },
-      },
-    ],
-  },
-};
-
-const isGifAction = (action: unknown) =>
-  action === 'SocialService:fetchTrendingGifs' ||
-  action === 'SocialService:searchGifs';
+function setupGifs(
+  failFirst = false,
+): ReturnType<typeof setupLeaderboardApiMock> {
+  let failed = false;
+  return setupLeaderboardApiMock({
+    reply: ({ url }): Promise<Response> | undefined => {
+      const { pathname } = new URL(url);
+      if (pathname === '/api/v1/gifs/search') {
+        return Promise.resolve(
+          jsonResponse(
+            createGifPageResponse({
+              data: {
+                data: [
+                  createGifItem({
+                    id: 'cheers',
+                    file: { md: { gif: { url: GIF_URL } } },
+                  }),
+                ],
+              },
+            }),
+          ),
+        );
+      }
+      if (pathname === '/api/v1/gifs/trending') {
+        if (failFirst && !failed) {
+          failed = true;
+          return Promise.resolve(jsonResponse({}, 429));
+        }
+        return Promise.resolve(jsonResponse(createGifPageResponse()));
+      }
+      return undefined;
+    },
+  });
+}
 
 describe('GifPickerSheet', () => {
-  // The CV Engine mock already exposes call as a jest.fn. Casting avoids
-  // matching the production messenger's action union, which tsc enforces.
-  const messengerCall = Engine.controllerMessenger.call as jest.Mock;
-
   beforeEach(() => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     gifPickerSheetHarness.onSelect.mockReset();
     gifPickerSheetHarness.onClose.mockReset();
-    messengerCall.mockImplementation((action: string) => {
-      if (isGifAction(action)) {
-        return Promise.resolve(gifPage);
-      }
-      return Promise.resolve(undefined);
-    });
   });
 
   afterEach(() => {
-    messengerCall.mockReset();
+    netInfoMock.__resetMockNetInfo();
+    clearLeaderboardApiMock();
   });
 
-  it('loads trending GIFs through the social API when aiSocialGifApi is on', async () => {
+  it('keeps searches local while offline', () => {
+    netInfoMock.__resetMockNetInfo();
+    const request = setupGifs();
     renderGifPickerSheet({ presetOptions: { gifApiEnabled: true } });
 
-    expect(
-      await screen.findByTestId(GifPickerSheetSelectorsIDs.item('cheers')),
-    ).toBeOnTheScreen();
-    expect(messengerCall).toHaveBeenCalledWith(
-      'SocialService:fetchTrendingGifs',
-      expect.objectContaining({ page: 1, format_filter: 'gif' }),
+    fireEvent.changeText(
+      screen.getByTestId(GifPickerSheetSelectorsIDs.SEARCH_INPUT),
+      'cat',
     );
 
+    expect(screen.getByText(strings('offline_mode.title'))).toBeOnTheScreen();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('loads trending GIFs, searches, and selects the full GIF through the social API', async () => {
+    const request = setupGifs();
+    renderGifPickerSheet({ presetOptions: { gifApiEnabled: true } });
+
+    await screen.findByTestId(GifPickerSheetSelectorsIDs.item('paper-fold-1'));
+    fireEvent.changeText(
+      screen.getByTestId(GifPickerSheetSelectorsIDs.SEARCH_INPUT),
+      ' cheers ',
+    );
     fireEvent.press(
-      screen.getByTestId(GifPickerSheetSelectorsIDs.item('cheers')),
+      await screen.findByTestId(GifPickerSheetSelectorsIDs.item('cheers')),
     );
 
     expect(gifPickerSheetHarness.onSelect).toHaveBeenCalledWith(GIF_URL);
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({ url: expect.stringContaining('q=cheers') }),
+    );
   });
 
   it('shows the Klipy missing-key message when aiSocialGifApi is off', async () => {
+    const request = setupGifs();
     renderGifPickerSheet();
 
-    expect(
-      await screen.findByText(
-        strings('social_leaderboard.composer.gifs_missing_key'),
-      ),
-    ).toBeOnTheScreen();
+    await screen.findByText(
+      strings('social_leaderboard.composer.gifs_missing_key'),
+    );
     expect(screen.queryByTestId(GifPickerSheetSelectorsIDs.RETRY)).toBeNull();
-    expect(messengerCall).not.toHaveBeenCalledWith(
-      'SocialService:fetchTrendingGifs',
-      expect.anything(),
+    expect(request).not.toHaveBeenCalledWith(
+      expect.objectContaining({ url: expect.stringContaining('/gifs/') }),
     );
 
     fireEvent.press(
@@ -102,36 +131,17 @@ describe('GifPickerSheet', () => {
   });
 
   it('shows an error and reloads GIFs from the social API on retry', async () => {
-    messengerCall.mockImplementation((action: string) => {
-      if (isGifAction(action)) {
-        return Promise.reject(new Error('429'));
-      }
-      return Promise.resolve(undefined);
-    });
-
+    setupGifs(true);
     renderGifPickerSheet({ presetOptions: { gifApiEnabled: true } });
 
-    expect(
-      await screen.findByText(
-        strings('social_leaderboard.composer.gifs_error'),
-      ),
-    ).toBeOnTheScreen();
-
-    messengerCall.mockImplementation((action: string) => {
-      if (isGifAction(action)) {
-        return Promise.resolve(gifPage);
-      }
-      return Promise.resolve(undefined);
-    });
+    await screen.findByText(strings('social_leaderboard.composer.gifs_error'));
 
     fireEvent.press(screen.getByTestId(GifPickerSheetSelectorsIDs.RETRY));
 
-    expect(
-      await screen.findByTestId(GifPickerSheetSelectorsIDs.item('cheers')),
-    ).toBeOnTheScreen();
-    expect(messengerCall).toHaveBeenCalledWith(
-      'SocialService:fetchTrendingGifs',
-      expect.objectContaining({ page: 1 }),
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(GifPickerSheetSelectorsIDs.item('paper-fold-1')),
+      ).toBeOnTheScreen(),
     );
   });
 });

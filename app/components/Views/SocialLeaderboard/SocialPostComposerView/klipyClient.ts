@@ -35,6 +35,7 @@ export interface FetchKlipyGifsParams {
   query: string;
   page: number;
   locale: string;
+  signal?: AbortSignal;
   apiKey?: string;
   fetchImpl?: typeof fetch;
 }
@@ -59,6 +60,7 @@ export const fetchKlipyGifs = async ({
   query,
   page,
   locale,
+  signal,
   apiKey = getKlipyApiKey(),
   fetchImpl = fetch,
 }: FetchKlipyGifsParams): Promise<KlipyGifPage> => {
@@ -85,6 +87,7 @@ export const fetchKlipyGifs = async ({
   try {
     response = await fetchImpl(url, {
       headers: { Accept: 'application/json' },
+      signal,
     });
   } catch {
     throw new KlipyApiError('request_failed');

@@ -25,20 +25,17 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useSelector } from 'react-redux';
+import { getHardwareTier } from '#app/util/deviceCapability';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { useNetworkLatency } from '#app/hooks/useNetworkLatency';
 import { strings } from '../../../../../locales/i18n';
 import { selectAiSocialGifApiEnabled } from '../../../../selectors/featureFlagController/socialGifApi';
 import { GifPickerSheetSelectorsIDs } from './GifPickerSheet.testIds';
+import type { Gif } from './gifPage';
 import { useGifs } from './useGifs';
 import { useKlipyGifs } from './useKlipyGifs';
 import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
-
-interface PickerGif {
-  id: string;
-  title: string;
-  previewUrl: string;
-  gifUrl: string;
-}
 
 export interface GifPickerSheetProps {
   onSelect: (gifUrl: string) => void;
@@ -66,11 +63,14 @@ const GifPickerSheetContent: React.FC<GifPickerSheetContentProps> = ({
   const { height } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const gifApiEnabled = useSelector(selectAiSocialGifApiEnabled);
-  const klipyGifs = useKlipyGifs(query, !gifApiEnabled);
-  const socialGifs = useGifs(query, gifApiEnabled);
+  const lowMemory = getHardwareTier() === 'LOW';
+  const network = useNetworkTier();
+  const latency = useNetworkLatency();
+  const offline = network === 'NONE';
+  const klipyGifs = useKlipyGifs(query, !gifApiEnabled && !offline);
+  const socialGifs = useGifs(query, gifApiEnabled && !offline);
   const activeGifs = gifApiEnabled ? socialGifs : klipyGifs;
-  const gifs: PickerGif[] = gifApiEnabled ? socialGifs.gifs : klipyGifs.gifs;
-  const { isLoading, error, loadMore, retry } = activeGifs;
+  const { gifs, isLoading, error, loadMore, loadPrevious, retry } = activeGifs;
   // Cap the panel at the space above the keyboard so its header stays on
   // screen. On iOS there is no keyboard height, so the size is unchanged.
   const availableHeight = height - (androidKeyboardHeight ?? 0);
@@ -80,13 +80,13 @@ const GifPickerSheetContent: React.FC<GifPickerSheetContentProps> = ({
   );
 
   const handleSelect = useCallback(
-    (gif: PickerGif) => {
+    (gif: Gif) => {
       onSelect(gif.gifUrl);
     },
     [onSelect],
   );
 
-  const renderItem = useCallback<ListRenderItem<PickerGif>>(
+  const renderItem = useCallback<ListRenderItem<Gif>>(
     ({ item }) => (
       <Pressable
         onPress={() => handleSelect(item)}
@@ -136,7 +136,7 @@ const GifPickerSheetContent: React.FC<GifPickerSheetContentProps> = ({
           >
             <Box style={tw.style({ height: panelHeight })}>
               <BottomSheetHeaderGlass
-                isGlass={isGlassHeader}
+                isGlass={isGlassHeader && !lowMemory && !offline}
                 onClose={onClose}
                 closeButtonProps={{
                   testID: GifPickerSheetSelectorsIDs.CLOSE_BUTTON,
@@ -166,7 +166,11 @@ const GifPickerSheetContent: React.FC<GifPickerSheetContentProps> = ({
                 />
               </Box>
 
-              {error && gifs.length === 0 ? (
+              {offline ? (
+                <Box className="flex-1 items-center justify-center">
+                  <Text>{strings('offline_mode.title')}</Text>
+                </Box>
+              ) : error && gifs.length === 0 ? (
                 <Box
                   className="flex-1 items-center justify-center gap-2 px-4"
                   testID={GifPickerSheetSelectorsIDs.ERROR}
@@ -188,6 +192,11 @@ const GifPickerSheetContent: React.FC<GifPickerSheetContentProps> = ({
                 </Box>
               ) : isLoading && gifs.length === 0 ? (
                 <Box className="flex-row flex-wrap gap-2 px-4">
+                  {latency === 'SLOW' && (
+                    <Text>
+                      {strings('network_connection_banner.slow_network_title')}
+                    </Text>
+                  )}
                   {SKELETON_KEYS.map((key) => (
                     <Box key={key} className="w-[48%]">
                       <Skeleton height={120} width="100%" />
@@ -208,16 +217,29 @@ const GifPickerSheetContent: React.FC<GifPickerSheetContentProps> = ({
                 </Box>
               ) : (
                 <FlatList
+                  key={query.trim()}
                   data={gifs}
                   keyExtractor={(item) => item.id}
                   renderItem={renderItem}
                   numColumns={2}
+                  windowSize={lowMemory ? 3 : undefined}
+                  initialNumToRender={
+                    network === 'SLOW_CELLULAR' ? 2 : undefined
+                  }
+                  maxToRenderPerBatch={
+                    network === 'SLOW_CELLULAR' ? 2 : undefined
+                  }
+                  maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
                   style={tw.style('flex-1')}
                   contentContainerStyle={tw.style('gap-2 pb-3')}
                   columnWrapperStyle={tw.style('gap-2 px-4')}
                   keyboardShouldPersistTaps="handled"
                   onEndReached={loadMore}
-                  onEndReachedThreshold={0.4}
+                  onStartReached={loadPrevious}
+                  onStartReachedThreshold={
+                    network === 'SLOW_CELLULAR' ? 0 : 0.4
+                  }
+                  onEndReachedThreshold={network === 'SLOW_CELLULAR' ? 0 : 0.4}
                   testID={GifPickerSheetSelectorsIDs.LIST}
                 />
               )}

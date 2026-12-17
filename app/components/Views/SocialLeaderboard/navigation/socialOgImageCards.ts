@@ -1,7 +1,8 @@
 import type {
   Position,
+  SocialOgImageRequest,
   TraderProfileResponse,
-} from '@metamask/social-controllers';
+} from '#app/core/Social';
 import type { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import { hasRealAvatar } from '../../../UI/SocialFeed/utils/avatarFallback';
 import { parseMoneyReferralCode } from '../../../UI/Rewards/utils/moneyReferralCode';
@@ -15,8 +16,6 @@ import {
   resolveHyperliquidCandleLimit,
   type HyperliquidCandleInterval,
 } from '../utils/hyperliquidPrices';
-import type { SocialOgImageRequest } from './socialOgImageService';
-import { logSocialOgShare } from './socialOgShareLog';
 
 /** The API accepts at most 200 points per series. */
 export const MAX_OG_SERIES_POINTS = 200;
@@ -170,24 +169,12 @@ export const fetchPerpOgSeries = async (
       limit <= MAX_PERP_OG_CANDLES ||
       interval === PERP_OG_INTERVALS[PERP_OG_INTERVALS.length - 1]
     ) {
-      const cappedLimit = Math.min(limit, MAX_PERP_OG_CANDLES);
-      logSocialOgShare('Fetching perp candles for the card', {
+      return fetchHyperliquidHistoricalPrices({
         symbol,
         interval,
-        limit: cappedLimit,
-        earliestTradeMs,
-      });
-      const prices = await fetchHyperliquidHistoricalPrices({
-        symbol,
-        interval,
-        limit: cappedLimit,
+        limit: Math.min(limit, MAX_PERP_OG_CANDLES),
         nowMs,
       });
-      logSocialOgShare('Perp candles fetched', {
-        symbol,
-        points: prices.length,
-      });
-      return prices;
     }
   }
   return [];
@@ -236,27 +223,11 @@ export const buildSocialTradeOgImageRequest = (
         price > 0,
     ),
   );
-  const missing = [
-    !handle && 'handle',
-    !market && 'market',
-    !isFiniteNumber(input.pnlUsd) && 'pnlUsd',
-    !isFiniteNumber(input.pnlPct) && 'pnlPct',
-    input.isPerp && perpSide == null && 'perp side',
-    !entryPrice && 'entryPrice',
-    points.length < 2 && 'series (needs 2+ prices)',
-  ].filter(Boolean);
-  if (missing.length) {
-    logSocialOgShare('Trade card skipped', {
-      missing,
-      positionId: input.positionId,
-      isPerp: input.isPerp,
-      rawPricePoints: input.prices.length,
-      usablePricePoints: points.length,
-    });
-    return undefined;
-  }
   if (
     !handle ||
+    !market ||
+    (input.isPerp && perpSide == null) ||
+    points.length < 2 ||
     !entryPrice ||
     !isFiniteNumber(input.pnlUsd) ||
     !isFiniteNumber(input.pnlPct)
@@ -360,13 +331,6 @@ export const buildSocialProfileOgImageRequest = (
   const stats = input.profile?.stats;
   const pnl30dUsd = stats?.pnl30d;
   if (!handle || !input.profile) {
-    logSocialOgShare('Profile card skipped', {
-      missing: [
-        !handle && 'handle',
-        !input.profile && 'profile (not loaded)',
-      ].filter(Boolean),
-      traderId: input.traderId,
-    });
     return undefined;
   }
 
@@ -374,10 +338,6 @@ export const buildSocialProfileOgImageRequest = (
     input.closedPositions,
     input.nowMs,
   );
-  logSocialOgShare('Profile card derived values', {
-    closedPositionsLoaded: input.closedPositions.length,
-    closedInLast30Days: recentPnls.length,
-  });
   const winRate = stats?.winRate30d;
   const tradeCount = stats?.tradeCount30d;
 

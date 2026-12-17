@@ -17,7 +17,7 @@ import {
   playImpact,
   playSuccessNotification,
 } from '../../../../../util/haptics';
-import { incrementShareSheetCount } from '../../../../../util/social/postTradePromptStorage';
+import { incrementShareSheetCount } from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage';
 import {
   buildSpotPostTradeComposerParams,
   openPostTradeComposer,
@@ -116,9 +116,12 @@ jest.mock('./usePostTradeTxHashes', () => ({
     destinationTxHash: mockDestinationTxHash,
   }),
 }));
-jest.mock('../../../../../util/social/postTradePromptStorage', () => ({
-  incrementShareSheetCount: jest.fn(),
-}));
+jest.mock(
+  '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage',
+  () => ({
+    incrementShareSheetCount: jest.fn(),
+  }),
+);
 jest.mock(
   '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams',
   () => ({

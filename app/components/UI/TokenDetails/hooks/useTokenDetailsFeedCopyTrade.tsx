@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import type { CopyTradeOrigin } from '#app/core/Social';
 import {
   QuickBuy,
   TOP_TRADERS_QUICK_BUY_FEATURES,

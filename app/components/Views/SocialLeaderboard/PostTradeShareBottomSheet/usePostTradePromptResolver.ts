@@ -9,7 +9,7 @@ import {
   getShareSheetCount,
   hasSeenClaimSheet,
   type PostTradePromptProduct,
-} from '../../../../util/social/postTradePromptStorage';
+} from './postTradePromptStorage';
 import { isLinkedAccountInSelectedGroup } from '../navigation/resolveSocialPostComposerWallet';
 import {
   resolvePostTradePrompt,

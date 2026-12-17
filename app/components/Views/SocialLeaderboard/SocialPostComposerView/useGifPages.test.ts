@@ -1,168 +1,100 @@
-import { act, renderHook } from '@testing-library/react-native';
-import { type Gif } from './gifPage';
-import { useGifPages } from './useGifPages';
+import { createElement, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, renderHook } from '@testing-library/react-native';
+import {
+  createGifItem,
+  createGifPageResponse,
+} from '#app/core/Social/testUtils';
+import { mapGifPage } from './gifPage';
+import { fetchKlipyGifs } from './klipyClient';
+import { useKlipyGifs } from './useKlipyGifs';
 
+jest.mock('./klipyClient', () => ({
+  ...jest.requireActual('./klipyClient'),
+  fetchKlipyGifs: jest.fn(),
+}));
 jest.mock('../../../../../locales/i18n', () => ({
   __esModule: true,
   default: { locale: 'en' },
 }));
 
-const fetchPage = jest.fn();
+const mockPage = jest.mocked(fetchKlipyGifs);
+const page = (ids: string[], hasNext = false) =>
+  mapGifPage(
+    createGifPageResponse({
+      data: { data: ids.map((id) => createGifItem({ id })), has_next: hasNext },
+    }),
+  );
 
-const gif = (id: string): Gif => ({
-  id,
-  title: id,
-  previewUrl: `https://media.test/${id}-sm.gif`,
-  gifUrl: `https://media.test/${id}.gif`,
-});
+// Exact debounce boundaries require fake timers, which CV doesn't support.
+describe('useGifPages with the direct provider', () => {
+  let client: QueryClient;
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client }, children);
 
-describe('useGifPages', () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    fetchPage.mockReset();
+    client = new QueryClient();
+    mockPage.mockReset().mockResolvedValue(page(['trend']));
   });
 
   afterEach(() => {
+    cleanup();
+    client.clear();
     jest.useRealTimers();
   });
 
-  it('loads trending gifs when the query is empty', async () => {
-    fetchPage.mockResolvedValue({
-      gifs: [gif('trend')],
-      hasNext: false,
-    });
-
-    const { result } = renderHook(() =>
-      useGifPages('', true, fetchPage, () => 'request_failed'),
+  it('waits 300ms for the latest search but dispatches trending immediately', async () => {
+    const { rerender } = renderHook(
+      (query: string) => useKlipyGifs(query, true),
+      { wrapper, initialProps: '' },
     );
-
-    await act(async () => {
-      jest.advanceTimersByTime(0);
-    });
-
-    expect(fetchPage).toHaveBeenCalledWith(
+    expect(mockPage).toHaveBeenCalledWith(
       expect.objectContaining({ query: '', page: 1, locale: 'en' }),
     );
-    expect(result.current.gifs.map((item) => item.id)).toEqual(['trend']);
-    expect(result.current.error).toBeNull();
+
+    rerender('fo');
+    await act(async () => jest.advanceTimersByTimeAsync(299));
+    rerender(' fold ');
+    await act(async () => jest.advanceTimersByTimeAsync(299));
+    expect(mockPage).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTimeAsync(1));
+
+    expect(mockPage).toHaveBeenCalledTimes(2);
+    expect(mockPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: 'fold', page: 1, locale: 'en' }),
+    );
   });
 
-  it('loads search results after the query debounce', async () => {
-    fetchPage.mockResolvedValue({
-      gifs: [gif('cheers')],
-      hasNext: false,
+  it('skips both initial and manual requests while disabled', async () => {
+    const { result } = renderHook(() => useKlipyGifs('fold', false), {
+      wrapper,
     });
 
-    const { result, rerender } = renderHook(
-      ({ query }: { query: string }) =>
-        useGifPages(query, true, fetchPage, () => 'request_failed'),
-      { initialProps: { query: '' } },
-    );
+    result.current.retry();
+    result.current.loadMore();
+    await act(async () => jest.advanceTimersByTimeAsync(300));
 
-    await act(async () => {
-      jest.advanceTimersByTime(0);
-    });
-    fetchPage.mockClear();
-
-    rerender({ query: 'cheers' });
-    await act(async () => {
-      jest.advanceTimersByTime(299);
-    });
-    expect(fetchPage).not.toHaveBeenCalled();
-
-    await act(async () => {
-      jest.advanceTimersByTime(1);
-    });
-
-    expect(fetchPage).toHaveBeenCalledWith(
-      expect.objectContaining({ query: 'cheers', page: 1 }),
-    );
-    expect(result.current.gifs.map((item) => item.id)).toEqual(['cheers']);
+    expect(mockPage).not.toHaveBeenCalled();
   });
 
-  it('appends the next page and skips duplicate ids', async () => {
-    fetchPage
-      .mockResolvedValueOnce({ gifs: [gif('a')], hasNext: true })
-      .mockResolvedValueOnce({
-        gifs: [gif('a'), gif('b')],
-        hasNext: false,
-      });
-
-    const { result } = renderHook(() =>
-      useGifPages('', true, fetchPage, () => 'request_failed'),
-    );
+  it('appends page two once and keeps the first occurrence of overlapping GIFs', async () => {
+    mockPage
+      .mockResolvedValueOnce(page(['a'], true))
+      .mockResolvedValueOnce(page(['a', 'b']));
+    const { result } = renderHook(() => useKlipyGifs('', true), { wrapper });
+    await act(async () => jest.advanceTimersByTimeAsync(1));
 
     await act(async () => {
-      jest.advanceTimersByTime(0);
-    });
-
-    act(() => {
       result.current.loadMore();
-    });
-    await act(async () => {
-      await Promise.resolve();
+      result.current.loadMore();
+      await jest.advanceTimersByTimeAsync(1);
     });
 
-    expect(fetchPage).toHaveBeenLastCalledWith(
+    expect(mockPage).toHaveBeenCalledTimes(2);
+    expect(mockPage).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2 }),
     );
-    expect(result.current.gifs.map((item) => item.id)).toEqual(['a', 'b']);
-  });
-
-  it('does not fetch when disabled', async () => {
-    const { result } = renderHook(() =>
-      useGifPages('', false, fetchPage, () => 'request_failed'),
-    );
-
-    await act(async () => {
-      jest.advanceTimersByTime(0);
-    });
-
-    expect(fetchPage).not.toHaveBeenCalled();
-    expect(result.current.gifs).toEqual([]);
-  });
-
-  it('reloads the first page when retrying after a failed load', async () => {
-    fetchPage
-      .mockRejectedValueOnce(new Error('429'))
-      .mockResolvedValueOnce({ gifs: [gif('ok')], hasNext: false });
-
-    const { result } = renderHook(() =>
-      useGifPages('', true, fetchPage, () => 'request_failed'),
-    );
-
-    await act(async () => {
-      jest.advanceTimersByTime(0);
-    });
-
-    expect(result.current.error).toBe('request_failed');
-
-    act(() => {
-      result.current.retry();
-    });
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(fetchPage).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 1 }),
-    );
-    expect(result.current.error).toBeNull();
-    expect(result.current.gifs.map((item) => item.id)).toEqual(['ok']);
-  });
-
-  it('reports a failed load', async () => {
-    fetchPage.mockRejectedValue(new Error('429'));
-
-    const { result } = renderHook(() =>
-      useGifPages('', true, fetchPage, () => 'request_failed' as const),
-    );
-
-    await act(async () => {
-      jest.advanceTimersByTime(0);
-    });
-
-    expect(result.current.error).toBe('request_failed');
-    expect(result.current.gifs).toEqual([]);
+    expect(result.current.gifs.map(({ id }) => id)).toEqual(['a', 'b']);
   });
 });

@@ -13,6 +13,7 @@ export type {
   SocialOgTradeCard,
 } from './client/endpoints';
 export { SocialApiError, SocialHttpError } from './client/SocialApiError';
+export * from './domain/copyTradeIntent';
 export * from './domain/positionOwnership';
 export * from './domain/verifiedAddresses';
 export { getSocialProfileId } from './session/getSocialProfileId';
@@ -33,3 +34,5 @@ export * from './queries/moderation';
 export * from './queries/rankings';
 export * from './queries/holders';
 export * from './queries/comments';
+export { createSocialOgImage, gifPagesOptions } from './queries/sharing';
+export { postCopyTradeIntent } from './queries/copyTradeIntent';

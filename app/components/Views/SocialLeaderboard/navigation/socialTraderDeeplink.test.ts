@@ -1,6 +1,7 @@
 import Clipboard from '@react-native-clipboard/clipboard';
 import { Platform } from 'react-native';
 import Share from 'react-native-share';
+import { createDeferredPromise } from '@metamask/utils';
 import { SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL } from './socialShareOpenGraph';
 import {
   buildSocialLongShareUrl,
@@ -18,20 +19,19 @@ import {
   toSocialBranchDeeplinkPath,
   withSocialShareMarker,
 } from './socialTraderDeeplink';
-import type { SocialOgImageRequest } from './socialOgImageService';
+import type { SocialOgImageRequest } from '#app/core/Social';
 import { withSocialSharePromoCode } from './socialSharePromoCode';
 import { rewriteBranchUri } from '../../../../core/DeeplinkManager/DeeplinkManager';
 
 const mockCreateBranchUniversalObject = jest.fn();
 const mockCreateSocialOgImage = jest.fn();
-const DEFAULT_CARD_URL = 'https://social.test/api/v1/og-images/default.jpg';
+const DEFAULT_CARD_URL = SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL;
 const GENERATED_CARD_URL =
   'https://social.test/api/v1/og-images/card-1.png?v=1';
 
-jest.mock('./socialOgImageService', () => ({
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
   createSocialOgImage: (...args: unknown[]) => mockCreateSocialOgImage(...args),
-  getSocialOgDefaultImageUrl: () =>
-    'https://social.test/api/v1/og-images/default.jpg',
 }));
 
 const mockResolveSocialSharePromoCode = jest.fn();
@@ -543,6 +543,23 @@ describe('resolveSocialShareImageUrl', () => {
     expect(requestSignal?.aborted).toBe(true);
     jest.useRealTimers();
   });
+
+  it('skips the POST when chart data arrives after the six-second share wait', async () => {
+    jest.useFakeTimers();
+    try {
+      const chart = createDeferredPromise<SocialOgImageRequest>();
+      const pending = resolveSocialShareImageUrl(async () => chart.promise);
+
+      await jest.advanceTimersByTimeAsync(6000);
+      await expect(pending).resolves.toBe(DEFAULT_CARD_URL);
+      chart.resolve(tradeRequest);
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(mockCreateSocialOgImage).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe('share with a generated card', () => {
@@ -694,7 +711,11 @@ describe('share with a generated card', () => {
       .mockImplementationOnce(
         (_request: SocialOgImageRequest, signal: AbortSignal) => {
           firstSignal = signal;
-          return new Promise(() => undefined);
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () =>
+              reject(new Error('Cancelled')),
+            );
+          });
         },
       )
       .mockResolvedValueOnce(GENERATED_CARD_URL);

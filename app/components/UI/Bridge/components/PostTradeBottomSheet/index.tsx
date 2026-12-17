@@ -79,7 +79,7 @@ import {
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { usePostTradeTxHashes } from './usePostTradeTxHashes';
-import { incrementShareSheetCount } from '../../../../../util/social/postTradePromptStorage';
+import { incrementShareSheetCount } from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage';
 import {
   buildSpotPostTradeComposerParams,
   openPostTradeComposer,

@@ -14,7 +14,7 @@ import { CandlePeriod } from '@metamask/perps-controller';
 import { CandlePeriodBottomSheetSelectorsIDs as PerpsCandlePeriodBottomSheetSelectorsIDs } from '../../../UI/Charts/CandlePeriodSelector';
 import TraderPositionView from './TraderPositionView';
 import { TraderPositionViewSelectorsIDs } from './TraderPositionView.testIds';
-import type { Position, Trade } from '@metamask/social-controllers';
+import type { Position, Trade } from '#app/core/Social';
 import type { TradeAction } from '../../../UI/SocialFeed/utils/tradeAction';
 import Share from 'react-native-share';
 import { handleFetch } from '@metamask/controller-utils';
@@ -40,10 +40,9 @@ const mockRefreshProfile = jest.fn().mockResolvedValue(undefined);
 const mockSelectSocialLeaderboardPerpsEnabled = jest.fn(() => true);
 const mockCreateSocialOgImage = jest.fn();
 
-jest.mock('../navigation/socialOgImageService', () => ({
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
   createSocialOgImage: (...args: unknown[]) => mockCreateSocialOgImage(...args),
-  getSocialOgDefaultImageUrl: () =>
-    'https://social.test/api/v1/og-images/default.jpg',
 }));
 
 interface MockRouteParams {

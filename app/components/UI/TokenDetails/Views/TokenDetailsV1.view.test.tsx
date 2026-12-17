@@ -1,6 +1,11 @@
 import '../../../../../tests/component-view/mocks';
-import type { QuoteTokensResponse } from '@metamask/social-controllers';
-import type { CaipAssetType } from '@metamask/utils';
+import '../../../../../tests/component-view/api-mocking/socialSession';
+import type { QuoteTokensResponse } from '#app/core/Social';
+import {
+  createQuoteTokensResponse,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
+import { createDeferredPromise, type CaipAssetType } from '@metamask/utils';
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import nock from 'nock';
 import { Linking } from 'react-native';
@@ -42,7 +47,6 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import {
   clearLeaderboardApiMock,
-  getLeaderboardMessengerSpy,
   getSocialRequestSpy,
   setupLeaderboardApiMock,
 } from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
@@ -73,34 +77,24 @@ import {
 import { formatAddress, toChecksumAddress } from '../../../../util/address';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import Engine from '../../../../core/Engine';
-import { QUOTE_TOKENS_QUERY_KEY } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
 
 const SOLANA_MAINNET = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 const USDC = 'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 const WETH = 'eip155:1/erc20:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
-const QUOTE_TOKENS: QuoteTokensResponse = {
+const QUOTE_TOKENS = createQuoteTokensResponse({
   natives: ['eip155:1/slip44:60', WETH, `${SOLANA_MAINNET}/slip44:501`],
   stablecoins: [USDC],
-};
-
-const serveQuoteTokens = (
-  response: Promise<QuoteTokensResponse>,
-  options?: Parameters<typeof setupLeaderboardApiMock>[0],
-): jest.SpyInstance => {
-  setupLeaderboardApiMock(options);
-  const messenger = getLeaderboardMessengerSpy();
-  const delegate = messenger.getMockImplementation();
-  messenger.mockImplementation((action: string, ...args: unknown[]) =>
-    action === 'SocialService:fetchQuoteTokens'
-      ? response
-      : delegate?.(action, ...args),
-  );
-  response
-    .then((data) =>
-      ReactQueryService.queryClient.setQueryData(QUOTE_TOKENS_QUERY_KEY, data),
-    )
-    .catch(() => undefined);
-  return messenger;
+});
+const QUOTE_TOKENS_PATH = '/api/v1/tokens/quote-tokens';
+const quoteTokensRequest = expect.objectContaining({
+  method: 'GET',
+  url: expect.stringContaining(QUOTE_TOKENS_PATH),
+});
+const setupOnlineSocial = (
+  options: Parameters<typeof setupLeaderboardApiMock>[0] = {},
+) => {
+  __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+  setupLeaderboardApiMock({ quoteTokens: QUOTE_TOKENS, ...options });
 };
 
 // Token details hydrate through a chain of metadata, pricing and security
@@ -159,6 +153,7 @@ describeForPlatforms('TokenDetailsV1', () => {
   });
 
   afterEach(() => {
+    __resetMockNetInfo();
     clipboardSpy.mockRestore();
     openUrlSpy.mockRestore();
     clearLeaderboardApiMock();
@@ -220,13 +215,11 @@ describeForPlatforms('TokenDetailsV1', () => {
       .subscribe as unknown as jest.Mock;
     subscribe.mockClear();
     const { findByTestId, getByTestId } = renderTokenDetailsV1View();
-    expect(
-      await findByTestId(
-        StatBarSelectors.value(TokenStatKey.Liquidity),
-        {},
-        FIND_TIMEOUT,
-      ),
-    ).toHaveTextContent('$1.2M');
+    await waitFor(() => {
+      expect(
+        getByTestId(StatBarSelectors.value(TokenStatKey.Liquidity)),
+      ).toHaveTextContent('$1.2M');
+    }, FIND_TIMEOUT);
     await waitFor(() => {
       expect(subscribe).toHaveBeenCalledWith(
         'LaunchpadTokenDetailsService:tokenUpdated',
@@ -736,8 +729,7 @@ describeForPlatforms('TokenDetailsV1', () => {
 
   it('queries Feed on first activation and keeps its empty state without showing Holders', async () => {
     setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
-    __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
-    serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+    setupOnlineSocial();
     const feedRequests = () =>
       getSocialRequestSpy()
         .mock.calls.map(([{ url }]) => new URL(url))
@@ -773,9 +765,8 @@ describeForPlatforms('TokenDetailsV1', () => {
   it('opens Quick Buy from Copy trade on a populated standard Feed', async () => {
     setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
     setupQuickBuyApiMock();
-    __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     await acceptSocialTerms();
-    serveQuoteTokens(Promise.resolve(QUOTE_TOKENS), {
+    setupOnlineSocial({
       feedItems: [
         mockSpotFeedItem({
           tokenAddress: TOKEN_DETAILS_V1_ADDRESS,
@@ -856,13 +847,8 @@ describeForPlatforms('TokenDetailsV1', () => {
         ];
       });
     installDefaultApiMocks();
-    let resolveQuoteTokens: (value: QuoteTokensResponse) => void = () =>
-      undefined;
-    serveQuoteTokens(
-      new Promise((resolve) => {
-        resolveQuoteTokens = resolve;
-      }),
-    );
+    const quoteTokens = createDeferredPromise<QuoteTokensResponse>();
+    setupOnlineSocial({ quoteTokens: quoteTokens.promise });
     const { findByTestId, getByTestId, queryByTestId } =
       renderTokenDetailsV1View({
         socialEnabled: true,
@@ -883,7 +869,7 @@ describeForPlatforms('TokenDetailsV1', () => {
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
 
     await act(async () => {
-      resolveQuoteTokens(QUOTE_TOKENS);
+      quoteTokens.resolve(QUOTE_TOKENS);
     });
 
     await waitFor(() =>
@@ -908,7 +894,7 @@ describeForPlatforms('TokenDetailsV1', () => {
     'hides Feed but keeps Holders for %s',
     async (symbol, caipAssetId) => {
       setupTokenDetailsV1ApiMocks({ launchpad: false });
-      const messenger = serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+      setupOnlineSocial();
       const { findByTestId, getByTestId, queryByTestId } =
         renderTokenDetailsV1View({
           socialEnabled: true,
@@ -924,7 +910,7 @@ describeForPlatforms('TokenDetailsV1', () => {
       await findByTestId(TokenDetailsIds.securityHolders.topTen);
       await userEvent.press(getByTestId(TokenDetailsIds.tab('security')));
 
-      expect(messenger).toHaveBeenCalledWith('SocialService:fetchQuoteTokens');
+      expect(getSocialRequestSpy()).toHaveBeenCalledWith(quoteTokensRequest);
       expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
       expect(getByTestId(TokenDetailsIds.tab('holders'))).toBeOnTheScreen();
       expect(getByTestId(SecurityTabSelectors.TAB)).toBeOnTheScreen();
@@ -933,7 +919,7 @@ describeForPlatforms('TokenDetailsV1', () => {
 
   it('hides Feed and Holders for the USDC stablecoin and lands on Overview', async () => {
     setupTokenDetailsV1ApiMocks({ launchpad: false });
-    const messenger = serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+    setupOnlineSocial();
     const { findByTestId, getByTestId, queryByTestId } =
       renderTokenDetailsV1View({
         socialEnabled: true,
@@ -949,7 +935,7 @@ describeForPlatforms('TokenDetailsV1', () => {
 
     await findByTestId(TokenDetailsIds.tabPage('overview'));
     await waitFor(() =>
-      expect(messenger).toHaveBeenCalledWith('SocialService:fetchQuoteTokens'),
+      expect(getSocialRequestSpy()).toHaveBeenCalledWith(quoteTokensRequest),
     );
 
     expect(getByTestId(TokenDetailsIds.tab('overview'))).toBeOnTheScreen();
@@ -978,13 +964,8 @@ describeForPlatforms('TokenDetailsV1', () => {
     'reveals Feed for %s only after the quote-token list loads',
     async (symbol, caipAssetId) => {
       setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
-      let resolveQuoteTokens: (value: QuoteTokensResponse) => void = () =>
-        undefined;
-      serveQuoteTokens(
-        new Promise((resolve) => {
-          resolveQuoteTokens = resolve;
-        }),
-      );
+      const quoteTokens = createDeferredPromise<QuoteTokensResponse>();
+      setupOnlineSocial({ quoteTokens: quoteTokens.promise });
       const { findByTestId, getByTestId, queryByTestId } =
         renderTokenDetailsV1View({
           socialEnabled: true,
@@ -1003,7 +984,7 @@ describeForPlatforms('TokenDetailsV1', () => {
       expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
 
       await act(async () => {
-        resolveQuoteTokens(QUOTE_TOKENS);
+        quoteTokens.resolve(QUOTE_TOKENS);
       });
 
       expect(
@@ -1015,12 +996,12 @@ describeForPlatforms('TokenDetailsV1', () => {
 
   it('keeps Feed hidden when the quote-token list fails', async () => {
     setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
-    let rejectQuoteTokens: (error: Error) => void = () => undefined;
-    const messenger = serveQuoteTokens(
-      new Promise((_resolve, reject) => {
-        rejectQuoteTokens = reject;
-      }),
-    );
+    setupOnlineSocial({
+      reply: ({ url }): Promise<Response> | undefined =>
+        new URL(url).pathname === QUOTE_TOKENS_PATH
+          ? Promise.resolve(jsonResponse({}, 429))
+          : undefined,
+    });
     const { findByTestId, getByTestId, queryByTestId } =
       renderTokenDetailsV1View({
         socialEnabled: true,
@@ -1028,12 +1009,9 @@ describeForPlatforms('TokenDetailsV1', () => {
       });
 
     await findByTestId(TokenDetailsIds.tabPage('overview'));
-    await act(async () => {
-      rejectQuoteTokens(new Error('Quote tokens unavailable'));
-    });
     await userEvent.press(getByTestId(TokenDetailsIds.tab('security')));
 
-    expect(messenger).toHaveBeenCalledWith('SocialService:fetchQuoteTokens');
+    expect(getSocialRequestSpy()).toHaveBeenCalledWith(quoteTokensRequest);
     expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
     expect(getByTestId(SecurityTabSelectors.TAB)).toBeOnTheScreen();
   });
@@ -1063,9 +1041,9 @@ describeForPlatforms('TokenDetailsV1', () => {
   it('hides Feed for a stablecoin on the quote-token list', async () => {
     const solanaUsdc: CaipAssetType = `${SOLANA_MAINNET}/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`;
     setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
-    const messenger = serveQuoteTokens(
-      Promise.resolve({ ...QUOTE_TOKENS, stablecoins: [solanaUsdc] }),
-    );
+    setupOnlineSocial({
+      quoteTokens: { ...QUOTE_TOKENS, stablecoins: [solanaUsdc] },
+    });
     const { findByTestId, getByTestId, queryByTestId } =
       renderTokenDetailsV1View({
         socialEnabled: true,
@@ -1082,7 +1060,7 @@ describeForPlatforms('TokenDetailsV1', () => {
     await findByTestId(TokenDetailsIds.tabPage('overview'));
     await userEvent.press(getByTestId(TokenDetailsIds.tab('security')));
 
-    expect(messenger).toHaveBeenCalledWith('SocialService:fetchQuoteTokens');
+    expect(getSocialRequestSpy()).toHaveBeenCalledWith(quoteTokensRequest);
     expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
   });
 
@@ -1090,7 +1068,7 @@ describeForPlatforms('TokenDetailsV1', () => {
     const arbitrumToken: CaipAssetType =
       'eip155:42161/erc20:0x912ce59144191c1204e64559fe8253a0e49e6548';
     setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
-    serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+    setupOnlineSocial();
     const { findByTestId, getByTestId, queryByTestId } =
       renderTokenDetailsV1View({
         socialEnabled: true,

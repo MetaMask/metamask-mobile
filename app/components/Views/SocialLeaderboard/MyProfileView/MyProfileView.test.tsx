@@ -65,7 +65,8 @@ jest.mock('react-native-share', () => ({
   },
 }));
 
-jest.mock('../navigation/socialOgImageService', () => ({
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
   createSocialOgImage: jest
     .fn()
     .mockResolvedValue(

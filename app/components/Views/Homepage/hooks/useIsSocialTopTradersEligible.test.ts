@@ -4,7 +4,7 @@ import {
   type MySocialProfile,
   useMyProfile,
 } from '../../SocialLeaderboard/MyProfileView/hooks';
-import { hasRecentSocialTrade } from '../../../../util/social/socialActivityStorage';
+import { hasRecentSocialTrade } from '#app/components/UI/SocialLeaderboard/socialActivityStorage';
 import {
   evaluateIsSocialTopTradersEligible,
   useIsSocialTopTradersEligible,
@@ -14,8 +14,10 @@ jest.mock('../../SocialLeaderboard/MyProfileView/hooks', () => ({
   useMyProfile: jest.fn(),
 }));
 
-jest.mock('../../../../util/social/socialActivityStorage', () => ({
-  ...jest.requireActual('../../../../util/social/socialActivityStorage'),
+jest.mock('#app/components/UI/SocialLeaderboard/socialActivityStorage', () => ({
+  ...jest.requireActual(
+    '#app/components/UI/SocialLeaderboard/socialActivityStorage',
+  ),
   hasRecentSocialTrade: jest.fn(),
 }));
 
