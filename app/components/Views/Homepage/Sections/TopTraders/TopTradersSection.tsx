@@ -25,7 +25,6 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
-import { selectHasSocialV1Access } from '../../../../../selectors/featureFlagController/socialV1';
 import ErrorState from '../../components/ErrorState';
 import ViewMoreCard from '../../components/ViewMoreCard';
 import useHomeViewedEvent, {
@@ -181,7 +180,7 @@ const TopTradersSection = forwardRef<
     chains = SPOT_CHAINS,
   } = props;
   const sectionViewRef = useRef<View>(null);
-  const isSocialV1 = useSelector(selectHasSocialV1Access);
+  const isSocialV1 = useSelector(selectSocialLeaderboardEnabled);
   const { followWithSetup } = useFollowWithNotificationSetup({
     // A literal, not `SocialEvent.Screen.HOME_TOP_TRADERS`: importing the
     // Social analytics here would add another route-isolation exception.

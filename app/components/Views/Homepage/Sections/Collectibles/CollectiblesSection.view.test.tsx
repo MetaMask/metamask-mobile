@@ -10,7 +10,7 @@ import {
 } from '../../../../../../tests/component-view/renderers/collectibles';
 import { homepageSectionTitleTestId } from '../../Homepage.testIds';
 import { HomeSectionNames } from '../../hooks/useHomeViewedEvent';
-import { collectiblesTestIds } from '../../../../UI/Collectibles/Collectibles.testIds';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 
 describeForPlatforms('Collectibles on the wallet homepage', () => {
   const netInfo = NetInfo as unknown as typeof NetInfoMock;

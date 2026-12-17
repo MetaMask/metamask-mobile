@@ -100,6 +100,9 @@ describe('registerOutgoingRequestAnnotation', () => {
   });
 
   it.each([
+    ['ConnectHardwareWalletFlow', 'SelectHardwareWallet'],
+    ['ConnectQRHardwareFlow', 'ConnectQRHardware'],
+    ['ConnectLedgerFlow', 'LedgerConnect'],
     ['WalletTabHome', 'WalletView'],
     ['BrowserTabHome', 'BrowserView'],
     ['SettingsView', 'SettingsView'],

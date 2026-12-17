@@ -11547,7 +11547,6 @@
       "network_fee": "Taxa de rede",
       "bridge_fee": "Taxa do provedor de ponte",
       "provider_fee": "Taxa do provedor",
-      "lighter_fee": "Taxa da Lighter",
       "sending": "Enviando"
     },
     "title": {

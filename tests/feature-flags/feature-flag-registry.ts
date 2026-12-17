@@ -4364,6 +4364,25 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  earnMoneyEarningsTabVisibility: {
+    name: 'earnMoneyEarningsTabVisibility',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      premium: {
+        allocation: false,
+        apy: false,
+        earnings: false,
+      },
+      standard: {
+        allocation: true,
+        apy: true,
+        earnings: true,
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   earnMoneyDepositBrazeCampaignEnabled: {
     name: 'earnMoneyDepositBrazeCampaignEnabled',
     type: FeatureFlagType.Remote,
@@ -6451,37 +6470,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       },
     },
     status: FeatureFlagStatus.Deprecated,
-  },
-
-  socialAiTSA1122AbtestSocialBundleV1: {
-    name: 'socialAiTSA1122AbtestSocialBundleV1',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      versions: {
-        '8.21.0': [
-          {
-            scope: {
-              type: 'threshold',
-              value: 0,
-            },
-            thresholdName: 'control — 0%',
-            thresholdVersion: 2,
-            value: 'control',
-          },
-          {
-            scope: {
-              type: 'threshold',
-              value: 1,
-            },
-            thresholdName: 'treatment — 100%',
-            thresholdVersion: 2,
-            value: 'treatment',
-          },
-        ],
-      },
-    },
-    status: FeatureFlagStatus.Active,
   },
 
   socialAiTSA612AbtestQuickBuy: {
@@ -9936,25 +9924,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     productionDefault: {
       enabled: true,
       minimumVersion: '8.1.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
-  earnMoneyEarningsTabVisibility: {
-    name: 'earnMoneyEarningsTabVisibility',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      premium: {
-        allocation: false,
-        apy: false,
-        earnings: false,
-      },
-      standard: {
-        allocation: true,
-        apy: true,
-        earnings: true,
-      },
     },
     status: FeatureFlagStatus.Active,
   },

@@ -985,12 +985,17 @@ const EventMarketListContent = ({
       ListHeaderComponent={
         <Box>
           {children}
-          {tabs.length > 0 ? (
+          {/* One tab needs no bar; it still takes the bar's 16px gap, as the
+              first section has no divider above it. No tabs means no
+              content, so there is nothing to space. */}
+          {tabs.length > 1 ? (
             <EventMarketTabsBar
               tabs={tabs}
               activeIndex={tabs.findIndex((tab) => tab.key === activeTab)}
               onTabPress={(index) => setSelectedTab(tabs[index].key)}
             />
+          ) : tabs.length === 1 ? (
+            <Box testID={EventMarketListTestIds.TABS_GAP} className="mb-4" />
           ) : null}
         </Box>
       }

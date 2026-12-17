@@ -557,6 +557,7 @@ export const PerpsProMarketViewSelectorsIDs = {
   MARKET_PRICE: 'perps-pro-market-price',
   MARKET_PRICE_CHANGE: 'perps-pro-market-price-change',
   CHART_PANEL: 'perps-pro-market-chart-panel',
+  CHART_EDGE_GUARD: 'perps-pro-market-chart-edge-guard',
   CHART_CONTENT: 'perps-pro-market-chart-content',
   CHART_OHLCV: 'perps-pro-market-chart-ohlcv',
   CHART_SKELETON: 'perps-pro-market-chart-skeleton',
