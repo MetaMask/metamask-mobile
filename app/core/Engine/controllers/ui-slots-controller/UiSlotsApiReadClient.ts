@@ -1,6 +1,6 @@
 import type { UiSlotsScreenId } from './types';
 import { UI_SLOTS_REQUEST_TIMEOUT_MS } from './config';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 const encodeArtifactPart = (value: string): string =>
   encodeURIComponent(value).replace(

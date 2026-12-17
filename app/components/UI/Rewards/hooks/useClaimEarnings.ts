@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import { captureException } from '@sentry/react-native';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
 import type { RootState } from '../../../../reducers';

@@ -8,7 +8,7 @@ import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { toHex } from '@metamask/controller-utils';
 
 const mockGoBack = jest.fn();

@@ -25,7 +25,8 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { Hex, type CaipChainId } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import type { TrendingAsset } from '@metamask/assets-controllers';
 import TrendingTokenLogo from '../../Trending/components/TrendingTokenLogo';
 import Badge, {

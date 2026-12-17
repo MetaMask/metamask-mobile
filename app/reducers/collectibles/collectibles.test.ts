@@ -3,7 +3,7 @@ import { selectAllCollectiblesByChain } from './collectibles';
 import * as AccountsControllerSelectorsModule from '../../selectors/accountsController';
 import * as NFTControllerSelectorsModule from '../../selectors/nftController';
 import type { RootState } from '../index';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { Nft } from '@metamask/assets-controllers';
 
 jest.mock('../../selectors/accountsController');

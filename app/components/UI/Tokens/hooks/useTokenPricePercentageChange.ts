@@ -1,7 +1,8 @@
 import { useSelector } from 'react-redux';
 import { selectTokenMarketData } from '../../../../selectors/tokenRatesController';
 import { selectMultichainAssetsRates } from '../../../../selectors/multichain/multichain';
-import { CaipAssetType, Hex } from '@metamask/utils';
+import { CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import type { TokenI } from '../types';
 

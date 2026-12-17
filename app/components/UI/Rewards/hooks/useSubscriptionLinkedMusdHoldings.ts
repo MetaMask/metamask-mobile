@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import BigNumber from 'bignumber.js';
-import { Hex, parseCaipAccountId } from '@metamask/utils';
+import { parseCaipAccountId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   toMultichainAccountGroupId,
   toMultichainAccountWalletId,

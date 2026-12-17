@@ -1,5 +1,5 @@
 import type { AnalyticsEventProperties } from '@metamask/analytics-controller';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import type {
   PredictConfiguredVenue,
   PredictImplementation,

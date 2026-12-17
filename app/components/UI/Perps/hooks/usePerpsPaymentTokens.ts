@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { isEqual } from 'lodash';
 import { useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';

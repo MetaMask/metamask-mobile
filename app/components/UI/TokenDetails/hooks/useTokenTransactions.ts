@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { Hex, isHexAddress } from '@metamask/utils';
+import { isHexAddress } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import {
   TX_CONFIRMED,

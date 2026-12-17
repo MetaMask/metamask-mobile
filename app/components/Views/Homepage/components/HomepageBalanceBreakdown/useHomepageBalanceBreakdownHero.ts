@@ -8,7 +8,7 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { TextColor } from '@metamask/design-system-react-native';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getFormattedAmountChange,

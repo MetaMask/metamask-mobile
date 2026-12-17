@@ -11,7 +11,7 @@ import {
   type TransactionMeta,
   type TransactionBatchSingleRequest,
 } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import {

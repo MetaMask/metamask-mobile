@@ -1,7 +1,7 @@
 import { SignTypedDataVersion } from '@metamask/keyring-controller';
 import { query } from '@metamask/controller-utils';
 import EthQuery from '@metamask/eth-query';
-import { Hex, numberToHex } from '@metamask/utils';
+import { Hex, numberToHex } from '@metamask/byte-utils';
 import { ethers } from 'ethers';
 import {
   getAddress,

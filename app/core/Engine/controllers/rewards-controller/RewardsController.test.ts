@@ -37,7 +37,8 @@ import {
   type TradingFeeGrantResponseDto,
   type OptInStatusDto,
 } from './types';
-import type { CaipAccountId, Json } from '@metamask/utils';
+import type { CaipAccountId } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { base58 } from 'ethers/lib/utils';
 
 // Mock dependencies

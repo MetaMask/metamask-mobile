@@ -10,7 +10,7 @@ import {
   SeasonActivityTypeDto,
   BonusCodeEventPayload,
 } from '../../../../core/Engine/controllers/rewards-controller/types';
-import { isNullOrUndefined } from '@metamask/utils';
+import { isNullOrUndefined } from '@metamask/type-utils';
 import { formatUnits } from 'viem';
 import { formatWithThreshold } from '../../../../util/assets';
 import { PerpsEventType } from './eventConstants';

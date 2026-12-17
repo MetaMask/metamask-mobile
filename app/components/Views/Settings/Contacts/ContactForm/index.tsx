@@ -41,7 +41,7 @@ import type {
   MultichainNetworkConfiguration,
   SupportedCaipChainId,
 } from '@metamask/multichain-network-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type {
   NavigationProp,
   ParamListBase,

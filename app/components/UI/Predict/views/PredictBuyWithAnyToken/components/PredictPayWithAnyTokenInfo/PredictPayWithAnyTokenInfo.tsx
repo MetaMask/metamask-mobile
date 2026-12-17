@@ -10,7 +10,7 @@ import { useIsMoneyAccountPaymentOverride } from '../../../../../../Views/confir
 import { useTransactionPayToken } from '../../../../../../Views/confirmations/hooks/pay/useTransactionPayToken';
 import { MINIMUM_BET } from '../../../../constants/transactions';
 import { OrderPreview } from '../../../../types';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import EngineService from '../../../../../../../core/EngineService';
 import { getPredictBuyAllInCost } from '../../../../utils/orders';
 import { selectEvmAssetIdEncoder } from '../../../../../../../selectors/assets/assets-controller';

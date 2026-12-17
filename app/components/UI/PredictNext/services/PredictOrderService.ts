@@ -1,6 +1,6 @@
 import type { Messenger } from '@metamask/messenger';
 import type { DataServiceInvalidateQueriesAction } from '@metamask/base-data-service';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
 import { TraceName, TraceOperation } from '../../../../util/trace';

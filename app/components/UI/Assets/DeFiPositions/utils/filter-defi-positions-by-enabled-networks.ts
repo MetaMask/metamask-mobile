@@ -1,6 +1,7 @@
 import type { DeFiProtocolPositionGroup } from '@metamask/assets-controllers';
 import type { NetworkEnablementControllerState } from '@metamask/network-enablement-controller';
-import { Hex, KnownCaipNamespace } from '@metamask/utils';
+import { KnownCaipNamespace } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { getMaybeHexChainId } from '../../../../../util/bridge';
 
 /**

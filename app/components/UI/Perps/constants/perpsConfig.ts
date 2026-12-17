@@ -8,7 +8,7 @@
  * - UI-only configuration constants (layout, display, navigation)
  * - Mobile-specific exports (TokenI)
  */
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import {
   CHASE_ORDER_STATUS,
   HYPERLIQUID_TWAP_LIMITS,

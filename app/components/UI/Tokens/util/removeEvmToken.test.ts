@@ -1,7 +1,7 @@
 import { removeEvmToken } from './removeEvmToken';
 import NotificationManager from '../../../../core/NotificationManager';
 import Logger from '../../../../util/Logger';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
 import { TokenI } from '../types';
 

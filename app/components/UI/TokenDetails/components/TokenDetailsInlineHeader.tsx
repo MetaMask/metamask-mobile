@@ -1,5 +1,5 @@
 import type { TokenSecurityData } from '@metamask/assets-controllers';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { AnimationDuration } from '@metamask/design-tokens';
 import React, { useMemo, type ReactNode } from 'react';
 import type { LayoutChangeEvent } from 'react-native';

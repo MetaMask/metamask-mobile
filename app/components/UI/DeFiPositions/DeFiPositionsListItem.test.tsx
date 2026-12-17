@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { GroupedDeFiPositions } from '@metamask/assets-controllers';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import DeFiPositionsListItem from './DeFiPositionsListItem';
 import { backgroundState } from '../../../util/test/initial-root-state';

@@ -1,5 +1,5 @@
 import { strings } from '../../../../../locales/i18n';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import {
   getPerpsErrorCopy,
   isPerpsErrorCode as isPerpsErrorCodeValue,
