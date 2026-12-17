@@ -1,0 +1,21 @@
+diff --git a/jest-setup/index.js b/jest-setup/index.js
+index 10c6aeec2c7925c7889f242eed051ce83722c471..bf9fc15db983fbc7bd4e699c140e9c06eaee6da1 100644
+--- a/jest-setup/index.js
++++ b/jest-setup/index.js
+@@ -39,3 +39,16 @@ jest.mock('../lib/module/v3/detectors/HostGestureDetector', () =>
+ jest.mock('../lib/module/handlers/gestures/installUIRuntimeBindings', () =>
+   require('../lib/module/mocks/installUIRuntimeBindings')
+ );
++
++// The root-view presence check misfires when React replays an interrupted
++// render outside act (a detector inside a mounted root view can observe the
++// context default mid-replay), which tears down the whole test render root.
++// Disable it under Jest the same way the shipped disableRootViewCheck.js
++// preset does; production code keeps the check because __DEV__ gates it.
++jest.mock('../src/v3/detectors/useEnsureGestureHandlerRootView', () => ({
++  useEnsureGestureHandlerRootView: () => {},
++}));
++
++jest.mock('../lib/module/v3/detectors/useEnsureGestureHandlerRootView', () => ({
++  useEnsureGestureHandlerRootView: () => {},
++}));

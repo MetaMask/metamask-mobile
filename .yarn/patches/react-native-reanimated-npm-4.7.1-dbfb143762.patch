@@ -1,0 +1,186 @@
+diff --git a/lib/module/hook/useAnimatedReaction.js b/lib/module/hook/useAnimatedReaction.js
+index 1bcb86bfd4de0b8106f53cf4412baa216e7b4dd0..a82677dbca41b1c5e56908164485f77414748690 100644
+--- a/lib/module/hook/useAnimatedReaction.js
++++ b/lib/module/hook/useAnimatedReaction.js
+@@ -19,7 +19,7 @@ import { useAnimatedReactionBase } from "./useAnimatedReactionCommon.js";
+ // @ts-expect-error This overload is required by our API.
+ 
+ export function useAnimatedReaction(prepare, react, dependencies) {
+-  let inputs = prepare.__closure ?? [];
++  let inputs = Object.values(prepare.__closure ?? {});
+   if (!inputs.length && dependencies?.length) {
+     // let web work without Worklets Babel plugin
+     inputs = dependencies;
+diff --git a/lib/module/hook/useAnimatedReaction.native.js b/lib/module/hook/useAnimatedReaction.native.js
+index 080c6e366eff9bb8bfdcae5f38be604e6135bf1a..3642f2b2370c35c344021ddb84e48a3607ecbed3 100644
+--- a/lib/module/hook/useAnimatedReaction.native.js
++++ b/lib/module/hook/useAnimatedReaction.native.js
+@@ -23,7 +23,7 @@ export function useAnimatedReaction(prepare, react, _dependencies) {
+   if (__DEV__ && _dependencies !== undefined) {
+     logger.warnOnce('Dependencies should only be used on the web and are always ignored on native. Check DevTools to see the offending code.', 1);
+   }
+-  const inputs = prepare.__closure ?? [];
++  const inputs = Object.values(prepare.__closure ?? {});
+   useAnimatedReactionBase(prepare, react, undefined, inputs);
+ }
+ //# sourceMappingURL=useAnimatedReaction.native.js.map
+\ No newline at end of file
+diff --git a/lib/module/hook/useAnimatedReactionCommon.js b/lib/module/hook/useAnimatedReactionCommon.js
+index 970213e1b0e1027309a26d4475fe273c96c3f56d..e39bfbad5ced9156c07ea777b0d55d6f2b6b01f5 100644
+--- a/lib/module/hook/useAnimatedReactionCommon.js
++++ b/lib/module/hook/useAnimatedReactionCommon.js
+@@ -6,7 +6,7 @@ import { useSharedValue } from "./useSharedValue.js";
+ export function useAnimatedReactionBase(prepare, react, dependencies, inputs) {
+   const previous = useSharedValue(null);
+   if (dependencies === undefined) {
+-    dependencies = [...(prepare.__closure ?? []), ...(react.__closure ?? []), prepare.__workletHash, react.__workletHash];
++    dependencies = [...(Object.values(prepare.__closure ?? {})), ...(Object.values(react.__closure ?? {})), prepare.__workletHash, react.__workletHash];
+   } else {
+     dependencies = [...dependencies, prepare.__workletHash, react.__workletHash];
+   }
+diff --git a/lib/module/hook/useAnimatedStyle.js b/lib/module/hook/useAnimatedStyle.js
+index 343c584c8ad6840f5cf6a89b2b097af9cb1232d0..d0533bb5ff1bf9d8b832fd598452858e9d810079 100644
+--- a/lib/module/hook/useAnimatedStyle.js
++++ b/lib/module/hook/useAnimatedStyle.js
+@@ -121,7 +121,7 @@ function animatedStyleHandleToJSON() {
+ 
+ export function useAnimatedStyle(updater, dependencies, adapters, isAnimatedProps = false) {
+   const animatedUpdaterData = useRef(null);
+-  let inputs = updater.__closure ?? [];
++  let inputs = Object.values(updater.__closure ?? {});
+   if (!inputs.length && dependencies?.length) {
+     // let web work without a Babel plugin
+     inputs = dependencies;
+diff --git a/lib/module/hook/useAnimatedStyle.native.js b/lib/module/hook/useAnimatedStyle.native.js
+index 82564cdd17973458136d824a3609dffece41d6ba..537e0e292d9a4f825b4a9e150438c675eb7fc377 100644
+--- a/lib/module/hook/useAnimatedStyle.native.js
++++ b/lib/module/hook/useAnimatedStyle.native.js
+@@ -28,7 +28,7 @@ export function useAnimatedStyle(updater, _dependencies, adapters, isAnimatedPro
+     logger.warnOnce('Dependencies should only be used on the web and are always ignored on native. Check DevTools to see the offending code.', isAnimatedProps ? 2 : 1);
+   }
+   const animatedUpdaterData = useRef(null);
+-  const inputs = updater.__closure ?? [];
++  const inputs = Object.values(updater.__closure ?? {});
+   const adaptersArray = adapters ? Array.isArray(adapters) ? adapters : [adapters] : [];
+   const adaptersHash = adapters ? buildWorkletsHash(adaptersArray) : null;
+   const areAnimationsActive = useSharedValue(true);
+diff --git a/lib/module/hook/useDerivedValue.js b/lib/module/hook/useDerivedValue.js
+index 4d2696948303c864a7b7bbeaab6bfb1135a97c0a..c0d5ef4501425ba0019a2f1157bde31186ef9141 100644
+--- a/lib/module/hook/useDerivedValue.js
++++ b/lib/module/hook/useDerivedValue.js
+@@ -17,7 +17,7 @@ import { useDerivedValueBase } from "./useDerivedValueCommon.js";
+ // @ts-expect-error This overload is required by our API.
+ 
+ export function useDerivedValue(updater, dependencies) {
+-  let inputs = updater.__closure ?? [];
++  let inputs = Object.values(updater.__closure ?? {});
+   if (!inputs.length && dependencies?.length) {
+     // let web work without a Babel/SWC plugin
+     inputs = dependencies;
+diff --git a/lib/module/hook/useDerivedValue.native.js b/lib/module/hook/useDerivedValue.native.js
+index 8cbc7ab687fafd4b7c7c493609471595502ce32d..7ec737bf5a8053459a96c610ff501f429c8b95dd 100644
+--- a/lib/module/hook/useDerivedValue.native.js
++++ b/lib/module/hook/useDerivedValue.native.js
+@@ -21,7 +21,7 @@ export function useDerivedValue(updater, _dependencies) {
+   if (__DEV__ && _dependencies !== undefined) {
+     logger.warnOnce('Dependencies should only be used on the web and are always ignored on native. Check DevTools to see the offending code.', 1);
+   }
+-  const inputs = updater.__closure ?? [];
++  const inputs = Object.values(updater.__closure ?? {});
+   return useDerivedValueBase(updater, undefined, inputs);
+ }
+ //# sourceMappingURL=useDerivedValue.native.js.map
+\ No newline at end of file
+diff --git a/src/hook/useAnimatedReaction.native.ts b/src/hook/useAnimatedReaction.native.ts
+index ea5b229fe69246869e38ea5dd6d31f24916ae7f1..ed7956004b26c33af30d8198eca6c37a86ea5364 100644
+--- a/src/hook/useAnimatedReaction.native.ts
++++ b/src/hook/useAnimatedReaction.native.ts
+@@ -41,7 +41,7 @@ export function useAnimatedReaction<PreparedResult>(
+     );
+   }
+ 
+-  const inputs = prepare.__closure ?? [];
++  const inputs = Object.values(prepare.__closure ?? {});
+ 
+   useAnimatedReactionBase(prepare, react, undefined, inputs);
+ }
+diff --git a/src/hook/useAnimatedReaction.ts b/src/hook/useAnimatedReaction.ts
+index 21f34b6edc22488e01f2c974d28154d1d55b85f5..5fef76989d0354d27e77c0fcdba8e1e6938e6a06 100644
+--- a/src/hook/useAnimatedReaction.ts
++++ b/src/hook/useAnimatedReaction.ts
+@@ -33,7 +33,7 @@ export function useAnimatedReaction<PreparedResult>(
+   >,
+   dependencies?: DependencyList
+ ) {
+-  let inputs = prepare.__closure ?? [];
++  let inputs = Object.values(prepare.__closure ?? {});
+ 
+   if (!inputs.length && dependencies?.length) {
+     // let web work without Worklets Babel plugin
+diff --git a/src/hook/useAnimatedReactionCommon.ts b/src/hook/useAnimatedReactionCommon.ts
+index 58876fc2081bb64adf021dbafaac512609dffe78..91e3aab801303e44744ac74e773c622e91ccc2db 100644
+--- a/src/hook/useAnimatedReactionCommon.ts
++++ b/src/hook/useAnimatedReactionCommon.ts
+@@ -19,8 +19,8 @@ export function useAnimatedReactionBase<PreparedResult>(
+ 
+   if (dependencies === undefined) {
+     dependencies = [
+-      ...(prepare.__closure ?? []),
+-      ...(react.__closure ?? []),
++      ...(Object.values(prepare.__closure ?? {})),
++      ...(Object.values(react.__closure ?? {})),
+       prepare.__workletHash,
+       react.__workletHash,
+     ];
+diff --git a/src/hook/useAnimatedStyle.native.ts b/src/hook/useAnimatedStyle.native.ts
+index 2ae42a2c99d8fd96bf8d46796bbf37ec2969f5a0..354f0b665fb484899a4783ad7ab8b306aac940bc 100644
+--- a/src/hook/useAnimatedStyle.native.ts
++++ b/src/hook/useAnimatedStyle.native.ts
+@@ -55,7 +55,7 @@ export function useAnimatedStyle<Style extends DefaultStyle | AnimatedProps>(
+   }
+ 
+   const animatedUpdaterData = useRef<AnimatedUpdaterData | null>(null);
+-  const inputs = updater.__closure ?? [];
++  const inputs = Object.values(updater.__closure ?? {});
+   const adaptersArray = adapters
+     ? Array.isArray(adapters)
+       ? adapters
+diff --git a/src/hook/useAnimatedStyle.ts b/src/hook/useAnimatedStyle.ts
+index afdbec05812c9dda8ec7bcb3e1ff802b4fbcc1ad..eab5e4a06535edfe2401b52f07b41836aca447c1 100644
+--- a/src/hook/useAnimatedStyle.ts
++++ b/src/hook/useAnimatedStyle.ts
+@@ -198,7 +198,7 @@ export function useAnimatedStyle<Style extends DefaultStyle | AnimatedProps>(
+   | AnimatedStyleHandle<Style | AnimatedProps>
+   | JestAnimatedStyleHandle<Style | AnimatedProps> {
+   const animatedUpdaterData = useRef<AnimatedUpdaterData | null>(null);
+-  let inputs = updater.__closure ?? [];
++  let inputs = Object.values(updater.__closure ?? {});
+   if (!inputs.length && dependencies?.length) {
+     // let web work without a Babel plugin
+     inputs = dependencies;
+diff --git a/src/hook/useDerivedValue.native.ts b/src/hook/useDerivedValue.native.ts
+index 2307fea96e502bf3a937dcc8f9dd34cf4d2441b4..8e703a0fb99a9cd0777df88002606bac0a2e2648 100644
+--- a/src/hook/useDerivedValue.native.ts
++++ b/src/hook/useDerivedValue.native.ts
+@@ -37,7 +37,7 @@ export function useDerivedValue<Value>(
+     );
+   }
+ 
+-  const inputs = updater.__closure ?? [];
++  const inputs = Object.values(updater.__closure ?? {});
+ 
+   return useDerivedValueBase(updater, undefined, inputs);
+ }
+diff --git a/src/hook/useDerivedValue.ts b/src/hook/useDerivedValue.ts
+index 68985d885a5435436c6609b2befad5226c1aa3eb..ced6359d32ac8372b815b1e6fadadbf9b0cb6a2b 100644
+--- a/src/hook/useDerivedValue.ts
++++ b/src/hook/useDerivedValue.ts
+@@ -29,7 +29,7 @@ export function useDerivedValue<Value>(
+   updater: WorkletFunction<[], Value>,
+   dependencies?: DependencyList
+ ): DerivedValue<Value> {
+-  let inputs = updater.__closure ?? [];
++  let inputs = Object.values(updater.__closure ?? {});
+   if (!inputs.length && dependencies?.length) {
+     // let web work without a Babel/SWC plugin
+     inputs = dependencies;
