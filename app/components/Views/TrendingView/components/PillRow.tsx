@@ -6,10 +6,12 @@ import {
   BoxFlexDirection,
   FontWeight,
   Text,
-  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import CapsuleGlass, {
+  getCapsuleGlassTextColor,
+} from '../../../../component-library/components-temp/CapsuleGlass';
 
 export interface PillOption {
   key: string;
@@ -48,28 +50,30 @@ const PillRow: React.FC<PillRowProps> = ({
           {pills.map((pill) => {
             const isSelected = activeKey === pill.key;
             return (
-              <Pressable
+              <CapsuleGlass
                 key={pill.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => onSelect(pill.key)}
-                testID={`${testIdPrefix}-pill-${pill.key}`}
-                style={tw.style(
-                  'rounded-full px-[12px] py-2',
-                  isSelected ? 'bg-icon-default' : 'bg-muted',
-                )}
+                isSelected={isSelected}
+                className="h-9 px-0"
               >
-                <Text
-                  variant={TextVariant.BodyMd}
-                  fontWeight={FontWeight.Medium}
-                  color={
-                    isSelected ? TextColor.InfoInverse : TextColor.TextDefault
-                  }
-                  testID={`${testIdPrefix}-pill-label-${pill.key}`}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  onPress={() => onSelect(pill.key)}
+                  testID={`${testIdPrefix}-pill-${pill.key}`}
+                  style={tw.style(
+                    'h-9 flex-row items-center self-stretch overflow-hidden rounded-full px-3.5',
+                  )}
                 >
-                  {pill.name}
-                </Text>
-              </Pressable>
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    fontWeight={FontWeight.Medium}
+                    color={getCapsuleGlassTextColor(isSelected)}
+                    testID={`${testIdPrefix}-pill-label-${pill.key}`}
+                  >
+                    {pill.name}
+                  </Text>
+                </Pressable>
+              </CapsuleGlass>
             );
           })}
         </Box>
