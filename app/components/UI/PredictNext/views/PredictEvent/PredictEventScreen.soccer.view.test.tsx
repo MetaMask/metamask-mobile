@@ -9,7 +9,7 @@ import {
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import Engine from '../../../../../core/Engine';
 import { escapeRegExp } from 'lodash';
-import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, within } from '@testing-library/react-native';
 import kalshiSoccerMatch from '../../contracts/v1/fixtures/kalshi-soccer-match.json';
 import { parsePredictEvent } from '../../contracts/v1/marketData';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
@@ -378,14 +378,16 @@ describe('PredictEventScreen soccer match', () => {
   });
 
   describe('game lines', () => {
-    it('titles the tab and lists Match result, Total goals, Goal spread and Both teams to score in order', async () => {
+    it('lists Match result, Total goals, Goal spread and Both teams to score in order without a tab bar', async () => {
       const { view } = await renderMatch();
 
-      await waitFor(() =>
-        expect(
-          view.getByTestId(EventMarketListTestIds.layoutTab('game_lines')),
-        ).toHaveTextContent(/^Game Lines/u),
+      // One Game Lines tab: the sections show without a tab bar.
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.section('moneyline'),
       );
+      expect(
+        view.queryByTestId(EventMarketListTestIds.TABS),
+      ).not.toBeOnTheScreen();
       const sections = view.getAllByTestId(
         testIdsStartingWith(EventMarketLayoutSectionTestIds.section('')),
       );
