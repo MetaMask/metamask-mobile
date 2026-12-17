@@ -16,9 +16,9 @@ import {
   listBundledAuthenticationProfiles,
   type VenueAuthenticationProfile,
 } from '../auth/venueAuthProfiles';
+import { VENUE_SIGNING_LANES } from '../auth/venueProfileContract';
 import {
   resolveVenueProfile,
-  VENUE_PROFILE_ID,
   venueProfileSha256,
 } from '../auth/venueSigningProfiles';
 import { RemoteVenueProfileClient } from '../auth/RemoteVenueProfileClient';
@@ -28,6 +28,8 @@ import {
   VenueProfilePreviewExpiredError,
 } from '../adapters/remote/signedVenueCall';
 import { TemplateError } from '../auth/signing/profileTemplates';
+
+const DEMO_PROFILE_ID = VENUE_SIGNING_LANES.demo.v1ProfileId;
 
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
@@ -165,7 +167,7 @@ const installRefreshableVenueProfileFixture = () => {
         : JSON.stringify({ ...JSON.parse(TEST_VENUE_PROFILE_RAW), version }),
     );
   const getSigningProfile = jest.fn(async () => ({
-    id: VENUE_PROFILE_ID,
+    id: DEMO_PROFILE_ID,
     version: 1,
   }));
   const resolver = installVenueProfileFixture({ client, getSigningProfile });
@@ -509,7 +511,7 @@ describe('PredictDeviceAuthService.signOperation', () => {
     );
     expect(envelope).toMatchObject({
       profile: {
-        id: VENUE_PROFILE_ID,
+        id: DEMO_PROFILE_ID,
         version: 1,
         sha256: venueProfileSha256(TEST_VENUE_PROFILE_RAW),
       },
@@ -583,7 +585,7 @@ describe('PredictDeviceAuthService.signOperation', () => {
       outcome: 'not_placed',
     };
     const send = jest.fn(async () => {
-      getSigningProfile.mockResolvedValue({ id: VENUE_PROFILE_ID, version: 2 });
+      getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
       return response;
     });
 
@@ -722,7 +724,7 @@ describe('PredictDeviceAuthService.signOperation', () => {
       ),
     ).toMatchObject({
       profile: {
-        id: VENUE_PROFILE_ID,
+        id: DEMO_PROFILE_ID,
         version: 1,
         sha256: venueProfileSha256(TEST_VENUE_PROFILE_RAW),
       },
@@ -800,7 +802,7 @@ describe('PredictDeviceAuthService.signOperation', () => {
 
   it('acquires a cold signing profile before rendering the preview', async () => {
     const getSigningProfile = jest.fn(async () => ({
-      id: VENUE_PROFILE_ID,
+      id: DEMO_PROFILE_ID,
       version: 1,
     }));
     installVenueProfileFixture({ cached: false, getSigningProfile });
@@ -1057,7 +1059,7 @@ describe('PredictDeviceAuthService revocation races', () => {
       await started.promise;
       fetchRevoked.mockResolvedValueOnce({
         status: 'modified',
-        raw: JSON.stringify({ id: VENUE_PROFILE_ID, revokedVersions: [1] }),
+        raw: JSON.stringify({ id: DEMO_PROFILE_ID, revokedVersions: [1] }),
       });
       await resolver.refresh();
       a2t.resolve('opaque-a2t');
@@ -1083,7 +1085,7 @@ describe('PredictDeviceAuthService revocation races', () => {
     await started.promise;
     fetchRevoked.mockResolvedValueOnce({
       status: 'modified',
-      raw: JSON.stringify({ id: VENUE_PROFILE_ID, revokedVersions: [1] }),
+      raw: JSON.stringify({ id: DEMO_PROFILE_ID, revokedVersions: [1] }),
     });
     await resolver.refresh();
     write.resolve(true);
@@ -1111,7 +1113,7 @@ describe('PredictDeviceAuthService revocation races', () => {
       await started.promise;
       fetchRevoked.mockResolvedValueOnce({
         status: 'modified',
-        raw: JSON.stringify({ id: VENUE_PROFILE_ID, revokedVersions: [1] }),
+        raw: JSON.stringify({ id: DEMO_PROFILE_ID, revokedVersions: [1] }),
       });
       await resolver.refresh();
       signature.resolve(new Uint8Array(64).fill(7));

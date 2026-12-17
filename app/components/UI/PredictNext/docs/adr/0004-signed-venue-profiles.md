@@ -2,7 +2,7 @@
 
 The phone signs every Venue request with its device key, under a signing profile that ships with the app. For trading reads, the Predict API proposes the one venue GET a route needs; the phone checks it against its profile copy, signs, and re-calls the route naming the GET it signed; the API checks, verifies and relays. Reconciliation persists operation-bound scan progress; ordinary portfolio reads are stateless. For mutations, the phone renders the request from its profile and signs the rendered bytes; the Predict API never builds a Venue request body.
 
-Status: accepted, 2026-11-09; partly superseded by [ADR-0005](./0005-remote-venue-profiles.md) (2026-11-20), which replaces the signed, bundled document and its keys with readable JSON from mm-config-registry. The read/mutation model, envelope, invalidity and reconciliation rules below still stand. Implements the trading half of PRED-1372. Replaces the trading portions of [ADR-0003](./0003-backend-driven-venue-authentication.md); onboarding keeps ADR-0003's backend-built request model until Universal KYC replaces those temporary, demo-only flows.
+Status: accepted, 2026-11-09; partly superseded by [ADR-0005](./0005-remote-venue-profiles.md) (2026-11-20), which replaces the signed, bundled document and its keys with readable JSON from mm-config-registry. The read/mutation model, envelope, invalidity and reconciliation rules below still stand. Implements the trading half of PRED-1372. Replaces the trading portions of [ADR-0003](./0003-backend-driven-venue-authentication.md); onboarding keeps ADR-0003's backend-built request model until Universal KYC replaces those temporary flows.
 
 ## Context
 
@@ -61,7 +61,7 @@ even if a caller presents the approval event again.
 - The Engine Order client delegates `PredictDeviceAuthService:signRead` alongside mutation signing so receipt observation and reconciliation scans use the same read-signing boundary as portfolio reads.
 - The Predict API owns two read lanes: bearer (preview, onboarding probes) and proposed-signed (trading reads and reconciliation scans). Both are allowlisted from the same profile document.
 - The profile's readable source (`kalshi-trading-1.profile.json` in predict-api) is reviewed in git; `yarn venue-profile:sign` produces the document, and parity tests in predict-api pin the payload to that source.
-- Onboarding flows still run on ADR-0003's model and the `v:2` envelope; they are temporary and demo-only, and Universal KYC replaces them.
+- Onboarding flows still run on ADR-0003's model and the lane-pinned `v:2` envelope (demo or production); they are temporary, and Universal KYC replaces them.
 - Temporary account-not-enabled handling is connected to the actual order flow's
   cached readiness gate; invalidating that readiness reopens onboarding. It is
   not an unused parallel hook or a second adapter composition root.

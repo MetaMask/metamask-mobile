@@ -13,6 +13,7 @@ import type {
 } from '../../auth/signing/signOperationTypes';
 import { KalshiRemoteAdapter } from './KalshiRemoteAdapter';
 import { VenueProfilePreviewExpiredError } from './signedVenueCall';
+import { VENUE_SIGNING_LANES } from '../../auth/venueProfileContract';
 import {
   setVenueProfileResolverForTesting,
   VenueProfileResolver,
@@ -1326,7 +1327,11 @@ describe('KalshiRemoteAdapter', () => {
 
     it('recovers buy sizing after an initially unavailable profile without trusting returned-preview drift', async () => {
       adapter.trading.invalidatePreviews();
-      setVenueProfileResolverForTesting(new VenueProfileResolver());
+      setVenueProfileResolverForTesting(
+        new VenueProfileResolver({
+          profileId: VENUE_SIGNING_LANES.demo.v1ProfileId,
+        }),
+      );
       const preview = await adapter.trading.previewOrder(previewParams);
 
       await expect(

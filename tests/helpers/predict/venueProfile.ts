@@ -1,5 +1,5 @@
 import { RemoteVenueProfileClient } from '../../../app/components/UI/PredictNext/auth/RemoteVenueProfileClient';
-import { VENUE_PROFILE_ID } from '../../../app/components/UI/PredictNext/auth/venueProfileContract';
+import { VENUE_SIGNING_LANES } from '../../../app/components/UI/PredictNext/auth/venueProfileContract';
 import { VenueProfileStore } from '../../../app/components/UI/PredictNext/auth/venueProfileStore';
 import {
   setVenueProfileResolverForTesting,
@@ -10,6 +10,8 @@ import {
   TEST_VENUE_PROFILE_RAW,
   TEST_VENUE_REVOKED_RAW,
 } from '../../fixtures/predict/venueProfiles';
+
+const DEMO_PROFILE_ID = VENUE_SIGNING_LANES.demo.v1ProfileId;
 
 /** Installs a fresh cached profile and an isolated registry response. The
  * profile is v1 unless `profileRaw` names another published version. */
@@ -49,6 +51,7 @@ export const installVenueProfileFixture = (
     } as unknown as Response;
   };
   const resolver = new VenueProfileResolver({
+    profileId: DEMO_PROFILE_ID,
     client:
       options.client ??
       new RemoteVenueProfileClient({
@@ -59,7 +62,7 @@ export const installVenueProfileFixture = (
       }),
     store: new VenueProfileStore({
       environment: 'dev',
-      profileId: VENUE_PROFILE_ID,
+      profileId: DEMO_PROFILE_ID,
       storage: {
         getItem: async () => cached,
         setItem: async (_key, value) => {
@@ -72,7 +75,7 @@ export const installVenueProfileFixture = (
     }),
     getSigningProfile:
       options.getSigningProfile ??
-      (async () => ({ id: VENUE_PROFILE_ID, version })),
+      (async () => ({ id: DEMO_PROFILE_ID, version })),
   });
   setVenueProfileResolverForTesting(resolver);
   return resolver;

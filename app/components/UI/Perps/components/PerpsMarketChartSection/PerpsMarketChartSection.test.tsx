@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   Box,
@@ -17,16 +17,16 @@ import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller/constants';
-import type { PerpsAdvancedChartProps } from '../../../components/PerpsAdvancedChart/PerpsAdvancedChart';
-import { CandlePeriodSelector as PerpsCandlePeriodSelector } from '../../../../Charts/CandlePeriodSelector';
-import type { PerpsChartFullscreenModalProps } from '../../../components/PerpsChartFullscreenModal/PerpsChartFullscreenModal';
-import type { OhlcData } from '../../../components/TradingViewChart';
-import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
-import { playSelection } from '../../../../../../util/haptics';
-import PerpsProChartPanel from './PerpsProChartPanel';
+import type { PerpsAdvancedChartProps } from '../PerpsAdvancedChart/PerpsAdvancedChart';
+import { CandlePeriodSelector as PerpsCandlePeriodSelector } from '../../../Charts/CandlePeriodSelector';
+import type { PerpsChartFullscreenModalProps } from '../PerpsChartFullscreenModal/PerpsChartFullscreenModal';
+import type { OhlcData } from '../TradingViewChart';
+import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
+import { playSelection } from '../../../../../util/haptics';
+import PerpsMarketChartSection from './PerpsMarketChartSection';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import Routes from '../../../../../../constants/navigation/Routes';
+import Routes from '../../../../../constants/navigation/Routes';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -42,10 +42,11 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => false),
 }));
 
-jest.mock('../../../../../../util/haptics');
+jest.mock('../../../../../util/haptics');
 
 interface MockLivePriceHeaderProps {
   currentPrice: number;
+  size?: string;
   testIDPrice?: string;
   testIDChange?: string;
 }
@@ -123,44 +124,44 @@ const mockOnVisibleCandleCountChange = jest.fn((count: number) => {
   mockVisibleCandleCount = count;
 });
 
-jest.mock('../../../hooks/usePerpsEventTracking', () => ({
+jest.mock('../../hooks/usePerpsEventTracking', () => ({
   usePerpsEventTracking: () => ({ track: mockTrack }),
 }));
 
-jest.mock('../../../hooks/usePerpsProChartExpanded', () => ({
+jest.mock('../../hooks/usePerpsProChartExpanded', () => ({
   usePerpsProChartExpanded: () => mockUsePerpsProChartExpanded(),
 }));
 
-jest.mock('../../../hooks/usePerpsVisibleCandleCount', () => ({
+jest.mock('../../hooks/usePerpsVisibleCandleCount', () => ({
   usePerpsVisibleCandleCount: () => ({
     visibleCandleCount: mockVisibleCandleCount,
     onVisibleCandleCountChange: mockOnVisibleCandleCountChange,
   }),
 }));
 
-jest.mock('../../../hooks/stream/usePerpsLiveCandles', () => ({
+jest.mock('../../hooks/stream/usePerpsLiveCandles', () => ({
   usePerpsLiveCandles: (params: unknown) => mockUsePerpsLiveCandles(params),
 }));
 
-jest.mock('../../../hooks/stream/usePerpsLiveOrders', () => ({
+jest.mock('../../hooks/stream/usePerpsLiveOrders', () => ({
   usePerpsLiveOrders: (params: unknown) => mockUsePerpsLiveOrders(params),
 }));
 
-jest.mock('../../../hooks/useHasExistingPosition', () => ({
+jest.mock('../../hooks/useHasExistingPosition', () => ({
   useHasExistingPosition: (params: unknown) =>
     mockUseHasExistingPosition(params),
 }));
 
-jest.mock('../../../hooks/useIsPriceDeviatedAboveThreshold', () => ({
+jest.mock('../../hooks/useIsPriceDeviatedAboveThreshold', () => ({
   useIsPriceDeviatedAboveThreshold: (symbol: string) =>
     mockUsePriceDeviation(symbol),
 }));
 
-jest.mock('../../../hooks', () => ({
+jest.mock('../../hooks', () => ({
   usePerpsMarketData: (params: unknown) => mockUsePerpsMarketData(params),
 }));
 
-jest.mock('../../../components/PerpsAdvancedChart/PerpsAdvancedChart', () => ({
+jest.mock('../PerpsAdvancedChart/PerpsAdvancedChart', () => ({
   __esModule: true,
   default: (props: PerpsAdvancedChartProps) => {
     const ReactActual = jest.requireActual('react');
@@ -172,26 +173,23 @@ jest.mock('../../../components/PerpsAdvancedChart/PerpsAdvancedChart', () => ({
   },
 }));
 
-jest.mock('../../../components/LivePriceDisplay/LivePriceHeader', () => ({
+jest.mock('../LivePriceDisplay/LivePriceHeader', () => ({
   __esModule: true,
   default: (props: MockLivePriceHeaderProps) => mockLivePriceHeader(props),
 }));
 
-jest.mock(
-  '../../../components/PerpsChartFullscreenModal/PerpsChartFullscreenModal',
-  () => ({
-    __esModule: true,
-    default: (props: PerpsChartFullscreenModalProps) =>
-      mockFullscreenModal(props),
-  }),
-);
+jest.mock('../PerpsChartFullscreenModal/PerpsChartFullscreenModal', () => ({
+  __esModule: true,
+  default: (props: PerpsChartFullscreenModalProps) =>
+    mockFullscreenModal(props),
+}));
 
-jest.mock('../../../components/PerpsOHLCVBar', () => ({
+jest.mock('../PerpsOHLCVBar', () => ({
   __esModule: true,
   default: (props: { testID?: string }) => mockPerpsOHLCVBar(props),
 }));
 
-jest.mock('../../../components/PerpsPriceDeviationWarning', () => ({
+jest.mock('../PerpsPriceDeviationWarning', () => ({
   __esModule: true,
   default: (props: { testID?: string }) =>
     mockPerpsPriceDeviationWarning(props),
@@ -213,7 +211,47 @@ const getLastFullscreenModalProps = () => {
   return lastCall[0];
 };
 
-type PerpsProChartPanelProps = React.ComponentProps<typeof PerpsProChartPanel>;
+const PRO_TEST_IDS = {
+  summary: PerpsProMarketViewSelectorsIDs.MARKET_SUMMARY,
+  price: PerpsProMarketViewSelectorsIDs.MARKET_PRICE,
+  priceChange: PerpsProMarketViewSelectorsIDs.MARKET_PRICE_CHANGE,
+  priceAlertsButton: PerpsProMarketViewSelectorsIDs.CHART_PRICE_ALERTS_BUTTON,
+  toggleButton: PerpsProMarketViewSelectorsIDs.CHART_TOGGLE_BUTTON,
+  panel: PerpsProMarketViewSelectorsIDs.CHART_PANEL,
+  content: PerpsProMarketViewSelectorsIDs.CHART_CONTENT,
+  nav: PerpsProMarketViewSelectorsIDs.CHART_NAV,
+  periodSelector: PerpsProMarketViewSelectorsIDs.CHART_PERIOD_SELECTOR,
+  fullscreenButton: PerpsProMarketViewSelectorsIDs.CHART_FULLSCREEN_BUTTON,
+  ohlcv: PerpsProMarketViewSelectorsIDs.CHART_OHLCV,
+  skeleton: PerpsProMarketViewSelectorsIDs.CHART_SKELETON,
+  priceDeviationWarning:
+    PerpsProMarketViewSelectorsIDs.CHART_PRICE_DEVIATION_WARNING,
+  edgeGuard: PerpsProMarketViewSelectorsIDs.CHART_EDGE_GUARD,
+};
+
+type PerpsProChartPanelProps = Omit<
+  React.ComponentProps<typeof PerpsMarketChartSection>,
+  'testIDs' | 'errorBoundaryLabel'
+> &
+  Partial<
+    Pick<
+      React.ComponentProps<typeof PerpsMarketChartSection>,
+      'collapsible' | 'chartResetKey'
+    >
+  >;
+
+/** The section as the Pro screen mounts it. */
+const PerpsProChartPanel = ({
+  collapsible = true,
+  ...props
+}: PerpsProChartPanelProps) => (
+  <PerpsMarketChartSection
+    collapsible={collapsible}
+    testIDs={PRO_TEST_IDS}
+    errorBoundaryLabel="PerpsProMarketChart"
+    {...props}
+  />
+);
 
 const renderChartPanel = (overrides: Partial<PerpsProChartPanelProps> = {}) =>
   render(
@@ -232,7 +270,7 @@ const renderChartPanel = (overrides: Partial<PerpsProChartPanelProps> = {}) =>
     />,
   );
 
-describe('PerpsProChartPanel', () => {
+describe('PerpsMarketChartSection (Pro configuration)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockVisibleCandleCount = 30;
@@ -262,6 +300,32 @@ describe('PerpsProChartPanel', () => {
       isChartExpanded: true,
       setChartExpanded: mockSetChartExpanded,
     });
+  });
+
+  it('hides the collapse toggle and keeps the chart expanded when not collapsible', () => {
+    mockUsePerpsProChartExpanded.mockReturnValue({
+      isChartExpanded: false,
+      setChartExpanded: mockSetChartExpanded,
+    });
+
+    const { queryByTestId, getByTestId } = renderChartPanel({
+      collapsible: false,
+    });
+
+    expect(
+      queryByTestId(PerpsProMarketViewSelectorsIDs.CHART_TOGGLE_BUTTON),
+    ).not.toBeOnTheScreen();
+    expect(
+      getByTestId(PerpsProMarketViewSelectorsIDs.CHART_PANEL),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the collapse toggle when collapsible', () => {
+    const { getByTestId } = renderChartPanel({ collapsible: true });
+
+    expect(
+      getByTestId(PerpsProMarketViewSelectorsIDs.CHART_TOGGLE_BUTTON),
+    ).toBeOnTheScreen();
   });
 
   it('forwards fresh Lightweight delivery revisions', () => {
@@ -465,6 +529,34 @@ describe('PerpsProChartPanel', () => {
     );
   });
 
+  it('renders the summary header above the price summary', () => {
+    renderChartPanel({
+      summaryHeader: <Text testID="summary-header">Other exchange</Text>,
+    });
+
+    expect(screen.getByTestId('summary-header')).toBeOnTheScreen();
+  });
+
+  it('measures the summary header together with the price row', () => {
+    const onSummaryLayout = jest.fn();
+    renderChartPanel({
+      onSummaryLayout,
+      summaryHeader: <Text testID="summary-header">Other exchange</Text>,
+    });
+
+    fireEvent(screen.getByTestId('summary-header'), 'layout', {
+      nativeEvent: { layout: { height: 140, width: 390, x: 0, y: 0 } },
+    });
+
+    expect(onSummaryLayout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nativeEvent: expect.objectContaining({
+          layout: expect.objectContaining({ height: 140 }),
+        }),
+      }),
+    );
+  });
+
   it('reports the market summary height for the header crossfade', () => {
     const onSummaryLayout = jest.fn();
 
@@ -629,6 +721,22 @@ describe('PerpsProChartPanel', () => {
 
     expect(mockLivePriceHeader).toHaveBeenLastCalledWith(
       expect.objectContaining({ currentPrice: 50500 }),
+    );
+  });
+
+  it('renders the prominent price header by default', () => {
+    renderChartPanel();
+
+    expect(mockLivePriceHeader).toHaveBeenLastCalledWith(
+      expect.objectContaining({ size: 'prominent' }),
+    );
+  });
+
+  it('renders the large price header when summarySize is large', () => {
+    renderChartPanel({ summarySize: 'large' });
+
+    expect(mockLivePriceHeader).toHaveBeenLastCalledWith(
+      expect.objectContaining({ size: 'large' }),
     );
   });
 
@@ -995,6 +1103,26 @@ describe('PerpsProChartPanel', () => {
         expect.objectContaining({ currentPrice: 50500 }),
       );
     });
+  });
+
+  it('derives the price-alerts market id from the section provider, not stale market data', () => {
+    jest.mocked(useSelector).mockReturnValue(true);
+    mockUsePerpsMarketData.mockReturnValue({
+      marketData: { name: 'BTC', szDecimals: 2, providerId: 'hyperliquid' },
+    });
+
+    renderChartPanel({ providerId: 'lighter' });
+
+    fireEvent.press(
+      screen.getByTestId(
+        PerpsProMarketViewSelectorsIDs.CHART_PRICE_ALERTS_BUTTON,
+      ),
+    );
+
+    expect(useNavigation().navigate).toHaveBeenCalledWith(
+      Routes.PERPS.PRICE_ALERTS,
+      expect.objectContaining({ marketId: 'btc-lighter-mainnet' }),
+    );
   });
 
   it('navigates to price alerts with szDecimals from market data', () => {

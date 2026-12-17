@@ -1,7 +1,8 @@
 # Remote venue profiles: readable JSON in the registry, exact bytes pinned by hash
 
 Status: accepted, 2026-11-20; amended for per-environment venue profiles,
-2026-11-23, and registry-only signing profiles, 2026-11-26. Supersedes the signed-document and bundled-copy
+2026-11-23, registry-only signing profiles, 2026-11-26, and lane-pinned
+production signing profiles, 2026-12-16. Supersedes the signed-document and bundled-copy
 parts of [ADR-0004](./0004-signed-venue-profiles.md). ADR-0004's read/mutation
 model, envelope, invalidity and reconciliation rules stand.
 
@@ -85,8 +86,11 @@ phone's code checks before it signs.
    predict-api rejects a missing or mismatched hash as
    `venue_authorization_invalid`. The build ceiling allows payload and read
    paths under `/trade-api/`; its other rules remain unchanged: profile id
-   `kalshi-demo-signing`, venue `kalshi`, DSL `dsl-1`, implemented intents, and
-   the `binary-limit-order-v1` invariant for `order.place`. Unknown top-level
+   `kalshi-demo-signing` with authority `demo-api.kalshi.co`, or
+   `kalshi-prod-signing` with authority `api.elections.kalshi.com`; each id
+   accepts only its matching authority, venue `kalshi`, DSL `dsl-1`,
+   implemented intents, and the `binary-limit-order-v1` invariant for
+   `order.place`. Unknown top-level
    keys are ignored; an unknown condition fails the copy. Refresh cadence is
    unchanged: the phone refreshes on entry and foreground after 15 minutes
    (skipped only on a known offline network tier), once after a
