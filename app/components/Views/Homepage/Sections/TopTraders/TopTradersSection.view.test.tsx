@@ -14,6 +14,7 @@
 
 import '../../../../../../tests/component-view/mocks';
 import {
+  disposeHomeTopTradersSectionQueryClient,
   renderHomeTopTradersSection,
   restoreHomeTopTradersSectionStore,
   stubHomepageSectionMeasurement,
@@ -69,6 +70,11 @@ const [alpha, beta, gamma] = mockLeaderboardTraders;
 
 const cardId = getTopTraderCardTestId;
 
+/** The React Query key of the notification preferences read (see `useNotificationStoragePreferences`). */
+const NOTIFICATION_PREFERENCES_QUERY_KEY = [
+  'AuthenticatedUserStorageService:getNotificationPreferences',
+];
+
 const abTestOverrides = (
   flags: Record<string, { enabled: boolean; minimumVersion: string }>,
 ) => ({
@@ -105,6 +111,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
   afterEach(() => {
     restoreHomeTopTradersSectionStore();
+    disposeHomeTopTradersSectionQueryClient();
     clearLeaderboardApiMock();
     measurementSpy.mockRestore();
     resetFollowToggleSharedStateForTests();
@@ -429,18 +436,18 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     setupLeaderboardApiMock({
       notificationPrefs: { pushEnabled: false, inAppEnabled: false },
     });
-    renderHomeTopTradersSection(
+    const { queryClient } = renderHomeTopTradersSection(
       [{ name: Routes.SOCIAL.TRADING_SIGNALS_SETUP }],
       { presetOptions: { linkedSocialProfile: true } },
     );
     await findAlphaCard();
-    // Setup reads the notification preferences before it decides what to open.
-    // A follow that settles while that read is still loading skips setup, so
-    // wait for the read to start before pressing Follow.
+    // Setup reads the notification preferences before it decides what to open,
+    // and a Follow pressed while that read is loading skips setup. Wait for the
+    // read to succeed so the press sees the loaded state.
     await waitFor(() =>
       expect(
-        getLeaderboardMessengerSpy().mock.calls.map(([action]) => action),
-      ).toContain('AuthenticatedUserStorageService:getNotificationPreferences'),
+        queryClient.getQueryState(NOTIFICATION_PREFERENCES_QUERY_KEY)?.status,
+      ).toBe('success'),
     );
 
     await act(async () => {

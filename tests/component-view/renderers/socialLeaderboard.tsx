@@ -17,6 +17,7 @@ import { SolAccountType, SolScope } from '@metamask/keyring-api';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import {
+  createManagedQueryClient,
   getRouteProbeTestId,
   renderComponentViewScreen,
   renderScreenWithRoutes,
@@ -264,6 +265,7 @@ export function bindReduxServiceToStore(store: unknown): () => void {
 }
 
 let restoreHomeTopTradersReduxStore: (() => void) | undefined;
+let disposeHomeTopTradersQueryClient: (() => void) | undefined;
 
 /**
  * Puts back the `ReduxService.store` that was current before the last
@@ -272,6 +274,16 @@ let restoreHomeTopTradersReduxStore: (() => void) | undefined;
  */
 export function restoreHomeTopTradersSectionStore(): void {
   restoreHomeTopTradersReduxStore?.();
+}
+
+/**
+ * Disposes the QueryClient of the last `renderHomeTopTradersSection` call, so
+ * an in-flight request cannot reach the messenger after the test ends. Call
+ * from `afterEach`.
+ */
+export function disposeHomeTopTradersSectionQueryClient(): void {
+  disposeHomeTopTradersQueryClient?.();
+  disposeHomeTopTradersQueryClient = undefined;
 }
 
 /**
@@ -312,11 +324,19 @@ export function renderHomeTopTradersSection(
     </HomepageScrollContext.Provider>
   );
 
+  // Caller-owned client, so the test can wait on the notification preferences
+  // query. Dispose the previous render's client before creating this one.
+  disposeHomeTopTradersSectionQueryClient();
+  const managedQueryClient = createManagedQueryClient();
+  disposeHomeTopTradersQueryClient = managedQueryClient.dispose;
+
   const result = renderScreenWithRoutes(
     HomeTopTradersSectionScreen,
     { name: HOMEPAGE_SECTION_ROUTE },
     extraRoutes,
     { state },
+    undefined,
+    managedQueryClient.client,
   );
   restoreHomeTopTradersSectionStore();
   const restoreStore = bindReduxServiceToStore(result.store);
@@ -324,7 +344,7 @@ export function renderHomeTopTradersSection(
     restoreHomeTopTradersReduxStore = undefined;
     restoreStore();
   };
-  return result;
+  return { ...result, queryClient: managedQueryClient.client };
 }
 
 /** Second EVM account for onboarding tests that pick a non-default row. */
