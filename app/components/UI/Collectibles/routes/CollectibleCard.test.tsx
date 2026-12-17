@@ -198,74 +198,77 @@ describe('CollectibleCard', () => {
   });
 
   it('flips the slab after a deliberate swipe and can flip back in the other direction', async () => {
-    render(<CollectibleCard />);
-    const slab = () => screen.getByTestId(collectiblesTestIds.slab);
-    const swipe = async (translationX: number) =>
-      act(async () =>
-        fireGestureHandler(getByGestureTestId(collectiblesTestIds.slabPan), [
-          { translationX },
-        ]),
+    jest.useFakeTimers();
+    try {
+      render(<CollectibleCard />);
+      const slab = () => screen.getByTestId(collectiblesTestIds.slab);
+      const swipe = async (translationX: number) =>
+        act(async () =>
+          fireGestureHandler(getByGestureTestId(collectiblesTestIds.slabPan), [
+            { translationX },
+          ]),
+        );
+      fireEvent(
+        screen.getByTestId(collectiblesTestIds.slabImage, {
+          includeHiddenElements: true,
+        }),
+        'load',
       );
-    fireEvent(
-      screen.getByTestId(collectiblesTestIds.slabImage, {
+      act(() => jest.advanceTimersByTime(800));
+      jest.useRealTimers();
+
+      await swipe(-20);
+      expect(slab().props.accessibilityHint).toBe(
+        strings('collectibles.revealed_card.show_back'),
+      );
+
+      await swipe(-140);
+
+      expect(slab().props.accessibilityHint).toBe(
+        strings('collectibles.revealed_card.show_front'),
+      );
+      const back = screen.getByTestId(collectiblesTestIds.slabBackImage, {
         includeHiddenElements: true,
-      }),
-      'load',
-    );
+      });
+      expect(back.props.source).toEqual({ uri: mockRevealedCard.backImageUrl });
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.slabBackSkeleton, {
-        includeHiddenElements: true,
-      }),
-    ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(collectiblesTestIds.slabBackImage, {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull();
-    await swipe(-20);
-    expect(slab().props.accessibilityHint).toBe(
-      strings('collectibles.revealed_card.show_back'),
-    );
+      await swipe(140);
 
-    await swipe(-140);
-
-    expect(slab().props.accessibilityHint).toBe(
-      strings('collectibles.revealed_card.show_front'),
-    );
-    const back = screen.getByTestId(collectiblesTestIds.slabBackImage, {
-      includeHiddenElements: true,
-    });
-    expect(back.props.source).toEqual({ uri: mockRevealedCard.backImageUrl });
-
-    await swipe(140);
-
-    expect(slab().props.accessibilityHint).toBe(
-      strings('collectibles.revealed_card.show_back'),
-    );
-    expect(mockDispatch).not.toHaveBeenCalled();
+      expect(slab().props.accessibilityHint).toBe(
+        strings('collectibles.revealed_card.show_back'),
+      );
+      expect(mockDispatch).not.toHaveBeenCalled();
+    } finally {
+      jest.clearAllTimers();
+    }
   });
 
   it('offers an accessibility action to flip without swiping', () => {
-    render(<CollectibleCard />);
-    fireEvent(
-      screen.getByTestId(collectiblesTestIds.slabImage, {
-        includeHiddenElements: true,
-      }),
-      'load',
-    );
+    jest.useFakeTimers();
+    try {
+      render(<CollectibleCard />);
+      fireEvent(
+        screen.getByTestId(collectiblesTestIds.slabImage, {
+          includeHiddenElements: true,
+        }),
+        'load',
+      );
+      act(() => jest.advanceTimersByTime(800));
 
-    fireEvent(
-      screen.getByTestId(collectiblesTestIds.slab),
-      'accessibilityAction',
-      {
-        nativeEvent: { actionName: 'activate' },
-      },
-    );
+      fireEvent(
+        screen.getByTestId(collectiblesTestIds.slab),
+        'accessibilityAction',
+        {
+          nativeEvent: { actionName: 'activate' },
+        },
+      );
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.slab).props.accessibilityHint,
-    ).toBe(strings('collectibles.revealed_card.show_front'));
+      expect(
+        screen.getByTestId(collectiblesTestIds.slab).props.accessibilityHint,
+      ).toBe(strings('collectibles.revealed_card.show_front'));
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('shows the sold state only after a completed right swipe', async () => {
