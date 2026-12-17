@@ -509,6 +509,7 @@ const AccountsMenu = () => {
           <ActionListItem
             startAccessory={
               <OrangeSealCheck
+                name="orange-seal-check"
                 width={24}
                 height={24}
                 color={colors.icon.default}
