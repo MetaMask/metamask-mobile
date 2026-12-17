@@ -738,6 +738,10 @@ describe('createMobileClientConfig', () => {
     );
   });
 
+  it('pins the mainnet fee collector to the Lighter-confirmed index 768706', () => {
+    expect(LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile).toBe(768706);
+  });
+
   it('keeps the fee collector unset while Lighter is disabled', () => {
     mockIsLighterProviderEnabled.mockReturnValue(false);
     process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET = '768706';
