@@ -304,6 +304,32 @@ describe('usePerpsCloseAllCalculations', () => {
       expect(result.current.isLoading).toBe(true);
     });
 
+    it('quotes each position on its own venue', async () => {
+      // Arrange
+      const positions: Position[] = [
+        {
+          ...createMockPosition({ symbol: 'ETH', size: '0.5' }),
+          providerId: 'lighter',
+        },
+      ];
+
+      // Act
+      renderHook(() =>
+        usePerpsCloseAllCalculations({ positions, priceData: {} }),
+      );
+
+      // Assert
+      await waitFor(() => {
+        expect(mockCalculateFees).toHaveBeenCalledWith({
+          orderType: 'market',
+          isMaker: false,
+          amount: (0.5 * 50000).toString(),
+          symbol: 'ETH',
+          providerId: 'lighter',
+        });
+      });
+    });
+
     it('goes back to loading when the selected exchange changes the positions', async () => {
       // Arrange
       const hyperliquidPosition: Position = {

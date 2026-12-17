@@ -270,6 +270,8 @@ export function usePerpsCloseAllCalculations({
                   isMaker: false, // Market close orders are always taker
                   amount: positionValue.toString(),
                   symbol: pos.symbol,
+                  // Each venue quotes its own fee and discount schedule.
+                  ...(pos.providerId ? { providerId: pos.providerId } : {}),
                 });
 
               return {
