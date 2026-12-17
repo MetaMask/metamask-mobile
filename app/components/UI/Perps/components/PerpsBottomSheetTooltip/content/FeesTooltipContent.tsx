@@ -131,12 +131,29 @@ const FeesTooltipContent = ({ testID, data }: FeesTooltipContentProps) => {
     ? originalMetamaskFeeAmount(data)
     : undefined;
   const struckMetamaskFee =
-    formatFeeAmount(memberOriginalAmount) ?? originalFee;
+    formatFeeAmount(memberOriginalAmount) ??
+    (data?.originalMetamaskFeeRate !== undefined ? originalFee : undefined);
   const chargedMetamaskFee = formatFeeAmount(data?.metamaskFee) ?? metamaskFee;
   const chargedProviderFee = formatFeeAmount(data?.protocolFee) ?? providerFee;
   const isUnderAllowance = data ? isChargedMetamaskFeeWaived(data) : false;
+  const chargedMetamaskDisplay = isUnderAllowance
+    ? strings('perps.tooltips.fees.free')
+    : chargedMetamaskFee;
+  const showStruckMetamaskFee =
+    struckMetamaskFee !== undefined &&
+    struckMetamaskFee !== chargedMetamaskDisplay;
   const memberTotalFee = data?.totalFee;
   const memberUndiscountedTotalFee = data?.undiscountedTotalFee;
+  const struckMemberTotal =
+    memberUndiscountedTotalFee !== undefined
+      ? formatFeeAmount(memberUndiscountedTotalFee + bridgeFeeAmount)
+      : undefined;
+  const chargedMemberTotal =
+    memberTotalFee !== undefined
+      ? formatFeeAmount(memberTotalFee + bridgeFeeAmount)
+      : undefined;
+  const showStruckMemberTotal =
+    struckMemberTotal !== undefined && struckMemberTotal !== chargedMemberTotal;
 
   return (
     <View testID={testID}>
@@ -183,28 +200,25 @@ const FeesTooltipContent = ({ testID, data }: FeesTooltipContentProps) => {
                 : strings('perps.tooltips.fees.metamask_fee')}
             </Text>
             <View style={styles.feeValueContainer}>
+              {showStruckMetamaskFee ? (
+                <Text
+                  variant={TextVariant.BodyMd}
+                  color={TextColor.TextMuted}
+                  style={styles.strikethroughText}
+                >
+                  {struckMetamaskFee}
+                </Text>
+              ) : null}
               <Text
                 variant={TextVariant.BodyMd}
-                color={TextColor.TextMuted}
-                style={styles.strikethroughText}
+                color={
+                  isUnderAllowance
+                    ? TextColor.SuccessDefault
+                    : TextColor.TextAlternative
+                }
               >
-                {struckMetamaskFee}
+                {chargedMetamaskDisplay}
               </Text>
-              {isUnderAllowance ? (
-                <Text
-                  variant={TextVariant.BodyMd}
-                  color={TextColor.SuccessDefault}
-                >
-                  {strings('perps.tooltips.fees.free')}
-                </Text>
-              ) : (
-                <Text
-                  variant={TextVariant.BodyMd}
-                  color={TextColor.TextAlternative}
-                >
-                  {chargedMetamaskFee}
-                </Text>
-              )}
             </View>
           </View>
 
@@ -237,20 +251,20 @@ const FeesTooltipContent = ({ testID, data }: FeesTooltipContentProps) => {
                 {strings('perps.tooltips.fees.total')}
               </Text>
               <View style={styles.feeValueContainer}>
-                <Text
-                  variant={TextVariant.BodyMd}
-                  color={TextColor.TextMuted}
-                  style={styles.strikethroughText}
-                >
-                  {formatFeeAmount(
-                    memberUndiscountedTotalFee + bridgeFeeAmount,
-                  )}
-                </Text>
+                {showStruckMemberTotal ? (
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    color={TextColor.TextMuted}
+                    style={styles.strikethroughText}
+                  >
+                    {struckMemberTotal}
+                  </Text>
+                ) : null}
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
                 >
-                  {formatFeeAmount(memberTotalFee + bridgeFeeAmount)}
+                  {chargedMemberTotal}
                 </Text>
               </View>
             </View>

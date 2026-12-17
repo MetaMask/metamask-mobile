@@ -354,10 +354,29 @@ describe('FeesTooltipContent', () => {
       );
 
       expect(queryByText(strings('perps.tooltips.fees.free'))).toBeNull();
-      expect(getAllByText(dollar(0)).length).toBeGreaterThan(0);
+      expect(getAllByText(dollar(0))).toHaveLength(3);
       expect(
         getAllByText(strings('perps.tooltips.fees.metamask_fee')).length,
       ).toBeGreaterThan(0);
+    });
+
+    it('hides the struck fee when the original rate is missing', () => {
+      mockUseMoneyAccountPlusBenefits.mockReturnValue(
+        perpsAllowanceBenefits(500),
+      );
+      const { getByText, queryByText } = render(
+        <FeesTooltipContent
+          testID="fees-tooltip"
+          data={{
+            metamaskFeeRate: 0.005,
+            protocolFeeRate: 0.00045,
+            feeDiscountKind: 'member',
+          }}
+        />,
+      );
+
+      expect(queryByText('--%')).toBeNull();
+      expect(getByText(formatFeeRate(0.005))).toBeOnTheScreen();
     });
 
     it('shows the remaining MetaMask fee when the allowance is spent', () => {
