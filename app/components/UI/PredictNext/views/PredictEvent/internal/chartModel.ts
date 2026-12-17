@@ -64,6 +64,8 @@ interface CreateChartModelOptions {
   fontScale: number;
   endpointLabelStyle?: EndpointLabelStyle;
   scrub?: { time: number; x: number };
+  /** Where a chart with no time span ends. Defaults to the current time. */
+  now?: number;
 }
 
 interface ScaledChartLayoutOptions {
@@ -198,6 +200,36 @@ const getTimeDomain = (
   return start < end ? [start, end] : undefined;
 };
 
+/**
+ * `getTimeDomain` needs a span, and a series with one point has none. When
+ * every point in the chart shares one timestamp, hold each one flat from there
+ * to `now`, or just past it if the clock is behind. Any other chart keeps its
+ * domain, and a lone point already draws flat across it in `clipToTimeDomain`.
+ *
+ * Expects normalized series: timestamps are unique within a series, so one
+ * with more than one point already has a span.
+ */
+const holdZeroSpanSeriesFlat = (
+  series: ChartSeries[],
+  now: number,
+): ChartSeries[] => {
+  const time = series[0]?.data[0]?.time;
+  if (
+    time === undefined ||
+    series.some(
+      (entry) => entry.data.length !== 1 || entry.data[0].time !== time,
+    )
+  ) {
+    return series;
+  }
+
+  const holdUntil = Math.max(now, time + 1);
+  return series.map((entry) => ({
+    ...entry,
+    data: [...entry.data, { time: holdUntil, value: entry.data[0].value }],
+  }));
+};
+
 const clipToTimeDomain = (
   data: readonly ChartPoint[],
   minTime: number,
@@ -221,6 +253,67 @@ const clipToTimeDomain = (
   }
 
   return points;
+};
+
+/** Time buckets a long series is thinned to: about one per 2pt, at most 90. */
+const MAX_THINNING_BUCKETS = 90;
+
+/**
+ * Thins a long series to each time bucket's lowest and highest point, in time
+ * order, plus the series' first and last point: at most about 180 points. The
+ * line keeps its range and every visible spike, but a 2,000-point history no
+ * longer builds a 2,000-segment curve per path, which froze the JS thread on
+ * long Games. A series already within that size comes back unchanged.
+ */
+export const thinChartPoints = (
+  data: readonly ChartPoint[],
+  plotWidth: number,
+): readonly ChartPoint[] => {
+  const bucketCount = Math.min(
+    Math.max(1, Math.ceil(plotWidth / 2)),
+    MAX_THINNING_BUCKETS,
+  );
+  if (data.length <= bucketCount * 2 + 2) {
+    return data;
+  }
+
+  const first = data[0];
+  const last = data[data.length - 1];
+  const span = last.time - first.time;
+  if (span <= 0) {
+    return [first, last];
+  }
+
+  const lows: (ChartPoint | undefined)[] = new Array(bucketCount);
+  const highs: (ChartPoint | undefined)[] = new Array(bucketCount);
+  for (let index = 1; index < data.length - 1; index += 1) {
+    const point = data[index];
+    const bucket = Math.min(
+      bucketCount - 1,
+      Math.floor(((point.time - first.time) / span) * bucketCount),
+    );
+    const low = lows[bucket];
+    const high = highs[bucket];
+    if (!low || point.value < low.value) lows[bucket] = point;
+    if (!high || point.value > high.value) highs[bucket] = point;
+  }
+
+  const thinned: ChartPoint[] = [first];
+  for (let bucket = 0; bucket < bucketCount; bucket += 1) {
+    const low = lows[bucket];
+    const high = highs[bucket];
+    if (low && high) {
+      if (low === high) {
+        thinned.push(low);
+      } else if (low.time <= high.time) {
+        thinned.push(low, high);
+      } else {
+        thinned.push(high, low);
+      }
+    }
+  }
+  thinned.push(last);
+  return thinned;
 };
 
 const clampUnitInterval = (value: number) => Math.max(0, Math.min(1, value));
@@ -280,13 +373,19 @@ const findNiceTicks = (
 const getValueDomain = (
   series: readonly ChartSeries[],
 ): [number, number] | undefined => {
-  const values = series.flatMap((entry) =>
-    entry.data.map((point) => clampUnitInterval(point.value)),
+  // A loop, not Math.min(...values): spreading thousands of history points
+  // into call arguments can overflow the stack.
+  let minValue = Infinity;
+  let maxValue = -Infinity;
+  series.forEach((entry) =>
+    entry.data.forEach((point) => {
+      const value = clampUnitInterval(point.value);
+      if (value < minValue) minValue = value;
+      if (value > maxValue) maxValue = value;
+    }),
   );
-  if (values.length === 0) return undefined;
+  if (minValue === Infinity) return undefined;
 
-  const minValue = Math.min(...values);
-  const maxValue = Math.max(...values);
   if (minValue >= maxValue) return [minValue, maxValue];
 
   const ticks = findNiceTicks(minValue, maxValue);
@@ -435,11 +534,13 @@ export const createChartModel = ({
   fontScale,
   endpointLabelStyle,
   scrub,
+  now = Date.now(),
 }: CreateChartModelOptions): ChartModel | undefined => {
   if (width <= labelGutter) return undefined;
 
-  const drawableSeries = normalizeChartSeries(series).filter(
-    (entry) => entry.data.length >= 2,
+  const drawableSeries = holdZeroSpanSeriesFlat(
+    normalizeChartSeries(series).filter((entry) => entry.data.length >= 1),
+    now,
   );
   const timeDomain = getTimeDomain(drawableSeries);
   const valueDomain = getValueDomain(drawableSeries);
@@ -475,7 +576,11 @@ export const createChartModel = ({
     endpointLabelStyle,
   );
   const preparedSeries = drawableSeries.map((entry, index) => {
-    const clipped = clipToTimeDomain(entry.data, minTime, maxTime);
+    // Only the paths are thinned; scrubbing samples the full series.
+    const clipped = thinChartPoints(
+      clipToTimeDomain(entry.data, minTime, maxTime),
+      plotWidth,
+    );
     return {
       ...entry,
       linePath: lineGenerator(clipped) ?? '',

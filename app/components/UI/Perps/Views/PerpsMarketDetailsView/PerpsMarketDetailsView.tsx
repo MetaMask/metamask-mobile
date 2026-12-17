@@ -124,6 +124,9 @@ import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSh
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import PerpsStopLossPromptBanner from '../../components/PerpsStopLossPromptBanner';
+import PerpsOtherExchangePositionBanner from '../../components/PerpsOtherExchangePositionBanner';
+import { usePerpsOtherVenueMarket } from '../../hooks/usePerpsOtherVenueMarket';
+import { useOtherExchangePositionBannerDismissal } from '../../hooks/useOtherExchangePositionBannerDismissal';
 import { type OhlcData } from '../../components/TradingViewChart';
 import PerpsAdvancedChart from '../../components/PerpsAdvancedChart/PerpsAdvancedChart';
 import {
@@ -452,6 +455,26 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const { isMultiProviderEnabled } = usePerpsProvider();
   const dexName = market?.marketSource || undefined;
 
+  const {
+    marketKey: otherVenueMarketKey,
+    otherVenueMarket,
+    otherVenuePosition,
+  } = usePerpsOtherVenueMarket({ market });
+  const {
+    isDismissed: isOtherExchangeBannerDismissed,
+    dismiss: dismissOtherExchangeBanner,
+  } = useOtherExchangePositionBannerDismissal({
+    providerId: otherVenueMarket?.providerId,
+    marketKey: otherVenueMarketKey,
+  });
+  const otherExchangeBannerVenue =
+    isMultiProviderEnabled &&
+    otherVenuePosition &&
+    otherVenueMarket?.providerId &&
+    !isOtherExchangeBannerDismissed
+      ? otherVenueMarket
+      : undefined;
+
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
   );
@@ -485,6 +508,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     },
     [rowMarket?.symbol, selectVenue, track],
   );
+  const handleViewOtherExchangePosition = useCallback(() => {
+    if (!otherVenueMarket?.providerId) return;
+    handleTradeOnSelect(otherVenueMarket.providerId);
+  }, [handleTradeOnSelect, otherVenueMarket]);
 
   // About section: fires displayed (on render) + viewed (on scroll into view)
   // analytics and gates the section's visibility on an available description.
@@ -2097,8 +2124,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   const hasTradeActions = hasLongShortButtons && !isTradingHalted;
   // The venue picker stays reachable when trade actions are hidden.
-  const showTradeOnRow =
-    isSelectorVisible || (isMultiProviderEnabled && !!dexName);
+  const showTradeOnRow = isMultiProviderEnabled && tradeOnVenues.length > 0;
   const hasActionsFooter = hasTradeActions || showTradeOnRow;
   const isFeedScroller = isPerpsSocialEnabled && feedAssetIds !== null;
   // One FlashList scrolls every tab. The disclaimer stays inside Overview
@@ -2149,30 +2175,44 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           testID={PerpsMarketDetailsViewSelectorsIDs.HEADER_SPACER}
         />
       )}
-      <PerpsMarketSummary
-        providerId={market?.providerId}
-        symbol={market.symbol}
-        currentPrice={syncedChartCurrentPrice}
-        testID={PerpsMarketDetailsViewSelectorsIDs.MARKET_SUMMARY}
-        testIDPrice={PerpsMarketHeaderSelectorsIDs.PRICE}
-        testIDChange={PerpsMarketHeaderSelectorsIDs.PRICE_CHANGE}
-        size="large"
-        onLayout={handleMarketSummaryLayout}
-        endAccessory={
-          isPriceAlertsEnabled ? (
-            <ButtonIcon
-              iconName={IconName.Notification}
-              size={ButtonIconSize.Md}
-              variant={ButtonIconVariant.Filled}
-              onPress={handlePriceAlertsPress}
-              isDisabled={!isMarketContextReady}
-              style={styles.marketSummaryFullscreenButton}
-              accessibilityLabel={strings('perps.price_alerts.open')}
-              testID={PerpsMarketDetailsViewSelectorsIDs.PRICE_ALERTS_BUTTON}
+      <View onLayout={handleMarketSummaryLayout}>
+        {otherExchangeBannerVenue?.providerId ? (
+          <Box className="mt-2 px-4">
+            <PerpsOtherExchangePositionBanner
+              symbol={otherExchangeBannerVenue.symbol}
+              providerId={otherExchangeBannerVenue.providerId}
+              onViewPosition={handleViewOtherExchangePosition}
+              onDismiss={dismissOtherExchangeBanner}
+              testID={
+                PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER
+              }
             />
-          ) : undefined
-        }
-      />
+          </Box>
+        ) : null}
+        <PerpsMarketSummary
+          providerId={market?.providerId}
+          symbol={market.symbol}
+          currentPrice={syncedChartCurrentPrice}
+          testID={PerpsMarketDetailsViewSelectorsIDs.MARKET_SUMMARY}
+          testIDPrice={PerpsMarketHeaderSelectorsIDs.PRICE}
+          testIDChange={PerpsMarketHeaderSelectorsIDs.PRICE_CHANGE}
+          size="large"
+          endAccessory={
+            isPriceAlertsEnabled ? (
+              <ButtonIcon
+                iconName={IconName.Notification}
+                size={ButtonIconSize.Md}
+                variant={ButtonIconVariant.Filled}
+                onPress={handlePriceAlertsPress}
+                isDisabled={!isMarketContextReady}
+                style={styles.marketSummaryFullscreenButton}
+                accessibilityLabel={strings('perps.price_alerts.open')}
+                testID={PerpsMarketDetailsViewSelectorsIDs.PRICE_ALERTS_BUTTON}
+              />
+            ) : undefined
+          }
+        />
+      </View>
 
       {/* TradingView Chart Section */}
       <View style={[styles.section, styles.chartSection]}>

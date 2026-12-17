@@ -275,6 +275,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   onAuthorPress,
   onCopyTrade,
   onPositionPress,
+  userLanguage,
   testID,
   scrollTestID,
 }) => {
@@ -612,6 +613,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
               onPositionPress={handlePositionPress}
               viewerProfileId={viewerProfileId}
               gifVisible={gifVisibleIds.has(item.post.id)}
+              userLanguage={userLanguage}
             />
           );
         case 'inline':
@@ -640,6 +642,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
       handlePositionPress,
       scheduleEntryDelay,
       state,
+      userLanguage,
       viewerProfileId,
       gifVisibleIds,
     ],
@@ -666,6 +669,10 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
         : pendingPostsTopOffset.value;
     return top > 0 ? { top } : {};
   });
+  const listExtraData = useMemo(
+    () => ({ gifVisibleIds, userLanguage }),
+    [gifVisibleIds, userLanguage],
+  );
   const header = (
     <>
       {title ? (
@@ -740,7 +747,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                   onStartReachedThreshold={0.5}
                   onEndReached={enabled ? loadMore : undefined}
                   onEndReachedThreshold={0.5}
-                  extraData={gifVisibleIds}
+                  extraData={listExtraData}
                   onViewableItemsChanged={onGifViewableItemsChanged}
                   viewabilityConfig={GIF_VIEWABILITY_CONFIG}
                   refreshControl={refreshControl}
