@@ -205,9 +205,9 @@ import {
   PredictPreviewSheetProvider,
 } from '../../UI/Predict';
 import { PredictRoot, selectPredictAvailability } from '../../UI/PredictNext';
-import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
 import { CollectiblesLayout } from '#app/features/Collectibles/routes/CollectiblesLayout';
-import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
 import { TrendingQuickBuySheetProvider } from '../../UI/Trending/contexts';
 import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
 import {
