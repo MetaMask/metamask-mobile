@@ -421,11 +421,7 @@ describe('PredictEventScreen tennis match', () => {
 
     const [homeMarket] = liveMatch.markets;
 
-    await waitFor(() =>
-      expect(
-        view.getByTestId(EventMarketListTestIds.layoutTab('match_lines')),
-      ).toHaveTextContent(/Match lines/u),
-    );
+    // One Match lines tab: the section shows without a tab bar.
     await waitFor(() =>
       expect(
         view.getByTestId(
@@ -433,6 +429,9 @@ describe('PredictEventScreen tennis match', () => {
         ),
       ).toHaveTextContent(/Match winner/u),
     );
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS),
+    ).not.toBeOnTheScreen();
     await waitFor(() =>
       expect(
         view.getByTestId(
