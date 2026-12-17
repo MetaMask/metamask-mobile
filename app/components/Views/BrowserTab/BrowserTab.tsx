@@ -124,6 +124,7 @@ import BrowserUrlBar, {
   BrowserUrlBarRef,
 } from '../../UI/BrowserUrlBar';
 import {
+  buildProviderMessage,
   createRequestId,
   getBridgeOriginForAllowedLoad,
   getMaskedUrl,
@@ -1285,10 +1286,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
               return;
             }
 
-            backgroundBridgeRef.current?.onMessage({
-              ...dataParsed,
-              origin,
-            });
+            backgroundBridgeRef.current?.onMessage(
+              buildProviderMessage(dataParsed, origin),
+            );
             return;
           }
         } catch (e: unknown) {

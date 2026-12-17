@@ -244,6 +244,18 @@ export const getProviderMessageOrigin = ({
 };
 
 /**
+ * The message passed to BackgroundBridge: the page's fields, with the origin
+ * set from the frame URL so a page cannot choose its own.
+ */
+export const buildProviderMessage = <Message extends object>(
+  pageMessage: Message,
+  frameOrigin: string,
+): Omit<Message, 'origin'> & { origin: string } => ({
+  ...pageMessage,
+  origin: frameOrigin,
+});
+
+/**
  * Returns the origin a transaction deeplink opened from the browser is
  * attributed to. Only a request from the top frame of a resolved page, with no
  * cross-origin navigation in flight, gets that page's origin. Anything else

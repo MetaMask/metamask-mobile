@@ -1,6 +1,7 @@
 import URLParse from 'url-parse';
 import { isSameOrigin } from '../url';
 import {
+  buildProviderMessage,
   getBridgeOriginForAllowedLoad,
   getProviderMessageOrigin,
   resolveCommittedDocumentUrl,
@@ -172,7 +173,7 @@ export const createBrowserNavigationModel = (): BrowserNavigationModel => {
       }
       handleSuccessfulPageResolution(committedUrl);
     },
-    onProviderMessage(frameUrl) {
+    onProviderMessage(frameUrl, pageReportedOrigin) {
       const origin = getProviderMessageOrigin({
         frameUrl,
         loadingUrl,
@@ -181,12 +182,16 @@ export const createBrowserNavigationModel = (): BrowserNavigationModel => {
       if (!origin || !bridge) {
         return { delivered: false };
       }
+      const message = buildProviderMessage(
+        { origin: pageReportedOrigin },
+        origin,
+      );
       // `BackgroundBridge.onMessage` forwards only a message whose origin is
       // the bridge's own.
       return {
-        passedOrigin: origin,
+        passedOrigin: message.origin,
         bridge,
-        delivered: isSameOrigin(origin, bridge.origin),
+        delivered: isSameOrigin(message.origin, bridge.origin),
       };
     },
   };
