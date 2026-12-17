@@ -4,8 +4,10 @@ import { formatTradeTime } from '../../../../UI/SocialFeed/utils/formatters';
 import { PERIOD_DURATION_MS } from '../../TraderPositionView/traderPositionData';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Past this, an All-range axis uses month and year, matching a multi-year chart. */
-const YEAR_AXIS_SPAN_MS = 400 * DAY_MS;
+/** Month-only ticks need at least a month of spacing to avoid duplicates. */
+const MONTH_AXIS_MIN_TICK_MS = 31 * DAY_MS;
+/** At this span, endpoint months can repeat across years, so include the year. */
+const YEAR_AXIS_SPAN_MS = 365 * DAY_MS;
 
 /** Fetch buckets matching the spot API and Hyperliquid candle intervals. */
 export const CHART_PERIODS = ['1D', '1W', '1M', 'All'] as const;
@@ -59,7 +61,8 @@ export function sliceToWindow(
 
 /**
  * Evenly spaced x-axis labels in the same shapes the asset charts use:
- * `HH:mm` on a day, `M/D` on a week or month, and month or month-year beyond.
+ * `HH:mm` on a day, `M/D` on shorter or tightly spaced windows, and month or
+ * month-year when wider ticks make those labels unambiguous.
  */
 export function buildTimeAxisLabels(
   chartWindow: ChartWindow,
@@ -68,24 +71,41 @@ export function buildTimeAxisLabels(
   if (count < 2) return [];
   const span = chartWindow.endMs - chartWindow.startMs;
   const period = chartPeriodForSpan(span);
-  return Array.from({ length: count }, (_, index) => {
-    const date = new Date(chartWindow.startMs + (span * index) / (count - 1));
-    return formatAxisLabel(date, period, span);
-  });
+  const tickIntervalMs = span / (count - 1);
+  const dates = Array.from(
+    { length: count },
+    (_, index) => new Date(chartWindow.startMs + (span * index) / (count - 1)),
+  );
+  const hasRepeatedMonth =
+    new Set(dates.map((date) => date.getMonth())).size < count;
+  const hasRepeatedMonthDay =
+    new Set(dates.map((date) => `${date.getMonth()}/${date.getDate()}`)).size <
+    count;
+  const includeYear =
+    period === 'All' &&
+    (span >= YEAR_AXIS_SPAN_MS ||
+      (tickIntervalMs < MONTH_AXIS_MIN_TICK_MS
+        ? hasRepeatedMonthDay
+        : hasRepeatedMonth));
+  return dates.map((date) =>
+    formatAxisLabel(date, period, tickIntervalMs, includeYear),
+  );
 }
 
 function formatAxisLabel(
   date: Date,
   period: ChartPeriod,
-  span: number,
+  tickIntervalMs: number,
+  includeYear: boolean,
 ): string {
   if (period === '1D') return formatHourMinute(date);
   if (period === 'All') {
-    return span > YEAR_AXIS_SPAN_MS
-      ? formatMonthYear(date)
+    if (includeYear) return formatMonthYear(date);
+    return tickIntervalMs < MONTH_AXIS_MIN_TICK_MS
+      ? formatNumericMonthDay(date)
       : strings(`date.months.${date.getMonth()}`);
   }
-  return `${date.getMonth() + 1}/${date.getDate()}`;
+  return formatNumericMonthDay(date);
 }
 
 /** 24-hour `HH:mm`, the time tick the asset charts use inside a day. */
@@ -93,6 +113,10 @@ function formatHourMinute(date: Date): string {
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
+}
+
+function formatNumericMonthDay(date: Date): string {
+  return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
 function formatMonthYear(date: Date): string {

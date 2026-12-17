@@ -106,8 +106,13 @@ const tradeTimesMs = (position: Position): number[] =>
     return Number.isFinite(time) && time > 0 ? [time] : [];
   });
 
+type PositionWithWindowMetadata = Position & {
+  firstTradeAt?: number | null;
+  holdTimeMs?: number | null;
+};
+
 const statusAtMs = (
-  position: Position & { firstTradeAt?: number | null },
+  position: PositionWithWindowMetadata,
   isClosed: boolean,
 ): number | undefined => {
   if (isClosed) {
@@ -138,21 +143,33 @@ const sideTagLabel = (
   return label || undefined;
 };
 
+/** Position-level opening fields stay authoritative when fill history is truncated. */
 const firstTradeAtMs = (
-  position: (Position & { firstTradeAt?: number | null }) | undefined,
+  position: PositionWithWindowMetadata | undefined,
 ): number | undefined => {
   if (!position) return undefined;
-  const times = tradeTimesMs(position);
-  if (times.length > 0) {
-    return Math.min(...times);
-  }
   if (position.firstTradeAt != null && position.firstTradeAt > 0) {
     const first = tradeTimestampToMs(position.firstTradeAt);
     if (Number.isFinite(first) && first > 0) {
       return first;
     }
   }
-  return undefined;
+
+  const times = tradeTimesMs(position);
+  if (position.holdTimeMs != null && position.holdTimeMs > 0) {
+    const last =
+      position.lastTradeAt > 0
+        ? tradeTimestampToMs(position.lastTradeAt)
+        : times.length > 0
+          ? Math.max(...times)
+          : undefined;
+    if (last !== undefined && Number.isFinite(last) && last > 0) {
+      const first = last - position.holdTimeMs;
+      if (first > 0) return first;
+    }
+  }
+
+  return times.length > 0 ? Math.min(...times) : undefined;
 };
 
 /**
@@ -348,7 +365,7 @@ export function usePositionSheetData(
     isMarketCapMode,
     formatValue,
     currentPrice,
-    dailyChangePercent: deriveDailyChangePercent(prices, nowMs),
+    dailyChangePercent: deriveDailyChangePercent(rawPrices, nowMs),
     marketCap,
     summaryTitle,
     summaryTagLabel,
