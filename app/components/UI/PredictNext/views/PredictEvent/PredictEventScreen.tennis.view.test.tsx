@@ -415,7 +415,7 @@ describe('PredictEventScreen tennis match', () => {
     ).toHaveTextContent('0');
   });
 
-  it('lists Match winner under the Match lines tab with a flag per Player', async () => {
+  it('lists Match winner under the Match lines section with a flag per Player', async () => {
     const { view } = await renderMatch(liveMatch);
     const groupKey = `${liveMatch.id}:match_winner`;
 
