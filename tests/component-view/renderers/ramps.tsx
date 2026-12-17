@@ -285,11 +285,13 @@ export function wireRampsControllerForStore(store: Store) {
   };
 
   // `getCanonicalAssetId` is intentionally left on its global `jest.fn()`
-  // default (see tests/component-view/mocks.ts). No component-view screen
-  // drives `goToBuy` or `handleRampUrl` (the only callers), so a wired
-  // resolver here would be dead code that silently drifts from
-  // `@metamask/ramps-controller`. Add one (or import the real resolver) if a
-  // future CV test needs it.
+  // default (see tests/component-view/mocks.ts), which returns `undefined`
+  // ("catalog not loaded"). None of the ramps screens rendered here drive
+  // `goToBuy`/`handleRampUrl`, so a wired resolver here would be dead code that
+  // silently drifts from `@metamask/ramps-controller`. Other CV flows that do
+  // reach the buy gate (e.g. Perps / Market Insights) rely on that `undefined`
+  // default. Add a resolver here (or import the real one) if a future ramps CV
+  // test needs canonical resolution.
 }
 
 /**
