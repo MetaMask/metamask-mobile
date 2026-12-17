@@ -185,6 +185,7 @@ function TransactionFeeRow({
   const tooltipContent =
     hasFeeTooltip && totals ? (
       <Tooltip
+        isFiatPayment={isFiatPayment}
         quotes={quotes}
         transactionMeta={transactionMeta}
         totals={totals}
@@ -319,10 +320,12 @@ function getTooltipMessageKey(
 }
 
 function Tooltip({
+  isFiatPayment,
   quotes,
   transactionMeta,
   totals,
 }: {
+  isFiatPayment: boolean;
   quotes?: TransactionPayQuote<Json>[];
   transactionMeta: TransactionMeta;
   totals: TransactionPayTotals;
@@ -333,6 +336,7 @@ function Tooltip({
 
   return (
     <FeesTooltip
+      isFiatPayment={isFiatPayment}
       message={strings(key)}
       quotes={quotes}
       totals={totals}
@@ -398,11 +402,13 @@ function isNetworkFeeInQuote(totals: TransactionPayTotals): boolean {
 }
 
 function FeesTooltip({
+  isFiatPayment,
   message,
   quotes,
   totals,
   transactionMeta,
 }: {
+  isFiatPayment: boolean;
   message: string;
   quotes?: TransactionPayQuote<Json>[];
   totals: TransactionPayTotals;
@@ -410,21 +416,24 @@ function FeesTooltip({
 }) {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
 
-  const sourceToken = getSourceToken(quotes);
+  // Fiat payments fund the quote through an on-ramp, so no token held by the
+  // user pays the fees.
+  const sourceToken = isFiatPayment ? undefined : getSourceToken(quotes);
 
   const networkFeeUsdBN = useMemo(
     () => getNetworkFeeUsdBN({ totals }),
     [totals],
   );
 
-  const networkFeeToken = networkFeeUsdBN
-    ? getNetworkFeeToken({
-        networkFeeUsd: networkFeeUsdBN,
-        sourceToken,
-        totals,
-        transactionMeta,
-      })
-    : undefined;
+  const networkFeeToken =
+    networkFeeUsdBN && !isFiatPayment
+      ? getNetworkFeeToken({
+          networkFeeUsd: networkFeeUsdBN,
+          sourceToken,
+          totals,
+          transactionMeta,
+        })
+      : undefined;
 
   const networkFeeUsd = useMemo(
     () => (networkFeeUsdBN ? formatFiat(networkFeeUsdBN) : ''),

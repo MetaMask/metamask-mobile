@@ -564,6 +564,22 @@ describe('BridgeFeeRow', () => {
       expect(queryByText('USDC')).toBeNull();
     });
 
+    it('does not render tokens when paying with fiat', async () => {
+      useTransactionPayFiatPaymentMock.mockReturnValue({
+        selectedPaymentMethodId: 'pm-123',
+      });
+
+      const { getByTestId, queryByText } = render();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(tokenIconMock).not.toHaveBeenCalled();
+      expect(queryByText('ETH')).toBeNull();
+      expect(queryByText('USDC')).toBeNull();
+    });
+
     it('does not render a token for the provider and MetaMask fees when the quote has no request', async () => {
       useTransactionPayQuotesMock.mockReturnValue([
         {} as TransactionPayQuote<Json>,
