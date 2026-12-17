@@ -423,6 +423,8 @@ describe('PerpsCloseAllPositionsView with two exchanges', () => {
   });
 
   it('shows the loading skeleton and disables Close while the selected exchange is requoted', async () => {
+    const calculateFees = Engine.context.PerpsController
+      .calculateFees as jest.Mock;
     const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
     const hyperliquidPosition: Position = {
       ...positions[0],
