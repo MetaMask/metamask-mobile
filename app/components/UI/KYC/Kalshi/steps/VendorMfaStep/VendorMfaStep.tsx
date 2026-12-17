@@ -86,7 +86,7 @@ const describeChallenge = ({ method, hint }: KycMfaChallengeStepMetadata) => {
  * sign-in methods, such as passkeys, and accounts Kalshi won't link stop here
  * with a message. An account that never finished signing up with Kalshi goes
  * to Continue on Kalshi. When Kalshi's binding changed during the link, the
- * user can start it again. Back leaves the flow.
+ * user can start it again. Back goes to the email step.
  */
 const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   const [resendAvailableAt, setResendAvailableAt] = useState<number>();

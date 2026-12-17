@@ -57,12 +57,30 @@ export type PredictDepositFailureReason =
 
 export type PredictDepositFailureStage = 'prepare' | 'transfer' | 'report';
 
+/** The API's refusal codes a failed deposit can carry, the only ones sent as
+ * `backend_code`. Any other code is left out. */
+const DEPOSIT_BACKEND_CODES = [
+  'deposit_rejected',
+  'deposit_address_invalid',
+  'address_request_lost',
+] as const;
+
+export type PredictDepositBackendCode = (typeof DEPOSIT_BACKEND_CODES)[number];
+
+/** The refusal code the API sent with a failed deposit, when it is one of
+ * `DEPOSIT_BACKEND_CODES`. */
+const depositBackendCode = (
+  error: PredictError,
+): PredictDepositBackendCode | undefined =>
+  DEPOSIT_BACKEND_CODES.find((code) => code === error.metadata?.bodyCode);
+
 /** One `Predict Deposit` step: its status and what only that step carries. */
 export interface PredictDepositStep {
   status: PredictDepositAppStatus;
   failure_reason?: PredictDepositFailureReason;
   failure_stage?: PredictDepositFailureStage;
   has_funds_moved?: boolean;
+  backend_code?: PredictDepositBackendCode;
 }
 
 /** What every app step of one deposit attempt carries, once known. */
@@ -100,6 +118,7 @@ export const buildDepositStepProperties = (
   failure_reason: step.failure_reason,
   failure_stage: step.failure_stage,
   has_funds_moved: step.has_funds_moved,
+  backend_code: step.backend_code,
 });
 
 /**
@@ -198,7 +217,8 @@ export const depositOutcomeSteps = (
       ];
     case 'rejected':
       return [{ status: 'wallet_confirmation_rejected' }];
-    case 'failed':
+    case 'failed': {
+      const backendCode = depositBackendCode(outcome.error);
       return [
         {
           status: 'client_failed',
@@ -206,8 +226,10 @@ export const depositOutcomeSteps = (
           failure_stage: outcome.stage,
           // At `report` the wallet sent the transfer and the API refused it.
           ...(outcome.stage === 'report' ? { has_funds_moved: true } : {}),
+          ...(backendCode === undefined ? {} : { backend_code: backendCode }),
         },
       ];
+    }
   }
 };
 

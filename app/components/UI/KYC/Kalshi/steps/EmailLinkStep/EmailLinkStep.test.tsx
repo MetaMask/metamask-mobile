@@ -52,9 +52,18 @@ const flow = Engine.context.VendorOnboardingController as unknown as Record<
   jest.Mock
 >;
 
-const render = (mfaSession = createKalshiMfaSession()) =>
+const render = (
+  mfaSession = createKalshiMfaSession(),
+  onVerified?: () => void,
+  reopened?: boolean,
+) =>
   renderWithProvider(
-    <EmailLinkStep mfaSession={mfaSession} onBack={jest.fn()} />,
+    <EmailLinkStep
+      mfaSession={mfaSession}
+      onBack={jest.fn()}
+      onVerified={onVerified}
+      reopened={reopened}
+    />,
   );
 
 type Screen = ReturnType<typeof render>;
@@ -89,12 +98,15 @@ const collectText = (node: RenderedNode | string): string[] => {
 const visibleText = (screen: Screen) => collectText(screen.toJSON());
 
 /** Opens the code page for the MetaMask email. */
-async function reachEmailCode(mfaSession = createKalshiMfaSession()) {
+async function reachEmailCode(
+  mfaSession = createKalshiMfaSession(),
+  onVerified?: () => void,
+) {
   // A new session: the held token creates it, and it sends the first code.
   mfaSession.setToken('held');
   mfaSession.setEmail('ann@example.com');
   flow.getPartnerEmail.mockResolvedValue('ann@example.com');
-  const screen = render(mfaSession);
+  const screen = render(mfaSession, onVerified);
   await screen.findByText(/a•••@example\.com/u);
   await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
   return screen;
@@ -205,6 +217,43 @@ describe('EmailLinkStep', () => {
       expect(
         screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
       ).toBeEnabled();
+    });
+
+    it('opens on the code page and sends nothing when the user came back from the vendor MFA code', async () => {
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setEmail('ann@example.com');
+
+      const screen = render(mfaSession, undefined, true);
+
+      await screen.findByText(/a•••@example\.com/u);
+      expect(flow.startSession).not.toHaveBeenCalled();
+      expect(flow.sendEmailOtp).not.toHaveBeenCalled();
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Enter Kalshi's verification code",
+          "Check your email for a 6-digit code from Kalshi. We sent it to a•••@example.com.",
+          "Paste",
+          "Resend code",
+          "Use a different email",
+        ]
+      `);
+    });
+
+    it('sends a new code on the same session only when the user taps Resend code after coming back', async () => {
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setEmail('ann@example.com');
+      const screen = render(mfaSession, undefined, true);
+      await screen.findByText(/a•••@example\.com/u);
+
+      fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+
+      await waitFor(() =>
+        expect(flow.sendEmailOtp).toHaveBeenCalledWith({
+          vendor: 'kalshi',
+          email: 'ann@example.com',
+        }),
+      );
+      expect(flow.startSession).not.toHaveBeenCalled();
     });
 
     it('asks MetaMask when the user asks for a code and Kalshi needs a MetaMask token', async () => {
@@ -465,6 +514,28 @@ describe('EmailLinkStep', () => {
       expect(flow.verifyEmailOtp).toHaveBeenCalledTimes(1);
     });
 
+    it('tells the router once Kalshi took the code', async () => {
+      const onVerified = jest.fn();
+      const screen = await reachEmailCode(undefined, onVerified);
+
+      typeCode(screen, '123456');
+
+      await waitFor(() => expect(onVerified).toHaveBeenCalledTimes(1));
+    });
+
+    it('does not tell the router about a wrong code', async () => {
+      flow.verifyEmailOtp.mockRejectedValue(
+        new KycApiError(400, 'Bad code', 'otp_incorrect'),
+      );
+      const onVerified = jest.fn();
+      const screen = await reachEmailCode(undefined, onVerified);
+
+      typeCode(screen, '000000');
+
+      await screen.findByTestId(MfaFlowSelectorsIDs.ERROR);
+      expect(onVerified).not.toHaveBeenCalled();
+    });
+
     it('keeps a wrong code on the code page and says so', async () => {
       flow.verifyEmailOtp.mockRejectedValue(
         new KycApiError(400, 'Bad code', 'otp_incorrect'),
@@ -636,6 +707,23 @@ describe('EmailLinkStep', () => {
       await waitFor(() =>
         expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
       );
+    });
+
+    it('tells the router once it has read where the user is past the email code', async () => {
+      flow.verifyEmailOtp.mockRejectedValue(
+        new KycApiError(
+          412,
+          'Not waiting',
+          'session_not_in_email_verification',
+        ),
+      );
+      const onVerified = jest.fn();
+      const screen = await reachEmailCode(undefined, onVerified);
+
+      typeCode(screen, '123456');
+
+      await waitFor(() => expect(onVerified).toHaveBeenCalledTimes(1));
+      expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
     });
   });
 });

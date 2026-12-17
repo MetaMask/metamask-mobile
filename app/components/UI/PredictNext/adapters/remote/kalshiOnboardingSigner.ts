@@ -1,12 +1,19 @@
 import { sha256 } from '@noble/hashes/sha2';
 
+import {
+  VENUE_SIGNING_LANES,
+  resolveVenueSigningLane,
+  type VenueSigningLane,
+} from '../../auth/venueProfileContract';
+import { getPredictCluster } from '../../config/predictClusterUrls';
+
 /**
  * Direct signer for the Kalshi onboarding routes (no request templates).
  * Each onboarding operation signs its ONE fixed upstream request; the covered
  * components, the header names, the signature label and the envelope are the
- * pinned values the retired `kalshi-demo-signing-v2` template profile carried
- * for these routes, so the `Venue-Authorization` header is unchanged on the
- * wire ({v:2, signingProfileId, step, credential, values, signatures[]}).
+ * pinned values the lane's retired v2 template profile carried for these
+ * routes, so the `Venue-Authorization` header is unchanged on the wire
+ * ({v:2, signingProfileId, step, credential, values, signatures[]}).
  */
 
 /** Version of the `Venue-Authorization` envelope. */
@@ -15,15 +22,10 @@ export const VENUE_AUTHORIZATION_VERSION = 2;
 /** Header that carries the signatures. The same name for every venue. */
 export const VENUE_AUTHORIZATION_HEADER = 'Venue-Authorization';
 
-/** What Kalshi demo verifies, even though predict-api sends to
- * `external-api.demo.kalshi.co`. */
-const DEMO_AUTHORITY = 'demo-api.kalshi.co';
 const SIGNATURE_LABEL = 'kalshi';
 const SIGNATURE_TAG = 'kalshi-device-request-v1';
 const SIGNATURE_LIFETIME_SEC = 60;
 const TOKEN_SCHEME = 'Kalshi-A2T';
-/** Signing profile id the onboarding envelope reports. */
-export const KALSHI_ONBOARDING_SIGNING_PROFILE_ID = 'kalshi-demo-signing-v2';
 const REQUEST_ID_HEADER = 'kalshi-device-request-id';
 const KEY_HEADER = 'kalshi-device-key';
 const SALT_HEADER = 'kalshi-device-key-salt';
@@ -88,7 +90,13 @@ export interface OnboardingSignerDependencies {
   requestId: () => string;
   /** Unix time in seconds. */
   now: () => number;
+  /** Signing lane; defaults to the lane of the current Predict cluster. */
+  lane?: VenueSigningLane;
 }
+
+/** The signing lane selected by the current Predict cluster. */
+export const resolveOnboardingSigningLane = (): VenueSigningLane =>
+  resolveVenueSigningLane(getPredictCluster());
 
 /** `Content-Digest` (RFC 9530) of the exact body bytes, standard base64. */
 export const onboardingContentDigest = (body: string): string =>
@@ -134,11 +142,14 @@ export const onboardingSigningBase = (input: {
   context: OnboardingSigningContext;
   requestId: string;
   signatureParams: string;
+  /** Signing lane; defaults to the lane of the current Predict cluster. */
+  lane?: VenueSigningLane;
 }): string => {
   const { request, context } = input;
+  const lane = input.lane ?? resolveOnboardingSigningLane();
   const values = new Map<string, string>([
     ['@method', request.method],
-    ['@authority', DEMO_AUTHORITY],
+    ['@authority', VENUE_SIGNING_LANES[lane].v2OnboardingAuthority],
     ['@path', request.path],
     ['@query', `?${request.query}`],
     ['authorization', `${TOKEN_SCHEME} ${context.a2t}`],
@@ -176,6 +187,7 @@ export const signOnboardingRequest = async (
     context,
     requestId,
     signatureParams: params,
+    ...(deps.lane !== undefined ? { lane: deps.lane } : {}),
   });
   const raw = await deps.sign(new TextEncoder().encode(base));
   return {
@@ -311,10 +323,13 @@ export const buildOnboardingVenueAuthorization = (input: {
   context: OnboardingSigningContext;
   values?: Record<string, string | number | boolean>;
   signatures: readonly OnboardingDeviceSignature[];
+  /** Signing lane; defaults to the lane of the current Predict cluster. */
+  lane?: VenueSigningLane;
 }): string => {
+  const lane = input.lane ?? resolveOnboardingSigningLane();
   const json = JSON.stringify({
     v: VENUE_AUTHORIZATION_VERSION,
-    signingProfileId: KALSHI_ONBOARDING_SIGNING_PROFILE_ID,
+    signingProfileId: VENUE_SIGNING_LANES[lane].v2OnboardingProfileId,
     step: input.step,
     credential: {
       a2t: input.context.a2t,

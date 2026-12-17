@@ -25,7 +25,7 @@ import {
   selectReferralMeLocalizedText,
   usesCopyTradingEmptyActivity,
 } from '../../../../../../reducers/rewardsMoney/selectors';
-import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectRewardsSubscriptionId } from '../../../../../../selectors/rewards';
 import { selectCandidateSubscriptionId } from '../../../../../../reducers/rewards/selectors';
 import { useOpenSocialPostComposer } from '../../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
@@ -370,7 +370,7 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     referralMe?.referral_code,
     referralMe?.referral_code_status,
   );
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
+  const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
   const copyTradingOnly = usesCopyTradingEmptyActivity(roles, socialEnabled);
   const { openComposer } = useOpenSocialPostComposer();
   const openComposerPress = useCallback(() => {

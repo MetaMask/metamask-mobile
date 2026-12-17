@@ -114,14 +114,23 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   async getPackTypes(
     request: Parameters<CollectiblesApiClient['getPackTypes']>[0],
   ): ReturnType<CollectiblesApiClient['getPackTypes']> {
-    if (request.sort !== 'epicRatio') {
-      return fixture.catalogue;
-    }
     const direction = request.order === 'asc' ? 1 : -1;
-    const items = [...fixture.catalogue.items].sort((a, b) =>
-      compareEpicRatios(a.stats.epicRatio, b.stats.epicRatio, direction),
-    );
-    return { ...fixture.catalogue, items };
+
+    if (request.sort === 'epicRatio') {
+      const items = [...fixture.catalogue.items].sort((a, b) =>
+        compareEpicRatios(a.stats.epicRatio, b.stats.epicRatio, direction),
+      );
+      return { ...fixture.catalogue, items };
+    }
+
+    if (request.sort === 'openedCount') {
+      const items = [...fixture.catalogue.items].sort(
+        (a, b) => (a.stats.openedCount - b.stats.openedCount) * direction,
+      );
+      return { ...fixture.catalogue, items };
+    }
+
+    return fixture.catalogue;
   }
 
   async getPackType({

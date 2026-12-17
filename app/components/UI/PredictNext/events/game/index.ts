@@ -2,9 +2,11 @@ export {
   createGamePresentation,
   formatGameStartShort,
   getEventGame,
+  getGameOutcomeLabel,
   getGameTeamOrder,
   getGameTeamPresentation,
   getTeamAbbreviation,
+  isDrawOutcome,
 } from './createGamePresentation';
 export {
   findGameSelectionQuote,
@@ -30,6 +32,12 @@ export {
   type MatchupSlot,
 } from './shouldMirrorTeamLogo';
 export { getReadableQuoteColors, useGameTeamColors } from './useGameTeamColors';
+export {
+  formatSoccerClock,
+  getGameLiveParts,
+  isSoccerEvent,
+  SOCCER_SPORT_ID,
+} from './soccer';
 export {
   getEventTeamLogoVariant,
   getTennisSetCells,

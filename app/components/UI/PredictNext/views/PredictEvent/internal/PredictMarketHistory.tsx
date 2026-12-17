@@ -14,6 +14,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import { useMarketHistory } from '../../../hooks/useMarketHistory';
 import type {
+  PredictEntityId,
   PredictGame,
   PredictMarket,
   PredictMarketHistoryPoint,
@@ -136,7 +137,7 @@ const MarketHistoryContent = ({
   const chartSeries = useMemo<PredictMarketChartSeries[]>(
     () =>
       series
-        .filter((entry) => entry.points.length >= 2)
+        .filter((entry) => entry.points.length >= 1)
         .map((entry) => ({
           id: entry.id,
           label: entry.label,
@@ -343,88 +344,132 @@ export const PredictMarketHistory = ({
   );
 };
 
+/** The id a disabled history slot queries with; it never fetches. */
+const NO_MARKET_ID = '' as PredictEntityId;
+
+interface GameHistoryLine {
+  market: PredictMarket;
+  outcome: PredictOutcome;
+}
+
 interface PredictGameMarketHistoryProps {
   venueId: PredictVenueId;
   game?: PredictGame;
-  home: { market: PredictMarket; outcome: PredictOutcome; team: PredictTeam };
-  away: { market: PredictMarket; outcome: PredictOutcome; team: PredictTeam };
+  home: GameHistoryLine & { team: PredictTeam };
+  away: GameHistoryLine & { team: PredictTeam };
+  /** The draw of a 3-way result, charted between the two Teams. */
+  draw?: GameHistoryLine;
 }
+
+const toGameLinePoints = (
+  points: readonly PredictMarketHistoryPoint[] | undefined,
+  side: PredictOutcome['side'],
+  trail: readonly PredictMarketChartPoint[],
+) =>
+  appendLiveQuoteTrail(
+    toChartPoints(points ?? [], side === 'no' ? 'noPrice' : 'yesPrice'),
+    trail,
+  );
 
 export const PredictGameMarketHistory = ({
   venueId,
   game,
   home,
   away,
+  draw,
 }: PredictGameMarketHistoryProps) => {
+  const { colors } = useTheme();
   const [range, setRange] = useState<PredictMarketHistoryRange>('ALL');
+  const isLive = range === 'LIVE';
   const homeHistory = useMarketHistory(venueId, home.market.id, range);
   const awayHistory = useMarketHistory(venueId, away.market.id, range);
-  const homeTrail = useLiveQuoteTrail(
-    home.market,
-    home.outcome,
-    range === 'LIVE',
+  // A fixed slot keeps the hook order stable for a Game without a draw.
+  const drawHistory = useMarketHistory(
+    venueId,
+    draw?.market.id ?? NO_MARKET_ID,
+    range,
+    Boolean(draw),
   );
-  const awayTrail = useLiveQuoteTrail(
-    away.market,
-    away.outcome,
-    range === 'LIVE',
+  const homeTrail = useLiveQuoteTrail(home.market, home.outcome, isLive);
+  const awayTrail = useLiveQuoteTrail(away.market, away.outcome, isLive);
+  const drawTrail = useLiveQuoteTrail(
+    draw?.market,
+    draw?.outcome,
+    isLive && Boolean(draw),
   );
-  const hasCompleteData = Boolean(homeHistory.data && awayHistory.data);
+  const histories = draw
+    ? [homeHistory, awayHistory, drawHistory]
+    : [homeHistory, awayHistory];
+  const hasCompleteData = histories.every((history) => history.data);
   const homePoints = homeHistory.data?.points;
   const awayPoints = awayHistory.data?.points;
+  const drawPoints = drawHistory.data?.points;
   const homeLabel = getTeamAbbreviation(home.team, away.team);
   const awayLabel = getTeamAbbreviation(away.team, home.team);
+  const drawLabel = strings('predict_next.event.game_draw_label');
   const teamColors = useGameTeamColors(game);
   const homeColor = teamColors.home;
   const awayColor = teamColors.away;
+  const drawColor = colors.icon.alternative;
+  const homeOutcomeId = home.outcome.id;
+  const homeOutcomeSide = home.outcome.side;
+  const awayOutcomeId = away.outcome.id;
+  const awayOutcomeSide = away.outcome.side;
+  const drawOutcomeId = draw?.outcome.id;
+  const drawOutcomeSide = draw?.outcome.side;
   // Each line plots the last-traded probability of the Outcome that
-  // carries that Team's Game Selection. A score tick does not change these.
-  const series = useMemo<MarketHistorySeries[]>(
-    () => [
+  // carries that Game Selection. A score tick or live quote on a non-LIVE
+  // range must not change this array's identity and rebuild d3 paths.
+  const series = useMemo<MarketHistorySeries[]>(() => {
+    const homeSeries: MarketHistorySeries = {
+      id: homeOutcomeId,
+      label: homeLabel,
+      accessibilityLabel: home.team.name,
+      color: homeColor,
+      points: toGameLinePoints(homePoints, homeOutcomeSide, homeTrail),
+    };
+    const awaySeries: MarketHistorySeries = {
+      id: awayOutcomeId,
+      label: awayLabel,
+      accessibilityLabel: away.team.name,
+      color: awayColor,
+      points: toGameLinePoints(awayPoints, awayOutcomeSide, awayTrail),
+    };
+    if (drawOutcomeId === undefined || drawOutcomeSide === undefined) {
+      return [homeSeries, awaySeries];
+    }
+    return [
+      homeSeries,
       {
-        id: home.outcome.id,
-        label: homeLabel,
-        accessibilityLabel: home.team.name,
-        color: homeColor,
-        points: appendLiveQuoteTrail(
-          toChartPoints(
-            homePoints ?? [],
-            home.outcome.side === 'no' ? 'noPrice' : 'yesPrice',
-          ),
-          homeTrail,
-        ),
+        id: drawOutcomeId,
+        label: drawLabel,
+        color: drawColor,
+        points: toGameLinePoints(drawPoints, drawOutcomeSide, drawTrail),
       },
-      {
-        id: away.outcome.id,
-        label: awayLabel,
-        accessibilityLabel: away.team.name,
-        color: awayColor,
-        points: appendLiveQuoteTrail(
-          toChartPoints(
-            awayPoints ?? [],
-            away.outcome.side === 'no' ? 'noPrice' : 'yesPrice',
-          ),
-          awayTrail,
-        ),
-      },
-    ],
-    [
-      away.outcome.id,
-      away.outcome.side,
-      away.team.name,
-      awayColor,
-      awayLabel,
-      awayPoints,
-      awayTrail,
-      home.outcome.id,
-      home.outcome.side,
-      home.team.name,
-      homeColor,
-      homeLabel,
-      homePoints,
-      homeTrail,
-    ],
-  );
+      awaySeries,
+    ];
+  }, [
+    away.team.name,
+    awayColor,
+    awayLabel,
+    awayOutcomeId,
+    awayOutcomeSide,
+    awayPoints,
+    awayTrail,
+    drawColor,
+    drawLabel,
+    drawOutcomeId,
+    drawOutcomeSide,
+    drawPoints,
+    drawTrail,
+    home.team.name,
+    homeColor,
+    homeLabel,
+    homeOutcomeId,
+    homeOutcomeSide,
+    homePoints,
+    homeTrail,
+  ]);
 
   return (
     <MarketHistoryContent
@@ -433,12 +478,10 @@ export const PredictGameMarketHistory = ({
       onRangeChange={setRange}
       series={series}
       isLoading={
-        (homeHistory.isLoading || awayHistory.isLoading) && !hasCompleteData
+        histories.some((history) => history.isLoading) && !hasCompleteData
       }
-      isError={(homeHistory.isError || awayHistory.isError) && !hasCompleteData}
-      onRetry={() =>
-        [homeHistory, awayHistory].forEach((history) => history.refetch())
-      }
+      isError={histories.some((history) => history.isError) && !hasCompleteData}
+      onRetry={() => histories.forEach((history) => history.refetch())}
     />
   );
 };
