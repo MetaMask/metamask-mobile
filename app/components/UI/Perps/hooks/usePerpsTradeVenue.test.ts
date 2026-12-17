@@ -1,4 +1,4 @@
-import { renderHook, act } from '@testing-library/react-native';
+import { renderHook } from '@testing-library/react-native';
 import type { PerpsMarketData } from '@metamask/perps-controller';
 
 import { usePerpsTradeVenue } from './usePerpsTradeVenue';
@@ -265,26 +265,16 @@ describe('usePerpsTradeVenue', () => {
     });
   });
 
-  describe('user selection', () => {
-    it('applies a selection and exposes that venue row', () => {
-      const { result } = renderHook(() =>
-        usePerpsTradeVenue({ routeMarket: ethRoute }),
-      );
-
-      act(() => {
-        result.current.selectVenue('lighter');
-      });
-
-      expect(result.current.tradeVenueId).toBe('lighter');
-      expect(result.current.orderProviderId).toBe('lighter');
-      expect(result.current.selectedVenueMarket).toBe(lighter);
-    });
-
+  describe('route provider as the pick', () => {
+    // A "Trade on" pick is written to the route, so the route provider is the
+    // only place the pick lives.
     it('keeps the pick when the catalog refreshes', () => {
       const { result, rerender } = renderHook(() =>
-        usePerpsTradeVenue({ routeMarket: ethRoute }),
+        usePerpsTradeVenue({
+          routeMarket: ethRoute,
+          routeProviderId: 'lighter',
+        }),
       );
-      act(() => result.current.selectVenue('lighter'));
 
       setMarkets(group(lighter, hl));
       rerender({});
@@ -293,14 +283,15 @@ describe('usePerpsTradeVenue', () => {
     });
 
     it('keeps the pick while the catalog is briefly empty', () => {
-      const { result, rerender } = renderHook(() =>
-        usePerpsTradeVenue({ routeMarket: { symbol: 'ETH' } }),
-      );
-      act(() => result.current.selectVenue('lighter'));
-
       setMarkets();
-      rerender({});
+      const { result } = renderHook(() =>
+        usePerpsTradeVenue({
+          routeMarket: { symbol: 'ETH' },
+          routeProviderId: 'lighter',
+        }),
+      );
 
+      expect(result.current.tradeVenueId).toBe('lighter');
       expect(result.current.orderProviderId).toBe('lighter');
     });
 
@@ -316,25 +307,13 @@ describe('usePerpsTradeVenue', () => {
       expect(result.current.tradeVenueId).toBe('lighter');
     });
 
-    it('discards the pick immediately when the market changes', () => {
-      const { result, rerender } = renderHook(
-        ({ route }: { route: NonNullable<RouteMarket> }) =>
-          usePerpsTradeVenue({ routeMarket: route }),
-        { initialProps: { route: ethRoute } },
-      );
-      act(() => result.current.selectVenue('lighter'));
-
-      setMarkets(group(venueRow('hyperliquid', 'BTC')));
-      rerender({ route: { symbol: 'BTC', providerId: 'hyperliquid' } });
-
-      expect(result.current.orderProviderId).toBe('hyperliquid');
-    });
-
-    it('discards a pick when the venue no longer lists that market', () => {
+    it('drops the pick once the catalog says the venue no longer lists the market', () => {
       const { result, rerender } = renderHook(() =>
-        usePerpsTradeVenue({ routeMarket: ethRoute }),
+        usePerpsTradeVenue({
+          routeMarket: ethRoute,
+          routeProviderId: 'lighter',
+        }),
       );
-      act(() => result.current.selectVenue('lighter'));
 
       setMarkets(group(hl));
       rerender({});
@@ -342,7 +321,7 @@ describe('usePerpsTradeVenue', () => {
       expect(result.current.orderProviderId).toBe('hyperliquid');
     });
 
-    it('resolves a new route provider rather than keeping the last pick', () => {
+    it('follows the route provider when it changes', () => {
       const { result, rerender } = renderHook(
         ({ routeProviderId }: { routeProviderId: 'hyperliquid' | 'lighter' }) =>
           usePerpsTradeVenue({ routeMarket: ethRoute, routeProviderId }),
@@ -352,11 +331,37 @@ describe('usePerpsTradeVenue', () => {
           },
         },
       );
-      act(() => result.current.selectVenue('lighter'));
       rerender({ routeProviderId: 'lighter' });
       expect(result.current.orderProviderId).toBe('lighter');
 
       rerender({ routeProviderId: 'hyperliquid' });
+      expect(result.current.orderProviderId).toBe('hyperliquid');
+    });
+
+    it('resolves the default venue for a new market without a route provider', () => {
+      const { result, rerender } = renderHook(
+        ({
+          route,
+          routeProviderId,
+        }: {
+          route: NonNullable<RouteMarket>;
+          routeProviderId?: 'lighter';
+        }) => usePerpsTradeVenue({ routeMarket: route, routeProviderId }),
+        {
+          initialProps: {
+            route: ethRoute,
+            routeProviderId: 'lighter',
+          },
+        },
+      );
+      expect(result.current.orderProviderId).toBe('lighter');
+
+      setMarkets(group(venueRow('hyperliquid', 'BTC')));
+      rerender({
+        route: { symbol: 'BTC', providerId: 'hyperliquid' },
+        routeProviderId: undefined,
+      });
+
       expect(result.current.orderProviderId).toBe('hyperliquid');
     });
   });

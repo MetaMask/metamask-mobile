@@ -134,10 +134,17 @@ import { toTokenMinimalUnit } from '../../../../util/number/bigint';
 import TransactionTypes from '../../../../core/TransactionTypes';
 import {
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
   readCardUkMigrationSignInRoutingEnabled,
   resolveCardProviderForCountry,
   FALLBACK_CARD_PROVIDER_ID,
 } from '../../../../selectors/featureFlagController/card';
+import {
+  mayStartCardOrangeWork,
+  type CardOrangeWork,
+  type CardOrangeServerAdmission,
+} from './cardOrangeWork';
+import type { SubscriptionStatus } from '@metamask/subscription-controller';
 import {
   ImmersveProvider,
   type CardResumeInfo,
@@ -669,6 +676,43 @@ export class CardController extends BaseController<
   }
 
   // -- Card links --
+
+  /**
+   * Rechecks remote flags, Basic Functionality, and card-api before new
+   * Orange work. A closed flag or disabled Basic Functionality skips the
+   * network. Card Links keeps its own switch. An unavailable or malformed
+   * admission defers the work. Standard links do not call this.
+   */
+  async resolveCardOrangeWork(params: {
+    work: CardOrangeWork;
+    subscriptionStatus?: SubscriptionStatus;
+  }): Promise<boolean> {
+    const providerId = this.state.activeProviderId;
+    if (!providerId) {
+      return false;
+    }
+    try {
+      const { remoteFeatureFlags } = this.messenger.call(
+        'RemoteFeatureFlagController:getState',
+      );
+      if (!readCardOrangeAdmission(remoteFeatureFlags, providerId)) {
+        return false;
+      }
+      if (!this.#isBasicFunctionalityEnabled()) {
+        return false;
+      }
+      const server: CardOrangeServerAdmission = await this.#withCardLinkBearer(
+        async (token) => this.cardService.getOrangeAdmission(providerId, token),
+      );
+      return mayStartCardOrangeWork({
+        work: params.work,
+        subscriptionStatus: params.subscriptionStatus,
+        server,
+      });
+    } catch {
+      return false;
+    }
+  }
 
   #isCardLinkApiEnabled(): boolean {
     if (this.state.cardLinkApiBlocked) return false;
@@ -3465,6 +3509,12 @@ export class CardController extends BaseController<
         `Money Account approval ${target.tokenAddress} conflicts with pending work`,
       );
     }
+    if (observation.kind !== 'pending') {
+      const current = await this.#currentApprovalAllowance(fromAddress, target);
+      if (current !== null && current > 0n) {
+        return observation.kind === 'confirmed' ? observation.hash : '';
+      }
+    }
     const networkClientId = this.messenger.call(
       'NetworkController:findNetworkClientIdByChainId',
       hexChainId,
@@ -3538,6 +3588,28 @@ export class CardController extends BaseController<
     return value;
   }
 
+  async #currentApprovalAllowance(
+    owner: string,
+    target: MoneyAccountApprovalTarget,
+  ): Promise<bigint | null> {
+    const readAllowances =
+      this.getActiveProvider().readMoneyAccountApprovalAllowances?.bind(
+        this.getActiveProvider(),
+      );
+    if (!readAllowances) {
+      return null;
+    }
+    const readings = await readAllowances(owner, [target]);
+    const reading = readings.find(
+      (item) =>
+        item.tokenAddress.toLowerCase() === target.tokenAddress.toLowerCase() &&
+        item.spender.toLowerCase() === target.spender.toLowerCase(),
+    );
+    return reading && /^\d+$/.test(reading.allowance)
+      ? BigInt(reading.allowance)
+      : null;
+  }
+
   #observedApprovalTransactions(): {
     id: string;
     status: string;
@@ -3546,6 +3618,7 @@ export class CardController extends BaseController<
     to?: string;
     from?: string;
     data?: string;
+    nestedTransactions?: { to?: string; data?: string }[];
   }[] {
     const state = this.messenger.call('TransactionController:getState') as {
       transactions?: {
@@ -3553,22 +3626,34 @@ export class CardController extends BaseController<
         status?: string;
         hash?: string;
         chainId?: string;
-        txParams?: { to?: string; from?: string; data?: string };
+        txParams?: {
+          to?: string;
+          from?: string;
+          data?: string;
+          nestedTransactions?: { to?: string; data?: string }[];
+        };
+        nestedTransactions?: { to?: string; data?: string }[];
       }[];
     };
-    return (state.transactions ?? []).map((transaction) => ({
-      id: transaction.id,
-      status: transaction.status ?? '',
-      ...(transaction.hash ? { hash: transaction.hash } : {}),
-      ...(transaction.chainId ? { chainId: transaction.chainId } : {}),
-      ...(transaction.txParams?.to ? { to: transaction.txParams.to } : {}),
-      ...(transaction.txParams?.from
-        ? { from: transaction.txParams.from }
-        : {}),
-      ...(transaction.txParams?.data
-        ? { data: transaction.txParams.data }
-        : {}),
-    }));
+    return (state.transactions ?? []).map((transaction) => {
+      const nested =
+        transaction.nestedTransactions ??
+        transaction.txParams?.nestedTransactions;
+      return {
+        id: transaction.id,
+        status: transaction.status ?? '',
+        ...(transaction.hash ? { hash: transaction.hash } : {}),
+        ...(transaction.chainId ? { chainId: transaction.chainId } : {}),
+        ...(transaction.txParams?.to ? { to: transaction.txParams.to } : {}),
+        ...(transaction.txParams?.from
+          ? { from: transaction.txParams.from }
+          : {}),
+        ...(transaction.txParams?.data
+          ? { data: transaction.txParams.data }
+          : {}),
+        ...(nested ? { nestedTransactions: nested } : {}),
+      };
+    });
   }
 
   #assertGasSponsorship(chainNumber: number): void {

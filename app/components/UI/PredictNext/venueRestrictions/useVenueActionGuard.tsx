@@ -4,6 +4,7 @@ import type { PredictAttemptedAction } from '../analytics/venueEvents';
 import { PredictError, PredictErrorCode } from '../errors';
 import type { PredictVenueId } from '../types';
 import { isVenueBlocked, useVenueRestriction } from './useVenueRestriction';
+import { useVenueSwitchOffer } from './useVenueSwitchOffer';
 import { VenueUnavailableSheet } from './VenueUnavailableSheet';
 
 /** The actions a location rule blocks. Cash Out, Claim and Withdraw never
@@ -34,6 +35,7 @@ export const useVenueActionGuard = (
   venueId: PredictVenueId,
 ): VenueActionGuard => {
   const isBlocked = isVenueBlocked(useVenueRestriction(venueId));
+  const { switchVenue } = useVenueSwitchOffer(venueId);
   const { reportBlocked } = useReportBlockedAction(venueId);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const isSheetOpenRef = useRef(false);
@@ -55,11 +57,11 @@ export const useVenueActionGuard = (
       reportBlocked(
         PredictError.from(PredictErrorCode.GEO_BLOCKED),
         attemptedAction,
-        { resolutionOffered: 'none' },
+        { resolutionOffered: switchVenue ? 'switch_venue' : 'none' },
       );
       setIsSheetOpen(true);
     },
-    [isBlocked, reportBlocked],
+    [isBlocked, reportBlocked, switchVenue],
   );
 
   return {

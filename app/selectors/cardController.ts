@@ -42,7 +42,6 @@ import {
 } from '../components/UI/Card/util/vedaToken';
 import { selectSelectedInternalAccountByScope } from './multichainAccounts/accounts';
 import {
-  areBothMoneyAccountVaultsApproved,
   isMoneyAccountDelegatedForCard,
   isAnyMoneyAccountDelegatedForCard,
 } from '../core/Engine/controllers/card-controller/utils/moneyAccountCardToken';
@@ -611,21 +610,6 @@ export const selectIsMoneyAccountDelegatedForCard = createSelector(
   selectPremiumMoneyAccountToken,
   (fundingTokens, primaryMoneyAccount, vedaConfig, premiumToken): boolean =>
     isMoneyAccountDelegatedForCard({
-      fundingTokens,
-      moneyAccountAddress: primaryMoneyAccount?.address,
-      vedaConfig,
-      premiumTokenAddress: premiumToken?.address,
-      premiumCaipChainId: premiumToken?.caipChainId,
-    }),
-);
-
-export const selectAreBothMoneyAccountVaultsApproved = createSelector(
-  selectCardFundingTokens,
-  selectPrimaryMoneyAccount,
-  selectMoneyAccountVedaTokenConfig,
-  selectPremiumMoneyAccountToken,
-  (fundingTokens, primaryMoneyAccount, vedaConfig, premiumToken): boolean =>
-    areBothMoneyAccountVaultsApproved({
       fundingTokens,
       moneyAccountAddress: primaryMoneyAccount?.address,
       vedaConfig,

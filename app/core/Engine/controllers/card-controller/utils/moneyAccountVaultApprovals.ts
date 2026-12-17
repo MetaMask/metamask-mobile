@@ -58,6 +58,11 @@ const FAILED_STATUSES = new Set<string>([
   'cancelled',
 ]);
 
+export interface ObservedApprovalCall {
+  to?: string;
+  data?: string;
+}
+
 export interface ObservedApprovalTransaction {
   id: string;
   status: string;
@@ -66,6 +71,8 @@ export interface ObservedApprovalTransaction {
   to?: string;
   from?: string;
   data?: string;
+  /** Calls inside a sponsored EIP-7702 batch. The parent owns their status. */
+  nestedTransactions?: ObservedApprovalCall[];
 }
 
 export type ApprovalObservation =
@@ -81,11 +88,42 @@ const sameAddress = (left: string | undefined, right: string): boolean =>
 const isAddress = (value: string | undefined): value is string =>
   typeof value === 'string' && /^0x[a-fA-F0-9]{40}$/.test(value);
 
+export type MoneyAccountPositionRead =
+  | { kind: 'ready'; positions: MoneyVaultPositionLike[] }
+  | { kind: 'unavailable' };
+
+/**
+ * Uses a confirmed positions payload. A missing or stale cache is fetched for
+ * the current account; a failed or empty response is not evidence of an empty
+ * account.
+ */
+export const readMoneyAccountPositions = async ({
+  cached,
+  stale = false,
+  fetchPositions,
+}: {
+  cached: MoneyVaultPositionLike[] | undefined;
+  stale?: boolean;
+  fetchPositions: () => Promise<MoneyVaultPositionLike[] | undefined>;
+}): Promise<MoneyAccountPositionRead> => {
+  if (cached !== undefined && !stale) {
+    return { kind: 'ready', positions: cached };
+  }
+  try {
+    const positions = await fetchPositions();
+    return positions === undefined
+      ? { kind: 'unavailable' }
+      : { kind: 'ready', positions };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+};
+
 /**
  * Chooses whether an admitted new link can approve both vaults.
- * Cached positions are required. A loading fallback is not evidence of where
- * the funds are, and funds in both vaults defer the link instead of guessing.
- * An empty account uses the standard vault, which is the only source today.
+ * Positions must already be confirmed. Missing positions and funds in both
+ * vaults defer the link instead of guessing. An empty account uses the
+ * standard vault, which is the only source today.
  */
 export const planAdmittedMoneyAccountLink = ({
   positions,
@@ -97,7 +135,7 @@ export const planAdmittedMoneyAccountLink = ({
   premiumVaultAddress?: string;
 }): AdmittedMoneyAccountLinkPlan => {
   if (positions === undefined) {
-    return { kind: 'single' };
+    return { kind: 'defer' };
   }
   const { inBase, inPremium } = getVaultPresence({
     positions,
@@ -228,6 +266,37 @@ export const partitionMoneyAccountApprovals = ({
   return { submit, satisfied };
 };
 
+/**
+ * Both vaults are ready only when each owner, token and spender reading is a
+ * positive allowance. A missing or unreadable allowance is not ready.
+ */
+export const bothVaultAllowancesAreReady = ({
+  targets,
+  allowances,
+}: {
+  targets: MoneyAccountApprovalTarget[];
+  allowances: MoneyAccountAllowanceReading[];
+}): boolean => {
+  if (validateMoneyAccountApprovalTargets(targets)) {
+    return false;
+  }
+  const requestedByToken: Record<string, bigint> = {};
+  for (const target of targets) {
+    requestedByToken[target.tokenAddress.toLowerCase()] = 1n;
+  }
+  try {
+    return (
+      partitionMoneyAccountApprovals({
+        targets,
+        allowances,
+        requestedByToken,
+      }).submit.length === 0
+    );
+  } catch {
+    return false;
+  }
+};
+
 const APPROVE_INTERFACE = new ethers.utils.Interface([
   'function approve(address spender, uint256 value)',
 ]);
@@ -266,10 +335,37 @@ const sameChain = (
   }
 };
 
+const matchingApproval = (
+  transaction: ObservedApprovalTransaction,
+  target: {
+    tokenAddress: string;
+    spender: string;
+    amount?: string;
+  },
+): { spender: string; amount: string } | null => {
+  const calls = [
+    { to: transaction.to, data: transaction.data },
+    ...(transaction.nestedTransactions ?? []),
+  ];
+  for (const call of calls) {
+    const decoded = decodeApprove(call.data);
+    if (
+      decoded &&
+      sameAddress(call.to, target.tokenAddress) &&
+      sameAddress(decoded.spender, target.spender) &&
+      (target.amount === undefined || decoded.amount === target.amount)
+    ) {
+      return decoded;
+    }
+  }
+  return null;
+};
+
 /**
- * The newest exact approve wins. Calldata must decode as
- * approve(spender, amount) for this owner, token and chain. A confirmed
- * transaction without a hash stays unknown.
+ * The newest exact approve wins. A direct approve or a call nested in a
+ * sponsored batch must decode as approve(spender, amount) for this owner,
+ * token and chain. The parent transaction supplies the id, status and hash.
+ * A confirmed transaction without a hash stays unknown.
  */
 export const observeApprovalTransaction = (
   transactions: ObservedApprovalTransaction[],
@@ -281,39 +377,43 @@ export const observeApprovalTransaction = (
     amount?: string;
   },
 ): ApprovalObservation => {
-  const matches = transactions.filter((transaction) => {
-    const decoded = decodeApprove(transaction.data);
-    return (
-      decoded !== null &&
-      sameAddress(transaction.to, target.tokenAddress) &&
-      sameAddress(transaction.from, target.from) &&
-      sameAddress(decoded.spender, target.spender) &&
-      sameChain(transaction.chainId, target.chainId) &&
-      (target.amount === undefined || decoded.amount === target.amount)
-    );
+  const matches = transactions.flatMap((transaction) => {
+    const decoded = matchingApproval(transaction, target);
+    if (
+      !decoded ||
+      !sameAddress(transaction.from, target.from) ||
+      !sameChain(transaction.chainId, target.chainId)
+    ) {
+      return [];
+    }
+    return [{ transaction, decoded }];
   });
   const latest = matches[matches.length - 1];
-  const decoded = latest ? decodeApprove(latest.data) : null;
+  const decoded = latest?.decoded ?? null;
   if (!latest || !decoded) {
     return { kind: 'none' };
   }
-  if (latest.status === TransactionStatus.confirmed) {
-    return latest.hash
+  if (latest.transaction.status === TransactionStatus.confirmed) {
+    return latest.transaction.hash
       ? {
           kind: 'confirmed',
-          id: latest.id,
-          hash: latest.hash,
+          id: latest.transaction.id,
+          hash: latest.transaction.hash,
           amount: decoded.amount,
         }
-      : { kind: 'unknown', status: latest.status };
+      : { kind: 'unknown', status: latest.transaction.status };
   }
-  if (PENDING_STATUSES.has(latest.status)) {
-    return { kind: 'pending', id: latest.id, amount: decoded.amount };
+  if (PENDING_STATUSES.has(latest.transaction.status)) {
+    return {
+      kind: 'pending',
+      id: latest.transaction.id,
+      amount: decoded.amount,
+    };
   }
-  if (FAILED_STATUSES.has(latest.status)) {
+  if (FAILED_STATUSES.has(latest.transaction.status)) {
     return { kind: 'failed' };
   }
-  return { kind: 'unknown', status: latest.status };
+  return { kind: 'unknown', status: latest.transaction.status };
 };
 
 export interface VaultFundingChannelLike {

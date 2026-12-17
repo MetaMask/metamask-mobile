@@ -29,6 +29,7 @@ import { PredictHomeTestIds } from './PredictHome.testIds';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
 import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.testIds';
 import { EventMarketListTestIds } from '../PredictEvent/internal/EventMarketList.testIds';
+import { EventMarketLayoutSectionTestIds } from '../PredictEvent/internal/EventMarketLayoutSection.testIds';
 import { PredictOrderFlowTestIds } from '../PredictOrderFlow/internal/PredictOrderFlow.testIds';
 import { PredictWithdrawFlowTestIds } from '../PredictWithdrawFlow/internal/PredictWithdrawFlow.testIds';
 import { PredictFeedScreenTestIds } from '../PredictFeedScreen/PredictFeedScreen.testIds';
@@ -340,7 +341,7 @@ describe('PredictHome', () => {
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
     fireEvent(view.getByTestId(PredictHomeTestIds.TITLE_SECTION), 'layout', {
-      nativeEvent: { layout: { height: 48 } },
+      nativeEvent: { layout: { height: 68 } },
     });
 
     expect(view.getByTestId(PredictHomeTestIds.HEADER_TITLE)).toBeOnTheScreen();
@@ -2149,9 +2150,15 @@ describe('PredictHome', () => {
     expect(
       await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER),
     ).toBeOnTheScreen();
+    // nfl-1 has a single Game Lines tab, so the screen hides the tab bar.
     expect(
-      await view.findByTestId(EventMarketListTestIds.layoutTab('game_lines')),
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.section('moneyline'),
+      ),
     ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS),
+    ).not.toBeOnTheScreen();
     expect(messengerCall.mock.calls).toEqual(
       expect.arrayContaining([
         expect.arrayContaining([
