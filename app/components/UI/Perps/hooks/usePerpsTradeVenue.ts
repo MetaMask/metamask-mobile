@@ -30,8 +30,8 @@ export interface UsePerpsTradeVenueResult {
    */
   selectedVenueMarket: PerpsMarketData | undefined;
   /**
-   * Whether the "Trade on" selector shows: multi-provider mode is enabled and
-   * two or more venues list the market.
+   * Whether the "Trade on" row opens the venue picker: multi-provider mode is
+   * enabled and two or more venues list the market.
    */
   isSelectorVisible: boolean;
   /** Applies a user selection. Only reachable while the selector is visible. */

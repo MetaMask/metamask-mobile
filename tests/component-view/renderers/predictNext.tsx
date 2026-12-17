@@ -13,6 +13,7 @@ import {
 } from '../render';
 import { initialStatePredictNext } from '../presets/predictNext';
 import { initialStatePredict } from '../presets/predict';
+import type { StateFixtureBuilder } from '../stateFixture';
 import {
   BOTH_VENUES_PREDICT_CONFIG,
   predictVenueState,
@@ -188,7 +189,7 @@ export interface PredictNextGeolocation {
 }
 
 const withGeolocation = (
-  fixture: ReturnType<typeof initialStatePredictNext>,
+  fixture: StateFixtureBuilder,
   geolocation: PredictNextGeolocation | undefined,
 ) =>
   geolocation
@@ -239,7 +240,9 @@ const PredictRootOrderFlowDestination = (): React.JSX.Element => (
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
   {
-    remoteFeatureFlags,
+    remoteFeatureFlags = {},
+    predictConfig,
+    venueState,
     queryClient,
     geolocation,
     // Order journeys need a signed-in account to quote and submit buys.
@@ -247,6 +250,8 @@ export const renderPredictOrderFlow = (
   }: {
     isSignedIn?: boolean;
     remoteFeatureFlags?: Record<string, unknown>;
+    predictConfig?: PredictConfig;
+    venueState?: Partial<PredictVenueControllerState>;
     /** A caller-owned client, for tests that seed or watch the cache. */
     queryClient?: QueryClient;
     geolocation?: PredictNextGeolocation;
@@ -258,14 +263,27 @@ export const renderPredictOrderFlow = (
     [{ name: Routes.PREDICT.ROOT, Component: PredictRootOrderFlowDestination }],
     {
       state: withGeolocation(
-        remoteFeatureFlags
-          ? initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags)
-          : initialStatePredictNext(),
+        initialStatePredictNext().withRemoteFeatureFlags({
+          ...remoteFeatureFlags,
+          ...(predictConfig ? { predictConfig } : {}),
+        }),
         geolocation,
       )
         .withOverrides({
           engine: {
-            backgroundState: { AuthenticationController: { isSignedIn } },
+            backgroundState: {
+              AuthenticationController: { isSignedIn },
+              ...(venueState
+                ? {
+                    PredictVenueController: {
+                      venueSelectionPreference: null,
+                      lastActiveVenue: null,
+                      sessionDefault: null,
+                      ...venueState,
+                    },
+                  }
+                : {}),
+            },
           },
         })
         .build(),
@@ -663,6 +681,10 @@ export interface RenderPredictRootOptions {
   entryParams?: Record<string, unknown>;
   /** Replaces the built state, for a remount over a previous render's store. */
   state?: DeepPartial<RootState>;
+  /** Where `GeolocationController` places the user. */
+  geolocation?: PredictNextGeolocation;
+  /** A caller-owned client, for tests that warm or read the cache. */
+  queryClient?: QueryClient;
 }
 
 /**
@@ -679,27 +701,33 @@ export const renderPredictRoot = ({
   isSignedIn,
   entryParams,
   state,
+  geolocation,
+  queryClient,
 }: RenderPredictRootOptions) => {
+  const fixture = withGeolocation(
+    initialStatePredict()
+      .withRemoteFeatureFlags({ ...remoteFeatureFlags, predictConfig })
+      .withOverrides({
+        engine: {
+          backgroundState: {
+            ...(isSignedIn !== undefined
+              ? { AuthenticationController: { isSignedIn } }
+              : {}),
+            PredictVenueController: {
+              venueSelectionPreference: null,
+              lastActiveVenue: null,
+              sessionDefault: null,
+              ...venueState,
+            },
+          },
+        },
+      } as DeepPartial<RootState>),
+    geolocation,
+  );
   const providerValues = {
     state:
       state ??
-      initialStatePredict()
-        .withRemoteFeatureFlags({ ...remoteFeatureFlags, predictConfig })
-        .withOverrides({
-          engine: {
-            backgroundState: {
-              ...(isSignedIn !== undefined
-                ? { AuthenticationController: { isSignedIn } }
-                : {}),
-              PredictVenueController: {
-                venueSelectionPreference: null,
-                lastActiveVenue: null,
-                sessionDefault: null,
-                ...venueState,
-              },
-            },
-          },
-        } as DeepPartial<RootState>)
+      fixture
         .withOverrides(
           readyKalshi ? homeKalshiAccountOverrides(readyKalshiAccount) : {},
         )
@@ -713,6 +741,8 @@ export const renderPredictRoot = ({
       PredictRoot,
       { name: Routes.PREDICT.ROOT },
       providerValues,
+      undefined,
+      queryClient,
     );
   }
   const EntryPoint = () => {
@@ -727,6 +757,8 @@ export const renderPredictRoot = ({
     { name: PREDICT_ENTRY_POINT_ROUTE },
     [{ name: Routes.PREDICT.ROOT, Component: PredictRoot }],
     providerValues,
+    undefined,
+    queryClient,
   );
 };
 

@@ -38,6 +38,7 @@ import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 import {
   isVenueBlocked,
   useVenueRestriction,
+  useVenueSwitchOffer,
   VenueUnavailableSheet,
 } from '../../venueRestrictions';
 
@@ -158,6 +159,16 @@ const orderOutcomeLabel = (
     : outcome.label;
 };
 
+/** The Outcome label the opposite-side note names a side with: the same
+ * game-outcome mapping as the sheet title, without its threshold line. */
+const orderOutcomeSideLabel = (
+  market: PredictMarket,
+  outcome: PredictOutcome,
+): string =>
+  formatThresholdLine(market)
+    ? outcome.label
+    : orderOutcomeLabel(market, outcome);
+
 /** Contracts available to sell from a Position's decimal share count: the
  * exact holding, in the venue's hundredths, so a fraction is never stranded. */
 const sellableContracts = (shares: PredictPosition['shares']): number => {
@@ -169,18 +180,32 @@ const createBuyOrderIntent = (
   event: PredictEvent,
   market: PredictMarket,
   outcome: PredictOutcome,
-): PredictOrderFlowIntent => ({
-  action: 'buy',
-  eventId: event.id,
-  venueId: event.venueId,
-  marketId: market.id,
-  side: outcome.side,
-  outcomeLabel: orderOutcomeLabel(market, outcome),
-  eventTitle: event.title,
-  eventImageUrl: event.imageUrl,
-  ...(event.category === undefined ? {} : { category: event.category }),
-  askPrice: outcome.askPrice,
-});
+): PredictOrderFlowIntent => {
+  const oppositeOutcome = market.outcomes.find(
+    (candidate) => candidate.side !== outcome.side,
+  );
+  return {
+    action: 'buy',
+    eventId: event.id,
+    venueId: event.venueId,
+    marketId: market.id,
+    side: outcome.side,
+    outcomeLabel: orderOutcomeLabel(market, outcome),
+    outcomeSideLabel: orderOutcomeSideLabel(market, outcome),
+    ...(oppositeOutcome === undefined
+      ? {}
+      : {
+          oppositeOutcomeSideLabel: orderOutcomeSideLabel(
+            market,
+            oppositeOutcome,
+          ),
+        }),
+    eventTitle: event.title,
+    eventImageUrl: event.imageUrl,
+    ...(event.category === undefined ? {} : { category: event.category }),
+    askPrice: outcome.askPrice,
+  };
+};
 
 const createCashOutIntent = (
   position: PredictPosition,
@@ -259,6 +284,11 @@ const SupportedOrderFlowSheet = ({
   }
   const rejected =
     admission.status === 'pending' && capabilities.status !== 'loading';
+  const { switchVenue } = useVenueSwitchOffer(intent.venueId);
+  const canSwitchVenue =
+    admission.status === 'regionBlocked' &&
+    admission.category === undefined &&
+    switchVenue !== undefined;
   const { reportBlocked } = useReportBlockedAction(intent.venueId);
   const trackedBlockRef = useRef(false);
   useEffect(() => {
@@ -267,10 +297,10 @@ const SupportedOrderFlowSheet = ({
       reportBlocked(
         PredictError.from(PredictErrorCode.GEO_BLOCKED),
         admission.attemptedAction,
-        { resolutionOffered: 'none' },
+        { resolutionOffered: canSwitchVenue ? 'switch_venue' : 'none' },
       );
     }
-  }, [admission, reportBlocked]);
+  }, [admission, canSwitchVenue, reportBlocked]);
   // The provider wraps the PredictNext stack, so the deposit is reached
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();
