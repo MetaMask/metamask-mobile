@@ -910,6 +910,8 @@ class PerformanceReporter {
 
       const deviceInfo = matchingSession?.deviceInfo || metric.device;
 
+      const rawNetworkHar = matchingSession?.rawNetworkHar ?? null;
+
       return {
         ...metric,
         device: deviceInfo,
@@ -919,6 +921,7 @@ class PerformanceReporter {
         profilingSummary: matchingSession?.profilingSummary || null,
         apiCalls,
         apiCallsError,
+        rawNetworkHar,
       };
     });
   }

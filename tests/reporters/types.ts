@@ -85,6 +85,8 @@ export interface MetricsEntry {
   profilingSummary?: ProfilingSummary | null;
   apiCalls?: NetworkLogEntry[] | null;
   apiCallsError?: string | null;
+  /** Raw HAR payload returned by TestMu for audit/reconciliation (not serialized into performance-metrics JSON). */
+  rawNetworkHar?: unknown;
   retry?: number;
   workerIndex?: number;
   retryInfo?: RetryInfo;
@@ -115,6 +117,8 @@ export interface SessionData {
   profilingSummary?: ProfilingSummary | null;
   networkLogsEntries?: NetworkLogEntry[];
   networkLogsError?: string;
+  /** Raw HAR payload fetched from TestMu for this session. */
+  rawNetworkHar?: unknown;
   deviceInfo?: DeviceInfo;
 }
 
@@ -193,11 +197,28 @@ export interface NetworkLogEntry {
 }
 
 /**
- * What produced a request, so test and telemetry noise can be filtered out:
- * `app` (default), `preflight` (CORS OPTIONS), `test_infra` (local mock
- * server, health checks) or `telemetry` (obvious Sentry/Google beacons).
+ * What produced a request, so teams can separate MetaMask app calls from snaps,
+ * native SDKs, OS traffic, proxy tunnel entries, and test/telemetry noise:
+ * - `app`: MetaMask first-party APIs, RPC nodes, and app feature backends
+ * - `snap`: Snap runtimes, registries, and multichain snap backends (Solana, BTC, Tron, etc.)
+ * - `native_sdk`: Bundled native SDKs (Braze, Branch, Segment, LaunchDarkly, Firebase/FCM, Expo, Veriff, etc.)
+ * - `os`: Android/iOS OS, Google Play Services, Apple system, and certificate checks
+ * - `proxy_tunnel`: TLS-intercepting proxy tunnel entries (CONNECT / authority-only status 0)
+ * - `preflight`: CORS OPTIONS requests
+ * - `test_infra`: Local mock server, health checks, Appium/TestMu infra
+ * - `telemetry`: Sentry uploads
+ * - `unclassified`: Unrecognized hosts (explicitly tracked instead of defaulting to `app`)
  */
-export type ApiKind = 'app' | 'preflight' | 'test_infra' | 'telemetry';
+export type ApiKind =
+  | 'app'
+  | 'snap'
+  | 'native_sdk'
+  | 'os'
+  | 'proxy_tunnel'
+  | 'preflight'
+  | 'test_infra'
+  | 'telemetry'
+  | 'unclassified';
 
 export interface ApiEndpointSummary {
   method: string;
@@ -208,10 +229,29 @@ export interface ApiEndpointSummary {
   failed: number;
 }
 
+export interface ApiLifecycleBreakdown {
+  /** Requests starting before `testStartedAt`. */
+  preTest: number;
+  /** Requests starting within `[testStartedAt, testEndedAt]`. */
+  test: number;
+  /** Requests starting after `testEndedAt`. */
+  teardown: number;
+  /** Requests without a valid `startedAt` timestamp. */
+  missingTimestamp: number;
+  /** Total entries in the full session HAR (`preTest + test + teardown + missingTimestamp`). */
+  sessionTotal: number;
+}
+
 /**
  * Request-count summary for one scenario, derived from the captured network
  * log. `captured` carries the counts; `error` means capture was attempted but
  * failed, so no count is available (distinct from a captured count of 0).
+ *
+ * When a test window (`testStartedAt` / `testEndedAt`) is known, target metrics
+ * (`total`, `unique`, `duplicates`, `failed`, `byHost`, `byKind`, `app`,
+ * `topEndpoints`) reflect the test window only, while `lifecycle` records the
+ * full session split (`preTest`, `test`, `teardown`, `missingTimestamp`,
+ * `sessionTotal`).
  */
 export type ApiCallsSummary =
   | {
@@ -221,19 +261,25 @@ export type ApiCallsSummary =
       unique: number;
       /** `total - unique`: repeated calls to an already-seen endpoint. */
       duplicates: number;
-      /** Requests with status >= 400, or a missing / zero status. */
+      /** Requests with status >= 400, or a missing / zero status (excluding `proxy_tunnel`). */
       failed: number;
       byHost: Record<string, number>;
+      /** Request count grouped by `ApiKind`. */
+      byKind?: Partial<Record<ApiKind, number>>;
       /** Same counts as above, restricted to `api.kind: app` requests. */
       app: ApiCountSummary;
       topEndpoints: ApiEndpointSummary[];
+      /** Full-session lifecycle split when a test window is known. */
+      lifecycle?: ApiLifecycleBreakdown;
+      /** Observed HAR timestamp span (epoch ms) across all timestamped entries. */
+      harTimespan?: { start: number; end: number } | null;
       /** Per measured step; present only when step windows were provided. */
       steps?: ApiStepSummary[];
       stepAttribution?: ApiStepAttribution;
     }
   | { status: 'error'; error: string };
 
-export type ApiStepSource = 'timed' | 'network_only' | 'phase';
+export type ApiStepSource = 'timed' | 'network_only' | 'phase' | 'lifecycle';
 
 export interface ApiCountSummary {
   total: number;
@@ -293,6 +339,14 @@ export interface AppProfilingArtifact {
   profilingData: ProfilingData | null;
   apiCalls: NetworkLogEntry[] | null;
   apiCallsError: string | null;
+  /** Relative path under `reports/` to the saved raw session HAR, when captured. */
+  rawHarFile?: string | null;
+  /** Playwright attempt start epoch ms (runner clock), when recorded. */
+  testStartedAt?: number | null;
+  /** Playwright attempt end epoch ms (runner clock), when recorded. */
+  testEndedAt?: number | null;
+  /** Measured step windows (runner clock) used for reconciliation. */
+  stepWindows?: { name: string; startedAt?: number; endedAt?: number }[];
   /** `null` when no network capture was attempted for the scenario. */
   apiCallsSummary: ApiCallsSummary | null;
 }

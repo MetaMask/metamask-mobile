@@ -12,18 +12,19 @@ import { TransactionDetailsSelectorIDs } from '../TransactionDetailsModal.testId
 import { usePayFiatFormatter } from '../../../hooks/pay/usePayFiatFormatter';
 import { USER_CURRENCY_TYPES } from '../../../constants/confirmations';
 import { Text } from '@metamask/design-system-react-native';
+import { PERPS_WITHDRAW_TYPES } from '../../../../../../util/transactions/perps';
 
 const FALLBACK_TYPES = [
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
-  TransactionType.perpsWithdraw,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictWithdraw,
 ];
 
 const RECEIVE_TYPES = [
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
-  TransactionType.perpsWithdraw,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
 ];

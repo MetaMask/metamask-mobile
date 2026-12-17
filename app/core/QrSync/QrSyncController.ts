@@ -10,7 +10,11 @@ import { decodeMnemonicWords, toEntropySourceId } from '@metamask/keyring-sdk';
 import { mnemonicToSeed } from '@metamask/scure-bip39';
 import { wordlist } from '@metamask/scure-bip39/dist/wordlists/english';
 import { BaseController, type StateMetadata } from '@metamask/base-controller';
-import type { IKeyManager } from '@metamask/mobile-wallet-protocol-core';
+import {
+  ErrorCode,
+  ProtocolError,
+  type IKeyManager,
+} from '@metamask/mobile-wallet-protocol-core';
 import { WalletClient } from '@metamask/mobile-wallet-protocol-wallet-client';
 
 import {
@@ -62,6 +66,21 @@ import AccountTreeInitService from '../../multichain-accounts/AccountTreeInitSer
  */
 function toWalletPayloadId(entropySourceId: string): AccountWalletPayloadId {
   return `wallet:${entropySourceId}`;
+}
+
+/**
+ * MWP rejects with these when the session request or handshake/OTP wait times out.
+ * Callers must still decide OTP vs QR copy from whether an OTP was shown.
+ */
+function isMwpRequestExpiredError(error: unknown): boolean {
+  if (!(error instanceof ProtocolError)) {
+    return false;
+  }
+
+  return (
+    error.code === ErrorCode.REQUEST_EXPIRED ||
+    error.code === ErrorCode.OTP_ENTRY_TIMEOUT
+  );
 }
 
 /**
@@ -250,6 +269,16 @@ export class QrSyncController extends BaseController<
       await client.connect({ sessionRequest });
       await this.sendSyncOffer();
     } catch (error) {
+      // MWP emits `error` then rethrows the same REQUEST_EXPIRED from `connect()`.
+      // Prefer that coded failure over CHANNEL_INIT_FAILED, but do not terminate
+      // twice when the error event already recorded OTP/session expiry.
+      if (isMwpRequestExpiredError(error)) {
+        this.terminateForMwpRequestExpired();
+        return;
+      }
+      if (this.state.phase === QrSyncPhases.FAILED) {
+        return;
+      }
       this.terminateWithError(this.toQrSyncError(error, 'CHANNEL_INIT_FAILED'));
     }
   }
@@ -577,6 +606,10 @@ export class QrSyncController extends BaseController<
 
   private readonly handleClientError = (error: Error): void => {
     this.setConnectionStatus('errored');
+    if (isMwpRequestExpiredError(error)) {
+      this.terminateForMwpRequestExpired();
+      return;
+    }
     this.handleSessionServiceEvent({
       type: QrSyncActionTypes.SYNC_ERROR,
       data: this.toClientSyncError(error),
@@ -843,6 +876,37 @@ export class QrSyncController extends BaseController<
   private setConnectionStatus(status: QrSyncConnectionStatus): void {
     this.update((state) => {
       state.connectionStatus = status;
+    });
+  }
+
+  /**
+   * Maps MWP REQUEST_EXPIRED / OTP_ENTRY_TIMEOUT to the right failure UI.
+   * - OTP was shown → OTP_EXPIRED (verification-code copy)
+   * - Still initializing (stale QR) → SESSION_EXPIRED (QR-expired copy)
+   * Skips if that outcome was already recorded (error event + connect rethrow).
+   */
+  private terminateForMwpRequestExpired(): void {
+    const alreadyShowedOtp =
+      this.state.otp !== null ||
+      this.state.phase === QrSyncPhases.DISPLAYING_OTP;
+
+    if (alreadyShowedOtp) {
+      if (this.state.error?.code === 'OTP_EXPIRED') {
+        return;
+      }
+      this.terminateWithError({
+        code: 'OTP_EXPIRED',
+        message: 'QR sync verification code has expired.',
+      });
+      return;
+    }
+
+    if (this.state.error?.code === 'SESSION_EXPIRED') {
+      return;
+    }
+    this.terminateWithError({
+      code: 'SESSION_EXPIRED',
+      message: 'QR sync session request has expired.',
     });
   }
 

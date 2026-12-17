@@ -11,6 +11,7 @@ export interface Props {
   value: number;
   min: number;
   max: number;
+  isDisabled?: boolean;
   formatLabel: (value: number) => string;
   onChange: (value: number) => void;
 }
@@ -22,6 +23,7 @@ export function QuantityStepper({
   min,
   max,
   formatLabel,
+  isDisabled,
   onChange,
 }: Props) {
   // Zero-height copies of the widest labels size the
@@ -34,7 +36,7 @@ export function QuantityStepper({
         accessibilityLabel="Decrease quantity"
         iconName={IconName.Minus}
         hitSlop={8}
-        isDisabled={value <= min}
+        isDisabled={isDisabled === true || value <= min}
         onPress={() => onChange(Math.max(min, value - 1))}
       />
 
@@ -60,7 +62,7 @@ export function QuantityStepper({
         accessibilityLabel="Increase quantity"
         iconName={IconName.Add}
         hitSlop={8}
-        isDisabled={value >= max}
+        isDisabled={isDisabled === true || value >= max}
         onPress={() => onChange(Math.min(max, value + 1))}
       />
     </View>

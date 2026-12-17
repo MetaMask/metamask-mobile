@@ -5,7 +5,12 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { HeaderStandard } from '@metamask/design-system-react-native';
+import {
+  HeaderStandard,
+  Icon,
+  IconName,
+  IconSize,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { HomeView } from '../views/HomeView';
@@ -35,6 +40,16 @@ export function CollectiblesHomeScreen() {
         backButtonProps={{ testID: collectiblesTestIds.homeBackButton }}
         onBack={() => navigation.goBack()}
         includesTopInset
+        endAccessory={
+          params?.tab === 'collection' ? (
+            <Icon
+              name={IconName.Clock}
+              size={IconSize.Lg}
+              accessibilityLabel={strings('collectibles.history')}
+              testID={collectiblesTestIds.historyIcon}
+            />
+          ) : undefined
+        }
       />
       <HomeView
         tab={params?.tab}
