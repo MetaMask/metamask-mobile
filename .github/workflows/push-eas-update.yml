@@ -184,7 +184,12 @@ jobs:
 
   ota-summary:
     name: OTA Update Summary
-    needs: validate-pr
+    # Waits for rollback-safety so its summary is written after the rollback check's,
+    # which puts the rollback check first on the run page.
+    needs:
+      - validate-pr
+      - rollback-safety
+    if: ${{ always() && needs.validate-pr.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Display OTA Summary
