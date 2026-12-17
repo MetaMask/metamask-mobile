@@ -935,11 +935,21 @@ describe('PerpsClosePositionBottomSheet', () => {
     });
 
     it('keeps the error row above the confirm button when there is no error', () => {
-      const { getByTestId } = renderSheet();
+      const { getByTestId, toJSON } = renderSheet();
+      const renderedTree = JSON.stringify(toJSON());
+      const errorSlotIndex = renderedTree.indexOf(
+        PerpsClosePositionBottomSheetSelectorsIDs.ERROR_SLOT,
+      );
+      const confirmButtonIndex = renderedTree.indexOf(
+        PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+      );
 
       expect(
-        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.ERROR_SLOT),
-      ).toBeOnTheScreen();
+        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.ERROR_SLOT).props
+          .children,
+      ).toBeFalsy();
+      expect(errorSlotIndex).toBeGreaterThanOrEqual(0);
+      expect(confirmButtonIndex).toBeGreaterThan(errorSlotIndex);
     });
 
     it('hides the fee rate while an error is showing', () => {
