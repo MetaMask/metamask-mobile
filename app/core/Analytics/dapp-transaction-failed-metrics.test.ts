@@ -1,49 +1,37 @@
-import type {
-  CaipAccountId,
-  CaipChainId,
-  JsonRpcRequest,
-} from '@metamask/utils';
-import { EVENT_NAME, MetaMetricsEvents } from './MetaMetrics.events';
-import { analytics } from '../../util/analytics/analytics';
+import type { AnalyticsTrackingEvent } from '@metamask/analytics-controller';
 import {
-  classifyNonEvmDappTransactionError,
-  wrapHandleNonEvmRequestForOrigin,
+  classifyNonEvmTransactionError,
+  isNonEvmTransactionErrorEnvelope,
+  isNonEvmTransactionMethod,
+  trackNonEvmDappTransactionFailed,
 } from './dapp-transaction-failed-metrics';
 
-jest.mock('../../util/analytics/analytics', () => ({
-  analytics: {
-    trackEvent: jest.fn(),
-  },
-}));
-
-const mockTrackEvent = jest.mocked(analytics.trackEvent);
-
-const SCOPE = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as CaipChainId;
-const CONNECTED_ADDRESS: CaipAccountId =
-  'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:7S3P4NqKvKqfJdKsUvNYUvDzKbZpFmRsTwHe';
+const SCOPE = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 const ORIGIN = 'https://dapp.example';
 
-function buildRequest(method: string): JsonRpcRequest {
-  return {
-    id: 'test-id',
-    jsonrpc: '2.0',
-    method,
-    params: [],
+function createMockedMessenger(): {
+  messenger: {
+    call: (
+      action: 'AnalyticsController:trackEvent',
+      event: AnalyticsTrackingEvent,
+    ) => void;
   };
+  call: jest.Mock;
+} {
+  const call = jest.fn();
+  const messenger = {
+    call: call as unknown as (
+      action: 'AnalyticsController:trackEvent',
+      event: AnalyticsTrackingEvent,
+    ) => void,
+  };
+  return { messenger, call };
 }
 
-function buildParams(method: string) {
-  return {
-    connectedAddresses: [CONNECTED_ADDRESS],
-    scope: SCOPE,
-    request: buildRequest(method),
-  };
-}
-
-describe('classifyNonEvmDappTransactionError', () => {
+describe('classifyNonEvmTransactionError', () => {
   it('classifies a 4001 rejection as confirmation with user_rejected', () => {
     expect(
-      classifyNonEvmDappTransactionError({ code: 4001, message: 'Rejected' }),
+      classifyNonEvmTransactionError({ code: 4001, message: 'Rejected' }),
     ).toStrictEqual({
       failurePhase: 'confirmation',
       errorCode: 'user_rejected',
@@ -52,9 +40,9 @@ describe('classifyNonEvmDappTransactionError', () => {
 
   it('classifies a 4001 rejection as confirmation even when tagged with a different phase', () => {
     expect(
-      classifyNonEvmDappTransactionError({
+      classifyNonEvmTransactionError({
         code: 4001,
-        data: { failure_phase: 'broadcast' },
+        data: { failurePhase: 'broadcast', errorCode: 'sequence_conflict' },
       }),
     ).toStrictEqual({
       failurePhase: 'confirmation',
@@ -64,9 +52,9 @@ describe('classifyNonEvmDappTransactionError', () => {
 
   it('uses a tagged failure phase and the stringified code', () => {
     expect(
-      classifyNonEvmDappTransactionError({
+      classifyNonEvmTransactionError({
         code: -32000,
-        data: { failure_phase: 'broadcast' },
+        data: { failurePhase: 'broadcast' },
       }),
     ).toStrictEqual({
       failurePhase: 'broadcast',
@@ -76,9 +64,9 @@ describe('classifyNonEvmDappTransactionError', () => {
 
   it('uses the tagged error code when it is a string', () => {
     expect(
-      classifyNonEvmDappTransactionError({
+      classifyNonEvmTransactionError({
         code: -32000,
-        data: { failure_phase: 'snap_rpc', error_code: 'insufficient_funds' },
+        data: { failurePhase: 'snap_rpc', errorCode: 'insufficient_funds' },
       }),
     ).toStrictEqual({
       failurePhase: 'snap_rpc',
@@ -87,17 +75,19 @@ describe('classifyNonEvmDappTransactionError', () => {
   });
 
   it('falls back to snap_rpc for an untagged error', () => {
-    expect(classifyNonEvmDappTransactionError({ code: -32000 })).toStrictEqual({
+    expect(
+      classifyNonEvmTransactionError({ code: -32000, message: 'boom' }),
+    ).toStrictEqual({
       failurePhase: 'snap_rpc',
       errorCode: '-32000',
     });
   });
 
-  it('falls back to snap_rpc for tagged phase not_a_phase', () => {
+  it('falls back to snap_rpc for an invalid tagged phase', () => {
     expect(
-      classifyNonEvmDappTransactionError({
+      classifyNonEvmTransactionError({
         code: -32000,
-        data: { failure_phase: 'not_a_phase' },
+        data: { failurePhase: 'not_a_phase' },
       }),
     ).toStrictEqual({
       failurePhase: 'snap_rpc',
@@ -105,13 +95,16 @@ describe('classifyNonEvmDappTransactionError', () => {
     });
   });
 
-  it('classifies routing errors as validation', () => {
-    expect(classifyNonEvmDappTransactionError({ code: -32601 })).toStrictEqual({
+  it('classifies untagged method not found errors as validation', () => {
+    expect(classifyNonEvmTransactionError({ code: -32601 })).toStrictEqual({
       failurePhase: 'validation',
       errorCode: '-32601',
     });
+  });
+
+  it('classifies untagged invalid params errors as validation', () => {
     expect(
-      classifyNonEvmDappTransactionError({
+      classifyNonEvmTransactionError({
         code: -32602,
         message: 'No available account found for request.',
       }),
@@ -122,25 +115,39 @@ describe('classifyNonEvmDappTransactionError', () => {
   });
 
   it('uses unknown when the error has no code', () => {
-    expect(classifyNonEvmDappTransactionError(new Error('boom'))).toStrictEqual(
-      {
-        failurePhase: 'snap_rpc',
-        errorCode: 'unknown',
-      },
-    );
+    expect(classifyNonEvmTransactionError(new Error('boom'))).toStrictEqual({
+      failurePhase: 'snap_rpc',
+      errorCode: 'unknown',
+    });
+  });
+
+  it('falls back to snap_rpc and unknown for a missing error', () => {
+    expect(classifyNonEvmTransactionError(undefined)).toStrictEqual({
+      failurePhase: 'snap_rpc',
+      errorCode: 'unknown',
+    });
   });
 
   it('uses unknown when the code is an object', () => {
     expect(
-      classifyNonEvmDappTransactionError({ code: { reason: 'boom' } }),
+      classifyNonEvmTransactionError({ code: { reason: 'boom' } }),
     ).toStrictEqual({
       failurePhase: 'snap_rpc',
       errorCode: 'unknown',
     });
   });
 
+  it('uses a string code as the error code', () => {
+    expect(
+      classifyNonEvmTransactionError({ code: 'snap_error' }),
+    ).toStrictEqual({
+      failurePhase: 'snap_rpc',
+      errorCode: 'snap_error',
+    });
+  });
+
   it('uses unknown when the code is an empty string', () => {
-    expect(classifyNonEvmDappTransactionError({ code: '' })).toStrictEqual({
+    expect(classifyNonEvmTransactionError({ code: '' })).toStrictEqual({
       failurePhase: 'snap_rpc',
       errorCode: 'unknown',
     });
@@ -148,9 +155,9 @@ describe('classifyNonEvmDappTransactionError', () => {
 
   it('classifies an SEP-43 error envelope like a thrown error', () => {
     expect(
-      classifyNonEvmDappTransactionError({
+      classifyNonEvmTransactionError({
         code: -32000,
-        data: { failure_phase: 'broadcast', error_code: 'sequence_conflict' },
+        data: { failurePhase: 'broadcast', errorCode: 'sequence_conflict' },
       }),
     ).toStrictEqual({
       failurePhase: 'broadcast',
@@ -159,122 +166,91 @@ describe('classifyNonEvmDappTransactionError', () => {
   });
 });
 
-describe('wrapHandleNonEvmRequestForOrigin', () => {
-  beforeEach(() => {
-    mockTrackEvent.mockClear();
+describe('isNonEvmTransactionMethod', () => {
+  it('returns true for the transaction methods', () => {
+    expect(isNonEvmTransactionMethod('signTransaction')).toBe(true);
+    expect(isNonEvmTransactionMethod('signAndSendTransaction')).toBe(true);
+    expect(isNonEvmTransactionMethod('signPsbt')).toBe(true);
+    expect(isNonEvmTransactionMethod('sendTransfer')).toBe(true);
+    expect(isNonEvmTransactionMethod('broadcastPsbt')).toBe(true);
   });
 
-  it('emits exactly one event and rethrows the identical error', async () => {
-    const error = { code: 4001, message: 'User rejected the request.' };
-    const wrapped = wrapHandleNonEvmRequestForOrigin({
-      origin: ORIGIN,
-      handleRequest: jest.fn().mockRejectedValue(error),
-    });
+  it('returns false for other methods', () => {
+    expect(isNonEvmTransactionMethod('getAccount')).toBe(false);
+    expect(isNonEvmTransactionMethod('eth_call')).toBe(false);
+  });
+});
 
-    await expect(wrapped(buildParams('signAndSendTransaction'))).rejects.toBe(
-      error,
+describe('isNonEvmTransactionErrorEnvelope', () => {
+  it('returns true for a result with an error object', () => {
+    expect(isNonEvmTransactionErrorEnvelope({ error: { code: -32000 } })).toBe(
+      true,
     );
+  });
 
-    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
-    const built = mockTrackEvent.mock.calls[0][0];
-    expect(built.name).toBe(EVENT_NAME.DAPP_TRANSACTION_FAILED);
-    expect(built.name).toBe('Dapp Transaction Failed');
-    expect(built.properties).toStrictEqual({
-      failure_phase: 'confirmation',
-      error_code: 'user_rejected',
+  it('returns false for results without an error object', () => {
+    expect(isNonEvmTransactionErrorEnvelope(null)).toBe(false);
+    expect(isNonEvmTransactionErrorEnvelope('error')).toBe(false);
+    expect(isNonEvmTransactionErrorEnvelope(42)).toBe(false);
+    expect(
+      isNonEvmTransactionErrorEnvelope([{ error: { code: -32000 } }]),
+    ).toBe(false);
+    expect(isNonEvmTransactionErrorEnvelope({ error: null })).toBe(false);
+    expect(isNonEvmTransactionErrorEnvelope({ error: 'oops' })).toBe(false);
+    expect(isNonEvmTransactionErrorEnvelope({ signature: '0x1' })).toBe(false);
+  });
+});
+
+describe('trackNonEvmDappTransactionFailed', () => {
+  it('tracks the event with the classified failure axes', () => {
+    const { messenger, call } = createMockedMessenger();
+
+    trackNonEvmDappTransactionFailed(messenger, {
       origin: ORIGIN,
-      chain_id_caip: SCOPE,
+      scope: SCOPE,
       method: 'signAndSendTransaction',
-      client: 'mobile',
+      error: { code: 4001, message: 'User rejected the request.' },
     });
-    expect(built.sensitiveProperties).toStrictEqual({});
-    expect(MetaMetricsEvents.DAPP_TRANSACTION_FAILED).toStrictEqual({
-      category: 'Dapp Transaction Failed',
+
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith('AnalyticsController:trackEvent', {
+      name: 'Dapp Transaction Failed',
+      properties: {
+        anonymous: true,
+        failure_phase: 'confirmation',
+        error_code: 'user_rejected',
+        origin: ORIGIN,
+        chain_id_caip: SCOPE,
+        method: 'signAndSendTransaction',
+      },
+      sensitiveProperties: {},
+      saveDataRecording: false,
+      hasProperties: true,
     });
   });
 
-  it('does not emit when signTransaction resolves with a signature', async () => {
-    const result = { signature: '0x1' };
-    const wrapped = wrapHandleNonEvmRequestForOrigin({
-      origin: ORIGIN,
-      handleRequest: jest.fn().mockResolvedValue(result),
+  it('does not throw when tracking the event fails', () => {
+    const { messenger, call } = createMockedMessenger();
+    const trackError = new Error('tracking failed');
+    call.mockImplementation(() => {
+      throw trackError;
     });
+    const consoleErrorSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
 
-    await expect(wrapped(buildParams('signTransaction'))).resolves.toBe(result);
-    expect(mockTrackEvent).not.toHaveBeenCalled();
-  });
-
-  it('does not emit for non-transaction methods', async () => {
-    const error = { code: -32000, message: 'boom' };
-    const wrapped = wrapHandleNonEvmRequestForOrigin({
-      origin: ORIGIN,
-      handleRequest: jest.fn().mockRejectedValue(error),
-    });
-
-    await expect(wrapped(buildParams('getAccount'))).rejects.toBe(error);
-    expect(mockTrackEvent).not.toHaveBeenCalled();
-  });
-
-  it('emits once for an error envelope and returns the result unchanged', async () => {
-    const result = {
-      error: { code: -32000, data: { failure_phase: 'broadcast' } },
-    };
-    const wrapped = wrapHandleNonEvmRequestForOrigin({
-      origin: ORIGIN,
-      handleRequest: jest.fn().mockResolvedValue(result),
-    });
-
-    await expect(wrapped(buildParams('signAndSendTransaction'))).resolves.toBe(
-      result,
+    expect(() =>
+      trackNonEvmDappTransactionFailed(messenger, {
+        origin: ORIGIN,
+        scope: SCOPE,
+        method: 'signTransaction',
+        error: { code: -32000 },
+      }),
+    ).not.toThrow();
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      'Failed to track Dapp Transaction Failed event',
+      trackError,
     );
-
-    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
-    const built = mockTrackEvent.mock.calls[0][0];
-    expect(built.name).toBe('Dapp Transaction Failed');
-    expect(built.properties).toMatchObject({
-      failure_phase: 'broadcast',
-      error_code: '-32000',
-      origin: ORIGIN,
-      chain_id_caip: SCOPE,
-      method: 'signAndSendTransaction',
-      client: 'mobile',
-    });
-  });
-
-  it('does not emit when a non-transaction method resolves with an error envelope', async () => {
-    const result = { error: { code: -32000 } };
-    const wrapped = wrapHandleNonEvmRequestForOrigin({
-      origin: ORIGIN,
-      handleRequest: jest.fn().mockResolvedValue(result),
-    });
-
-    await expect(wrapped(buildParams('getAccount'))).resolves.toBe(result);
-    expect(mockTrackEvent).not.toHaveBeenCalled();
-  });
-
-  it('rethrows the original error when tracking itself throws', async () => {
-    const error = { code: 4001, message: 'User rejected the request.' };
-    const wrapped = wrapHandleNonEvmRequestForOrigin({
-      origin: ORIGIN,
-      handleRequest: jest.fn().mockRejectedValue(error),
-    });
-    mockTrackEvent.mockImplementationOnce(() => {
-      throw new Error('segment is down');
-    });
-
-    await expect(wrapped(buildParams('signTransaction'))).rejects.toBe(error);
-  });
-
-  it('returns the result unchanged when tracking an error envelope throws', async () => {
-    const result = { error: { code: -32000 } };
-    const wrapped = wrapHandleNonEvmRequestForOrigin({
-      origin: ORIGIN,
-      handleRequest: jest.fn().mockResolvedValue(result),
-    });
-    mockTrackEvent.mockImplementationOnce(() => {
-      throw new Error('segment is down');
-    });
-
-    await expect(wrapped(buildParams('signTransaction'))).resolves.toBe(result);
+    consoleErrorSpy.mockRestore();
   });
 });

@@ -1,7 +1,11 @@
 import type { CaipAccountId, CaipChainId, Json } from '@metamask/utils';
 import type { OriginMetadata } from '@metamask/snaps-sdk';
 import Engine from '../../Engine';
-import { wrapHandleNonEvmRequestForOrigin } from '../../Analytics/dapp-transaction-failed-metrics';
+import {
+  isNonEvmTransactionErrorEnvelope,
+  isNonEvmTransactionMethod,
+  trackNonEvmDappTransactionFailed,
+} from '../../Analytics/dapp-transaction-failed-metrics';
 import { getWalletConnectSessionId } from '../wc-analytics';
 import type { RpcMethod, RpcResponse, RpcSpec } from './types';
 
@@ -11,7 +15,10 @@ import type { RpcMethod, RpcResponse, RpcSpec } from './types';
  *
  * Failures of the transaction methods are reported once as
  * `Dapp Transaction Failed` before the original error or error envelope is
- * propagated unchanged.
+ * propagated unchanged. WalletConnect requests bypass the multichain API
+ * middleware, which reports the same event for the requests it handles, so
+ * this is the interim WalletConnect emission point until WalletConnect
+ * requests are routed through the middleware.
  */
 export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
   return async <Method extends RpcMethod<Spec>>({
@@ -35,37 +42,55 @@ export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
     requestId: number;
     request: { method: Method; params: Spec[Method]['params'] };
   }): Promise<RpcResponse<Spec, Method>> => {
-    const jsonRpcRequest = {
-      jsonrpc: '2.0' as const,
-      id: requestId,
-      method: request.method,
-      ...(request.params
-        ? { params: request.params as Record<string, Json> | Json[] }
-        : {}),
-    };
+    const isDappTransaction = isNonEvmTransactionMethod(request.method);
+    // Resolved lazily: only the emission sites need it, and every routed
+    // request passes through here.
+    const getMetricsOrigin = () =>
+      resolveSessionMetricsOrigin(originMetadata.selfReportedOrigin, origin);
 
-    return wrapHandleNonEvmRequestForOrigin({
-      // The metrics event reports the dapp's self-reported session URL
-      // normalized to its origin, falling back to the session's hashed
-      // remote_session_id; the raw channel id never enters analytics (see
-      // `wc-analytics.ts`). The Snap keeps receiving the unspoofable channel
-      // id as its origin.
-      origin: resolveSessionMetricsOrigin(
-        originMetadata.selfReportedOrigin,
-        origin,
-      ),
-      handleRequest: async ({ scope: requestScope, request: requestJsonRpc }) =>
-        Engine.controllerMessenger.call(
-          'MultichainRoutingService:handleRequest',
-          {
-            connectedAddresses,
-            origin,
-            originMetadata,
-            scope: requestScope,
-            request: requestJsonRpc,
+    try {
+      const result = (await Engine.controllerMessenger.call(
+        'MultichainRoutingService:handleRequest',
+        {
+          connectedAddresses,
+          origin,
+          originMetadata,
+          scope,
+          request: {
+            jsonrpc: '2.0' as const,
+            id: requestId,
+            method: request.method,
+            ...(request.params
+              ? { params: request.params as Record<string, Json> | Json[] }
+              : {}),
           },
-        ),
-    })({ connectedAddresses, scope, request: jsonRpcRequest });
+        },
+      )) as RpcResponse<Spec, Method>;
+
+      if (
+        isDappTransaction &&
+        isNonEvmTransactionErrorEnvelope(result as unknown as Json)
+      ) {
+        trackNonEvmDappTransactionFailed(Engine.controllerMessenger, {
+          origin: getMetricsOrigin(),
+          scope,
+          method: request.method,
+          error: (result as unknown as { error: Json }).error,
+        });
+      }
+
+      return result;
+    } catch (error) {
+      if (isDappTransaction) {
+        trackNonEvmDappTransactionFailed(Engine.controllerMessenger, {
+          origin: getMetricsOrigin(),
+          scope,
+          method: request.method,
+          error,
+        });
+      }
+      throw error;
+    }
   };
 }
 

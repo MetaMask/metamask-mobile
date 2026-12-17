@@ -1,19 +1,12 @@
+import type { AnalyticsTrackingEvent } from '@metamask/analytics-controller';
 import { errorCodes } from '@metamask/rpc-errors';
-import type {
-  CaipAccountId,
-  CaipChainId,
-  Json,
-  JsonRpcRequest,
-} from '@metamask/utils';
-import { AnalyticsEventBuilder } from '../../util/analytics/AnalyticsEventBuilder';
-import { analytics } from '../../util/analytics/analytics';
-import { MetaMetricsEvents } from './MetaMetrics.events';
+import type { Json } from '@metamask/utils';
 
 /**
  * Non-EVM `wallet_invokeMethod` methods that put a transaction on chain, whose
  * failures are reported as `Dapp Transaction Failed`.
  */
-const TransactionMethods: Set<string> = new Set([
+const NonEvmTransactionMethods: ReadonlySet<string> = new Set([
   'signTransaction',
   'signAndSendTransaction',
   'signPsbt',
@@ -24,7 +17,7 @@ const TransactionMethods: Set<string> = new Set([
 /**
  * Stage of the non-EVM dapp transaction lifecycle at which a failure occurred.
  */
-export const NonEvmDappTransactionFailurePhase = {
+const NonEvmTransactionFailurePhase = {
   Validation: 'validation',
   Confirmation: 'confirmation',
   SnapRpc: 'snap_rpc',
@@ -32,19 +25,19 @@ export const NonEvmDappTransactionFailurePhase = {
   Unknown: 'unknown',
 } as const;
 
-export type NonEvmDappTransactionFailurePhase =
-  (typeof NonEvmDappTransactionFailurePhase)[keyof typeof NonEvmDappTransactionFailurePhase];
+export type NonEvmTransactionFailurePhase =
+  (typeof NonEvmTransactionFailurePhase)[keyof typeof NonEvmTransactionFailurePhase];
 
 /**
  * Stable machine-readable reason for a failed non-EVM dapp transaction.
  */
-export const NonEvmDappTransactionErrorCode = {
+const NonEvmTransactionErrorCode = {
   UserRejected: 'user_rejected',
   Unknown: 'unknown',
 } as const;
 
-const FailurePhases: Set<string> = new Set(
-  Object.values(NonEvmDappTransactionFailurePhase),
+const FailurePhases: ReadonlySet<string> = new Set(
+  Object.values(NonEvmTransactionFailurePhase),
 );
 
 /**
@@ -52,16 +45,37 @@ const FailurePhases: Set<string> = new Set(
  * reaches a Snap: no account was found for the scope (`invalidParams`) or no
  * Snap can service the request (`methodNotFound`).
  */
-const PreSnapErrorCodes: Set<number> = new Set([
+const PreSnapErrorCodes: ReadonlySet<number> = new Set([
   errorCodes.rpc.methodNotFound,
   errorCodes.rpc.invalidParams,
 ]);
 
-export interface NonEvmDappTransactionErrorClassification {
+export interface NonEvmTransactionErrorClassification {
   /** Lifecycle stage the failure occurred at. */
-  failurePhase: NonEvmDappTransactionFailurePhase;
+  failurePhase: NonEvmTransactionFailurePhase;
   /** Machine-readable reason for the failure. */
   errorCode: string;
+}
+
+/**
+ * The messenger used to deliver the `Dapp Transaction Failed` event.
+ */
+interface DappTransactionFailedMessenger {
+  call: (
+    action: 'AnalyticsController:trackEvent',
+    event: AnalyticsTrackingEvent,
+  ) => void;
+}
+
+/**
+ * Check whether a non-EVM method is one whose failures are reported as
+ * `Dapp Transaction Failed`.
+ *
+ * @param method - The method of the wrapped request.
+ * @returns Whether the method puts a transaction on chain.
+ */
+export function isNonEvmTransactionMethod(method: string): boolean {
+  return NonEvmTransactionMethods.has(method);
 }
 
 /**
@@ -72,7 +86,7 @@ export interface NonEvmDappTransactionErrorClassification {
  * A `4001` rejection is always reported as a confirmation-phase user
  * rejection, so cancelled attempts stay countable and can be filtered out by
  * `error_code`. A Snap that reaches a failure can tag the request with
- * `data.failure_phase` and `data.error_code`; those tags win over inference.
+ * `data.failurePhase` and `data.errorCode`; those tags win over inference.
  * Routing failures thrown before a Snap is reached are reported as
  * `validation`. Anything else is attributed to the Snap RPC call.
  *
@@ -80,32 +94,32 @@ export interface NonEvmDappTransactionErrorClassification {
  * non-EVM transaction request.
  * @returns The error code and failure phase to report.
  */
-export function classifyNonEvmDappTransactionError(
+export function classifyNonEvmTransactionError(
   error: unknown,
-): NonEvmDappTransactionErrorClassification {
+): NonEvmTransactionErrorClassification {
   const { code, data } = (error ?? {}) as {
     code?: unknown;
-    data?: { failure_phase?: unknown; error_code?: unknown };
+    data?: { failurePhase?: unknown; errorCode?: unknown };
   };
 
   if (code === errorCodes.provider.userRejectedRequest) {
     return {
-      failurePhase: NonEvmDappTransactionFailurePhase.Confirmation,
-      errorCode: NonEvmDappTransactionErrorCode.UserRejected,
+      failurePhase: NonEvmTransactionFailurePhase.Confirmation,
+      errorCode: NonEvmTransactionErrorCode.UserRejected,
     };
   }
 
-  const taggedPhase = data?.failure_phase;
-  let failurePhase: NonEvmDappTransactionFailurePhase;
+  const taggedPhase = data?.failurePhase;
+  let failurePhase: NonEvmTransactionFailurePhase;
   if (isFailurePhase(taggedPhase)) {
     failurePhase = taggedPhase;
   } else if (isPreSnapErrorCode(code)) {
-    failurePhase = NonEvmDappTransactionFailurePhase.Validation;
+    failurePhase = NonEvmTransactionFailurePhase.Validation;
   } else {
-    failurePhase = NonEvmDappTransactionFailurePhase.SnapRpc;
+    failurePhase = NonEvmTransactionFailurePhase.SnapRpc;
   }
 
-  const taggedErrorCode = data?.error_code;
+  const taggedErrorCode = data?.errorCode;
   let errorCode: string;
   if (typeof taggedErrorCode === 'string') {
     errorCode = taggedErrorCode;
@@ -114,136 +128,92 @@ export function classifyNonEvmDappTransactionError(
   } else if (typeof code === 'string' && code.length > 0) {
     errorCode = code;
   } else {
-    errorCode = NonEvmDappTransactionErrorCode.Unknown;
+    errorCode = NonEvmTransactionErrorCode.Unknown;
   }
 
   return { failurePhase, errorCode };
 }
 
-interface HandleNonEvmRequestForOriginParams {
-  connectedAddresses: CaipAccountId[];
-  scope: CaipChainId;
-  request: JsonRpcRequest;
+/**
+ * Check whether a resolved non-EVM request result carries an SEP-43 style
+ * error envelope, i.e. a request that failed without throwing.
+ *
+ * @param result - The result resolved by the non-EVM transaction request.
+ * @returns Whether the result is an object with an `error` object.
+ */
+export function isNonEvmTransactionErrorEnvelope(
+  result: Json,
+): result is { error: Json } {
+  return (
+    typeof result === 'object' &&
+    result !== null &&
+    !Array.isArray(result) &&
+    typeof result.error === 'object' &&
+    result.error !== null
+  );
 }
-
-interface JsonObject {
-  [prop: string]: Json;
-}
-
-type HandleNonEvmRequestForOrigin = (
-  params: HandleNonEvmRequestForOriginParams,
-) => Promise<Json>;
 
 /**
- * Wrap the `handleNonEvmRequestForOrigin` hook so that failures of the
- * transaction methods emit exactly one `Dapp Transaction Failed` event and
- * then propagate unchanged, leaving every other method and success path
- * untouched.
+ * Emit a `Dapp Transaction Failed` analytics event for a failed non-EVM dapp
+ * transaction request.
  *
- * A request that resolves with an `error` envelope instead of throwing, as
- * SEP-43 Snaps do, is reported the same way and its result is returned
- * unchanged so the dapp still sees the envelope.
+ * Delivery is best-effort: a failure to track the event is swallowed so that
+ * it cannot change the outcome of the RPC request. The event and its
+ * properties mirror what the `@metamask/multichain-api-middleware`
+ * `wallet_invokeMethod` handler emits for requests that reach it.
  *
- * @param options - Wrapper options.
- * @param options.origin - The origin of the requesting dapp.
- * @param options.handleRequest - The routed non-EVM request handler.
- * @returns The wrapped hook.
+ * @param messenger - The messenger to deliver the event through.
+ * @param args - The arguments.
+ * @param args.origin - The origin of the requesting dapp.
+ * @param args.scope - The CAIP-2 scope the request was made on.
+ * @param args.method - The method of the wrapped request that failed.
+ * @param args.error - The error thrown by, or the `error` envelope resolved
+ * by, the non-EVM transaction request.
  */
-export function wrapHandleNonEvmRequestForOrigin({
-  origin,
-  handleRequest,
-}: {
-  origin: string;
-  handleRequest: HandleNonEvmRequestForOrigin;
-}): HandleNonEvmRequestForOrigin {
-  return async (params) => {
-    const { scope, request } = params;
-    const isTransactionMethod = TransactionMethods.has(request.method);
+export function trackNonEvmDappTransactionFailed(
+  messenger: DappTransactionFailedMessenger,
+  {
+    origin,
+    scope,
+    method,
+    error,
+  }: {
+    origin: string;
+    scope: string;
+    method: string;
+    error: unknown;
+  },
+): void {
+  const { failurePhase, errorCode } = classifyNonEvmTransactionError(error);
 
-    try {
-      const result = await handleRequest(params);
-      if (isTransactionMethod && isFailureEnvelope(result)) {
-        captureDappTransactionFailed({
-          origin,
-          scope,
-          method: request.method,
-          error: result.error,
-        });
-      }
-      return result;
-    } catch (error) {
-      if (isTransactionMethod) {
-        captureDappTransactionFailed({
-          origin,
-          scope,
-          method: request.method,
-          error,
-        });
-      }
-      throw error;
-    }
-  };
+  try {
+    const event: AnalyticsTrackingEvent = {
+      name: 'Dapp Transaction Failed',
+      properties: {
+        anonymous: true,
+        failure_phase: failurePhase,
+        error_code: errorCode,
+        origin,
+        chain_id_caip: scope,
+        method,
+      },
+      sensitiveProperties: {},
+      saveDataRecording: false,
+      hasProperties: true,
+    };
+    messenger.call('AnalyticsController:trackEvent', event);
+  } catch (trackError) {
+    // An analytics failure must not change the outcome of the RPC request.
+    console.error('Failed to track Dapp Transaction Failed event', trackError);
+  }
 }
 
 function isFailurePhase(
   value: unknown,
-): value is NonEvmDappTransactionFailurePhase {
+): value is NonEvmTransactionFailurePhase {
   return typeof value === 'string' && FailurePhases.has(value);
 }
 
 function isPreSnapErrorCode(code: unknown): boolean {
   return typeof code === 'number' && PreSnapErrorCodes.has(code);
-}
-
-/**
- * Check whether a resolved result carries an SEP-43 style error envelope.
- *
- * @param result - The result resolved by the non-EVM transaction request.
- * @returns Whether the result is an object with an `error` object.
- */
-function isFailureEnvelope(result: Json): result is { error: JsonObject } {
-  return (
-    typeof result === 'object' &&
-    result !== null &&
-    typeof (result as { error?: unknown }).error === 'object' &&
-    (result as { error?: unknown }).error !== null
-  );
-}
-
-function captureDappTransactionFailed({
-  origin,
-  scope,
-  method,
-  error,
-}: {
-  origin: string;
-  scope: string;
-  method: string;
-  error: unknown;
-}): void {
-  // Metrics failures must never break the request: like the extension, whose
-  // `trackEvent` swallows its own errors, Mobile's `analytics.trackEvent` is
-  // best-effort — this guard makes that contract local and testable so the
-  // original error or result always propagates.
-  try {
-    const { failurePhase, errorCode } =
-      classifyNonEvmDappTransactionError(error);
-
-    analytics.trackEvent(
-      AnalyticsEventBuilder.createEventBuilder(
-        MetaMetricsEvents.DAPP_TRANSACTION_FAILED,
-      )
-        .addProperties({
-          failure_phase: failurePhase,
-          error_code: errorCode,
-          origin,
-          chain_id_caip: scope,
-          method,
-          client: 'mobile',
-        })
-        .build(),
-    );
-  } catch {
-    // Swallowed so tracking can never affect the request outcome.
-  }
 }
