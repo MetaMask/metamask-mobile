@@ -1,6 +1,6 @@
 # Perps feature flags
 
-This file lists the flags Mobile reads through Redux selectors, env variables and A/B tests. Flags the controller reads (HIP-3, geo-blocking, Lighter registration, multi-provider mode, subscription fee waiver) are in Core [contracts/feature-flags.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/contracts/feature-flags.md).
+This file lists the flags Mobile reads through Redux selectors, env variables and A/B tests. Flags the controller reads (HIP-3, geo-blocking, Lighter registration, multi-provider mode (driven by `perpsLighterProviderEnabled`), subscription fee waiver) are in Core [contracts/feature-flags.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/contracts/feature-flags.md).
 
 ## How a selector resolves a flag
 

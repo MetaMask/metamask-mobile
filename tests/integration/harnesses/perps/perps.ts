@@ -607,7 +607,7 @@ export function buildDirectHyperliquidPersistedState(
  *
  * @param state - Persisted controller state, including pre-upgrade shapes
  * the current TypeScript state no longer describes.
- * @param options - Optionally supply a loaded multi-provider flag; by default it is unknown.
+ * @param options - Optionally supply a loaded `perpsLighterProviderEnabled` flag, which drives multi-provider mode in Core; by default it is unknown.
  * @returns The migrated controller.
  */
 export function buildPerpsPersistedStateHarness(
@@ -626,7 +626,7 @@ export function buildPerpsPersistedStateHarness(
           return {
             cacheTimestamp: 0,
             remoteFeatureFlags: {
-              perpsMultiProviderModeEnabled: {
+              perpsLighterProviderEnabled: {
                 enabled: multiProviderModeEnabled,
                 minimumVersion: '0.0.0',
               },
