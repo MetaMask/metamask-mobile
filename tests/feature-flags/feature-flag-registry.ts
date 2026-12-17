@@ -4369,15 +4369,15 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      standard: {
-        earnings: true,
-        apy: true,
-        allocation: true,
-      },
       premium: {
-        earnings: false,
-        apy: true,
         allocation: false,
+        apy: false,
+        earnings: false,
+      },
+      standard: {
+        allocation: true,
+        apy: true,
+        earnings: true,
       },
     },
     status: FeatureFlagStatus.Active,
@@ -9924,25 +9924,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     productionDefault: {
       enabled: true,
       minimumVersion: '8.1.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
-  earnMoneyEarningsTabVisibility: {
-    name: 'earnMoneyEarningsTabVisibility',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      premium: {
-        allocation: false,
-        apy: false,
-        earnings: false,
-      },
-      standard: {
-        allocation: true,
-        apy: true,
-        earnings: true,
-      },
     },
     status: FeatureFlagStatus.Active,
   },
