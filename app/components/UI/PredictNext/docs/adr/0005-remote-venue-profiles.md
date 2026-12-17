@@ -76,11 +76,10 @@ phone's code checks before it signs.
    remote config or a profile can change the phone's URL. A build-time
    `MM_VENUE_PROFILES_URL` override remains available for development and
    uses non-persistent state when it differs from the official registry.
-   Without an override, remote reads require a dev or uat Predict cluster;
-   other builds have no signing profile. The official mobile cache and floor
-   remain keyed by Predict cluster and profile id. Previously validated
-   persisted bytes remain usable; removing the bundle does not reset floors
-   or revocation history.
+   Without an override, every Predict cluster reads the same fixed registry.
+   The official mobile cache and floor remain keyed by Predict cluster and
+   profile id. Previously validated persisted bytes remain usable; removing
+   the bundle does not reset floors or revocation history.
 5. **The exact bytes are the required hash identity.** The phone always sends
    `profile.sha256`, an unpadded base64url SHA-256 of the profile bytes.
    predict-api rejects a missing or mismatched hash as

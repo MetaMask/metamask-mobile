@@ -1,3 +1,5 @@
+import { KeyringTypes } from '@metamask/keyring-controller';
+
 enum ExtendedKeyringTypes {
   simple = 'Simple Key Pair',
   hd = 'HD Key Tree',
@@ -36,3 +38,16 @@ export enum HardwareDeviceTypes {
   LEDGER = 'Ledger',
   QR = 'QR Hardware',
 }
+
+/**
+ * Maps keyring `.type` strings stored in KeyringController state to the
+ * analytics device labels used by MetaMetrics and Sentinel, and omits
+ * non-hardware keyrings (`HD Key Tree`, `Simple Key Pair`, `Snap Keyring`, etc.).
+ */
+export const HARDWARE_KEYRING_DEVICE_PROPERTY_MAP: Record<string, string> = {
+  [KeyringTypes.ledger]: HardwareDeviceTypes.LEDGER,
+  [KeyringTypes.trezor]: 'Trezor',
+  [KeyringTypes.oneKey]: 'OneKey',
+  [KeyringTypes.lattice]: 'Lattice',
+  [KeyringTypes.qr]: HardwareDeviceTypes.QR,
+};

@@ -28,6 +28,10 @@ jest.mock(
   '../../Approvals/SnapAccountCustomNameApproval',
   () => 'SnapAccountCustomNameApproval',
 );
+jest.mock(
+  '../../Approvals/WalletScanQRCodeApproval',
+  () => 'WalletScanQRCodeApproval',
+);
 
 describe('RootRPCMethodsUI', () => {
   it('renders without crashing', () => {
