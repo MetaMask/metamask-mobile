@@ -1,5 +1,5 @@
 import { brandColor } from '@metamask/design-tokens';
-import type { PackCatalogueRequest } from './services/clients/CollectiblesApi.types';
+import type { PackCatalogueRequest } from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
 
 export const rarityColors = {
   common: brandColor.grey400,
@@ -9,10 +9,6 @@ export const rarityColors = {
 };
 
 export const trendingPackOpensThreshold = 20_000;
-
-export const catalogueStaleTime = 30_000;
-
-export const inventoryStaleTime = 30_000;
 
 export const gaugeRatioThresholds = [1, 1.5] as const;
 

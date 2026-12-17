@@ -80,7 +80,8 @@ describe('Collectibles data service integration', () => {
       'completed',
     ]);
     expect(result).toEqual(changed);
-    expect(read).toHaveBeenCalledTimes(2);
+    // Each bridge read refetches: background reads use the default staleTime.
+    expect(read).toHaveBeenCalledTimes(3);
     expect(read).toHaveBeenLastCalledWith(request);
   });
 
@@ -96,7 +97,8 @@ describe('Collectibles data service integration', () => {
     await api.getPackTypeEpicIntervals('devnet:public', request);
     await api.getPackTypeEpicIntervals('devnet:public', otherRequest);
 
-    expect(read).toHaveBeenCalledTimes(2);
+    // Each bridge read refetches: background reads use the default staleTime.
+    expect(read).toHaveBeenCalledTimes(3);
     expect(read).toHaveBeenLastCalledWith(otherRequest);
   });
 
@@ -161,7 +163,8 @@ describe('Collectibles data service integration', () => {
 
     await ui.invalidateQueries({ queryKey });
     await api.getPackTypeStats(COLLECTIBLES_API_SCOPE, request);
-    expect(read).toHaveBeenCalledTimes(2);
+    // Each bridge read refetches: background reads use the default staleTime.
+    expect(read).toHaveBeenCalledTimes(3);
   });
 
   it('isolates requested wallets within the shared public cache', async () => {
@@ -173,9 +176,11 @@ describe('Collectibles data service integration', () => {
     await api.getWalletStats(scope, { address: 'bob' });
     await api.getWalletStats(scope, { address: 'alice' });
 
+    // Each bridge read refetches: background reads use the default staleTime.
     expect(read.mock.calls).toEqual([
       [{ address: 'alice' }],
       [{ address: 'bob' }],
+      [{ address: 'alice' }],
     ]);
   });
 
@@ -213,10 +218,14 @@ describe('Collectibles data service integration', () => {
     });
     expect(
       (await api.getCard(scope, { cardId: 'other-card' })).buyback,
-    ).toBeUndefined();
+    ).toEqual({ status: 'unavailable' });
+    // Each bridge read refetches: background reads use the default staleTime.
     expect(read.mock.calls).toEqual([
       [card.cardId, true],
       [card.cardId, true],
+      [card.cardId, true],
+      [card.cardId, true],
+      ['other-card', undefined],
     ]);
   });
 
@@ -283,7 +292,8 @@ describe('Collectibles data service integration', () => {
     expect(
       await api.getWalletCardsBalance(scope, { address: 'wallet' }),
     ).toEqual(updated);
-    expect(read).toHaveBeenCalledTimes(2);
+    // Each bridge read refetches: background reads use the default staleTime.
+    expect(read).toHaveBeenCalledTimes(3);
   });
 
   it('forwards catalogue options and preserves the API response for UI reads', async () => {

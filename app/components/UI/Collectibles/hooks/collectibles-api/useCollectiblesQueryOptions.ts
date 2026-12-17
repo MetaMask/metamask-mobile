@@ -1,5 +1,5 @@
 import { useSelector } from 'react-redux';
-import { selectIsUnlocked } from '../../../../../selectors/keyringController';
+import { selectIsUnlocked } from '#app/selectors/keyringController';
 
 /**
  * Authenticated reads must wait for unlock. ReactQueryService can publish focus
@@ -12,5 +12,7 @@ export function useCollectiblesQueryOptions(enabled = true) {
     enabled: enabled && isUnlocked,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+    // ReactQueryService keeps unused queries for 24 hours; use react-query's default.
+    gcTime: 5 * 60_000,
   };
 }

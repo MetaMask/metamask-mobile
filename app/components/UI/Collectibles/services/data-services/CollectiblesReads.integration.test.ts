@@ -4,7 +4,6 @@ import { COLLECTIBLES_API_SCOPE as environment } from '../clients/collectiblesAp
 import fixture from '../clients/fixtures/devnet.json';
 import type { PackCatalogueRequest } from '../clients/CollectiblesApi.types';
 import { packTypeQuery } from './collectiblesQueryKeys';
-import { catalogueStaleTime } from '../../Collectibles.constants';
 
 const response = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response;
@@ -170,7 +169,7 @@ describe('Collectibles reads through the unified data service', () => {
 
     afterEach(() => jest.useRealTimers());
 
-    it('serves the pack from a filtered 24h catalogue until its five minutes expire', async () => {
+    it('reads the pack detail from the API even after a filtered 24h catalogue', async () => {
       h.fetchMock
         .mockResolvedValueOnce(response(catalogue))
         .mockResolvedValueOnce(response(refreshed));
@@ -180,12 +179,6 @@ describe('Collectibles reads through the unified data service', () => {
         category: pack.categoryId,
       });
 
-      const startedAt = Date.now();
-      jest.setSystemTime(startedAt + 5 * 60_000 - 1);
-      expect(await h.service.getPackType(environment, request)).toEqual(pack);
-      expect(h.fetchMock).toHaveBeenCalledTimes(1);
-
-      jest.setSystemTime(startedAt + 5 * 60_000);
       expect(await h.service.getPackType(environment, request)).toEqual(
         refreshed,
       );
@@ -195,47 +188,36 @@ describe('Collectibles reads through the unified data service', () => {
       );
     });
 
-    it('serves a repeated catalogue read from the cache until it is stale', async () => {
+    it('refetches a repeated catalogue read', async () => {
       const listing = { sort: 'volume' } as const;
       h.fetchMock.mockResolvedValue(response(catalogue));
 
       await h.service.getPackTypes(environment, listing);
-      jest.advanceTimersByTime(catalogueStaleTime - 1);
-      await h.service.getPackTypes(environment, listing);
-
-      expect(h.fetchMock).toHaveBeenCalledTimes(1);
-
-      jest.advanceTimersByTime(1);
       await h.service.getPackTypes(environment, listing);
 
       expect(h.fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps each catalogue sort cached when switching between them', async () => {
+    it('refetches a catalogue sort when switching back to it', async () => {
       h.fetchMock.mockResolvedValue(response(catalogue));
 
       await h.service.getPackTypes(environment, { sort: 'volume' });
       await h.service.getPackTypes(environment, { sort: 'price' });
       await h.service.getPackTypes(environment, { sort: 'volume' });
 
-      expect(h.fetchMock).toHaveBeenCalledTimes(2);
+      expect(h.fetchMock).toHaveBeenCalledTimes(3);
     });
 
-    it('refreshes pack statistics on the next read after two seconds', async () => {
+    it('refreshes pack statistics on the next read', async () => {
       const stats = fixture.packStats.byType['pack_partner:pokemon_50'];
       const latest = { ...stats, openedCount: stats.openedCount + 1 };
       h.fetchMock
         .mockResolvedValueOnce(response(stats))
         .mockResolvedValueOnce(response(latest));
 
-      await h.service.getPackTypeStats(environment, request);
-      jest.advanceTimersByTime(1_999);
       expect(await h.service.getPackTypeStats(environment, request)).toEqual(
         stats,
       );
-      expect(h.fetchMock).toHaveBeenCalledTimes(1);
-
-      jest.advanceTimersByTime(1);
       expect(await h.service.getPackTypeStats(environment, request)).toEqual(
         latest,
       );
@@ -269,7 +251,7 @@ describe('Collectibles reads through the unified data service', () => {
           catalogueStarted.resolve();
           return catalogueResponse.promise;
         })
-        .mockResolvedValueOnce(response(refreshed));
+        .mockResolvedValue(response(refreshed));
       const listing = h.service.getPackTypes(environment, { sort: 'price' });
       await catalogueStarted.promise;
       jest.advanceTimersByTime(1);
@@ -281,7 +263,7 @@ describe('Collectibles reads through the unified data service', () => {
       expect(await h.service.getPackType(environment, request)).toEqual(
         refreshed,
       );
-      expect(h.fetchMock).toHaveBeenCalledTimes(2);
+      expect(h.fetchMock).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -364,7 +346,7 @@ describe('Collectibles reads through the unified data service', () => {
       response({ totalInsuredValue: value, asOf: '2026-11-26T12:00:00Z' });
     h.fetchMock
       .mockResolvedValueOnce(reply('0'))
-      .mockResolvedValueOnce(reply('5000000'));
+      .mockResolvedValue(reply('5000000'));
     await h.service.getWalletCardsBalance(environment, { address: 'wallet' });
 
     await h.service.invalidateQueries({
@@ -389,7 +371,8 @@ describe('Collectibles reads through the unified data service', () => {
     };
     h.fetchMock
       .mockResolvedValueOnce(response(complete))
-      .mockResolvedValueOnce(response({ ...complete, items: [] }));
+      .mockResolvedValueOnce(response({ ...complete, items: [] }))
+      .mockResolvedValue(response(complete));
     await h.service.getWalletCards(environment, { address: 'wallet' });
 
     const filtered = await h.service.getWalletCards(environment, {

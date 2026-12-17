@@ -10,9 +10,9 @@ processes an auto-lock.
 
 Use `usePackTypes` for the ranked catalogue. Each item contains
 `{ pack, stats }`. A catalogue read also populates the detail cache for the same
-API source. For five minutes from that request, `usePackType(packType)`
-can read the pack without a detail GET, regardless of the catalogue's filters or
-reporting window. A cold or stale detail reads the individual pack type from the API.
+API source as placeholder data, shown until the detail read returns. Reads use
+react-query's default staleTime, so `usePackType(packType)` still reads the
+individual pack type from the API.
 Use `useCollectiblesPacks` for `GET /packs`, including public openings and greatest
 hits. Keep its name aligned with the API resource and `getPacks`; screens choose
 filters and ordering, while presentation hooks own queueing and pause/resume.

@@ -22,17 +22,17 @@ import {
   type InvalidateOptions,
   type InvalidateQueryFilters,
 } from '@tanstack/query-core';
-import Logger from '../../../../../util/Logger';
+import Logger from '#app/util/Logger';
 import {
   COLLECTIBLES_API_SCOPE,
   type CollectiblesApiScope,
-} from '../clients/collectiblesApiScope';
+} from '#app/components/UI/Collectibles/services/clients/collectiblesApiScope';
 import {
   type CollectiblesApiClient,
   type PackCatalogue,
   type PackCatalogueRequest,
   type Page,
-} from '../clients/CollectiblesApi.types';
+} from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
 import {
   buybackOfferQuery,
   cardQuery,
@@ -55,24 +55,20 @@ import {
   type CardRequest,
   type PackTypeCardsRequest,
   type WalletCardsRequest,
-} from './collectiblesQueryKeys';
+} from '#app/components/UI/Collectibles/services/data-services/collectiblesQueryKeys';
 import {
   walletCardSnapshotStruct,
   type ApiCard,
   type WalletCards,
   type WalletCardBalance,
-} from '../clients/CollectiblesApiCard.schema';
+} from '#app/components/UI/Collectibles/services/clients/CollectiblesApiCard.schema';
 import {
   createPackPartnerError,
   PackPartnerReadCancelledError,
   toPackPartnerError,
-} from '../../providers/pack-partner/services/errors';
+} from '#app/components/UI/Collectibles/providers/pack-partner/services/errors';
 type BuybackOffer = NonNullable<ApiCard['buyback']>;
-import { createLimiter } from '../../utils/async';
-import {
-  catalogueStaleTime,
-  inventoryStaleTime,
-} from '../../Collectibles.constants';
+import { createLimiter } from '#app/components/UI/Collectibles/utils/async';
 
 // Keep existing complete snapshots readable after the service consolidation.
 const LEGACY_STORAGE_NAMESPACE = 'PackPartnerDataService';
@@ -94,8 +90,6 @@ const ownedCardsStorageKey = (
  * so a brief API outage never blocks a screen for long.
  */
 const CIRCUIT_BREAK_DURATION = 30_000;
-
-const DEFAULT_READ_FRESHNESS_MS = 10_000;
 
 /** Bound on the remembered read keys that invalidation refreshes. */
 const MAX_READ_KEYS = 128;
@@ -233,7 +227,11 @@ export class CollectiblesApiDataService extends BaseDataService<
         // offline would never resume. Offline requests fail fast instead and
         // the read policies retry them; the UI gates reads on connectivity.
         defaultOptions: {
-          queries: { gcTime: 5 * 60_000, networkMode: 'always' },
+          queries: {
+            networkMode: 'always',
+            // BaseDataService defaults staleTime to 1 minute; use react-query's default.
+            staleTime: 0,
+          },
         },
       },
       // Inert pass-through policy. Retries and circuit breaking live in the
@@ -388,7 +386,6 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackType',
       packTypeQuery(request.packType).queryKey,
       async () => this.#client.getPackType(request),
-      { staleTime: 5 * 60_000 },
     );
   }
 
@@ -400,7 +397,6 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackTypeStats',
       packTypeStatsQuery(request).queryKey,
       async () => this.#client.getPackTypeStats(request),
-      { staleTime: 2_000 },
     );
   }
 
@@ -413,7 +409,6 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackTypeEpicIntervals',
       packTypeEpicIntervalsQuery(request).queryKey,
       async () => this.#client.getPackTypeEpicIntervals(request),
-      { staleTime: 2_000 },
     );
   }
 
@@ -425,7 +420,6 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPacks',
       openedPacksQuery(request).queryKey,
       async () => this.#client.getPacks(request),
-      { staleTime: 0 },
     );
   }
 
@@ -439,8 +433,6 @@ export class CollectiblesApiDataService extends BaseDataService<
     return await this.fetchInfiniteQuery(
       {
         queryKey,
-        staleTime: 10000,
-        gcTime: 5 * 60_000,
         maxPages: 10,
         initialPageParam,
         queryFn: async ({ pageParam, signal }) =>
@@ -506,7 +498,6 @@ export class CollectiblesApiDataService extends BaseDataService<
         }
         return catalogue;
       },
-      { staleTime: catalogueStaleTime },
     );
   }
 
@@ -514,13 +505,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     method: Key,
     queryKey: QueryKey,
     readEndpoint: (context: QueryFunctionContext) => Promise<Result<Key>>,
-    options: { staleTime?: number } = {},
   ): Promise<Result<Key>> {
     this.#rememberRead(queryKey);
     return this.fetchQuery<Json & Result<Key>>({
       queryKey,
-      staleTime: DEFAULT_READ_FRESHNESS_MS,
-      ...options,
       queryFn: async (context) =>
         this.#read(method, context.signal, async () =>
           readEndpoint(context),
@@ -572,7 +560,6 @@ export class CollectiblesApiDataService extends BaseDataService<
     return await this.fetchInfiniteQuery(
       {
         queryKey,
-        staleTime: inventoryStaleTime,
         initialPageParam,
         queryFn: async ({ pageParam, signal }) =>
           this.#read('getPackTypeCards', signal, async () =>
@@ -607,7 +594,6 @@ export class CollectiblesApiDataService extends BaseDataService<
       this.#rememberRead(queryKey);
       return this.fetchQuery({
         queryKey,
-        staleTime: inventoryStaleTime,
         queryFn: async ({ signal }) =>
           this.#read('getWalletCards', signal, async () =>
             this.#client.getWalletCards(address, signal, filters),
@@ -639,7 +625,6 @@ export class CollectiblesApiDataService extends BaseDataService<
     }
     return this.fetchQuery({
       queryKey,
-      staleTime: inventoryStaleTime,
       // The disk snapshot survives normal query garbage collection.
       queryFn: async ({ signal }) => {
         const collection = await this.#read(
@@ -716,6 +701,7 @@ export class CollectiblesApiDataService extends BaseDataService<
           queryKey,
           initialData: cards,
           initialDataUpdatedAt: result.updatedAt,
+          // Keep the restored snapshot as-is; its queryFn must never fetch.
           staleTime: Infinity,
           queryFn: () => {
             throw new Error('Snapshot restoration must not fetch');
@@ -738,7 +724,6 @@ export class CollectiblesApiDataService extends BaseDataService<
     this.#rememberRead(queryKey);
     return this.fetchQuery({
       queryKey,
-      staleTime: inventoryStaleTime,
       queryFn: async ({ signal }) =>
         this.#read('getCard', signal, async () =>
           this.#client.getCard(request.cardId, request.includeOffer),
@@ -757,7 +742,6 @@ export class CollectiblesApiDataService extends BaseDataService<
     this.#rememberRead(queryKey);
     return this.fetchQuery({
       queryKey,
-      staleTime: inventoryStaleTime,
       queryFn: async ({ signal }) => {
         if (onlineManager.isOnline())
           return this.#read('getWalletCardsBalance', signal, async () =>
@@ -795,7 +779,6 @@ export class CollectiblesApiDataService extends BaseDataService<
     this.#rememberRead(queryKey);
     return await this.fetchQuery({
       queryKey,
-      staleTime: inventoryStaleTime,
       queryFn: async ({ signal }) =>
         await this.#offerSlots(async () => {
           const card = await this.#read('getBuybackOffer', signal, async () =>
