@@ -22,4 +22,9 @@ export {
   type VenueActionGuard,
 } from './useVenueActionGuard';
 export { VenueUnavailableSheet } from './VenueUnavailableSheet';
+export {
+  getSwitchVenue,
+  useVenueSwitchOffer,
+  type VenueSwitchOffer,
+} from './useVenueSwitchOffer';
 export { VenueUnavailableSheetTestIds } from './VenueUnavailableSheet.testIds';
