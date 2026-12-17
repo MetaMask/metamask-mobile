@@ -423,6 +423,23 @@ interface SendTransactionOptions {
   successDetail: string;
 }
 
+function buildTransactionEnvelope(
+  dsn: string,
+  eventId: string,
+  payload: Record<string, unknown>,
+): string {
+  const envelopeHeaders = {
+    event_id: eventId,
+    dsn,
+    sent_at: new Date().toISOString(),
+  };
+  const itemHeaders = {
+    type: 'transaction',
+  };
+
+  return `${JSON.stringify(envelopeHeaders)}\n${JSON.stringify(itemHeaders)}\n${JSON.stringify(payload)}`;
+}
+
 async function sendTransaction({
   parsedDsn,
   eventId,
@@ -430,16 +447,8 @@ async function sendTransaction({
   label,
   successDetail,
 }: SendTransactionOptions): Promise<boolean> {
-  const envelopeHeaders = {
-    event_id: eventId,
-    dsn: parsedDsn.dsn,
-    sent_at: new Date().toISOString(),
-  };
-  const itemHeaders = {
-    type: 'transaction',
-  };
-
-  const envelope = `${JSON.stringify(envelopeHeaders)}\n${JSON.stringify(itemHeaders)}\n${JSON.stringify(payload)}`;
+  const envelope = buildTransactionEnvelope(parsedDsn.dsn, eventId, payload);
+  const envelopeBytes = Buffer.byteLength(envelope, 'utf8');
 
   try {
     const response = await fetch(parsedDsn.endpoint, {
@@ -452,17 +461,27 @@ async function sendTransaction({
     });
 
     if (!response.ok) {
+      let errorBody = '';
+      try {
+        errorBody = (await response.text?.()) ?? '';
+      } catch {
+        // Ignore body read failures on error responses.
+      }
       logger.warn(
-        `Failed to upload ${label} to Sentry. Status: ${response.status}`,
+        `Failed to upload ${label} to Sentry (${envelopeBytes} bytes). Status: ${response.status}${errorBody ? ` — ${errorBody.slice(0, 300)}` : ''}`,
       );
       return false;
     }
 
-    logger.info(`Uploaded ${label} with ${successDetail} to Sentry.`);
+    logger.info(
+      `Uploaded ${label} with ${successDetail} (${envelopeBytes} bytes) to Sentry.`,
+    );
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    logger.warn(`Error uploading ${label} to Sentry: ${message}`);
+    logger.warn(
+      `Error uploading ${label} (${envelopeBytes} bytes) to Sentry: ${message}`,
+    );
     return false;
   }
 }
@@ -666,10 +685,16 @@ const NETWORK_HOST_SPAN_OP = 'e2e.performance.network.host';
 const NETWORK_ENDPOINT_SPAN_OP = 'e2e.performance.network.endpoint';
 const NETWORK_STEP_SPAN_OP = 'e2e.performance.network.step';
 const NETWORK_STEP_ENDPOINT_SPAN_OP = 'e2e.performance.network.step_endpoint';
-/** Safety margin below Sentry Relay's 1,000-span per-transaction cap. */
-export const MAX_SPANS_PER_TRANSACTION = 800;
-/** Safety margin below Sentry Relay's 1 MB transaction envelope limit. */
-export const MAX_ENVELOPE_BYTES = 800_000;
+/**
+ * Per-transaction span cap keeping batches small enough to stay safely under
+ * Sentry Relay's 200 KB transaction payload limit and 1,000-span cap.
+ */
+export const MAX_SPANS_PER_TRANSACTION = 100;
+/**
+ * Safety margin below Sentry Relay's 200 KB per-transaction payload limit
+ * (exceeding it causes Relay to drop the transaction as `invalid | too_large:transaction`).
+ */
+export const MAX_ENVELOPE_BYTES = 150_000;
 
 /**
  * Span `data` keys that hold request counts. They are sent as plain JSON
@@ -1000,92 +1025,144 @@ export async function publishApiCallsSummaryToSentry(
     },
   });
 
-  // Pack all blueprints into transactions staying under both Sentry's span cap
-  // and envelope byte limit so every host, step, and endpoint is published
-  // without silent truncation or double-counting scenario totals.
+  // Pack all blueprints into transactions staying strictly under Sentry's
+  // per-transaction span and byte limits (measured on the exact serialized
+  // envelope). Small scenarios that fit in one transaction are sent as-is.
+  // Larger scenarios send a tiny dedicated Batch 1 containing only the
+  // scenario totals/measurements (so totals are never dropped as too_large),
+  // followed by detail-only batches (api_summary_batch=2..N).
   const batches: {
     eventId: string;
     transactionSpanId: string;
-    spans: ReturnType<typeof materializeSpan>[];
+    spans: MaterializedSpan[];
     isPrimary: boolean;
     useCompactExtra: boolean;
   }[] = [];
 
-  const estimatePayloadBytes = (payload: Record<string, unknown>): number =>
-    Buffer.byteLength(JSON.stringify(payload), 'utf8') + 512;
+  const measureExactEnvelopeBytes = (
+    eventId: string,
+    payload: Record<string, unknown>,
+  ): number =>
+    Buffer.byteLength(
+      buildTransactionEnvelope(parsedDsn.dsn, eventId, payload),
+      'utf8',
+    );
 
-  let detailCursor = 0;
-  for (let batchIndex = 0; ; batchIndex++) {
-    const isPrimary = batchIndex === 0;
+  const singleFitsSpanCap =
+    primaryBlueprints.length + detailBlueprints.length <=
+    MAX_SPANS_PER_TRANSACTION;
+  let sentAsSingle = false;
+
+  if (singleFitsSpanCap) {
     const eventId = createHexId(32);
     const transactionSpanId = createHexId(16);
-    const batchSpans = isPrimary
-      ? primaryBlueprints.map((bp) => materializeSpan(bp, transactionSpanId))
-      : [];
-
-    let useCompactExtra = false;
-    let currentBytes = estimatePayloadBytes(
-      buildPayload(
+    const allSpans = [
+      ...primaryBlueprints.map((bp) => materializeSpan(bp, transactionSpanId)),
+      ...detailBlueprints.map((bp) => materializeSpan(bp, transactionSpanId)),
+    ];
+    const singlePayload = buildPayload(
+      eventId,
+      transactionSpanId,
+      allSpans,
+      true,
+      false,
+      0,
+      false,
+    );
+    if (
+      measureExactEnvelopeBytes(eventId, singlePayload) <= MAX_ENVELOPE_BYTES
+    ) {
+      batches.push({
         eventId,
         transactionSpanId,
-        batchSpans,
-        isPrimary,
-        false,
-        batchIndex,
-        false,
+        spans: allSpans,
+        isPrimary: true,
+        useCompactExtra: false,
+      });
+      sentAsSingle = true;
+    }
+  }
+
+  if (!sentAsSingle) {
+    // Dedicated small Batch 1: only totals span + measurements + compact extra.
+    const primaryEventId = createHexId(32);
+    const primaryTransactionSpanId = createHexId(16);
+    batches.push({
+      eventId: primaryEventId,
+      transactionSpanId: primaryTransactionSpanId,
+      spans: primaryBlueprints.map((bp) =>
+        materializeSpan(bp, primaryTransactionSpanId),
       ),
-    );
-    if (isPrimary && currentBytes > MAX_ENVELOPE_BYTES / 2) {
-      useCompactExtra = true;
-      currentBytes = estimatePayloadBytes(
+      isPrimary: true,
+      useCompactExtra: true,
+    });
+
+    // Detail-only batches (api_summary_batch=2..N), each strictly under
+    // MAX_SPANS_PER_TRANSACTION and MAX_ENVELOPE_BYTES.
+    let detailCursor = 0;
+    for (
+      let batchIndex = 1;
+      detailCursor < detailBlueprints.length;
+      batchIndex++
+    ) {
+      const eventId = createHexId(32);
+      const transactionSpanId = createHexId(16);
+      const batchSpans: MaterializedSpan[] = [];
+      const baseBytes = measureExactEnvelopeBytes(
+        eventId,
         buildPayload(
           eventId,
           transactionSpanId,
           batchSpans,
-          isPrimary,
+          false,
           true,
           batchIndex,
-          false,
+          true,
         ),
       );
-    }
+      let currentBytes = baseBytes;
 
-    while (
-      detailCursor < detailBlueprints.length &&
-      batchSpans.length < MAX_SPANS_PER_TRANSACTION
-    ) {
-      const nextSpan = materializeSpan(
-        detailBlueprints[detailCursor],
-        transactionSpanId,
-      );
-      const nextSpanBytes =
-        Buffer.byteLength(JSON.stringify(nextSpan), 'utf8') + 1;
-      if (
-        batchSpans.length > (isPrimary ? primaryBlueprints.length : 0) &&
-        currentBytes + nextSpanBytes > MAX_ENVELOPE_BYTES
+      while (
+        detailCursor < detailBlueprints.length &&
+        batchSpans.length < MAX_SPANS_PER_TRANSACTION
       ) {
-        break;
+        const nextSpan = materializeSpan(
+          detailBlueprints[detailCursor],
+          transactionSpanId,
+        );
+        const nextSpanBytes =
+          Buffer.byteLength(JSON.stringify(nextSpan), 'utf8') +
+          (batchSpans.length > 0 ? 1 : 0);
+        if (
+          batchSpans.length > 0 &&
+          currentBytes + nextSpanBytes > MAX_ENVELOPE_BYTES
+        ) {
+          break;
+        }
+        batchSpans.push(nextSpan);
+        currentBytes += nextSpanBytes;
+        detailCursor += 1;
       }
-      batchSpans.push(nextSpan);
-      currentBytes += nextSpanBytes;
-      detailCursor += 1;
-    }
 
-    batches.push({
-      eventId,
-      transactionSpanId,
-      spans: batchSpans,
-      isPrimary,
-      useCompactExtra,
-    });
-
-    if (detailCursor >= detailBlueprints.length) {
-      break;
+      batches.push({
+        eventId,
+        transactionSpanId,
+        spans: batchSpans,
+        isPrimary: false,
+        useCompactExtra: true,
+      });
     }
   }
 
   const isBatched = batches.length > 1;
-  let allSent = true;
+  const totalSpans = batches.reduce((acc, b) => acc + b.spans.length, 0);
+  if (isBatched) {
+    logger.info(
+      `Publishing API calls summary for "${options.testTitle}" in ${batches.length} batches (${totalSpans} total spans).`,
+    );
+  }
+
+  let failedBatches = 0;
   for (let i = 0; i < batches.length; i++) {
     const batch = batches[i];
     const payload = buildPayload(
@@ -1109,9 +1186,15 @@ export async function publishApiCallsSummaryToSentry(
           : 'a capture error',
     });
     if (!sent) {
-      allSent = false;
+      failedBatches += 1;
     }
   }
 
-  return allSent;
+  if (failedBatches > 0) {
+    logger.warn(
+      `Failed to upload ${failedBatches}/${batches.length} API calls summary batch(es) to Sentry for "${options.testTitle}".`,
+    );
+  }
+
+  return failedBatches === 0;
 }

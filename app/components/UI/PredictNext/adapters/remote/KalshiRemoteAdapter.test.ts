@@ -13,6 +13,7 @@ import type {
 } from '../../auth/signing/signOperationTypes';
 import { KalshiRemoteAdapter } from './KalshiRemoteAdapter';
 import { VenueProfilePreviewExpiredError } from './signedVenueCall';
+import { VENUE_SIGNING_LANES } from '../../auth/venueProfileContract';
 import {
   setVenueProfileResolverForTesting,
   VenueProfileResolver,
@@ -88,7 +89,6 @@ const createMarketHistory = (overrides = {}) => ({
 });
 
 const createClient = (): jest.Mocked<PredictApiReadTransport> => ({
-  getSigningProfile: jest.fn(),
   fetchVenueStatus: jest.fn(),
   fetchVenueCatalog: jest.fn(),
   fetchBalance: jest.fn(),
@@ -1326,7 +1326,12 @@ describe('KalshiRemoteAdapter', () => {
 
     it('recovers buy sizing after an initially unavailable profile without trusting returned-preview drift', async () => {
       adapter.trading.invalidatePreviews();
-      setVenueProfileResolverForTesting(new VenueProfileResolver());
+      setVenueProfileResolverForTesting(
+        new VenueProfileResolver({
+          getPin: () => undefined,
+          profileId: VENUE_SIGNING_LANES.demo.v1ProfileId,
+        }),
+      );
       const preview = await adapter.trading.previewOrder(previewParams);
 
       await expect(
