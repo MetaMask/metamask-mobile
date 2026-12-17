@@ -11340,24 +11340,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/perps-controller@npm:^28.0.0":
-  version: 28.0.0
-  resolution: "@metamask/perps-controller@npm:28.0.0"
-  dependencies:
-    "@metamask/abi-utils": "npm:^3.0.0"
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/controller-utils": "npm:^13.1.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.1.0"
-    "@nktkas/hyperliquid": "npm:^0.33.3"
-    bignumber.js: "npm:^9.1.2"
-    reselect: "npm:^5.3.0"
-    uuid: "npm:^14.0.3"
-  checksum: 10/014f9817ec1af2a37c02483af73f4752b2ebc848dd60d92032bfa5382c789e5b5f5fb8c1bd0b17a283090661cee505068933a58f27504f16d00111500bee6507
-  languageName: node
-  linkType: hard
-
 "@metamask/perps-controller@npm:^30.0.0":
   version: 30.0.0
   resolution: "@metamask/perps-controller@npm:30.0.0"
@@ -11564,7 +11546,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/ramps-controller@npm:^31.0.1, @metamask/ramps-controller@npm:^31.1.0":
+"@metamask/ramps-controller@npm:^31.0.1":
   version: 31.1.0
   resolution: "@metamask/ramps-controller@npm:31.1.0"
   dependencies:
@@ -11597,6 +11579,25 @@ __metadata:
     bignumber.js: "npm:^9.1.2"
     fast-deep-equal: "npm:^3.1.3"
   checksum: 10/c26625c3ece07d6b9709caa26e805e2ccb70b66f95efdd38281d1296e0eb4c1ba1a5d7365ac90b8a9dd991e84966ef341dbc035ddb224c19d58f05654342576b
+  languageName: node
+  linkType: hard
+
+"@metamask/ramps-controller@npm:^33.0.0":
+  version: 33.0.0
+  resolution: "@metamask/ramps-controller@npm:33.0.0"
+  dependencies:
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/base-data-service": "npm:^2.1.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/profile-sync-controller": "npm:^36.3.1"
+    "@metamask/remote-feature-flag-controller": "npm:^7.1.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/type-utils": "npm:^0.1.0"
+    "@metamask/utils": "npm:^12.1.0"
+    bignumber.js: "npm:^9.1.2"
+    fast-deep-equal: "npm:^3.1.3"
+  checksum: 10/a0818374b705f4a979bd7bf2637f412ab47c2f347ac7a0c2a5162b9600a7b98a314228db1bda03d61e6bebe03dbe656afda3a58b84b4754bd28a3d0f51f3bc1c
   languageName: node
   linkType: hard
 
@@ -12423,9 +12424,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/transaction-pay-controller@npm:^35.0.0":
-  version: 35.0.0
-  resolution: "@metamask/transaction-pay-controller@npm:35.0.0"
+"@metamask/transaction-pay-controller@npm:^35.1.2":
+  version: 35.1.3
+  resolution: "@metamask/transaction-pay-controller@npm:35.1.3"
   dependencies:
     "@ethersproject/abi": "npm:^5.8.0"
     "@ethersproject/contracts": "npm:^5.8.0"
@@ -12440,17 +12441,17 @@ __metadata:
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/metamask-eth-abis": "npm:^3.1.1"
     "@metamask/network-controller": "npm:^38.0.2"
-    "@metamask/perps-controller": "npm:^28.0.0"
-    "@metamask/ramps-controller": "npm:^31.1.0"
-    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/perps-controller": "npm:^30.0.0"
+    "@metamask/ramps-controller": "npm:^33.0.0"
+    "@metamask/remote-feature-flag-controller": "npm:^7.1.0"
     "@metamask/sentinel-api-service": "npm:^2.5.0"
-    "@metamask/transaction-controller": "npm:^74.9.0"
+    "@metamask/transaction-controller": "npm:^74.10.0"
     "@metamask/utils": "npm:^12.1.0"
     bignumber.js: "npm:^9.1.2"
     bn.js: "npm:^5.2.5"
     immer: "npm:^11.2.14"
     lodash-es: "npm:^4.18.1"
-  checksum: 10/52805c7658afb04d3b172753c70484d903f5b9c1189ce9317795068d9f5207dd709e617888c7113924fbaccf4f256f057cedccc9ce157c5651047393366c3876
+  checksum: 10/462dfb0a4ee307aa2c578f57728342682df1a8d6fa0339b16d3f6672e02c049f8d99eb2efd16e4906483666f21205805d51d3c4e5853b3cce2d67c1bc5481ff3
   languageName: node
   linkType: hard
 
@@ -37836,7 +37837,7 @@ __metadata:
     "@metamask/test-dapp-solana": "npm:^0.3.0"
     "@metamask/tooling-insight": "npm:^1.1.0"
     "@metamask/transaction-controller": "npm:^74.9.0"
-    "@metamask/transaction-pay-controller": "npm:^35.0.0"
+    "@metamask/transaction-pay-controller": "npm:^35.1.2"
     "@metamask/tron-wallet-snap": "npm:^4.6.0"
     "@metamask/utils": "npm:^12.0.2"
     "@metamask/wallet": "npm:^24.2.0"
