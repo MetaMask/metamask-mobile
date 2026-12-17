@@ -102,18 +102,28 @@ const arrangeSelectors = ({
 const renderUsePushPrePromptVariant = ({
   completedOnboarding = true,
   hasMarketingConsent = false,
+  previouslyEnabled = false,
   pendingSocialLoginMarketingConsentBackfill = null,
   pendingReferralCode = null,
   isReferralLinkPending = false,
 }: {
   completedOnboarding?: boolean;
   hasMarketingConsent?: boolean;
+  previouslyEnabled?: boolean;
   pendingSocialLoginMarketingConsentBackfill?: string | null;
   pendingReferralCode?: string | null;
   isReferralLinkPending?: boolean;
 } = {}) =>
   renderHookWithProvider(() => usePushPrePromptVariant(), {
     state: {
+      engine: {
+        backgroundState: {
+          NotificationServicesController: {
+            isMetamaskNotificationsFeatureSeen: previouslyEnabled,
+            isNotificationServicesEnabled: false,
+          },
+        },
+      },
       onboarding: {
         completedOnboarding,
         pendingSocialLoginMarketingConsentBackfill,
@@ -399,6 +409,18 @@ describe('usePushPrePromptVariant', () => {
     });
     expect(result.current.nativeOsPermissionEnabled).toBe(true);
     expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not undo a previous master opt-out even when OS push and marketing consent are granted', async () => {
+    const { result } = renderUsePushPrePromptVariant({
+      hasMarketingConsent: true,
+      previouslyEnabled: true,
+    });
+
+    await waitFor(() => expect(result.current.isResolving).toBe(false));
+
+    expect(result.current.shouldAutoEnableNotifications).toBe(false);
+    expect(result.current.variant).toBeNull();
   });
 
   it('auto-enables notifications without a prompt when OS push and Redux marketing consent are enabled', async () => {

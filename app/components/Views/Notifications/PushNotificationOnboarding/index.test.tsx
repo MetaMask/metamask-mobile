@@ -25,6 +25,7 @@ const mockToast = jest.mocked(toast);
 const mockDismissPrePrompt = jest.fn();
 const mockRequestPushPermission = jest.fn();
 const mockEnableNotificationsInBackground = jest.fn();
+let mockMasterEnabled = false;
 const mockEnableMarketingConsent = jest.fn();
 const mockTrackPrePromptViewed = jest.fn();
 const mockTrackPrePromptDismissed = jest.fn();
@@ -46,6 +47,7 @@ const mockNotifyOsPushPermissionChanged = jest.fn();
 jest.mock('../../../../util/notifications/hooks/useNotifications', () => ({
   useEnableNotifications: () => ({
     enableNotifications: mockEnableNotificationsWithoutMarketing,
+    data: mockMasterEnabled,
   }),
 }));
 
@@ -302,6 +304,8 @@ describe('PushNotificationOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     Platform.OS = 'ios';
+    mockMasterEnabled = false;
+    mockEnableNotificationsInBackground.mockResolvedValue(true);
     mockEnableMarketingConsent.mockResolvedValue(undefined);
     mockEnableNotificationsWithoutMarketing.mockResolvedValue(true);
     mockWaitForReturnFromSystemSettings.mockResolvedValue(undefined);
@@ -415,7 +419,28 @@ describe('PushNotificationOnboarding', () => {
       'denied',
     );
     expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(false);
-    expectNotificationsOffToast();
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Notifications are on',
+        description:
+          'Turn on notifications in your device settings to get push alerts.',
+      }),
+    );
+  });
+
+  it('does not announce activation on OS grant when the backend setup fails', async () => {
+    mockRequestPushPermission.mockResolvedValue(true);
+    mockEnableNotificationsInBackground.mockResolvedValue(false);
+    const { getByTestId } = renderPushNotificationOnboarding();
+
+    fireEvent.press(getByTestId('mock-push-permission-yes'));
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: ToastSeverity.Danger }),
+      ),
+    );
+    expect(mockToast).toHaveBeenCalledTimes(1);
   });
 
   it.each(['ios', 'android'] as const)(
@@ -687,6 +712,16 @@ describe('PushNotificationOnboarding', () => {
       false,
     );
     expectNotificationsOnToast();
+  });
+
+  it('does not claim notifications are off when Not now leaves master on', () => {
+    mockMasterEnabled = true;
+    const { getByTestId } = renderPushNotificationOnboarding();
+
+    fireEvent.press(getByTestId('mock-push-permission-not-now'));
+
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockEnableNotificationsInBackground).not.toHaveBeenCalled();
   });
 
   it('does not request notifications when Not now is pressed', () => {

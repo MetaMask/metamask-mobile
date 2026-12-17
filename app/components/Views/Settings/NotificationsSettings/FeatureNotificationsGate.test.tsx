@@ -1,10 +1,10 @@
 import React from 'react';
-import { InteractionManager } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { toast as designSystemToast } from '@metamask/design-system-react-native';
 // eslint-disable-next-line import-x/no-namespace
 import * as NotificationActions from '../../../../actions/notification/helpers';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { flushPromises } from '../../../../util/test/utils';
 import { FeatureNotificationsGate } from './FeatureNotificationsGate';
 import {
   FeatureNotificationsGateSheet,
@@ -25,6 +25,7 @@ import { useNotificationStoragePreferences } from './hooks/useNotificationStorag
 import { useMainNotificationToggle } from './MainNotificationToggle.hooks';
 // eslint-disable-next-line import-x/no-namespace
 import * as OsPushPermission from '../../../../util/notifications/utils/promptOsPushPermission';
+import { syncPushNotificationOsPermission } from '../../../../util/notifications/utils/push-notification-os-permission-sync';
 import { strings } from '../../../../../locales/i18n';
 
 jest.mock('./hooks/useNotificationStoragePreferences');
@@ -34,6 +35,7 @@ jest.mock(
   '../../../../util/notifications/utils/push-notification-os-permission-sync',
   () => ({
     syncPushNotificationOsPermission: jest.fn(),
+    notifyOsPushPermissionChanged: jest.fn(),
   }),
 );
 jest.mock('../../../../util/notifications/constants', () => ({
@@ -219,19 +221,6 @@ describe('FeatureNotificationsGate', () => {
     mockSheetParams = { feature: 'priceAlerts' };
     arrangePreferences();
 
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task) => {
-        if (typeof task === 'function') {
-          task();
-        }
-        return {
-          then: jest.fn(),
-          done: jest.fn(),
-          cancel: jest.fn(),
-        } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-      });
-
     jest.mocked(useMainNotificationToggle).mockReturnValue({
       onToggle: jest.fn(),
       value: mockIsMasterEnabled,
@@ -244,6 +233,14 @@ describe('FeatureNotificationsGate', () => {
   });
 
   describe('opening the sheet', () => {
+    it('opens the sheet for a first-time user without stored preferences', () => {
+      arrangePreferences({ hasPreferences: false });
+
+      renderGate();
+
+      expect(mockNavigate).toHaveBeenCalledWith(...SHEET_ROUTE_ARGS);
+    });
+
     it('does nothing while stored preferences are loading', () => {
       arrangePreferences({ isLoading: true, hasPreferences: false });
 
@@ -348,6 +345,41 @@ describe('FeatureNotificationsGate', () => {
   });
 
   describe('OS push permission', () => {
+    it.each([true, false])(
+      'leaves the permission prompt to the sheet when master is off and feature push is %s',
+      async (isPushEnabled) => {
+        arrangePreferences({ isPushEnabled });
+        const { rerender } = renderGate();
+        await act(flushPromises);
+        expect(mockNavigate).toHaveBeenCalledWith(...SHEET_ROUTE_ARGS);
+
+        mockIsFocused = false;
+        mockIsMasterEnabled = true;
+        arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
+        rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+        mockIsFocused = true;
+        rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+        await act(flushPromises);
+
+        expect(isPushPermissionGranted).not.toHaveBeenCalled();
+      },
+    );
+
+    it('syncs a granted permission only when the already-enabled screen is focused', async () => {
+      mockIsFocused = false;
+      mockIsMasterEnabled = true;
+      arrangePreferences({ isPushEnabled: true });
+      const { rerender } = renderGate();
+      await act(flushPromises);
+      expect(isPushPermissionGranted).not.toHaveBeenCalled();
+
+      mockIsFocused = true;
+      rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+      await act(flushPromises);
+
+      expect(syncPushNotificationOsPermission).toHaveBeenCalledTimes(1);
+    });
+
     it('shows the OS prompt when push is on and the OS can still ask', async () => {
       mockIsMasterEnabled = true;
       jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
@@ -394,10 +426,46 @@ describe('FeatureNotificationsGate', () => {
     it('skips the OS prompt when push is off for the feature', async () => {
       renderGate();
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalled();
-      });
+      await act(flushPromises);
+
+      expect(mockNavigate).toHaveBeenCalled();
       expect(isPushPermissionGranted).not.toHaveBeenCalled();
+    });
+
+    it('cancels the pending permission check on unmount', async () => {
+      mockIsMasterEnabled = true;
+      arrangePreferences({ isPushEnabled: true });
+      const { unmount } = renderGate();
+
+      unmount();
+      await act(flushPromises);
+
+      expect(isPushPermissionGranted).not.toHaveBeenCalled();
+    });
+
+    it('retries a cancelled prompt once when preferences settle', async () => {
+      mockIsMasterEnabled = true;
+      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
+      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
+      arrangePreferences({ isPushEnabled: true });
+      const { rerender } = renderGate();
+      const updatePreferences = (change: PreferencesState): void => {
+        arrangePreferences({ isPushEnabled: true, ...change });
+        rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+      };
+
+      updatePreferences({ isLoading: true });
+      await act(flushPromises);
+      expect(isPushPermissionGranted).not.toHaveBeenCalled();
+
+      updatePreferences({ isLoading: false });
+      await act(flushPromises);
+      expect(requestPushPermissions).toHaveBeenCalledTimes(1);
+
+      updatePreferences({ isLoading: true, hasPreferences: false });
+      updatePreferences({ isLoading: false });
+      await act(flushPromises);
+      expect(requestPushPermissions).toHaveBeenCalledTimes(1);
     });
 
     it('prompts again after push is turned off and back on', async () => {

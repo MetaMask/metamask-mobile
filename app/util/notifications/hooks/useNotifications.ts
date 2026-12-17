@@ -17,14 +17,11 @@ import {
   selectIsUpdatingMetamaskNotifications,
 } from '../../../selectors/notifications';
 import { selectPushNotificationOsPromptRequested } from '../../../selectors/onboarding';
+import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 import { isPushPermissionGranted } from '../services/NotificationService';
 import { promptOsPushPermissionIfNeeded } from '../utils/promptOsPushPermission';
 import Logger from '../../Logger';
 import { updateNotificationSubscriptionExpiration } from '../constants/notification-storage-keys';
-import type { RootState } from '../../../reducers';
-
-const selectHasMarketingConsent = (state: RootState) =>
-  Boolean(state.security.dataCollectionForMarketing);
 
 export type PushPromptMode = 'none' | 'dialog-only' | 'dialog-or-settings';
 
@@ -131,8 +128,9 @@ export function useEnableNotifications(props?: UseEnableNotificationsProps) {
   const pushLoading = useSelector(selectIsMetaMaskPushNotificationsLoading);
   const [isPromptingPush, setIsPromptingPush] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const hasMarketingConsent = useSelector(selectHasMarketingConsent);
-  const productAnnouncementEnabled = hasMarketingConsent;
+  const hasMarketingConsent = useSelector(
+    selectDataCollectionForMarketingEnabled,
+  );
   const enableNotifications = useCallback(async (): Promise<boolean> => {
     assertIsFeatureEnabled();
     setError(null);
@@ -155,11 +153,9 @@ export function useEnableNotifications(props?: UseEnableNotificationsProps) {
     try {
       await enableNotificationsHelper({
         hasMarketingConsent,
-        productAnnouncementEnabled,
+        productAnnouncementEnabled: hasMarketingConsent,
         registerPushNotifications: isPushGranted,
       });
-      await updateNotificationSubscriptionExpiration();
-      return true;
     } catch (enableError) {
       setError(enableError);
       if (throwOnError) {
@@ -167,13 +163,17 @@ export function useEnableNotifications(props?: UseEnableNotificationsProps) {
       }
       return false;
     }
-  }, [
-    throwOnError,
-    hasMarketingConsent,
-    hasRequestedOsPrompt,
-    productAnnouncementEnabled,
-    pushPromptMode,
-  ]);
+    // A failed timestamp write must not roll back a successful activation.
+    try {
+      await updateNotificationSubscriptionExpiration();
+    } catch (expirationError) {
+      Logger.error(
+        expirationError as Error,
+        'Failed to persist notification subscription expiration',
+      );
+    }
+    return true;
+  }, [throwOnError, hasMarketingConsent, hasRequestedOsPrompt, pushPromptMode]);
 
   const contiguousLoading = useContiguousLoading(
     loading || isPromptingPush,

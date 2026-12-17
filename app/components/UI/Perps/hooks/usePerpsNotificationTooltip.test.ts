@@ -1,24 +1,16 @@
-import type { RootState } from '../../../../reducers';
-import {
-  renderHookWithProvider,
-  type DeepPartial,
-} from '../../../../util/test/renderWithProvider';
+import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
 import { usePerpsNotificationTooltip } from './usePerpsNotificationTooltip';
+import { usePerpsSelector } from './usePerpsSelector';
 import Engine from '../../../../core/Engine';
-import { act } from '@testing-library/react-native';
-import type { NotificationServicesControllerState } from '@metamask/notification-services-controller/notification-services';
-import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
+import { act, waitFor } from '@testing-library/react-native';
+import { isPushPermissionGranted } from '../../../../util/notifications/services/NotificationService';
 
-// Mock notifications feature flag
-jest.mock('../../../../util/notifications/constants', () => ({
-  isNotificationsFeatureEnabled: jest.fn().mockReturnValue(true),
-}));
-
-// Mock Redux dependencies
-jest.mock('react-redux', () => ({
-  ...jest.requireActual('react-redux'),
-  useSelector: jest.fn((selector) => selector),
-}));
+jest.mock(
+  '../../../../util/notifications/services/NotificationService',
+  () => ({
+    isPushPermissionGranted: jest.fn(),
+  }),
+);
 
 // Mock Engine
 jest.mock('../../../../core/Engine', () => ({
@@ -36,72 +28,33 @@ jest.mock('../../../../core/SDKConnect/utils/DevLogger', () => ({
   },
 }));
 
-// Mock selectors
-jest.mock('../../../../selectors/notifications', () => ({
-  selectIsDevicePushRegistered: jest.fn(),
-}));
-
-jest.mock('@metamask/perps-controller', () => ({
-  ...jest.requireActual('@metamask/perps-controller'),
-  selectHasPlacedFirstOrder: jest.fn(),
-}));
-
-// Mock the usePerpsSelector implementation
 jest.mock('./usePerpsSelector', () => ({
-  usePerpsSelector: jest.fn((selector) => selector),
+  usePerpsSelector: jest.fn(),
 }));
-
-const mockSelectIsPushEnabled = jest.mocked(selectIsDevicePushRegistered);
 
 describe('usePerpsNotificationTooltip', () => {
   // Reset mocks before each test
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(isPushPermissionGranted).mockResolvedValue(true);
   });
 
   const setupHook = (
-    perpsNotificationsEnabled: boolean,
+    registered: boolean,
     hasPlacedFirstOrder: boolean,
+    isUpdatingFCMToken = false,
   ) => {
-    // Set up mock return values for selectors
-    const mockedUseSelector = jest.requireMock('react-redux').useSelector;
-    mockedUseSelector.mockImplementation(
-      (selector: (state: RootState) => unknown) => {
-        if (selector === mockSelectIsPushEnabled) {
-          return perpsNotificationsEnabled;
-        }
-        return undefined;
-      },
-    );
-
-    // Set up mock return values for usePerpsSelector
-    const mockedUsePerpsSelector =
-      jest.requireMock('./usePerpsSelector').usePerpsSelector;
-    mockedUsePerpsSelector.mockImplementation(
-      (selector: (state: RootState) => unknown) => {
-        if (
-          selector ===
-          jest.requireMock('@metamask/perps-controller')
-            .selectHasPlacedFirstOrder
-        ) {
-          return hasPlacedFirstOrder;
-        }
-        return undefined;
-      },
-    );
-
-    // Create a minimal state
-    const state: DeepPartial<RootState> = {
+    jest.mocked(usePerpsSelector).mockReturnValue(hasPlacedFirstOrder);
+    const state = {
       engine: {
         backgroundState: {
           NotificationServicesController: {
-            isPerpsNotificationsEnabled: perpsNotificationsEnabled,
-          } as unknown as NotificationServicesControllerState,
-          PerpsController: {
-            hasPlacedFirstOrder: {
-              testnet: hasPlacedFirstOrder,
-              mainnet: hasPlacedFirstOrder,
-            },
+            isNotificationServicesEnabled: true,
+          },
+          NotificationServicesPushController: {
+            isPushEnabled: true,
+            fcmToken: registered ? 'test-token' : '',
+            isUpdatingFCMToken,
           },
         },
       },
@@ -124,10 +77,28 @@ describe('usePerpsNotificationTooltip', () => {
     expect(result.current.isVisible).toBe(false);
   });
 
-  it('should calculate shouldShowTooltip correctly - hide when notifications enabled', () => {
+  it('skips the nudge when registration and live permission are both present', async () => {
     const { result } = setupHook(true, false);
+
+    await waitFor(() => expect(result.current.isCheckingPush).toBe(false));
+
     expect(result.current.shouldShowTooltip).toBe(false);
     expect(result.current.isVisible).toBe(false);
+  });
+
+  it('nudges after permission was revoked even with a cached token', async () => {
+    jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
+
+    const { result } = setupHook(true, false);
+
+    await waitFor(() => expect(result.current.shouldShowTooltip).toBe(true));
+  });
+
+  it('defers the first-order decision while registration is in flight', () => {
+    const { result } = setupHook(false, false, true);
+
+    expect(result.current.isCheckingPush).toBe(true);
+    expect(result.current.shouldShowTooltip).toBe(false);
   });
 
   it('should make tooltip visible when showTooltip is called', () => {

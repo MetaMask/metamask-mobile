@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { getIsNotificationEnabledByDefaultFeatureFlag } from '../../../selectors/notifications';
+import {
+  getIsNotificationEnabledByDefaultFeatureFlag,
+  selectIsMetamaskNotificationsEnabled,
+  selectIsMetamaskNotificationsFeatureSeen,
+} from '../../../selectors/notifications';
 import {
   selectCompletedOnboarding,
   selectPendingSocialLoginMarketingConsentBackfill,
@@ -160,6 +164,12 @@ export function usePushPrePromptVariant(): {
   const isNotificationsByDefaultFlagOn = useSelector(
     getIsNotificationEnabledByDefaultFeatureFlag,
   );
+  // v29 sets featureSeen on activation and retains it when master is disabled.
+  // A previous opt-out must not look like a fresh wallet on the next launch.
+  const previouslyEnabled = useSelector(
+    selectIsMetamaskNotificationsFeatureSeen,
+  );
+  const masterEnabled = useSelector(selectIsMetamaskNotificationsEnabled);
   const completedOnboarding = useSelector(selectCompletedOnboarding);
   const isBasicFunctionalityEnabled = Boolean(
     useSelector(selectBasicFunctionalityEnabled),
@@ -209,6 +219,7 @@ export function usePushPrePromptVariant(): {
     Boolean(completedOnboarding) &&
     isNotificationsFeatureAvailable &&
     isNotificationsByDefaultFlagOn &&
+    !(previouslyEnabled && !masterEnabled) &&
     isBasicFunctionalityEnabled &&
     !isReferralLinkPending &&
     !hasPendingMoneyReferralCode &&

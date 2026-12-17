@@ -115,6 +115,8 @@ export interface SocialFeedPostShellProps {
    * the single-post page. Defaults to showing them.
    */
   allowShare?: boolean;
+  /** User's normalized ISO 639-1 language code for comment translation. */
+  userLanguage?: string;
 }
 
 interface SocialFeedPostFooterProps {
@@ -303,6 +305,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   showCopyTrade = true,
   gifVisible = true,
   allowShare = true,
+  userLanguage,
 }) => {
   const tracked = useSocialFeedTracking();
   const { location } = useSocialFeedSurface();
@@ -564,7 +567,9 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
             {strings('social_leaderboard.composer.posting')}
           </Text>
         ) : null}
-        {post.item.comment ? <SocialFeedPostTranslation post={post} /> : null}
+        {post.item.comment ? (
+          <SocialFeedPostTranslation post={post} userLanguage={userLanguage} />
+        ) : null}
 
         {/* 8px before this group. The translation line keeps about 4px under
             its letters, so the space above the card reads near 12px. */}

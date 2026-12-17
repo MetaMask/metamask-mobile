@@ -1,9 +1,10 @@
 import '../../../../../tests/component-view/mocks';
 import React from 'react';
-import { Platform, Switch } from 'react-native';
+import { Alert, Platform, Switch } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import {
+  getRouteProbeTestId,
   renderComponentViewScreen,
   renderScreenWithRoutes,
 } from '../../../../../tests/component-view/render';
@@ -20,6 +21,7 @@ import {
 } from '../../../../../tests/component-view/helpers/notificationSettings';
 import { getSwitchValue } from '../../../../../tests/component-view/helpers/switch';
 import NotificationsSettings from './';
+import { FeatureNotificationsGate } from './FeatureNotificationsGate';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 import Engine from '../../../../core/Engine';
 import Routes from '../../../../constants/navigation/Routes';
@@ -144,6 +146,76 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
+
+  describe.each([true, false])(
+    'price alert permissions with master enabled: %s',
+    (notificationsEnabled) => {
+      const modalId = getRouteProbeTestId(Routes.MODAL.ROOT_MODAL_FLOW);
+      const PriceAlertGate = () => (
+        <FeatureNotificationsGate feature="priceAlerts" />
+      );
+      const renderGate = () =>
+        renderScreenWithRoutes(
+          PriceAlertGate,
+          { name: Routes.CREATE_PRICE_ALERT },
+          [{ name: Routes.MODAL.ROOT_MODAL_FLOW }],
+          { state: buildNotificationsState({ notificationsEnabled }) },
+        );
+
+      it('requests permission only when the gate does not need a confirmation sheet', async () => {
+        setPushPermissionStatus(
+          Platform.OS === 'android'
+            ? AuthorizationStatus.DENIED
+            : AuthorizationStatus.NOT_DETERMINED,
+        );
+        if (Platform.OS === 'android') {
+          jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+        }
+        const request = jest.spyOn(NotificationService, 'getAllPermissions');
+
+        const { queryAllByTestId } = renderGate();
+
+        await waitFor(() => {
+          expect(queryAllByTestId(modalId)).toHaveLength(
+            notificationsEnabled ? 0 : 1,
+          );
+          expect(request.mock.calls).toEqual(
+            notificationsEnabled ? [[true]] : [],
+          );
+        });
+      });
+
+      it('offers Settings only when the gate does not need a confirmation sheet', async () => {
+        setPushPermissionStatus(AuthorizationStatus.DENIED);
+        if (Platform.OS === 'android') {
+          jest.spyOn(Platform, 'Version', 'get').mockReturnValue(32);
+        }
+        const settingsAlert = jest
+          .spyOn(Alert, 'alert')
+          .mockImplementation(jest.fn());
+
+        const { queryAllByTestId } = renderGate();
+
+        await waitFor(() => {
+          expect(queryAllByTestId(modalId)).toHaveLength(
+            notificationsEnabled ? 0 : 1,
+          );
+          expect(settingsAlert.mock.calls).toEqual(
+            notificationsEnabled
+              ? [
+                  [
+                    strings('notifications.prompt_title'),
+                    strings('notifications.prompt_desc'),
+                    expect.any(Array),
+                    expect.any(Object),
+                  ],
+                ]
+              : [],
+          );
+        });
+      });
+    },
+  );
 
   it('renders notification sections when notifications are enabled', async () => {
     const { getByTestId, getByText, findAllByText, findByText } =
@@ -500,7 +572,7 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
     }
   });
 
-  it('keeps the master toggle usable and sections hidden when enabling fails', async () => {
+  it('rolls back the master toggle and keeps sections hidden when enabling fails', async () => {
     const enableSpy = jest
       .spyOn(
         Engine.context.NotificationServicesController,
@@ -522,13 +594,10 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
         expect(enableSpy).toHaveBeenCalled();
       });
 
-      // The enable hook swallows the rejection: the toggle must not stay
-      // stuck updating, keeps the optimistic on value until the controller
-      // update lands, and no section may render as if the enable succeeded.
       await waitFor(() => {
         expect(UNSAFE_getByType(Switch).props.disabled).toBe(false);
+        expect(UNSAFE_getByType(Switch).props.value).toBe(false);
       });
-      expect(UNSAFE_getByType(Switch).props.value).toBe(true);
       await waitFor(() => {
         expect(queryByText(SECTION_TITLES.walletActivity)).toBeNull();
       });

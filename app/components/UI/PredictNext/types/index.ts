@@ -102,6 +102,35 @@ export type PredictGameStatus =
   | 'completed'
   | 'canceled';
 
+/** A tennis Player side, in `PredictGame`'s home/away terms. */
+export type PredictTennisSide = 'home' | 'away';
+
+/** Games won in one set, with each side's tiebreak points when one was played. */
+export interface PredictTennisSet {
+  home: number;
+  away: number;
+  homeTiebreak?: number;
+  awayTiebreak?: number;
+}
+
+/**
+ * The tennis half of a Game. `PredictGame.score` keeps the sets won per side;
+ * this block carries what a tennis scoreboard needs on top of it.
+ */
+export interface PredictTennis {
+  /** For example `ATP`, `WTA`, `ATP Challenger`, `ITF`. */
+  tour?: string;
+  tournamentName?: string;
+  round?: string;
+  bestOf?: number;
+  /** One entry per set played so far, in order. The last may be in play. */
+  sets: readonly PredictTennisSet[];
+  /** Points in the current game as shown, for example `15`, `40`, `AD`. */
+  currentGame?: { home: string; away: string };
+  server?: PredictTennisSide;
+  seed?: { home?: number; away?: number };
+}
+
 export interface PredictGame {
   status: PredictGameStatus;
   teamOrder?: PredictGameTeamOrder;
@@ -113,6 +142,8 @@ export interface PredictGame {
   };
   period?: string;
   clock?: string;
+  /** Only on tennis Games. */
+  tennis?: PredictTennis;
   observedAt: PredictTimestamp;
 }
 

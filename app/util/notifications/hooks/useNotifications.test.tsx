@@ -9,6 +9,8 @@ import {
 // eslint-disable-next-line import-x/no-namespace
 import * as Selectors from '../../../selectors/notifications';
 import { renderHookWithProvider } from '../../test/renderWithProvider';
+// eslint-disable-next-line import-x/no-namespace
+import * as NotificationStorageKeys from '../constants/notification-storage-keys';
 import { isPushPermissionGranted } from '../services/NotificationService';
 import { promptOsPushPermissionIfNeeded } from '../utils/promptOsPushPermission';
 import {
@@ -225,6 +227,21 @@ describe('useNotifications - useEnableNotifications()', () => {
       productAnnouncementEnabled: false,
       registerPushNotifications: false,
     });
+  });
+
+  it('keeps activation successful when storing the refresh timestamp fails', async () => {
+    const expiration = jest
+      .spyOn(
+        NotificationStorageKeys,
+        'updateNotificationSubscriptionExpiration',
+      )
+      .mockRejectedValueOnce(new Error('Storage unavailable'));
+
+    const { result } = await arrangeAct();
+
+    expect(expiration).toHaveBeenCalledTimes(1);
+    expect(result).toBe(true);
+    expiration.mockRestore();
   });
 
   it('sets error and returns false when backend enable fails', async () => {

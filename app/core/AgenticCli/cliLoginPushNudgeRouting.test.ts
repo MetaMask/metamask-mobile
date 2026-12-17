@@ -2,12 +2,11 @@ import { shouldShowCliLoginPushNudge } from './cliLoginPushNudgeRouting';
 
 describe('cliLoginPushNudgeRouting', () => {
   describe('shouldShowCliLoginPushNudge', () => {
-    it('returns true when MetaMask in-app notifications are off', () => {
+    it('returns true when permission was revoked after registration', () => {
       expect(
         shouldShowCliLoginPushNudge({
-          isMetamaskNotificationsEnabled: false,
           isDevicePushRegistered: true,
-          nativePushStatus: 'granted',
+          nativePushStatus: 'denied',
         }),
       ).toBe(true);
     });
@@ -15,7 +14,6 @@ describe('cliLoginPushNudgeRouting', () => {
     it('returns true when native push is not granted', () => {
       expect(
         shouldShowCliLoginPushNudge({
-          isMetamaskNotificationsEnabled: true,
           isDevicePushRegistered: true,
           nativePushStatus: 'promptable',
         }),
@@ -25,7 +23,6 @@ describe('cliLoginPushNudgeRouting', () => {
     it('returns true when push is not registered in the controller', () => {
       expect(
         shouldShowCliLoginPushNudge({
-          isMetamaskNotificationsEnabled: true,
           isDevicePushRegistered: false,
           nativePushStatus: 'granted',
         }),
@@ -35,7 +32,6 @@ describe('cliLoginPushNudgeRouting', () => {
     it('returns false when in-app, native, and push registration are all enabled', () => {
       expect(
         shouldShowCliLoginPushNudge({
-          isMetamaskNotificationsEnabled: true,
           isDevicePushRegistered: true,
           nativePushStatus: 'granted',
         }),

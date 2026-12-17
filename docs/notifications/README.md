@@ -16,8 +16,9 @@ Keep these three concepts strictly separated:
    - `pushNotificationsEnabled` represents **cross-device user intent**, not live OS permission on the current device.
    - **Never force `pushNotificationsEnabled` to `false` solely because local OS push permission is denied.** When OS push is missing on the current device while `pushNotificationsEnabled` is `true`, Settings surfaces `PushPermissionWarning` so the user can recover OS permission without losing their intent or blocking in-app notifications.
 
-3. **Live device push state (current device)**:
+3. **Cached device registration and live OS permission**:
    - Redux selector: `selectIsDevicePushRegistered` (`isNotificationServicesEnabled && pushState.isPushEnabled && Boolean(pushState.fcmToken)`).
+   - This is local evidence only. v29 can retain an old token on disable, store a token after a failed backend link, and finish registration after activation resolves. The selector cannot prove delivery or detect a permission revoked outside the app. Never use it as a substitute for an AUS channel preference.
    - **Important (`@metamask/notification-services-controller@^29.0.3`)**: `NotificationServicesPushController.defaultState.isPushEnabled` defaults to `true` even before an FCM token exists. **Never check `pushState.isPushEnabled` alone** to infer that push is active — always use `selectIsDevicePushRegistered` (in Redux) and live `isPushPermissionGranted()` (at the OS boundary).
    - OS permission helpers (`app/util/notifications/services/NotificationService.ts`):
      - `isPushPermissionGranted()` → `true` only for `AUTHORIZED` or `PROVISIONAL`.
@@ -31,21 +32,33 @@ Keep these three concepts strictly separated:
 All explicit activation entry points must enable MetaMask notifications **even if the user declines OS push permission or returns from System Settings without granting it**:
 
 - **Onboarding (`OnboardingNotificationPermission`)** and **Home pre-prompt (`PushNotificationOnboarding`)**:
-  - Tapping **Turn on notifications** requests OS push (or routes to Settings when dialog cannot be shown) via `promptOnboardingOsPushPermission`, then runs `enableNotificationsInBackground(permissionEnabled, hasMarketingConsent)` non-blockingly (`registerPushNotifications: permissionEnabled`).
-  - Tapping **Skip for now** / **Not now** records `setPushPrePromptAnswered()` and leaves MetaMask notifications off.
+  - **Turn on notifications** resolves OS permission via `promptOnboardingOsPushPermission`, then runs `enableNotificationsInBackground(permissionEnabled, hasMarketingConsent)`. Onboarding waits for setup and records the answer on success; failures allow retry. Home dismisses the sheet and finishes setup in the background.
+  - Home feedback reflects setup, not just the native response. After setup succeeds, a native denial shows that notifications are on with a hint to allow push in device settings. Dismissing the Settings alert does not repeat that hint. Setup failure shows an error even if the OS granted permission.
+  - **Skip for now** / **Not now** on the push question records an answer without changing master or channel settings. This differs from declining the OS dialog after choosing **Turn on**.
 - **In-app feature flows** (`PerpsNotificationBottomSheet`, `useCliLoginPushNudge`, `useRewardsNotificationsNudge`, `FeatureNotificationsGateSheet`, `BasicFunctionalityModal`):
   - Must go through the shared `useEnableNotifications({ pushPromptMode })` orchestrator (`app/util/notifications/hooks/useNotifications.ts`) — **never duplicate `PermissionsAndroid`, `AppState`, or `openSystemSettings` retry loops in feature hooks**.
   - Default `pushPromptMode` is `'dialog-or-settings'` (prompts OS dialog if allowed, or shows Settings alert and awaits return via `waitForReturnFromSystemSettings()`, then invokes `enableNotificationsHelper({ ..., registerPushNotifications: isPushGranted })` in a single pass).
   - Non-interactive callers (`useNotificationsToggle`, `useRegisterAndFetchNotifications`, background auto-enable for already-granted OS permission) pass `pushPromptMode: 'none'`.
-  - Passive auto-prompt fallback (`PushNotificationPermissionFallback`, when `prePushPromptEnabled` is off) passes `pushPromptMode: 'dialog-only'`.
+  - The passive fallback (`prePushPromptEnabled` off) uses `dialog-only` and never opens Settings. It skips answered prompts, an active checklist, an already-enabled master and devices that cannot show a dialog unless eligible for already-granted setup. A dialog denial still allows in-app setup.
 - **Settings toggles** (`MainNotificationToggle`, `NotificationSettingsSectionContent`, `TradingSignalsSetupContent`):
-  - Turning the master switch or any section's `Push` toggle ON persists immediately and triggers `usePromptOsPushPermission()` (`app/util/notifications/hooks/usePromptOsPushPermission.ts`) non-blockingly.
+  - Turning the master switch or any section's `Push` toggle ON saves the change before calling `usePromptOsPushPermission()`. If the save fails, restore the prior switch value and do not prompt. An OS denial does not undo a successful save. In-app-only and OFF actions never prompt.
+
+### Consumer decisions
+
+- **Inbox, unread badges, account menus and Settings visibility** use the wallet master switch. **Wallet Home checklist** hides the notification step after a native request or once master is on. Neither needs an FCM token.
+- **Price Alerts and Trading Signals:** master plus either AUS channel is sufficient. The gate CTA requests both channels even on OS denial. The Price Alerts host checks OS permission only for an already-enabled push channel, never alongside the sheet. See [gate behavior](./feature-notifications-gate.md).
+- **Perps first order and Agentic CLI login** are device setup nudges. Missing registration or live OS permission makes the user eligible; Perps waits for the initial check and pending registration before consuming the first order. Their CTAs enable master and try device push without rewriting saved feature opt-outs.
+- **Perps Chase** posts local notifications. It needs master, the Perps AUS push preference and live OS permission, not remote registration.
+- **Rewards navigator and campaign reminders** check master. Once enabled, a deferred reminder subscription can run even if OS permission was denied. The campaign subscription is independent of the master switch.
+- **Basic Functionality** continues notification setup only when enabled from the Notifications caller. Other callers do not opt the user in.
+- **General Settings language changes** refresh the locale of an existing device registration only. **Braze** uses the same registration check plus the actual token, signed-in identity and pending unregistration guard. Neither is a permission prompt.
 
 ### Marketing consent decoupling
 
 - Enabling notifications (including onboarding **Turn on notifications**, Home pre-prompt `NewUserSheet`, and in-app feature nudges) **never grants marketing consent** (`dataCollectionForMarketing`).
 - Marketing consent is only changed by explicit marketing consent surfaces (`OptinMetrics`, `ChoosePassword`, Settings Security & Privacy, `ExistingUserSheet`, `MarketingConsentSheet`).
-- Onboarding/pre-prompt setup forwards the user's current `selectDataCollectionForMarketingEnabled` value into `enableNotificationsInBackground(permissionEnabled, hasMarketingConsent)` so marketing AUS channels remain off when marketing consent is off.
+- `selectDataCollectionForMarketingEnabled` supplies both first-time marketing channel defaults. With existing AUS preferences, onboarding and the Home push CTA enable both marketing channels only when consent is already true; otherwise they leave those preferences unchanged. Regular activation does not rewrite an existing AUS row.
+- On the separate Home **marketing** sheet, consent is granted only by confirming. Declining or dismissing can still initialize non-marketing notifications because OS permission was already granted.
 
 ## 3. Platform OS Permission Matrix
 
@@ -66,9 +79,10 @@ Always share `canShowOsPushPermissionDialog(hasRequestedOsPrompt)` and `promptOs
 
 - **Startup (`app/util/notifications/hooks/useStartupNotificationsEffect.ts`)**:
   - `useRegisterAndFetchNotifications()` runs on app start when unlocked, signed in, and `isNotificationServicesEnabled === true` to refresh FCM/trigger subscriptions every 24h (`RESUBSCRIBE_NOTIFICATIONS_EXPIRY`) and fetch the notification list.
-  - **Do not silently auto-enable notifications on startup when OS push is ungranted.** Opt-in is driven by onboarding / pre-prompt / explicit feature or Settings surfaces (or already-granted OS permission during onboarding).
+  - Funding, unlocking and relaunching are not opt-in signals. Eligible, unanswered Home setup can still activate when OS permission and marketing consent are already granted, without a marketing sheet. v29 persists `isMetamaskNotificationsFeatureSeen` on activation, even after disable. A previously activated wallet with master now off is not eligible for first-time Home setup.
 - **Foreground & focus sync (`useNotificationOsPermissionEffect` + `useOsPushPermissionMissing`)**:
   - `syncPushNotificationOsPermission()` (`app/util/notifications/utils/push-notification-os-permission-sync.ts`) runs on mount, `AppState` `'active'`, and `selectIsDevicePushRegistered` changes. When notifications are enabled and the OS grants permission, it calls `enablePushNotifications()` if registration is missing and no FCM token update is in progress. If `isUpdatingFCMToken` is true, sync still refreshes permission listeners and can retry missing registration on the next sync.
+  - Foreground revocation updates analytics and permission listeners, not master or AUS. At Engine initialization the raw push flag is used only to decide whether a live OS denial requires controller cleanup. It does not establish readiness.
 - **Wallet reset (`Authentication.deleteWallet` / `Engine.resetState`)**:
   - Notification activation state is wallet-scoped. Wallet reset must clear local notification keys (`PUSH_PRE_PROMPT_SHOWN`, `RESUBSCRIBE_NOTIFICATIONS_EXPIRY`, `PUSH_OS_PERMISSION_GRANTED_LAST_RESULT`, `BRAZE_PUSH_REGISTRATION_STATE`) alongside `pushNotificationOsPromptRequested` (`CLEAR_ONBOARDING`). Controller `resetState()` wiring lands after `@metamask/notification-services-controller` `30.x` is adopted.
 

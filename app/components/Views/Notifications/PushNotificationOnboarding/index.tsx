@@ -47,13 +47,15 @@ const PushNotificationOnboarding = ({
   const hasRequestedOsPrompt = useSelector(
     selectPushNotificationOsPromptRequested,
   );
-  // Helpers to request OS push permission and finish wiring up notifications once granted.
+  // OS permission controls device registration, not in-app activation.
   const { enableNotificationsInBackground, requestPushPermission } =
     usePushPermissionNotificationSetup();
-  const { enableNotifications: enableNotificationsWithoutMarketing } =
-    useEnableNotifications({
-      pushPromptMode: 'none',
-    });
+  const {
+    enableNotifications: enableNotificationsWithoutMarketing,
+    data: masterEnabled,
+  } = useEnableNotifications({
+    pushPromptMode: 'none',
+  });
 
   const viewedPrePromptVariant = useRef<PushPrePromptVariant>(null);
   const answeredRef = useRef(false);
@@ -203,8 +205,6 @@ const PushNotificationOnboarding = ({
 
   const handlePushPermissionYes = useCallback(async () => {
     let nativePermissionEnabled = nativeOsPermissionEnabled === true;
-    // Skip the "notifications are off" toast when we sent the user to Settings
-    // without an immediate grant upon return.
     let didRouteToSystemSettings = false;
     trackPrePromptButtonClicked('push_permission', 'yes');
     try {
@@ -221,16 +221,31 @@ const PushNotificationOnboarding = ({
       identifyPushNotificationsEnabled(nativePermissionEnabled).catch(
         () => undefined,
       );
-      if (!didRouteToSystemSettings || nativePermissionEnabled) {
-        showPushPermissionToast(nativePermissionEnabled);
-      }
     } finally {
       dismissPrePrompt();
       onComplete('engage');
-      void enableNotificationsInBackground(
+      const enabled = await enableNotificationsInBackground(
         nativePermissionEnabled,
         hasMarketingConsent,
       );
+      if (!enabled) {
+        toast({
+          title: strings('notifications.notifications_enabled_error_desc'),
+          severity: ToastSeverity.Danger,
+          hasNoTimeout: false,
+          showCloseButton: false,
+        });
+      } else if (nativePermissionEnabled) {
+        showPushPermissionToast(true);
+      } else if (!didRouteToSystemSettings) {
+        showNotificationStatusToast({
+          isEnabled: true,
+          title: strings(
+            'notifications.push_onboarding.new_user.toast.notifications_on.title',
+          ),
+          description: strings('app_settings.push_permission_denied'),
+        });
+      }
     }
   }, [
     dismissPrePrompt,
@@ -241,6 +256,7 @@ const PushNotificationOnboarding = ({
     nativeOsPermissionEnabled,
     onComplete,
     requestPushPermission,
+    showNotificationStatusToast,
     showPushPermissionToast,
     trackOsPromptResponse,
     trackOsPromptShown,
@@ -251,9 +267,12 @@ const PushNotificationOnboarding = ({
     dismissPrePrompt();
     onComplete('dismiss');
     trackPrePromptButtonClicked('push_permission', 'not_now');
-    showPushPermissionToast(false);
+    if (!masterEnabled) {
+      showPushPermissionToast(false);
+    }
   }, [
     dismissPrePrompt,
+    masterEnabled,
     onComplete,
     showPushPermissionToast,
     trackPrePromptButtonClicked,
