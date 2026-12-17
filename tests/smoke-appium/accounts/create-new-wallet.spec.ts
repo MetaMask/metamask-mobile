@@ -5,7 +5,6 @@ import { createNewWalletAndBackupSrp } from '../../flows/accounts.flow.js';
 import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import WalletView from '../../page-objects/wallet/WalletView.js';
-import Assertions from '../../framework/Assertions.js';
 
 // Account indexes are per-wallet, so the newly created wallet's first account
 // is named "Account 1".
@@ -13,7 +12,7 @@ const NEW_WALLET_ACCOUNT_NAME = 'Account 1';
 
 appiumTest.describe(SmokeAccounts('Create a new wallet'), () => {
   appiumTest(
-    'creates a new wallet after onboarding and completes SRP backup',
+    'backs up the SRP of a newly created wallet',
     async ({ driver: _driver, currentDeviceDetails }) => {
       await withFixtures(
         {
@@ -27,13 +26,7 @@ appiumTest.describe(SmokeAccounts('Create a new wallet'), () => {
           await loginAndOpenAccountList({ scenarioType: 'e2e' });
           await createNewWalletAndBackupSrp();
 
-          await Assertions.expectElementToHaveText(
-            WalletView.accountName,
-            NEW_WALLET_ACCOUNT_NAME,
-            {
-              description: `Expect newly created wallet account to be selected (${NEW_WALLET_ACCOUNT_NAME})`,
-            },
-          );
+          await WalletView.checkActiveAccount(NEW_WALLET_ACCOUNT_NAME, 15_000);
         },
       );
     },

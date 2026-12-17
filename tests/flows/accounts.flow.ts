@@ -373,4 +373,5 @@ export const createNewWalletAndBackupSrp = async (): Promise<void> => {
   await ManualBackupStep2View.completeMissingWords(seedWords);
 
   await waitForWalletHomePlaywright();
+  await ToastModal.waitForToastToDismiss({ appearTimeout: 10_000 });
 };

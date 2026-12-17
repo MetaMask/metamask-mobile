@@ -4,7 +4,7 @@ import Matchers from '../../framework/Matchers';
 import Gestures from '../../framework/Gestures';
 import { type AppiumElement } from '../../framework';
 
-const SRP_WORD_COUNT = 12;
+export const SRP_WORD_COUNT = 12;
 
 class ManualBackupStep1View {
   get container(): Promise<AppiumElement> {

@@ -4,8 +4,8 @@ import Assertions from '../../framework/Assertions';
 import Gestures from '../../framework/Gestures';
 import Matchers from '../../framework/Matchers';
 import { type AppiumElement } from '../../framework';
+import { SRP_WORD_COUNT } from './ManualBackupStep1View';
 
-const SRP_WORD_COUNT = 12;
 const MISSING_WORD_COUNT = 3;
 
 class ManualBackupStep2View {
@@ -50,6 +50,12 @@ class ManualBackupStep2View {
       }
     }
 
+    if (emptySlotIndices.length !== MISSING_WORD_COUNT) {
+      throw new Error(
+        `ManualBackupStep2View: expected ${MISSING_WORD_COUNT} empty slots, found ${emptySlotIndices.length}`,
+      );
+    }
+
     const optionTexts: string[] = [];
     for (
       let optionIndex = 0;
@@ -68,12 +74,12 @@ class ManualBackupStep2View {
       );
       if (optionIndex === -1) {
         throw new Error(
-          `ManualBackupStep2View: could not find missing word option for slot ${slotIndex} ("${expectedWord}")`,
+          `ManualBackupStep2View: could not find missing word option for slot ${slotIndex + 1}`,
         );
       }
       usedOptionIndices.add(optionIndex);
       await Gestures.waitAndTap(this.getMissingWordButton(optionIndex), {
-        elemDescription: `Missing word option "${expectedWord}" for slot ${slotIndex + 1}`,
+        elemDescription: `Missing word option for slot ${slotIndex + 1}`,
         timeout: 15_000,
       });
     }
