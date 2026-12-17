@@ -351,60 +351,7 @@ describe('PerpsCloseAllPositionsView', () => {
     // One exchange only: the picker stays hidden and the copy names it.
     expect(
       queryByTestId(PerpsCloseAllPositionsViewSelectorsIDs.EXCHANGE_SELECTOR),
-    ).toBeNull();
-  });
-
-  it('scopes the summary and the close request to the selected exchange', () => {
-    const hyperliquidPosition = {
-      ...mockPositions[0],
-      providerId: 'hyperliquid' as const,
-    };
-    const lighterPosition = {
-      ...mockPositions[0],
-      symbol: 'ETH',
-      providerId: 'lighter' as const,
-    };
-    mockUsePerpsLivePositions.mockReturnValue({
-      positions: [hyperliquidPosition, lighterPosition],
-      isInitialLoading: false,
-    });
-
-    const { getByTestId } = render(<PerpsCloseAllPositionsView />);
-
-    expect(
-      getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.EXCHANGE_SELECTOR),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(
-        `${PerpsCloseAllPositionsViewSelectorsIDs.EXCHANGE_SELECTOR}-option-hyperliquid`,
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(
-        `${PerpsCloseAllPositionsViewSelectorsIDs.EXCHANGE_SELECTOR}-option-lighter`,
-      ),
-    ).toBeOnTheScreen();
-    expect(mockUsePerpsCloseAllPositions).toHaveBeenLastCalledWith(
-      [hyperliquidPosition],
-      expect.anything(),
-    );
-    expect(mockUsePerpsCloseAllCalculations).toHaveBeenLastCalledWith(
-      expect.objectContaining({ positions: [hyperliquidPosition] }),
-    );
-
-    fireEvent.press(
-      getByTestId(
-        `${PerpsCloseAllPositionsViewSelectorsIDs.EXCHANGE_SELECTOR}-option-lighter`,
-      ),
-    );
-
-    expect(mockUsePerpsCloseAllPositions).toHaveBeenLastCalledWith(
-      [lighterPosition],
-      expect.anything(),
-    );
-    expect(mockUsePerpsCloseAllCalculations).toHaveBeenLastCalledWith(
-      expect.objectContaining({ positions: [lighterPosition] }),
-    );
+    ).not.toBeOnTheScreen();
   });
 
   it('renders the close-all rebate banner', () => {

@@ -303,6 +303,33 @@ describe('usePerpsCloseAllCalculations', () => {
       // Assert - Should start calculating
       expect(result.current.isLoading).toBe(true);
     });
+
+    it('goes back to loading when the selected exchange changes the positions', async () => {
+      // Arrange
+      const hyperliquidPosition: Position = {
+        ...createMockPosition({ symbol: 'ETH' }),
+        providerId: 'hyperliquid',
+      };
+      const lighterPosition: Position = {
+        ...createMockPosition({ symbol: 'ETH' }),
+        providerId: 'lighter',
+      };
+      const priceData = { ETH: { price: '2500' } };
+      const { result, rerender } = renderHook(
+        ({ positions }: { positions: Position[] }) =>
+          usePerpsCloseAllCalculations({ positions, priceData }),
+        { initialProps: { positions: [hyperliquidPosition] } },
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      // Act — the next exchange's quote stays pending
+      mockCalculateFees.mockReturnValue(new Promise(() => undefined));
+      rerender({ positions: [lighterPosition] });
+
+      // Assert — the other exchange's quote is not presented as current
+      expect(result.current.isLoading).toBe(true);
+      expect(result.current.totalFees).toBeUndefined();
+    });
   });
 
   describe('Close totals from Core estimateCloseReceive', () => {

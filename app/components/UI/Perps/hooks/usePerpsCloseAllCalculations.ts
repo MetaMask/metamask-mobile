@@ -75,6 +75,14 @@ export interface CloseAllCalculationsResult {
   summaryMarginMode?: MarginMode;
 }
 
+/**
+ * Identity of a position across venues. Quoted results are matched to rows by
+ * this key, so a venue switch never reuses the other venue's quote.
+ */
+const positionResultKey = (
+  position: Pick<Position, 'providerId' | 'symbol'>,
+): string => `${position.providerId ?? ''}:${position.symbol}`;
+
 interface UsePerpsCloseAllCalculationsParams {
   /** Array of positions to close */
   positions: Position[];
@@ -206,8 +214,19 @@ export function usePerpsCloseAllCalculations({
         return;
       }
 
-      // Determine if this is initial load or background refresh
-      const isInitialLoad = perPositionResults.length === 0;
+      // Determine if this is initial load or background refresh. A venue
+      // switch replaces every position key, so stale results count as no
+      // results and the sheet loads instead of showing the old venue's quote.
+      const hasResultsForPositions =
+        perPositionResults.length > 0 &&
+        positions.every((position) =>
+          perPositionResults.some(
+            (result) =>
+              positionResultKey(result.position) ===
+              positionResultKey(position),
+          ),
+        );
+      const isInitialLoad = !hasResultsForPositions;
 
       // Only update state if this is still the latest calculation and component is mounted
       if (
@@ -575,11 +594,9 @@ export function usePerpsCloseAllCalculations({
   const closeTotals = useMemo(() => {
     // Keyed by provider and symbol: under aggregation two venues can hold
     // the same symbol at different fee rates.
-    const positionKey = (pos: Position) =>
-      `${pos.providerId ?? ''}:${pos.symbol}`;
     const feeRates = new Map(
       perPositionResults.map((result) => [
-        positionKey(result.position),
+        positionResultKey(result.position),
         result.fees.feeRate,
       ]),
     );
@@ -590,7 +607,7 @@ export function usePerpsCloseAllCalculations({
         closeSize: Math.abs(Number.parseFloat(pos.size)),
         price:
           priceData[buildVenueSymbolKey(pos.symbol, pos.providerId)]?.price,
-        feeRate: feeRates.get(positionKey(pos)),
+        feeRate: feeRates.get(positionResultKey(pos)),
       }),
     );
     const sum = (values: (number | undefined)[]): number | undefined =>
@@ -629,6 +646,25 @@ export function usePerpsCloseAllCalculations({
     hasSummaryCrossMargin,
   ]);
 
+  // The render before the recalculation effect runs still holds the previous
+  // venue's results: report loading until the rows have their own quote, so the
+  // confirm control cannot act on an unquoted summary.
+  const hasResultsForCurrentPositions = useMemo(
+    () =>
+      positions.length === 0 ||
+      positions.every((position) =>
+        perPositionResults.some(
+          (result) =>
+            positionResultKey(result.position) === positionResultKey(position),
+        ),
+      ),
+    [positions, perPositionResults],
+  );
+  const isQuotingCurrentPositions =
+    positions.length > 0 &&
+    !hasResultsForCurrentPositions &&
+    !hasCalculationError;
+
   return {
     totalMargin: closeTotals.totalMargin,
     totalPnl: closeTotals.totalPnl,
@@ -643,7 +679,7 @@ export function usePerpsCloseAllCalculations({
     avgMetamaskFeeRate: aggregatedResults.avgMetamaskFeeRate,
     avgProtocolFeeRate: aggregatedResults.avgProtocolFeeRate,
     avgOriginalMetamaskFeeRate: aggregatedResults.avgOriginalMetamaskFeeRate,
-    isLoading: isCalculating,
+    isLoading: isCalculating || isQuotingCurrentPositions,
     isFetchingInBackground,
     hasError: hasCalculationError,
     shouldShowRewards: aggregatedResults.shouldShowRewards,

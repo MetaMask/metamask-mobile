@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import PerpsExchangeSelector from './PerpsExchangeSelector';
+import { PERPS_EXCHANGE_LABELS } from '../../utils/perpsExchangeGroups';
 
 jest.mock('../PerpsProviderLogos', () => {
   const { View } = jest.requireActual('react-native');
@@ -28,8 +29,10 @@ describe('PerpsExchangeSelector', () => {
       />,
     );
 
-    expect(getByText('Hyperliquid (2)')).toBeOnTheScreen();
-    expect(getByText('Lighter (4)')).toBeOnTheScreen();
+    expect(
+      getByText(`${PERPS_EXCHANGE_LABELS.hyperliquid} (2)`),
+    ).toBeOnTheScreen();
+    expect(getByText(`${PERPS_EXCHANGE_LABELS.lighter} (4)`)).toBeOnTheScreen();
     expect(
       getByTestId('exchange-selector-option-hyperliquid'),
     ).toBeOnTheScreen();

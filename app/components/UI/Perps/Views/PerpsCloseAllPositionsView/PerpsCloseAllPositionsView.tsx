@@ -467,7 +467,12 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
                 >
-                  {strings('perps.close_all_modal.includes_pnl_label')}
+                  {strings(
+                    // Cross margin never holds the P&L, so it is not "included".
+                    calculations.summaryMarginMode === 'cross'
+                      ? 'perps.close_position.pnl'
+                      : 'perps.close_all_modal.includes_pnl_label',
+                  )}
                 </Text>
                 <Text
                   variant={TextVariant.BodySm}

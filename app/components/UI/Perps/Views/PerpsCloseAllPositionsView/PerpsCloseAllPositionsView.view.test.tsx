@@ -185,9 +185,13 @@ describe('PerpsCloseAllPositionsView', () => {
       screen.getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE),
     ).toHaveTextContent('$1,633.33');
     expect(screen.getByText('+$250')).toBeOnTheScreen();
+    // Cross margin never holds P&L, so the row is labelled P&L, not "includes P&L".
     expect(
-      screen.getByText(strings('perps.close_all_modal.includes_pnl_label')),
+      screen.getByText(strings('perps.close_position.pnl')),
     ).toBeOnTheScreen();
+    expect(
+      screen.queryByText(strings('perps.close_all_modal.includes_pnl_label')),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows the receive amount as unavailable until the close fee is quoted', async () => {
