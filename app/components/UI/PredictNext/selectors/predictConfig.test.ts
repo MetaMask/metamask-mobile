@@ -8,6 +8,8 @@ import {
 import {
   selectKalshiDepositSigningKeySet,
   selectPredictConfig,
+  selectSigningProfilePin,
+  SIGNING_FLAG_MAX_AGE_MS,
 } from './predictConfig';
 
 const createState = (
@@ -179,5 +181,65 @@ describe('selectKalshiDepositSigningKeySet', () => {
       status: 'unverified',
       reason: 'missing-audience',
     });
+  });
+});
+
+describe('selectSigningProfilePin', () => {
+  const pin = {
+    id: 'kalshi-demo-signing',
+    version: 1,
+    sha256: 'aCy-mcVXsZiOK5q4dei4zgDi3j3asmeGF206uKL6D9A',
+  };
+  const config = withKeys([firstKey], aud);
+  const flagged = (signingProfile: unknown) => ({
+    ...config,
+    venues: {
+      ...config.venues,
+      kalshi: {
+        ...config.venues.kalshi,
+        authProfileId: 'kalshi-a2t-v1',
+        signingProfile,
+      },
+    },
+  });
+
+  it('expires the same cached release selection without another Redux update', () => {
+    jest.useFakeTimers();
+    try {
+      const state = createState(flagged(pin), undefined, Date.now());
+      expect(selectSigningProfilePin(state)).toEqual(pin);
+      jest.advanceTimersByTime(SIGNING_FLAG_MAX_AGE_MS);
+      expect(selectSigningProfilePin(state)).toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it.each([
+    undefined,
+    null,
+    { ...pin, extra: true },
+    { ...pin, id: '../demo' },
+    { ...pin, version: 0 },
+    { ...pin, version: 1.5 },
+    { ...pin, version: Number.MAX_SAFE_INTEGER + 1 },
+    { ...pin, sha256: pin.sha256 + '=' },
+    { ...pin, sha256: 'B'.repeat(43) },
+  ])('rejects %j without losing rollout, auth or deposit fields', (value) => {
+    const state = createState(flagged(value), undefined, Date.now());
+    expect(selectSigningProfilePin(state)).toBeUndefined();
+    expect(selectPredictConfig(state)).toMatchObject(flagged(undefined));
+  });
+
+  it('rejects local overrides, missing and future timestamps and disabled rollout', () => {
+    const remote = flagged(pin);
+    for (const state of [
+      createState(remote, remote, Date.now()),
+      createState(remote, undefined, 0),
+      createState(remote, undefined, Date.now() + 60000),
+      createState({ ...remote, enabled: false }, undefined, Date.now()),
+    ]) {
+      expect(selectSigningProfilePin(state)).toBeUndefined();
+    }
   });
 });

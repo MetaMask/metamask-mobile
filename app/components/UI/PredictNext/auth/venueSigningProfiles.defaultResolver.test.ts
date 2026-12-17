@@ -1,114 +1,66 @@
-import { Platform } from 'react-native';
+import ReduxService from '../../../../core/redux';
+import type { RootState } from '../../../../reducers';
+import { TEST_PRODUCTION_VENUE_PROFILE_RAW } from '../../../../../tests/fixtures/predict/venueProfiles';
+import {
+  ensureVenueProfile,
+  isVenueProfileSnapshotEligible,
+  venueProfileSha256,
+} from './venueSigningProfiles';
 
-import { PredictApiReadClient } from '../adapters/remote/PredictApiReadClient';
-import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
-import { refreshVenueProfile } from './venueSigningProfiles';
-import { analytics } from '../../../../util/analytics/analytics';
-
-jest.mock('../../../../util/analytics/analytics', () => ({
-  analytics: { isEnabled: jest.fn() },
-}));
-jest.mock('./venueProfileRegistryUrl', () => ({
-  getVenueProfileRegistryUrl: () => 'https://registry.example/',
+jest.mock('../../../../core/redux', () => ({ store: { getState: jest.fn() } }));
+jest.mock('../config/predictClusterUrls', () => ({
+  getPredictCluster: () => 'prod',
+  getPredictApiUrl: () => 'https://predict.example',
 }));
 jest.mock('./venueProfileStore');
-jest.mock('./RemoteVenueProfileClient', () => ({
-  RemoteVenueProfileClient: jest.fn(() => ({
-    fetchProfile: jest.fn().mockRejectedValue(new Error('offline')),
-    fetchRevoked: jest.fn().mockResolvedValue({ status: 'not-modified' }),
-  })),
-}));
-jest.mock('../adapters/remote/PredictApiReadClient', () => ({
-  PredictApiReadClient: jest.fn(() => ({
-    getSigningProfile: jest.fn().mockRejectedValue(new Error('offline')),
-  })),
-}));
 
-describe('default venue profile resolver', () => {
-  // Jest defaults to iOS: run as Android so a hard-coded 'ios' fails.
-  const jestPlatform = Platform.OS;
-  beforeAll(() => {
-    Platform.OS = 'android';
-  });
-  afterAll(() => {
-    Platform.OS = jestPlatform;
-  });
-
-  it('passes the platform to both clients and the analytics getter only to the Predict API client', async () => {
-    jest.mocked(analytics.isEnabled).mockReset().mockReturnValue(false);
-
-    await refreshVenueProfile(true);
-
-    expect(analytics.isEnabled).not.toHaveBeenCalled();
-    expect(jest.mocked(RemoteVenueProfileClient)).toHaveBeenCalledWith(
-      expect.objectContaining({ clientPlatform: 'android' }),
+it('uses the production API path and stops admitting cached bytes when the flag expires', async () => {
+  const original = global.fetch;
+  jest.useFakeTimers();
+  try {
+    const raw = TEST_PRODUCTION_VENUE_PROFILE_RAW;
+    const pin = {
+      id: 'kalshi-prod-signing',
+      version: 1,
+      sha256: venueProfileSha256(raw),
+    };
+    jest.mocked(ReduxService.store.getState).mockReturnValue({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            cacheTimestamp: Date.now(),
+            remoteFeatureFlags: {
+              predictConfig: {
+                enabled: true,
+                venues: {
+                  polymarket: { enabled: false },
+                  kalshi: { enabled: true, signingProfile: pin },
+                },
+                venueSelection: { enabled: false },
+              },
+            },
+          },
+        },
+      },
+    } as unknown as RootState);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => null },
+      arrayBuffer: async () => new TextEncoder().encode(raw).buffer,
+    });
+    const snapshot = await ensureVenueProfile();
+    if (!snapshot) throw new Error('missing snapshot');
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://predict.example/v1/venues/kalshi/signing-profiles/kalshi-prod-signing/versions/1',
+      expect.any(Object),
     );
-    expect(jest.mocked(PredictApiReadClient)).toHaveBeenCalledWith(
-      expect.objectContaining({ clientPlatform: 'android' }),
-    );
-
-    const [[remoteOptions]] = jest.mocked(RemoteVenueProfileClient).mock.calls;
-    const [[readOptions]] = jest.mocked(PredictApiReadClient).mock.calls;
-    expect(remoteOptions).not.toHaveProperty('getAnalyticsEnabled');
-
-    jest.mocked(analytics.isEnabled).mockReturnValue(true);
-    expect(readOptions.getAnalyticsEnabled()).toBe(true);
-    jest.mocked(analytics.isEnabled).mockReturnValue(false);
-    expect(readOptions.getAnalyticsEnabled()).toBe(false);
-    expect(analytics.isEnabled).toHaveBeenCalledTimes(2);
-  });
-
-  it('wires the production profile id to the resolver and store when MM_API_ENV=prod', async () => {
-    const originalApiEnv = process.env.MM_API_ENV;
-    const originalPredictApiUrl = process.env.MM_PREDICT_API_URL;
-    process.env.MM_API_ENV = 'prod';
-    delete process.env.MM_PREDICT_API_URL;
-    jest.resetModules();
-
-    try {
-      const [
-        { VenueProfileStore },
-        { RemoteVenueProfileClient: FreshRemoteVenueProfileClient },
-        { refreshVenueProfile: refreshFreshVenueProfile },
-      ] = await Promise.all([
-        import('./venueProfileStore'),
-        import('./RemoteVenueProfileClient'),
-        import('./venueSigningProfiles'),
-      ]);
-
-      const fetchRevoked = jest
-        .fn()
-        .mockResolvedValue({ status: 'not-modified' });
-      jest.mocked(FreshRemoteVenueProfileClient).mockImplementationOnce(
-        () =>
-          ({
-            fetchProfile: jest.fn().mockRejectedValue(new Error('offline')),
-            fetchRevoked,
-          }) as unknown as InstanceType<typeof FreshRemoteVenueProfileClient>,
-      );
-
-      await refreshFreshVenueProfile(true);
-
-      expect(jest.mocked(VenueProfileStore)).toHaveBeenCalledWith(
-        expect.objectContaining({
-          environment: 'prod',
-          profileId: 'kalshi-prod-signing',
-        }),
-      );
-      expect(fetchRevoked).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'kalshi-prod-signing' }),
-      );
-    } finally {
-      if (originalApiEnv === undefined) {
-        delete process.env.MM_API_ENV;
-      } else {
-        process.env.MM_API_ENV = originalApiEnv;
-      }
-      if (originalPredictApiUrl === undefined) {
-        delete process.env.MM_PREDICT_API_URL;
-      } else {
-        process.env.MM_PREDICT_API_URL = originalPredictApiUrl;
-      }
-    }
-  });
+    expect(isVenueProfileSnapshotEligible(snapshot)).toBe(true);
+    jest.advanceTimersByTime(60 * 60 * 1000);
+    expect(isVenueProfileSnapshotEligible(snapshot)).toBe(false);
+    await expect(ensureVenueProfile()).resolves.toBeUndefined();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    global.fetch = original;
+    jest.useRealTimers();
+  }
 });

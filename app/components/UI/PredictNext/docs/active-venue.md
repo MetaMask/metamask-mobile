@@ -46,6 +46,16 @@ To hide Predict for every user, turn off `predictTradingEnabled` and also either
 
 Account Readiness, Venue Status (`useVenueStatus`), and Venue Capabilities (`useVenueCapabilities`) stay separate and are never folded into `selectPredictAvailability`.
 
+## Kalshi request-signing profiles
+
+1. Deploy PRED-1794 first. For every supported ID and version, fetch `/v1/venues/kalshi/signing-profiles/{id}/versions/{version}` from **each replica**. Save the body without reformatting. Compare `openssl dgst -sha256 -binary profile.json | openssl base64 -A | tr '+/' '-_' | tr -d '='` with the reviewed API CI output. Stop on any mismatch.
+2. In one independently reviewed LaunchDarkly change, copy the existing **predictConfig** variation for each target release and environment. Change only `venues.kalshi.signingProfile`. Paste the CI object with exactly `id`, `version` (positive integer) and `sha256` (43 unpadded base64url characters). Use `kalshi-demo-signing` for dev/UAT and `kalshi-prod-signing` for prod. Diff the full variations: preserve `allowedKeys`, `aud`, `authProfileId`, all rollout controls and every unrelated field.
+3. Target by mobile app version. Preview evaluations for both releases, the boundaries and an unmatched build. For example, 1.2 should receive v1 while 2.0 receives v2. Do not default unmatched builds to latest. Check the resolved flag on each device after a successful flag fetch. A local override cannot authorize signing.
+4. On the same demo deployment, verify a signed portfolio read and an order on each release. Compare the envelope's profile fields to CI without recording credentials or signatures. Alter one response byte on a cold cache and confirm signing stops while browsing works. Retire v1 in the test API and verify it rejects even warm v1 requests while v2 still works.
+5. Builds that depend on the old discovery route must upgrade before they can sign after its removal. Coordinate that cutoff with the API owner. Keep every version needed by supported pin-aware builds until retirement. Obtain AppSec approval before production rollout.
+
+[ADR-0007](./adr/0007-release-pinned-signing-profiles.md) covers cache expiry and the version floor.
+
 ## Kalshi deposit-signing keys
 
 Use the same `predictConfig` JSON shape in each LaunchDarkly environment. Merge

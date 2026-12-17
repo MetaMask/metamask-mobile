@@ -1,15 +1,12 @@
-import {
-  TEST_VENUE_PROFILE_RAW,
-  TEST_VENUE_REVOKED_RAW,
-} from '../../../../../../tests/fixtures/predict/venueProfiles';
+import { TEST_VENUE_PROFILE_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
 import { TemplateError } from '../../auth/signing/profileTemplates';
-import type { RemoteVenueProfileClient } from '../../auth/RemoteVenueProfileClient';
 import { VENUE_SIGNING_LANES } from '../../auth/venueProfileContract';
 import { VenueProfileStore } from '../../auth/venueProfileStore';
 import {
   setVenueProfileResolverForTesting,
   VENUE_PROFILE_ACQUISITION_TIMEOUT_MS,
   VenueProfileResolver,
+  venueProfileSha256,
 } from '../../auth/venueSigningProfiles';
 import {
   sendSigned,
@@ -52,29 +49,28 @@ const build = () => {
       },
     },
   });
-  const getSigningProfile = jest.fn(async () => ({
+  const getPin = jest.fn(() => ({
     id: DEMO_PROFILE_ID,
     version: 1,
+    sha256: venueProfileSha256(TEST_VENUE_PROFILE_RAW),
   }));
   const client = {
-    fetchRevoked: jest.fn(async () => ({
-      status: 'modified' as const,
-      raw: TEST_VENUE_REVOKED_RAW,
-    })),
     fetchProfile: jest.fn(async ({ version }: { version: number }) =>
-      version === 1 ? TEST_VENUE_PROFILE_RAW : UPDATED_RAW,
+      new TextEncoder().encode(
+        version === 1 ? TEST_VENUE_PROFILE_RAW : UPDATED_RAW,
+      ),
     ),
   };
   const resolver = new VenueProfileResolver({
     profileId: DEMO_PROFILE_ID,
     store,
-    getSigningProfile,
-    client: client as unknown as RemoteVenueProfileClient,
+    getPin,
+    client,
     log: jest.fn(),
   });
   setVenueProfileResolverForTesting(resolver);
-  const refresh = jest.spyOn(resolver, 'refreshAfterRefusal');
-  return { resolver, refresh, getSigningProfile, client, store };
+  const refresh = jest.spyOn(resolver, 'refresh');
+  return { resolver, refresh, getPin, client, store };
 };
 
 describe('profile refetch retry', () => {
@@ -109,9 +105,13 @@ describe('profile refetch retry', () => {
   );
 
   it('requires another review when the pinned snapshot changes', async () => {
-    const { resolver, refresh, getSigningProfile, store } = build();
+    const { resolver, refresh, getPin, store } = build();
     const profile = await resolver.ensure();
-    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
+    getPin.mockReturnValue({
+      id: DEMO_PROFILE_ID,
+      version: 2,
+      sha256: venueProfileSha256(UPDATED_RAW),
+    });
     const sign = jest.fn().mockResolvedValue(SIGNED);
     const send = jest.fn().mockResolvedValue({
       status: 409,
@@ -134,18 +134,16 @@ describe('profile refetch retry', () => {
     expect((await store.load())?.floor).toBe(0);
   });
 
-  it('returns the original refusal when the pinned profile is revoked without a replacement', async () => {
-    const { resolver, client, store } = build();
+  it('returns the original refusal when the replacement for the pinned profile is unavailable', async () => {
+    const { resolver, client, store, getPin } = build();
     const profile = await resolver.ensure();
     if (!profile) {
       throw new Error('fixture profile missing');
     }
-    client.fetchRevoked.mockResolvedValue({
-      status: 'modified' as const,
-      raw: JSON.stringify({
-        id: DEMO_PROFILE_ID,
-        revokedVersions: [profile.version],
-      }),
+    getPin.mockReturnValue({
+      id: DEMO_PROFILE_ID,
+      version: 2,
+      sha256: venueProfileSha256(UPDATED_RAW),
     });
     client.fetchProfile.mockRejectedValue(new Error('unpublished'));
     const sign = jest.fn().mockResolvedValue({ ...SIGNED, profile });
@@ -171,9 +169,13 @@ describe('profile refetch retry', () => {
   });
 
   it('retries an unpinned mutation only when its snapshot changes', async () => {
-    const { resolver, getSigningProfile, store } = build();
+    const { resolver, getPin, store } = build();
     await resolver.ensure();
-    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
+    getPin.mockReturnValue({
+      id: DEMO_PROFILE_ID,
+      version: 2,
+      sha256: venueProfileSha256(UPDATED_RAW),
+    });
     const sign = jest
       .fn()
       .mockResolvedValueOnce(SIGNED)
@@ -204,10 +206,14 @@ describe('profile refetch retry', () => {
   });
 
   it('retries an unpinned mutation whose version was admitted before the refusal', async () => {
-    const { resolver, refresh, getSigningProfile, store } = build();
+    const { resolver, refresh, getPin, store } = build();
     await resolver.ensure();
-    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
-    await resolver.refresh();
+    getPin.mockReturnValue({
+      id: DEMO_PROFILE_ID,
+      version: 2,
+      sha256: venueProfileSha256(UPDATED_RAW),
+    });
+    await resolver.ensure();
     await expect(resolver.resolve()).resolves.toMatchObject({ version: 2 });
     const sign = jest
       .fn()
@@ -234,7 +240,7 @@ describe('profile refetch retry', () => {
       ),
     ).resolves.toEqual({ status: 200 });
 
-    await expect(refresh.mock.results[0].value).resolves.toBe(false);
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(sign).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenCalledTimes(2);
     expect((await store.load())?.floor).toBe(2);
@@ -283,14 +289,18 @@ describe('profile refetch retry', () => {
   it('keeps the original response when the real resolver reaches its deadline', async () => {
     jest.useFakeTimers();
     try {
-      const { resolver, getSigningProfile } = build();
+      const { resolver, getPin, client } = build();
       const profile = await resolver.ensure();
       if (!profile) {
         throw new Error('fixture profile missing');
       }
-      getSigningProfile.mockImplementation(
-        async () =>
-          new Promise<{ id: string; version: number }>(() => undefined),
+      getPin.mockReturnValue({
+        id: DEMO_PROFILE_ID,
+        version: 2,
+        sha256: venueProfileSha256(UPDATED_RAW),
+      });
+      client.fetchProfile.mockImplementation(
+        async () => new Promise<Uint8Array>(() => undefined),
       );
       const sign = jest.fn().mockResolvedValue({ ...SIGNED, profile });
       const response = { status: 409, code: 'venue_profile_update_required' };
@@ -314,8 +324,12 @@ describe('profile refetch retry', () => {
   });
 
   it('raises and persists the floor only after a successful mutation, across reloads', async () => {
-    const { resolver, store, getSigningProfile, client } = build();
-    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
+    const { resolver, store, getPin, client } = build();
+    getPin.mockReturnValue({
+      id: DEMO_PROFILE_ID,
+      version: 2,
+      sha256: venueProfileSha256(UPDATED_RAW),
+    });
     const profile = await resolver.ensure();
     expect((await store.load())?.floor).toBe(0);
     await sendSigned(
@@ -329,25 +343,33 @@ describe('profile refetch retry', () => {
       (reply) => reply,
     );
     expect((await store.load())?.floor).toBe(2);
-    getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 1 });
+    getPin.mockReturnValue({
+      id: DEMO_PROFILE_ID,
+      version: 1,
+      sha256: venueProfileSha256(TEST_VENUE_PROFILE_RAW),
+    });
     const reloaded = new VenueProfileResolver({
       profileId: DEMO_PROFILE_ID,
       store,
-      getSigningProfile,
-      client: client as unknown as RemoteVenueProfileClient,
+      getPin,
+      client,
       log: jest.fn(),
     });
     await reloaded.refresh();
-    await expect(reloaded.resolve()).resolves.toMatchObject({ version: 2 });
+    await expect(reloaded.resolve()).resolves.toBeUndefined();
     expect((await store.load())?.floor).toBe(2);
   });
 
   it('confirms the snapshot that signed when a refresh advances during signing', async () => {
-    const { resolver, getSigningProfile, store } = build();
+    const { resolver, getPin, store } = build();
     await resolver.ensure();
     const sign = jest.fn(async () => {
-      getSigningProfile.mockResolvedValue({ id: DEMO_PROFILE_ID, version: 2 });
-      await resolver.refresh();
+      getPin.mockReturnValue({
+        id: DEMO_PROFILE_ID,
+        version: 2,
+        sha256: venueProfileSha256(UPDATED_RAW),
+      });
+      await resolver.ensure();
       return SIGNED;
     });
 

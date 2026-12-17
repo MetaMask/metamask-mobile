@@ -1,38 +1,18 @@
-/**
- * Venue profile resolution (ADR-0005).
- *
- * predict-api names the target version. Profile bytes and revocations come
- * from the configured registry. Resolution uses only validated downloads
- * and the persisted cache; a fresh install must acquire a profile remotely.
- *
- * Nothing here verifies a signature. The registry delivery path is the trust
- * boundary, and the build ceiling (`venueProfileCeiling.ts`) limits what any
- * delivered profile can make this binary sign. The SHA-256 of the exact bytes
- * used travels in `Venue-Authorization.service` so predict-api can compare it
- * with its own registry copy.
- * The persisted version floor advances only after predict-api accepts a signed
- * mutation, not when a higher registry profile is downloaded or selected.
- */
-
 import { Platform } from 'react-native';
 import { sha256 } from '@noble/hashes/sha2';
 
 import packageJSON from '../../../../../package.json';
 import Logger from '../../../../util/Logger';
-import { analytics } from '../../../../util/analytics/analytics';
+import ReduxService from '../../../../core/redux';
+import type { SigningProfilePin } from '../config/predictConfig';
+import { selectSigningProfilePin } from '../selectors/predictConfig';
 import { applyVenueProfileCeiling } from './venueProfileCeiling';
-import {
-  getVenueSigningLaneContract,
-  VENUE_SIGNING_LANES,
-} from './venueProfileContract';
+import { getVenueSigningLaneContract } from './venueProfileContract';
 import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
-import { getVenueProfileRegistryUrl } from './venueProfileRegistryUrl';
 import {
   getPredictApiUrl,
   getPredictCluster,
 } from '../config/predictClusterUrls';
-import { PredictApiReadClient } from '../adapters/remote/PredictApiReadClient';
-import type { PredictVenueId } from '../types';
 import { VenueProfileStore } from './venueProfileStore';
 
 export { SUPPORTED_DSL, type VenueIntentName } from './venueProfileContract';
@@ -49,10 +29,6 @@ export type {
 
 import type { SigningProfile } from './signing/profileSchema';
 
-/** How often the registry is consulted while PredictNext is used. */
-export const VENUE_PROFILE_REFRESH_MS = 15 * 60 * 1000;
-
-/** Total budget for acquiring a target, revocations and profile bytes. */
 export const VENUE_PROFILE_ACQUISITION_TIMEOUT_MS = 10_000;
 
 /** Aborts `run` and gives up after `ms`; a callee that ignores its signal
@@ -189,25 +165,11 @@ function patternToRegExp(pattern: string): RegExp {
   return new RegExp(`^${source}$`, 'u');
 }
 
-/* ------------------------------------------------------------------ */
-/* Revocations and hashing                                              */
-/* ------------------------------------------------------------------ */
-
-export type VenueProfileRefusal =
-  | 'revoked_malformed'
-  | 'profile_malformed'
-  | 'profile_lane_mismatch'
-  | 'profile_revoked'
-  | 'profile_below_floor'
-  | 'profile_ceiling';
-
-const isOtherLaneProfileId = (id: string, profileId: string): boolean =>
-  id !== profileId &&
-  Object.values(VENUE_SIGNING_LANES).some((lane) => lane.v1ProfileId === id);
-
 /** base64url SHA-256 over the raw profile bytes, unpadded. */
-export const venueProfileSha256 = (raw: string): string => {
-  let encoded = Buffer.from(sha256(new TextEncoder().encode(raw)))
+export const venueProfileSha256 = (raw: string | Uint8Array): string => {
+  let encoded = Buffer.from(
+    sha256(typeof raw === 'string' ? new TextEncoder().encode(raw) : raw),
+  )
     .toString('base64')
     .replaceAll('+', '-')
     .replaceAll('/', '_');
@@ -219,35 +181,6 @@ export const venueProfileSha256 = (raw: string): string => {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const parseRevoked = (
-  raw: string,
-  profileId: string,
-): ReadonlySet<number> | undefined => {
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (
-      !isRecord(value) ||
-      value.id !== profileId ||
-      Object.keys(value).some(
-        (key) => key !== 'id' && key !== 'revokedVersions',
-      ) ||
-      !Array.isArray(value.revokedVersions) ||
-      !value.revokedVersions.every(
-        (version: unknown): version is number =>
-          typeof version === 'number' &&
-          Number.isSafeInteger(version) &&
-          version > 0,
-      ) ||
-      new Set(value.revokedVersions).size !== value.revokedVersions.length
-    ) {
-      return undefined;
-    }
-    return new Set(value.revokedVersions);
-  } catch {
-    return undefined;
-  }
-};
 
 /* ------------------------------------------------------------------ */
 /* Payload validation                                                  */
@@ -510,7 +443,7 @@ const validateImplementation = (implementation: unknown): boolean => {
 };
 
 /** Structural validation of one profile body. Unknown top-level keys are
- * ignored: the registry may add fields this build does not read. */
+ * ignored: the API may add fields this build does not read. */
 export function validateSigningProfile(
   value: unknown,
 ): SigningProfile | undefined {
@@ -559,418 +492,167 @@ export function validateSigningProfile(
 /* Resolver                                                            */
 /* ------------------------------------------------------------------ */
 
-interface LoadedProfile {
-  readonly profile: SigningProfile;
-  readonly raw: string;
-  readonly sha256: string;
-}
-
-export type VenueProfileLog = (
-  message: string,
-  detail?: string | number,
-) => void;
-
 export interface VenueProfileResolverOptions {
-  /** Exact profile id this resolver may fetch, cache and parse. */
   profileId: string;
-  client?: RemoteVenueProfileClient;
+  getPin: () => SigningProfilePin | undefined;
+  client?: Pick<RemoteVenueProfileClient, 'fetchProfile'>;
   store?: VenueProfileStore;
-  getSigningProfile?: (options?: {
-    signal?: AbortSignal;
-  }) => Promise<{ id: string; version: number }>;
-  now?: () => number;
-  log?: VenueProfileLog;
+  log?: (message: string, reason: string) => void;
 }
 
-/**
- * Resolves and pins one profile snapshot, and owns the persisted floor.
- *
- * `resolve()` never touches the network. `ensure()` uses the cache first,
- * then shares a bounded refresh when no profile is admitted. `refresh()`
- * asks predict-api for the target, fetches revocations with `If-None-Match`,
- * and downloads the target only when validated bytes are not held.
- */
+// The lane fixes the ID before any comparison. A version alone is never enough.
+const matches = (
+  candidate: Pick<SigningProfilePin, 'version' | 'sha256'> | undefined,
+  pin: SigningProfilePin,
+): boolean =>
+  candidate?.version === pin.version && candidate.sha256 === pin.sha256;
+
+/** The cache supplies bytes, never authority. Re-read the flag even for
+ * snapshots captured before an async approval, token refresh or signature. */
 export class VenueProfileResolver {
-  readonly #profileId: string;
-  readonly #client: RemoteVenueProfileClient | undefined;
-  readonly #store: VenueProfileStore | undefined;
-  readonly #getSigningProfile: VenueProfileResolverOptions['getSigningProfile'];
-  readonly #now: () => number;
-  readonly #log: VenueProfileLog;
-
-  #loading: Promise<void> | undefined;
-  #refreshing: Promise<boolean> | undefined;
-  #loaded = false;
-  #targetVersion: number | undefined;
-  #revoked: ReadonlySet<number> | undefined;
-  #revokedRaw: string | undefined;
-  #etag: string | undefined;
-  #fetchedAt: number | undefined;
+  readonly #options: VenueProfileResolverOptions;
+  #loading?: Promise<void>;
+  #pending?: { pin: SigningProfilePin; request: Promise<void> };
   #floor = 0;
-  #documents = new Map<number, LoadedProfile>();
-  #snapshot: VenueProfileSnapshot | undefined;
-  #unavailableTarget: number | undefined;
-  #unavailableLogged = false;
+  #raw?: string;
+  #snapshot?: VenueProfileSnapshot;
 
-  constructor({
-    profileId,
-    client,
-    store,
-    getSigningProfile,
-    now = Date.now,
-    log = (message, detail) => Logger.log(message, detail),
-  }: VenueProfileResolverOptions) {
-    this.#profileId = profileId;
-    this.#client = client;
-    this.#store = store;
-    this.#getSigningProfile = getSigningProfile;
-    this.#now = now;
-    this.#log = log;
+  constructor(options: VenueProfileResolverOptions) {
+    this.#options = options;
   }
 
-  /** The current downloaded snapshot. Never blocks on network. */
-  async resolve(): Promise<VenueProfileSnapshot | undefined> {
-    await this.#load();
-    return this.#pick();
-  }
-
-  /** Acquires a missing snapshot without extending the cold-start budget. */
-  async ensure(): Promise<VenueProfileSnapshot | undefined> {
-    try {
-      return await withDeadline(async (signal) => {
-        const snapshot = await this.resolve();
-        if (snapshot || !this.#client || !this.#getSigningProfile) {
-          return snapshot;
-        }
-        if (signal.aborted) {
-          return undefined;
-        }
-        await this.refresh();
-        return signal.aborted ? undefined : this.#pick();
-      }, VENUE_PROFILE_ACQUISITION_TIMEOUT_MS);
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** Checks the captured bytes against current revocations and floor. */
-  isSnapshotEligible(snapshot: VenueProfileSnapshot): boolean {
-    const document = this.#documents.get(snapshot.version);
-    return (
-      this.#loaded &&
-      this.#revoked !== undefined &&
-      snapshot.version >= this.#floor &&
-      !this.#revoked.has(snapshot.version) &&
-      document?.profile === snapshot.profile &&
-      document.sha256 === snapshot.sha256
-    );
-  }
-
-  /** Whether a fetch is due, by the 15-minute cadence. */
-  isRefreshDue(): boolean {
-    return (
-      this.#fetchedAt === undefined ||
-      this.#now() - this.#fetchedAt >= VENUE_PROFILE_REFRESH_MS
-    );
-  }
-
-  /**
-   * Reports changes to the admitted version/hash, including admission/removal.
-   * Failures preserve downloaded bytes. Concurrent callers share one refresh,
-   * so answers cannot land out of order.
-   */
-  async refresh(): Promise<boolean> {
-    if (!this.#client || !this.#getSigningProfile) {
-      return false;
-    }
-    this.#refreshing ??= (async () => {
-      let before = this.#snapshot;
-      try {
-        await withDeadline(async (signal) => {
-          await this.#load();
-          before = this.#pick();
-          await this.#refreshOnce(signal);
-        }, VENUE_PROFILE_ACQUISITION_TIMEOUT_MS);
-      } catch {
-        this.#log('PredictNext: venue profile refresh timed out');
-      }
-      const after = this.#pick();
-      return (
-        before?.version !== after?.version || before?.sha256 !== after?.sha256
-      );
-    })().finally(() => {
-      this.#refreshing = undefined;
-    });
-    return this.#refreshing;
-  }
-
-  async #refreshOnce(signal: AbortSignal): Promise<void> {
-    await this.#load();
-    if (signal.aborted) {
-      return;
-    }
-    const getSigningProfile = this.#getSigningProfile;
-    if (getSigningProfile) {
-      try {
-        const target = await getSigningProfile({ signal });
-        if (signal.aborted) {
-          return;
-        }
-        if (
-          target.id === this.#profileId &&
-          Number.isSafeInteger(target.version) &&
-          target.version > 0 &&
-          target.version < this.#floor
-        ) {
-          // An older answer, for example from a pod not yet redeployed. The
-          // phone never moves back, so it keeps the target it has.
-          this.#log(
-            'PredictNext: venue profile refused',
-            'profile_below_floor',
-          );
-        } else if (
-          target.id === this.#profileId &&
-          Number.isSafeInteger(target.version) &&
-          target.version > 0
-        ) {
-          this.#targetVersion = target.version;
-        } else if (isOtherLaneProfileId(target.id, this.#profileId)) {
-          this.#log(
-            'PredictNext: venue profile refused',
-            'profile_lane_mismatch',
-          );
-        } else {
-          this.#log('PredictNext: venue profile refused', 'profile_malformed');
-        }
-      } catch {
-        this.#log('PredictNext: venue profile target fetch failed');
-      }
-      if (signal.aborted) {
-        return;
-      }
-    }
-    if (this.#client) {
-      try {
-        const result = await this.#client.fetchRevoked({
-          id: this.#profileId,
-          etag: this.#etag,
-          signal,
-        });
-        if (signal.aborted) {
-          return;
-        }
-        if (result.status === 'modified') {
-          const next = parseRevoked(result.raw, this.#profileId);
-          if (
-            next &&
-            (!this.#revoked ||
-              [...this.#revoked].every((version) => next.has(version)))
-          ) {
-            this.#revoked = next;
-            this.#revokedRaw = result.raw;
-            this.#etag = result.etag;
-          } else {
-            this.#log(
-              'PredictNext: venue profile refused',
-              'revoked_malformed',
-            );
-          }
-        } else if (this.#revoked) {
-          this.#etag = result.etag ?? this.#etag;
-        }
-      } catch {
-        this.#log('PredictNext: venue profile revocations fetch failed');
-      }
-      if (signal.aborted) {
-        return;
-      }
-      if (
-        this.#targetVersion !== undefined &&
-        this.#targetVersion >= this.#floor &&
-        this.#revoked !== undefined &&
-        !this.#revoked.has(this.#targetVersion)
-      ) {
-        await this.#fetchVersion(this.#targetVersion, signal);
-      }
-    }
-    if (signal.aborted) {
-      return;
-    }
-    this.#fetchedAt = this.#now();
-    this.#pick();
-    await this.#persist();
-  }
-
-  /** One refetch after predict-api answered a profile code. */
-  async refreshAfterRefusal(): Promise<boolean> {
-    this.#fetchedAt = undefined;
-    return this.refresh();
-  }
-
-  /** Only an accepted signed mutation confirms the persisted version floor. */
-  async confirmVenueProfileVersion(version: number): Promise<void> {
-    await this.#load();
-    await this.#raiseFloor(version);
-  }
-
-  /** Test seam: forget in-memory state, keep the persisted cache. */
-  reset(): void {
-    this.#loading = undefined;
-    this.#refreshing = undefined;
-    this.#loaded = false;
-    this.#targetVersion = undefined;
-    this.#revoked = undefined;
-    this.#revokedRaw = undefined;
-    this.#etag = undefined;
-    this.#fetchedAt = undefined;
-    this.#floor = 0;
-    this.#documents = new Map();
-    this.#snapshot = undefined;
-    this.#unavailableTarget = undefined;
-    this.#unavailableLogged = false;
-  }
-
-  async #load(): Promise<void> {
-    this.#loading ??= this.#loadOnce().catch((error: unknown) => {
-      this.#loading = undefined;
-      throw error;
-    });
-    await this.#loading;
-  }
-
-  async #loadOnce(): Promise<void> {
-    if (this.#loaded) {
-      return;
-    }
-    const persisted = await this.#store?.load();
-    if (persisted) {
-      this.#floor = persisted.floor;
-      this.#fetchedAt = persisted.fetchedAt;
-      for (const [version, raw] of Object.entries(persisted.profiles)) {
-        const numeric = Number(version);
-        if (Number.isSafeInteger(numeric) && numeric >= 1) {
-          const parsed = this.#parse(raw, numeric);
-          if ('reason' in parsed) {
-            this.#log('PredictNext: venue profile refused', parsed.reason);
-          } else {
-            this.#documents.set(numeric, parsed);
-          }
-        }
-      }
-      this.#targetVersion = persisted.targetVersion;
-      if (persisted.revokedRaw) {
-        const revoked = parseRevoked(persisted.revokedRaw, this.#profileId);
-        if (revoked) {
-          this.#revoked = revoked;
-          this.#revokedRaw = persisted.revokedRaw;
-          this.#etag = persisted.revokedEtag;
-        }
-      }
-    }
-    this.#loaded = true;
-    this.#pick();
-  }
-
-  async #fetchVersion(version: number, signal: AbortSignal): Promise<void> {
-    if (!this.#client || this.#documents.has(version)) {
-      return;
-    }
-    try {
-      const raw = await this.#client.fetchProfile({
-        id: this.#profileId,
-        version,
-        signal,
-      });
-      if (signal.aborted) {
-        return;
-      }
-      const parsed = this.#parse(raw, version);
-      if ('reason' in parsed) {
-        this.#log('PredictNext: venue profile refused', parsed.reason);
-        return;
-      }
-      this.#documents.set(version, parsed);
-    } catch (error) {
-      this.#log(
-        'PredictNext: venue profile fetch failed',
-        error instanceof Error ? error.name : 'unknown',
-      );
-    }
-  }
-
-  #parse(
-    raw: string,
-    expectedVersion: number,
-  ): LoadedProfile | { reason: VenueProfileRefusal } {
-    let value: unknown;
-    try {
-      value = JSON.parse(raw);
-    } catch {
-      return { reason: 'profile_malformed' };
-    }
-    const profile = validateSigningProfile(value);
-    if (profile === undefined) {
-      return { reason: 'profile_malformed' };
-    }
-    if (profile.id !== this.#profileId) {
-      return {
-        reason: isOtherLaneProfileId(profile.id, this.#profileId)
-          ? 'profile_lane_mismatch'
-          : 'profile_malformed',
-      };
-    }
-    if (profile.version !== expectedVersion) {
-      return { reason: 'profile_malformed' };
-    }
-    const ceiling = applyVenueProfileCeiling(profile);
-    if (!ceiling.ok) {
-      return { reason: 'profile_ceiling' };
-    }
-    return { profile, raw, sha256: venueProfileSha256(raw) };
-  }
-
-  #pick(): VenueProfileSnapshot | undefined {
-    const target = this.#targetVersion;
-    if (!this.#revoked) {
-      this.#snapshot = undefined;
-      return undefined;
-    }
-    // The floor is also the last successfully used version across restarts.
-    // A target below it (only possible from an older cache) is skipped by
-    // the floor check below, never used.
-    const candidates = [
-      target,
-      this.#snapshot?.version ?? (this.#floor || undefined),
-    ];
-    for (const version of candidates) {
-      if (
-        version === undefined ||
-        version < this.#floor ||
-        this.#revoked.has(version)
-      ) {
-        continue;
-      }
-      const parsed = this.#documents.get(version);
-      if (parsed === undefined) {
-        continue;
-      }
-      this.#snapshot = {
-        profile: parsed.profile,
-        version,
-        sha256: parsed.sha256,
-      };
-      return this.#snapshot;
-    }
-    this.#snapshot = undefined;
-    if (!this.#unavailableLogged || this.#unavailableTarget !== target) {
-      this.#unavailableLogged = true;
-      this.#unavailableTarget = target;
-      this.#log('PredictNext: venue profile unavailable', target);
-    }
+  #refuse(reason: string): undefined {
+    const log =
+      this.#options.log ??
+      ((message: string, code: string) => Logger.log(message, code));
+    log('PredictNext: venue profile refused', reason);
     return undefined;
   }
 
-  async #raiseFloor(version: number): Promise<void> {
+  #pin(): SigningProfilePin | undefined {
+    const pin = this.#options.getPin();
+    if (!pin) {
+      return this.#refuse('authorization_unavailable');
+    }
+    if (pin.id !== this.#options.profileId) {
+      return this.#refuse('profile_lane_mismatch');
+    }
+    if (pin.version < this.#floor) {
+      return this.#refuse('profile_below_floor');
+    }
+    return pin;
+  }
+
+  async #loadOnce(): Promise<void> {
+    this.#loading ??= this.#load();
+    return this.#loading;
+  }
+
+  async #load(): Promise<void> {
+    const saved = await this.#options.store?.load();
+    this.#floor = saved?.floor ?? 0;
+    this.#raw = saved?.raw;
+  }
+
+  #verify(
+    bytes: Uint8Array,
+    pin: SigningProfilePin,
+  ): VenueProfileSnapshot | undefined {
+    if (venueProfileSha256(bytes) !== pin.sha256) {
+      return this.#refuse('hash_mismatch');
+    }
+    try {
+      const raw = new TextDecoder('utf-8', {
+        fatal: true,
+        ignoreBOM: true,
+      }).decode(bytes);
+      const profile = validateSigningProfile(JSON.parse(raw));
+      if (
+        !profile ||
+        profile.id !== pin.id ||
+        profile.version !== pin.version
+      ) {
+        return this.#refuse('profile_malformed');
+      }
+      if (!applyVenueProfileCeiling(profile).ok) {
+        return this.#refuse('profile_ceiling');
+      }
+      this.#raw = raw;
+      this.#snapshot = { profile, version: pin.version, sha256: pin.sha256 };
+      return this.#snapshot;
+    } catch {
+      return this.#refuse('profile_malformed');
+    }
+  }
+
+  async resolve(): Promise<VenueProfileSnapshot | undefined> {
+    await this.#loadOnce();
+    const pin = this.#pin();
+    return pin && this.#cached(pin);
+  }
+
+  #cached(pin: SigningProfilePin): VenueProfileSnapshot | undefined {
+    if (matches(this.#snapshot, pin)) {
+      return this.#snapshot;
+    }
+    if (this.#snapshot || !this.#raw) {
+      return undefined;
+    }
+    const raw = this.#raw;
+    this.#raw = undefined;
+    return this.#verify(new TextEncoder().encode(raw), pin);
+  }
+
+  isSnapshotEligible(snapshot: VenueProfileSnapshot): boolean {
+    const pin = this.#pin();
+    return !!pin && snapshot === this.#snapshot && matches(snapshot, pin);
+  }
+
+  async ensure(): Promise<VenueProfileSnapshot | undefined> {
+    try {
+      await this.#loadOnce();
+      const pin = this.#pin();
+      if (!pin) {
+        return undefined;
+      }
+      const cached = this.#cached(pin);
+      const { client } = this.#options;
+      if (cached || !client) {
+        return cached;
+      }
+      if (!matches(this.#pending?.pin, pin)) {
+        const request = withDeadline(async (signal) => {
+          const bytes = await client.fetchProfile({
+            id: pin.id,
+            version: pin.version,
+            signal,
+          });
+          if (signal.aborted || !matches(this.#pin(), pin)) {
+            return;
+          }
+          if (this.#verify(bytes, pin)) {
+            await this.#persist();
+          }
+        }, VENUE_PROFILE_ACQUISITION_TIMEOUT_MS).finally(() => {
+          if (this.#pending?.request === request) {
+            this.#pending = undefined;
+          }
+        });
+        this.#pending = { pin, request };
+      }
+      await this.#pending?.request;
+      return this.resolve();
+    } catch {
+      return this.#refuse('profile_fetch_failed');
+    }
+  }
+
+  async refresh(): Promise<void> {
+    await this.ensure();
+  }
+
+  async confirmVenueProfileVersion(version: number): Promise<void> {
+    await this.#loadOnce();
     if (!Number.isSafeInteger(version) || version <= this.#floor) {
       return;
     }
@@ -979,25 +661,7 @@ export class VenueProfileResolver {
   }
 
   async #persist(): Promise<void> {
-    if (!this.#store) {
-      return;
-    }
-    const profiles: Record<string, string> = {};
-    for (const [version, document] of this.#documents) {
-      profiles[String(version)] = document.raw;
-    }
-    await this.#store.save({
-      ...(this.#targetVersion !== undefined
-        ? { targetVersion: this.#targetVersion }
-        : {}),
-      ...(this.#revokedRaw !== undefined
-        ? { revokedRaw: this.#revokedRaw }
-        : {}),
-      ...(this.#etag ? { revokedEtag: this.#etag } : {}),
-      profiles,
-      floor: this.#floor,
-      ...(this.#fetchedAt !== undefined ? { fetchedAt: this.#fetchedAt } : {}),
-    });
+    await this.#options.store?.save({ floor: this.#floor, raw: this.#raw });
   }
 }
 
@@ -1010,27 +674,15 @@ let activeResolver: VenueProfileResolver | undefined;
 
 const getDefaultResolver = (): VenueProfileResolver => {
   if (!defaultResolver) {
-    const registryUrl = getVenueProfileRegistryUrl();
     const environment = getPredictCluster();
-    // A local API override does not change the registry target, but it must not
-    // raise the persisted official floor, so keep its cache in memory only.
+    const profileId = getVenueSigningLaneContract(environment).v1ProfileId;
     const storageEnvironment = process.env.MM_PREDICT_API_URL
       ? undefined
       : environment;
     defaultResolver = new VenueProfileResolver({
-      getSigningProfile: async (options) =>
-        new PredictApiReadClient({
-          baseUrl: getPredictApiUrl(),
-          clientVersion: packageJSON.version,
-          clientPlatform: Platform.OS,
-          getAnalyticsEnabled: () => analytics.isEnabled(),
-          getBearerToken: async () => undefined,
-          fetch: globalThis.fetch.bind(globalThis),
-        }).getSigningProfile('kalshi' as PredictVenueId, {
-          signal: options?.signal,
-        }),
+      getPin: () => selectSigningProfilePin(ReduxService.store.getState()),
       client: new RemoteVenueProfileClient({
-        baseUrl: registryUrl,
+        baseUrl: getPredictApiUrl(),
         clientVersion: packageJSON.version,
         clientPlatform: Platform.OS,
         fetch: globalThis.fetch.bind(globalThis),
@@ -1038,11 +690,10 @@ const getDefaultResolver = (): VenueProfileResolver => {
       store: storageEnvironment
         ? new VenueProfileStore({
             environment: storageEnvironment,
-            profileId: getVenueSigningLaneContract(environment).v1ProfileId,
-            registryUrl,
+            profileId,
           })
         : undefined,
-      profileId: getVenueSigningLaneContract(environment).v1ProfileId,
+      profileId,
     });
   }
   return defaultResolver;
@@ -1071,18 +722,10 @@ export const isVenueProfileSnapshotEligible = (
 export const loadVenueProfile = async (): Promise<SigningProfile | undefined> =>
   (await getResolver().resolve())?.profile;
 
-/** Fetches the registry unless the 15-minute cadence says it is not due. */
-export const refreshVenueProfile = async (force = false): Promise<void> => {
-  const resolver = getResolver();
-  if (!force && !resolver.isRefreshDue()) {
-    return;
-  }
-  await resolver.refresh();
+/** Warm the selected tuple. Verified bytes need no periodic download. */
+export const refreshVenueProfile = async (): Promise<void> => {
+  await getResolver().refresh();
 };
-
-/** One refetch after predict-api answers `venue_profile_*`. */
-export const refreshVenueProfileAfterRefusal = async (): Promise<boolean> =>
-  getResolver().refreshAfterRefusal();
 
 /** Records the profile version accepted for a signed mutation. */
 export const confirmVenueProfileVersion = async (

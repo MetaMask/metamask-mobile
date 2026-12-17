@@ -45,10 +45,6 @@ import {
 } from './signedVenueCall';
 
 export interface PredictApiReadTransport {
-  getSigningProfile(
-    venueId: PredictVenueId,
-    options?: PredictReadOptions,
-  ): Promise<{ id: string; version: number }>;
   fetchVenueStatus(
     venueId: PredictVenueId,
     options?: PredictReadOptions,
@@ -370,32 +366,6 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     this.#signOperation = signOperation;
     this.#signRead = signRead;
     this.#invalidateSigningSession = invalidateSigningSession;
-  }
-
-  async getSigningProfile(
-    venueId: PredictVenueId,
-    options?: PredictReadOptions,
-  ): Promise<{ id: string; version: number }> {
-    const response = await this.#fetchRead(
-      ['v1', 'venues', venueId, 'signing-profile'],
-      undefined,
-      options,
-      undefined,
-    );
-    const body = await this.#parseBody(response);
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      throw new PredictHttpError(response.status);
-    }
-    const { id, version } = body as Record<string, unknown>;
-    if (
-      typeof id !== 'string' ||
-      typeof version !== 'number' ||
-      !Number.isSafeInteger(version) ||
-      version <= 0
-    ) {
-      throw new PredictHttpError(response.status);
-    }
-    return { id, version };
   }
 
   fetchVenueStatus(
@@ -750,7 +720,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
 
   /**
    * Authenticated predict-api routes resolve a bearer token for each request
-   * rather than per endpoint. Signing profile discovery is public.
+   * rather than per endpoint.
    */
   async #resolveBearerToken(): Promise<string> {
     // A missing or failing token provider is an authentication failure, not a

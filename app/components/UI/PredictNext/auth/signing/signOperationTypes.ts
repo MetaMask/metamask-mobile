@@ -4,7 +4,7 @@ import type {
   TemplateValues,
 } from './profileTemplates';
 
-/** The registry document a previewed figure set was rendered from. */
+/** The verified profile a previewed figure set was rendered from. */
 export interface VenueProfilePin {
   version: number;
   sha256: string;

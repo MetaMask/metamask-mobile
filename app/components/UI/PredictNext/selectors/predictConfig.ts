@@ -5,13 +5,40 @@ import {
 } from '../../../../selectors/featureFlagController';
 import type { StateWithPartialEngine } from '../../../../selectors/featureFlagController/types';
 import type { KalshiDepositSigningKey } from '../config/kalshiDepositSigningKeys';
-import { parsePredictConfig } from '../config/predictConfig';
+import {
+  parsePredictConfig,
+  type SigningProfilePin,
+} from '../config/predictConfig';
 
 /** Reads the controller's already version-resolved, override-aware value. */
 export const selectPredictConfig = createSelector(
   selectRemoteFeatureFlags,
   (flags) => parsePredictConfig(flags.predictConfig),
 );
+
+// Four normal 15-minute flag intervals. Never renew this from a profile GET.
+export const SIGNING_FLAG_MAX_AGE_MS = 60 * 60 * 1000;
+
+/** Recheck at each signing boundary, even when the Redux state is unchanged. */
+export const selectSigningProfilePin = (
+  state: StateWithPartialEngine,
+): SigningProfilePin | undefined => {
+  const flags = selectRemoteFeatureFlagControllerState(state);
+  const timestamp = flags?.cacheTimestamp ?? 0;
+  const age = Date.now() - timestamp;
+  if (
+    !Number.isSafeInteger(timestamp) ||
+    timestamp <= 0 ||
+    age < 0 ||
+    age >= SIGNING_FLAG_MAX_AGE_MS ||
+    Object.hasOwn(flags?.localOverrides ?? {}, 'predictConfig')
+  ) {
+    return undefined;
+  }
+  const config = selectPredictConfig(state);
+  const { kalshi } = config.venues;
+  return config.enabled && kalshi.enabled ? kalshi.signingProfile : undefined;
+};
 
 export type KalshiDepositSigningKeySet =
   | {
