@@ -1,5 +1,11 @@
+import { configureVenueProfileFlags } from '../../../components/UI/PredictNext/auth/venueSigningProfiles';
 import { PredictDeviceAuthService } from '../../../components/UI/PredictNext/services/PredictDeviceAuthService';
 import { predictDeviceAuthServiceInit } from './predict-device-auth-service-init';
+
+jest.mock(
+  '../../../components/UI/PredictNext/auth/venueSigningProfiles',
+  () => ({ configureVenueProfileFlags: jest.fn() }),
+);
 
 const mockClear = jest.fn();
 /** Drops the approved intents too; it clears the session like `clear`. */
@@ -86,6 +92,17 @@ describe('predictDeviceAuthServiceInit', () => {
 
     return { authentication, featureFlags, subscribers, subscribe, call };
   };
+
+  it('reads and refreshes signing authorization through the live flag controller', async () => {
+    const { call, featureFlags } = initialize();
+    const [source] = jest.mocked(configureVenueProfileFlags).mock.calls[0];
+    expect(source.getState().remoteFeatureFlags).toBe(featureFlags);
+    await source.refresh();
+    expect(call).toHaveBeenCalledWith(
+      'RemoteFeatureFlagController:updateRemoteFeatureFlags',
+      true,
+    );
+  });
 
   it('subscribes the service to credential-invalidating lifecycle events', () => {
     const { subscribe } = initialize();

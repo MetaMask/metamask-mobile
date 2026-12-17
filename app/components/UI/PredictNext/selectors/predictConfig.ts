@@ -1,3 +1,4 @@
+import type { RemoteFeatureFlagControllerState } from '@metamask/remote-feature-flag-controller';
 import { createSelector } from 'reselect';
 import {
   selectRemoteFeatureFlagControllerState,
@@ -16,26 +17,31 @@ export const selectPredictConfig = createSelector(
   (flags) => parsePredictConfig(flags.predictConfig),
 );
 
-// Four normal 15-minute flag intervals. Never renew this from a profile GET.
+// Only a successful flag fetch renews this window.
 export const SIGNING_FLAG_MAX_AGE_MS = 60 * 60 * 1000;
 
-/** Recheck at each signing boundary, even when the Redux state is unchanged. */
-export const selectSigningProfilePin = (
-  state: StateWithPartialEngine,
-): SigningProfilePin | undefined => {
-  const flags = selectRemoteFeatureFlagControllerState(state);
-  const timestamp = flags?.cacheTimestamp ?? 0;
+export const isSigningFlagFresh = (timestamp: number): boolean => {
   const age = Date.now() - timestamp;
+  return (
+    Number.isSafeInteger(timestamp) &&
+    timestamp > 0 &&
+    age >= 0 &&
+    age < SIGNING_FLAG_MAX_AGE_MS
+  );
+};
+
+/** Recheck at each signing boundary, even when the flag state is unchanged. */
+export const selectSigningProfilePin = (
+  flags: RemoteFeatureFlagControllerState | undefined,
+): SigningProfilePin | undefined => {
   if (
-    !Number.isSafeInteger(timestamp) ||
-    timestamp <= 0 ||
-    age < 0 ||
-    age >= SIGNING_FLAG_MAX_AGE_MS ||
-    Object.hasOwn(flags?.localOverrides ?? {}, 'predictConfig')
+    !flags ||
+    !isSigningFlagFresh(flags.cacheTimestamp) ||
+    Object.hasOwn(flags.localOverrides ?? {}, 'predictConfig')
   ) {
     return undefined;
   }
-  const config = selectPredictConfig(state);
+  const config = parsePredictConfig(flags.remoteFeatureFlags.predictConfig);
   const { kalshi } = config.venues;
   return config.enabled && kalshi.enabled ? kalshi.signingProfile : undefined;
 };

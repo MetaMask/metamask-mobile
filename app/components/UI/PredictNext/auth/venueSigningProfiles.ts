@@ -3,9 +3,12 @@ import { sha256 } from '@noble/hashes/sha2';
 
 import packageJSON from '../../../../../package.json';
 import Logger from '../../../../util/Logger';
-import ReduxService from '../../../../core/redux';
+import type { RemoteFeatureFlagControllerState } from '@metamask/remote-feature-flag-controller';
 import type { SigningProfilePin } from '../config/predictConfig';
-import { selectSigningProfilePin } from '../selectors/predictConfig';
+import {
+  selectSigningProfilePin,
+  isSigningFlagFresh,
+} from '../selectors/predictConfig';
 import { applyVenueProfileCeiling } from './venueProfileCeiling';
 import { getVenueSigningLaneContract } from './venueProfileContract';
 import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
@@ -30,6 +33,7 @@ export type {
 import type { SigningProfile } from './signing/profileSchema';
 
 export const VENUE_PROFILE_ACQUISITION_TIMEOUT_MS = 10_000;
+const INVALID_PROFILE_RETRY_MS = 30_000;
 
 /** Aborts `run` and gives up after `ms`; a callee that ignores its signal
  * still cannot hold the caller open. */
@@ -495,6 +499,7 @@ export function validateSigningProfile(
 export interface VenueProfileResolverOptions {
   profileId: string;
   getPin: () => SigningProfilePin | undefined;
+  refreshFlags?: () => Promise<void>;
   client?: Pick<RemoteVenueProfileClient, 'fetchProfile'>;
   store?: VenueProfileStore;
   log?: (message: string, reason: string) => void;
@@ -513,6 +518,7 @@ export class VenueProfileResolver {
   readonly #options: VenueProfileResolverOptions;
   #loading?: Promise<void>;
   #pending?: { pin: SigningProfilePin; request: Promise<void> };
+  #refused?: { pin: SigningProfilePin; at: number };
   #floor = 0;
   #raw?: string;
   #snapshot?: VenueProfileSnapshot;
@@ -557,9 +563,11 @@ export class VenueProfileResolver {
   #verify(
     bytes: Uint8Array,
     pin: SigningProfilePin,
+    source: 'cache' | 'api',
   ): VenueProfileSnapshot | undefined {
     if (venueProfileSha256(bytes) !== pin.sha256) {
-      return this.#refuse('hash_mismatch');
+      // Disk may still hold the previous release's profile.
+      return this.#refuse(source === 'cache' ? 'cache_miss' : 'hash_mismatch');
     }
     try {
       const raw = new TextDecoder('utf-8', {
@@ -600,7 +608,7 @@ export class VenueProfileResolver {
     }
     const raw = this.#raw;
     this.#raw = undefined;
-    return this.#verify(new TextEncoder().encode(raw), pin);
+    return this.#verify(new TextEncoder().encode(raw), pin, 'cache');
   }
 
   isSnapshotEligible(snapshot: VenueProfileSnapshot): boolean {
@@ -610,41 +618,60 @@ export class VenueProfileResolver {
 
   async ensure(): Promise<VenueProfileSnapshot | undefined> {
     try {
-      await this.#loadOnce();
-      const pin = this.#pin();
-      if (!pin) {
-        return undefined;
-      }
-      const cached = this.#cached(pin);
-      const { client } = this.#options;
-      if (cached || !client) {
-        return cached;
-      }
-      if (!matches(this.#pending?.pin, pin)) {
-        const request = withDeadline(async (signal) => {
-          const bytes = await client.fetchProfile({
-            id: pin.id,
-            version: pin.version,
-            signal,
-          });
-          if (signal.aborted || !matches(this.#pin(), pin)) {
-            return;
+      return await withDeadline(async (signal) => {
+        await this.#loadOnce();
+        if (signal.aborted) return undefined;
+        await this.#options.refreshFlags?.();
+        if (signal.aborted) return undefined;
+        const pin = this.#pin();
+        if (!pin) return undefined;
+        const cached = this.#cached(pin);
+        const { client } = this.#options;
+        if (cached || !client) return cached;
+        if (this.#refused && matches(this.#refused.pin, pin)) {
+          const age = Date.now() - this.#refused.at;
+          if (age >= 0 && age < INVALID_PROFILE_RETRY_MS) return undefined;
+        }
+        if (!matches(this.#pending?.pin, pin)) {
+          const request = this.#download(client, pin, signal);
+          this.#pending = { pin, request };
+          const clear = (): void => {
+            if (this.#pending?.request === request) this.#pending = undefined;
+          };
+          signal.addEventListener('abort', clear, { once: true });
+          try {
+            await request;
+          } finally {
+            signal.removeEventListener('abort', clear);
+            clear();
           }
-          if (this.#verify(bytes, pin)) {
-            await this.#persist();
-          }
-        }, VENUE_PROFILE_ACQUISITION_TIMEOUT_MS).finally(() => {
-          if (this.#pending?.request === request) {
-            this.#pending = undefined;
-          }
-        });
-        this.#pending = { pin, request };
-      }
-      await this.#pending?.request;
-      return this.resolve();
+        } else {
+          await this.#pending?.request;
+        }
+        return this.resolve();
+      }, VENUE_PROFILE_ACQUISITION_TIMEOUT_MS);
     } catch {
       return this.#refuse('profile_fetch_failed');
     }
+  }
+
+  async #download(
+    client: Pick<RemoteVenueProfileClient, 'fetchProfile'>,
+    pin: SigningProfilePin,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const bytes = await client.fetchProfile({
+      id: pin.id,
+      version: pin.version,
+      signal,
+    });
+    if (signal.aborted || !matches(this.#pin(), pin)) return;
+    if (!this.#verify(bytes, pin, 'api')) {
+      this.#refused = { pin, at: Date.now() };
+      return;
+    }
+    this.#refused = undefined;
+    await this.#persist();
   }
 
   async refresh(): Promise<void> {
@@ -669,6 +696,18 @@ export class VenueProfileResolver {
 /* App-wide instance                                                   */
 /* ------------------------------------------------------------------ */
 
+interface VenueProfileFlags {
+  getState: () => RemoteFeatureFlagControllerState;
+  refresh: () => Promise<void>;
+}
+
+// Engine batches Redux updates. Read the controller itself so a removed pin
+// cannot authorize another signature while the Redux mirror catches up.
+let flags: VenueProfileFlags | undefined;
+export const configureVenueProfileFlags = (source: VenueProfileFlags): void => {
+  flags = source;
+};
+
 let defaultResolver: VenueProfileResolver | undefined;
 let activeResolver: VenueProfileResolver | undefined;
 
@@ -680,7 +719,12 @@ const getDefaultResolver = (): VenueProfileResolver => {
       ? undefined
       : environment;
     defaultResolver = new VenueProfileResolver({
-      getPin: () => selectSigningProfilePin(ReduxService.store.getState()),
+      getPin: () => selectSigningProfilePin(flags?.getState()),
+      refreshFlags: async () => {
+        if (flags && !isSigningFlagFresh(flags.getState().cacheTimestamp)) {
+          await flags.refresh();
+        }
+      },
       client: new RemoteVenueProfileClient({
         baseUrl: getPredictApiUrl(),
         clientVersion: packageJSON.version,

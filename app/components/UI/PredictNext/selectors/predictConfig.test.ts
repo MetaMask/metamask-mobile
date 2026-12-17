@@ -207,9 +207,17 @@ describe('selectSigningProfilePin', () => {
     jest.useFakeTimers();
     try {
       const state = createState(flagged(pin), undefined, Date.now());
-      expect(selectSigningProfilePin(state)).toEqual(pin);
+      expect(
+        selectSigningProfilePin(
+          state.engine.backgroundState.RemoteFeatureFlagController,
+        ),
+      ).toEqual(pin);
       jest.advanceTimersByTime(SIGNING_FLAG_MAX_AGE_MS);
-      expect(selectSigningProfilePin(state)).toBeUndefined();
+      expect(
+        selectSigningProfilePin(
+          state.engine.backgroundState.RemoteFeatureFlagController,
+        ),
+      ).toBeUndefined();
     } finally {
       jest.useRealTimers();
     }
@@ -227,7 +235,11 @@ describe('selectSigningProfilePin', () => {
     { ...pin, sha256: 'B'.repeat(43) },
   ])('rejects %j without losing rollout, auth or deposit fields', (value) => {
     const state = createState(flagged(value), undefined, Date.now());
-    expect(selectSigningProfilePin(state)).toBeUndefined();
+    expect(
+      selectSigningProfilePin(
+        state.engine.backgroundState.RemoteFeatureFlagController,
+      ),
+    ).toBeUndefined();
     expect(selectPredictConfig(state)).toMatchObject(flagged(undefined));
   });
 
@@ -239,7 +251,11 @@ describe('selectSigningProfilePin', () => {
       createState(remote, undefined, Date.now() + 60000),
       createState({ ...remote, enabled: false }, undefined, Date.now()),
     ]) {
-      expect(selectSigningProfilePin(state)).toBeUndefined();
+      expect(
+        selectSigningProfilePin(
+          state.engine.backgroundState.RemoteFeatureFlagController,
+        ),
+      ).toBeUndefined();
     }
   });
 });

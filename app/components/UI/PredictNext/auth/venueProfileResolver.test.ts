@@ -5,6 +5,7 @@ import {
 import type { SigningProfilePin } from '../config/predictConfig';
 import { VenueProfileStore } from './venueProfileStore';
 import {
+  VENUE_PROFILE_ACQUISITION_TIMEOUT_MS,
   VenueProfileResolver,
   venueProfileSha256,
 } from './venueSigningProfiles';
@@ -82,6 +83,36 @@ describe('VenueProfileResolver', () => {
     await expect(resolver.ensure()).resolves.toMatchObject({ version: 2 });
   });
 
+  it('shares one deadline across flag refresh and the download, then allows retry', async () => {
+    jest.useFakeTimers();
+    try {
+      const { fetchProfile } = setup();
+      const refreshFlags = jest.fn().mockImplementationOnce(
+        async () =>
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, 6000);
+          }),
+      );
+      fetchProfile.mockImplementationOnce(
+        async () => new Promise<Uint8Array>(() => undefined),
+      );
+      const resolver = new VenueProfileResolver({
+        profileId: id,
+        getPin: () => v1,
+        refreshFlags,
+        client: { fetchProfile },
+        log: jest.fn(),
+      });
+      const pending = resolver.ensure();
+      await jest.advanceTimersByTimeAsync(VENUE_PROFILE_ACQUISITION_TIMEOUT_MS);
+      await expect(pending).resolves.toBeUndefined();
+      await expect(resolver.ensure()).resolves.toMatchObject({ version: 1 });
+      expect(fetchProfile).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('ignores a download that loses authorization in flight', async () => {
     const { resolver, getPin, fetchProfile } = setup();
     fetchProfile.mockImplementationOnce(async () => {
@@ -129,6 +160,67 @@ describe('VenueProfileResolver', () => {
       await expect(resolver.ensure()).resolves.toBeUndefined();
     },
   );
+
+  it('raises the floor without losing bytes and rejects rollback across restarts', async () => {
+    let saved: string | null = null;
+    const store = new VenueProfileStore({
+      environment: 'dev',
+      profileId: id,
+      storage: {
+        getItem: async () => saved,
+        setItem: async (_key, value) => {
+          saved = value;
+        },
+        removeItem: jest.fn(),
+      },
+    });
+    const { fetchProfile, getPin, log } = setup();
+    const options = {
+      store,
+      profileId: id,
+      getPin,
+      client: { fetchProfile },
+      log,
+    };
+    const resolver = new VenueProfileResolver(options);
+    const captured = await resolver.ensure();
+    if (!captured) throw new Error('missing snapshot');
+    expect(resolver.isSnapshotEligible(captured)).toBe(true);
+    await resolver.confirmVenueProfileVersion(2);
+    await resolver.confirmVenueProfileVersion(1);
+    expect(resolver.isSnapshotEligible(captured)).toBe(false);
+    await expect(store.load()).resolves.toEqual({
+      floor: 2,
+      raw: TEST_VENUE_PROFILE_RAW,
+    });
+    const restarted = new VenueProfileResolver(options);
+    await expect(restarted.ensure()).resolves.toBeUndefined();
+    expect(fetchProfile).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(expect.any(String), 'profile_below_floor');
+    getPin.mockReturnValue(v2);
+    await expect(restarted.ensure()).resolves.toMatchObject({ version: 2 });
+    expect(log).not.toHaveBeenCalledWith(expect.any(String), 'hash_mismatch');
+  });
+
+  it('backs off rejected bytes briefly, without blocking a different pin', async () => {
+    jest.useFakeTimers();
+    try {
+      const { resolver, fetchProfile, getPin } = setup();
+      fetchProfile
+        .mockResolvedValueOnce(bytes('bad'))
+        .mockResolvedValueOnce(bytes('bad'));
+      await expect(resolver.ensure()).resolves.toBeUndefined();
+      await expect(resolver.ensure()).resolves.toBeUndefined();
+      expect(fetchProfile).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(30_000);
+      await expect(resolver.ensure()).resolves.toBeUndefined();
+      expect(fetchProfile).toHaveBeenCalledTimes(2);
+      getPin.mockReturnValue(v2);
+      await expect(resolver.ensure()).resolves.toMatchObject({ version: 2 });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
   it('rechecks persisted content and cannot use cache metadata as authorization', async () => {
     const store = new VenueProfileStore({
