@@ -4,6 +4,7 @@ import {
   configureVenueProfileFlags,
   ensureVenueProfile,
   isVenueProfileSnapshotEligible,
+  refreshVenueProfile,
   venueProfileSha256,
 } from './venueSigningProfiles';
 
@@ -67,6 +68,8 @@ it('uses the production API path and stops admitting cached bytes when the flag 
     await expect(ensureVenueProfile()).resolves.toBeUndefined();
     await expect(ensureVenueProfile()).resolves.toBe(snapshot);
     expect(refresh).toHaveBeenCalledTimes(2);
+    await refreshVenueProfile('refusal');
+    expect(refresh).toHaveBeenCalledTimes(3);
     expect(global.fetch).toHaveBeenCalledTimes(1);
     const { predictConfig } = flags.remoteFeatureFlags;
     flags = {

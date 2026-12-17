@@ -499,7 +499,7 @@ export function validateSigningProfile(
 export interface VenueProfileResolverOptions {
   profileId: string;
   getPin: () => SigningProfilePin | undefined;
-  refreshFlags?: () => Promise<void>;
+  refreshFlags?: (force: boolean) => Promise<void>;
   client?: Pick<RemoteVenueProfileClient, 'fetchProfile'>;
   store?: VenueProfileStore;
   log?: (message: string, reason: string) => void;
@@ -519,6 +519,7 @@ export class VenueProfileResolver {
   #loading?: Promise<void>;
   #pending?: { pin: SigningProfilePin; request: Promise<void> };
   #refused?: { pin: SigningProfilePin; at: number };
+  #saving = Promise.resolve();
   #floor = 0;
   #raw?: string;
   #snapshot?: VenueProfileSnapshot;
@@ -616,12 +617,12 @@ export class VenueProfileResolver {
     return !!pin && snapshot === this.#snapshot && matches(snapshot, pin);
   }
 
-  async ensure(): Promise<VenueProfileSnapshot | undefined> {
+  async ensure(forceFlags = false): Promise<VenueProfileSnapshot | undefined> {
     try {
       return await withDeadline(async (signal) => {
         await this.#loadOnce();
         if (signal.aborted) return undefined;
-        await this.#options.refreshFlags?.();
+        await this.#options.refreshFlags?.(forceFlags);
         if (signal.aborted) return undefined;
         const pin = this.#pin();
         if (!pin) return undefined;
@@ -674,8 +675,8 @@ export class VenueProfileResolver {
     await this.#persist();
   }
 
-  async refresh(): Promise<void> {
-    await this.ensure();
+  async refresh(reason?: 'refusal'): Promise<void> {
+    await this.ensure(reason === 'refusal');
   }
 
   async confirmVenueProfileVersion(version: number): Promise<void> {
@@ -688,7 +689,11 @@ export class VenueProfileResolver {
   }
 
   async #persist(): Promise<void> {
-    await this.#options.store?.save({ floor: this.#floor, raw: this.#raw });
+    // A slow download write must not overwrite a later accepted mutation.
+    this.#saving = this.#saving.then(async () => {
+      await this.#options.store?.save({ floor: this.#floor, raw: this.#raw });
+    });
+    await this.#saving;
   }
 }
 
@@ -720,8 +725,11 @@ const getDefaultResolver = (): VenueProfileResolver => {
       : environment;
     defaultResolver = new VenueProfileResolver({
       getPin: () => selectSigningProfilePin(flags?.getState()),
-      refreshFlags: async () => {
-        if (flags && !isSigningFlagFresh(flags.getState().cacheTimestamp)) {
+      refreshFlags: async (force) => {
+        if (
+          flags &&
+          (force || !isSigningFlagFresh(flags.getState().cacheTimestamp))
+        ) {
           await flags.refresh();
         }
       },
@@ -767,8 +775,10 @@ export const loadVenueProfile = async (): Promise<SigningProfile | undefined> =>
   (await getResolver().resolve())?.profile;
 
 /** Warm the selected tuple. Verified bytes need no periodic download. */
-export const refreshVenueProfile = async (): Promise<void> => {
-  await getResolver().refresh();
+export const refreshVenueProfile = async (
+  reason?: 'refusal',
+): Promise<void> => {
+  await getResolver().refresh(reason);
 };
 
 /** Records the profile version accepted for a signed mutation. */

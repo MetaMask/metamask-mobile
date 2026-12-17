@@ -739,6 +739,7 @@ describe('PredictDeviceAuthService.signOperation', () => {
       });
 
       expect(header?.name).toBe('Venue-Authorization');
+      expect(header?.profileSha256).toBe(venueProfileSha256(profileRaw));
       expect(
         JSON.parse(
           Buffer.from(header?.value ?? '', 'base64url').toString('utf8'),

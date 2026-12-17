@@ -1,3 +1,4 @@
+import type { SigningProfilePin } from '../../config/predictConfig';
 import { TEST_VENUE_PROFILE_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
 import { TemplateError } from '../../auth/signing/profileTemplates';
 import { VENUE_SIGNING_LANES } from '../../auth/venueProfileContract';
@@ -49,7 +50,7 @@ const build = () => {
       },
     },
   });
-  const getPin = jest.fn(() => ({
+  const getPin = jest.fn((): SigningProfilePin | undefined => ({
     id: DEMO_PROFILE_ID,
     version: 1,
     sha256: venueProfileSha256(TEST_VENUE_PROFILE_RAW),
@@ -517,6 +518,48 @@ describe('profile refetch retry', () => {
     expect(refresh).not.toHaveBeenCalled();
     expect(sign).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['unchanged', 'removed', 'rotated'])(
+    'handles a retired signed read when the pin is %s',
+    async (change) => {
+      const { resolver, getPin, refresh } = build();
+      const snapshot = await resolver.ensure();
+      const request = {
+        method: 'GET',
+        path: '/trade-api/v2/portfolio/balance',
+        query: '',
+      };
+      const proposal = { status: 200, signRequired: { request } };
+      const refusal = { status: 409, code: 'venue_profile_update_required' };
+      const signRead = jest
+        .fn()
+        .mockResolvedValue({ ...HEADER, profileSha256: snapshot?.sha256 });
+      const send = jest
+        .fn()
+        .mockResolvedValueOnce(proposal)
+        .mockImplementationOnce(async () => {
+          if (change === 'removed') getPin.mockReturnValue(undefined);
+          if (change === 'rotated')
+            getPin.mockReturnValue({
+              id: DEMO_PROFILE_ID,
+              version: 2,
+              sha256: venueProfileSha256(UPDATED_RAW),
+            });
+          return refusal;
+        })
+        .mockResolvedValueOnce(proposal)
+        .mockResolvedValueOnce({ status: 200 });
+      const reply = await sendSignedRead(
+        { signRead, invalidateSigningSession: jest.fn() },
+        send,
+        (attempt: SignedAttempt) => attempt,
+      );
+      expect(refresh).toHaveBeenCalledWith('refusal');
+      expect(reply).toEqual(change === 'rotated' ? { status: 200 } : refusal);
+      expect(signRead).toHaveBeenCalledTimes(change === 'rotated' ? 2 : 1);
+      expect(send).toHaveBeenCalledTimes(change === 'rotated' ? 4 : 2);
+    },
+  );
 
   it('keeps the signed-read profile retry behavior', async () => {
     const { refresh, store } = build();

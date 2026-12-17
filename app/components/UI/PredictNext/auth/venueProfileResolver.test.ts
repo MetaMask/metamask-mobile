@@ -161,6 +161,85 @@ describe('VenueProfileResolver', () => {
     },
   );
 
+  it('does not let a late download replace a newer authorized snapshot', async () => {
+    const { fetchProfile, resolver, getPin } = setup();
+    let finish!: (raw: Uint8Array) => void;
+    let started!: () => void;
+    const downloading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    fetchProfile.mockImplementationOnce(
+      async () =>
+        new Promise<Uint8Array>((resolve) => {
+          finish = resolve;
+          started();
+        }),
+    );
+    const first = resolver.ensure();
+    await downloading;
+    getPin.mockReturnValue(v2);
+    const current = await resolver.ensure();
+    expect(current).toMatchObject({ version: 2 });
+    finish(bytes(TEST_VENUE_PROFILE_RAW));
+    await expect(first).resolves.toBe(current);
+    await expect(resolver.resolve()).resolves.toBe(current);
+  });
+
+  it('serializes a pending cache write before saving a higher floor', async () => {
+    const { getPin, fetchProfile } = setup();
+    let release!: () => void;
+    let started!: () => void;
+    const writing = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let stored: string | null = null;
+    const store = new VenueProfileStore({
+      environment: 'dev',
+      profileId: id,
+      storage: {
+        getItem: async () => stored,
+        setItem: async (_key, value) => {
+          if (!stored && JSON.parse(value).floor === 0) {
+            started();
+            await blocked;
+          }
+          stored = value;
+        },
+        removeItem: jest.fn(),
+      },
+    });
+    const resolver = new VenueProfileResolver({
+      profileId: id,
+      getPin,
+      store,
+      client: { fetchProfile },
+    });
+    const loading = resolver.ensure();
+    await writing;
+    const confirming = resolver.confirmVenueProfileVersion(1);
+    await resolver.resolve();
+    release();
+    await Promise.all([loading, confirming]);
+    await expect(store.load()).resolves.toEqual({
+      floor: 1,
+      raw: TEST_VENUE_PROFILE_RAW,
+    });
+  });
+
+  it('rejects invalid UTF-8 even with the matching digest', async () => {
+    const invalid = Uint8Array.of(123, 255, 125);
+    const { resolver, fetchProfile, log } = setup({
+      ...v1,
+      sha256: venueProfileSha256(invalid),
+    });
+    fetchProfile.mockResolvedValue(invalid);
+    await expect(resolver.ensure()).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalledWith(expect.any(String), 'profile_malformed');
+  });
+
   it('raises the floor without losing bytes and rejects rollback across restarts', async () => {
     let saved: string | null = null;
     const store = new VenueProfileStore({

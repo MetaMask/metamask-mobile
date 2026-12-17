@@ -212,7 +212,13 @@ describe('selectSigningProfilePin', () => {
           state.engine.backgroundState.RemoteFeatureFlagController,
         ),
       ).toEqual(pin);
-      jest.advanceTimersByTime(SIGNING_FLAG_MAX_AGE_MS);
+      jest.advanceTimersByTime(SIGNING_FLAG_MAX_AGE_MS - 1);
+      expect(
+        selectSigningProfilePin(
+          state.engine.backgroundState.RemoteFeatureFlagController,
+        ),
+      ).toEqual(pin);
+      jest.advanceTimersByTime(1);
       expect(
         selectSigningProfilePin(
           state.engine.backgroundState.RemoteFeatureFlagController,
@@ -250,6 +256,17 @@ describe('selectSigningProfilePin', () => {
       createState(remote, undefined, 0),
       createState(remote, undefined, Date.now() + 60000),
       createState({ ...remote, enabled: false }, undefined, Date.now()),
+      createState(
+        {
+          ...remote,
+          venues: {
+            ...remote.venues,
+            kalshi: { ...remote.venues.kalshi, enabled: false },
+          },
+        },
+        undefined,
+        Date.now(),
+      ),
     ]) {
       expect(
         selectSigningProfilePin(

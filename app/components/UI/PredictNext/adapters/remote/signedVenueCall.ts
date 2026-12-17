@@ -190,7 +190,7 @@ export const sendSigned = async <Response>(
   let retrySigned: SignedOperation;
   try {
     if (stale) {
-      await refreshVenueProfile();
+      await refreshVenueProfile('refusal');
       const snapshot = await resolveVenueProfile();
       if (described.code === 'venue_profile_not_ready') {
         if (!snapshot) {
@@ -303,22 +303,33 @@ export const sendSignedRead = async <Response>(
     return request;
   };
 
-  const retryAction = async (
+  const shouldRetry = async (
     response: Response,
     retried: boolean,
-    allowRenew: boolean,
-  ): Promise<'refresh' | 'renew' | undefined> => {
+    header?: DeviceAuthHeader,
+  ): Promise<boolean> => {
     const described = await readAttempt(response);
     if (!retried && isProfileStale(described)) {
-      return 'refresh';
+      try {
+        await refreshVenueProfile('refusal');
+        const current = await resolveVenueProfile();
+        return (
+          !!current &&
+          (described.code === 'venue_profile_not_ready' ||
+            (header?.profileSha256 !== undefined &&
+              current.sha256 !== header.profileSha256))
+        );
+      } catch {
+        return false;
+      }
     }
-    if (!allowRenew || retried || !isRenewable(described)) {
-      return undefined;
+    if (!header || retried || !isRenewable(described)) {
+      return false;
     }
     if (described.code === 'venue_authorization_invalid') {
       deps.invalidateSigningSession();
     }
-    return 'renew';
+    return true;
   };
 
   const attempt = async (retried: boolean): Promise<Response> => {
@@ -327,37 +338,20 @@ export const sendSignedRead = async <Response>(
     const first = await send();
     let proposed = await describedProposal(first);
     if (proposed === undefined) {
-      const action = await retryAction(first, retried, false);
-      if (action === 'refresh') {
-        try {
-          await refreshVenueProfile();
-        } catch {
-          return first;
-        }
-        return attempt(true);
-      }
-      return first;
+      return (await shouldRetry(first, retried)) ? attempt(true) : first;
     }
     for (
       let signatures = 0;
       signatures < MAX_READ_SIGNATURES;
       signatures += 1
     ) {
-      const response = await send(await sign(proposed), proposed);
+      const header = await sign(proposed);
+      const response = await send(header, proposed);
       const next = await describedProposal(response);
       if (next === undefined) {
-        const action = await retryAction(response, retried, true);
-        if (action === 'refresh') {
-          try {
-            await refreshVenueProfile();
-          } catch {
-            return response;
-          }
-        }
-        if (action) {
-          return attempt(true);
-        }
-        return response;
+        return (await shouldRetry(response, retried, header))
+          ? attempt(true)
+          : response;
       }
       proposed = next;
     }
