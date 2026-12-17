@@ -1647,10 +1647,6 @@ function installPostToFeedProofMock(): {
       enabled: true,
       minimumVersion: '0.0.0',
     });
-    RemoteFeatureFlagController.setFlagOverride(
-      'socialAiTSA1122AbtestSocialBundleV1',
-      'treatment',
-    );
     RemoteFeatureFlagController.setFlagOverride('aiSocialLeaderboardEnabled', {
       enabled: true,
       minimumVersion: '0.0.0',
@@ -1768,7 +1764,6 @@ function clearPostToFeedProofMock(): { ok: boolean } {
     removeFlagOverride?: (key: string) => void;
   };
   flags.removeFlagOverride?.('perpsSocialEnabled');
-  flags.removeFlagOverride?.('socialAiTSA1122AbtestSocialBundleV1');
   flags.removeFlagOverride?.('aiSocialLeaderboardEnabled');
   delete (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY];
   // Drops the seeded cache and account context, then resubscribes to the

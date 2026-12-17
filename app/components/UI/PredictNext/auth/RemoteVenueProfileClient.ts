@@ -1,15 +1,11 @@
-import { VENUE_PROFILE_REGISTRY_URL } from './venueProfileRegistryUrl';
-import { buildPredictClientHeaders } from '../utils/predictApiHeaders';
+import { analytics } from '../../../../util/analytics/analytics';
+import { buildPredictApiHeaders } from '../utils/predictApiHeaders';
 
-/** Hard ceiling on one profile or revocation body, matching predict-api. */
+/** Hard ceiling on one profile body, matching predict-api. */
 export const VENUE_PROFILE_MAX_BYTES = 64 * 1024;
 
-/** One registry request cannot hold a resolve for long. */
+/** One profile request cannot hold a resolve for long. */
 export const VENUE_PROFILE_REQUEST_TIMEOUT_MS = 10_000;
-
-export type VenueProfileFetchResult =
-  | { status: 'modified'; raw: string; etag?: string }
-  | { status: 'not-modified'; etag?: string };
 
 /** Reason codes only: never a body, envelope or signature. */
 export type VenueProfileFetchReason =
@@ -44,15 +40,6 @@ const encode = (value: string): string =>
       : character,
   ).join('');
 
-/**
- * Reads one revocation list or profile file from the registry.
- *
- * Bodies are read as bytes and decoded once, never JSON, because the
- * profile's SHA-256 covers the exact bytes the registry published. Decoding
- * is fatal so invalid UTF-8 cannot silently become replacement characters
- * that hash to something the registry never served. Timeout, size limit and
- * status are checked here; schema and ceiling checks belong to the resolver.
- */
 export class RemoteVenueProfileClient {
   readonly #baseUrl: URL;
   readonly #clientVersion: string;
@@ -60,12 +47,12 @@ export class RemoteVenueProfileClient {
   readonly #fetch: typeof fetch;
 
   constructor({
-    baseUrl = VENUE_PROFILE_REGISTRY_URL,
+    baseUrl,
     clientVersion,
     clientPlatform,
     fetch: fetchFn = global.fetch,
   }: {
-    baseUrl?: string;
+    baseUrl: string;
     clientVersion: string;
     clientPlatform: string;
     fetch?: typeof fetch;
@@ -82,18 +69,6 @@ export class RemoteVenueProfileClient {
     this.#fetch = fetchFn;
   }
 
-  async fetchRevoked({
-    id,
-    etag,
-    signal,
-  }: {
-    id: string;
-    etag?: string;
-    signal?: AbortSignal;
-  }): Promise<VenueProfileFetchResult> {
-    return this.#read(`${encode(id)}/revoked`, etag, signal);
-  }
-
   async fetchProfile({
     id,
     version,
@@ -102,24 +77,11 @@ export class RemoteVenueProfileClient {
     id: string;
     version: number;
     signal?: AbortSignal;
-  }): Promise<string> {
-    const result = await this.#read(
-      `${encode(id)}/v${String(version)}`,
-      undefined,
-      signal,
+  }): Promise<Uint8Array> {
+    const url = new URL(
+      `v1/venues/kalshi/signing-profiles/${encode(id)}/versions/${version}`,
+      this.#baseUrl,
     );
-    if (result.status === 'not-modified') {
-      throw new VenueProfileFetchError('invalid_body');
-    }
-    return result.raw;
-  }
-
-  async #read(
-    relativePath: string,
-    etag: string | undefined,
-    signal: AbortSignal | undefined,
-  ): Promise<VenueProfileFetchResult> {
-    const url = new URL(relativePath, this.#baseUrl);
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
@@ -137,30 +99,19 @@ export class RemoteVenueProfileClient {
         method: 'GET',
         headers: {
           Accept: 'application/json',
-          ...buildPredictClientHeaders({
+          ...buildPredictApiHeaders({
+            getAnalyticsEnabled: () => analytics.isEnabled(),
             clientVersion: this.#clientVersion,
             clientPlatform: this.#clientPlatform,
           }),
-          ...(etag ? { 'If-None-Match': etag } : {}),
         },
         signal: controller.signal,
       });
 
-      if (response.status === 304) {
-        return {
-          status: 'not-modified',
-          etag: response.headers.get('etag') ?? etag,
-        };
-      }
       if (!response.ok) {
         throw new VenueProfileFetchError('http', response.status);
       }
-      const raw = await this.#readBody(response);
-      return {
-        status: 'modified',
-        raw,
-        etag: response.headers.get('etag') ?? undefined,
-      };
+      return await this.#readBody(response);
     } catch (error) {
       throw this.#classifyError(error, timedOut);
     } finally {
@@ -169,7 +120,7 @@ export class RemoteVenueProfileClient {
     }
   }
 
-  async #readBody(response: Response): Promise<string> {
+  async #readBody(response: Response): Promise<Uint8Array> {
     const declared = Number(response.headers.get('content-length'));
     if (Number.isFinite(declared) && declared > VENUE_PROFILE_MAX_BYTES) {
       throw new VenueProfileFetchError('oversize');
@@ -211,16 +162,7 @@ export class RemoteVenueProfileClient {
     if (bytes.byteLength > VENUE_PROFILE_MAX_BYTES) {
       throw new VenueProfileFetchError('oversize');
     }
-    try {
-      // `ignoreBOM: true` keeps a leading BOM in the decoded string, so
-      // re-encoding it hashes the bytes the registry actually served.
-      return new TextDecoder('utf-8', {
-        fatal: true,
-        ignoreBOM: true,
-      }).decode(bytes);
-    } catch {
-      throw new VenueProfileFetchError('invalid_body');
-    }
+    return bytes;
   }
 
   #classifyError(error: unknown, timedOut: boolean): Error {
