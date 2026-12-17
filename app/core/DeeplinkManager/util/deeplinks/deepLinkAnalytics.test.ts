@@ -777,6 +777,24 @@ describe('deepLinkAnalytics', () => {
       expect(result.properties).not.toHaveProperty('referral');
     });
 
+    it('tracks the dapp route without attributing its ref to Money', async () => {
+      mockDetectAppInstallation.mockResolvedValue(true);
+      const context: DeepLinkAnalyticsContext = {
+        url: 'https://link.metamask.io/dapp/example.com?ref=partner123',
+        route: DeepLinkRoute.DAPP,
+        urlParams: { ref: 'partner123' },
+        signatureStatus: SignatureStatus.MISSING,
+        interstitialShown: false,
+        interstitialDisabled: false,
+      };
+
+      const result = (await createDeepLinkUsedEventBuilder(context)).build();
+
+      expect(result.properties.route).toBe(DeepLinkRoute.DAPP);
+      expect(result.properties).not.toHaveProperty('referral_code');
+      expect(result.sensitiveProperties).not.toHaveProperty('ref');
+    });
+
     it('reports a hyphenated money referral code without its hyphens', async () => {
       mockDetectAppInstallation.mockResolvedValue(true);
 

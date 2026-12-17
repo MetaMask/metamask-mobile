@@ -2,6 +2,7 @@ import '../../../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import {
   configurePredictNextFeeds,
+  makePredictNextLaidOutStandardEvent,
   makePredictNextPlayerPropsEvent,
   makePredictNextPosition,
   mockPredictNextMessenger,
@@ -251,6 +252,31 @@ describe('PredictEventScreen analytics', () => {
       expect.objectContaining({ event_id: eventId }),
     ]);
     expect(assetViews[0]).not.toHaveProperty('open_positions_count');
+  });
+
+  it('reports the first tab on an Event whose tab bar is hidden', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    // One layout tab: the screen hides the bar and still reports its tab.
+    resolveEvent(makePredictNextLaidOutStandardEvent());
+    const view = renderPredictEventScreen(routeParams);
+
+    await view.findByTestId(EventMarketLayoutSectionTestIds.section('markets'));
+
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS),
+    ).not.toBeOnTheScreen();
+    await waitFor(() =>
+      expect(named(trackEvent, MetaMetricsEvents.PREDICT_EVENT_VIEWED)).toEqual(
+        [
+          expect.objectContaining({
+            event_id: eventId,
+            event_layout: 'standard',
+            event_tab_id: 'outcomes',
+            view_state: 'content',
+          }),
+        ],
+      ),
+    );
   });
 
   it('does not report the Event again when a live quote redraws it', async () => {

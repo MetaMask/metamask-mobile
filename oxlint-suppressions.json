@@ -407,11 +407,6 @@
       "count": 2
     }
   },
-  "app/components/Approvals/ConnectApproval/ConnectApproval.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Approvals/FlowLoaderModal/FlowLoaderModal.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -5855,7 +5850,7 @@
   },
   "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 9
+      "count": 7
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
@@ -6039,16 +6034,6 @@
   "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProActivityFilterSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProChartPanel.test.tsx": {
-    "react-hooks/rules-of-hooks": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProChartPanel.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProOrderBookConfigSheet.tsx": {
@@ -6529,6 +6514,16 @@
       "count": 5
     },
     "typescript/prefer-nullish-coalescing": {
+      "count": 2
+    }
+  },
+  "app/components/UI/Perps/components/PerpsMarketChartSection/PerpsMarketChartSection.test.tsx": {
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Perps/components/PerpsMarketChartSection/PerpsMarketChartSection.tsx": {
+    "typescript/no-misused-promises": {
       "count": 2
     }
   },
@@ -8828,9 +8823,6 @@
     }
   },
   "app/components/UI/PredictNext/adapters/remote/KalshiOnboardingClient.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -14645,11 +14637,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/BatchSwapButton.tsx": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
   "app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/BuyButton.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -16114,11 +16101,6 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/Views/Settings/NotificationsSettings/FeatureNotificationsGate.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -18184,11 +18166,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/hooks/alerts/useSignedOrSubmittedAlert.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
   "app/components/Views/confirmations/hooks/alerts/useSuggestedGasFeeHighAlert.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -19335,11 +19312,6 @@
   "app/components/hooks/useNonTokenBalance.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
-    }
-  },
-  "app/components/hooks/useOTAUpdates.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/hooks/useOTAUpdates.ts": {
@@ -21093,7 +21065,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 8
+      "count": 7
     }
   },
   "app/core/RPCMethods/TrustSignalsMiddleware.ts": {

@@ -2,12 +2,12 @@ import React from 'react';
 import {
   Box,
   FontWeight,
-  Tag,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
+import { useTheme } from '../../../../../../util/theme';
 import {
   createGamePresentation,
   getEventGame,
@@ -65,6 +65,25 @@ const SetCell = ({
     ) : null}
   </Box>
 );
+
+/**
+ * The thin line between the sets and the game points. It uses the muted icon
+ * grey, not border-muted, which fades to near black on the dark background.
+ */
+const PointsDivider = ({
+  selection,
+}: {
+  selection: GameSelection;
+}): React.ReactElement => {
+  const { colors } = useTheme();
+  return (
+    <Box
+      testID={PredictEventScreenTestIds.tennisPointsDivider(selection)}
+      className="h-5 w-px"
+      style={{ backgroundColor: colors.icon.muted }}
+    />
+  );
+};
 
 /** A set's games as read aloud, with its tiebreak points when shown. */
 const describeSetCell = (cell: TennisSetCell): string =>
@@ -188,7 +207,8 @@ const PlayerRow = ({
         ))}
       </Box>
       {isLive && tennis?.currentGame ? (
-        <Box className="shrink-0 flex-row items-center border-l border-muted pl-1.5">
+        <Box className="shrink-0 flex-row items-center gap-1.5">
+          <PointsDivider selection={selection} />
           <Text
             testID={PredictEventScreenTestIds.tennisPoints(selection)}
             variant={TextVariant.BodyMd}
@@ -211,7 +231,10 @@ const TennisStatus = ({
   status: GameStatusLine;
   isLive: boolean;
 }): React.ReactElement => (
-  <Box className="flex-row items-center gap-1">
+  <Box
+    testID={PredictEventScreenTestIds.TENNIS_STATUS_ROW}
+    className="flex-row items-center justify-center gap-1"
+  >
     {isLive ? (
       <Box
         testID={PredictEventScreenTestIds.LIVE_DOT}
@@ -243,8 +266,9 @@ const TennisStatus = ({
 );
 
 /**
- * The tennis match header: the tournament and round tag, the match status,
- * and a two-row scoreboard. Pre-match it shows the Players and the start;
+ * The tennis match header: the match status and, below it, the tournament and
+ * round in capitals, both centered over a two-row scoreboard. It sits on the screen background
+ * and lines up with the back button: the list already pads it. Pre-match it shows the Players and the start;
  * live it adds the serving dot and the current game; settled it keeps the
  * final sets with the winner's sets in bold.
  */
@@ -276,21 +300,27 @@ export const TennisEventHeader = ({
   return (
     <Box
       testID={PredictEventScreenTestIds.TENNIS_HEADER}
-      className="gap-3 px-4 pt-4"
+      className="gap-4 pt-4"
     >
-      <Box className="flex-row flex-wrap items-center gap-2">
+      <Box
+        testID={PredictEventScreenTestIds.TENNIS_LABELS}
+        className="items-center gap-1"
+      >
+        <TennisStatus status={presentation.status.detail} isLive={isLive} />
         {tournament ? (
-          <Tag
+          <Text
             testID={PredictEventScreenTestIds.TENNIS_TOURNAMENT}
-            className="max-w-full"
-            textProps={{ numberOfLines: 1, className: 'shrink' }}
+            variant={TextVariant.BodyXs}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.TextAlternative}
+            numberOfLines={1}
+            className="text-center uppercase"
           >
             {tournament}
-          </Tag>
+          </Text>
         ) : null}
-        <TennisStatus status={presentation.status.detail} isLive={isLive} />
       </Box>
-      <Box className="gap-3 rounded-xl bg-muted p-3">
+      <Box className="gap-3">
         <PlayerRow {...rowProps(order[0])} />
         <PlayerRow {...rowProps(order[1])} />
       </Box>

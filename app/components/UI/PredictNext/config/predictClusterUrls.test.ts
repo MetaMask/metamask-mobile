@@ -4,10 +4,6 @@ import {
   resolvePredictDeviceAuthIssuerUrl,
   type ClusterReading,
 } from './predictClusterUrls';
-import {
-  resolveVenueProfileRegistryUrl,
-  VENUE_PROFILE_REGISTRY_URL,
-} from '../auth/venueProfileRegistryUrl';
 
 const DEV_API_URL = 'https://predict-api.dev-api.cx.metamask.io';
 const UAT_API_URL = 'https://predict-api.uat-api.cx.metamask.io';
@@ -86,27 +82,6 @@ describe.each([
     );
     expect(resolveUrl(reading(ApiEnv.Prod), 'https://predict.example')).toBe(
       'https://predict.example',
-    );
-  });
-});
-
-describe('venue profile registry', () => {
-  it('uses the fixed registry URL', () => {
-    expect(VENUE_PROFILE_REGISTRY_URL).toBe(
-      'https://client-config.api.cx.metamask.io/v1/config/predict/venue-profiles',
-    );
-    expect(resolveVenueProfileRegistryUrl()).toBe(VENUE_PROFILE_REGISTRY_URL);
-  });
-
-  it('uses a configured override', () => {
-    const override = 'http://127.0.0.1:8787/predict/venue-profiles';
-    expect(resolveVenueProfileRegistryUrl(override)).toBe(override);
-    expect(resolveVenueProfileRegistryUrl(` ${override} `)).toBe(override);
-  });
-
-  it('ignores a blank override', () => {
-    expect(resolveVenueProfileRegistryUrl('   ')).toBe(
-      VENUE_PROFILE_REGISTRY_URL,
     );
   });
 });
