@@ -9,7 +9,10 @@ import {
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { Sheet, type SheetRef } from '../Collectibles/components/Sheet';
+import {
+  Sheet,
+  type SheetRef,
+} from '#app/features/Collectibles/components/Sheet';
 import { View } from '../primitives/View';
 
 interface Props {
