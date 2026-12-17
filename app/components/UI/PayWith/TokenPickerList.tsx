@@ -1,11 +1,12 @@
 /* oxlint-disable typescript/explicit-function-return-type */
-import React from 'react';
+import React, { type RefObject } from 'react';
 import { ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
   ContentVariant,
   ListItemSelect,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { CaipAssetType } from '@metamask/utils';
 import type { RootState } from '../../../reducers';
 import {
@@ -20,6 +21,7 @@ interface Props {
   selectedAssetId?: CaipAssetType;
   onSelect: (token: WalletPayToken) => void;
   allowedMethods?: readonly CaipAssetType[];
+  scrollableRef?: RefObject<ScrollView | null>;
 }
 
 export function TokenPickerList({
@@ -27,7 +29,9 @@ export function TokenPickerList({
   selectedAssetId,
   onSelect,
   allowedMethods,
+  scrollableRef,
 }: Props) {
+  const { style } = useTailwind();
   const options = useSelector(
     (state: RootState) => tokens ?? selectWalletPayTokens(state),
   );
@@ -37,7 +41,7 @@ export function TokenPickerList({
     : options;
 
   return (
-    <ScrollView>
+    <ScrollView ref={scrollableRef} style={style('flex-1')}>
       {displayTokens.map((token) => (
         <ListItemSelect
           key={token.id}

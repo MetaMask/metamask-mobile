@@ -1,5 +1,9 @@
 import React, { useImperativeHandle, useRef, type Ref } from 'react';
-import { TrueSheet } from '@lodev09/react-native-true-sheet';
+import {
+  TrueSheet,
+  type SheetDetent,
+  type TrueSheetProps,
+} from '@lodev09/react-native-true-sheet';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 export interface SheetRef {
@@ -12,9 +16,18 @@ interface Props {
   children: React.ReactNode;
   onDismiss?: () => void;
   testID?: string;
+  detents?: SheetDetent[];
+  scrollableRef?: TrueSheetProps['scrollableRef'];
 }
 
-export function Sheet({ ref, children, onDismiss, testID }: Props) {
+export function Sheet({
+  ref,
+  children,
+  onDismiss,
+  testID,
+  detents = ['auto', 1],
+  scrollableRef,
+}: Props) {
   const { style } = useTailwind();
   const sheetRef = useRef<TrueSheet>(null);
 
@@ -34,12 +47,13 @@ export function Sheet({ ref, children, onDismiss, testID }: Props) {
   return (
     <TrueSheet
       ref={sheetRef}
-      detents={['auto', 1]}
+      detents={detents}
+      scrollableRef={scrollableRef}
       cornerRadius={24}
       backgroundStyle={style('bg-elevated1')}
       onDidDismiss={onDismiss}
       testID={testID}
-      style={style('pb-4 pt-2')}
+      style={style(scrollableRef ? 'flex-1 pb-4 pt-2' : 'pb-4 pt-2')}
     >
       {children}
     </TrueSheet>
