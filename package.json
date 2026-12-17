@@ -197,6 +197,8 @@
     "uniffi-bindgen-react-native": "0.31.0-2",
     "@metamask/mfa-wallet-network": "0.2.0",
     "@metamask/money-account-mfa-whitelist": "^0.2.0",
+    "@metamask/assets-controller": "22.0.2",
+    "@metamask/core-backend": "15.0.0",
     "react-native-passkeys@npm:0.4.2": "patch:react-native-passkeys@npm%3A0.4.2#~/.yarn/patches/react-native-passkeys-npm-0.4.2-fe7bb0dac5.patch",
     "node-gyp": "patch:node-gyp@npm%3A11.4.2#~/.yarn/patches/node-gyp-npm-11.4.2-f9d5b0b5a3.patch",
     "node-gyp/tar": "^8.0.2",
@@ -395,7 +397,7 @@
     "@metamask/bitcoin-wallet-standard": "^1.0.0",
     "@metamask/bridge-controller": "^85.0.0",
     "@metamask/bridge-status-controller": "^80.2.0",
-    "@metamask/chain-agnostic-permission": "^3.1.0",
+    "@metamask/chain-agnostic-permission": "^4.0.0",
     "@metamask/chomp-api-service": "^7.1.0",
     "@metamask/claims-controller": "^1.1.0",
     "@metamask/client-controller": "^2.0.0",
@@ -1010,13 +1012,9 @@
       "type": "non-breaking",
       "previewVersion": "11.2.0-preview-9dba66b6a"
     },
-    "@metamask/chain-agnostic-permission": {
-      "type": "non-breaking",
-      "previewVersion": "3.1.0-preview-ad3438799"
-    },
     "@metamask/multichain-api-middleware": {
-      "type": "non-breaking",
-      "previewVersion": "5.2.0-preview-ad3438799"
+      "type": "breaking",
+      "previewVersion": "6.0.0-preview-3d69f5cbb"
     }
   }
 }
