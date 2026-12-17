@@ -1,6 +1,17 @@
-import React, { useCallback, useState } from 'react';
-import { Image, StyleSheet, View, type ImageLoadEvent } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Image,
+  StyleSheet,
+  View,
+  type ImageLoadEvent,
+} from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
+import { useTheme } from '../../../../util/theme';
 
 /** Used until the GIF reports its size. */
 const DEFAULT_ASPECT_RATIO = 1;
@@ -8,9 +19,14 @@ const DEFAULT_ASPECT_RATIO = 1;
 const MIN_ASPECT_RATIO = 4 / 5;
 const MAX_ASPECT_RATIO = 3;
 
+const FADE_DURATION_MS = 150;
+const SHORT_FADE_DURATION_MS = 100;
+
 const styles = StyleSheet.create({
   fullWidth: { width: '100%' },
 });
+
+type GifPhase = 'loading' | 'settled' | { fadeDuration: number };
 
 /**
  * Measured ratios by URI, so a recycled or remounted row lays out at the right
@@ -43,8 +59,14 @@ const SocialFeedGifImage: React.FC<
   Pick<SocialFeedGifProps, 'uri' | 'testID'>
 > = ({ uri, testID }) => {
   const [measuredAspectRatio, setMeasuredAspectRatio] = useState<number>();
-  const [isLoading, setIsLoading] = useState(true);
+  const [phase, setPhase] = useState<GifPhase>('loading');
+  const [skeletonOpacity] = useState(() => new Animated.Value(1));
+  const [hardwareTier] = useState(getHardwareTier);
+  const networkTier = useNetworkTier();
+  const reducedMotion = useReducedMotion();
+  const { colors } = useTheme();
   const aspectRatio = measuredAspectRatio ?? getCachedAspectRatio(uri);
+  const coverColor = colors.background.default;
 
   const handleLoad = useCallback(
     (event: ImageLoadEvent) => {
@@ -52,14 +74,42 @@ const SocialFeedGifImage: React.FC<
       const ratio = clampGifAspectRatio(width, height);
       aspectRatioCache.set(uri, ratio);
       setMeasuredAspectRatio(ratio);
-      setIsLoading(false);
+
+      const fadeDuration =
+        hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR'
+          ? SHORT_FADE_DURATION_MS
+          : FADE_DURATION_MS;
+      const nextPhase =
+        reducedMotion || networkTier === 'NONE' ? 'settled' : { fadeDuration };
+      setPhase((current) => (current === 'loading' ? nextPhase : current));
     },
-    [uri],
+    [hardwareTier, networkTier, reducedMotion, uri],
   );
 
   const handleError = useCallback(() => {
-    setIsLoading(false);
+    setPhase('settled');
   }, []);
+
+  useEffect(() => {
+    if (typeof phase === 'string') {
+      return;
+    }
+
+    const fade = Animated.timing(skeletonOpacity, {
+      toValue: 0,
+      duration: phase.fadeDuration,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    fade.start(({ finished }) => {
+      if (finished) {
+        setPhase('settled');
+      }
+    });
+
+    return (): void => fade.stop();
+  }, [phase, skeletonOpacity]);
 
   return (
     <View style={styles.fullWidth}>
@@ -72,14 +122,17 @@ const SocialFeedGifImage: React.FC<
         style={[styles.fullWidth, { aspectRatio }]}
         testID={testID}
       />
-      {isLoading ? (
-        <View
-          style={StyleSheet.absoluteFill}
+      {phase !== 'settled' ? (
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: coverColor, opacity: skeletonOpacity },
+          ]}
           pointerEvents="none"
           testID={testID ? `${testID}-skeleton` : undefined}
         >
           <Skeleton width="100%" height="100%" />
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );

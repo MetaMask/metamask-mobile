@@ -1,10 +1,30 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Animated, StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import SocialFeedGif, { clampGifAspectRatio } from './SocialFeedGif';
+
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
+  useReducedMotion: jest.fn(),
+}));
+jest.mock('../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(),
+}));
+jest.mock('../../../../util/deviceCapability', () => ({
+  getHardwareTier: jest.fn(),
+}));
 
 const getAspectRatio = (testID: string): number | undefined =>
   StyleSheet.flatten(screen.getByTestId(testID).props.style).aspectRatio;
+
+const loadGif = (): void => {
+  fireEvent(screen.getByTestId('gif'), 'load', {
+    nativeEvent: { source: { width: 400, height: 300 } },
+  });
+};
 
 describe('clampGifAspectRatio', () => {
   it('keeps a landscape ratio', () => {
@@ -21,6 +41,16 @@ describe('clampGifAspectRatio', () => {
 });
 
 describe('SocialFeedGif', () => {
+  beforeEach(() => {
+    jest.mocked(useReducedMotion).mockReturnValue(true);
+    jest.mocked(useNetworkTier).mockReturnValue(null);
+    jest.mocked(getHardwareTier).mockReturnValue('MID');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('starts square and takes the GIF ratio once it loads', () => {
     render(<SocialFeedGif uri="https://static.klipy.com/a.gif" testID="gif" />);
 
@@ -73,13 +103,71 @@ describe('SocialFeedGif', () => {
     expect(screen.getByTestId('gif')).toHaveProp('fadeDuration', 0);
   });
 
-  it('hides the skeleton once the GIF loads', () => {
+  it('hides the skeleton immediately with Reduce Motion on', () => {
+    const timing = jest.spyOn(Animated, 'timing');
     render(<SocialFeedGif uri="https://static.klipy.com/g.gif" testID="gif" />);
 
-    fireEvent(screen.getByTestId('gif'), 'load', {
-      nativeEvent: { source: { width: 400, height: 300 } },
+    loadGif();
+
+    expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
+    expect(timing).not.toHaveBeenCalled();
+  });
+
+  it('fades out the skeleton over the loaded GIF and removes it when finished', async () => {
+    jest.mocked(useReducedMotion).mockReturnValue(false);
+    const start = jest.fn();
+    const timing = jest.spyOn(Animated, 'timing').mockReturnValue({
+      start,
+      stop: jest.fn(),
+      reset: jest.fn(),
+    });
+    render(
+      <SocialFeedGif uri="https://static.klipy.com/fade.gif" testID="gif" />,
+    );
+
+    loadGif();
+
+    expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
+    expect(timing).toHaveBeenCalledWith(
+      expect.any(Animated.Value),
+      expect.objectContaining({
+        toValue: 0,
+        duration: 150,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    );
+
+    await act(async () => {
+      start.mock.calls[0][0]({ finished: true });
     });
 
+    expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
+  });
+
+  it('shortens the fade on low-tier hardware on slow cellular and cancels it when hidden', () => {
+    jest.mocked(useReducedMotion).mockReturnValue(false);
+    jest.mocked(getHardwareTier).mockReturnValue('LOW');
+    jest.mocked(useNetworkTier).mockReturnValue('SLOW_CELLULAR');
+    const stop = jest.fn();
+    const timing = jest.spyOn(Animated, 'timing').mockReturnValue({
+      start: jest.fn(),
+      stop,
+      reset: jest.fn(),
+    });
+    const uri = 'https://static.klipy.com/short-fade.gif';
+    const { rerender } = render(<SocialFeedGif uri={uri} testID="gif" />);
+
+    loadGif();
+
+    expect(timing).toHaveBeenCalledWith(
+      expect.any(Animated.Value),
+      expect.objectContaining({ duration: 100 }),
+    );
+
+    rerender(<SocialFeedGif uri={uri} testID="gif" visible={false} />);
+
+    expect(stop).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
   });
 
