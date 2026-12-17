@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Provider } from 'react-redux';
 import {
   InitializationState,
@@ -10,7 +11,13 @@ import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
 import { merge } from 'lodash';
 
 import Engine from '../../../../../core/Engine';
@@ -22,14 +29,19 @@ import {
   addTransactionBatch,
 } from '../../../../../util/transaction-controller';
 import { generateTransferData } from '../../../../../util/transactions';
+import { ConfirmationFooterSelectorIDs } from '../../ConfirmationView.testIds';
+import { CustomAmountConfirmButton } from '../../components/custom-amount/custom-amount-confirm-button';
 import { AlertKeys } from '../../constants/alerts';
+import { AlertsContextProvider } from '../../context/alert-system-context';
 import {
   ConfirmationContextProvider,
   useConfirmationContext,
 } from '../../context/confirmation-context';
+import { CustomAmountStage } from '../custom-amount/useCustomAmountStage';
 import { Severity } from '../../types/alerts';
 import { parseStandardTokenTransactionData } from '../../utils/transaction';
 import { useLighterAccountLookupAlert } from '../alerts/useLighterAccountLookupAlert';
+import { useConfirmActions } from '../useConfirmActions';
 import { useSyncPerpsLighterTransactionType } from './useSyncPerpsLighterTransactionType';
 import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
 
@@ -64,9 +76,24 @@ jest.mock('./useTransactionMetadataRequest', () => ({
   useTransactionMetadataRequest: jest.fn(),
 }));
 
+jest.mock('../useConfirmActions', () => ({
+  useConfirmActions: jest.fn(),
+}));
+
+jest.mock('../../components/modals/multiple-alert-modal', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useRoute: () => ({ key: 'mock-route', name: 'MockScreen', params: {} }),
+}));
+
 const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
+const mockUseConfirmActions = jest.mocked(useConfirmActions);
 const mockAddTransaction = jest.mocked(addTransaction);
 const mockControllerCall = jest.mocked(Engine.controllerMessenger.call);
 const mockRejectRequest = jest.mocked(
@@ -219,9 +246,77 @@ function renderSync(
   };
 }
 
+function renderSyncWithConfirmButton(
+  initialProps: Selection,
+  options: {
+    exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
+    initializationState?: InitializationState;
+    selectedAddress?: string;
+  } = {},
+) {
+  const state = createState(options);
+  const store = configureStore(state);
+  jest
+    .requireMock<{
+      _updateMockState: (value: typeof state) => void;
+    }>('../../../../../store')
+    ._updateMockState(state);
+
+  const SyncConfirmHarness = (props: Selection): React.ReactElement => {
+    useSyncPerpsLighterTransactionType(props);
+    const alerts = useLighterAccountLookupAlert();
+    return React.createElement(
+      AlertsContextProvider,
+      { alerts } as React.ComponentProps<typeof AlertsContextProvider>,
+      React.createElement(CustomAmountConfirmButton, {
+        isDisabled: false,
+        stage: CustomAmountStage.ShowTotals,
+      }),
+    );
+  };
+
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: 0, retry: false } },
+  });
+
+  const wrap = (props: Selection): React.ReactElement =>
+    React.createElement(
+      QueryClientProvider,
+      { client: queryClient } as React.ComponentProps<
+        typeof QueryClientProvider
+      >,
+      React.createElement(
+        Provider,
+        { store } as React.ComponentProps<typeof Provider>,
+        React.createElement(
+          ConfirmationContextProvider,
+          null,
+          React.createElement(SyncConfirmHarness, props),
+        ),
+      ),
+    );
+
+  const view = render(wrap(initialProps));
+
+  return {
+    ...view,
+    rerender: (nextProps: Selection) => {
+      view.rerender(wrap(nextProps));
+    },
+    store,
+  };
+}
+
 describe('useSyncPerpsLighterTransactionType', () => {
+  const mockOnConfirm = jest.fn();
+
   beforeEach(() => {
     jest.resetAllMocks();
+    mockOnConfirm.mockResolvedValue(undefined);
+    mockUseConfirmActions.mockReturnValue({
+      onConfirm: mockOnConfirm,
+      onReject: jest.fn(),
+    });
     mockFindNetworkClientId.mockReturnValue('mainnet');
     mockAddTransaction.mockResolvedValue({
       transactionMeta: { id: 'tx-2' },
@@ -876,5 +971,165 @@ describe('useSyncPerpsLighterTransactionType', () => {
     await waitFor(() => {
       expect(mockRejectRequest).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('blocks confirmation during PerpsController initialization when switching a Hyperliquid withdraw to Lighter and releases only once the Lighter withdraw is active', async () => {
+    type AddTransactionResult = Awaited<ReturnType<typeof addTransaction>>;
+    let resolveAdd: (value: AddTransactionResult) => void = () => undefined;
+    mockAddTransaction.mockImplementation(
+      async () =>
+        new Promise<AddTransactionResult>((resolve) => {
+          resolveAdd = resolve;
+        }),
+    );
+
+    const hyperliquidWithdraw = {
+      ...hyperliquidDeposit,
+      type: TransactionType.perpsWithdraw,
+    };
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidWithdraw as never,
+    );
+
+    const { getByTestId, rerender, store } = renderSyncWithConfirmButton(
+      { destination: 'hyperliquid', source: 'lighter' },
+      { initializationState: InitializationState.Initializing },
+    );
+
+    expect(mockControllerCall).not.toHaveBeenCalled();
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+
+    const confirmButton = () =>
+      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+    expect(confirmButton()).toBeDisabled();
+    await act(async () => {
+      fireEvent.press(confirmButton());
+    });
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+
+    act(() => {
+      Engine.state.PerpsController = {
+        ...backgroundState.PerpsController,
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: USER,
+            registered: true,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+        initializationState: InitializationState.Initialized,
+      };
+      store.dispatch({
+        type: 'UPDATE_BG_STATE',
+        payload: { key: 'PerpsController' },
+      });
+    });
+
+    await waitFor(() => {
+      expect(mockAddTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    // Still blocked while addTransaction is in flight on the Hyperliquid tx.
+    expect(confirmButton()).toBeDisabled();
+    await act(async () => {
+      fireEvent.press(confirmButton());
+    });
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+
+    // Still blocked after addTransaction resolves if the old tx is still open.
+    await act(async () => {
+      resolveAdd({
+        result: Promise.resolve('0x1'),
+        transactionMeta: { id: 'tx-2' },
+      } as AddTransactionResult);
+    });
+    await waitFor(() => {
+      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    });
+    expect(confirmButton()).toBeDisabled();
+
+    // Released only once the open transaction matches the selected provider.
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      ...hyperliquidWithdraw,
+      id: 'tx-2',
+      type: TransactionType.perpsLighterWithdraw,
+    } as never);
+    rerender({ destination: 'hyperliquid', source: 'lighter' });
+
+    expect(confirmButton()).toBeEnabled();
+    await act(async () => {
+      fireEvent.press(confirmButton());
+    });
+    expect(mockOnConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks confirmation when switching a Hyperliquid withdraw to Lighter after PerpsController initialization fails', async () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      ...hyperliquidDeposit,
+      type: TransactionType.perpsWithdraw,
+    } as never);
+
+    const { getByTestId, rerender } = renderSyncWithConfirmButton(
+      { destination: 'hyperliquid', source: 'lighter' },
+      { initializationState: InitializationState.Failed },
+    );
+
+    expect(mockControllerCall).not.toHaveBeenCalled();
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED,
+      }),
+      'Failed to recreate the Perps transaction',
+    );
+
+    const confirmButton = () =>
+      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+    expect(confirmButton()).toBeDisabled();
+    await act(async () => {
+      fireEvent.press(confirmButton());
+    });
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+
+    // Switching back to Hyperliquid matches the open tx and releases the block.
+    rerender({ destination: 'hyperliquid', source: 'hyperliquid' });
+
+    expect(confirmButton()).toBeEnabled();
+    await act(async () => {
+      fireEvent.press(confirmButton());
+    });
+    expect(mockOnConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks confirmation with a lookup error when recreating a Lighter withdraw fails', async () => {
+    mockControllerCall.mockImplementation(((action: string) => {
+      if (action === 'PerpsController:getWithdrawRequiredAsset') {
+        throw new Error(PERPS_ERROR_CODES.PROVIDER_NOT_FOUND);
+      }
+      return undefined as never;
+    }) as never);
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      ...hyperliquidDeposit,
+      type: TransactionType.perpsWithdraw,
+    } as never);
+
+    const { result } = renderSync({
+      destination: 'hyperliquid',
+      source: 'lighter',
+    });
+
+    await waitFor(() => {
+      expect(result.current.alerts).toStrictEqual([
+        expect.objectContaining({
+          isBlocking: true,
+          key: AlertKeys.LighterAccountLookupFailed,
+          message: 'Provider Lighter not available',
+          severity: Severity.Danger,
+        }),
+      ]);
+    });
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(mockRejectRequest).not.toHaveBeenCalled();
   });
 });

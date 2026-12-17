@@ -105,7 +105,7 @@ export function usePerpsTransferBalance(
       });
     }
 
-    return { formatted: undefined, status: 'loading' };
+    return { status: 'loading' };
   }, [
     accountState?.totalBalance,
     controllerLighterBalance,

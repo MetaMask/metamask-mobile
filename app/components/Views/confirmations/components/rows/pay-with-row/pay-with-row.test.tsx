@@ -426,7 +426,6 @@ describe('PayWithRow', () => {
 
     it('shows Unavailable when Perps balance status is unavailable', () => {
       jest.mocked(usePerpsTransferBalance).mockReturnValue({
-        formatted: undefined,
         status: 'unavailable',
       });
       jest.mocked(useTransactionPayToken).mockReturnValue({
@@ -451,7 +450,6 @@ describe('PayWithRow', () => {
 
     it('omits the balance while Perps balance status is loading', () => {
       jest.mocked(usePerpsTransferBalance).mockReturnValue({
-        formatted: undefined,
         status: 'loading',
       });
       jest.mocked(useTransactionPayToken).mockReturnValue({

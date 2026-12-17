@@ -5,7 +5,7 @@ describe('formatPerpsBalanceText', () => {
   it('returns the localized unavailable text when status is unavailable', () => {
     expect(
       formatPerpsBalanceText(
-        { formatted: undefined, status: 'unavailable' },
+        { status: 'unavailable' },
         {
           fallback: '--',
           formatAvailable: (amount) => `Available: ${amount}`,
@@ -17,7 +17,7 @@ describe('formatPerpsBalanceText', () => {
   it('returns undefined when loading without a fallback', () => {
     expect(
       formatPerpsBalanceText(
-        { formatted: undefined, status: 'loading' },
+        { status: 'loading' },
         {
           formatAvailable: (amount) => `Available: ${amount}`,
         },
@@ -27,17 +27,14 @@ describe('formatPerpsBalanceText', () => {
 
   it('uses the fallback when loading with a fallback', () => {
     expect(
-      formatPerpsBalanceText(
-        { formatted: undefined, status: 'loading' },
-        { fallback: '--' },
-      ),
+      formatPerpsBalanceText({ status: 'loading' }, { fallback: '--' }),
     ).toBe('--');
   });
 
   it('passes the fallback through formatAvailable when provided', () => {
     expect(
       formatPerpsBalanceText(
-        { formatted: undefined, status: 'loading' },
+        { status: 'loading' },
         {
           fallback: '--',
           formatAvailable: (amount) => `Available: ${amount}`,

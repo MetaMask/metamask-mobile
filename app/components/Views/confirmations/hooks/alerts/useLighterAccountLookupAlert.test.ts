@@ -198,4 +198,59 @@ describe('useLighterAccountLookupAlert', () => {
       },
     ]);
   });
+
+  it('returns a blocking info alert while a withdrawal provider switch is pending', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      id: 'tx-1',
+      txParams: { from: ADDRESS_MOCK },
+      type: TransactionType.perpsWithdraw,
+    } as never);
+    mockContext({
+      lighterProviderSync: {
+        isSwitchingToLighter: true,
+        transactionId: 'tx-1',
+      },
+    });
+
+    const { result } = runHook({
+      initializationState: InitializationState.Initializing,
+    });
+
+    expect(result.current).toStrictEqual([
+      {
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupPending,
+        message: strings('alert_system.lighter_account_lookup_pending.message'),
+        severity: Severity.Info,
+      },
+    ]);
+  });
+
+  it('returns a blocking danger alert when a withdrawal provider switch fails initialization', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      id: 'tx-1',
+      txParams: { from: ADDRESS_MOCK },
+      type: TransactionType.perpsWithdraw,
+    } as never);
+    mockContext({
+      lighterProviderSync: {
+        error: new Error(PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED),
+        isSwitchingToLighter: true,
+        transactionId: 'tx-1',
+      },
+    });
+
+    const { result } = runHook({
+      initializationState: InitializationState.Failed,
+    });
+
+    expect(result.current).toStrictEqual([
+      {
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupFailed,
+        message: strings('alert_system.lighter_account_lookup_failed.message'),
+        severity: Severity.Danger,
+      },
+    ]);
+  });
 });

@@ -50,10 +50,10 @@ export function resolveLighterFormattedBalance({
     lighterStatus === 'ready' ||
     initializationState === InitializationState.Failed
   ) {
-    return { formatted: undefined, status: 'unavailable' };
+    return { status: 'unavailable' };
   }
 
-  return { formatted: undefined, status: 'loading' };
+  return { status: 'loading' };
 }
 
 /**

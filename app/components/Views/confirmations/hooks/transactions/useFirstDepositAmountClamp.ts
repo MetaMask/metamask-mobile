@@ -228,13 +228,20 @@ export function useFirstDepositAmountClamp({
   // new confirmation are available. keepAmountAfterReplacementRef stays true
   // until a genuine pay-token change or manual edit clears it.
   useEffect((): void => {
-    if (
-      disabled ||
-      !pendingClampRef.current ||
-      amountFiat === '0' ||
-      !balanceUsd ||
-      !transactionMeta
-    ) {
+    if (disabled || !pendingClampRef.current || !transactionMeta) {
+      return;
+    }
+
+    if (amountFiat === '0') {
+      if (!clampCommitInFlightRef.current) {
+        pendingClampRef.current = false;
+        setIsClampCommitPending(false);
+        setIsClampCommitFailed(false);
+      }
+      return;
+    }
+
+    if (!balanceUsd) {
       return;
     }
 
@@ -258,12 +265,14 @@ export function useFirstDepositAmountClamp({
       if (!clampCommitInFlightRef.current) {
         pendingClampRef.current = false;
         setIsClampCommitPending(false);
+        setIsClampCommitFailed(false);
       }
       return;
     }
 
     if ('isBelowMinimum' in capResult) {
-      pendingClampRef.current = false;
+      // Keep pendingClampRef armed so choosing a funded token or receiving a
+      // higher balance re-evaluates the cap without replacing the transaction.
       clampCommitInFlightRef.current = false;
       setIsClampCommitPending(false);
       setIsClampCommitFailed(true);
@@ -289,6 +298,7 @@ export function useFirstDepositAmountClamp({
       const clampedAmountHuman = amountHumanFromFiat(clampedAmount);
       clampCommitInFlightRef.current = true;
       setIsClampCommitPending(true);
+      setIsClampCommitFailed(false);
       const commitGeneration = clampCommitGenerationRef.current;
 
       const commitClampedAmount = async (): Promise<void> => {
@@ -352,6 +362,7 @@ export function useFirstDepositAmountClamp({
     } else if (!clampCommitInFlightRef.current) {
       pendingClampRef.current = false;
       setIsClampCommitPending(false);
+      setIsClampCommitFailed(false);
     }
   }, [
     amountFiat,

@@ -233,7 +233,6 @@ describe('usePerpsTransferTarget', () => {
       const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
       expect(result.current).toStrictEqual({
-        formatted: undefined,
         status: 'loading',
       });
     });
@@ -251,7 +250,6 @@ describe('usePerpsTransferTarget', () => {
       const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
       expect(result.current).toStrictEqual({
-        formatted: undefined,
         status: 'unavailable',
       });
     });
@@ -263,7 +261,6 @@ describe('usePerpsTransferTarget', () => {
       const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
       expect(result.current).toStrictEqual({
-        formatted: undefined,
         status: 'unavailable',
       });
     });
@@ -272,7 +269,6 @@ describe('usePerpsTransferTarget', () => {
       const { result } = renderHook(() => usePerpsTransferBalance(undefined));
 
       expect(result.current).toStrictEqual({
-        formatted: undefined,
         status: 'loading',
       });
     });

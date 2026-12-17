@@ -20,7 +20,10 @@ import { RowAlertKey } from '../../components/UI/info-row/alert-row/constants';
 import { AlertKeys } from '../../constants/alerts';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { Alert, NO_ALERTS, Severity } from '../../types/alerts';
-import { isLighterPerpsDeposit } from '../../utils/perps-lighter-transaction-type';
+import {
+  getPerpsWithdrawType,
+  isLighterPerpsDeposit,
+} from '../../utils/perps-lighter-transaction-type';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 
 function buildLookupFailedAlert(error?: unknown): Alert {
@@ -65,6 +68,7 @@ export function useLighterAccountLookupAlert(): Alert[] {
 
   const transactionId = transactionMeta?.id;
   const transactionType = transactionMeta?.type;
+  const isWithdraw = Boolean(getPerpsWithdrawType(transactionMeta));
   const from = transactionMeta?.txParams?.from;
   const lighterStatus = exchangeAccountStatuses.lighter;
 
@@ -94,6 +98,14 @@ export function useLighterAccountLookupAlert(): Alert[] {
 
     if (lighterProviderSync.error) {
       return [buildLookupFailedAlert(lighterProviderSync.error)];
+    }
+
+    if (isWithdraw) {
+      if (initializationState === InitializationState.Failed) {
+        return [buildLookupFailedAlert()];
+      }
+
+      return [PENDING_LOOKUP_ALERT];
     }
 
     if (!from || !isAddress(from)) {
@@ -131,6 +143,7 @@ export function useLighterAccountLookupAlert(): Alert[] {
   }, [
     from,
     initializationState,
+    isWithdraw,
     lighterDepositError,
     lighterProviderSync,
     lighterStatus,

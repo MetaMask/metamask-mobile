@@ -82,7 +82,6 @@ describe('usePerpsProviderBalance', () => {
     );
 
     expect(result.current.lighter).toStrictEqual({
-      formatted: undefined,
       status: 'loading',
     });
   });
@@ -102,7 +101,6 @@ describe('usePerpsProviderBalance', () => {
     );
 
     expect(result.current.lighter).toStrictEqual({
-      formatted: undefined,
       status: 'unavailable',
     });
   });
@@ -123,7 +121,6 @@ describe('usePerpsProviderBalance', () => {
     );
 
     expect(result.current.lighter).toStrictEqual({
-      formatted: undefined,
       status: 'unavailable',
     });
   });
@@ -137,7 +134,6 @@ describe('usePerpsProviderBalance', () => {
     );
 
     expect(result.current.lighter).toStrictEqual({
-      formatted: undefined,
       status: 'unavailable',
     });
   });

@@ -1,11 +1,11 @@
 import { strings } from '../../../../../locales/i18n';
 
-export type PerpsBalanceStatus = 'loaded' | 'loading' | 'unavailable';
+export type PerpsFormattedBalance =
+  | { formatted: string; status: 'loaded' }
+  | { status: 'loading' }
+  | { status: 'unavailable' };
 
-export interface PerpsFormattedBalance {
-  formatted: string | undefined;
-  status: PerpsBalanceStatus;
-}
+export type PerpsBalanceStatus = PerpsFormattedBalance['status'];
 
 export interface FormatPerpsBalanceOptions {
   fallback?: string;
@@ -32,14 +32,17 @@ export function formatPerpsBalanceText(
   balance: PerpsFormattedBalance,
   { fallback, formatAvailable }: FormatPerpsBalanceOptions = {},
 ): string | undefined {
-  if (balance.status === 'unavailable') {
-    return strings('transactions.unavailable');
+  switch (balance.status) {
+    case 'unavailable':
+      return strings('transactions.unavailable');
+    case 'loaded':
+      return formatAvailable
+        ? formatAvailable(balance.formatted)
+        : balance.formatted;
+    case 'loading':
+      if (fallback === undefined) {
+        return undefined;
+      }
+      return formatAvailable ? formatAvailable(fallback) : fallback;
   }
-
-  const amount = balance.formatted ?? fallback;
-  if (amount === undefined) {
-    return undefined;
-  }
-
-  return formatAvailable ? formatAvailable(amount) : amount;
 }

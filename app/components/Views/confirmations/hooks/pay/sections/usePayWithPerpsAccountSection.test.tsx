@@ -185,7 +185,6 @@ describe('usePayWithPerpsAccountSection', () => {
 
   it('shows unavailable subtitle when transfer balance status is unavailable', () => {
     jest.mocked(usePerpsTransferBalance).mockReturnValue({
-      formatted: undefined,
       status: 'unavailable',
     });
 
@@ -196,7 +195,6 @@ describe('usePayWithPerpsAccountSection', () => {
 
   it('omits subtitle while transfer balance status is loading', () => {
     jest.mocked(usePerpsTransferBalance).mockReturnValue({
-      formatted: undefined,
       status: 'loading',
     });
 

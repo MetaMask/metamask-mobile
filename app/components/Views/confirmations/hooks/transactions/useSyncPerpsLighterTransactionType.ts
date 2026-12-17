@@ -527,19 +527,30 @@ export function useSyncPerpsLighterTransactionType({
     setLighterDepositError(undefined);
 
     if (!isLighterPerpsDeposit(nextType)) {
+      const isSwitchingToLighterWithdraw =
+        nextType === TransactionType.perpsLighterWithdraw;
+
       if (
-        nextType === TransactionType.perpsLighterWithdraw &&
+        isSwitchingToLighterWithdraw &&
         initializationState !== InitializationState.Initialized
       ) {
+        lookupGenerationRef.current += 1;
         if (initializationState === InitializationState.Failed) {
+          const failedError = new Error(
+            PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED,
+          );
+          setLighterProviderSync({
+            error: failedError,
+            isSwitchingToLighter: true,
+            transactionId,
+          });
           const failedKey = `${transactionId}:${nextType}:init-failed`;
           if (appliedKeyRef.current !== failedKey) {
             appliedKeyRef.current = failedKey;
-            Logger.error(
-              new Error(PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED),
-              RECREATE_ERROR,
-            );
+            Logger.error(failedError, RECREATE_ERROR);
           }
+        } else {
+          setLighterProviderSync({ isSwitchingToLighter: true, transactionId });
         }
         return;
       }
@@ -549,8 +560,12 @@ export function useSyncPerpsLighterTransactionType({
         return;
       }
       appliedKeyRef.current = requestKey;
-      lookupGenerationRef.current += 1;
-      setLighterProviderSync(undefined);
+      const generation = ++lookupGenerationRef.current;
+      setLighterProviderSync(
+        isSwitchingToLighterWithdraw
+          ? { isSwitchingToLighter: true, transactionId }
+          : undefined,
+      );
 
       replaceWithSelectedType({
         enteredUsdcRawAmount: requiredAmountRef.current,
@@ -558,7 +573,16 @@ export function useSyncPerpsLighterTransactionType({
         snapshot: hyperliquidConfirmationRef.current,
         transactionMeta,
       }).catch((error: unknown) => {
-        releaseAppliedKey(appliedKeyRef, requestKey);
+        if (lookupGenerationRef.current === generation) {
+          releaseAppliedKey(appliedKeyRef, requestKey);
+          if (isSwitchingToLighterWithdraw) {
+            setLighterProviderSync({
+              error: ensureError(error, RECREATE_ERROR),
+              isSwitchingToLighter: true,
+              transactionId,
+            });
+          }
+        }
         Logger.error(ensureError(error, RECREATE_ERROR), RECREATE_ERROR);
       });
       return;
@@ -646,14 +670,15 @@ export function useSyncPerpsLighterTransactionType({
       transactionMeta,
     })
       .then(({ hasAmountValidationError, newTransactionId }) => {
-        if (lookupGenerationRef.current === generation) {
-          setLighterProviderSync(undefined);
-          if (hasAmountValidationError && newTransactionId) {
-            setLighterDepositError({
-              errorCode: PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
-              transactionId: newTransactionId,
-            });
-          }
+        if (
+          lookupGenerationRef.current === generation &&
+          hasAmountValidationError &&
+          newTransactionId
+        ) {
+          setLighterDepositError({
+            errorCode: PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
+            transactionId: newTransactionId,
+          });
         }
       })
       .catch((error: unknown) => {

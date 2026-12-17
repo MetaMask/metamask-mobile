@@ -4657,6 +4657,10 @@ describe('useTransactionCustomAmount', () => {
   });
 
   describe('resetOnZero and clamp error', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     it('rebuilds a draft with amount 0 when clearing an edited amount back to zero with resetOnZero', async () => {
       jest.useFakeTimers();
       useTokenFiatRateMock.mockReturnValue(1);
@@ -4735,6 +4739,191 @@ describe('useTransactionCustomAmount', () => {
 
       expect(result.current.isClampCommitFailed).toBe(true);
       expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+    });
+
+    it('recovers from below-minimum clamp failure when choosing a funded token without replacing the transaction', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          chainId: '0x1',
+          id: transactionIdMock,
+          type: TransactionType.perpsDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(() => {
+        const current = actualHook();
+        return {
+          ...current,
+          id: 'replacement-lighter-deposit',
+          nestedTransactions: LIGHTER_CREATION_CALLS,
+          type: TransactionType.perpsLighterDeposit,
+        } as TransactionMeta;
+      });
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      // $1 balance -> $0.90 cap is rejected as below minimum.
+      expect(result.current.isClampCommitFailed).toBe(true);
+      expect(result.current.isClampCommitPending).toBe(false);
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+
+      // Switch to a token with sufficient funds without replacing the tx.
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDC_ADDRESS,
+          balanceUsd: '10',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(false);
+      expect(result.current.isClampCommitPending).toBe(false);
+      expect(result.current.amountFiat).toBe('1');
+    });
+
+    it('recovers and commits the new cap when balance rises above minimum but below the kept amount without replacing the transaction', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          chainId: '0x1',
+          id: transactionIdMock,
+          type: TransactionType.perpsDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('2');
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(() => {
+        const current = actualHook();
+        return {
+          ...current,
+          id: 'replacement-lighter-deposit',
+          nestedTransactions: LIGHTER_CREATION_CALLS,
+          type: TransactionType.perpsLighterDeposit,
+        } as TransactionMeta;
+      });
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(true);
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+
+      // Same transaction, balance rises to $1.50 -> cap is $1.35 (< $2 kept).
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1.5',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+        await Promise.resolve();
+      });
+
+      expect(result.current.amountFiat).toBe('1.35');
+      expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('1.35');
+      expect(result.current.isClampCommitFailed).toBe(false);
+      expect(result.current.isClampCommitPending).toBe(false);
+    });
+
+    it('clears below-minimum clamp failure when amount is cleared to zero without replacing the transaction', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          chainId: '0x1',
+          id: transactionIdMock,
+          type: TransactionType.perpsDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('1');
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(() => {
+        const current = actualHook();
+        return {
+          ...current,
+          id: 'replacement-lighter-deposit',
+          nestedTransactions: LIGHTER_CREATION_CALLS,
+          type: TransactionType.perpsLighterDeposit,
+        } as TransactionMeta;
+      });
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(true);
+
+      await act(async () => {
+        result.current.updatePendingAmount('0');
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(false);
+      expect(result.current.isClampCommitPending).toBe(false);
     });
   });
 });
