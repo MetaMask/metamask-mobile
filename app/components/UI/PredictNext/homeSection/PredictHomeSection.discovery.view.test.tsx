@@ -1,5 +1,6 @@
 import '../../../../../tests/component-view/mocks';
 import React, { createRef, useEffect, useMemo, useState } from 'react';
+import { createDeferredPromise } from '@metamask/utils';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
@@ -244,37 +245,55 @@ const getLegacyMarkets = Engine.context.PredictController
 const getLegacyPositions = Engine.context.PredictController
   .getPositions as jest.Mock;
 
-/** A request can start before React commits the empty discovery state. */
-const waitForHiddenDiscovery = async (view: View, feedCount: number) => {
-  await waitFor(() => {
-    expect(
-      view.getByTestId(PredictHomeSectionTestIds.DISCOVERY_SECTION),
-    ).toBeOnTheScreen();
-    expect(
-      actionCalls('PredictMarketDataService:getVenueCatalog').length,
-    ).toBeGreaterThan(0);
-    expect(distinctFeedReads()).toHaveLength(feedCount);
-    expect(
-      view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY),
-    ).not.toBeOnTheScreen();
-    expect(view.queryByText(TITLE)).not.toBeOnTheScreen();
-  });
-};
-
-/** Serves every other read as configured but never settles `action`, or
- * only its reads of `resourceId` when given. */
+/** Hold matching reads until released, then serve the configured fixtures. */
 const hold = (action: string, resourceId?: string) => {
+  const gate = createDeferredPromise<void>();
   const serve = messengerCall.getMockImplementation() as (
     action: string,
     ...params: unknown[]
   ) => unknown;
   messengerCall.mockImplementation((called: string, ...params: unknown[]) =>
     called === action && (resourceId === undefined || params[1] === resourceId)
-      ? new Promise(() => undefined)
+      ? gate.promise.then(() => serve(called, ...params))
       : serve(called, ...params),
   );
+  return gate;
 };
 const holdFeeds = () => hold('PredictMarketDataService:getFeed');
+
+/** Observe loading before releasing the reads so initial absence cannot pass. */
+const expectDiscoveryToHide = async (feedCount: number) => {
+  const gate =
+    feedCount === 0
+      ? hold('PredictMarketDataService:getVenueCatalog')
+      : holdFeeds();
+  const view = renderSection();
+  await waitFor(() => {
+    expect(
+      view.getAllByTestId(PredictHomeSectionTestIds.DISCOVERY_CARD_SKELETON),
+    ).toHaveLength(2);
+    expect(
+      actionCalls('PredictMarketDataService:getVenueCatalog').length,
+    ).toBeGreaterThan(0);
+    expect(distinctFeedReads()).toHaveLength(feedCount);
+  });
+
+  await act(async () => {
+    gate.resolve();
+    await gate.promise;
+  });
+  await waitFor(() => {
+    expect(
+      view.getByTestId(PredictHomeSectionTestIds.DISCOVERY_SECTION),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY),
+    ).not.toBeOnTheScreen();
+  });
+  expect(view.queryByText(TITLE)).not.toBeOnTheScreen();
+  expect(distinctFeedReads()).toHaveLength(feedCount);
+};
+
 const NFL_FEED_ID = KALSHI_STATIC_VENUE_CATALOG.feeds['nfl-games'];
 const NCAAF_FEED_ID =
   KALSHI_STATIC_VENUE_CATALOG.feeds['college-football-games'];
@@ -472,8 +491,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
       async (_, catalog) => {
         configurePredictNextCatalog(catalog);
 
-        const view = renderSection();
-        await waitForHiddenDiscovery(view, 0);
+        await expectDiscoveryToHide(0);
         expect(getLegacyMarkets).not.toHaveBeenCalled();
       },
     );
@@ -534,8 +552,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
     it('renders nothing when every Feed is empty', async () => {
       configurePredictNextFeeds({ positions: [], nfl: [], ncaa: [] });
 
-      const view = renderSection();
-      await waitForHiddenDiscovery(view, 2);
+      await expectDiscoveryToHide(2);
     });
 
     it('renders nothing when every Feed fails', async () => {
@@ -545,8 +562,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
         ncaa: new Error('NCAAF failed'),
       });
 
-      const view = renderSection();
-      await waitForHiddenDiscovery(view, 2);
+      await expectDiscoveryToHide(2);
     });
 
     it('keeps the slots that loaded when one Feed fails', async () => {
