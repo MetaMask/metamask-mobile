@@ -15,3 +15,12 @@ export const VBA_TEST_US_BANK_INSTRUCTIONS = {
   accountNumber: '123456789',
   bankName: 'Lead Bank',
 };
+
+/** SEPA deposit instructions shared by the VBA details unit and view tests. */
+export const VBA_TEST_SEPA_INSTRUCTIONS = {
+  type: 'Sepa' as const,
+  iban: 'FR7630006000011234567890189',
+  bic: 'AGRIFRPP',
+  accountHolder: 'Jane Doe',
+  bankName: 'Credit Agricole',
+};

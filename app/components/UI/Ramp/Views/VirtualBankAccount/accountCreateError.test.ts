@@ -1,3 +1,4 @@
+import { AutorampDestinationConflictError } from '@metamask/ramps-controller';
 import Logger from '../../../../../util/Logger';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import {
@@ -87,6 +88,25 @@ describe('accountCreateError', () => {
       );
 
       expect(getAccountCreateResultFromError(error)).toEqual(http(400));
+    });
+
+    it('maps a destination conflict error to the generic failure', () => {
+      const conflict = new AutorampDestinationConflictError({
+        existingAutorampId: 'autoramp-brl',
+        existing: {
+          sourceCurrency: 'BRL',
+          destination: { token: 'mUSD', blockchain: 'Monad' },
+        },
+        requested: {
+          sourceCurrency: 'USD',
+          destination: { token: 'mUSD', blockchain: 'Monad' },
+        },
+      });
+
+      const result = getAccountCreateResultFromError(conflict);
+
+      expect(result).toEqual(unknown);
+      expect(getAccountCreateErrorVariant(result)).toBe('generic');
     });
 
     it('reads a fiat failure from a typed 200 error', () => {

@@ -22,7 +22,7 @@ import {
   renderVbaDetails,
   restoreVbaReduxServiceStore,
 } from '../../../../../../tests/component-view/renderers/vba';
-import { resetMusdAutorampSetupGuard } from './ensureMusdAutoramp';
+import { resetAutorampSetupGuard } from './ensureAutoramp';
 import { clearCachedDepositInstructions } from './vbaDepositInstructionsCache';
 import { VbaDetailsSelectorsIDs } from './VbaDetails';
 
@@ -72,7 +72,7 @@ const teardownVbaView = (): void => {
   rampsController.state = previousRampsState;
   delete engineContext.NeoBankService;
   restoreVbaReduxServiceStore();
-  resetMusdAutorampSetupGuard();
+  resetAutorampSetupGuard();
   clearCachedDepositInstructions();
   netInfoMock.__resetMockNetInfo();
 };

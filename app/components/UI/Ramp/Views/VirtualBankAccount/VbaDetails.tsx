@@ -32,7 +32,10 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import type { AutorampDepositInstructions } from '@metamask/ramps-controller';
+import type {
+  AutorampDepositInstructions,
+  AutorampDestination,
+} from '@metamask/ramps-controller';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
 import {
@@ -53,7 +56,8 @@ import {
 } from './pickLatestTransaction';
 import { isVbaDepositDebugEnabled } from './vbaDepositDebug';
 import VbaDepositDebugSheet from './VbaDepositDebugSheet';
-import { ensureMusdAutoramp, findUsableAutoramp } from './ensureMusdAutoramp';
+import { ensureAutoramp, findUsableAutoramp } from './ensureAutoramp';
+import { getVbaAutorampDestination } from './autorampDestination';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { buildVbaBaseProperties, trackVbaEvent } from './vbaAnalytics';
 import {
@@ -161,15 +165,15 @@ const readAutoramps = (): AutorampCursor[] =>
 const readCachedInstructions = (
   walletAddress: string | null | undefined,
   sourceCurrency: string | undefined,
+  destination: AutorampDestination | undefined,
 ): AutorampDepositInstructions | null => {
   if (!walletAddress) {
     return null;
   }
-  const autoramp = findUsableAutoramp(
-    readAutoramps(),
-    walletAddress,
+  const autoramp = findUsableAutoramp(readAutoramps(), walletAddress, {
     sourceCurrency,
-  );
+    destination,
+  });
   if (autoramp?.status !== 'Approved') {
     return null;
   }
@@ -313,19 +317,26 @@ const VbaDetails = () => {
   const walletAddress = useSelector(selectSelectedVbaWalletAddress);
   const { market } = useVbaEligibility();
   const sourceCurrency = market?.currency;
+  const destination = useMemo(
+    () =>
+      sourceCurrency ? getVbaAutorampDestination(sourceCurrency) : undefined,
+    [sourceCurrency],
+  );
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
   const debugEnabled = isVbaDepositDebugEnabled();
   const [instructions, setInstructions] =
     useState<AutorampDepositInstructions | null>(() =>
-      readCachedInstructions(walletAddress, sourceCurrency),
+      readCachedInstructions(walletAddress, sourceCurrency, destination),
     );
   const [revalidateCount, setRevalidateCount] = useState(0);
   const [autorampId, setAutorampId] = useState<string | null>(null);
   const [autorampStatus, setAutorampStatus] = useState<string | null>(() =>
     walletAddress
-      ? (findUsableAutoramp(readAutoramps(), walletAddress, sourceCurrency)
-          ?.status ?? null)
+      ? (findUsableAutoramp(readAutoramps(), walletAddress, {
+          sourceCurrency,
+          destination,
+        })?.status ?? null)
       : null,
   );
   const [transactionStatus, setTransactionStatus] = useState<string | null>(
@@ -340,7 +351,9 @@ const VbaDetails = () => {
   const pixFetchTraceIdRef = useRef<string | null>(null);
   const pixFetchTraceSettledRef = useRef(false);
   const transactionsFetchedForRef = useRef<string | null>(null);
-  const accountKey = `${walletAddress ?? ''}:${sourceCurrency ?? ''}`;
+  const accountKey = `${walletAddress ?? ''}:${sourceCurrency ?? ''}:${
+    destination?.token ?? ''
+  }:${destination?.blockchain ?? ''}`;
   const accountKeyRef = useRef(accountKey);
   const [stateAccountKey, setStateAccountKey] = useState(accountKey);
 
@@ -382,15 +395,16 @@ const VbaDetails = () => {
       if (!walletAddress) {
         return;
       }
-      const requestKey = `${walletAddress}:${sourceCurrency ?? ''}`;
+      const requestKey = `${walletAddress}:${sourceCurrency ?? ''}:${
+        destination?.token ?? ''
+      }:${destination?.blockchain ?? ''}`;
       const stillCurrent = () =>
         isMountedRef.current && accountKeyRef.current === requestKey;
       const ramps = Engine.context.RampsController as DepositRamps;
-      let autoramp = findUsableAutoramp(
-        readAutoramps(),
-        walletAddress,
+      let autoramp = findUsableAutoramp(readAutoramps(), walletAddress, {
         sourceCurrency,
-      );
+        destination,
+      });
       // An Approved account from before currency was stored must be refreshed
       // before it can satisfy this fiat. Otherwise a BRL account is reused for USD.
       if (
@@ -404,11 +418,10 @@ const VbaDetails = () => {
         if (!stillCurrent()) {
           return;
         }
-        autoramp = findUsableAutoramp(
-          readAutoramps(),
-          walletAddress,
+        autoramp = findUsableAutoramp(readAutoramps(), walletAddress, {
           sourceCurrency,
-        );
+          destination,
+        });
       }
       if (!autoramp) {
         if (!sourceCurrency) {
@@ -422,11 +435,10 @@ const VbaDetails = () => {
           );
           return;
         }
-        const outcome = await ensureMusdAutoramp(
-          walletAddress,
-          sourceCurrency,
-          { replaceTerminal },
-        );
+        const outcome = await ensureAutoramp(walletAddress, sourceCurrency, {
+          destination,
+          replaceTerminal,
+        });
         if (!stillCurrent()) {
           return;
         }
@@ -453,11 +465,10 @@ const VbaDetails = () => {
           );
           return;
         }
-        autoramp = findUsableAutoramp(
-          readAutoramps(),
-          walletAddress,
+        autoramp = findUsableAutoramp(readAutoramps(), walletAddress, {
           sourceCurrency,
-        );
+          destination,
+        });
         if (!autoramp) {
           setAwaitingProviderApproval(outcome === 'awaiting_provider');
           setAutorampId(null);
@@ -532,8 +543,10 @@ const VbaDetails = () => {
           // this request was in flight (for example by a background hydrate).
           // Poll again right away instead of showing details for it.
           if (
-            findUsableAutoramp(readAutoramps(), walletAddress, sourceCurrency)
-              ?.id !== autoramp.id
+            findUsableAutoramp(readAutoramps(), walletAddress, {
+              sourceCurrency,
+              destination,
+            })?.id !== autoramp.id
           ) {
             setRevalidateCount((count) => count + 1);
             return;
@@ -599,6 +612,7 @@ const VbaDetails = () => {
     },
     [
       debugEnabled,
+      destination,
       finishPixFetchTrace,
       navigation,
       sourceCurrency,
@@ -607,7 +621,9 @@ const VbaDetails = () => {
   );
 
   useEffect(() => {
-    const nextKey = `${walletAddress ?? ''}:${sourceCurrency ?? ''}`;
+    const nextKey = `${walletAddress ?? ''}:${sourceCurrency ?? ''}:${
+      destination?.token ?? ''
+    }:${destination?.blockchain ?? ''}`;
     if (accountKeyRef.current === nextKey) {
       return;
     }
@@ -618,17 +634,21 @@ const VbaDetails = () => {
     // A reused route or an account switch must not keep the previous details.
     pollingDoneRef.current = false;
     transactionsFetchedForRef.current = null;
-    setInstructions(readCachedInstructions(walletAddress, sourceCurrency));
+    setInstructions(
+      readCachedInstructions(walletAddress, sourceCurrency, destination),
+    );
     setLoadError(false);
     setAwaitingProviderApproval(false);
     setAutorampId(null);
     setAutorampStatus(
       walletAddress
-        ? (findUsableAutoramp(readAutoramps(), walletAddress, sourceCurrency)
-            ?.status ?? null)
+        ? (findUsableAutoramp(readAutoramps(), walletAddress, {
+            sourceCurrency,
+            destination,
+          })?.status ?? null)
         : null,
     );
-  }, [finishPixFetchTrace, sourceCurrency, walletAddress]);
+  }, [destination, finishPixFetchTrace, sourceCurrency, walletAddress]);
 
   // Opening from Money can skip the loading screen, so hydrate may land after
   // details are shown. When it changes the usable autoramp (Rejected,
@@ -644,11 +664,10 @@ const VbaDetails = () => {
           | { autoramps?: AutorampCursor[] }
           | undefined
       )?.autoramps ?? [];
-    const autoramp = findUsableAutoramp(
-      autoramps,
-      walletAddress,
+    const autoramp = findUsableAutoramp(autoramps, walletAddress, {
       sourceCurrency,
-    );
+      destination,
+    });
     return autoramp ? `${autoramp.id}:${autoramp.status}` : '';
   });
   const lastUsableAutorampRef = useRef({ accountKey, usableAutorampKey });
@@ -662,12 +681,20 @@ const VbaDetails = () => {
     ) {
       return;
     }
-    setInstructions(readCachedInstructions(walletAddress, sourceCurrency));
+    setInstructions(
+      readCachedInstructions(walletAddress, sourceCurrency, destination),
+    );
     if (pollingDoneRef.current) {
       pollingDoneRef.current = false;
       setRevalidateCount((count) => count + 1);
     }
-  }, [accountKey, sourceCurrency, usableAutorampKey, walletAddress]);
+  }, [
+    accountKey,
+    destination,
+    sourceCurrency,
+    usableAutorampKey,
+    walletAddress,
+  ]);
 
   useEffect(() => {
     if (networkTier === 'NONE') {

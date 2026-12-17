@@ -51,11 +51,9 @@ import {
   applyVbaDevOverrides,
   getVbaKycStatusOverride,
 } from '../vbaDevOverrides';
-import {
-  findUsableAutoramp,
-  isMusdSetupUnavailable,
-} from '../ensureMusdAutoramp';
-import { selectVbaMarket } from '../vbaMarket';
+import { findUsableAutoramp, isSetupUnavailable } from '../ensureAutoramp';
+import { getVbaAutorampDestination } from '../autorampDestination';
+import { readVbaMarket, selectVbaMarket } from '../vbaMarket';
 import { startVbaKycSession } from '../vbaKycSession';
 import { VBA_KYC_VENDOR } from '../constants';
 import type { VbaSourceCurrency } from '../../../../../../util/region/getVbaSourceCurrency';
@@ -356,10 +354,17 @@ export const openVbaEntry = (
   );
   if (walletAddress && canOpenPersistedVbaDetails()) {
     openCompletedVbaAccount(navigation);
+    const market = readVbaMarket();
     Engine.context.RampsController.hydrateVbaOnboarding({
       walletAddress,
       refreshKyc: true,
       refreshAutoramps: true,
+      ...(market
+        ? {
+            sourceCurrency: market.currency,
+            destination: getVbaAutorampDestination(market.currency),
+          }
+        : {}),
     }).catch((error: unknown) => {
       Logger.error(error as Error, {
         tags: { feature: 'vba-onboarding' },
@@ -582,7 +587,11 @@ const isAccountSetupUnavailable = async (
   try {
     const market = selectVbaMarket(ReduxService.store.getState());
     return market
-      ? await isMusdSetupUnavailable(walletAddress, market.currency)
+      ? await isSetupUnavailable(
+          walletAddress,
+          market.currency,
+          getVbaAutorampDestination(market.currency),
+        )
       : false;
   } catch (error) {
     Logger.error(error as Error, {
@@ -600,8 +609,9 @@ const isAccountSetupUnavailable = async (
  * Resumes a persisted KYC session, hydrates VBA onboarding facts, and picks
  * the next destination. Does not navigate, sign, or create an autoramp. A
  * missing wallet, a failed session resume, or a thrown hydrate returns
- * `{ status: 'error' }`. A verified customer who is not offered mUSD goes
- * straight to the unavailable screen instead of Identity verified.
+ * `{ status: 'error' }`. A verified customer whose market destination is not
+ * covered by the standing delegation, or is not offered, goes straight to the
+ * unavailable screen instead of Identity verified.
  *
  * @param source - Caller/entry point for error telemetry.
  */
@@ -620,11 +630,18 @@ export const resolveVbaOnboarding = async (
 
     await resumePersistedKycSession();
 
+    const market = readVbaMarket();
     const accountSnapshot = applyVbaDevOverrides(
       await Engine.context.RampsController.hydrateVbaOnboarding({
         walletAddress,
         refreshKyc: true,
         refreshAutoramps: true,
+        ...(market
+          ? {
+              sourceCurrency: market.currency,
+              destination: getVbaAutorampDestination(market.currency),
+            }
+          : {}),
       }),
     );
     if (
@@ -669,11 +686,11 @@ export const resolveVbaOnboarding = async (
           walletAddress,
         ),
       );
-    const isSetupUnavailable =
+    const setupUnavailable =
       funnelDestination === 'identityVerified' &&
       (await isAccountSetupUnavailable(walletAddress, snapshot, source));
     let destinationId: VbaOnboardingDestinationId = funnelDestination;
-    if (isSetupUnavailable) {
+    if (setupUnavailable) {
       destinationId = ACCOUNT_CREATE_ERROR_DESTINATION.unavailable;
     } else if (hasExistingAccount) {
       destinationId = 'complete';

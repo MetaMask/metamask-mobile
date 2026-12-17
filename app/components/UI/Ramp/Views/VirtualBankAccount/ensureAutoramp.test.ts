@@ -1,16 +1,17 @@
-import { buildMusdAutorampRequest } from '@metamask/ramps-controller';
+import { buildAutorampRequest } from '@metamask/ramps-controller';
 import Engine from '../../../../../core/Engine';
 import { flushPromises } from '../../../../../util/test/utils';
 import { trackVbaEvent } from './vbaAnalytics';
 import {
-  ensureMusdAutoramp,
+  ensureAutoramp,
   findUsableAutoramp,
-  isMusdSetupUnavailable,
-  resetMusdAutorampSetupGuard,
-} from './ensureMusdAutoramp';
+  isSetupUnavailable,
+  resetAutorampSetupGuard,
+} from './ensureAutoramp';
 import Logger from '../../../../../util/Logger';
 import { TraceName } from '../../../../../util/trace';
 import { endVbaCufChildTrace, startVbaCufChildTrace } from './vbaCufTrace';
+import { hasDestinationDelegation } from './autorampDelegation';
 
 const mockHydrate = jest.fn();
 const mockRegister = jest.fn();
@@ -33,7 +34,7 @@ jest.mock('../../../../../core/Engine', () => ({
 
 jest.mock('@metamask/ramps-controller', () => ({
   ...jest.requireActual('@metamask/ramps-controller'),
-  getMusdAutorampDepositRailReadiness: (...args: unknown[]) =>
+  getAutorampDepositRailReadiness: (...args: unknown[]) =>
     mockRailReadiness(...args),
 }));
 
@@ -43,6 +44,9 @@ const ABILITIES = {
   currencies: [],
   blocking_abilities: {},
 };
+
+const MUSD_ON_MONAD = { token: 'mUSD', blockchain: 'Monad' } as const;
+const USDC_ON_MONAD = { token: 'USDC', blockchain: 'Monad' } as const;
 
 jest.mock('./vbaAnalytics', () => ({
   ...jest.requireActual('./vbaAnalytics'),
@@ -57,9 +61,13 @@ jest.mock('./vbaCufTrace', () => ({
   startVbaCufChildTrace: jest.fn(() => 'autoramp-setup-id'),
   endVbaCufChildTrace: jest.fn(),
 }));
+jest.mock('./autorampDelegation', () => ({
+  hasDestinationDelegation: jest.fn(),
+}));
 
 const mockStartVbaCufChildTrace = jest.mocked(startVbaCufChildTrace);
 const mockEndVbaCufChildTrace = jest.mocked(endVbaCufChildTrace);
+const mockHasDestinationDelegation = jest.mocked(hasDestinationDelegation);
 
 const setAutoramps = (
   autoramps: {
@@ -67,6 +75,8 @@ const setAutoramps = (
     walletAddress: string;
     status: string;
     depositRailsSummary?: { currency?: string };
+    sourceCurrency?: string;
+    destination?: { token: string; blockchain: string };
   }[],
 ) => {
   (
@@ -76,16 +86,17 @@ const setAutoramps = (
   ).autoramps = autoramps;
 };
 
-describe('ensureMusdAutoramp', () => {
+describe('ensureAutoramp', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    resetMusdAutorampSetupGuard();
+    resetAutorampSetupGuard();
     setAutoramps([]);
     mockHydrate.mockResolvedValue({ autorampStatus: 'needs_source_currency' });
     mockRegister.mockResolvedValue({ type: 'alreadyRegistered' });
     mockCreate.mockResolvedValue({ id: 'ar-new', status: 'Created' });
     mockRefreshCustomerAbilities.mockResolvedValue(ABILITIES);
     mockRailReadiness.mockReturnValue('active');
+    mockHasDestinationDelegation.mockReturnValue(true);
   });
 
   it('waits for MoonPay after KYC, then registers and creates once', async () => {
@@ -99,7 +110,7 @@ describe('ensureMusdAutoramp', () => {
         kycStatus: 'approved',
       });
 
-    await expect(ensureMusdAutoramp('0xabc', 'BRL')).resolves.toBe(
+    await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe(
       'awaiting_provider',
     );
     expect(mockStartVbaCufChildTrace).toHaveBeenCalledWith(
@@ -112,29 +123,68 @@ describe('ensureMusdAutoramp', () => {
     );
     expect(mockCreate).not.toHaveBeenCalled();
 
-    await expect(ensureMusdAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
+    await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
     expect(mockRegister).toHaveBeenCalledWith({ address: '0xabc' });
     expect(mockCreate).toHaveBeenCalledTimes(1);
     expect(mockCreate).toHaveBeenCalledWith(
-      buildMusdAutorampRequest('0xabc', 'BRL'),
+      buildAutorampRequest('0xabc', 'BRL', MUSD_ON_MONAD),
     );
   });
 
-  it.each(['USD', 'BRL', 'EUR'] as const)(
-    'creates the autoramp in %s',
-    async (currency) => {
-      await expect(ensureMusdAutoramp('0xabc', currency)).resolves.toBe(
-        'ready',
-      );
+  it.each([
+    ['USD', 'mUSD on Monad', MUSD_ON_MONAD],
+    ['BRL', 'mUSD on Monad', MUSD_ON_MONAD],
+    ['EUR', 'USDC on Monad', USDC_ON_MONAD],
+  ] as const)(
+    'creates the autoramp in %s to %s',
+    async (currency, _destinationLabel, destination) => {
+      await expect(ensureAutoramp('0xabc', currency)).resolves.toBe('ready');
 
-      expect(mockRailReadiness).toHaveBeenCalledWith(ABILITIES, currency);
+      expect(mockRailReadiness).toHaveBeenCalledWith(
+        ABILITIES,
+        currency,
+        destination,
+      );
+      expect(mockHydrate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceCurrency: currency,
+          destination,
+        }),
+      );
       expect(mockCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           source_currencies: [{ type: 'Fiat', code: currency }],
+          destination_currency: { type: 'Crypto', ...destination },
         }),
       );
     },
   );
+
+  it('does not share one run between two destinations for one fiat', async () => {
+    const releases: ((value: unknown) => void)[] = [];
+    mockCreate.mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          releases.push(resolve);
+        }),
+    );
+
+    const usdc = ensureAutoramp('0xabc', 'EUR', {
+      destination: USDC_ON_MONAD,
+    });
+    const musd = ensureAutoramp('0xabc', 'EUR', {
+      destination: MUSD_ON_MONAD,
+    });
+    await flushPromises();
+
+    expect(mockHydrate).toHaveBeenCalledTimes(2);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    releases.forEach((release) => release({ id: 'ar-new', status: 'Created' }));
+    await expect(Promise.all([usdc, musd])).resolves.toEqual([
+      'ready',
+      'ready',
+    ]);
+  });
 
   it('shares one create across overlapping calls', async () => {
     let releaseCreate: (value: unknown) => void = () => undefined;
@@ -145,8 +195,8 @@ describe('ensureMusdAutoramp', () => {
         }),
     );
 
-    const first = ensureMusdAutoramp('0xabc', 'BRL');
-    const second = ensureMusdAutoramp('0xABC', 'BRL');
+    const first = ensureAutoramp('0xabc', 'BRL');
+    const second = ensureAutoramp('0xABC', 'BRL');
     await flushPromises();
 
     expect(mockHydrate).toHaveBeenCalledTimes(1);
@@ -161,7 +211,7 @@ describe('ensureMusdAutoramp', () => {
   it('skips create when a usable autoramp exists', async () => {
     setAutoramps([{ walletAddress: '0xabc', status: 'Authorized' }]);
 
-    await expect(ensureMusdAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
+    await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
     expect(mockHydrate).not.toHaveBeenCalled();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -176,11 +226,33 @@ describe('ensureMusdAutoramp', () => {
     ]);
     mockHydrate.mockResolvedValue({ autorampStatus: 'ready' });
 
-    await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe('ready');
+    await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe('ready');
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         source_currencies: [{ type: 'Fiat', code: 'USD' }],
+        destination_currency: { type: 'Crypto', ...MUSD_ON_MONAD },
+      }),
+    );
+  });
+
+  it('creates a EUR route when the stored EUR route funds another token', async () => {
+    setAutoramps([
+      {
+        walletAddress: '0xabc',
+        status: 'Approved',
+        sourceCurrency: 'EUR',
+        destination: MUSD_ON_MONAD,
+      },
+    ]);
+    mockHydrate.mockResolvedValue({ autorampStatus: 'ready' });
+
+    await expect(ensureAutoramp('0xabc', 'EUR')).resolves.toBe('ready');
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source_currencies: [{ type: 'Fiat', code: 'EUR' }],
+        destination_currency: { type: 'Crypto', ...USDC_ON_MONAD },
       }),
     );
   });
@@ -188,7 +260,7 @@ describe('ensureMusdAutoramp', () => {
   it('does not create again when the usable autoramp has no currency yet', async () => {
     setAutoramps([{ walletAddress: '0xabc', status: 'Created' }]);
 
-    await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe('ready');
+    await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe('ready');
 
     expect(mockHydrate).not.toHaveBeenCalled();
     expect(mockCreate).not.toHaveBeenCalled();
@@ -204,7 +276,104 @@ describe('ensureMusdAutoramp', () => {
       },
     ];
 
-    expect(findUsableAutoramp(autoramps, '0xabc', 'USD')).toBe(autoramps[1]);
+    expect(
+      findUsableAutoramp(autoramps, '0xabc', { sourceCurrency: 'USD' }),
+    ).toBe(autoramps[1]);
+  });
+
+  describe('route matching', () => {
+    it('matches a stored route equal to the requested one', () => {
+      const stored = {
+        walletAddress: '0xabc',
+        status: 'Approved',
+        sourceCurrency: 'EUR',
+        destination: USDC_ON_MONAD,
+      };
+
+      expect(
+        findUsableAutoramp([stored], '0xabc', {
+          sourceCurrency: 'EUR',
+          destination: USDC_ON_MONAD,
+        }),
+      ).toBe(stored);
+    });
+
+    it('rejects a stored route on another fiat', () => {
+      const stored = {
+        walletAddress: '0xabc',
+        status: 'Approved',
+        sourceCurrency: 'BRL',
+        destination: MUSD_ON_MONAD,
+      };
+
+      expect(
+        findUsableAutoramp([stored], '0xabc', {
+          sourceCurrency: 'EUR',
+          destination: USDC_ON_MONAD,
+        }),
+      ).toBeUndefined();
+    });
+
+    it('rejects a stored route on another destination for the same fiat', () => {
+      const stored = {
+        walletAddress: '0xabc',
+        status: 'Approved',
+        sourceCurrency: 'EUR',
+        destination: MUSD_ON_MONAD,
+      };
+
+      expect(
+        findUsableAutoramp([stored], '0xabc', {
+          sourceCurrency: 'EUR',
+          destination: USDC_ON_MONAD,
+        }),
+      ).toBeUndefined();
+    });
+
+    it('matches a stored row whose route is unknown', () => {
+      const stored = { walletAddress: '0xabc', status: 'Created' };
+
+      expect(
+        findUsableAutoramp([stored], '0xabc', {
+          sourceCurrency: 'EUR',
+          destination: USDC_ON_MONAD,
+        }),
+      ).toBe(stored);
+    });
+
+    it('prefers an exact route over an earlier row with an unknown route', () => {
+      const unknown = { walletAddress: '0xabc', status: 'Approved' };
+      const exact = {
+        walletAddress: '0xabc',
+        status: 'Approved',
+        sourceCurrency: 'EUR',
+        destination: USDC_ON_MONAD,
+      };
+
+      expect(
+        findUsableAutoramp([unknown, exact], '0xabc', {
+          sourceCurrency: 'EUR',
+          destination: USDC_ON_MONAD,
+        }),
+      ).toBe(exact);
+    });
+
+    it('returns the first usable row when no route is requested', () => {
+      const first = {
+        walletAddress: '0xabc',
+        status: 'Approved',
+        sourceCurrency: 'BRL',
+        destination: MUSD_ON_MONAD,
+      };
+      const second = {
+        walletAddress: '0xabc',
+        status: 'Approved',
+        sourceCurrency: 'EUR',
+        destination: USDC_ON_MONAD,
+      };
+
+      expect(findUsableAutoramp([first, second], '0xabc')).toBe(first);
+    });
   });
 
   it.each(['RegistrationFailed', 'AuthorizationFailed'] as const)(
@@ -218,7 +387,7 @@ describe('ensureMusdAutoramp', () => {
         },
       ]);
 
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toEqual(
+      await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
         expect.objectContaining({
           result: { kind: 'fiat', status },
         }),
@@ -231,7 +400,7 @@ describe('ensureMusdAutoramp', () => {
   it('does not let a failed autoramp with no currency block another fiat', async () => {
     setAutoramps([{ walletAddress: '0xabc', status: 'RegistrationFailed' }]);
 
-    await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe('ready');
+    await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe('ready');
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -239,6 +408,21 @@ describe('ensureMusdAutoramp', () => {
       }),
     );
   });
+
+  it.each(['RegistrationFailed', 'AuthorizationFailed'] as const)(
+    'surfaces an existing %s autoramp that names only its sourceCurrency',
+    async (status) => {
+      setAutoramps([{ walletAddress: '0xabc', status, sourceCurrency: 'BRL' }]);
+
+      await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
+        expect.objectContaining({
+          result: { kind: 'fiat', status },
+        }),
+      );
+      expect(mockHydrate).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not treat a rejected BRL autoramp as terminal for a USD request', async () => {
     setAutoramps([
@@ -249,7 +433,7 @@ describe('ensureMusdAutoramp', () => {
       },
     ]);
 
-    await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe('ready');
+    await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe('ready');
 
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
@@ -268,14 +452,23 @@ describe('ensureMusdAutoramp', () => {
       },
     ]);
 
-    await expect(ensureMusdAutoramp('0xabc', 'BRL')).resolves.toBe('terminal');
+    await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('terminal');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not replace a rejected route named only by sourceCurrency', async () => {
+    setAutoramps([
+      { walletAddress: '0xabc', status: 'Rejected', sourceCurrency: 'BRL' },
+    ]);
+
+    await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('terminal');
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it('does not let a rejected autoramp with no currency block another fiat', async () => {
     setAutoramps([{ walletAddress: '0xabc', status: 'Rejected' }]);
 
-    await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe('ready');
+    await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe('ready');
 
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
@@ -284,7 +477,7 @@ describe('ensureMusdAutoramp', () => {
     setAutoramps([{ walletAddress: '0xabc', status: 'Rejected' }]);
 
     await expect(
-      ensureMusdAutoramp('0xabc', 'BRL', { replaceTerminal: true }),
+      ensureAutoramp('0xabc', 'BRL', { replaceTerminal: true }),
     ).resolves.toBe('ready');
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
@@ -295,7 +488,7 @@ describe('ensureMusdAutoramp', () => {
     });
     mockRegister.mockResolvedValue({ type: 'lookupUnavailable' });
 
-    await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toEqual(
+    await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
       expect.objectContaining({
         result: { kind: 'unknown' },
       }),
@@ -306,7 +499,7 @@ describe('ensureMusdAutoramp', () => {
   it('surfaces an account-creation error when create throws', async () => {
     mockCreate.mockRejectedValue(new Error('create failed'));
 
-    await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toEqual(
+    await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
       expect.objectContaining({
         result: { kind: 'unknown' },
       }),
@@ -316,26 +509,73 @@ describe('ensureMusdAutoramp', () => {
   it('preserves an HTTP 500 account-creation error', async () => {
     mockCreate.mockRejectedValue({ httpStatus: 500 });
 
-    await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toEqual(
+    await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
       expect.objectContaining({
         result: { kind: 'http', status: 500 },
       }),
     );
   });
 
+  describe('delegation gate', () => {
+    it('does not send a EUR create the standing delegation does not cover', async () => {
+      mockHasDestinationDelegation.mockReturnValue(false);
+
+      await expect(ensureAutoramp('0xabc', 'EUR')).rejects.toEqual(
+        expect.objectContaining({ result: { kind: 'unavailable' } }),
+      );
+
+      expect(mockHasDestinationDelegation).toHaveBeenCalledWith(USDC_ON_MONAD);
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(trackVbaEvent).toHaveBeenCalledTimes(1);
+      const [event, buildProperties] = jest.mocked(trackVbaEvent).mock.calls[0];
+      expect(event).toMatchObject({
+        category: 'Money VBA Autoramp Create Updated',
+      });
+      expect(buildProperties()).toMatchObject({
+        status: 'failed',
+        failure_reason: 'vba_token_unavailable',
+        currency_source: 'EUR',
+      });
+    });
+
+    it('creates EUR in USDC once the destination is covered', async () => {
+      mockHasDestinationDelegation.mockReturnValue(true);
+
+      await expect(ensureAutoramp('0xabc', 'EUR')).resolves.toBe('ready');
+
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source_currencies: [{ type: 'Fiat', code: 'EUR' }],
+          destination_currency: { type: 'Crypto', ...USDC_ON_MONAD },
+        }),
+      );
+    });
+
+    it('lets BRL create once its mUSD destination is covered', async () => {
+      await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
+
+      expect(mockHasDestinationDelegation).toHaveBeenCalledWith(MUSD_ON_MONAD);
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('deposit rail check', () => {
     it('reads the rail from the refreshed abilities before creating', async () => {
-      await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe('ready');
+      await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe('ready');
 
       expect(mockRefreshCustomerAbilities).toHaveBeenCalledTimes(1);
-      expect(mockRailReadiness).toHaveBeenCalledWith(ABILITIES, 'USD');
+      expect(mockRailReadiness).toHaveBeenCalledWith(
+        ABILITIES,
+        'USD',
+        MUSD_ON_MONAD,
+      );
       expect(mockCreate).toHaveBeenCalledTimes(1);
     });
 
     it('waits instead of creating while the rail is pending', async () => {
       mockRailReadiness.mockReturnValue('pending');
 
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).resolves.toBe(
+      await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe(
         'awaiting_provider',
       );
       expect(mockCreate).not.toHaveBeenCalled();
@@ -346,10 +586,10 @@ describe('ensureMusdAutoramp', () => {
         .mockReturnValueOnce('pending')
         .mockReturnValueOnce('active');
 
-      await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe(
+      await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe(
         'awaiting_provider',
       );
-      await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe('ready');
+      await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe('ready');
       expect(mockCreate).toHaveBeenCalledTimes(1);
     });
 
@@ -364,7 +604,7 @@ describe('ensureMusdAutoramp', () => {
       mockHydrate.mockResolvedValue({ autorampStatus: 'ready' });
       mockRailReadiness.mockReturnValue('pending');
 
-      await expect(ensureMusdAutoramp('0xabc', 'USD')).resolves.toBe(
+      await expect(ensureAutoramp('0xabc', 'USD')).resolves.toBe(
         'awaiting_provider',
       );
       expect(mockCreate).not.toHaveBeenCalled();
@@ -373,7 +613,7 @@ describe('ensureMusdAutoramp', () => {
     it('surfaces a 422 account-creation error without creating when the rail is blocked', async () => {
       mockRailReadiness.mockReturnValue('blocked');
 
-      await expect(ensureMusdAutoramp('0xabc', 'USD')).rejects.toEqual(
+      await expect(ensureAutoramp('0xabc', 'USD')).rejects.toEqual(
         expect.objectContaining({
           result: { kind: 'http', status: 422 },
         }),
@@ -384,7 +624,7 @@ describe('ensureMusdAutoramp', () => {
     it('tracks a blocked rail as a failed create', async () => {
       mockRailReadiness.mockReturnValue('blocked');
 
-      await expect(ensureMusdAutoramp('0xabc', 'USD')).rejects.toBeDefined();
+      await expect(ensureAutoramp('0xabc', 'USD')).rejects.toBeDefined();
 
       expect(trackVbaEvent).toHaveBeenCalledTimes(1);
       const [event, buildProperties] = jest.mocked(trackVbaEvent).mock.calls[0];
@@ -401,7 +641,7 @@ describe('ensureMusdAutoramp', () => {
     it('fails as unavailable without creating when mUSD is not offered', async () => {
       mockRailReadiness.mockReturnValue('unavailable');
 
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toEqual(
+      await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
         expect.objectContaining({ result: { kind: 'unavailable' } }),
       );
       expect(mockCreate).not.toHaveBeenCalled();
@@ -410,7 +650,7 @@ describe('ensureMusdAutoramp', () => {
     it('tracks mUSD not being offered with its own failure reason', async () => {
       mockRailReadiness.mockReturnValue('unavailable');
 
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toBeDefined();
+      await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toBeDefined();
 
       expect(trackVbaEvent).toHaveBeenCalledTimes(1);
       const [event, buildProperties] = jest.mocked(trackVbaEvent).mock.calls[0];
@@ -434,7 +674,7 @@ describe('ensureMusdAutoramp', () => {
         ),
       );
 
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toEqual(
+      await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
         expect.objectContaining({ result: { kind: 'unavailable' } }),
       );
       expect(trackVbaEvent).toHaveBeenCalledTimes(1);
@@ -449,8 +689,8 @@ describe('ensureMusdAutoramp', () => {
         .mockReturnValueOnce('unavailable')
         .mockReturnValueOnce('active');
 
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toBeDefined();
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
+      await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toBeDefined();
+      await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
 
       expect(mockCreate).toHaveBeenCalledTimes(1);
     });
@@ -458,7 +698,7 @@ describe('ensureMusdAutoramp', () => {
     it('does not track while the rail is pending', async () => {
       mockRailReadiness.mockReturnValue('pending');
 
-      await ensureMusdAutoramp('0xabc', 'USD');
+      await ensureAutoramp('0xabc', 'USD');
 
       expect(trackVbaEvent).not.toHaveBeenCalled();
     });
@@ -466,7 +706,7 @@ describe('ensureMusdAutoramp', () => {
     it('creates as before when the abilities refresh fails', async () => {
       mockRefreshCustomerAbilities.mockRejectedValue(new Error('404'));
 
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
+      await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('ready');
       expect(mockRailReadiness).not.toHaveBeenCalled();
       expect(mockCreate).toHaveBeenCalledTimes(1);
       expect(Logger.error).toHaveBeenCalledWith(
@@ -486,7 +726,7 @@ describe('ensureMusdAutoramp', () => {
     async (status) => {
       mockCreate.mockResolvedValue({ id: 'ar-new', status });
 
-      await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toEqual(
+      await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
         expect.objectContaining({
           result: { kind: 'fiat', status },
         }),
@@ -503,7 +743,7 @@ describe('ensureMusdAutoramp', () => {
   );
 
   it('tracks a succeeded create with the autoramp id and destination', async () => {
-    await ensureMusdAutoramp('0xabc', 'BRL');
+    await ensureAutoramp('0xabc', 'BRL');
 
     expect(trackVbaEvent).toHaveBeenCalledTimes(1);
     const [event, buildProperties] = jest.mocked(trackVbaEvent).mock.calls[0];
@@ -522,7 +762,7 @@ describe('ensureMusdAutoramp', () => {
   it('tracks a failed create once with a failure reason', async () => {
     mockCreate.mockRejectedValue(new Error('create failed'));
 
-    await expect(ensureMusdAutoramp('0xabc', 'BRL')).rejects.toEqual(
+    await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
       expect.objectContaining({
         result: { kind: 'unknown' },
       }),
@@ -542,25 +782,30 @@ describe('ensureMusdAutoramp', () => {
   it('does not track when no create call is made', async () => {
     setAutoramps([{ id: 'ar-1', walletAddress: '0xabc', status: 'Approved' }]);
 
-    await ensureMusdAutoramp('0xabc', 'BRL');
+    await ensureAutoramp('0xabc', 'BRL');
 
     expect(trackVbaEvent).not.toHaveBeenCalled();
   });
 });
 
-describe('isMusdSetupUnavailable', () => {
+describe('isSetupUnavailable', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     setAutoramps([]);
     mockRefreshCustomerAbilities.mockResolvedValue(ABILITIES);
+    mockHasDestinationDelegation.mockReturnValue(true);
   });
 
   it('reports setup as unavailable and tracks it once when mUSD is not offered', async () => {
     mockRailReadiness.mockReturnValue('unavailable');
 
-    await expect(isMusdSetupUnavailable('0xabc', 'EUR')).resolves.toBe(true);
+    await expect(isSetupUnavailable('0xabc', 'EUR')).resolves.toBe(true);
 
-    expect(mockRailReadiness).toHaveBeenCalledWith(ABILITIES, 'EUR');
+    expect(mockRailReadiness).toHaveBeenCalledWith(
+      ABILITIES,
+      'EUR',
+      USDC_ON_MONAD,
+    );
     expect(trackVbaEvent).toHaveBeenCalledTimes(1);
     const [event, buildProperties] = jest.mocked(trackVbaEvent).mock.calls[0];
     expect(event).toMatchObject({
@@ -573,12 +818,29 @@ describe('isMusdSetupUnavailable', () => {
     });
   });
 
+  it('reports setup as unavailable and tracks it once when the delegation does not cover the destination', async () => {
+    mockHasDestinationDelegation.mockReturnValue(false);
+    mockRailReadiness.mockReturnValue('active');
+
+    await expect(isSetupUnavailable('0xabc', 'EUR')).resolves.toBe(true);
+
+    expect(mockHasDestinationDelegation).toHaveBeenCalledWith(USDC_ON_MONAD);
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
+    expect(trackVbaEvent).toHaveBeenCalledTimes(1);
+    const [, buildProperties] = jest.mocked(trackVbaEvent).mock.calls[0];
+    expect(buildProperties()).toMatchObject({
+      status: 'failed',
+      failure_reason: 'vba_token_unavailable',
+      currency_source: 'EUR',
+    });
+  });
+
   it.each(['active', 'pending', 'blocked'] as const)(
     'leaves a customer whose readiness is %s to account setup',
     async (readiness) => {
       mockRailReadiness.mockReturnValue(readiness);
 
-      await expect(isMusdSetupUnavailable('0xabc', 'EUR')).resolves.toBe(false);
+      await expect(isSetupUnavailable('0xabc', 'EUR')).resolves.toBe(false);
 
       expect(trackVbaEvent).not.toHaveBeenCalled();
     },
@@ -588,7 +850,7 @@ describe('isMusdSetupUnavailable', () => {
     mockRailReadiness.mockReturnValue('unavailable');
     mockRefreshCustomerAbilities.mockRejectedValue(new Error('offline'));
 
-    await expect(isMusdSetupUnavailable('0xabc', 'EUR')).resolves.toBe(false);
+    await expect(isSetupUnavailable('0xabc', 'EUR')).resolves.toBe(false);
 
     expect(trackVbaEvent).not.toHaveBeenCalled();
   });
@@ -597,7 +859,7 @@ describe('isMusdSetupUnavailable', () => {
     setAutoramps([{ walletAddress: '0xABC', status: 'Rejected' }]);
     mockRailReadiness.mockReturnValue('unavailable');
 
-    await expect(isMusdSetupUnavailable('0xabc', 'EUR')).resolves.toBe(false);
+    await expect(isSetupUnavailable('0xabc', 'EUR')).resolves.toBe(false);
 
     expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
   });
@@ -606,6 +868,6 @@ describe('isMusdSetupUnavailable', () => {
     setAutoramps([{ walletAddress: '0xdef', status: 'Approved' }]);
     mockRailReadiness.mockReturnValue('unavailable');
 
-    await expect(isMusdSetupUnavailable('0xabc', 'EUR')).resolves.toBe(true);
+    await expect(isSetupUnavailable('0xabc', 'EUR')).resolves.toBe(true);
   });
 });

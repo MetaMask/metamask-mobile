@@ -1,4 +1,5 @@
 import { createSelector } from 'reselect';
+import ReduxService from '../../../../../core/redux';
 import {
   selectMoneyMovementNeobank,
   selectNeobankMarkets,
@@ -33,3 +34,18 @@ export const selectVbaOfframpMarket = createSelector(
   ({ regionOverride }, markets, location): VbaMarket | undefined =>
     getVbaMarketForCountry(markets, regionOverride ?? location),
 );
+
+/**
+ * Market serving the user, for code that runs outside React. A store that
+ * cannot resolve one leaves the requested route unknown, which is what
+ * hydration assumed before the route was passed.
+ *
+ * @returns The open market serving the effective location, or undefined.
+ */
+export const readVbaMarket = (): VbaMarket | undefined => {
+  try {
+    return selectVbaMarket(ReduxService.store.getState());
+  } catch {
+    return undefined;
+  }
+};

@@ -17,16 +17,19 @@ import Logger from '../../../../../util/Logger';
 import { strings } from '../../../../../../locales/i18n';
 import {
   VBA_TEST_PIX_INSTRUCTIONS as pixInstructions,
+  VBA_TEST_SEPA_INSTRUCTIONS as eurSepaInstructions,
   VBA_TEST_US_BANK_INSTRUCTIONS as usBankInstructions,
 } from '../../../../../../tests/component-view/fixtures/vba';
 import {
   VBA_TEST_MUSD_ON_MONAD,
   VBA_TEST_USDC_ON_ETHEREUM,
+  VBA_TEST_USDC_ON_MONAD,
   vbaTestBrlAbilities,
+  vbaTestEurAbilities,
 } from '../../../../../../tests/component-view/presets/vba';
 import VbaDetails, { VbaDetailsSelectorsIDs } from './VbaDetails';
 import { VbaDepositDebugSelectorsIDs } from './VbaDepositDebugSheet';
-import { resetMusdAutorampSetupGuard } from './ensureMusdAutoramp';
+import { resetAutorampSetupGuard } from './ensureAutoramp';
 import {
   clearCachedDepositInstructions,
   getCachedDepositInstructions,
@@ -81,6 +84,11 @@ let mockDebugEnv: string | undefined;
 let mockHardwareTier: 'LOW' | 'MID' | 'HIGH' | null;
 let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | 'FAST_CELLULAR' | 'WIFI' | null;
 let mockCanGoBack = true;
+
+jest.mock('./autorampDelegation', () => ({
+  // TRAM-4578 replaces the mUSD-only standing delegation with a USDC one.
+  hasDestinationDelegation: jest.fn(() => true),
+}));
 
 jest.mock('./vbaAnalytics', () => ({
   ...jest.requireActual('./vbaAnalytics'),
@@ -243,6 +251,8 @@ interface TestAutoramp {
   walletAddress: string;
   status: string;
   depositRailsSummary?: { currency?: string };
+  sourceCurrency?: string;
+  destination?: { token: string; blockchain: string };
 }
 
 const approvedAutoramp: TestAutoramp = {
@@ -284,7 +294,7 @@ describe('VbaDetails', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockStartVbaCufChildTrace.mockReturnValue('vba-child-id');
-    resetMusdAutorampSetupGuard();
+    resetAutorampSetupGuard();
     // Region on the analytics events is read from the app store. Without one,
     // that read logs a missing-store error before it is swallowed.
     ReduxService.store = {
@@ -622,7 +632,7 @@ describe('VbaDetails', () => {
     expect(mockUseScreenPerformance).toHaveBeenCalledWith({
       config: VBA_SCREEN_PERFORMANCE_CONFIG,
       screenId: VBA_SCREEN_ID.ACCOUNT_DETAILS,
-      resetKey: '0xabc:BRL',
+      resetKey: '0xabc:BRL:mUSD:Monad',
       enabled: true,
       contentReady: true,
       contentState: VBA_SCREEN_CONTENT_STATE.POPULATED,
@@ -1592,6 +1602,43 @@ describe('VbaDetails', () => {
     });
   });
 
+  it('creates the EUR autoramp in USDC on Monad and shows its SEPA details', async () => {
+    setAutoramps([]);
+    mockLocation = 'DE';
+    mockHydrate.mockResolvedValue({ autorampStatus: 'needs_source_currency' });
+    mockRefreshCustomerAbilities.mockResolvedValue(
+      vbaTestEurAbilities([VBA_TEST_USDC_ON_MONAD]),
+    );
+    mockCreateAutoramp.mockImplementation(async () => {
+      setAutoramps([
+        {
+          id: 'ar-eur',
+          walletAddress: '0xabc',
+          status: 'Approved',
+          sourceCurrency: 'EUR',
+          destination: { token: 'USDC', blockchain: 'Monad' },
+          depositRailsSummary: { currency: 'EUR' },
+        },
+      ]);
+      return { id: 'ar-eur', walletAddress: '0xabc', status: 'Created' };
+    });
+    mockGetDepositInstructions.mockResolvedValue(eurSepaInstructions);
+
+    const { findByTestId } = renderWithProvider(<VbaDetails />);
+
+    expect(await findByTestId(VbaDetailsSelectorsIDs.IBAN)).toBeOnTheScreen();
+    expect(mockCreateAutoramp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source_currencies: [{ type: 'Fiat', code: 'EUR' }],
+        destination_currency: {
+          type: 'Crypto',
+          token: 'USDC',
+          blockchain: 'Monad',
+        },
+      }),
+    );
+  });
+
   it('refreshes an unlabeled approved account and creates USD when it is BRL', async () => {
     mockLocation = 'US';
     setAutoramps([{ id: 'ar-1', walletAddress: '0xabc', status: 'Approved' }]);
@@ -1685,7 +1732,7 @@ describe('VbaDetails', () => {
     expect(mockUseScreenPerformance).toHaveBeenCalledWith({
       config: VBA_SCREEN_PERFORMANCE_CONFIG,
       screenId: VBA_SCREEN_ID.ACCOUNT_DETAILS,
-      resetKey: '0xabc:USD',
+      resetKey: '0xabc:USD:mUSD:Monad',
       enabled: false,
       contentReady: false,
       contentState: VBA_SCREEN_CONTENT_STATE.EMPTY,
@@ -1804,7 +1851,7 @@ describe('VbaDetails', () => {
     expect(mockUseScreenPerformance).toHaveBeenCalledWith({
       config: VBA_SCREEN_PERFORMANCE_CONFIG,
       screenId: VBA_SCREEN_ID.ACCOUNT_DETAILS,
-      resetKey: '0xabc:BRL',
+      resetKey: '0xabc:BRL:mUSD:Monad',
       enabled: true,
       contentReady: true,
       contentState: VBA_SCREEN_CONTENT_STATE.ERROR,

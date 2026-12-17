@@ -34,6 +34,7 @@ import { buildVbaBaseProperties } from '../vbaAnalytics';
 import { TraceName } from '../../../../../../util/trace';
 import { endVbaCufChildTrace, startVbaCufChildTrace } from '../vbaCufTrace';
 import { VBA_CUF_END_REASON } from '../vbaCufTags';
+import { hasDestinationDelegation } from '../autorampDelegation';
 import { VBA_TEST_MUSD_ON_MONAD } from '../../../../../../../tests/component-view/presets/vba';
 import {
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
@@ -160,9 +161,13 @@ jest.mock('../vbaCufTrace', () => ({
   startVbaCufChildTrace: jest.fn(() => 'vba-hydrate-id'),
   endVbaCufChildTrace: jest.fn(),
 }));
+jest.mock('../autorampDelegation', () => ({
+  hasDestinationDelegation: jest.fn(),
+}));
 
 const mockStartVbaCufChildTrace = jest.mocked(startVbaCufChildTrace);
 const mockEndVbaCufChildTrace = jest.mocked(endVbaCufChildTrace);
+const mockHasDestinationDelegation = jest.mocked(hasDestinationDelegation);
 
 jest.mock('../../../../../../selectors/rampsController', () => ({
   findUsableVbaAutoramp: jest.requireActual(
@@ -1961,7 +1966,7 @@ describe('resolveVbaOnboarding', () => {
   });
 });
 
-describe('resolveVbaOnboarding when mUSD may not be offered', () => {
+describe('resolveVbaOnboarding when the destination may not be offered', () => {
   const devGlobal = globalThis as { __DEV__?: boolean };
   const approvedSnapshot = {
     ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
@@ -1974,6 +1979,10 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
   const euroOnramp = {
     currency: { type: 'Fiat', code: 'EUR' },
     flows: ['Onramp', 'Offramp'],
+  };
+  const usdcOnMonad = {
+    currency: { type: 'Crypto', token: 'USDC', blockchain: 'Monad' },
+    flows: ['Onramp'],
   };
   const abilities = ({
     sepa = 'Active',
@@ -2029,6 +2038,24 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
     mockHydrate.mockResolvedValue(approvedSnapshot);
     mockRefreshCustomerAbilities.mockResolvedValue(abilities());
     mockRampsState.autoramps = [];
+    mockHasDestinationDelegation.mockReturnValue(true);
+  });
+
+  it('opens the unavailable screen when the delegation does not cover the destination', async () => {
+    mockHasDestinationDelegation.mockReturnValue(false);
+    mockRefreshCustomerAbilities.mockResolvedValue(
+      abilities({ currencies: [euroOnramp, usdcOnMonad] }),
+    );
+
+    await expect(resolveDestination()).resolves.toBe(
+      'accountCreateUnavailable',
+    );
+
+    expect(mockHasDestinationDelegation).toHaveBeenCalledWith({
+      token: 'USDC',
+      blockchain: 'Monad',
+    });
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
   });
 
   it.each(['needs_wallet_registration', 'needs_source_currency'] as const)(
@@ -2066,8 +2093,8 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
 
   it.each([
     [
-      'mUSD is offered',
-      abilities({ currencies: [euroOnramp, VBA_TEST_MUSD_ON_MONAD] }),
+      'USDC is offered and the delegation covers it',
+      abilities({ currencies: [euroOnramp, usdcOnMonad] }),
     ],
     ['the rail is pending', abilities({ sepa: 'Pending' })],
     ['the rail is blocked', abilities({ sepa: 'Blocked' })],
@@ -2076,6 +2103,16 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
     mockRefreshCustomerAbilities.mockResolvedValue(customerAbilities);
 
     await expect(resolveDestination()).resolves.toBe('identityVerified');
+  });
+
+  it('opens the unavailable screen when EUR offers mUSD instead of USDC', async () => {
+    mockRefreshCustomerAbilities.mockResolvedValue(
+      abilities({ currencies: [euroOnramp, VBA_TEST_MUSD_ON_MONAD] }),
+    );
+
+    await expect(resolveDestination()).resolves.toBe(
+      'accountCreateUnavailable',
+    );
   });
 
   it('keeps Identity verified when abilities cannot be read', async () => {

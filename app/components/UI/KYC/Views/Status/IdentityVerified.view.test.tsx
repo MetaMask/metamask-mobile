@@ -23,7 +23,7 @@ import { VbaOnboardingRoutes } from '../../../Ramp/Views/VirtualBankAccount/rout
 import VbaDetails, {
   VbaDetailsSelectorsIDs,
 } from '../../../Ramp/Views/VirtualBankAccount/VbaDetails';
-import { resetMusdAutorampSetupGuard } from '../../../Ramp/Views/VirtualBankAccount/ensureMusdAutoramp';
+import { resetAutorampSetupGuard } from '../../../Ramp/Views/VirtualBankAccount/ensureAutoramp';
 import VbaChooseCurrency from '../../../Ramp/Views/VirtualBankAccount/VbaChooseCurrency';
 import { VbaChooseCurrencySelectorsIDs } from '../../../Ramp/Views/VirtualBankAccount/VbaChooseCurrency.testIds';
 import { KycIdentityVerifiedSelectorsIDs } from './IdentityVerified';
@@ -109,7 +109,7 @@ describeForPlatforms('KycIdentityVerified view', () => {
 
   beforeEach(() => {
     netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
-    resetMusdAutorampSetupGuard();
+    resetAutorampSetupGuard();
     ramps.state = { autoramps: [] };
     ramps.hydrateVbaOnboarding = jest
       .fn()

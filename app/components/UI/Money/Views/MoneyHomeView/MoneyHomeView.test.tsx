@@ -122,7 +122,7 @@ import {
   useVbaEligibility,
   type VbaEligibility,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility';
-import { useVbaMusdAvailability } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaMusdAvailability';
+import { useVbaAutorampAvailability } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaAutorampAvailability';
 import { GLASS_SURFACE_SHEEN_TEST_ID } from '../../../../../component-library/components-temp/BoxGlass';
 let mockIsMoneyGlass = false;
 jest.mock('../../../../hooks/useIsGlassSurfaceEnabled', () => ({
@@ -640,11 +640,11 @@ jest.mock(
   }),
 );
 
-const mockUseVbaMusdAvailability = jest.mocked(useVbaMusdAvailability);
+const mockUseVbaAutorampAvailability = jest.mocked(useVbaAutorampAvailability);
 jest.mock(
-  '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaMusdAvailability',
+  '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaAutorampAvailability',
   () => ({
-    useVbaMusdAvailability: jest.fn(),
+    useVbaAutorampAvailability: jest.fn(),
   }),
 );
 
@@ -1051,7 +1051,7 @@ describe('MoneyHomeView', () => {
       isLoading: false,
     });
     mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_NOT_ELIGIBLE);
-    mockUseVbaMusdAvailability.mockReturnValue({
+    mockUseVbaAutorampAvailability.mockReturnValue({
       isLoading: false,
       isUnavailable: false,
     });
@@ -1277,7 +1277,7 @@ describe('MoneyHomeView', () => {
       // Resolving approves KYC and learns mUSD is not offered, which on its
       // own would hide the card.
       mockUseVbaHomeCard.mockReturnValue({ type: 'identity_verified' });
-      mockUseVbaMusdAvailability.mockReturnValue({
+      mockUseVbaAutorampAvailability.mockReturnValue({
         isLoading: false,
         isUnavailable: true,
       });

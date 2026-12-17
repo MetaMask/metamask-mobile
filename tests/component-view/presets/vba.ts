@@ -79,6 +79,13 @@ export const VBA_TEST_MUSD_ON_MONAD: NeoBankCurrencyAbility = {
   counterparts: [],
 };
 
+/** Customer abilities entry for USDC on Monad, the EUR account's destination. */
+export const VBA_TEST_USDC_ON_MONAD: NeoBankCurrencyAbility = {
+  currency: { type: 'Crypto', token: 'USDC', blockchain: 'Monad' },
+  flows: ['Onramp'],
+  counterparts: [],
+};
+
 /** Customer abilities entry for a token other than mUSD on Monad. */
 export const VBA_TEST_USDC_ON_ETHEREUM: NeoBankCurrencyAbility = {
   currency: { type: 'Crypto', token: 'USDC', blockchain: 'Ethereum' },
@@ -99,6 +106,23 @@ export const vbaTestBrlAbilities = (
   pix: NeoBankAbilityStatus = 'Active',
 ): NeoBankCustomerAbilities => ({
   fiat_deposit: { brl: { pix, pix_thirdparty: pix } },
+  fiat_payout: {},
+  currencies,
+  blocking_abilities: {},
+});
+
+/**
+ * MoonPay customer abilities with a SEPA rail, listing `currencies`.
+ *
+ * @param currencies - Abilities `currencies` entries.
+ * @param sepa - Status of the SEPA rail.
+ * @returns Customer abilities for a EUR customer.
+ */
+export const vbaTestEurAbilities = (
+  currencies: NeoBankCurrencyAbility[],
+  sepa: NeoBankAbilityStatus = 'Active',
+): NeoBankCustomerAbilities => ({
+  fiat_deposit: { eur: { sepa } },
   fiat_payout: {},
   currencies,
   blocking_abilities: {},
