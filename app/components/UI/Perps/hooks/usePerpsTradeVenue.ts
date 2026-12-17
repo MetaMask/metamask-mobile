@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import type {
   PerpsMarketData,
@@ -30,12 +30,10 @@ export interface UsePerpsTradeVenueResult {
    */
   selectedVenueMarket: PerpsMarketData | undefined;
   /**
-   * Whether the "Trade on" selector shows: multi-provider mode is enabled and
-   * two or more venues list the market.
+   * Whether the "Trade on" row opens the venue picker: multi-provider mode is
+   * enabled and two or more venues list the market.
    */
   isSelectorVisible: boolean;
-  /** Applies a user selection. Only reachable while the selector is visible. */
-  selectVenue: (providerId: PerpsProviderType) => void;
   /**
    * The provider to pass to order placement. `undefined` when
    * multi-provider mode is off, so navigation falls back to the active
@@ -88,46 +86,19 @@ export function usePerpsTradeVenue({
 
   const isSelectorVisible = isMultiProviderEnabled && venues.length > 1;
 
-  // Key the explicit pick to the market and route. Never let a selection
-  // from the previous market reach order navigation during the render before
-  // an effect can reset state. Catalog refreshes may reorder venues without
-  // clobbering a valid pick; if the venue disappears, use the resolution order.
-  const [selection, setSelection] = useState<{
-    marketSymbol: string;
-    routeProviderId: PerpsProviderType | undefined;
-    providerId: PerpsProviderType;
-  } | null>(null);
-  // Clear the old choice after a route change so returning to the original
-  // market cannot revive it. The keyed check below already protects the
-  // first render, before this cleanup effect runs.
-  useEffect(() => {
-    setSelection(null);
-  }, [marketSymbol, routeProviderId]);
-  // A pick only counts for its own market and route. While venues are briefly
-  // empty it is kept.
-  const pickedVenueId =
-    selection?.marketSymbol === marketSymbol &&
-    selection.routeProviderId === routeProviderId &&
-    (venueIds.length === 0 || venueIds.includes(selection.providerId))
-      ? selection.providerId
-      : undefined;
-  // First that lists the market: the route param, then the routed row's own
-  // venue (a list filtered to one exchange), then the default.
+  // The route provider is the pick: a "Trade on" choice is written to the
+  // route, and a new market's route replaces it. First that lists the market:
+  // the route param, then the routed row's own venue (a list filtered to one
+  // exchange), then the default. While the catalog has no venues yet, keep the
+  // route's choice rather than dropping it.
   const tradeVenueId =
-    pickedVenueId ??
     [routeProviderId, routeVenueId, defaultProvider].find(
       (id) => id !== undefined && venueIds.includes(id),
     ) ??
     venueIds[0] ??
+    routeProviderId ??
     routeVenueId ??
     defaultProvider;
-
-  const selectVenue = useCallback(
-    (providerId: PerpsProviderType) => {
-      setSelection({ marketSymbol, routeProviderId, providerId });
-    },
-    [marketSymbol, routeProviderId],
-  );
 
   const selectedVenueMarket = isMultiProviderEnabled
     ? venues.find(
@@ -140,7 +111,6 @@ export function usePerpsTradeVenue({
     tradeVenueId,
     selectedVenueMarket,
     isSelectorVisible,
-    selectVenue,
     orderProviderId: isMultiProviderEnabled ? tradeVenueId : undefined,
   };
 }

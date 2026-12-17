@@ -247,6 +247,15 @@ const predictLegacyRelayFiles = [
     target: `${PREDICT_DIR}/views/PredictFeed/PredictFeed.tsx`,
     except: ['./venueSelection/index.ts'],
   },
+  // The region-block sheet uses the Venue selector's switch API.
+  {
+    target: `${PREDICT_DIR}/components/PredictUnavailable/PredictUnavailable.tsx`,
+    except: ['./venueSelection/index.ts'],
+  },
+  {
+    target: `${PREDICT_DIR}/components/PredictUnavailable/PredictUnavailable.view.test.tsx`,
+    except: ['./views/PredictHome/PredictHome.testIds.ts'],
+  },
   // The Home journey uses the Venue picker's test IDs.
   {
     target: `${PREDICT_DIR}/views/PredictHome/PredictHome.view.test.tsx`,

@@ -8,26 +8,33 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Box } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { getHardwareTier } from '../../../../util/deviceCapability';
-import { FlashList } from '../../primitives/FlashList';
-import { collectiblesTestIds } from '../Collectibles.testIds';
-import { useJustOpened } from '../hooks/presentation/useJustOpened';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { getHardwareTier } from '#app/util/deviceCapability';
+import { FlashList } from '#app/components/UI/primitives/FlashList';
+import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
+import { useJustOpened } from '#app/components/UI/Collectibles/hooks/presentation/useJustOpened';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '../routeNames';
-import type { OpenedPack } from '../services/clients/CollectiblesApi.types';
-import { CardTile } from './CardTile';
-import { CollectiblesCarouselSkeleton, TileGap } from './CollectiblesCarousel';
-import { LandingSection } from './LandingSection';
-import { packTileWidth } from './PackTile';
+} from '#app/components/UI/Collectibles/routeNames';
+import type { OpenedPack } from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
+import { CardTile } from '#app/components/UI/Collectibles/components/CardTile';
+import {
+  CollectiblesCarouselSkeleton,
+  TileGap,
+} from '#app/components/UI/Collectibles/components/CollectiblesCarousel';
+import { LandingSection } from '#app/components/UI/Collectibles/components/LandingSection';
+import { packTileWidth } from '#app/components/UI/Collectibles/components/PackTile';
+
+const justOpenedCardsLimit = 10;
 
 /** Present the existing bounded queue; scrolling pauses insertion, never polling. */
 export const JustOpenedSection = ({
   isActive = true,
+  packType,
 }: Readonly<{
   isActive?: boolean;
+  packType?: string;
 }>): React.JSX.Element => {
   const focused = useIsFocused();
   const navigation =
@@ -57,15 +64,13 @@ export const JustOpenedSection = ({
 
   // Unknown tiers retain the one-second default.
   const slowPollIntervalMs = hardware === 'LOW' ? 10_000 : 5_000;
-  const { data, pause, resume } = useJustOpened(
-    {},
-    {
-      // All Collectibles tabs share a route, so focus alone cannot identify Popular.
-      enabled: isActive && focused,
-      pollIntervalMs: network === 'SLOW_CELLULAR' ? slowPollIntervalMs : 1_000,
-      pauseInsertion: screenReaderEnabled,
-    },
-  );
+  const { data, pause, resume } = useJustOpened(packType ? { packType } : {}, {
+    // All Collectibles tabs share a route, so focus alone cannot identify Popular.
+    enabled: isActive && focused,
+    listLimit: justOpenedCardsLimit,
+    pollIntervalMs: network === 'SLOW_CELLULAR' ? slowPollIntervalMs : 1_000,
+    pauseInsertion: screenReaderEnabled,
+  });
   const offset = useRef(0);
   const dragging = useRef(false);
   const release = (): void => {

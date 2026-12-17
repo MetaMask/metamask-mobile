@@ -12,6 +12,7 @@ import type { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
 import {
   VenueProfileStore,
   venueProfileCacheKey,
+  type VenueProfileEnvironment,
   type VenueProfileStorage,
 } from './venueProfileStore';
 
@@ -78,7 +79,7 @@ const build = (
     client?: FakeClient;
     target?: number;
     now?: () => number;
-    environment?: 'dev' | 'uat';
+    environment?: VenueProfileEnvironment;
     registryUrl?: string;
     getSigningProfile?: GetSigningProfile;
   } = {},
