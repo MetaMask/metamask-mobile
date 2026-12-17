@@ -1,9 +1,9 @@
-import type { Position } from '@metamask/social-controllers';
 import type { CaipChainId } from '@metamask/utils';
 import {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,
-} from '../../../../UI/SocialFeed/data/feed-constants';
+  type Position,
+} from '#app/core/Social';
 import { isPerpPosition } from '../../../../UI/SocialFeed/utils/perp';
 
 export type ProfileAssetFilter = 'all' | 'tokens' | 'perps';

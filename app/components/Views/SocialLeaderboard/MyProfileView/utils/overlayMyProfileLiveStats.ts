@@ -1,7 +1,4 @@
-import type {
-  Position,
-  TraderProfileResponse,
-} from '@metamask/social-controllers';
+import type { Position, TraderProfileResponse } from '#app/core/Social';
 import {
   EM_DASH,
   formatPercent,

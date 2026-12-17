@@ -69,9 +69,12 @@ const mockUseSocialProfileId = jest.fn(() => ({
   isLoading: false,
 }));
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => mockUseSocialProfileId(),
-}));
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => mockUseSocialProfileId(),
+  }),
+);
 
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual(

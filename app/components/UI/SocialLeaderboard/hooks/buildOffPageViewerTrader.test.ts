@@ -1,4 +1,4 @@
-import type { TraderProfileResponse } from '@metamask/social-controllers';
+import type { TraderProfileResponse } from '#app/core/Social';
 import {
   ALL_CHAINS,
   PERP_CHAINS,

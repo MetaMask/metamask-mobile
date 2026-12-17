@@ -102,12 +102,15 @@ jest.mock(
   }),
 );
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => ({
-    profileId: 'viewer-profile-id',
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => ({
+      profileId: 'viewer-profile-id',
+      isLoading: false,
+    }),
   }),
-}));
+);
 
 jest.mock('react-native-device-info', () => ({
   getModel: async () => 'iPhone 12',

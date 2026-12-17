@@ -1,9 +1,12 @@
-import { buildTraderProfileQueryKey } from '#app/util/social/traderProfileQueries';
 /* eslint-disable @typescript-eslint/no-deprecated */
 import Routes from '../../../../../constants/navigation/Routes';
 import NavigationService from '../../../../NavigationService';
 import ReactQueryService from '../../../../ReactQueryService';
-import { positionByIdOptions } from '#app/core/Social';
+import {
+  getSocialScope,
+  positionByIdOptions,
+  traderProfileOptions,
+} from '#app/core/Social';
 import {
   clearSocialTestSession,
   setupSocialTestSession,
@@ -40,7 +43,6 @@ jest.mock('../../../../ReactQueryService', () => ({
     queryClient: {
       invalidateQueries: jest.fn(),
       fetchQuery: jest.fn(),
-      query: jest.fn(),
       cancelQueries: jest.fn().mockResolvedValue(undefined),
       removeQueries: jest.fn(),
     },
@@ -87,9 +89,6 @@ describe('handleSocialTraderPositionUrl', () => {
     jest.clearAllMocks();
     await setupSocialTestSession();
     mockQuery.mockReset().mockResolvedValue(null);
-    (ReactQueryService.queryClient.query as jest.Mock).mockImplementation(
-      mockQuery,
-    );
     mockInvalidateQueries.mockResolvedValue(undefined);
     mockBuild.mockReturnValue({ event: 'mocked' });
     mockAddProperties.mockReturnValue({ build: mockBuild });
@@ -309,7 +308,7 @@ describe('handleSocialTraderPositionUrl', () => {
             if (queryKey[3] === 'position') {
               return Promise.resolve(ownedPosition);
             }
-            const { addressOrId } = queryKey[1] as { addressOrId: string };
+            const { addressOrId } = queryKey[4] as { addressOrId: string };
             return Promise.resolve(
               addressOrId === 'owner-1'
                 ? ownerProfileResponse
@@ -335,7 +334,7 @@ describe('handleSocialTraderPositionUrl', () => {
         );
         expect(mockQuery).toHaveBeenCalledWith(
           expect.objectContaining({
-            queryKey: buildTraderProfileQueryKey('trader-1'),
+            queryKey: traderProfileOptions('trader-1').queryKey,
           }),
         );
       });
@@ -468,14 +467,16 @@ describe('handleSocialTraderPositionUrl', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
     expect(mockInvalidateQueries).toHaveBeenNthCalledWith(1, {
       queryKey: [
-        'SocialService:fetchOpenPositions',
+        ...getSocialScope(),
+        'openPositions',
         { addressOrId: 'trader-1' },
       ],
       refetchType: 'none',
     });
     expect(mockInvalidateQueries).toHaveBeenNthCalledWith(2, {
       queryKey: [
-        'SocialService:fetchClosedPositions',
+        ...getSocialScope(),
+        'closedPositions',
         { addressOrId: 'trader-1' },
       ],
       refetchType: 'none',

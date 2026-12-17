@@ -11,7 +11,7 @@ import {
   openWebviewAuthSession,
   WebviewAuthMountTimeoutError,
 } from '../../util/webviewAuthSession';
-import { getSocialProfileId } from '../../util/social/getSocialProfileId';
+import { getSocialProfileId } from '#app/core/Social';
 import { XAuthError, XAuthErrorType } from './XAuthError';
 import { X_REDIRECT_URI } from './XAuthConfig';
 

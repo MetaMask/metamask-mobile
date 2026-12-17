@@ -8,7 +8,7 @@ import {
   SESSION_EXPIRED_COPY,
   SERVER_ERROR_COPY,
   createProfileApiErrorCopy,
-} from '../../../../../util/social/profileApiErrorCopy';
+} from '#app/components/UI/SocialLeaderboard/errors/profileApiErrorCopy';
 
 /**
  * UI copy for the Profile API error codes.

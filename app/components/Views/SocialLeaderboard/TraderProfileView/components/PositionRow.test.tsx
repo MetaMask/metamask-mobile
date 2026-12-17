@@ -5,7 +5,7 @@ import { lightTheme } from '@metamask/design-tokens';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import PositionRow from './PositionRow';
 import { formatTradeDate } from '../../../../UI/SocialFeed/utils/formatters';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 
 const colorOf = (node: ReturnType<typeof screen.getByText>) =>
   (StyleSheet.flatten(node.props.style) as { color?: string } | undefined)

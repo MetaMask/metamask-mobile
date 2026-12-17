@@ -2,7 +2,7 @@ import {
   ProfileApiErrorCode,
   ProfileServiceError,
 } from '@metamask/profile-controller';
-import { strings } from '../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import {
   SESSION_EXPIRED_COPY,
   createProfileApiErrorCopy,

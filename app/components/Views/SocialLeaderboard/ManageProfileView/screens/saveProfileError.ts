@@ -4,7 +4,7 @@ import {
   type ProfileApiErrorCodeId,
 } from '@metamask/profile-controller';
 import { strings } from '../../../../../../locales/i18n';
-import { extractHttpStatus } from '../../../../../util/social/socialServiceTelemetry';
+import { extractHttpStatus } from '#app/core/Social';
 import {
   PROFILE_FIELD_REJECTION_CODES,
   PROFILE_FIELD_REJECTION_MESSAGE_KEYS,

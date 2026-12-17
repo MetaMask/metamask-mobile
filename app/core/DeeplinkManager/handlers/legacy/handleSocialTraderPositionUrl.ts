@@ -1,6 +1,7 @@
 import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../NavigationService';
 import ReactQueryService from '../../../ReactQueryService';
+import { invalidateTraderPositions } from '#app/core/Social';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
 import { popToSocialTab } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import {
@@ -49,20 +50,11 @@ export const handleSocialTraderPositionUrl = ({
     // Defense-in-depth: invalidate cached positions for this trader so the
     // profile view fetches fresh data the next time it mounts. Rejections
     // are logged and do not block navigation.
-    Promise.all(
-      [
-        'SocialService:fetchOpenPositions',
-        'SocialService:fetchClosedPositions',
-      ].map(async (key) =>
-        ReactQueryService.queryClient.invalidateQueries({
-          queryKey: [key, { addressOrId: traderId }],
-          refetchType: 'none',
-        }),
-      ),
-    ).catch(() =>
-      DevLogger.log(
-        '[handleSocialTraderPositionUrl] Failed to invalidate position queries',
-      ),
+    invalidateTraderPositions(ReactQueryService.queryClient, traderId).catch(
+      () =>
+        DevLogger.log(
+          '[handleSocialTraderPositionUrl] Failed to invalidate position queries',
+        ),
     );
 
     trackSocialNotificationClick({

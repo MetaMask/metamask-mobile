@@ -1,4 +1,4 @@
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import { sumUnrealizedFromOpenPositions } from './sumUnrealizedFromOpenPositions';
 
 const position = (

@@ -6,30 +6,42 @@ import {
 } from '../terms/socialTermsAcceptance';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
-import { buildTraderProfileQueryKey } from '../../../../util/social/traderProfileQueries';
+import {
+  ensureSocialSession,
+  getSocialScope,
+  isSocialReady,
+  traderProfileOptions,
+} from '#app/core/Social';
 import { setPendingSocialPreviewTarget } from './pendingSocialPreviewTarget';
 import { buildSharedPositionPreviewQuery } from './useSharedPositionPreview';
-
-const logPrefetchError = (error: unknown) => {
-  DevLogger.log('[openSocialTraderPreview] Prefetch failed:', error);
-};
 
 /**
  * Starts loading what the sheet shows before it opens. The sheet sizes itself
  * from its first layout, so content that is already there avoids a jump.
  */
-const prefetchPreview = (link: SocialTraderPreviewLink) => {
-  const { queryClient } = ReactQueryService;
-  queryClient
-    .prefetchQuery({ queryKey: buildTraderProfileQueryKey(link.traderId) })
-    .catch(logPrefetchError);
-  if (link.kind === 'position') {
-    queryClient
-      .prefetchQuery(
-        buildSharedPositionPreviewQuery(link.positionId, link.traderId),
-      )
-      .catch(logPrefetchError);
+const prefetchPreview = async (
+  link: SocialTraderPreviewLink,
+): Promise<void> => {
+  const scope = isSocialReady()
+    ? getSocialScope()
+    : await ensureSocialSession();
+  if (!isSocialReady() || getSocialScope() !== scope) {
+    return;
   }
+  const { queryClient } = ReactQueryService;
+  const profile = queryClient.prefetchQuery(
+    traderProfileOptions(link.traderId, scope),
+  );
+  if (link.kind === 'position') {
+    await Promise.all([
+      profile,
+      queryClient.prefetchQuery(
+        buildSharedPositionPreviewQuery(link.positionId, link.traderId),
+      ),
+    ]);
+    return;
+  }
+  await profile;
 };
 
 export type SocialTraderPreviewLink =
@@ -55,7 +67,9 @@ export const openSocialTraderPreviewIfNotJoined = (
     return false;
   }
   setPendingSocialPreviewTarget({ ...link, stage: 'previewing' });
-  prefetchPreview(link);
+  prefetchPreview(link).catch(() =>
+    DevLogger.log('[openSocialTraderPreview] Prefetch failed'),
+  );
   navigation.navigate(Routes.WALLET.HOME);
   navigation.navigate(Routes.SOCIAL.TRADER_PREVIEW_SHEET, {
     traderId: link.traderId,

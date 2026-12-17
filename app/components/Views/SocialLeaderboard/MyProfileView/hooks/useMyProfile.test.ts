@@ -11,9 +11,12 @@ const mockControllerState: { profile: Profile | undefined } = {
   profile: undefined,
 };
 
-jest.mock('../../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => mockUseSocialProfileId(),
-}));
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => mockUseSocialProfileId(),
+  }),
+);
 
 jest.mock('../../ManageProfileView/hooks/useProfileController', () => ({
   useProfileController: () => ({

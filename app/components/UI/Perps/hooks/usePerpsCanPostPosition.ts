@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { focusManager, useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
   type Position,
 } from '@metamask/perps-controller';
-import type { Position as SocialPosition } from '@metamask/social-controllers';
+import {
+  cachePolicy,
+  getSocialScope,
+  isSocialReady,
+  useSocialReady,
+  useSocialScope,
+  type Position as SocialPosition,
+  resolveSocialProfileId,
+} from '#app/core/Social';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
 import { areAddressesEqual } from '../../../../util/address';
-import { resolveSocialProfileId } from '../../../../util/social/getSocialProfileId';
 import {
   useNetworkTier,
   type NetworkTier,
@@ -38,10 +45,6 @@ import {
 } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsSocialEnabled } from './usePerpsSocialEnabled';
 
-const PERPS_SHARE_SOCIAL_PROFILE_QUERY_KEY = [
-  'perps',
-  'shareSocialProfile',
-] as const;
 const PERPS_ACCOUNT_SCOPE = 'eip155:1';
 
 type PerpsPostDirection = 'long' | 'short';
@@ -160,19 +163,6 @@ export const getUnindexedPositionRefresh = ({
   return DEFAULT_UNINDEXED_POSITION_REFRESH;
 };
 
-/**
- * Filter that matches every `SocialService` cache entry of a trader's open
- * positions, whatever the chain, limit, or page. The service keys its entries
- * as `[action, addressOrId, chain, sort, limit, page]`, so this prefix reaches
- * them. The UI query keys have a different shape and never match them.
- */
-export const getSocialOpenPositionsCacheFilter = (
-  addressOrId: string,
-): { queryKey: [string, string]; refetchType: 'none' } => ({
-  queryKey: ['SocialService:fetchOpenPositions', addressOrId],
-  refetchType: 'none',
-});
-
 export interface UsePerpsCanPostPositionResult {
   accountAddress?: string;
   canPost: (position: Position, accountAddress?: string) => boolean;
@@ -185,24 +175,27 @@ export interface UsePerpsCanPostPositionResult {
 export const usePerpsCanPostPosition = (
   watchPosition?: Position | null,
 ): UsePerpsCanPostPositionResult => {
-  const isSocialFeedAvailable = usePerpsSocialEnabled();
+  const scope = useSocialScope();
+  const ready = useSocialReady();
   const isSignedIn = useSelector(selectIsSignedIn);
+  const isSocialFeedAvailable = usePerpsSocialEnabled() && isSignedIn && ready;
   const accountAddress = useSelector(selectSelectedInternalAccountByScope)(
     PERPS_ACCOUNT_SCOPE,
   )?.address;
   const { profile: socialProfile, fetchAndUpdateProfile } =
     useProfileController();
   const shouldLookUpProfile =
-    isSocialFeedAvailable && isSignedIn && socialProfile === undefined;
+    isSocialFeedAvailable && socialProfile === undefined;
 
   const { data: lookedUpProfileId } = useQuery({
-    queryKey: [...PERPS_SHARE_SOCIAL_PROFILE_QUERY_KEY, isSignedIn],
+    queryKey: [...scope, 'perpsShareProfile'],
+    ...cachePolicy.identity,
     queryFn: async () => {
       // A failed session lookup must reject so it is not cached as "no profile".
       const profileId = resolveSocialProfileId(
         await Engine.context.AuthenticationController.getSessionProfile(),
       );
-      if (!profileId) {
+      if (!profileId || scope !== getSocialScope() || !isSocialReady()) {
         return null;
       }
       try {
@@ -216,7 +209,6 @@ export const usePerpsCanPostPosition = (
       }
     },
     enabled: shouldLookUpProfile,
-    staleTime: Infinity,
     retry: false,
   });
 
@@ -285,33 +277,34 @@ export const usePerpsCanPostPosition = (
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
-    const reloadOpenPositions = async (): Promise<void> => {
-      // SocialService caches positions under its own key for a minute, so a
-      // UI refetch alone keeps returning the list from before the fill. A
-      // failed invalidation still reloads: it only returns the cached list.
-      try {
-        await Engine.context.SocialService.invalidateQueries(
-          getSocialOpenPositionsCacheFilter(linkedAddress),
-        );
-      } catch {
-        // Best effort. The next interval tries again.
-      }
-      await refetchOpenRef.current();
-    };
     const pull = (): void => {
-      if (cancelled) {
+      if (
+        cancelled ||
+        attempts >= refresh.maxAttempts ||
+        !focusManager.isFocused() ||
+        !isSocialReady() ||
+        scope !== getSocialScope()
+      ) {
         return;
       }
       attempts += 1;
-      reloadOpenPositions().catch(() => undefined);
+      // Force a fresh page even when the pre-fill result is still fresh.
+      refetchOpenRef.current().catch(() => undefined);
       if (attempts >= refresh.maxAttempts) {
         return;
       }
       timer = setTimeout(pull, refresh.intervalMs);
     };
     pull();
+    const unsubscribe = focusManager.subscribe((focused) => {
+      clearTimeout(timer);
+      if (focused) {
+        pull();
+      }
+    });
     return (): void => {
       cancelled = true;
+      unsubscribe();
       if (timer !== undefined) {
         clearTimeout(timer);
       }
@@ -319,6 +312,7 @@ export const usePerpsCanPostPosition = (
   }, [
     linkedAddress,
     refresh,
+    scope,
     shouldRefreshIndex,
     watchDirection,
     watchProvider,

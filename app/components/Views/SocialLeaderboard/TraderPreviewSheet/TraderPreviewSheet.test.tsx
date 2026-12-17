@@ -1,6 +1,10 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { TraderProfileResponse } from '@metamask/social-controllers';
+import type { TraderProfileResponse } from '#app/core/Social';
+import {
+  createProfileSummary,
+  createTraderProfileResponse,
+} from '#app/core/Social/testUtils';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import { clearPendingReferralCode } from '../../../../reducers/rewardsMoney';
@@ -15,7 +19,7 @@ import {
 } from './pendingSocialPreviewTarget';
 import type { SocialPreviewReferralOffer } from './useSocialPreviewReferralOffer';
 import type { SharedPositionPreview } from './useSharedPositionPreview';
-import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
+import { mockOpenSpotFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 
 const TERMS_URL = 'https://link.metamask.io/rewards/terms';
 const BENEFIT_TITLE = 'Earning 50% rebates on Swaps and Perps';
@@ -151,27 +155,19 @@ const buildProfile = (
   overrides: Partial<TraderProfileResponse['profile']> = {},
   stats: Partial<TraderProfileResponse['stats']> = {},
 ): TraderProfileResponse =>
-  ({
+  createTraderProfileResponse({
     profile: {
-      profileId: 'trader-1',
-      name: 'theflyingdutch',
-      displayName: 'Theflyingdutch',
-      address: '0x1234',
-      imageUrl: null,
-      createdAt: '2026-11-03T00:00:00.000Z',
+      ...createProfileSummary({
+        profileId: 'trader-1',
+        name: 'theflyingdutch',
+      }),
+      allAddresses: [],
       tradingPrivacy: 'public',
       ...overrides,
     },
     followerCount: 11,
-    followingCount: 8,
-    stats: {
-      pnl30d: 0.42,
-      winRate30d: 0.25,
-      medianHoldMinutes: null,
-      volumeUsd30d: 228.69,
-      ...stats,
-    },
-  }) as unknown as TraderProfileResponse;
+    stats: { winRate30d: 0.25, ...stats },
+  });
 
 const offerReferral = (
   overrides: Partial<SocialPreviewReferralOffer> = {},
@@ -188,7 +184,7 @@ const offerReferral = (
 const openPositionLink = (ownerTraderId = 'trader-1'): void => {
   mockParams = { traderId: 'trader-1', positionId: 'position-1' };
   mockSharedPosition = {
-    feedItem: { id: 'composer-position-1' } as SocialV1FeedItem,
+    feedItem: mockOpenSpotFeedItem({ id: 'composer-position-1' }),
     ownerTraderId,
     isLoading: false,
   };
@@ -253,9 +249,7 @@ describe('TraderPreviewSheet', () => {
     });
 
     it('shows a dash when the trader has no win rate yet', () => {
-      mockProfile = buildProfile({}, { winRate30d: null } as Partial<
-        TraderProfileResponse['stats']
-      >);
+      mockProfile = buildProfile({}, { winRate30d: null });
 
       render(<TraderPreviewSheet />);
 
@@ -265,9 +259,7 @@ describe('TraderPreviewSheet', () => {
     });
 
     it('hides the win rate of a private trader', () => {
-      mockProfile = buildProfile({ tradingPrivacy: 'private' } as Partial<
-        TraderProfileResponse['profile']
-      >);
+      mockProfile = buildProfile({ tradingPrivacy: 'private' });
 
       render(<TraderPreviewSheet />);
 
@@ -347,9 +339,7 @@ describe('TraderPreviewSheet', () => {
 
     it('leaves the win rate out of the line for a private trader', () => {
       openPositionLink();
-      mockProfile = buildProfile({ tradingPrivacy: 'private' } as Partial<
-        TraderProfileResponse['profile']
-      >);
+      mockProfile = buildProfile({ tradingPrivacy: 'private' });
 
       render(<TraderPreviewSheet />);
 

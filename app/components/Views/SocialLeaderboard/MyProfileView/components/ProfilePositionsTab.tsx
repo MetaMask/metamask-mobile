@@ -11,7 +11,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import type { Position } from '@metamask/social-controllers';
+import { getTraderPositionKey, type Position } from '#app/core/Social';
 import React, { useEffect, useMemo } from 'react';
 import { AccessibilityInfo, TouchableOpacity, type View } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
@@ -29,9 +29,6 @@ import {
 } from '../utils/splitPositionsByType';
 
 const POSITION_SKELETON_KEYS = ['s1', 's2', 's3', 's4'] as const;
-
-const getPositionListKey = (position: Position): string =>
-  position.positionId ?? `${position.tokenAddress}-${position.chain}`;
 
 interface ProfilePositionsErrorProps {
   onRetry: () => void;
@@ -159,7 +156,7 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
   const renderRows = (sectionPositions: Position[]) =>
     sectionPositions.map((position) => (
       <PositionRow
-        key={getPositionListKey(position)}
+        key={getTraderPositionKey(position)}
         position={position}
         isClosed={isClosed}
         showTradeDate

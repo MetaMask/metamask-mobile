@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../../selectors/accountsController';
-import { useSocialProfileId } from '../../../../../util/social/useSocialProfileId';
+import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import type { MySocialProfile } from './useMyProfile';
 import { resolveMyProfileAddress } from './resolveMyProfileAddress';
 

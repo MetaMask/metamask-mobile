@@ -1,9 +1,9 @@
-import { buildTraderProfileQueryKey } from '#app/util/social/traderProfileQueries';
 import {
   ensureSocialSession,
   getSocialScope,
   isSocialReady,
   positionByIdOptions,
+  traderProfileOptions,
   type Position,
   type SocialScope,
   type TraderProfileResponse,
@@ -22,11 +22,12 @@ const LOG_PREFIX = '[socialPositionSheetDeeplink]';
 
 const fetchSocialTraderProfile = async (
   traderId: string,
+  scope: SocialScope,
 ): Promise<TraderProfileResponse | undefined> => {
   try {
-    return await ReactQueryService.queryClient.query<TraderProfileResponse>({
-      queryKey: buildTraderProfileQueryKey(traderId),
-    });
+    return await ReactQueryService.queryClient.fetchQuery(
+      traderProfileOptions(traderId, scope),
+    );
   } catch {
     return undefined;
   }
@@ -85,7 +86,7 @@ export const resolveSharedSocialPosition = async (
     ReactQueryService.queryClient
       .fetchQuery(positionByIdOptions(positionId, scope))
       .catch(() => undefined),
-    fetchSocialTraderProfile(traderId),
+    fetchSocialTraderProfile(traderId, scope),
   ]);
   if (!position || !isCurrent(scope)) {
     return undefined;
@@ -104,7 +105,7 @@ export const resolveSharedSocialPosition = async (
     };
   }
 
-  const ownerProfile = await fetchSocialTraderProfile(authorProfileId);
+  const ownerProfile = await fetchSocialTraderProfile(authorProfileId, scope);
   if (!isCurrent(scope)) {
     return undefined;
   }

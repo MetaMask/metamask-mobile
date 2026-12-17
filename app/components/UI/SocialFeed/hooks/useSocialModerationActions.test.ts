@@ -25,9 +25,12 @@ jest.mock('../../../../util/social/socialServiceTelemetry', () => ({
   reportSocialServiceFailure: jest.fn(),
 }));
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => ({ profileId: 'viewer', isLoading: false }),
-}));
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => ({ profileId: 'viewer', isLoading: false }),
+  }),
+);
 
 jest.mock(
   '../../../Views/SocialLeaderboard/hooks/useRequireSocialProfileOnboarding',
