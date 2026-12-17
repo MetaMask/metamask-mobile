@@ -13,12 +13,13 @@ import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
 import TabBarComponent from '../../page-objects/wallet/TabBarComponent.js';
 import AccountMenu from '../../page-objects/AccountMenu/AccountMenu.js';
 
-appiumTest.describe(SmokeWalletPlatform('Notification Onboarding'), () => {
+// Device smoke: verify the seeded wallet refreshes its inbox on launch,
+// locates both notification types in the native list, and opens real details.
+appiumTest.describe(SmokeWalletPlatform('Notification Inbox'), () => {
   appiumTest.describe.configure({ timeout: 240000 });
 
-  // TODO: Update the test so if does a full e2e (define what should do). Keep this test to have something tested on e2e.
   appiumTest(
-    'enable notifications and view feature announcements and wallet notifications',
+    'opens a feature announcement and a wallet notification from the inbox',
     async ({ driver: _driver, currentDeviceDetails }) => {
       // Seed NotificationServicesController enabled so startup refreshes and lists
       // notifications directly without relying on background auto-enable.
@@ -41,8 +42,7 @@ appiumTest.describe(SmokeWalletPlatform('Notification Onboarding'), () => {
           await AccountMenu.tapNotifications();
 
           const featureAnnouncementItemId = getMockFeatureAnnouncementItemId();
-          const walletNotificationIds = getMockWalletNotificationItemIds();
-          const firstWalletNotificationId = walletNotificationIds[0];
+          const [walletNotificationItemId] = getMockWalletNotificationItemIds();
 
           await Assertions.expectElementToBeVisible(NotificationMenuView.title);
           await NotificationMenuView.waitForListReady();
@@ -50,7 +50,7 @@ appiumTest.describe(SmokeWalletPlatform('Notification Onboarding'), () => {
           // check for a wallet item can time out even after mocks merge — scroll
           // into view instead (bounded) to prove wallet rows are loaded.
           await NotificationMenuView.waitForNotificationItem(
-            firstWalletNotificationId,
+            walletNotificationItemId,
             { direction: 'down' },
           );
           // Feature announcements sit above wallet rows; after scrolling down,
@@ -81,46 +81,20 @@ appiumTest.describe(SmokeWalletPlatform('Notification Onboarding'), () => {
           await NotificationDetailsView.tapOnBackButton();
           await NotificationMenuView.waitForListReady();
           await NotificationMenuView.waitForNotificationItem(
-            firstWalletNotificationId,
+            walletNotificationItemId,
             { direction: 'down' },
           );
 
-          // Wallet Announcement Details
-          // Check that notification details can be watched for some notifications
-          // Reduced number of elements to test to avoid flakiness
-          const walletNotifications = walletNotificationIds.slice(0, 3);
-          for (const walletNotificationId of walletNotifications) {
-            await NotificationMenuView.scrollToNotificationItem(
-              walletNotificationId,
-            );
-            await NotificationMenuView.tapOnNotificationItem(
-              walletNotificationId,
-            );
-            await Assertions.expectElementToBeVisible(
-              NotificationDetailsView.title,
-              {
-                description: 'Wallet Announcement Details',
-              },
-            );
-            await NotificationDetailsView.tapOnBackButton();
-            await NotificationMenuView.waitForListReady();
-          }
-
-          // Check that all notifications are visible in the UI
-          const foundIds: string[] = [];
-          const otherNotifications = walletNotificationIds.slice(3);
-          for (const id of otherNotifications) {
-            await NotificationMenuView.scrollToNotificationItem(id);
-            await Assertions.expectElementToBeVisible(
-              NotificationMenuView.selectNotificationItem(id),
-              { description: `wallet notification ${id} visible` },
-            );
-            foundIds.push(id);
-          }
-          await Assertions.checkIfArrayHasLength(
-            foundIds,
-            otherNotifications.length,
+          // NotificationsView.view.test.tsx covers complete list membership.
+          await NotificationMenuView.tapOnNotificationItem(
+            walletNotificationItemId,
           );
+          await Assertions.expectElementToBeVisible(
+            NotificationDetailsView.title,
+            { description: 'Wallet Notification Details' },
+          );
+          await NotificationDetailsView.tapOnBackButton();
+          await NotificationMenuView.waitForListReady();
         },
       );
     },

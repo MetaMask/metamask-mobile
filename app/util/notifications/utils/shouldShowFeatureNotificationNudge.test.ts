@@ -9,7 +9,11 @@ jest.mock('../services/NotificationService', () => ({
   isPushPermissionGranted: () => mockPermissionGranted(),
 }));
 
-describe.each(['perps', 'agenticCli'] as const)('%s nudge', (feature) => {
+describe('shouldShowFeatureNotificationNudge', () => {
+  // Both feature sections have the same rules. The caller tests verify
+  // selection with conflicting settings between Perps and Agent wallet.
+  const feature = 'perps';
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockPermissionGranted.mockResolvedValue(true);

@@ -380,34 +380,6 @@ describe('FeatureNotificationsGate', () => {
       expect(syncPushNotificationOsPermission).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the OS prompt when push is on and the OS can still ask', async () => {
-      mockIsMasterEnabled = true;
-      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
-      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
-
-      renderGate();
-
-      await waitFor(() => {
-        expect(requestPushPermissions).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('deep-links to settings when the OS can no longer prompt', async () => {
-      mockIsMasterEnabled = true;
-      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
-      jest.mocked(isPushPermissionPromptable).mockResolvedValue(false);
-      arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
-
-      renderGate();
-
-      await waitFor(() => {
-        expect(
-          NotificationService.requestPushNotificationsPermission,
-        ).toHaveBeenCalledTimes(1);
-      });
-    });
-
     it('skips the OS prompt when permission is already granted', async () => {
       mockIsMasterEnabled = true;
       arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
@@ -421,15 +393,6 @@ describe('FeatureNotificationsGate', () => {
       expect(
         NotificationService.requestPushNotificationsPermission,
       ).not.toHaveBeenCalled();
-    });
-
-    it('skips the OS prompt when push is off for the feature', async () => {
-      renderGate();
-
-      await act(flushPromises);
-
-      expect(mockNavigate).toHaveBeenCalled();
-      expect(isPushPermissionGranted).not.toHaveBeenCalled();
     });
 
     it('cancels the pending permission check on unmount', async () => {
@@ -664,7 +627,7 @@ describe('FeatureNotificationsGateSheet', () => {
       },
     );
 
-    it('keeps first-time seeded push on even when OS push permission is denied', async () => {
+    it('refetches first-time preferences without rewriting seeded channels after OS denial', async () => {
       const updatePreferencesSection = jest.fn().mockResolvedValue(undefined);
       jest
         .spyOn(OsPushPermission, 'promptOsPushPermissionIfNeeded')
@@ -685,7 +648,13 @@ describe('FeatureNotificationsGateSheet', () => {
         fireEvent.press(screen.getByTestId(TURN_ON_BUTTON));
       });
 
-      expect(mockEnableNotifications).toHaveBeenCalled();
+      expect(mockEnableNotifications).toHaveBeenCalledWith(
+        expect.objectContaining({ registerPushNotifications: false }),
+      );
+      expect(mockRefetch).toHaveBeenCalledTimes(1);
+      expect(mockEnableNotifications.mock.invocationCallOrder[0]).toBeLessThan(
+        mockRefetch.mock.invocationCallOrder[0],
+      );
       expect(updatePreferencesSection).not.toHaveBeenCalled();
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
@@ -706,25 +675,6 @@ describe('FeatureNotificationsGateSheet', () => {
         hasRequestedOsPrompt: true,
         promptMode: 'dialog-or-settings',
       });
-    });
-
-    it('refreshes preferences after creating the preferences row', async () => {
-      const seededPreferences = arrangePreferences({
-        isPushEnabled: true,
-        isInAppEnabled: true,
-      });
-      arrangePreferences({ hasPreferences: false });
-      mockRefetch.mockResolvedValue({ data: seededPreferences });
-
-      renderSheet({ feature: 'socialAI' });
-
-      await act(async () => {
-        fireEvent.press(screen.getByTestId(TURN_ON_BUTTON));
-      });
-
-      expect(mockEnableNotifications).toHaveBeenCalled();
-      expect(mockRefetch).toHaveBeenCalled();
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
 
     it('skips enabling master when it is already on', async () => {

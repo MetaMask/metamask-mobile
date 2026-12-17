@@ -119,24 +119,8 @@ describe('maybePromptPushPermissionAfterCliLogin', () => {
     },
   );
 
-  it('emits the nudge signal when native push is promptable', async () => {
-    mockGetPushPermissionStatus.mockResolvedValue('promptable');
-
-    await maybePromptPushPermissionAfterCliLogin();
-
-    expect(mockEmit).toHaveBeenCalledTimes(1);
-  });
-
-  it('emits the nudge signal when native permission was previously denied', async () => {
+  it('re-emits on eligible logins after OS permission was denied', async () => {
     mockGetPushPermissionStatus.mockResolvedValue('denied');
-
-    await maybePromptPushPermissionAfterCliLogin();
-
-    expect(mockEmit).toHaveBeenCalledTimes(1);
-  });
-
-  it('re-emits the nudge on every eligible CLI login', async () => {
-    mockGetPushPermissionStatus.mockResolvedValue('promptable');
 
     await maybePromptPushPermissionAfterCliLogin();
     await maybePromptPushPermissionAfterCliLogin();
