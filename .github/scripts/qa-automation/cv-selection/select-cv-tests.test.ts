@@ -8,7 +8,9 @@ import {
   distributeFilesAcrossShards,
   findFullRunFallbackMatch,
   isCvTestFile,
+  isDeleteOrRenameFullSuiteTrigger,
   parseJestListTestsOutput,
+  parseNameStatusOutput,
   selectComponentViewTests,
   writeGitHubOutputs,
   writeStepSummary,
@@ -74,11 +76,16 @@ describe('findFullRunFallbackMatch', () => {
   it.each([
     ['tests/component-view/mocks.ts', 'cv-framework'],
     ['jest.config.view.js', 'jest-config'],
+    ['coverage-thresholds.json', 'jest-config'],
     ['app/util/test/testSetupView.js', 'jest-setup-and-test-utils'],
-    ['app/__mocks__/expo.ts', 'jest-setup-and-test-utils'],
+    ['app/features/foo/__mocks__/bar.ts', 'jest-setup-and-test-utils'],
     ['babel.config.tests.js', 'build-and-transpile-config'],
+    ['.babelrc', 'build-and-transpile-config'],
+    ['scripts/babel/lazy-imports.js', 'build-and-transpile-config'],
+    ['scripts/react-compiler.js', 'build-and-transpile-config'],
     ['tsconfig.json', 'build-and-transpile-config'],
     ['yarn.lock', 'dependencies-and-patches'],
+    ['packages/foo/package.json', 'dependencies-and-patches'],
     ['.yarn/patches/foo.patch', 'dependencies-and-patches'],
     ['.github/workflows/ci.yml', 'ci-workflow-and-selection'],
     ['.github/actions/setup-ci-js-deps/action.yml', 'ci-workflow-and-selection'],
@@ -116,26 +123,15 @@ describe('distributeFilesAcrossShards', () => {
   });
 
   it('leaves trailing shards empty when there are fewer files than shards', () => {
-    expect(
-      distributeFilesAcrossShards(['a.view.test.tsx', 'b.view.test.tsx'], 4),
-    ).toEqual({
-      shards: {
-        '1': ['a.view.test.tsx'],
-        '2': ['b.view.test.tsx'],
-        '3': [],
-        '4': [],
-      },
+    expect(distributeFilesAcrossShards(['a.view.test.tsx', 'b.view.test.tsx'], 4)).toEqual({
+      shards: { '1': ['a.view.test.tsx'], '2': ['b.view.test.tsx'], '3': [], '4': [] },
       activeShards: ',1,2,',
     });
   });
 
   it('distributes files round-robin when there are more files than shards', () => {
-    expect(
-      distributeFilesAcrossShards(
-        ['t1', 't2', 't3', 't4', 't5'].map((n) => `${n}.view.test.tsx`),
-        2,
-      ),
-    ).toEqual({
+    const files = ['t1', 't2', 't3', 't4', 't5'].map((n) => `${n}.view.test.tsx`);
+    expect(distributeFilesAcrossShards(files, 2)).toEqual({
       shards: {
         '1': ['t1.view.test.tsx', 't3.view.test.tsx', 't5.view.test.tsx'],
         '2': ['t2.view.test.tsx', 't4.view.test.tsx'],
@@ -210,11 +206,30 @@ describe('selectComponentViewTests', () => {
     expect(result.reason).toContain('app/features/Old.tsx');
   });
 
-  it('keeps selective mode when only a CV test file was deleted', () => {
+  it.each([
+    ['app/features/Old.tsx', true],
+    ['app/features/__snapshots__/Foo.snap', true],
+    ['app/features/Foo.test.tsx', false],
+    ['app/features/Foo.view.test.tsx', false],
+    ['docs/guide.md', false],
+    ['app/images/icon.svg', false],
+  ])('classifies deleted %s as full-suite trigger: %s', (file, expected) => {
+    expect(isDeleteOrRenameFullSuiteTrigger(file)).toBe(expected);
+  });
+
+  it('parses NUL-delimited name-status output including spaces', () => {
+    const raw = 'M\0app/My File.tsx\0D\0app/Old File.ts\0';
+    expect(parseNameStatusOutput(raw)).toEqual({
+      changedFiles: ['app/My File.tsx', 'app/Old File.ts'],
+      deletedFiles: ['app/Old File.ts'],
+    });
+  });
+
+  it('keeps selective mode when only a test, doc, or mocked asset was deleted', () => {
     const result = selectComponentViewTests({
       eventName: 'pull_request',
-      changedFiles: ['app/features/Gone.view.test.tsx'],
-      deletedFiles: ['app/features/Gone.view.test.tsx'],
+      changedFiles: ['app/features/Gone.test.tsx', 'docs/old.md', 'app/a.svg'],
+      deletedFiles: ['app/features/Gone.test.tsx', 'docs/old.md', 'app/a.svg'],
       cwd: REPO_ROOT,
       jestBinPath: writeJestStub(createTempDir()),
       fileExists: () => false,
@@ -305,15 +320,12 @@ describe('computeChangedFiles', () => {
   it('reports the old path of a renamed module as deleted', () => {
     const dir = createTempDir();
     const git = (...args: string[]) => {
-      const result = spawnSync(
-        'git',
-        ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args],
-        { cwd: dir, encoding: 'utf8' },
-      );
-      if (result.status !== 0) {
-        throw new Error(result.stderr);
-      }
-      return result.stdout.trim();
+      const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@e', ...args], {
+        cwd: dir,
+        encoding: 'utf8',
+      });
+      if (r.status !== 0) throw new Error(r.stderr);
+      return r.stdout.trim();
     };
 
     git('init', '-q', '-b', 'main');

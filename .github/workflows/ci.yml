@@ -1410,27 +1410,14 @@ jobs:
       - uses: ./.github/actions/setup-ci-js-deps
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
-      - name: Ensure PR base commit is available for merge-base
-        shell: bash
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ -n "$PR_BASE_SHA" ]; then
-            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
-              git fetch --no-tags --depth=50 origin "$PR_BASE_SHA" || true
-              if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
-                git fetch --no-tags --unshallow || true
-              fi
-            fi
-          fi
       - name: Compute affected component view tests
         id: select
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: HEAD^1
           SHARD_COUNT: '10'
-          NODE_OPTIONS: --max-old-space-size=8192
+          NODE_OPTIONS: --max-old-space-size=4096
         run: node .github/scripts/qa-automation/cv-selection/select-cv-tests.mjs
 
   component-view-tests:
@@ -1532,7 +1519,7 @@ jobs:
               -- "${SHARD_FILES[@]}"
           else
             yarn test:view:ci \
-              --shard=${{ matrix.shard }}/10 \
+              --shard=${{ matrix.shard }}/${{ strategy.job-total }} \
               ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
               --json \
               --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json

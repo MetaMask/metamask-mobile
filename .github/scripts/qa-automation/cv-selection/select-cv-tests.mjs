@@ -18,6 +18,11 @@ const JEST_TIMEOUT_MS = 180_000;
 const MAX_SHARDS_JSON_BYTES = 65_536;
 
 const CV_TEST_FILE_PATTERN = /\.view(\..*)?\.test\.(ts|tsx|js|jsx)$/u;
+const CODE_FILE_EXTENSION_RE = /\.(?:[cm]?[jt]sx?|json)$/iu;
+const APP_OR_LOCALES_RE = /^(?:app|locales)\//u;
+const SNAPSHOT_RE = /(?:^|\/)__snapshots__\//u;
+const TEST_FILE_RE = /(?:^|\/).*\.(?:test|spec)\.[^/]+$/iu;
+const MOCKED_ASSET_EXTENSION_RE = /\.(?:svg|png|mp4)$/iu;
 const under = (...prefixes) => (file) =>
   prefixes.some((prefix) => file.startsWith(prefix));
 const exactly = (...names) => (file) => names.includes(file);
@@ -34,6 +39,21 @@ export function isCvTestFile(filePath) {
   return CV_TEST_FILE_PATTERN.test(normalizeRelativePath(filePath));
 }
 
+/** True when deleting/renaming this path could silently break an unselected CV test. */
+export function isDeleteOrRenameFullSuiteTrigger(filePath) {
+  const file = normalizeRelativePath(filePath);
+  if (!file) {
+    return false;
+  }
+  if (SNAPSHOT_RE.test(file)) {
+    return true;
+  }
+  if (TEST_FILE_RE.test(file) || MOCKED_ASSET_EXTENSION_RE.test(file)) {
+    return false;
+  }
+  return CODE_FILE_EXTENSION_RE.test(file) || APP_OR_LOCALES_RE.test(file);
+}
+
 /** Changes that must run the full CV suite: harness, Jest/build config, deps, CI, shared runtime. */
 export const FULL_RUN_FALLBACK_RULES = [
   {
@@ -43,31 +63,35 @@ export const FULL_RUN_FALLBACK_RULES = [
   },
   {
     name: 'jest-config',
-    reason: 'Jest configuration changed',
-    test: (file) => /^jest\.config\./u.test(file),
+    reason: 'Jest configuration or coverage thresholds changed',
+    test: (file) =>
+      /(?:^|\/)jest(?:\.[^/]+)?\.(?:[cm]?[jt]s|json)$/iu.test(file) ||
+      file === 'coverage-thresholds.json',
   },
   {
     name: 'jest-setup-and-test-utils',
     reason: 'Shared Jest setup, test utilities, or mocks changed',
-    test: under(
-      'app/util/test/',
-      'app/util/testUtils/',
-      'app/__mocks__/',
-      '__mocks__/',
-    ),
+    test: (file) =>
+      under('app/util/test/', 'app/util/testUtils/')(file) ||
+      /(?:^|\/)__mocks__(?:\/|$)/u.test(file),
   },
   {
     name: 'build-and-transpile-config',
     reason: 'Babel, Metro, TypeScript, or Tailwind config changed',
-    test: (file) => /^(babel|metro|tailwind)\.config\.|^tsconfig(\..+)?\.json$/u.test(file),
+    test: (file) =>
+      /^(?:babel|metro|tailwind)\.config\.|^\.babelrc$|^tsconfig(\..+)?\.json$/u.test(
+        file,
+      ) ||
+      under('scripts/babel/')(file) ||
+      /^scripts\/react-compiler\.(?:[cm]?js|ts)$/u.test(file),
   },
   {
     name: 'dependencies-and-patches',
     reason: 'Package dependencies, patches, or runtime version changed',
     test: (file) =>
-      exactly('package.json', 'yarn.lock', '.nvmrc', '.yarnrc', '.yarnrc.yml')(
-        file,
-      ) || under('.yarn/', 'patches/')(file),
+      /(?:^|\/)package\.json$/u.test(file) ||
+      exactly('yarn.lock', '.nvmrc', '.yarnrc', '.yarnrc.yml')(file) ||
+      under('.yarn/', 'patches/')(file),
   },
   {
     name: 'ci-workflow-and-selection',
@@ -171,35 +195,55 @@ function runGit(args, cwd) {
   return (result.stdout || '').trim();
 }
 
-/**
- * Changed and deleted paths between the merge-base of `baseRef` and `headRef`.
- * `--no-renames` reports a rename as a delete of the old path plus an add, so
- * the old module's importers are caught.
- */
-export function computeChangedFiles({ baseRef, headRef = 'HEAD', cwd }) {
-  if (!baseRef) {
-    throw new Error('baseRef is required to compute PR merge-base');
-  }
-  const mergeBase = runGit(['merge-base', baseRef, headRef], cwd);
-  if (!mergeBase) {
-    throw new Error(`Empty merge-base for ${baseRef}..${headRef}`);
-  }
+/** Parse NUL-delimited `git diff --no-renames --name-status -z` output. */
+export function parseNameStatusOutput(rawOutput) {
+  const tokens = String(rawOutput || '')
+    .split('\0')
+    .filter(Boolean);
   const changedFiles = [];
   const deletedFiles = [];
-  for (const line of runGit(
-    ['diff', '--no-renames', '--name-status', '--diff-filter=ACMRD', mergeBase, headRef],
-    cwd,
-  ).split(/\r?\n/u)) {
-    const [status, rawPath] = line.split('\t');
-    const file = normalizeRelativePath(rawPath);
+  for (let i = 0; i + 1 < tokens.length; i += 2) {
+    const status = tokens[i];
+    const file = normalizeRelativePath(tokens[i + 1]);
     if (file) {
       changedFiles.push(file);
-      if (status === 'D') {
+      if (status.startsWith('D')) {
         deletedFiles.push(file);
       }
     }
   }
-  return { mergeBase, changedFiles, deletedFiles };
+  return { changedFiles, deletedFiles };
+}
+
+/**
+ * Changed and deleted paths between `baseRef` (or merge-base) and `headRef`.
+ * Uses `HEAD^1..HEAD` directly on PR merge commits (no network fetch needed);
+ * `--no-renames -z` reports renames as a delete + add and handles special chars.
+ */
+export function computeChangedFiles({ baseRef, headRef = 'HEAD', cwd }) {
+  if (!baseRef) {
+    throw new Error('baseRef is required to compute PR diff');
+  }
+  const diffBase =
+    baseRef === 'HEAD^1'
+      ? runGit(['rev-parse', '--verify', 'HEAD^1'], cwd)
+      : runGit(['merge-base', baseRef, headRef], cwd);
+  if (!diffBase) {
+    throw new Error(`Empty diff base for ${baseRef}..${headRef}`);
+  }
+  const raw = runGit(
+    [
+      'diff',
+      '--no-renames',
+      '--name-status',
+      '-z',
+      '--diff-filter=ACMRD',
+      diffBase,
+      headRef,
+    ],
+    cwd,
+  );
+  return { mergeBase: diffBase, ...parseNameStatusOutput(raw) };
 }
 
 /** Jest dependency-graph query, batched to keep argv short. Throws on any failure. */
@@ -312,7 +356,7 @@ export function selectComponentViewTests(options = {}) {
 
   const deletedSourceFile = deletedFiles
     .map(normalizeRelativePath)
-    .find((file) => file && !isCvTestFile(file));
+    .find((file) => isDeleteOrRenameFullSuiteTrigger(file));
   if (deletedSourceFile) {
     return fullRunResult(
       `Deleted or renamed module cannot be resolved by the dependency graph (${deletedSourceFile})`,
@@ -415,7 +459,7 @@ export function writeStepSummary(result, summaryPath) {
 function main() {
   const result = selectComponentViewTests({
     eventName: process.env.EVENT_NAME || 'pull_request',
-    baseRef: process.env.PR_BASE_SHA || '',
+    baseRef: process.env.BASE_REF || process.env.PR_BASE_SHA || 'HEAD^1',
     headRef: process.env.HEAD_REF || 'HEAD',
     shardCount: Number(process.env.SHARD_COUNT || DEFAULT_SHARD_COUNT),
     jestBinPath: process.env.JEST_BIN_PATH || DEFAULT_JEST_BIN,
