@@ -27,6 +27,10 @@ inputs:
     description: Whether the current pull request originates from a fork. When true, skipped jobs are treated as allowed skips.
     required: false
     default: 'false'
+  allow-skipped-cv:
+    description: Whether component-view-tests is allowed to skip because selective CV mode found 0 affected test files.
+    required: false
+    default: 'false'
 
 runs:
   using: composite
@@ -41,6 +45,7 @@ runs:
         JEST_JOB_REGEX: ${{ inputs.jest-job-regex }}
         EVENT_NAME: ${{ inputs.event-name }}
         IS_FORK: ${{ inputs.is-fork }}
+        ALLOW_SKIPPED_CV: ${{ inputs.allow-skipped-cv }}
       run: |
         set -euo pipefail
 
@@ -149,6 +154,10 @@ runs:
                 add_summary_row "$job_name" "$result" "pass" "skipped flakiness-detection job is allowed (no relevant test files changed)"
               elif [[ "$skip_jest_tests" == "true" && "$job_name" =~ $JEST_JOB_REGEX ]]; then
                 add_summary_row "$job_name" "$result" "pass" "skipped coverage-merge job is allowed (docs-only changes)"
+              elif [[ "$job_name" == "select-component-view-tests" && ( "$EVENT_NAME" != "pull_request" || "$skip_jest_tests" == "true" ) ]]; then
+                add_summary_row "$job_name" "$result" "pass" "selective CV planner only runs on non-docs pull requests"
+              elif [[ "$job_name" == "component-view-tests" && "$ALLOW_SKIPPED_CV" == "true" ]]; then
+                add_summary_row "$job_name" "$result" "pass" "selective CV mode selected 0 affected test files"
               elif [[ "$EVENT_NAME" == "merge_group" ]]; then
                 add_summary_row "$job_name" "$result" "pass" "merge queue skip is allowed"
               elif [[ "$IS_FORK" == "true" ]]; then

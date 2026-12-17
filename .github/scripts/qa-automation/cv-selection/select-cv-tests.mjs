@@ -152,10 +152,13 @@ export function distributeFilesAcrossShards(
   files.forEach((file, index) => {
     shards[String((index % count) + 1)].push(file);
   });
-  const active = Object.keys(shards).filter((key) => shards[key].length > 0);
+  const activeShardNumbers = Object.keys(shards)
+    .filter((key) => shards[key].length > 0)
+    .map(Number);
   return {
     shards,
-    activeShards: active.length > 0 ? `,${active.join(',')},` : ',',
+    activeShardNumbers,
+    activeShardsJson: JSON.stringify(activeShardNumbers),
   };
 }
 
@@ -292,14 +295,24 @@ export function findRelatedCvTests({
   return [...selected].sort();
 }
 
-function fullRunResult(reason, changedFilesCount = 0, fallbackMatch = null) {
+function allShardsJson(shardCount = DEFAULT_SHARD_COUNT) {
+  const count = Math.max(1, Math.floor(shardCount));
+  return JSON.stringify(Array.from({ length: count }, (_, i) => i + 1));
+}
+
+function fullRunResult(
+  reason,
+  changedFilesCount = 0,
+  fallbackMatch = null,
+  shardCount = DEFAULT_SHARD_COUNT,
+) {
   return {
     mode: 'full',
     reason,
     changedFilesCount,
     selectedFiles: [],
     shards: {},
-    activeShards: ',',
+    activeShardsJson: allShardsJson(shardCount),
     fallbackMatch,
   };
 }
@@ -388,29 +401,31 @@ export function selectComponentViewTests(options = {}) {
     }
   }
   const selectedFiles = [...selectedSet].sort();
-  const { shards, activeShards } = distributeFilesAcrossShards(
-    selectedFiles,
-    shardCount,
-  );
+  const { shards, activeShardNumbers, activeShardsJson } =
+    distributeFilesAcrossShards(selectedFiles, shardCount);
   const shardsBytes = Buffer.byteLength(JSON.stringify(shards), 'utf8');
   if (shardsBytes > maxShardsJsonBytes) {
     return fullRunResult(
       `Serialized shard assignment (${shardsBytes} bytes) exceeds ${maxShardsJsonBytes}-byte limit`,
       changedFiles.length,
+      null,
+      shardCount,
     );
   }
 
-  const activeCount = activeShards.split(',').filter(Boolean).length;
   return {
     mode: 'selective',
     reason:
       selectedFiles.length === 0
         ? `No CV test files affected by ${changedFiles.length} changed file(s)`
-        : `Selected ${selectedFiles.length} CV test file(s) across ${activeCount}/${shardCount} shard(s)`,
+        : `Selected ${selectedFiles.length} CV test file(s) across ${activeShardNumbers.length}/${shardCount} shard(s)`,
     changedFilesCount: changedFiles.length,
     selectedFiles,
     shards,
-    activeShards,
+    activeShardsJson:
+      activeShardNumbers.length > 0
+        ? activeShardsJson
+        : allShardsJson(shardCount),
     fallbackMatch: null,
   };
 }
@@ -422,13 +437,15 @@ export function writeGitHubOutputs(result, githubOutputPath) {
   }
   const shardsJson =
     result.mode === 'selective' ? JSON.stringify(result.shards) : '{}';
+  const activeShardsJson =
+    result.activeShardsJson || allShardsJson(DEFAULT_SHARD_COUNT);
   fs.appendFileSync(
     githubOutputPath,
     [
       `mode=${result.mode}`,
       `reason=${result.reason.replace(/[\r\n]+/gu, ' ')}`,
       `selected_count=${result.selectedFiles.length}`,
-      `active_shards=${result.activeShards}`,
+      `active_shards_json=${activeShardsJson}`,
       'shards_json<<CV_SELECTION_SHARDS_EOF',
       shardsJson,
       'CV_SELECTION_SHARDS_EOF',

@@ -27,30 +27,19 @@ function createTempDir(): string {
 
 function writeJestStub(
   dir: string,
-  opts: {
-    stdoutLines?: string[];
-    exitCode?: number;
-    stderr?: string;
-    recordArgsPath?: string;
-  } = {},
+  opts: { stdoutLines?: string[]; exitCode?: number; stderr?: string; recordArgsPath?: string } = {},
 ): string {
   const stubPath = path.join(dir, 'jest-stub.cjs');
-  writeFileSync(
-    stubPath,
-    `const fs = require('node:fs');
-const recordPath = ${JSON.stringify(opts.recordArgsPath ?? '')};
-if (recordPath) {
-  const prev = fs.existsSync(recordPath) ? JSON.parse(fs.readFileSync(recordPath, 'utf8')) : [];
-  prev.push(process.argv.slice(2));
-  fs.writeFileSync(recordPath, JSON.stringify(prev), 'utf8');
-}
-if (${JSON.stringify(opts.stderr ?? '')}) process.stderr.write(${JSON.stringify(opts.stderr ?? '')});
-const lines = ${JSON.stringify(opts.stdoutLines ?? [])};
-if (lines.length) process.stdout.write(lines.join('\\n') + '\\n');
-process.exit(${opts.exitCode ?? 0});
-`,
-    'utf8',
-  );
+  const script = [
+    "const fs = require('node:fs');",
+    `const p = ${JSON.stringify(opts.recordArgsPath ?? '')};`,
+    "if (p) fs.writeFileSync(p, JSON.stringify([...(fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : []), process.argv.slice(2)]));",
+    `if (${JSON.stringify(opts.stderr ?? '')}) process.stderr.write(${JSON.stringify(opts.stderr ?? '')});`,
+    `const l = ${JSON.stringify(opts.stdoutLines ?? [])};`,
+    "if (l.length) process.stdout.write(l.join('\\n') + '\\n');",
+    `process.exit(${opts.exitCode ?? 0});`,
+  ].join('\n');
+  writeFileSync(stubPath, script, 'utf8');
   return stubPath;
 }
 
@@ -115,17 +104,19 @@ describe('findFullRunFallbackMatch', () => {
 });
 
 describe('distributeFilesAcrossShards', () => {
-  it('returns empty shards and an empty active marker when there are no files', () => {
+  it('returns empty shards and an empty active array when there are no files', () => {
     expect(distributeFilesAcrossShards([], 3)).toEqual({
       shards: { '1': [], '2': [], '3': [] },
-      activeShards: ',',
+      activeShardNumbers: [],
+      activeShardsJson: '[]',
     });
   });
 
   it('leaves trailing shards empty when there are fewer files than shards', () => {
     expect(distributeFilesAcrossShards(['a.view.test.tsx', 'b.view.test.tsx'], 4)).toEqual({
       shards: { '1': ['a.view.test.tsx'], '2': ['b.view.test.tsx'], '3': [], '4': [] },
-      activeShards: ',1,2,',
+      activeShardNumbers: [1, 2],
+      activeShardsJson: '[1,2]',
     });
   });
 
@@ -136,7 +127,8 @@ describe('distributeFilesAcrossShards', () => {
         '1': ['t1.view.test.tsx', 't3.view.test.tsx', 't5.view.test.tsx'],
         '2': ['t2.view.test.tsx', 't4.view.test.tsx'],
       },
-      activeShards: ',1,2,',
+      activeShardNumbers: [1, 2],
+      activeShardsJson: '[1,2]',
     });
   });
 });
@@ -160,29 +152,13 @@ describe('parseJestListTestsOutput', () => {
 });
 
 describe('selectComponentViewTests', () => {
-  it.each(['push', 'merge_group'])(
-    'returns full mode for the %s event',
-    (eventName) => {
-      expect(
-        selectComponentViewTests({
-          eventName,
-          changedFiles: ['app/components/Foo.tsx'],
-        }).mode,
-      ).toBe('full');
-    },
-  );
-
-  it('returns full mode when the merge-base cannot be computed', () => {
-    expect(
-      selectComponentViewTests({ eventName: 'pull_request', baseRef: '' }).mode,
-    ).toBe('full');
-  });
-
-  it('returns full mode when the changed file list is empty', () => {
-    expect(
-      selectComponentViewTests({ eventName: 'pull_request', changedFiles: [] })
-        .mode,
-    ).toBe('full');
+  it.each([
+    ['push', { eventName: 'push', changedFiles: ['app/components/Foo.tsx'] }],
+    ['merge_group', { eventName: 'merge_group', changedFiles: ['app/components/Foo.tsx'] }],
+    ['missing merge-base', { eventName: 'pull_request', baseRef: '' }],
+    ['empty changed files', { eventName: 'pull_request', changedFiles: [] }],
+  ])('returns full mode for %s', (_label, options) => {
+    expect(selectComponentViewTests(options).mode).toBe('full');
   });
 
   it('returns full mode and names the rule when a shared-infra file changed', () => {
@@ -266,7 +242,7 @@ describe('selectComponentViewTests', () => {
       'app/features/Beta.view.test.tsx',
       'app/features/Gamma.view.test.tsx',
     ]);
-    expect(result.activeShards).toBe(',1,2,3,');
+    expect(result.activeShardsJson).toBe('[1,2,3]');
     const calls = JSON.parse(readFileSync(recordArgsPath, 'utf8')) as string[][];
     expect(calls[0]).toEqual(
       expect.arrayContaining(['-c', 'jest.config.view.js', '--findRelatedTests']),
@@ -282,7 +258,7 @@ describe('selectComponentViewTests', () => {
     });
     expect(result.mode).toBe('selective');
     expect(result.selectedFiles).toEqual([]);
-    expect(result.activeShards).toBe(',');
+    expect(result.activeShardsJson).toBe('[1,2,3,4,5,6,7,8,9,10]');
   });
 
   it('returns full mode when Jest exits non-zero', () => {
@@ -358,12 +334,12 @@ describe('GitHub output and step summary writers', () => {
       changedFilesCount: 2,
       selectedFiles: ['app/features/Alpha.view.test.tsx'],
       shards: { '1': ['app/features/Alpha.view.test.tsx'], '2': [] },
-      activeShards: ',1,',
+      activeShardsJson: '[1]',
       fallbackMatch: null,
     };
     writeGitHubOutputs(result, outFile);
     writeStepSummary(result, sumFile);
-    expect(readFileSync(outFile, 'utf8')).toContain('active_shards=,1,');
+    expect(readFileSync(outFile, 'utf8')).toContain('active_shards_json=[1]');
     expect(readFileSync(sumFile, 'utf8')).toContain('`selective`');
   });
 });

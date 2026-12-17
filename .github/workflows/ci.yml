@@ -1156,7 +1156,7 @@ jobs:
       - integration-tests
     # Wait for integration shards so coverage can merge into Sonar, but still run
     # when integration fails — missing integration artifacts are tolerated below.
-    if: ${{ always() && github.event_name != 'merge_group' && !cancelled() && needs.get_requirements.outputs.skip_jest_tests != 'true' && needs.prepare-ci-js-deps.result == 'success' && needs.unit-tests.result == 'success' && needs.component-view-tests.result == 'success' }}
+    if: ${{ always() && github.event_name != 'merge_group' && !cancelled() && needs.get_requirements.outputs.skip_jest_tests != 'true' && needs.prepare-ci-js-deps.result == 'success' && needs.unit-tests.result == 'success' && (needs.component-view-tests.result == 'success' || needs.component-view-tests.result == 'skipped') }}
     steps:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
@@ -1383,7 +1383,7 @@ jobs:
       mode: ${{ steps.select.outputs.mode || 'full' }}
       reason: ${{ steps.select.outputs.reason || '' }}
       selected_count: ${{ steps.select.outputs.selected_count || '0' }}
-      active_shards: ${{ steps.select.outputs.active_shards || ',' }}
+      active_shards_json: ${{ steps.select.outputs.active_shards_json || '[1,2,3,4,5,6,7,8,9,10]' }}
       shards_json: ${{ steps.select.outputs.shards_json || '{}' }}
     steps:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
@@ -1443,12 +1443,6 @@ jobs:
           needs.select-component-view-tests.outputs.mode == 'selective' &&
           'selective' || 'full'
         }}
-      CV_SHARD_HAS_FILES: >-
-        ${{
-          needs.select-component-view-tests.result != 'success' ||
-          needs.select-component-view-tests.outputs.mode != 'selective' ||
-          contains(needs.select-component-view-tests.outputs.active_shards, format(',{0},', matrix.shard))
-        }}
     if: >-
       ${{
         always() &&
@@ -1456,7 +1450,13 @@ jobs:
         needs.get_requirements.result == 'success' &&
         needs.prepare-ci-js-deps.result == 'success' &&
         needs.select-component-view-tests.result != 'cancelled' &&
-        needs.get_requirements.outputs.skip_everything != 'true'
+        needs.get_requirements.outputs.skip_everything != 'true' &&
+        (
+          needs.get_requirements.outputs.skip_jest_tests == 'true' ||
+          needs.select-component-view-tests.result != 'success' ||
+          needs.select-component-view-tests.outputs.mode != 'selective' ||
+          needs.select-component-view-tests.outputs.selected_count != '0'
+        )
       }}
     needs:
       - get_requirements
@@ -1466,45 +1466,40 @@ jobs:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
         # Peak memory is bounded by workerIdleMemoryLimit in jest.config.view.js.
-        # The shard list length must match the denominator in --shard below.
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        # In selective mode with >0 files, only active shards are scheduled so
+        # empty shards never start a runner. Full mode, push, merge_group, and
+        # planner fallbacks expand to all 10 shards.
+        shard: ${{ fromJSON((needs.select-component-view-tests.result == 'success' && needs.select-component-view-tests.outputs.mode == 'selective' && needs.select-component-view-tests.outputs.selected_count != '0') && needs.select-component-view-tests.outputs.active_shards_json || '[1,2,3,4,5,6,7,8,9,10]') }}
     steps:
       - name: Skip on docs-only changes
         if: ${{ needs.get_requirements.outputs.skip_jest_tests == 'true' }}
         run: echo "Docs-only pull request; skipping this job's work and reporting success."
-      - name: Skip shard with no selected CV tests
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES != 'true' }}
-        shell: bash
-        env:
-          SHARD_INDEX: ${{ matrix.shard }}
-          SELECTION_REASON: ${{ needs.select-component-view-tests.outputs.reason }}
-        run: echo "Selective CV mode; no test files assigned to shard ${SHARD_INDEX} (${SELECTION_REASON})."
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
       # TEMP: artifact fallback for non-Namespace runners.
       # Remove these two steps once Namespace passes the trial and becomes the default.
       - name: Download CI JS deps artifact
         id: download-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           name: ci-js-deps
           path: .
       - name: Extract CI JS deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
         run: tar --zstd -xf ci-js-deps.tar.zst && rm ci-js-deps.tar.zst
       - uses: ./.github/actions/setup-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
       - name: Prepare results directory
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
       - name: Run component view tests
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
           if [ "$CV_SELECTION_MODE" = "selective" ]; then
@@ -1529,7 +1524,7 @@ jobs:
           CV_SHARDS_JSON: ${{ needs.select-component-view-tests.outputs.shards_json }}
           SHARD_INDEX: ${{ matrix.shard }}
       - name: Rename coverage report and extract test count for this shard
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
           mkdir -p ./tests/coverage
@@ -1541,7 +1536,7 @@ jobs:
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/cv-test-results-${{ matrix.shard }}.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json
       - name: Upload coverage CV shard (artifact stores)
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.CV_SHARD_HAS_FILES == 'true' }}
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         uses: ./.github/actions/dual-upload-e2e-artifact
         with:
           name: coverage-cv-${{ matrix.shard }}
@@ -2269,6 +2264,7 @@ jobs:
       - lint-shards
       - lint
       - unit-tests
+      - select-component-view-tests
       - component-view-tests
       - component-view-flakiness-detection
       - merge-unit-and-component-view-tests
@@ -2297,6 +2293,7 @@ jobs:
           jest-job-regex: '^(merge-unit-and-component-view-tests)$'
           event-name: ${{ github.event_name }}
           is-fork: ${{ github.event.pull_request.head.repo.fork == true }}
+          allow-skipped-cv: ${{ needs.select-component-view-tests.result == 'success' && needs.select-component-view-tests.outputs.mode == 'selective' && needs.select-component-view-tests.outputs.selected_count == '0' }}
 
   log-merge-group-failure:
     name: Log merge group failure
