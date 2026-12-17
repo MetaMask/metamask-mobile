@@ -68,6 +68,7 @@ describe('getMarketLayoutTitle for soccer', () => {
 });
 
 describe('getMarketLayoutPeriodTitle', () => {
+  // Covers every `KalshiGamePeriod` the Predict API emits today.
   it.each([
     ['full_game', 'Full Game'],
     ['first_half', '1st Half'],
@@ -84,7 +85,9 @@ describe('getMarketLayoutPeriodTitle', () => {
     expect(getMarketLayoutPeriodTitle(undefined)).toBe('Full Game');
   });
 
-  it('titles an unknown period key from itself, first letter only', () => {
+  // Predict API emits only the seven `KalshiGamePeriod` keys above today;
+  // genuinely unknown keys keep the `titleFromKey` fallback unchanged.
+  it('titles an unknown period key the backend does not emit today from itself, first letter only', () => {
     expect(getMarketLayoutPeriodTitle('1st_period')).toBe('1st period');
   });
 
