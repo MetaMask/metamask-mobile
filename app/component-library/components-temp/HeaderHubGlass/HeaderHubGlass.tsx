@@ -51,7 +51,7 @@ const glassPaddingStyle: StyleProp<ViewStyle> = {
   paddingRight: 16,
 };
 
-export type HeaderHubLeadingItem = 'menu' | 'avatar' | 'back';
+export type HeaderHubLeadingItem = 'menu' | 'avatar' | 'back' | 'none';
 export type HeaderHubTitleMode = 'scroll' | 'always';
 
 export interface HeaderHubActionItem {
@@ -121,7 +121,11 @@ export type HeaderHubGlassProps = Omit<HeaderGlassOptions, 'isGlass'> & {
  * prototype profile exists, else the default social artwork. Shared by every
  * header that leads with the avatar so they all match the Social header.
  */
-const HeaderHubAvatar = ({ testID }: { testID?: string }) => {
+const HeaderHubAvatar = ({
+  testID,
+}: {
+  testID?: string;
+}): React.JSX.Element => {
   const { profile: myProfile } = useMyProfile();
   const [hasPrototypeProfile] = usePrototypeProfileToggle();
   const showSocialAvatar = hasPrototypeProfile && myProfile;
@@ -162,6 +166,10 @@ const renderLeadingAccessory = ({
   | 'avatarTestID'
   | 'leadingTestID'
 > & { isGlass: boolean }): React.ReactNode => {
+  if (leadingItem === 'none') {
+    return null;
+  }
+
   if (leadingItem === 'back') {
     return (
       <ButtonIconGlass
@@ -335,7 +343,7 @@ const HeaderHubGlass = ({
   style,
   testID,
   leadingTestID,
-}: HeaderHubGlassProps) => {
+}: HeaderHubGlassProps): React.JSX.Element => {
   // TMCU-1969 prototype: the hub header is always glass, even where the
   // screen's own flag is off. Those screens lay out for an in-flow header.
   const resolvedLeadingAccessory = renderLeadingAccessory({

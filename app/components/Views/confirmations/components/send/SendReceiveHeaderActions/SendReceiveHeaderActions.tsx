@@ -1,9 +1,6 @@
 import React, { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import {
-  Box,
-  BoxAlignItems,
-  BoxFlexDirection,
   ButtonIcon,
   ButtonIconSize,
   IconName,
@@ -31,7 +28,7 @@ export const SendReceiveHeaderActionsIds = {
 /**
  * Right-side glass capsule for the Send / Receive headers: Scan icon button.
  */
-const SendReceiveHeaderActions = () => {
+const SendReceiveHeaderActions = (): React.JSX.Element => {
   const navigation = useNavigation<AppNavigationProp>();
 
   const handleScanPress = useCallback(() => {
@@ -46,21 +43,15 @@ const SendReceiveHeaderActions = () => {
 
   return (
     <CapsuleGlass className="px-2">
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        gap={2}
-      >
-        <ButtonIcon
-          iconName={IconName.Scan}
-          onPress={handleScanPress}
-          size={ButtonIconSize.Md}
-          accessibilityLabel={strings('wallet.scan')}
-          testID={SendReceiveHeaderActionsIds.SCAN_BUTTON}
-          hitSlop={CAPSULE_ITEM_HIT_SLOP}
-          className={HEADER_ICON_BUTTON_CLASS}
-        />
-      </Box>
+      <ButtonIcon
+        iconName={IconName.Scan}
+        onPress={handleScanPress}
+        size={ButtonIconSize.Md}
+        accessibilityLabel={strings('wallet.scan')}
+        testID={SendReceiveHeaderActionsIds.SCAN_BUTTON}
+        hitSlop={CAPSULE_ITEM_HIT_SLOP}
+        className={HEADER_ICON_BUTTON_CLASS}
+      />
     </CapsuleGlass>
   );
 };

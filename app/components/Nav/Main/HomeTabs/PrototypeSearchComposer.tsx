@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Keyboard, Pressable } from 'react-native';
 import Animated, { LinearTransition, ZoomIn } from 'react-native-reanimated';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
@@ -22,7 +22,7 @@ import { usePrototypeSearchBarBottom } from './PrototypeSearchBar';
 const KEYBOARD_GAP = 8;
 const CLOSE_ENTER_MS = 250;
 
-export const PROTOTYPE_SEARCH_COMPOSER_HEIGHT = 56;
+export const PROTOTYPE_SEARCH_COMPOSER_HEIGHT = 44;
 
 interface PrototypeSearchComposerProps {
   value: string;
@@ -33,6 +33,7 @@ interface PrototypeSearchComposerProps {
   maxLength?: number;
   inputTestID?: string;
   closeTestID?: string;
+  clearTestID?: string;
   /** Start where the bar above the tab bar sat, so opening looks like it lifts. */
   startsAtSearchBar?: boolean;
 }
@@ -50,8 +51,9 @@ const PrototypeSearchComposer = ({
   maxLength,
   inputTestID = 'prototype-search-composer-input',
   closeTestID = 'prototype-search-composer-close',
+  clearTestID = 'prototype-search-composer-clear',
   startsAtSearchBar = false,
-}: PrototypeSearchComposerProps) => {
+}: PrototypeSearchComposerProps): React.JSX.Element => {
   const tw = useTailwind();
   const insets = useSafeAreaInsets();
   // With the keyboard down there's no tab bar here, so the field rests at the
@@ -63,9 +65,21 @@ const PrototypeSearchComposer = ({
   const [hasRisen, setHasRisen] = useState(!startsAtSearchBar);
   const [isCloseShown, setIsCloseShown] = useState(false);
 
+  const handleClear = useCallback((): void => {
+    onChangeText('');
+  }, [onChangeText]);
+
+  const keyboardOffset = useMemo(
+    () => ({
+      closed: hasRisen ? 0 : bottom - searchBarBottom,
+      opened: bottom - KEYBOARD_GAP,
+    }),
+    [bottom, hasRisen, searchBarBottom],
+  );
+
   useEffect(() => {
     const frame = requestAnimationFrame(() => setIsCloseShown(true));
-    return () => cancelAnimationFrame(frame);
+    return (): void => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -75,15 +89,12 @@ const PrototypeSearchComposer = ({
     const subscription = Keyboard.addListener('keyboardDidShow', () =>
       setHasRisen(true),
     );
-    return () => subscription.remove();
+    return (): void => subscription.remove();
   }, [hasRisen]);
 
   return (
     <KeyboardStickyView
-      offset={{
-        closed: hasRisen ? 0 : bottom - searchBarBottom,
-        opened: bottom - KEYBOARD_GAP,
-      }}
+      offset={keyboardOffset}
       style={[tw.style('absolute left-5 right-5'), { bottom }]}
     >
       <Box
@@ -95,7 +106,7 @@ const PrototypeSearchComposer = ({
           layout={LinearTransition.duration(CLOSE_ENTER_MS)}
           style={tw.style('flex-1')}
         >
-          <CapsuleGlass className="h-14 gap-3 px-4">
+          <CapsuleGlass className="h-11 gap-3 px-4">
             <Icon
               name={IconName.Search}
               size={IconSize.Md}
@@ -114,17 +125,32 @@ const PrototypeSearchComposer = ({
               className="flex-1 border-0 bg-transparent px-0"
               testID={inputTestID}
             />
+            {Boolean(value) && (
+              <Pressable
+                onPress={handleClear}
+                accessibilityRole="button"
+                accessibilityLabel={strings('wallet.clear_search')}
+                hitSlop={8}
+                testID={clearTestID}
+              >
+                <Icon
+                  name={IconName.CircleX}
+                  size={IconSize.Md}
+                  color={IconColor.IconDefault}
+                />
+              </Pressable>
+            )}
           </CapsuleGlass>
         </Animated.View>
         {isCloseShown ? (
           <Animated.View entering={ZoomIn.duration(CLOSE_ENTER_MS)}>
-            <CapsuleGlass className="size-14">
+            <CapsuleGlass className="size-11">
               <Pressable
                 onPress={onClose}
                 accessibilityRole="button"
                 accessibilityLabel={strings('navigation.close')}
                 hitSlop={4}
-                style={tw.style('size-14 items-center justify-center')}
+                style={tw.style('size-11 items-center justify-center')}
                 testID={closeTestID}
               >
                 <Icon

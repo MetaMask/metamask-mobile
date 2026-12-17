@@ -9,17 +9,12 @@ import {
   IconName,
   type ButtonIconProps,
 } from '@metamask/design-system-react-native';
-import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
-import CapsuleGlass, {
-  CAPSULE_ITEM_HIT_SLOP,
-} from '../../../../../component-library/components-temp/CapsuleGlass';
+import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
 import { PredictVenueSelectorButton } from '../../../PredictNext/venueSelection';
 import type { SharedValue } from 'react-native-reanimated';
 import { strings } from '../../../../../../locales/i18n';
-import {
-  PredictMarketListSelectorsIDs,
-  PredictSearchSelectorsIDs,
-} from '../../Predict.testIds';
+import { PredictSearchSelectorsIDs } from '../../Predict.testIds';
 import { PREDICT_HEADER_STACKED_TEST_IDS } from './PredictHeaderStacked.testIds';
 
 export interface PredictHeaderStackedProps {
@@ -65,9 +60,7 @@ export interface PredictHeaderStackedProps {
  */
 const PredictHeaderStacked: React.FC<PredictHeaderStackedProps> = ({
   scrollY,
-  titleSectionHeight,
   title = strings('wallet.predict'),
-  onBack,
   onSearchPress,
   isGlass = false,
   onLayout,
@@ -83,32 +76,26 @@ const PredictHeaderStacked: React.FC<PredictHeaderStackedProps> = ({
   };
 
   return (
-    <HeaderStandardAnimatedGlass
-      isGlass={isGlass}
+    <HeaderHubGlass
       onLayout={onLayout}
       testID={testID}
       includesTopInset
       title={title}
-      titleProps={{ testID: PREDICT_HEADER_STACKED_TEST_IDS.COMPACT_TITLE }}
+      titleMode="always"
+      titleTestID={PREDICT_HEADER_STACKED_TEST_IDS.COMPACT_TITLE}
       scrollY={scrollY}
-      titleSectionHeight={titleSectionHeight}
-      onBack={onBack}
-      backButtonProps={{
-        accessibilityLabel: strings('navigation.back'),
-        testID: PredictMarketListSelectorsIDs.BACK_BUTTON,
-      }}
+      leadingItem="avatar"
       endAccessory={
         isGlass ? (
-          <CapsuleGlass
-            className="gap-1 px-2"
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={2}
             testID={PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS}
           >
-            <PredictVenueSelectorButton variant="glass-group" />
-            <ButtonIcon
-              {...searchButtonProps}
-              hitSlop={CAPSULE_ITEM_HIT_SLOP}
-            />
-          </CapsuleGlass>
+            <PredictVenueSelectorButton variant="glass" />
+            <ButtonIconGlass isCapsule {...searchButtonProps} />
+          </Box>
         ) : (
           <Box
             flexDirection={BoxFlexDirection.Row}

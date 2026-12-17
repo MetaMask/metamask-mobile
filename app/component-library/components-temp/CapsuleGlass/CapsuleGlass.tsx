@@ -71,7 +71,7 @@ const CapsuleGlass = ({
   isSelected = false,
   tintColor,
   testID,
-}: CapsuleGlassProps) => {
+}: CapsuleGlassProps): React.JSX.Element => {
   const tw = useTailwind();
   const { colors, shadows } = useTheme();
   const { isGlassEnabled, glassColorScheme, isBlurEnabled, blurTint } =

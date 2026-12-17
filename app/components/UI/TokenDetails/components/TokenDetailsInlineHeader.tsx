@@ -354,7 +354,6 @@ export const TokenDetailsInlineHeader = ({
 
   return (
     <HeaderHubGlass
-      isGlass={isGlass}
       onLayout={onLayout}
       scrollY={scrollY}
       includesTopInset

@@ -13,7 +13,7 @@ import {
 } from '@metamask/design-system-react-native';
 import Reanimated from 'react-native-reanimated';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
-import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
+import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
@@ -679,14 +679,14 @@ const PredictHomeView = ({
 
   return (
     <Box className="flex-1 bg-default" testID={PredictHomeTestIds.HOME}>
-      <HeaderStandardAnimatedGlass
-        isGlass={isGlassHeader}
+      <HeaderHubGlass
         onLayout={handleHeaderLayout}
         includesTopInset
         title={homeTitle}
-        titleProps={{ testID: PredictHomeTestIds.HEADER_TITLE }}
+        titleMode="always"
+        titleTestID={PredictHomeTestIds.HEADER_TITLE}
         scrollY={scrollY}
-        titleSectionHeight={titleSectionHeightSv}
+        leadingItem="avatar"
         endAccessory={
           <HomeHeaderActions
             variant={isGlassHeader ? 'glass' : 'standard'}
@@ -695,12 +695,6 @@ const PredictHomeView = ({
             }
           />
         }
-        {...(navigation.canGoBack()
-          ? {
-              onBack: () => navigation.goBack(),
-              backButtonProps: { testID: PredictHomeTestIds.BACK },
-            }
-          : {})}
       />
       <Reanimated.ScrollView
         testID={PredictHomeTestIds.SCROLL}
@@ -717,14 +711,7 @@ const PredictHomeView = ({
       >
         <Box className="gap-6 px-4 pb-8" onLayout={onContentLayout}>
           <Box className="pb-2">
-            <Box
-              className="pb-1 pt-5"
-              testID={PredictHomeTestIds.TITLE_SECTION}
-              onLayout={handleTitleLayout}
-            >
-              <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
-            </Box>
-            <Box className="gap-6">
+            <Box className="gap-6 pt-5">
               {venueGuard.isBlocked ? (
                 <BalanceUnavailableInRegion venueId={venueId} />
               ) : (

@@ -1,12 +1,18 @@
-import React, { useCallback, useRef, type ReactNode } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from 'react';
 import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { playSelection } from '../../../../util/haptics';
 
@@ -38,7 +44,11 @@ const highlightCorners = {
  * to row with a selection tick, and lifting the finger opens the row under it.
  * Lifting outside the menu cancels.
  */
-const TradeMenuDragList = ({ items }: { items: TradeMenuDragItem[] }) => {
+const TradeMenuDragList = ({
+  items,
+}: {
+  items: TradeMenuDragItem[];
+}): React.JSX.Element => {
   const tw = useTailwind();
   const rowFrames = useSharedValue<RowFrame[]>([]);
   const listWidth = useSharedValue(0);
@@ -48,85 +58,121 @@ const TradeMenuDragList = ({ items }: { items: TradeMenuDragItem[] }) => {
   const highlightHeight = useSharedValue(0);
   const highlightOpacity = useSharedValue(0);
 
-  enabledRows.value = items.map((item) => !item.isDisabled);
   const onPressRef = useRef(items);
   onPressRef.current = items;
-
-  const selectRow = useCallback((index: number) => {
-    onPressRef.current[index]?.onPress();
-  }, []);
 
   // Rows report their layouts in one burst, and a shared value read back on
   // the JS thread can lag its last write, so the frames are collected here.
   const rowFramesRef = useRef<RowFrame[]>([]);
-  const onRowLayout = useCallback(
-    (index: number) => (event: LayoutChangeEvent) => {
-      const { y, height } = event.nativeEvent.layout;
-      rowFramesRef.current[index] = { y, height };
+
+  useEffect(() => {
+    enabledRows.value = items.map((item) => !item.isDisabled);
+    if (rowFramesRef.current.length > items.length) {
+      rowFramesRef.current.length = items.length;
       rowFrames.value = [...rowFramesRef.current];
+    }
+  }, [enabledRows, items, rowFrames]);
+
+  const selectRow = useCallback((index: number): void => {
+    onPressRef.current[index]?.onPress();
+  }, []);
+
+  const onListLayout = useCallback(
+    (event: LayoutChangeEvent): void => {
+      listWidth.value = event.nativeEvent.layout.width;
+    },
+    [listWidth],
+  );
+
+  const rowLayoutHandlersRef = useRef<
+    Map<number, (event: LayoutChangeEvent) => void>
+  >(new Map());
+  const getRowLayoutHandler = useCallback(
+    (index: number): ((event: LayoutChangeEvent) => void) => {
+      let handler = rowLayoutHandlersRef.current.get(index);
+      if (!handler) {
+        handler = (event: LayoutChangeEvent): void => {
+          const { y, height } = event.nativeEvent.layout;
+          rowFramesRef.current[index] = { y, height };
+          rowFrames.value = [...rowFramesRef.current];
+        };
+        rowLayoutHandlersRef.current.set(index, handler);
+      }
+      return handler;
     },
     [rowFrames],
   );
 
-  const rowAt = (x: number, y: number) => {
-    'worklet';
-    if (x < 0 || x > listWidth.value) {
+  const gesture = useMemo(() => {
+    const rowAt = (x: number, y: number): number => {
+      'worklet';
+      if (x < 0 || x > listWidth.value) {
+        return NO_ROW;
+      }
+      const frames = rowFrames.value;
+      for (let index = 0; index < frames.length; index++) {
+        const frame = frames[index];
+        if (frame && y >= frame.y && y < frame.y + frame.height) {
+          return enabledRows.value[index] ? index : NO_ROW;
+        }
+      }
       return NO_ROW;
-    }
-    const frames = rowFrames.value;
-    for (let index = 0; index < frames.length; index++) {
-      const frame = frames[index];
-      if (frame && y >= frame.y && y < frame.y + frame.height) {
-        return enabledRows.value[index] ? index : NO_ROW;
-      }
-    }
-    return NO_ROW;
-  };
+    };
 
-  const highlight = (index: number, isFirstTouch: boolean) => {
-    'worklet';
-    if (index === activeRow.value) {
-      return;
-    }
-    activeRow.value = index;
-    if (index === NO_ROW) {
-      highlightOpacity.value = withTiming(0, HIGHLIGHT_FADE_OUT);
-      return;
-    }
-    const frame = rowFrames.value[index];
-    highlightTop.value = frame.y;
-    highlightHeight.value = frame.height;
-    highlightOpacity.value = 1;
-    if (!isFirstTouch) {
-      runOnJS(playSelection)();
-    }
-  };
-
-  const gesture = Gesture.Manual()
-    .onTouchesDown((event, manager) => {
-      const touch = event.changedTouches[0];
-      manager.activate();
-      highlight(rowAt(touch.x, touch.y), true);
-    })
-    .onTouchesMove((event) => {
-      const touch = event.changedTouches[0];
-      highlight(rowAt(touch.x, touch.y), false);
-    })
-    .onTouchesUp((event, manager) => {
-      const touch = event.changedTouches[0];
-      const index = rowAt(touch.x, touch.y);
-      activeRow.value = NO_ROW;
-      highlightOpacity.value = withTiming(0, HIGHLIGHT_FADE_OUT);
-      if (index !== NO_ROW) {
-        runOnJS(selectRow)(index);
+    const highlight = (index: number, isFirstTouch: boolean): void => {
+      'worklet';
+      if (index === activeRow.value) {
+        return;
       }
-      manager.end();
-    })
-    .onTouchesCancelled((_event, manager) => {
-      activeRow.value = NO_ROW;
-      highlightOpacity.value = withTiming(0, HIGHLIGHT_FADE_OUT);
-      manager.fail();
-    });
+      activeRow.value = index;
+      if (index === NO_ROW) {
+        highlightOpacity.value = withTiming(0, HIGHLIGHT_FADE_OUT);
+        return;
+      }
+      const frame = rowFrames.value[index];
+      highlightTop.value = frame.y;
+      highlightHeight.value = frame.height;
+      highlightOpacity.value = 1;
+      if (!isFirstTouch) {
+        scheduleOnRN(playSelection);
+      }
+    };
+
+    return Gesture.Manual()
+      .onTouchesDown((event, manager) => {
+        const touch = event.changedTouches[0];
+        manager.activate();
+        highlight(rowAt(touch.x, touch.y), true);
+      })
+      .onTouchesMove((event) => {
+        const touch = event.changedTouches[0];
+        highlight(rowAt(touch.x, touch.y), false);
+      })
+      .onTouchesUp((event, manager) => {
+        const touch = event.changedTouches[0];
+        const index = rowAt(touch.x, touch.y);
+        activeRow.value = NO_ROW;
+        highlightOpacity.value = withTiming(0, HIGHLIGHT_FADE_OUT);
+        if (index !== NO_ROW) {
+          scheduleOnRN(selectRow, index);
+        }
+        manager.end();
+      })
+      .onTouchesCancelled((_event, manager) => {
+        activeRow.value = NO_ROW;
+        highlightOpacity.value = withTiming(0, HIGHLIGHT_FADE_OUT);
+        manager.fail();
+      });
+  }, [
+    activeRow,
+    enabledRows,
+    highlightHeight,
+    highlightOpacity,
+    highlightTop,
+    listWidth,
+    rowFrames,
+    selectRow,
+  ]);
 
   const highlightStyle = useAnimatedStyle(() => ({
     top: highlightTop.value,
@@ -136,11 +182,7 @@ const TradeMenuDragList = ({ items }: { items: TradeMenuDragItem[] }) => {
 
   return (
     <GestureDetector gesture={gesture}>
-      <View
-        onLayout={(event) => {
-          listWidth.value = event.nativeEvent.layout.width;
-        }}
-      >
+      <View onLayout={onListLayout}>
         <Animated.View
           pointerEvents="none"
           style={[
@@ -154,7 +196,7 @@ const TradeMenuDragList = ({ items }: { items: TradeMenuDragItem[] }) => {
           <View
             key={item.key}
             pointerEvents="none"
-            onLayout={onRowLayout(index)}
+            onLayout={getRowLayoutHandler(index)}
           >
             {item.node}
           </View>

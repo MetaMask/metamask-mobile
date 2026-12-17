@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 /**
  * TMCU-1969 prototype: shared mock profile state.
@@ -11,23 +11,38 @@ export const MOCK_PROFILE = {
   handle: '@foxy_tomato',
 };
 
-let hasProfile = false;
-const listeners = new Set<() => void>();
+interface BooleanStore {
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => boolean;
+  set: (value: boolean) => void;
+}
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
+const createBooleanStore = (initialValue = false): BooleanStore => {
+  let state = initialValue;
+  const listeners = new Set<() => void>();
+
+  return {
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return (): void => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: (): boolean => state,
+    set: (value: boolean): void => {
+      if (state === value) return;
+      state = value;
+      listeners.forEach((listener) => listener());
+    },
   };
 };
 
-const getSnapshot = () => hasProfile;
+const hasProfileStore = createBooleanStore(false);
+const orangeMemberStore = createBooleanStore(false);
 
 /** Prototype toggle: updates the module-level boolean and notifies subscribers. */
-export const setPrototypeHasProfile = (value: boolean) => {
-  if (hasProfile === value) return;
-  hasProfile = value;
-  listeners.forEach((listener) => listener());
+export const setPrototypeHasProfile = (value: boolean): void => {
+  hasProfileStore.set(value);
 };
 
 /**
@@ -38,30 +53,17 @@ export const usePrototypeProfileToggle = (): [
   boolean,
   (value: boolean) => void,
 ] => {
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  const setHasProfile = useCallback((value: boolean) => {
-    setPrototypeHasProfile(value);
-  }, []);
-  return [snapshot, setHasProfile];
+  const snapshot = useSyncExternalStore(
+    hasProfileStore.subscribe,
+    hasProfileStore.getSnapshot,
+    hasProfileStore.getSnapshot,
+  );
+  return [snapshot, setPrototypeHasProfile];
 };
-
-let isOrangeMember = false;
-const orangeListeners = new Set<() => void>();
-
-const subscribeOrange = (listener: () => void) => {
-  orangeListeners.add(listener);
-  return () => {
-    orangeListeners.delete(listener);
-  };
-};
-
-const getOrangeSnapshot = () => isOrangeMember;
 
 /** Prototype toggle: flips the MetaMask Orange membership state in AccountsMenu. */
-export const setPrototypeOrangeMember = (value: boolean) => {
-  if (isOrangeMember === value) return;
-  isOrangeMember = value;
-  orangeListeners.forEach((listener) => listener());
+export const setPrototypeOrangeMember = (value: boolean): void => {
+  orangeMemberStore.set(value);
 };
 
 /**
@@ -73,14 +75,11 @@ export const usePrototypeOrangeMemberToggle = (): [
   (value: boolean) => void,
 ] => {
   const snapshot = useSyncExternalStore(
-    subscribeOrange,
-    getOrangeSnapshot,
-    getOrangeSnapshot,
+    orangeMemberStore.subscribe,
+    orangeMemberStore.getSnapshot,
+    orangeMemberStore.getSnapshot,
   );
-  const setMember = useCallback((value: boolean) => {
-    setPrototypeOrangeMember(value);
-  }, []);
-  return [snapshot, setMember];
+  return [snapshot, setPrototypeOrangeMember];
 };
 
 /**
@@ -89,8 +88,9 @@ export const usePrototypeOrangeMemberToggle = (): [
  */
 let shouldReopenAccountSelector = false;
 
-export const setReopenAccountSelector = (value: boolean) => {
+export const setReopenAccountSelector = (value: boolean): void => {
   shouldReopenAccountSelector = value;
 };
 
-export const getReopenAccountSelector = () => shouldReopenAccountSelector;
+export const getReopenAccountSelector = (): boolean =>
+  shouldReopenAccountSelector;

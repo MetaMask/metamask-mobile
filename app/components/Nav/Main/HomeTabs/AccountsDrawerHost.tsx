@@ -10,12 +10,12 @@ import Animated, {
   Easing,
   interpolate,
   interpolateColor,
-  runOnJS,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
 import AccountsMenu from '../../../Views/AccountsMenu';
@@ -40,7 +40,9 @@ const AccountsDrawerProgressContext = createContext<SharedValue<number> | null>(
 export const useAccountsDrawerProgress = (): SharedValue<number> | null =>
   useContext(AccountsDrawerProgressContext);
 
-export const useAccountsDrawerSurfaceStyle = () => {
+export const useAccountsDrawerSurfaceStyle = (): {
+  backgroundColor: string;
+} => {
   const { colors } = useTheme();
   const progress = useAccountsDrawerProgress();
 
@@ -79,7 +81,11 @@ const styles = StyleSheet.create({
  * underneath, and the whole Home tabs layer (tab bar included) slides right
  * to reveal it. Tapping or swiping the displaced layer closes it.
  */
-const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
+const AccountsDrawerHost = ({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.JSX.Element => {
   const { width } = useWindowDimensions();
   const { colors, themeAppearance } = useTheme();
   const navigation = useNavigation();
@@ -105,7 +111,7 @@ const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
         closeAccountsDrawer();
       }, PUSH_COVER_DELAY_MS);
     });
-    return () => {
+    return (): void => {
       if (timer) clearTimeout(timer);
       unsubscribe();
     };
@@ -125,7 +131,7 @@ const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
         .onEnd((event) => {
           const shouldClose = event.velocityX < -300 || progress.value < 0.5;
           progress.value = withTiming(shouldClose ? 0 : 1, TIMING);
-          if (shouldClose) runOnJS(closeAccountsDrawer)();
+          if (shouldClose) scheduleOnRN(closeAccountsDrawer);
         }),
     [drawerWidth, progress],
   );
@@ -136,7 +142,7 @@ const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
         .activeOffsetX(10)
         .failOffsetY([-15, 15])
         .onBegin(() => {
-          runOnJS(setHasMountedMenu)(true);
+          scheduleOnRN(setHasMountedMenu, true);
         })
         .onUpdate((event) => {
           progress.value = Math.min(
@@ -147,7 +153,7 @@ const AccountsDrawerHost = ({ children }: { children: React.ReactNode }) => {
         .onEnd((event) => {
           const shouldOpen = event.velocityX > 300 || progress.value > 0.5;
           progress.value = withTiming(shouldOpen ? 1 : 0, TIMING);
-          if (shouldOpen) runOnJS(openAccountsDrawer)();
+          if (shouldOpen) scheduleOnRN(openAccountsDrawer);
         }),
     [drawerWidth, progress],
   );

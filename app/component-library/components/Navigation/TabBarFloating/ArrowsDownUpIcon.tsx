@@ -5,7 +5,13 @@ import Svg, { Path } from 'react-native-svg';
  * TMCU-1969 prototype: Phosphor "arrows-down-up" (regular, MIT) for the Trade
  * tab, which the MetaMask icon set doesn't include.
  */
-const ArrowsDownUpIcon = ({ color, size }: { color: string; size: number }) => (
+const ArrowsDownUpIcon = ({
+  color,
+  size,
+}: {
+  color: string;
+  size: number;
+}): React.JSX.Element => (
   <Svg width={size} height={size} viewBox="0 0 256 256">
     <Path
       fill={color}

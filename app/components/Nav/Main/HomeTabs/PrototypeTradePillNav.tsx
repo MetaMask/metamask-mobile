@@ -88,7 +88,7 @@ const PrototypeTradePillNav = ({
   activeTab,
   onSelectTab,
   hiddenTabs,
-}: PrototypeTradePillNavProps) => {
+}: PrototypeTradePillNavProps): React.JSX.Element => {
   const tw = useTailwind();
   const bottom = usePrototypeSearchBarBottom();
 
