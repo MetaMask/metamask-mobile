@@ -297,7 +297,10 @@ export function useBatchSellQuoteData({
   const hasAnyQuote = availableRecommendedQuotes.length > 0;
   const totalNetworkFee = batchSellTrades.totalNetworkFee;
   const isBatchSellTradesLoading = Boolean(batchSellTrades.isLoading);
-  const isNetworkFeeUnavailable = !isBatchSellTradesLoading && !totalNetworkFee;
+  const isNetworkFeeUnavailable =
+    !isBatchSellTradesLoading &&
+    !batchSellTrades.isBatchSellTradeAvailable &&
+    !totalNetworkFee;
 
   // Quote-level gasless params are not reliable for Batch Sell because gasless
   // behavior is only simulated when the controller calls obtainGaslessBatch.

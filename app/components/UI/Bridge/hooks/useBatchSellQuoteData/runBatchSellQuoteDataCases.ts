@@ -595,6 +595,21 @@ export const runBatchSellQuoteDataCases = ({
       expect(result.current.networkFee.formattedFiat).toBe('-');
     });
 
+    it('does not mark the network fee as unavailable when trades are available without a fee', () => {
+      selectBatchSellTradesSpy.mockReturnValue({
+        totalNetworkFee: undefined,
+        isBatchSellTradeAvailable: true,
+        isLoading: false,
+      });
+
+      const { result } = renderHook();
+
+      expect(result.current.isNetworkFeeUnavailable).toBe(false);
+      expect(result.current.isBatchSellTradeAvailable).toBe(true);
+      expect(result.current.networkFee.formatted).toBe('--');
+      expect(result.current.networkFee.formattedFiat).toBe('-');
+    });
+
     it('marks quote rows below the warning threshold as safe', () => {
       selectBatchSellQuotesSpy.mockReturnValue({
         ...mockBatchSellQuotes,
