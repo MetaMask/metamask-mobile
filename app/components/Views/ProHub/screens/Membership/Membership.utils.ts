@@ -171,7 +171,7 @@ export const getMembershipDetails = (
   }
 
   const isActive = isActiveMembershipStatus(
-    getMembershipBannerModel(subscription, now),
+    getMembershipBannerModel(subscription),
   );
   const status = strings(
     isActive
