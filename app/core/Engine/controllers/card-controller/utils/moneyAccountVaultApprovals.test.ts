@@ -110,7 +110,7 @@ describe('readMoneyAccountPositions', () => {
     expect(fetchPositions).not.toHaveBeenCalled();
   });
 
-  it('fetches a missing or stale cache', async () => {
+  it('fetches a missing cache', async () => {
     const positions = [{ vault_address: PREMIUM, current_value_usd: '4' }];
     const fetchPositions = jest.fn().mockResolvedValue(positions);
 
@@ -120,6 +120,13 @@ describe('readMoneyAccountPositions', () => {
         fetchPositions,
       }),
     ).resolves.toEqual({ kind: 'ready', positions });
+    expect(fetchPositions).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches a stale cache', async () => {
+    const positions = [{ vault_address: PREMIUM, current_value_usd: '4' }];
+    const fetchPositions = jest.fn().mockResolvedValue(positions);
+
     await expect(
       readMoneyAccountPositions({
         cached: [],
@@ -127,15 +134,19 @@ describe('readMoneyAccountPositions', () => {
         fetchPositions,
       }),
     ).resolves.toEqual({ kind: 'ready', positions });
+    expect(fetchPositions).toHaveBeenCalledTimes(1);
   });
 
-  it('is unavailable when the fetch fails or returns nothing', async () => {
+  it('is unavailable when the fetch returns nothing', async () => {
     await expect(
       readMoneyAccountPositions({
         cached: undefined,
         fetchPositions: async () => undefined,
       }),
     ).resolves.toEqual({ kind: 'unavailable' });
+  });
+
+  it('is unavailable when the fetch fails', async () => {
     await expect(
       readMoneyAccountPositions({
         cached: undefined,
@@ -154,19 +165,25 @@ describe('bothVaultAllowancesAreReady', () => {
     allowance,
   });
 
-  it('is ready only when both owner, token and spender readings are positive', () => {
+  it('is ready when both owner, token and spender readings are positive', () => {
     expect(
       bothVaultAllowancesAreReady({
         targets: targets(),
         allowances: [reading(STANDARD, '1'), reading(PREMIUM, '2')],
       }),
     ).toBe(true);
+  });
+
+  it('is not ready when one allowance is zero', () => {
     expect(
       bothVaultAllowancesAreReady({
         targets: targets(),
         allowances: [reading(STANDARD, '1'), reading(PREMIUM, '0')],
       }),
     ).toBe(false);
+  });
+
+  it('is not ready when an allowance reading is missing', () => {
     expect(
       bothVaultAllowancesAreReady({
         targets: targets(),
@@ -421,8 +438,9 @@ describe('matchMoneyAccountVaultChannels', () => {
     });
   });
 
-  it('leaves a vault unset when its channel is missing or duplicated', () => {
+  it('leaves a vault unset when its channel is duplicated', () => {
     const premium = channel(PREMIUM, 'premium-channel');
+
     expect(
       matchMoneyAccountVaultChannels(
         [channel(STANDARD, 'one'), channel(STANDARD, 'two'), premium],
@@ -432,6 +450,18 @@ describe('matchMoneyAccountVaultChannels', () => {
         },
       ),
     ).toEqual({ standard: null, premium });
+  });
+
+  it('leaves a vault unset when its channel is missing', () => {
+    expect(
+      matchMoneyAccountVaultChannels([channel(STANDARD, 'standard-channel')], {
+        standard: { chainId: '143', boringVault: STANDARD },
+        premium: { chainId: '143', boringVault: PREMIUM },
+      }),
+    ).toEqual({
+      standard: channel(STANDARD, 'standard-channel'),
+      premium: null,
+    });
   });
 });
 

@@ -1693,28 +1693,30 @@ describe('useMoneyAccountCardLinkage', () => {
       },
     );
 
-    it.each([
-      [
-        'closed',
-        async (): Promise<boolean> => false,
-        [{ vault_address: PREMIUM, current_value_usd: '4' }],
-      ],
-      [
-        'unavailable',
-        async (): Promise<boolean> => Promise.reject(new Error('closed')),
-        [{ vault_address: PREMIUM, current_value_usd: '4' }],
-      ],
-    ] as const)(
-      'stays on one token when admission is %s',
-      async (_label, admission, positions): Promise<void> => {
-        mockResolveCardOrangeWork.mockImplementation(admission);
-        await confirm(positions ? [...positions] : undefined);
-        expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith({
-          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
-          delegationAmountHuman: BAANX_MAX_LIMIT,
-        });
-      },
-    );
+    it('stays on one token when admission is closed', async () => {
+      mockResolveCardOrangeWork.mockResolvedValue(false);
+
+      await confirm([{ vault_address: PREMIUM, current_value_usd: '4' }]);
+
+      expect(mockResolveCardOrangeWork).toHaveBeenCalled();
+      expect(mockFetchPositions).not.toHaveBeenCalled();
+      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith({
+        moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+        delegationAmountHuman: BAANX_MAX_LIMIT,
+      });
+    });
+
+    it('stays on one token when admission cannot be read', async () => {
+      mockResolveCardOrangeWork.mockRejectedValue(new Error('admission down'));
+
+      await confirm([{ vault_address: PREMIUM, current_value_usd: '4' }]);
+
+      expect(mockFetchPositions).not.toHaveBeenCalled();
+      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith({
+        moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+        delegationAmountHuman: BAANX_MAX_LIMIT,
+      });
+    });
 
     it('does not link when positions are missing and cannot be fetched', async () => {
       mockResolveCardOrangeWork.mockResolvedValue(true);
