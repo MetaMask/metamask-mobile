@@ -47,7 +47,7 @@ import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { selectPushNotificationOsPromptRequested } from '../../../selectors/onboarding';
 import { setPushPrePromptAnswered } from '../../../util/notifications/constants/notification-storage-keys';
 import { withTimeout } from '../../../util/notifications/methods/common';
-import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
+import { isPushPermissionGranted } from '../../../util/notifications/services/NotificationService';
 import { promptOnboardingOsPushPermission } from '../../../util/notifications/utils/request-push-permission-with-analytics';
 import { usePushPermissionNotificationSetup } from '../../../util/notifications/hooks/usePushPermissionNotificationSetup';
 import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
@@ -213,13 +213,13 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
       }
 
       try {
-        const status = await withTimeout(
-          resolveNativePushPermissionStatus(),
+        const permissionGranted = await withTimeout(
+          isPushPermissionGranted(),
           RESOLVE_TIMEOUT_MS,
         );
 
         if (!cancelled) {
-          setNativeOsPermissionEnabled(status.nativeOsPermissionEnabled);
+          setNativeOsPermissionEnabled(permissionGranted);
           setIsResolving(false);
           trackPrePromptViewedRef.current('push_permission');
         }

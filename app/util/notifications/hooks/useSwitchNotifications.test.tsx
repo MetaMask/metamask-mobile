@@ -36,8 +36,6 @@ describe('useSwitchNotifications - useNotificationsToggle', () => {
       .spyOn(UseNotificationsModule, 'useEnableNotifications')
       .mockReturnValue({
         data: true,
-        isEnablingNotifications: false,
-        isEnablingPushNotifications: false,
         loading: false,
         error: null,
         enableNotifications: mockEnableNotifications,

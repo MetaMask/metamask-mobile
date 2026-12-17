@@ -1,12 +1,8 @@
 import type { usePushPrePromptAnalytics } from '../hooks/usePushPrePromptAnalytics';
-import NotificationService, {
-  isPushPermissionGranted,
-} from '../services/NotificationService';
 import {
-  canShowOsPushPermissionDialog,
-  waitForReturnFromSystemSettings,
+  resolveOsPushPermissionAction,
+  runOsPushPermissionAction,
 } from './promptOsPushPermission';
-import { notifyOsPushPermissionChanged } from './push-notification-os-permission-sync';
 
 type PushPrePromptAnalytics = ReturnType<typeof usePushPrePromptAnalytics>;
 
@@ -58,26 +54,15 @@ export const promptOnboardingOsPushPermission = async ({
   trackOsPromptShown,
   trackOsPromptResponse,
 }: PromptOnboardingOsPushPermissionParams): Promise<PromptOnboardingOsPushPermissionResult> => {
-  if (nativeOsPermissionEnabled) {
-    return { permissionEnabled: true, didRouteToSystemSettings: false };
-  }
-
-  if (await canShowOsPushPermissionDialog(hasRequestedOsPrompt)) {
-    const permissionEnabled = await requestPushPermissionWithAnalytics({
+  const action = nativeOsPermissionEnabled
+    ? 'granted'
+    : await resolveOsPushPermissionAction(hasRequestedOsPrompt);
+  const permissionEnabled = await runOsPushPermissionAction(action, async () =>
+    requestPushPermissionWithAnalytics({
       requestPushPermission,
       trackOsPromptShown,
       trackOsPromptResponse,
-    });
-    return { permissionEnabled, didRouteToSystemSettings: false };
-  }
-
-  let permissionEnabled = false;
-  if (await NotificationService.requestPushNotificationsPermission()) {
-    await waitForReturnFromSystemSettings();
-    permissionEnabled = await isPushPermissionGranted();
-    if (permissionEnabled) {
-      notifyOsPushPermissionChanged();
-    }
-  }
-  return { permissionEnabled, didRouteToSystemSettings: true };
+    }),
+  );
+  return { permissionEnabled, didRouteToSystemSettings: action === 'settings' };
 };

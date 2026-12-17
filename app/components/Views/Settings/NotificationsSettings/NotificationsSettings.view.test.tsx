@@ -1,7 +1,12 @@
 import '../../../../../tests/component-view/mocks';
 import React from 'react';
-import { Alert, Platform, Switch } from 'react-native';
+import { Alert, Platform, Switch, Text } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  useNavigation,
+  type NavigationProp,
+  type ParamListBase,
+} from '@react-navigation/native';
 
 import {
   getRouteProbeTestId,
@@ -15,6 +20,7 @@ import {
 import { buildNotificationsState } from '../../../../../tests/component-view/presets/notifications';
 import { AuthorizationStatus } from '@notifee/react-native';
 import type { NotificationPreferences } from '@metamask/authenticated-user-storage';
+import { createDeferredPromise } from '@metamask/utils';
 import {
   mockAppResume,
   mockOpenSystemSettings,
@@ -23,6 +29,7 @@ import {
 import { getSwitchValue } from '../../../../../tests/component-view/helpers/switch';
 import NotificationsSettings from './';
 import { FeatureNotificationsGate } from './FeatureNotificationsGate';
+import { FeatureNotificationsGateSheet } from './FeatureNotificationsGateSheet';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 import Engine from '../../../../core/Engine';
 import Routes from '../../../../constants/navigation/Routes';
@@ -74,6 +81,8 @@ const MOCK_NOTIFICATION_PREFERENCES = {
 
 const GET_NOTIFICATION_PREFERENCES_ACTION =
   'AuthenticatedUserStorageService:getNotificationPreferences';
+const PUT_NOTIFICATION_PREFERENCES_ACTION =
+  'AuthenticatedUserStorageService:putNotificationPreferences';
 
 const SECTION_TITLES = {
   walletActivity: 'Wallet activity',
@@ -125,9 +134,11 @@ function renderSettingsWithSectionRoute(
 
 describeForPlatforms('Notifications settings (toggles + visibility)', () => {
   let savedPreferences: NotificationPreferences;
+  const savePreferences = jest.fn<Promise<void>, []>();
 
   beforeEach(() => {
     savedPreferences = MOCK_NOTIFICATION_PREFERENCES;
+    savePreferences.mockReset().mockResolvedValue(undefined);
     setPushPermissionStatus(AuthorizationStatus.AUTHORIZED);
 
     const controllerMessengerCall = Engine.controllerMessenger.call.bind(
@@ -141,10 +152,8 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
       if (action === GET_NOTIFICATION_PREFERENCES_ACTION) {
         return Promise.resolve(savedPreferences);
       }
-      if (
-        action === 'AuthenticatedUserStorageService:putNotificationPreferences'
-      ) {
-        return Promise.resolve();
+      if (action === PUT_NOTIFICATION_PREFERENCES_ACTION) {
+        return savePreferences();
       }
 
       return controllerMessengerCall(action, ...args);
@@ -209,7 +218,7 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
 
       await waitFor(() => {
         expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-          'AuthenticatedUserStorageService:putNotificationPreferences',
+          PUT_NOTIFICATION_PREFERENCES_ACTION,
           {
             ...savedPreferences,
             [feature]: {
@@ -224,6 +233,67 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
       expect(settings).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('keeps the gate open while saving, then lets the user retry a failed write', async () => {
+    savedPreferences = {
+      ...MOCK_NOTIFICATION_PREFERENCES,
+      priceAlerts: {
+        pushNotificationsEnabled: false,
+        inAppNotificationsEnabled: false,
+      },
+    };
+    const pendingSave = createDeferredPromise<void>();
+    savePreferences.mockReturnValueOnce(pendingSave.promise);
+    const GateHost = () => {
+      const navigation = useNavigation<NavigationProp<ParamListBase>>();
+      return (
+        <Text
+          testID="open-price-alerts-gate"
+          onPress={() =>
+            navigation.navigate(Routes.SHEET.FEATURE_NOTIFICATIONS_GATE, {
+              feature: 'priceAlerts',
+            })
+          }
+        >
+          Open Price Alerts setup
+        </Text>
+      );
+    };
+    const { getByTestId, queryByTestId } = renderScreenWithRoutes(
+      GateHost,
+      { name: Routes.CREATE_PRICE_ALERT },
+      [
+        {
+          name: Routes.SHEET.FEATURE_NOTIFICATIONS_GATE,
+          Component: FeatureNotificationsGateSheet,
+        },
+      ],
+      { state: buildNotificationsState() },
+    );
+    fireEvent.press(getByTestId('open-price-alerts-gate'));
+    const turnOnButton =
+      NotificationSettingsViewSelectorsIDs.FEATURE_GATE_TURN_ON_BUTTON;
+
+    await act(async () => {
+      fireEvent.press(getByTestId(turnOnButton));
+    });
+
+    expect(savePreferences).toHaveBeenCalledTimes(1);
+    expect(getByTestId(turnOnButton)).toBeOnTheScreen();
+
+    await act(async () =>
+      pendingSave.reject(new Error('Could not save preferences')),
+    );
+    await waitFor(() => expect(getByTestId(turnOnButton)).toBeEnabled());
+
+    fireEvent.press(getByTestId(turnOnButton));
+
+    await waitFor(() =>
+      expect(queryByTestId(turnOnButton)).not.toBeOnTheScreen(),
+    );
+    expect(getByTestId('open-price-alerts-gate')).toBeOnTheScreen();
+    expect(savePreferences).toHaveBeenCalledTimes(2);
+  });
 
   describe.each([true, false])(
     'price alert permissions with master enabled: %s',

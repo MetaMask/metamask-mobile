@@ -100,6 +100,21 @@ describe('promptOsPushPermissionIfNeeded', () => {
     ).not.toHaveBeenCalled();
   });
 
+  it('uses the preflight dialog and reads the actual OS result after the request', async () => {
+    jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
+    jest.mocked(requestPushPermissions).mockResolvedValue(true);
+
+    const granted = await promptOsPushPermissionIfNeeded({
+      promptMode: 'dialog-only',
+      action: 'dialog',
+    });
+
+    expect(granted).toBe(false);
+    expect(requestPushPermissions).toHaveBeenCalledTimes(1);
+    expect(isPushPermissionGranted).toHaveBeenCalledTimes(1);
+    expect(isPushPermissionPromptable).not.toHaveBeenCalled();
+  });
+
   describe('when the OS cannot show its permission dialog', () => {
     let appStateListener: (state: AppStateStatus) => void;
     const removeSubscription = jest.fn();
@@ -163,6 +178,7 @@ describe('promptOsPushPermissionIfNeeded', () => {
       await expect(result).resolves.toBe(true);
       expect(isPushPermissionGranted).toHaveBeenCalledTimes(2);
       expect(removeSubscription).toHaveBeenCalledTimes(1);
+      expect(notifyOsPushPermissionChanged).toHaveBeenCalledTimes(1);
     });
 
     it('stops waiting when the app never leaves the foreground', async () => {

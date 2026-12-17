@@ -8,6 +8,8 @@ import NotificationService, {
 import { notifyOsPushPermissionChanged } from './push-notification-os-permission-sync';
 import Logger from '../../Logger';
 
+export type OsPushPermissionAction = 'granted' | 'dialog' | 'settings';
+
 export interface PromptOsPushPermissionOptions {
   /**
    * Whether the Android 13+ OS prompt has already been requested. React callers
@@ -19,6 +21,8 @@ export interface PromptOsPushPermissionOptions {
    * cannot be shown; `'dialog-only'` skips the Settings alert.
    */
   promptMode?: 'dialog-or-settings' | 'dialog-only';
+  /** Reuse a decision already made by the passive Home fallback. */
+  action?: OsPushPermissionAction;
 }
 
 /**
@@ -31,7 +35,7 @@ export const LEAVE_FOREGROUND_TIMEOUT_MS = 3000;
  * Resolves once the app is back in the foreground after the system settings
  * were opened, or after LEAVE_FOREGROUND_TIMEOUT_MS if it never left.
  */
-export const waitForReturnFromSystemSettings = async (): Promise<void> =>
+const waitForReturnFromSystemSettings = async (): Promise<void> =>
   new Promise((resolve) => {
     let hasLeftForeground = AppState.currentState !== 'active';
 
@@ -78,6 +82,43 @@ export async function canShowOsPushPermissionDialog(
   return isPushPermissionPromptable();
 }
 
+/** Decide what the OS allows without displaying a prompt. */
+export async function resolveOsPushPermissionAction(
+  hasRequestedOsPrompt: boolean,
+): Promise<OsPushPermissionAction> {
+  if (await isPushPermissionGranted()) {
+    return 'granted';
+  }
+  return (await canShowOsPushPermissionDialog(hasRequestedOsPrompt))
+    ? 'dialog'
+    : 'settings';
+}
+
+/**
+ * Run the chosen path. Onboarding supplies its native request with analytics;
+ * both flows share Settings recovery and refresh listeners on a new grant.
+ */
+export async function runOsPushPermissionAction(
+  action: OsPushPermissionAction,
+  requestDialog: () => Promise<boolean>,
+): Promise<boolean> {
+  if (action === 'granted') {
+    return true;
+  }
+
+  let granted = false;
+  if (action === 'dialog') {
+    granted = await requestDialog();
+  } else if (await NotificationService.requestPushNotificationsPermission()) {
+    await waitForReturnFromSystemSettings();
+    granted = await isPushPermissionGranted();
+  }
+  if (granted) {
+    notifyOsPushPermissionChanged();
+  }
+  return granted;
+}
+
 /**
  * Prompts for OS push permission when it is not granted: the OS dialog if the
  * OS can still ask, otherwise (including Android < 13, which has no runtime
@@ -93,22 +134,21 @@ export async function canShowOsPushPermissionDialog(
 export async function promptOsPushPermissionIfNeeded(
   options?: PromptOsPushPermissionOptions,
 ): Promise<boolean> {
-  if (await isPushPermissionGranted()) {
-    return true;
-  }
-
-  const hasRequestedOsPrompt = options?.hasRequestedOsPrompt ?? false;
-  const promptMode = options?.promptMode ?? 'dialog-or-settings';
-
   try {
-    if (await canShowOsPushPermissionDialog(hasRequestedOsPrompt)) {
-      await requestPushPermissions();
-    } else if (
-      promptMode === 'dialog-or-settings' &&
-      (await NotificationService.requestPushNotificationsPermission())
-    ) {
-      await waitForReturnFromSystemSettings();
+    const action =
+      options?.action ??
+      (await resolveOsPushPermissionAction(
+        options?.hasRequestedOsPrompt ?? false,
+      ));
+    if (action === 'settings' && options?.promptMode === 'dialog-only') {
+      return false;
     }
+
+    return await runOsPushPermissionAction(action, async () => {
+      await requestPushPermissions();
+      // The legacy request helper may report authorized in test builds.
+      return isPushPermissionGranted();
+    });
   } catch (error) {
     Logger.error(
       error instanceof Error ? error : new Error(String(error)),

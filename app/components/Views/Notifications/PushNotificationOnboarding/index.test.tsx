@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   IconAlert,
   IconAlertSeverity,
@@ -39,9 +39,6 @@ const mockOnUserAnswered = jest.fn();
 const mockEnableNotificationsWithoutMarketing = jest
   .fn()
   .mockResolvedValue(true);
-const mockWaitForReturnFromSystemSettings = jest
-  .fn()
-  .mockResolvedValue(undefined);
 const mockNotifyOsPushPermissionChanged = jest.fn();
 
 jest.mock('../../../../util/notifications/hooks/useNotifications', () => ({
@@ -50,17 +47,6 @@ jest.mock('../../../../util/notifications/hooks/useNotifications', () => ({
     data: mockMasterEnabled,
   }),
 }));
-
-jest.mock(
-  '../../../../util/notifications/utils/promptOsPushPermission',
-  () => ({
-    ...jest.requireActual(
-      '../../../../util/notifications/utils/promptOsPushPermission',
-    ),
-    waitForReturnFromSystemSettings: () =>
-      mockWaitForReturnFromSystemSettings(),
-  }),
-);
 
 jest.mock(
   '../../../../util/notifications/utils/push-notification-os-permission-sync',
@@ -301,6 +287,19 @@ const expectPersonalizedAlertsOffToast = () => {
 };
 
 describe('PushNotificationOnboarding', () => {
+  const returnFromSettings = async (
+    addListener: jest.SpiedFunction<typeof AppState.addEventListener>,
+  ) => {
+    await waitFor(() =>
+      expect(addListener).toHaveBeenCalledWith('change', expect.any(Function)),
+    );
+    const listener = addListener.mock.calls.find(
+      ([event]) => event === 'change',
+    )?.[1];
+    listener?.('background');
+    listener?.('active');
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     Platform.OS = 'ios';
@@ -308,7 +307,6 @@ describe('PushNotificationOnboarding', () => {
     mockEnableNotificationsInBackground.mockResolvedValue(true);
     mockEnableMarketingConsent.mockResolvedValue(undefined);
     mockEnableNotificationsWithoutMarketing.mockResolvedValue(true);
-    mockWaitForReturnFromSystemSettings.mockResolvedValue(undefined);
     mockOnUserAnswered.mockResolvedValue(undefined);
     mockRequestPushPermission.mockResolvedValue(false);
     mockIsPushPermissionPromptable.mockResolvedValue(true);
@@ -450,7 +448,12 @@ describe('PushNotificationOnboarding', () => {
       mockIsPushPermissionPromptable.mockResolvedValue(false);
       mockCanOsPromptForPushPermission.mockReturnValue(platform === 'ios');
       mockRequestPushNotificationsPermission.mockResolvedValue(true);
-      mockIsPushPermissionGranted.mockResolvedValue(true);
+      mockIsPushPermissionGranted
+        .mockResolvedValueOnce(false)
+        .mockResolvedValue(true);
+      const addListener = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockReturnValue({ remove: jest.fn() });
 
       const { getByTestId } = renderWithProvider(buildOnboarding(), {
         state: {
@@ -462,13 +465,13 @@ describe('PushNotificationOnboarding', () => {
       });
 
       fireEvent.press(getByTestId('mock-push-permission-yes'));
+      await returnFromSettings(addListener);
 
       await waitFor(() => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
       expect(mockRequestPushNotificationsPermission).toHaveBeenCalledTimes(1);
-      expect(mockWaitForReturnFromSystemSettings).toHaveBeenCalledTimes(1);
-      expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(1);
+      expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(2);
       expect(mockNotifyOsPushPermissionChanged).toHaveBeenCalledTimes(1);
       expect(mockRequestPushPermission).not.toHaveBeenCalled();
       expect(mockTrackOsPromptShown).not.toHaveBeenCalled();
@@ -479,6 +482,7 @@ describe('PushNotificationOnboarding', () => {
         false,
       );
       expectNotificationsOnToast();
+      addListener.mockRestore();
     },
   );
 
@@ -505,7 +509,6 @@ describe('PushNotificationOnboarding', () => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
       expect(mockRequestPushNotificationsPermission).toHaveBeenCalledTimes(1);
-      expect(mockWaitForReturnFromSystemSettings).not.toHaveBeenCalled();
       expect(mockRequestPushPermission).not.toHaveBeenCalled();
       expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(false);
       expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
@@ -595,10 +598,16 @@ describe('PushNotificationOnboarding', () => {
     it('still routes to settings on Android < 13 even when Notifee reports not promptable', async () => {
       mockIsPushPermissionPromptable.mockResolvedValue(false);
       mockRequestPushNotificationsPermission.mockResolvedValue(true);
-      mockIsPushPermissionGranted.mockResolvedValue(true);
+      mockIsPushPermissionGranted
+        .mockResolvedValueOnce(false)
+        .mockResolvedValue(true);
+      const addListener = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockReturnValue({ remove: jest.fn() });
       const { getByTestId } = renderPushNotificationOnboarding();
 
       fireEvent.press(getByTestId('mock-push-permission-yes'));
+      await returnFromSettings(addListener);
 
       await waitFor(() => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
@@ -610,6 +619,7 @@ describe('PushNotificationOnboarding', () => {
         false,
       );
       expectNotificationsOnToast();
+      addListener.mockRestore();
     });
   });
 

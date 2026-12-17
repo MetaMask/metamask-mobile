@@ -9,7 +9,6 @@ import { OnboardingNotificationPermissionTestIds } from './OnboardingNotificatio
 import DarkBackground from '../../../images/notification-onboarding-background.png';
 import LightBackground from '../../../images/notification-onboarding-background-light.png';
 
-import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
 import NotificationService, {
   canOsPromptForPushPermission,
   isPushPermissionGranted,
@@ -84,13 +83,6 @@ jest.mock('../../../util/notifications/constants', () => ({
   isNotificationsFeatureEnabled: () => mockFeatureEnabled,
 }));
 
-jest.mock('../../../util/notifications/utils/push-notification-status', () => ({
-  resolveNativePushPermissionStatus: jest.fn().mockResolvedValue({
-    nativeOsPermissionEnabled: false,
-    nativeOsPermissionPromptable: true,
-  }),
-}));
-
 jest.mock('../../../util/notifications/services/NotificationService', () => ({
   __esModule: true,
   default: {
@@ -155,10 +147,6 @@ describe('OnboardingNotificationPermission', () => {
     mockFeatureEnabled = true;
     mockShowQuestionnaire = true;
     mockNetworkTier = 'WIFI';
-    jest.mocked(resolveNativePushPermissionStatus).mockResolvedValue({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
     jest.mocked(canOsPromptForPushPermission).mockReturnValue(true);
     jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
     jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
@@ -205,15 +193,12 @@ describe('OnboardingNotificationPermission', () => {
     render(<OnboardingNotificationPermission />);
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
-    expect(resolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(isPushPermissionGranted).not.toHaveBeenCalled();
     expect(mockMarkAnswered).not.toHaveBeenCalled();
   });
 
   it('still renders the prompt when native permission was previously denied', async () => {
-    jest.mocked(resolveNativePushPermissionStatus).mockResolvedValue({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: false,
-    });
+    jest.mocked(isPushPermissionPromptable).mockResolvedValue(false);
 
     const { findByTestId } = render(<OnboardingNotificationPermission />);
 
@@ -227,9 +212,7 @@ describe('OnboardingNotificationPermission', () => {
   it.each([new Error('permission check failed'), 'permission check failed'])(
     'logs a permission lookup failure and continues: %s',
     async (error) => {
-      jest
-        .mocked(resolveNativePushPermissionStatus)
-        .mockRejectedValueOnce(error);
+      jest.mocked(isPushPermissionGranted).mockRejectedValueOnce(error);
 
       render(<OnboardingNotificationPermission />);
 

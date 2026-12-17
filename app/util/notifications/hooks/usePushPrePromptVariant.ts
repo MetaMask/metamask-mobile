@@ -21,7 +21,7 @@ import {
   setPushPrePromptAnswered,
 } from '../constants/notification-storage-keys';
 import { isNotificationsFeatureEnabled } from '../constants';
-import { resolveNativePushPermissionStatus } from '../utils/push-notification-status';
+import { isPushPermissionGranted } from '../services/NotificationService';
 import { useIsHomeUnobstructed } from './useIsHomeUnobstructed';
 
 export type PushPrePromptVariant =
@@ -96,8 +96,7 @@ const resolvePrePromptVariant = async (
     };
   }
 
-  const { nativeOsPermissionEnabled } =
-    await resolveNativePushPermissionStatus();
+  const nativeOsPermissionEnabled = await isPushPermissionGranted();
 
   if (!nativeOsPermissionEnabled) {
     return {

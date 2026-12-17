@@ -1,31 +1,15 @@
-import NotificationService, {
-  isPushPermissionGranted,
-} from '../services/NotificationService';
 import {
-  canShowOsPushPermissionDialog,
-  waitForReturnFromSystemSettings,
+  resolveOsPushPermissionAction,
+  runOsPushPermissionAction,
 } from './promptOsPushPermission';
-import { notifyOsPushPermissionChanged } from './push-notification-os-permission-sync';
 import {
   promptOnboardingOsPushPermission,
   requestPushPermissionWithAnalytics,
 } from './request-push-permission-with-analytics';
 
-jest.mock('../services/NotificationService', () => ({
-  __esModule: true,
-  default: {
-    requestPushNotificationsPermission: jest.fn(),
-  },
-  isPushPermissionGranted: jest.fn(),
-}));
-
 jest.mock('./promptOsPushPermission', () => ({
-  canShowOsPushPermissionDialog: jest.fn(),
-  waitForReturnFromSystemSettings: jest.fn(),
-}));
-
-jest.mock('./push-notification-os-permission-sync', () => ({
-  notifyOsPushPermissionChanged: jest.fn(),
+  resolveOsPushPermissionAction: jest.fn(),
+  runOsPushPermissionAction: jest.fn(),
 }));
 
 describe('requestPushPermissionWithAnalytics', () => {
@@ -91,12 +75,12 @@ describe('promptOnboardingOsPushPermission', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(canShowOsPushPermissionDialog).mockResolvedValue(true);
-    jest.mocked(waitForReturnFromSystemSettings).mockResolvedValue(undefined);
+    jest.mocked(resolveOsPushPermissionAction).mockResolvedValue('dialog');
     jest
-      .mocked(NotificationService.requestPushNotificationsPermission)
-      .mockResolvedValue(false);
-    jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
+      .mocked(runOsPushPermissionAction)
+      .mockImplementation(async (action, request) =>
+        action === 'dialog' ? request() : action === 'granted',
+      );
     requestPushPermission.mockResolvedValue(false);
   });
 
@@ -113,7 +97,7 @@ describe('promptOnboardingOsPushPermission', () => {
       permissionEnabled: true,
       didRouteToSystemSettings: false,
     });
-    expect(canShowOsPushPermissionDialog).not.toHaveBeenCalled();
+    expect(resolveOsPushPermissionAction).not.toHaveBeenCalled();
     expect(requestPushPermission).not.toHaveBeenCalled();
   });
 
@@ -132,7 +116,7 @@ describe('promptOnboardingOsPushPermission', () => {
       permissionEnabled: true,
       didRouteToSystemSettings: false,
     });
-    expect(canShowOsPushPermissionDialog).toHaveBeenCalledWith(false);
+    expect(resolveOsPushPermissionAction).toHaveBeenCalledWith(false);
     expect(trackOsPromptShown).toHaveBeenCalledWith('push_permission');
     expect(trackOsPromptResponse).toHaveBeenCalledWith(
       'push_permission',
@@ -140,51 +124,31 @@ describe('promptOnboardingOsPushPermission', () => {
     );
   });
 
-  it('redirects to system settings when dialog cannot be shown and detects grant on return', async () => {
-    jest.mocked(canShowOsPushPermissionDialog).mockResolvedValue(false);
-    jest
-      .mocked(NotificationService.requestPushNotificationsPermission)
-      .mockResolvedValue(true);
-    jest.mocked(isPushPermissionGranted).mockResolvedValue(true);
+  it.each([true, false])(
+    'reports the Settings result %s without recording native-dialog analytics',
+    async (granted) => {
+      jest.mocked(resolveOsPushPermissionAction).mockResolvedValue('settings');
+      jest.mocked(runOsPushPermissionAction).mockResolvedValue(granted);
 
-    const result = await promptOnboardingOsPushPermission({
-      nativeOsPermissionEnabled: false,
-      hasRequestedOsPrompt: true,
-      requestPushPermission,
-      trackOsPromptShown,
-      trackOsPromptResponse,
-    });
+      const result = await promptOnboardingOsPushPermission({
+        nativeOsPermissionEnabled: false,
+        hasRequestedOsPrompt: true,
+        requestPushPermission,
+        trackOsPromptShown,
+        trackOsPromptResponse,
+      });
 
-    expect(result).toEqual({
-      permissionEnabled: true,
-      didRouteToSystemSettings: true,
-    });
-    expect(canShowOsPushPermissionDialog).toHaveBeenCalledWith(true);
-    expect(requestPushPermission).not.toHaveBeenCalled();
-    expect(trackOsPromptShown).not.toHaveBeenCalled();
-    expect(waitForReturnFromSystemSettings).toHaveBeenCalledTimes(1);
-    expect(notifyOsPushPermissionChanged).toHaveBeenCalledTimes(1);
-  });
-
-  it('returns ungranted when user cancels the settings alert', async () => {
-    jest.mocked(canShowOsPushPermissionDialog).mockResolvedValue(false);
-    jest
-      .mocked(NotificationService.requestPushNotificationsPermission)
-      .mockResolvedValue(false);
-
-    const result = await promptOnboardingOsPushPermission({
-      nativeOsPermissionEnabled: false,
-      hasRequestedOsPrompt: false,
-      requestPushPermission,
-      trackOsPromptShown,
-      trackOsPromptResponse,
-    });
-
-    expect(result).toEqual({
-      permissionEnabled: false,
-      didRouteToSystemSettings: true,
-    });
-    expect(waitForReturnFromSystemSettings).not.toHaveBeenCalled();
-    expect(notifyOsPushPermissionChanged).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual({
+        permissionEnabled: granted,
+        didRouteToSystemSettings: true,
+      });
+      expect(resolveOsPushPermissionAction).toHaveBeenCalledWith(true);
+      expect(runOsPushPermissionAction).toHaveBeenCalledWith(
+        'settings',
+        expect.any(Function),
+      );
+      expect(requestPushPermission).not.toHaveBeenCalled();
+      expect(trackOsPromptShown).not.toHaveBeenCalled();
+    },
+  );
 });

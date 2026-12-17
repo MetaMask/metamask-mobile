@@ -7,7 +7,7 @@ import {
   selectPushNotificationOsPromptRequested,
   selectShouldShowWalletHomeOnboardingSteps,
 } from '../../../../selectors/onboarding';
-import { canShowOsPushPermissionDialog } from '../../../../util/notifications/utils/promptOsPushPermission';
+import { resolveOsPushPermissionAction } from '../../../../util/notifications/utils/promptOsPushPermission';
 
 /**
  * Rendered when the `prePushPromptEnabled` flag is OFF. Suppresses the soft pre-prompt
@@ -48,15 +48,14 @@ const PushNotificationPermissionFallback = () => {
     // This passive fallback cannot: without a dialog there is no user action.
     let cancelled = false;
     const run = async () => {
+      const action = await resolveOsPushPermissionAction(hasRequestedOsPrompt);
       if (
-        !shouldAutoEnableNotifications &&
-        !(await canShowOsPushPermissionDialog(hasRequestedOsPrompt))
+        action !== 'settings' &&
+        !cancelled &&
+        !hasPushPrePromptBeenAnswered()
       ) {
-        return;
-      }
-      if (!cancelled && !hasPushPrePromptBeenAnswered()) {
         handledRef.current = true;
-        await enableNotifications();
+        await enableNotifications(action);
       }
     };
     void run().catch(() => undefined);

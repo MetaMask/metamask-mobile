@@ -78,9 +78,18 @@ export const FeatureNotificationsGateSheet = () => {
   const isGateSatisfied = isMasterEnabled && (isPushEnabled || isInAppEnabled);
 
   const sheetRef = useRef<BottomSheetRef>(null);
+  const closeRequestedRef = useRef(false);
+  const ctaOwnsDismissal = useRef(false);
 
   useEffect(() => {
     sheetRef.current?.onOpenBottomSheet();
+  }, []);
+
+  const closeSheet = useCallback(() => {
+    if (sheetRef.current && !closeRequestedRef.current) {
+      closeRequestedRef.current = true;
+      sheetRef.current.onCloseBottomSheet();
+    }
   }, []);
 
   // Focus-gated on purpose: the gate can become satisfied while another sheet
@@ -90,15 +99,16 @@ export const FeatureNotificationsGateSheet = () => {
   // goBack in handleSheetClosed always pops this sheet.
   useFocusEffect(
     useCallback(() => {
-      if (autoDismiss && isGateSatisfied) {
-        sheetRef.current?.onCloseBottomSheet();
+      // Do not dismiss on an optimistic result or a master/feature state
+      // left partially enabled by a failed CTA. Re-arm when it rolls back.
+      if (!isEnabling && !isGateSatisfied) {
+        ctaOwnsDismissal.current = false;
       }
-    }, [autoDismiss, isGateSatisfied]),
+      if (autoDismiss && isGateSatisfied && !ctaOwnsDismissal.current) {
+        closeSheet();
+      }
+    }, [autoDismiss, closeSheet, isEnabling, isGateSatisfied]),
   );
-
-  const handleHeaderClose = () => {
-    sheetRef.current?.onCloseBottomSheet();
-  };
 
   const handleSheetClosed = () => {
     navigation.goBack();
@@ -123,9 +133,10 @@ export const FeatureNotificationsGateSheet = () => {
       return;
     }
 
+    ctaOwnsDismissal.current = true;
     try {
       await enableFeatureNotifications();
-      sheetRef.current?.onCloseBottomSheet();
+      closeSheet();
     } catch (error) {
       Logger.error(error instanceof Error ? error : new Error(String(error)), {
         message:
@@ -137,6 +148,7 @@ export const FeatureNotificationsGateSheet = () => {
   }, [
     enableFeatureNotifications,
     basicFunctionalityEnabled,
+    closeSheet,
     feature,
     navigation,
     showEnableErrorToast,
@@ -153,7 +165,7 @@ export const FeatureNotificationsGateSheet = () => {
           <ButtonIcon
             iconName={IconName.Close}
             iconProps={{ color: IconColor.IconDefault }}
-            onPress={handleHeaderClose}
+            onPress={closeSheet}
             testID={
               NotificationSettingsViewSelectorsIDs.FEATURE_GATE_CLOSE_BUTTON
             }

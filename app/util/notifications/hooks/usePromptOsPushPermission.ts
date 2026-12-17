@@ -14,7 +14,7 @@ export function usePromptOsPushPermission() {
 
   return useCallback(
     async (
-      options?: Omit<PromptOsPushPermissionOptions, 'hasRequestedOsPrompt'>,
+      options?: Pick<PromptOsPushPermissionOptions, 'promptMode'>,
     ): Promise<boolean> => {
       const granted = await promptOsPushPermissionIfNeeded({
         hasRequestedOsPrompt,

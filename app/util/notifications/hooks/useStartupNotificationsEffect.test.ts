@@ -42,8 +42,6 @@ describe('useRegisterAndFetchNotifications', () => {
       enableNotifications: mockEnableNotifications,
       error: null,
       data: true,
-      isEnablingNotifications: false,
-      isEnablingPushNotifications: false,
       loading: false,
     });
 

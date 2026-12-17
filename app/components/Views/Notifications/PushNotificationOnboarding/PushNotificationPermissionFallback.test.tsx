@@ -8,7 +8,7 @@ jest.mock(
 );
 import { act, render, waitFor } from '@testing-library/react-native';
 import { flushPromises } from '../../../../util/test/utils';
-import { canShowOsPushPermissionDialog } from '../../../../util/notifications/utils/promptOsPushPermission';
+import { resolveOsPushPermissionAction } from '../../../../util/notifications/utils/promptOsPushPermission';
 import PushNotificationPermissionFallback from './PushNotificationPermissionFallback';
 import {
   usePushPrePromptVariant,
@@ -33,7 +33,7 @@ const mockHasRequestedOsPrompt = jest.fn();
 jest.mock(
   '../../../../util/notifications/utils/promptOsPushPermission',
   () => ({
-    canShowOsPushPermissionDialog: jest.fn(),
+    resolveOsPushPermissionAction: jest.fn(),
   }),
 );
 
@@ -73,11 +73,9 @@ describe('PushNotificationPermissionFallback', () => {
     jest.mocked(hasPushPrePromptBeenAnswered).mockReturnValue(false);
     mockShouldShowWalletHomeOnboardingSteps.mockReturnValue(false);
     mockHasRequestedOsPrompt.mockReturnValue(false);
-    jest.mocked(canShowOsPushPermissionDialog).mockResolvedValue(true);
+    jest.mocked(resolveOsPushPermissionAction).mockResolvedValue('dialog');
     mockUseEnableNotifications.mockReturnValue({
       enableNotifications: mockEnableNotifications,
-      isEnablingNotifications: false,
-      isEnablingPushNotifications: false,
       loading: false,
       error: null,
       data: false,
@@ -102,12 +100,12 @@ describe('PushNotificationPermissionFallback', () => {
   it('does not silently enable notifications when the OS cannot ask again', async () => {
     mockVariant('push_permission');
     mockHasRequestedOsPrompt.mockReturnValue(true);
-    jest.mocked(canShowOsPushPermissionDialog).mockResolvedValue(false);
+    jest.mocked(resolveOsPushPermissionAction).mockResolvedValue('settings');
 
     render(<PushNotificationPermissionFallback />);
     await act(flushPromises);
 
-    expect(canShowOsPushPermissionDialog).toHaveBeenCalledWith(true);
+    expect(resolveOsPushPermissionAction).toHaveBeenCalledWith(true);
     expect(mockEnableNotifications).not.toHaveBeenCalled();
   });
 
@@ -130,7 +128,7 @@ describe('PushNotificationPermissionFallback', () => {
       pushPromptMode: 'dialog-only',
     });
     await waitFor(() =>
-      expect(mockEnableNotifications).toHaveBeenCalledTimes(1),
+      expect(mockEnableNotifications).toHaveBeenCalledWith('dialog'),
     );
   });
 
@@ -160,10 +158,15 @@ describe('PushNotificationPermissionFallback', () => {
     expect(mockEnableNotifications).not.toHaveBeenCalled();
   });
 
-  it('auto-enables notifications when shouldAutoEnableNotifications is true', () => {
+  it('auto-enables notifications with an existing OS grant when eligible', async () => {
     mockVariant(null, true);
+    jest.mocked(resolveOsPushPermissionAction).mockResolvedValue('granted');
+
     render(<PushNotificationPermissionFallback />);
-    expect(mockEnableNotifications).toHaveBeenCalledTimes(1);
+
+    await waitFor(() =>
+      expect(mockEnableNotifications).toHaveBeenCalledWith('granted'),
+    );
   });
 
   it('holds off the OS request while the wallet home onboarding checklist is active', () => {
