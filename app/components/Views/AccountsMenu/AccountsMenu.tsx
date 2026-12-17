@@ -11,8 +11,6 @@ import {
   IconName,
   IconSize,
   IconColor,
-  Tag,
-  TagSeverity,
   TextColor,
   TextVariant,
   Text,
@@ -65,7 +63,7 @@ import { isHardwareAccount } from '../../../util/address';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import orangeMenuBannerBackground from '../../../images/orange-menu-banner-background.png';
-import orangeOrbIcon from '../../../images/orange-orb-icon.png';
+import OrangeSealCheck from '../../../images/orange-seal-check.svg';
 import OrangeWordmark from '../../../images/orange-wordmark.svg';
 
 const AccountsMenu = () => {
@@ -105,7 +103,6 @@ const AccountsMenu = () => {
   const {
     showOrangeEntry,
     isMember,
-    isMembershipActive,
     label: orangeLabel,
     onPress: onPressOrange,
   } = useMetamaskOrangeEntry();
@@ -401,45 +398,6 @@ const AccountsMenu = () => {
     arrowRightIcon
   );
 
-  const orangeRowEndAccessory = useMemo(
-    () => (
-      <Box className="flex-row items-center gap-2">
-        <Tag
-          severity={
-            isMembershipActive ? TagSeverity.Success : TagSeverity.Neutral
-          }
-          testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE_STATUS_TAG}
-        >
-          {strings(
-            isMembershipActive
-              ? 'pro_hub.membership_status.active'
-              : 'pro_hub.membership_status.deactivated',
-          )}
-        </Tag>
-        {arrowRightIcon}
-      </Box>
-    ),
-    [isMembershipActive, arrowRightIcon],
-  );
-
-  const supportRowEndAccessory = useMemo(
-    () =>
-      isMembershipActive ? (
-        <Box className="flex-row items-center gap-2">
-          <Tag
-            severity={TagSeverity.Success}
-            testID={AccountsMenuSelectorsIDs.SUPPORT_PRIORITY_TAG}
-          >
-            {strings('accounts_menu.priority')}
-          </Tag>
-          {arrowRightIcon}
-        </Box>
-      ) : (
-        arrowRightIcon
-      ),
-    [isMembershipActive, arrowRightIcon],
-  );
-
   return (
     <SafeAreaView
       edges={{ bottom: 'additive' }}
@@ -550,15 +508,14 @@ const AccountsMenu = () => {
         {showOrangeEntry && isMember ? (
           <ActionListItem
             startAccessory={
-              <Image
-                source={orangeOrbIcon}
-                resizeMode="cover"
-                fadeDuration={0}
-                style={tw`size-6 rounded-full`}
+              <OrangeSealCheck
+                width={24}
+                height={24}
+                color={colors.icon.default}
               />
             }
             label={orangeLabel}
-            endAccessory={orangeRowEndAccessory}
+            endAccessory={arrowRightIcon}
             onPress={onPressOrange}
             testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
           />
@@ -650,7 +607,7 @@ const AccountsMenu = () => {
         <ActionListItem
           startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
           label={strings('app_settings.contact_support')}
-          endAccessory={supportRowEndAccessory}
+          endAccessory={arrowRightIcon}
           onPress={onPressSupport}
           testID={AccountsMenuSelectorsIDs.SUPPORT}
         />
