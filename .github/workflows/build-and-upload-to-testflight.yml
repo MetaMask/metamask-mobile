@@ -225,7 +225,6 @@ jobs:
     name: Report results per app
     needs:
       - generate-build-version
-      - resolve-app-distribution
       - build
       - upload-ios-testflight
       - build-internal
@@ -245,7 +244,6 @@ jobs:
         id: results
         env:
           GENERATE: ${{ needs.generate-build-version.result }}
-          RESOLVE: ${{ needs.resolve-app-distribution.result }}
           MAIN_BUILD: ${{ needs.build.result }}
           MAIN_UPLOAD: ${{ needs.upload-ios-testflight.result }}
           INTERNAL_BUILD: ${{ needs.build-internal.result }}
@@ -267,6 +265,6 @@ jobs:
             else echo "$1"; fi
           }
           main=$(combine "$MAIN_BUILD" "$MAIN_UPLOAD" "$(prerequisites "$GENERATE")")
-          internal=$(combine "$INTERNAL_BUILD" "$INTERNAL_UPLOAD" "$(prerequisites "$GENERATE" "$RESOLVE")")
+          internal=$(combine "$INTERNAL_BUILD" "$INTERNAL_UPLOAD" "$(prerequisites "$GENERATE")")
           echo "main_result=${main}" >> "$GITHUB_OUTPUT"
           echo "internal_result=${internal}" >> "$GITHUB_OUTPUT"
