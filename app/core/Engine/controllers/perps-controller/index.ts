@@ -32,7 +32,9 @@ export const perpsControllerInit: MessengerClientInitFunction<
     },
   };
   // A provider picked in an older version must not block the controller's
-  // switch to aggregated mode once perpsLighterProviderEnabled is on.
+  // switch to aggregated mode once the flag that drives it is on:
+  // perpsLighterProviderEnabled since MetaMask/core#12262, and
+  // perpsMultiProviderModeEnabled in earlier Core releases.
   const perpsControllerState = {
     ...baseState,
     hasExplicitProviderSelection: false,
