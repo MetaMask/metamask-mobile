@@ -1467,6 +1467,8 @@ jobs:
         ${{
           (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
+      SHARD: ${{ matrix.shard }}
+      JOB_TOTAL: ${{ strategy.job-total }}
       CV_SELECTION_MODE: >-
         ${{
           needs.select-component-view-tests.result == 'success' &&
@@ -1525,19 +1527,19 @@ jobs:
               --runTestsByPath \
               ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
               --json \
-              --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json \
+              --outputFile=tests/results/cv-test-results-$SHARD.json \
               -- "${SHARD_FILES[@]}"
           else
             yarn test:view:ci \
-              --shard=${{ matrix.shard }}/${{ strategy.job-total }} \
+              --shard=$SHARD/$JOB_TOTAL \
               ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
               --json \
-              --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
+              --outputFile=tests/results/cv-test-results-$SHARD.json
           fi
         env:
           NODE_OPTIONS: --max-old-space-size=12288
           CV_SHARDS_JSON: ${{ needs.select-component-view-tests.outputs.shards_json }}
-          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_INDEX: $SHARD
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
@@ -1545,10 +1547,10 @@ jobs:
           mkdir -p ./tests/coverage
           # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
           if [ -f ./tests/coverage/coverage-final.json ]; then
-            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-cv-${{ matrix.shard }}.json
+            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-cv-$SHARD.json
           fi
-          cp tests/results/cv-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
-          count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/cv-test-results-${{ matrix.shard }}.json)
+          cp tests/results/cv-test-results-$SHARD.json ./tests/coverage/jest-results.json
+          count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/cv-test-results-$SHARD.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json
       - name: Upload coverage CV shard (artifact stores)
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
