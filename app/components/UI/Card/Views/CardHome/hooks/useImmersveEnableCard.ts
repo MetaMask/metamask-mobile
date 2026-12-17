@@ -1,4 +1,5 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useContext, useRef } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import Engine from '../../../../../../core/Engine';
@@ -24,6 +25,11 @@ import {
   isMoneyAccountFundingChannel,
   selectCardImmersveConfig,
 } from '../../../../../../selectors/featureFlagController/card';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../../../selectors/featureFlagController/moneyAccount';
+import type { CardOrangeWork } from '../../../../../../core/Engine/controllers/card-controller/cardOrangeWork';
 import { selectPrimaryMoneyAccount } from '../../../../../../selectors/moneyAccountController';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
@@ -33,6 +39,7 @@ import { useImmersveMoneyAccountFundingApproval } from '../../../hooks/useImmers
 import { useImmersveFundingChannel } from '../../../hooks/useImmersveFundingChannel';
 import { useImmersveOnboardingRouter } from '../../../hooks/useImmersveOnboardingRouter';
 import { resolveImmersveFundingSourceId } from '../../../util/immersveResume';
+import { selectAdmittedMoneyAccountLink } from '../../../util/selectAdmittedMoneyAccountLink';
 import {
   CardActions,
   CardEntryPoint,
@@ -89,6 +96,9 @@ export function useImmersveEnableCard(
   const immersveConfig = useSelector(selectCardImmersveConfig);
   const fundingChannel = useImmersveFundingChannel(kycRegion);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const queryClient = useContext(QueryClientContext);
+  const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
   const continueVerificationLock = useRef(false);
 
   const {
@@ -133,13 +143,38 @@ export function useImmersveEnableCard(
       const isMoneyAccountChannel =
         isMoneyAccountFundingChannel(fundingChannel);
       const resume = await Engine.context.CardController.getResumeCardInfo();
+      const activeSourceId = resume?.fundingSourceIds?.[0];
+      const accountAddress = isMoneyAccountChannel
+        ? safeToChecksumAddress(primaryMoneyAccount?.address)
+        : undefined;
+      let fundedVault: 'standard' | 'premium' | undefined;
+      if (accountAddress && !activeSourceId) {
+        const plan = await selectAdmittedMoneyAccountLink({
+          address: accountAddress,
+          queryClient,
+          baseVaultAddress: vaultConfig?.boringVault,
+          premiumVaultAddress: premiumVaultConfig?.boringVault,
+          resolveCardOrangeWork: Engine.context.CardController
+            .resolveCardOrangeWork
+            ? async (request) =>
+                Engine.context.CardController.resolveCardOrangeWork({
+                  work: request.work as CardOrangeWork,
+                })
+            : undefined,
+        });
+        if (plan.kind === 'defer') {
+          throw new Error('Money account funding source is ambiguous');
+        }
+        if (plan.kind === 'both') {
+          fundedVault = plan.fundedVault;
+        }
+      }
       const id = await resolveImmersveFundingSourceId({
         fundingChannelId:
           fundingChannel?.fundingChannelId ?? immersveConfig.fundingChannelId,
-        existingId: resume?.fundingSourceIds?.[0],
-        moneyAccountAddress: isMoneyAccountChannel
-          ? safeToChecksumAddress(primaryMoneyAccount?.address)
-          : undefined,
+        existingId: activeSourceId,
+        moneyAccountAddress: accountAddress,
+        fundedVault,
       });
       dispatch(setImmersveFundingSourceId(id));
       markCardFlowOpened();
@@ -169,7 +204,10 @@ export function useImmersveEnableCard(
     createEventBuilder,
     fundingChannel,
     immersveConfig,
+    premiumVaultConfig?.boringVault,
     primaryMoneyAccount?.address,
+    queryClient,
+    vaultConfig?.boringVault,
     dispatch,
     markCardFlowOpened,
     route,

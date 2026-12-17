@@ -72,6 +72,7 @@ const mockLinkMoneyAccountCard = jest.fn();
 const mockIsLinkageInProgress = jest.fn<boolean, []>();
 const mockGetCapabilities = jest.fn();
 const mockResolveCardOrangeWork = jest.fn();
+const mockFetchPositions = jest.fn();
 jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
   default: {
@@ -84,6 +85,9 @@ jest.mock('../../../../core/Engine', () => ({
         resolveCardOrangeWork: (...args: unknown[]): unknown =>
           mockResolveCardOrangeWork(...args),
       },
+    },
+    controllerMessenger: {
+      call: (...args: unknown[]) => mockFetchPositions(...args),
     },
   },
 }));
@@ -402,6 +406,7 @@ describe('useMoneyAccountCardLinkage', () => {
     // this within their own `it` blocks.
     mockIsLinkageInProgress.mockReturnValue(false);
     mockResolveCardOrangeWork.mockResolvedValue(false);
+    mockFetchPositions.mockReset();
   });
 
   describe('derived state', () => {
@@ -1699,7 +1704,6 @@ describe('useMoneyAccountCardLinkage', () => {
         async (): Promise<boolean> => Promise.reject(new Error('closed')),
         [{ vault_address: PREMIUM, current_value_usd: '4' }],
       ],
-      ['missing from cache', async (): Promise<boolean> => true, undefined],
     ] as const)(
       'stays on one token when admission is %s',
       async (_label, admission, positions): Promise<void> => {
@@ -1711,6 +1715,32 @@ describe('useMoneyAccountCardLinkage', () => {
         });
       },
     );
+
+    it('does not link when positions are missing and cannot be fetched', async () => {
+      mockResolveCardOrangeWork.mockResolvedValue(true);
+      mockFetchPositions.mockRejectedValue(new Error('positions down'));
+      const rendered = await confirm();
+      expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
+      expect(rendered.status).toBe('error');
+    });
+
+    it('fetches missing positions before approving both vaults', async () => {
+      mockResolveCardOrangeWork.mockResolvedValue(true);
+      mockFetchPositions.mockResolvedValue({
+        positions: [{ vault_address: PREMIUM, current_value_usd: '4' }],
+      });
+      await confirm();
+      expect(mockFetchPositions).toHaveBeenCalledWith(
+        'MoneyAccountApiDataService:fetchPositions',
+        MONEY_ACCOUNT_ADDRESS,
+      );
+      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        }),
+      );
+    });
 
     it('does not link when both vaults are funded', async () => {
       mockResolveCardOrangeWork.mockResolvedValue(true);

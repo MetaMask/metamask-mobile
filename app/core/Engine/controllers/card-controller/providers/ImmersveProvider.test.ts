@@ -2284,6 +2284,97 @@ describe('ImmersveProvider', () => {
       expect(service.post).not.toHaveBeenCalled();
     });
 
+    it('keeps the card source after a second Money source exists', async () => {
+      const { provider, service } = openSources([
+        owned('fs-standard', MONEY_ACCOUNT_CHANNEL.fundingChannelId),
+        owned('fs-premium', 'premium-channel'),
+      ]);
+
+      const source = await provider.resolveMoneyAccountFundingSource(
+        ADDRESS,
+        TOKENS,
+        {
+          existingId: 'fs-premium',
+          fundingChannelId: MONEY_ACCOUNT_CHANNEL.fundingChannelId,
+        },
+      );
+
+      expect(source.id).toBe('fs-premium');
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
+    it('reuses the funded vault when another Money source already exists', async () => {
+      const { provider, service } = openSources([
+        owned('fs-standard', MONEY_ACCOUNT_CHANNEL.fundingChannelId),
+        owned('fs-premium', 'premium-channel'),
+      ]);
+
+      const source = await provider.resolveMoneyAccountFundingSource(
+        ADDRESS,
+        TOKENS,
+        { fundedVault: 'premium' },
+      );
+
+      expect(source.id).toBe('fs-premium');
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
+    it('does not create a second source when the funded vault has none', async () => {
+      const { provider, service } = openSources([
+        owned('fs-standard', MONEY_ACCOUNT_CHANNEL.fundingChannelId),
+      ]);
+
+      await expect(
+        provider.resolveMoneyAccountFundingSource(ADDRESS, TOKENS, {
+          fundedVault: 'premium',
+        }),
+      ).rejects.toThrow(/ambiguous/);
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
+    it('prepareMoneyAccountLink rejects a funded spender the prerequisites disagree with', async () => {
+      const { provider, service } = openSources([]);
+      service.post.mockImplementation(async (path: string) => {
+        if (path === '/api/funding-sources') {
+          return Promise.resolve({
+            id: 'fs-premium',
+            network: 'monad-mainnet',
+            fundingChannelId: 'premium-channel',
+          });
+        }
+        if (path === '/api/spending-prerequisites') {
+          return Promise.resolve({
+            prerequisites: [
+              {
+                status: 'action-required',
+                actionType: 'smart_contract_write',
+                params: {
+                  params: {
+                    _spender: '0x1111111111111111111111111111111111111111',
+                  },
+                },
+              },
+            ],
+          });
+        }
+        return Promise.resolve({});
+      });
+
+      await expect(
+        provider.prepareMoneyAccountLink(
+          {
+            moneyAccountAddress: ADDRESS,
+            amountHuman: '1',
+            approveBothVaults: true,
+            fundedVault: 'premium',
+          },
+          TOKENS,
+        ),
+      ).rejects.toThrow(
+        'Money account approve spender does not match the funding channel',
+      );
+    });
+
     it.each([
       [
         'does not create a source while two Money sources match',

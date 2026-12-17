@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { AppState } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -14,6 +15,11 @@ import {
   isMoneyAccountFundingChannel,
   selectCardImmersveConfig,
 } from '../../../../../../selectors/featureFlagController/card';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../../../selectors/featureFlagController/moneyAccount';
+import type { CardOrangeWork } from '../../../../../../core/Engine/controllers/card-controller/cardOrangeWork';
 import { useImmersveFundingChannel } from '../../../hooks/useImmersveFundingChannel';
 import {
   selectImmersveFundingSettling,
@@ -37,6 +43,7 @@ import {
   type ImmersveNextAction,
 } from '../../../util/immersvePrerequisites';
 import { resolveImmersveFundingSourceId } from '../../../util/immersveResume';
+import { selectAdmittedMoneyAccountLink } from '../../../util/selectAdmittedMoneyAccountLink';
 import { CardActions, withCardProvider } from '../../../util/metrics';
 import { useImmersveOnboardingRouter } from '../../../hooks/useImmersveOnboardingRouter';
 import { useImmersveKycOutcome } from '../../../hooks/useImmersveKycOutcome';
@@ -83,6 +90,9 @@ export function useImmersveCardProvisioning(
   const fundingChannelId =
     fundingChannel?.fundingChannelId || immersveConfig.fundingChannelId;
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const queryClient = useContext(QueryClientContext);
+  const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
   const moneyAccountAddress = isMoneyAccountChannel
     ? safeToChecksumAddress(primaryMoneyAccount?.address)
     : undefined;
@@ -470,10 +480,39 @@ export function useImmersveCardProvisioning(
           );
           return;
         }
+        let verifiedSourceId = existingId;
+        let fundedVault: 'standard' | 'premium' | undefined;
+        if (isMoneyAccountChannel && moneyAccountAddress) {
+          const resume = await controller.getResumeCardInfo();
+          const cardSourceId = resume?.fundingSourceIds?.[0];
+          if (cardSourceId) {
+            verifiedSourceId = cardSourceId;
+          } else {
+            const plan = await selectAdmittedMoneyAccountLink({
+              address: moneyAccountAddress,
+              queryClient,
+              baseVaultAddress: vaultConfig?.boringVault,
+              premiumVaultAddress: premiumVaultConfig?.boringVault,
+              resolveCardOrangeWork: controller.resolveCardOrangeWork
+                ? async (request) =>
+                    controller.resolveCardOrangeWork({
+                      work: request.work as CardOrangeWork,
+                    })
+                : undefined,
+            });
+            if (plan.kind === 'defer') {
+              throw new Error('Money account funding source is ambiguous');
+            }
+            if (plan.kind === 'both') {
+              fundedVault = plan.fundedVault;
+            }
+          }
+        }
         const id = await resolveImmersveFundingSourceId({
           fundingChannelId,
-          existingId,
+          existingId: verifiedSourceId,
           moneyAccountAddress,
+          fundedVault,
         });
         if (cancelled) return;
         // A Money account reconcile ignores the stored wallet source, so the
@@ -680,6 +719,9 @@ export function useImmersveCardProvisioning(
     fundingChannelId,
     isMoneyAccountChannel,
     moneyAccountAddress,
+    premiumVaultConfig?.boringVault,
+    queryClient,
+    vaultConfig?.boringVault,
     dispatch,
     focusRecheckCount,
     recheckCount,

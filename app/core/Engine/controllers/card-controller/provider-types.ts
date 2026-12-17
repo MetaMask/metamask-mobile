@@ -889,6 +889,8 @@ export interface ICardProvider {
       existingId?: string;
       fundingChannelId?: string;
       explicitVault?: boolean;
+      /** Creates or reuses this vault. A verified existing id still wins. */
+      fundedVault?: 'standard' | 'premium';
     },
   ): Promise<CardFundingSourceResult>;
   readMoneyAccountApprovalAllowances?(

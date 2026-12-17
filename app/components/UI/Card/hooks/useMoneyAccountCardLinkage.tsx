@@ -28,9 +28,7 @@ import {
   selectMoneyAccountPremiumVaultConfig,
   selectMoneyAccountVaultConfig,
 } from '../../../../selectors/featureFlagController/moneyAccount';
-import { MoneyAccountApiDataServiceQueryKeys } from '../../Money/queryKeys';
-import { resolveAdmittedDualLink } from '../../../../core/Engine/controllers/card-controller/utils/moneyAccountVaultApprovals';
-import type { MoneyVaultPositionLike } from '../../Money/utils/moneyVaultState';
+import { selectAdmittedMoneyAccountLink } from '../util/selectAdmittedMoneyAccountLink';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../selectors/featureFlagController/gasFeesSponsored';
 import { selectCardFeatureFlag } from '../../../../selectors/featureFlagController/card';
 import {
@@ -764,18 +762,13 @@ export const useMoneyAccountCardLinkage = ({
             is_revoke: isRevoke,
           },
         );
-        const cachedPositions =
-          action === 'link'
-            ? queryClient?.getQueryData<{
-                positions?: MoneyVaultPositionLike[];
-              }>([
-                MoneyAccountApiDataServiceQueryKeys.FETCH_POSITIONS,
-                primaryMoneyAccount.address.toLowerCase(),
-              ])?.positions
-            : undefined;
         const admittedLink =
           action === 'link'
-            ? await resolveAdmittedDualLink({
+            ? await selectAdmittedMoneyAccountLink({
+                address: primaryMoneyAccount.address,
+                queryClient,
+                baseVaultAddress: vaultConfig?.boringVault,
+                premiumVaultAddress: premiumVaultConfig?.boringVault,
                 resolveCardOrangeWork: (
                   Engine.context.CardController as {
                     resolveCardOrangeWork?: (request: {
@@ -783,9 +776,6 @@ export const useMoneyAccountCardLinkage = ({
                     }) => Promise<boolean>;
                   }
                 ).resolveCardOrangeWork?.bind(Engine.context.CardController),
-                positions: cachedPositions,
-                baseVaultAddress: vaultConfig?.boringVault,
-                premiumVaultAddress: premiumVaultConfig?.boringVault,
               })
             : { kind: 'single' as const };
         if (admittedLink.kind === 'defer') {

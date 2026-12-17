@@ -1068,18 +1068,40 @@ export class ImmersveProvider implements ICardProvider {
       existingId?: string;
       fundingChannelId?: string;
       explicitVault?: boolean;
+      /** Initial source only. A verified `existingId` wins over this. */
+      fundedVault?: 'standard' | 'premium';
     },
   ): Promise<CardFundingSourceResult> {
+    const vaultChannels = this.getMoneyAccountVaultChannels();
+    const fundedChannel = options?.fundedVault
+      ? options.fundedVault === 'premium'
+        ? vaultChannels.premium
+        : vaultChannels.standard
+      : undefined;
     const channels = this.#moneyAccountChannels();
     const requested =
+      (fundedChannel && isMoneyAccountFundingChannel(fundedChannel)
+        ? fundedChannel
+        : undefined) ??
       channels.find(
         (channel) => channel.fundingChannelId === options?.fundingChannelId,
-      ) ?? this.fundingChannel;
+      ) ??
+      this.fundingChannel;
     if (!isMoneyAccountFundingChannel(requested)) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Money account card delegation is not supported for this provider',
       );
+    }
+    if (options?.fundedVault && !isMoneyAccountFundingChannel(fundedChannel)) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money account funding source is ambiguous',
+      );
+    }
+    let explicitVault = options?.explicitVault === true;
+    if (options?.fundedVault !== undefined) {
+      explicitVault = true;
     }
 
     const existing = await this.getFundingSources(tokens);
@@ -1092,11 +1114,31 @@ export class ImmersveProvider implements ICardProvider {
           ),
       );
     const owned = existing.filter(forAddress);
-    if (
-      !options?.existingId &&
-      !options?.fundingChannelId &&
-      !options?.explicitVault
-    ) {
+    const existingId = options?.existingId;
+    const kept = existingId
+      ? owned.find((source) => source.id === existingId)
+      : undefined;
+    // The card's verified source stays the active one after a server switch.
+    if (kept) {
+      return kept;
+    }
+    const listed = existingId
+      ? existing.some((source) => source.id === existingId)
+      : false;
+    if (explicitVault) {
+      const onVault = owned.find(
+        (source) => source.fundingChannelId === requested.fundingChannelId,
+      );
+      if (onVault) {
+        return onVault;
+      }
+      if (owned.length > 0) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          'Money account funding source is ambiguous',
+        );
+      }
+    } else if (!existingId && !options?.fundingChannelId) {
       const active = owned.find(
         (source) => source.fundingChannelId === requested.fundingChannelId,
       );
@@ -1110,29 +1152,10 @@ export class ImmersveProvider implements ICardProvider {
         'Money account funding source is ambiguous',
       );
     }
-    const existingId = options?.existingId;
-    const kept = existingId
-      ? owned.find((source) => source.id === existingId)
-      : undefined;
-    if (kept) {
-      return kept;
-    }
     const [only] = owned;
     if (only) {
-      if (
-        options?.explicitVault &&
-        only.fundingChannelId !== requested.fundingChannelId
-      ) {
-        throw new CardProviderError(
-          CardProviderErrorCode.Unknown,
-          'Money account funding source is ambiguous',
-        );
-      }
       return only;
     }
-    const listed = existingId
-      ? existing.some((source) => source.id === existingId)
-      : false;
     if (existingId && !listed) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
@@ -1283,18 +1306,36 @@ export class ImmersveProvider implements ICardProvider {
       {
         fundingChannelId: funded.fundingChannelId,
         explicitVault: true,
+        fundedVault: params.fundedVault === 'premium' ? 'premium' : 'standard',
       },
     );
-    const sourceChannel = this.#moneyAccountChannels().find(
-      (channel) => channel.fundingChannelId === source.fundingChannelId,
-    );
     if (
-      !sourceChannel ||
-      !areAddressesEqual(sourceChannel.spenderAddress, funded.spenderAddress)
+      source.fundingChannelId &&
+      source.fundingChannelId !== funded.fundingChannelId
     ) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
-        'Money account funding source spender does not match its vault',
+        'Money account funding source is ambiguous',
+      );
+    }
+    const { prerequisites } = await this.getSpendingPrerequisites(
+      source.id,
+      {
+        kycRegion: this.getSelectedCountry() ?? undefined,
+        kycRedirectUrl: KYC_REDIRECT_URL,
+      },
+      tokens,
+    );
+    const reportedSpender = Array.isArray(prerequisites)
+      ? spenderFromPrerequisites(prerequisites)
+      : undefined;
+    if (
+      reportedSpender &&
+      !areAddressesEqual(reportedSpender, funded.spenderAddress)
+    ) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money account approve spender does not match the funding channel',
       );
     }
     const approval = (

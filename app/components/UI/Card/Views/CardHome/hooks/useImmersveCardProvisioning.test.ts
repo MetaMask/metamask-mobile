@@ -67,6 +67,13 @@ jest.mock('../../../../../../selectors/featureFlagController/card', () => ({
 jest.mock('../../../../../../selectors/moneyAccountController', () => ({
   selectPrimaryMoneyAccount: () => mockPrimaryMoneyAccount,
 }));
+jest.mock(
+  '../../../../../../selectors/featureFlagController/moneyAccount',
+  () => ({
+    selectMoneyAccountVaultConfig: () => undefined,
+    selectMoneyAccountPremiumVaultConfig: () => undefined,
+  }),
+);
 jest.mock('../../../../../../util/Logger', () => ({
   error: jest.fn(),
 }));
@@ -126,6 +133,7 @@ jest.mock('../../../../../../core/Engine', () => ({
     CardController: {
       fetchCardHomeData: jest.fn().mockResolvedValue(undefined),
       getSpendingPrerequisites: jest.fn(),
+      getResumeCardInfo: jest.fn().mockResolvedValue(null),
       createCard: jest.fn().mockResolvedValue({ cardId: 'card-1' }),
     },
   },
