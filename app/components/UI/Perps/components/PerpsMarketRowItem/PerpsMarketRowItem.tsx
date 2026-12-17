@@ -16,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import {
   PERPS_CONSTANTS,
+  PERPS_DISPLAY_PRECISION,
   getPerpsDisplaySymbol,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
@@ -146,6 +147,10 @@ const PerpsMarketRowItem = ({
     if (livePrice.percentChange24h) {
       const changePercent = parseFloat(livePrice.percentChange24h);
       updatedMarket.change24hPercent = formatPercentage(changePercent);
+      updatedMarket.numericValues = {
+        ...market.numericValues,
+        change24hPercent: changePercent,
+      };
 
       // If current price is P and change is x%, price 24h ago = P / (1 + x/100)
       const divisor = 1 + changePercent / 100;
@@ -213,7 +218,15 @@ const PerpsMarketRowItem = ({
     ? `${getDisplayValue} ${getMetricLabel}`
     : getDisplayValue;
 
-  const isPositiveChange = !displayMarket.change24h.startsWith('-');
+  // Colour follows the shown percent, from its numeric value: the formatted
+  // dollar change rounds a sub-cent loss to "+$0.00".
+  const change24hPercentValue = displayMarket.numericValues?.change24hPercent;
+  const isPositiveChange =
+    change24hPercentValue === undefined
+      ? !displayMarket.change24h.startsWith('-')
+      : Number(
+          change24hPercentValue.toFixed(PERPS_DISPLAY_PRECISION.Percentage),
+        ) >= 0;
 
   const badgeType = getMarketBadgeType(displayMarket);
 
