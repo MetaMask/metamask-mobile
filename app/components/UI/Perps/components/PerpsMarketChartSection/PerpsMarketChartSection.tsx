@@ -426,26 +426,26 @@ const PerpsMarketChartSection = ({
                   accessibilityLabel={strings('perps.price_alerts.open')}
                   testID={testIDs.priceAlertsButton}
                 />
+              )}
+              {collapsible && (
+                <ButtonIcon
+                  iconName={IconName.Candlestick}
+                  size={ButtonIconSize.Md}
+                  variant={ButtonIconVariant.Filled}
+                  onPress={() => handleToggleChartExpanded(!isChartExpanded)}
+                  testID={testIDs.toggleButton}
+                  accessibilityLabel={strings(
+                    isChartExpanded
+                      ? 'perps.market_details.collapse_chart'
+                      : 'perps.market_details.expand_chart',
+                  )}
+                  accessibilityState={{ expanded: isChartExpanded }}
+                />
+              )}
+            </Box>
+          }
+        />
       </View>
-            )}
-            {collapsible && (
-              <ButtonIcon
-                iconName={IconName.Candlestick}
-                size={ButtonIconSize.Md}
-                variant={ButtonIconVariant.Filled}
-                onPress={() => handleToggleChartExpanded(!isChartExpanded)}
-                testID={testIDs.toggleButton}
-                accessibilityLabel={strings(
-                  isChartExpanded
-                    ? 'perps.market_details.collapse_chart'
-                    : 'perps.market_details.expand_chart',
-                )}
-                accessibilityState={{ expanded: isChartExpanded }}
-              />
-            )}
-          </Box>
-        }
-      />
       {isChartExpanded ? (
         <Animated.View
           entering={

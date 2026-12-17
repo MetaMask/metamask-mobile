@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   Box,
@@ -525,6 +525,34 @@ describe('PerpsMarketChartSection (Pro configuration)', () => {
 
     expect(mockPerpsAdvancedChart).toHaveBeenCalledWith(
       expect.objectContaining({ height: 288 }),
+    );
+  });
+
+  it('renders the summary header above the price summary', () => {
+    renderChartPanel({
+      summaryHeader: <Text testID="summary-header">Other exchange</Text>,
+    });
+
+    expect(screen.getByTestId('summary-header')).toBeOnTheScreen();
+  });
+
+  it('measures the summary header together with the price row', () => {
+    const onSummaryLayout = jest.fn();
+    renderChartPanel({
+      onSummaryLayout,
+      summaryHeader: <Text testID="summary-header">Other exchange</Text>,
+    });
+
+    fireEvent(screen.getByTestId('summary-header'), 'layout', {
+      nativeEvent: { layout: { height: 140, width: 390, x: 0, y: 0 } },
+    });
+
+    expect(onSummaryLayout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nativeEvent: expect.objectContaining({
+          layout: expect.objectContaining({ height: 140 }),
+        }),
+      }),
     );
   });
 
