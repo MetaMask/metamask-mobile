@@ -2185,6 +2185,21 @@ describe('BackgroundBridge', () => {
         { ...nonEvmParams, origin: 'https://www.mock.io' },
       );
     });
+
+    it('rejects a non-EVM request from a MetaMask Connect bridge without a UUID channel id', () => {
+      setupBackgroundBridge(DAPP_URL, true, {
+        sdkVersion: 'v2',
+        channelId: 'not-a-uuid',
+      });
+
+      expect(() => getHandleNonEvmRequestForOrigin()(nonEvmParams)).toThrow(
+        'getConnectionOrigin: connection id must be a UUID',
+      );
+      expect(Engine.controllerMessenger.call).not.toHaveBeenCalledWith(
+        'MultichainRoutingService:handleRequest',
+        expect.anything(),
+      );
+    });
   });
 
   describe('notifyCaipAuthorizationChange rejection logging', () => {
