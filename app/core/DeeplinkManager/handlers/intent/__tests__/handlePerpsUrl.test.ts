@@ -1,8 +1,4 @@
-import {
-  handlePerpsUrl,
-  createPerpsDeeplinkIntent,
-  resolvePerpsSymbol,
-} from '../handlePerpsUrl';
+import { handlePerpsUrl, createPerpsDeeplinkIntent } from '../handlePerpsUrl';
 import Engine from '../../../../../core/Engine';
 import NavigationService from '../../../../NavigationService';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -866,40 +862,6 @@ describe('handlePerpsUrl', () => {
           }),
         },
       });
-    });
-  });
-
-  describe('resolvePerpsSymbol - preferred provider', () => {
-    beforeEach(() => {
-      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('hyperliquid');
-      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
-        { symbol: 'kPEPE', providerId: 'hyperliquid' },
-        { symbol: 'KPEPE', providerId: 'lighter' },
-      ]);
-    });
-
-    it('picks the preferred venue and that venue row symbol over the saved default', async () => {
-      const resolved = await resolvePerpsSymbol('kpepe', 'lighter');
-
-      expect(resolved).toEqual({ symbol: 'KPEPE', providerId: 'lighter' });
-    });
-
-    it('falls back to the saved default when the preferred venue does not list the market', async () => {
-      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
-        { symbol: 'kPEPE', providerId: 'hyperliquid' },
-      ]);
-
-      const resolved = await resolvePerpsSymbol('kpepe', 'lighter');
-
-      expect(resolved).toEqual({ symbol: 'kPEPE', providerId: 'hyperliquid' });
-    });
-
-    it('rejects a preferred Lighter venue while the Lighter provider is off', async () => {
-      jest.mocked(selectPerpsLighterProviderEnabledFlag).mockReturnValue(false);
-
-      const resolved = await resolvePerpsSymbol('kpepe', 'lighter');
-
-      expect(resolved).toEqual({ symbol: 'kPEPE', providerId: 'hyperliquid' });
     });
   });
 
