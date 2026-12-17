@@ -8,14 +8,26 @@ export const rarityColors = {
   epic: brandColor.lime100,
 };
 
+export const flameColors = {
+  warm: brandColor.orange200,
+  hot: brandColor.orange300,
+  blazing: brandColor.orange500,
+};
+
 export const trendingPackOpensThreshold = 20_000;
 
-export const gaugeRatioThresholds = [1, 1.5] as const;
+export const gaugeRatioThresholds = [1, 1.1, 1.5] as const;
 
 export const homeCarouselPacksLimit = 10;
 
 export const featuredPackTypesRequest = {
   sort: 'featured',
+  window: '7d',
+} satisfies PackCatalogueRequest;
+
+export const hottestPackTypesRequest = {
+  sort: 'openedCount',
+  order: 'desc',
   window: '7d',
 } satisfies PackCatalogueRequest;
 
