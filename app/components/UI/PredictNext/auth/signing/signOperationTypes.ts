@@ -4,7 +4,7 @@ import type {
   TemplateValues,
 } from './profileTemplates';
 
-/** The registry document a previewed figure set was rendered from. */
+/** The verified profile a previewed figure set was rendered from. */
 export interface VenueProfilePin {
   version: number;
   sha256: string;
@@ -20,6 +20,8 @@ export interface VenueOperationPreview {
  * The `Venue-Authorization` header to attach to the predict-api call.
  */
 export interface DeviceAuthHeader {
+  /** Local retry metadata for signed reads. Never sent as another header. */
+  profileSha256?: string;
   name: string;
   value: string;
 }
