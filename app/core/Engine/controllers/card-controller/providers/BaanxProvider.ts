@@ -85,6 +85,11 @@ import {
 import { decodeCardCursor, encodeCardCursor } from '../utils/transactionCursor';
 import { resolveMoneyAccountCardToken } from '../utils/moneyAccountCardToken';
 import {
+  reorderFundedVaultPriority,
+  resolveBaanxVaultTokens,
+} from '../utils/baanxVaultTokens';
+import { readErc20AllowanceRaw } from '../../../../../components/UI/Card/util/onChainAllowance';
+import {
   MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID,
   MONEY_ACCOUNT_DELEGATION_NETWORK,
   MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
@@ -997,6 +1002,15 @@ export class BaanxProvider implements ICardProvider {
     params: PrepareMoneyAccountLinkParams,
     tokens: CardAuthTokens,
   ): Promise<MoneyAccountLinkPreparation> {
+    if (
+      params.approveBothVaults &&
+      Number.parseFloat(params.amountHuman) !== 0
+    ) {
+      const both = await this.#prepareBothBaanxVaults(params);
+      if (both) {
+        return both;
+      }
+    }
     const cardToken = resolveMoneyAccountCardToken(params.delegationSettings);
     if (!cardToken) {
       throw new CardProviderError(
@@ -1049,10 +1063,221 @@ export class BaanxProvider implements ICardProvider {
     };
   }
 
+  async #prepareBothBaanxVaults(
+    params: PrepareMoneyAccountLinkParams,
+  ): Promise<MoneyAccountLinkPreparation> {
+    const resolved = resolveBaanxVaultTokens(
+      params.delegationSettings,
+      params.expectedVaultTokens,
+    );
+    if (!resolved.ok) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        resolved.reason,
+      );
+    }
+    const funded =
+      params.fundedVault === 'premium' ? resolved.premium : resolved.standard;
+    const approval = (
+      token: typeof resolved.standard,
+    ): NonNullable<MoneyAccountLinkPreparation['approvals']>[number] => ({
+      vault: token.vault,
+      tokenAddress: token.address,
+      spender: token.spender,
+      decimals: token.decimals,
+      caipChainId: token.caipChainId,
+    });
+    return {
+      tokenAddress: funded.address,
+      spender: funded.spender,
+      decimals: funded.decimals,
+      caipChainId: funded.caipChainId,
+      approvalBatch: 'atomic',
+      approvals: [approval(resolved.standard), approval(resolved.premium)],
+      context: {
+        network: MONEY_ACCOUNT_DELEGATION_NETWORK,
+        currency: funded.currency,
+        fundedVault: funded.vault,
+        approvalTokens: [resolved.standard, resolved.premium].map((token) => ({
+          currency: token.currency,
+          tokenAddress: token.address,
+          vault: token.vault,
+        })),
+      },
+    };
+  }
+
+  async readMoneyAccountApprovalAllowances(
+    owner: string,
+    targets: NonNullable<MoneyAccountLinkPreparation['approvals']>,
+  ): Promise<{ tokenAddress: string; spender: string; allowance: string }[]> {
+    const readings: {
+      tokenAddress: string;
+      spender: string;
+      allowance: string;
+    }[] = [];
+    for (const target of targets) {
+      const cardNetwork = caipChainIdToNetwork[target.caipChainId];
+      const rpcUrl = cardNetwork
+        ? cardNetworkInfos[cardNetwork]?.rpcUrl
+        : undefined;
+      if (!rpcUrl) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          `Money Account allowance read is unavailable for ${target.tokenAddress}`,
+        );
+      }
+      const chainNumber = Number(target.caipChainId.split(':')[1]);
+      const provider = new ethers.providers.StaticJsonRpcProvider(rpcUrl, {
+        chainId: chainNumber,
+        name: cardNetwork,
+      });
+      const allowance = await readErc20AllowanceRaw(
+        provider,
+        target.tokenAddress,
+        owner,
+        target.spender,
+      );
+      readings.push({
+        tokenAddress: target.tokenAddress,
+        spender: target.spender,
+        allowance: allowance.toString(),
+      });
+    }
+    return readings;
+  }
+
+  async #postFreshDelegationApproval(
+    params: {
+      address: string;
+      currency: string;
+      amount: string;
+      txHash: string;
+      signMessage: (message: string) => Promise<string>;
+    },
+    tokens: CardAuthTokens,
+  ): Promise<void> {
+    const challenge = await this.fetchDelegationChallenge(
+      {
+        network: MONEY_ACCOUNT_DELEGATION_NETWORK,
+        address: params.address,
+      },
+      tokens,
+    );
+    const sigMessage = this.generateCardDelegationSignatureMessage({
+      network: MONEY_ACCOUNT_DELEGATION_NETWORK,
+      address: params.address,
+      nonce: challenge.nonce,
+      caipChainId: MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID,
+    });
+    const sigHash = await params.signMessage(sigMessage);
+    if (!sigHash) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Delegation signature was empty',
+      );
+    }
+    await this.approveFunding(
+      {
+        address: params.address,
+        network: MONEY_ACCOUNT_DELEGATION_NETWORK,
+        currency: params.currency,
+        amount: params.amount,
+        txHash: params.txHash,
+        sigHash,
+        sigMessage,
+        token: challenge.delegationToken,
+      },
+      tokens,
+    );
+  }
+
+  async #completeDualBaanxApprovals(
+    params: CompleteMoneyAccountLinkParams,
+    tokens: CardAuthTokens,
+  ): Promise<void> {
+    const approvalTokens = params.context.approvalTokens ?? [];
+    if (!params.signMessage) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money account link completion is missing the delegation signature',
+      );
+    }
+    const { details, priorities } = await this.fetchWalletDetails(tokens);
+    const reported = (currency: string): number => {
+      const row = details.find(
+        (detail) => detail.currency.toLowerCase() === currency,
+      );
+      const value = Number(row?.allowance ?? '0');
+      return Number.isFinite(value) ? value : 0;
+    };
+    const ordered = [...approvalTokens].sort((left, right) => {
+      if (left.currency === right.currency) {
+        return 0;
+      }
+      return left.currency === 'veda' ? -1 : 1;
+    });
+    for (const token of ordered) {
+      const confirmed = params.confirmedApprovals?.find(
+        (approval) =>
+          approval.tokenAddress.toLowerCase() ===
+          token.tokenAddress.toLowerCase(),
+      );
+      if (!confirmed) {
+        continue;
+      }
+      if (reported(token.currency) > 0) {
+        continue;
+      }
+      if (!confirmed.txHash) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          'Money Account approval proof is unavailable',
+        );
+      }
+      await this.#postFreshDelegationApproval(
+        {
+          address: params.moneyAccountAddress,
+          currency: token.currency,
+          amount: params.amountHuman,
+          txHash: confirmed.txHash,
+          signMessage: params.signMessage,
+        },
+        tokens,
+      );
+    }
+    const fundedCurrency =
+      params.context.fundedVault === 'premium' ? 'pvmusd' : 'veda';
+    const wallets = reorderFundedVaultPriority(priorities, fundedCurrency);
+    if (!wallets && priorities.length > 0) {
+      const vaults = priorities.filter((wallet) => {
+        const currency = wallet.currency.toLowerCase();
+        return currency === 'veda' || currency === 'pvmusd';
+      });
+      if (vaults.length === 2 && vaults.some((wallet) => wallet.id <= 0)) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          'Money Account spending priority is unavailable',
+        );
+      }
+    }
+    if (wallets) {
+      await this.service.put(
+        '/v1/wallet/external/priority',
+        { wallets },
+        tokens,
+      );
+    }
+  }
+
   async completeMoneyAccountLink(
     params: CompleteMoneyAccountLinkParams,
     tokens: CardAuthTokens,
   ): Promise<void> {
+    if (params.context.approvalTokens?.length) {
+      await this.#completeDualBaanxApprovals(params, tokens);
+      return;
+    }
     const { signatureMessage, delegationToken, network, currency } =
       params.context;
     if (!params.sigHash || !signatureMessage || !delegationToken) {
