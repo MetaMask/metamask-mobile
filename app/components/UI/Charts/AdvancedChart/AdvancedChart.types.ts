@@ -220,6 +220,7 @@ export type RNToWebViewMessageType =
   | 'REALTIME_UPDATE'
   | 'TOGGLE_VOLUME'
   | 'SET_THEME_COLORS'
+  | 'SET_PRICE_DECIMALS'
   | 'FOCUS_TIME'
   | 'PULSE_TRADE_MARKER'
   | 'FETCH_OLDER_BARS_RESPONSE';
@@ -412,9 +413,14 @@ export type RNToWebViewMessage =
   | { type: 'REALTIME_UPDATE'; payload: RealtimeUpdatePayload }
   | { type: 'TOGGLE_VOLUME'; payload: ToggleVolumePayload }
   | { type: 'SET_THEME_COLORS'; payload: SetThemeColorsPayload }
+  | { type: 'SET_PRICE_DECIMALS'; payload: SetPriceDecimalsPayload }
   | { type: 'FOCUS_TIME'; payload: FocusTimePayload }
   | { type: 'PULSE_TRADE_MARKER'; payload: PulseTradeMarkerPayload }
   | { type: 'FETCH_OLDER_BARS_RESPONSE'; payload: FetchOlderBarsResponse };
+
+export interface SetPriceDecimalsPayload {
+  priceDecimals: number;
+}
 
 export interface IndicatorAddedPayload {
   name: IndicatorType;
@@ -456,9 +462,20 @@ export interface ErrorPayload {
   code?: string;
 }
 
+/**
+ * The bars on screen once the chart lays out (on load and after each full
+ * data load, never on pan or zoom). Missing when TradingView can't report it.
+ */
+export interface ChartLayoutSettledPayload {
+  /** Open time of the first bar on screen (Unix ms). */
+  visibleFromMs?: number;
+  /** End of the last bar on screen (Unix ms, inclusive). */
+  visibleToMs?: number;
+}
+
 export type WebViewToRNMessage =
   | { type: 'CHART_READY' }
-  | { type: 'CHART_LAYOUT_SETTLED' }
+  | { type: 'CHART_LAYOUT_SETTLED'; payload: ChartLayoutSettledPayload }
   | { type: 'INDICATOR_ADDED'; payload: IndicatorAddedPayload }
   | { type: 'INDICATOR_REMOVED'; payload: IndicatorRemovedPayload }
   | { type: 'LEGEND_RENDERED' }
@@ -515,8 +532,17 @@ export function parseWebViewMessage(raw: unknown): WebViewToRNMessage | null {
     case 'CHART_READY':
       return { type };
 
-    case 'CHART_LAYOUT_SETTLED':
-      return { type };
+    case 'CHART_LAYOUT_SETTLED': {
+      const visibleFromMs = getOptionalNumber(obj, 'visibleFromMs');
+      const visibleToMs = getOptionalNumber(obj, 'visibleToMs');
+      return {
+        type,
+        payload: {
+          ...(visibleFromMs !== undefined && { visibleFromMs }),
+          ...(visibleToMs !== undefined && { visibleToMs }),
+        },
+      };
+    }
 
     case 'DEBUG':
       return {
@@ -803,8 +829,9 @@ export interface AdvancedChartProps {
    * Fires when the WebView posts `CHART_LAYOUT_SETTLED` after OHLCV scale/layout apply.
    * Used by Token Details (technical-indicators path) to complete interval visibility traces
    * after first reveal — `onSkeletonHidden` only runs once per WebView session.
+   * Receives the bars on screen at that moment (see {@link ChartLayoutSettledPayload}).
    */
-  onChartLayoutSettled?: () => void;
+  onChartLayoutSettled?: (payload: ChartLayoutSettledPayload) => void;
   /** Callback when an error occurs */
   onError?: (error: string) => void;
   /**

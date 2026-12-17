@@ -7,7 +7,7 @@
     "typescript": "typescript",
     "typescriptreact": "typescriptreact"
   },
-  "tailwindCSS.classAttributes": ["twClassName", "style"],
+  "tailwindCSS.classAttributes": ["className", "style"],
   "tailwindCSS.experimental.classRegex": [
     ["tw`([^`]*)`", "$1"],
     ["tw\\('([^']*)'\\)", "$1"],

@@ -12,6 +12,7 @@ import {
   union,
 } from '@metamask/superstruct';
 import { amount, decimal, timestamp } from './primitives';
+import { tolerantTennis } from './tennis';
 import type {
   PredictDecimal,
   PredictEntityId,
@@ -42,6 +43,11 @@ export interface PredictGameLive {
   score?: NonNullable<PredictGame['score']>;
   period?: string;
   clock?: string;
+  /**
+   * Tennis only: the whole tennis block, never a partial one. Absent means
+   * unchanged.
+   */
+  tennis?: NonNullable<PredictGame['tennis']>;
   observedAt: PredictTimestamp;
 }
 
@@ -201,6 +207,7 @@ const gameLive = structType({
   score: optional(structType({ home: string(), away: string() })),
   period: optional(string()),
   clock: optional(string()),
+  tennis: tolerantTennis,
   observedAt: timestamp,
 });
 

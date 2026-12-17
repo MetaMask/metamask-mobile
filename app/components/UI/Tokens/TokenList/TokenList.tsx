@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useMemo, useEffect } from 'react';
-import { DeviceEventEmitter, type RefreshControlProps } from 'react-native';
+import { DeviceEventEmitter } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 import { useSelector } from 'react-redux';
@@ -46,12 +46,6 @@ interface TokenListProps {
   listHeaderComponent?: React.ReactElement;
   listFooterComponent?: React.ReactElement;
   /**
-   * Optional external RefreshControl. When provided, overrides the internal
-   * one wired via `refreshing` + `onRefresh` so callers can compose their own
-   * refresh orchestrator (e.g. Money Hub).
-   */
-  refreshControl?: React.ReactElement<RefreshControlProps>;
-  /**
    * When true, mUSD rows render only the native balance on the secondary row
    * (no token price / 24h change). Used by the Money Hub.
    */
@@ -74,7 +68,6 @@ const TokenListComponent = ({
   isFullView = false,
   listHeaderComponent,
   listFooterComponent,
-  refreshControl,
   hideSecondaryPriceRow = false,
 }: TokenListProps) => {
   const tw = useTailwind();
@@ -228,31 +221,6 @@ const TokenListComponent = ({
         </Box>
       )}
       {listFooterComponent}
-    </Box>
-  ) : refreshControl ? (
-    <Box className={'flex-1 bg-default'}>
-      <FlashList
-        showsVerticalScrollIndicator={false}
-        ref={listRef}
-        style={tw.style('flex-1')}
-        alwaysBounceVertical
-        testID={WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST}
-        data={displayTokenKeys}
-        removeClippedSubviews={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        renderItem={renderTokenListItem}
-        keyExtractor={(item, idx) => `${getTokenKey(item)}-${idx}`}
-        refreshControl={refreshControl}
-        extraData={{ isTokenNetworkFilterEqualCurrentNetwork }}
-        contentContainerStyle={
-          isFullView
-            ? tw.style('px-4', { paddingBottom: bottomInset })
-            : undefined
-        }
-        ListHeaderComponent={wrapEdgeNode(listHeaderComponent, isFullView)}
-        ListFooterComponent={wrapEdgeNode(listFooterComponent, isFullView)}
-      />
     </Box>
   ) : (
     <Box className={'flex-1 bg-default'}>

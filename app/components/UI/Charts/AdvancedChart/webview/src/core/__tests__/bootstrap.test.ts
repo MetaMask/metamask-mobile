@@ -120,6 +120,18 @@ describe('core/bootstrap', () => {
     expect(getTheme()?.lineColor).toBe('#newline');
   });
 
+  it('registers SET_PRICE_DECIMALS so dispatch updates window.CONFIG', () => {
+    (window as unknown as { CONFIG?: ChartConfig }).CONFIG = {
+      ...baseConfig,
+    };
+    bootstrap();
+    dispatchInboundMessage({
+      type: 'SET_PRICE_DECIMALS',
+      payload: { priceDecimals: 3 },
+    });
+    expect(window.CONFIG?.priceDecimals).toBe(3);
+  });
+
   // --- subPaneHeightRatio ---------------------------------------------------
 
   it('sets subPaneHeightRatio when config provides a number', () => {

@@ -159,6 +159,150 @@ describe('EventMarketList', () => {
     queryClient.clear();
   });
 
+  describe('tab bar visibility', () => {
+    it('hides the tab bar for a single Market tab and keeps the 16px gap', async () => {
+      // makePredictNextMultiMarketEvent has no layout: one Markets tab.
+      const event = makePredictNextMultiMarketEvent();
+      const view = renderEventMarketList({
+        event,
+        onOrder: jest.fn(),
+        onRulesPress: jest.fn(),
+        onCashOut: jest.fn(),
+      });
+
+      await view.findByTestId(
+        MarketStandardCardTestIds.card(event.markets[0].id),
+      );
+
+      expect(
+        view.queryByTestId(EventMarketListTestIds.TABS),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(EventMarketListTestIds.MARKETS_TAB),
+      ).not.toBeOnTheScreen();
+      await waitFor(() =>
+        expect(view.getByTestId(EventMarketListTestIds.TABS_GAP)).toHaveStyle({
+          marginBottom: 16,
+        }),
+      );
+    });
+
+    it('hides the tab bar for a single layout tab', async () => {
+      const event = makePredictNextLaidOutStandardEvent();
+      const view = renderEventMarketList({
+        event,
+        onOrder: jest.fn(),
+        onRulesPress: jest.fn(),
+        onCashOut: jest.fn(),
+      });
+
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.section('markets'),
+      );
+
+      expect(
+        view.queryByTestId(EventMarketListTestIds.TABS),
+      ).not.toBeOnTheScreen();
+      await waitFor(() =>
+        expect(view.getByTestId(EventMarketListTestIds.TABS_GAP)).toHaveStyle({
+          marginBottom: 16,
+        }),
+      );
+    });
+
+    it('shows the tab bar with a Market tab and a held Position', async () => {
+      const event = makePredictNextMultiMarketEvent();
+      const position = makePredictNextPosition({
+        marketId: event.markets[0].id,
+      });
+      const { queryClient } = createPositionsCache(event, [position]);
+      configurePredictNextFeeds({ positions: [position] });
+      const view = renderEventMarketList(
+        {
+          event,
+          onOrder: jest.fn(),
+          onRulesPress: jest.fn(),
+          onCashOut: jest.fn(),
+        },
+        { queryClient },
+      );
+
+      await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB);
+
+      expect(view.getByTestId(EventMarketListTestIds.TABS)).toBeOnTheScreen();
+      expect(
+        view.getByTestId(EventMarketListTestIds.MARKETS_TAB),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(EventMarketListTestIds.TABS_GAP),
+      ).not.toBeOnTheScreen();
+      view.unmount();
+      queryClient.clear();
+    });
+
+    it('shows the tab bar for multiple layout tabs', async () => {
+      const event = makePredictNextPlayerPropsEvent();
+      const view = renderEventMarketList({
+        event,
+        onOrder: jest.fn(),
+        onRulesPress: jest.fn(),
+        onCashOut: jest.fn(),
+      });
+
+      await view.findByTestId(EventMarketListTestIds.layoutTab('game_lines'));
+
+      expect(view.getByTestId(EventMarketListTestIds.TABS)).toBeOnTheScreen();
+      expect(
+        view.getByTestId(EventMarketListTestIds.layoutTab('player_props')),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(EventMarketListTestIds.TABS_GAP),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the tab bar when a live update adds a second tab', async () => {
+      // A laid-out Game on one tab, then a player-props Market arrives.
+      const singleTab = makePredictNextLaidOutGameEvent();
+      const withProps = makePredictNextPlayerPropsEvent();
+      const props = {
+        event: singleTab,
+        onOrder: jest.fn(),
+        onRulesPress: jest.fn(),
+        onCashOut: jest.fn(),
+      };
+      const view = renderEventMarketList(props);
+
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.section('moneyline'),
+      );
+      expect(
+        view.queryByTestId(EventMarketListTestIds.TABS),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.getByTestId(EventMarketListTestIds.TABS_GAP),
+      ).toBeOnTheScreen();
+
+      act(() =>
+        view.updateProps({
+          ...props,
+          event: { ...withProps, id: singleTab.id },
+        }),
+      );
+
+      expect(view.getByTestId(EventMarketListTestIds.TABS)).toBeOnTheScreen();
+      expect(
+        view.getByTestId(EventMarketListTestIds.layoutTab('player_props')),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(EventMarketListTestIds.TABS_GAP),
+      ).not.toBeOnTheScreen();
+      // The first tab is still selected, so its sections are the ones shown.
+      expect(
+        view.getByTestId(EventMarketLayoutSectionTestIds.section('moneyline')),
+      ).toBeOnTheScreen();
+    });
+  });
+
   it('selects cached Positions first and mounts only the panel selected by the user', async () => {
     const event = makePredictNextMultiMarketEvent();
     const position = makePredictNextPosition({ marketId: event.markets[0].id });
@@ -174,11 +318,13 @@ describe('EventMarketList', () => {
       { queryClient },
     );
 
-    expect(
-      await view.findByTestId(
-        EventMarketListTestIds.positionRow(position.marketId, position.side),
-      ),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        view.getByTestId(
+          EventMarketListTestIds.positionRow(position.marketId, position.side),
+        ),
+      ).toBeOnTheScreen(),
+    );
     expect(
       view.queryByTestId(MarketStandardCardTestIds.card(event.markets[0].id)),
     ).not.toBeOnTheScreen();
@@ -239,9 +385,16 @@ describe('EventMarketList', () => {
       onCashOut: jest.fn(),
     });
 
-    fireEvent.press(
-      await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
+    await waitFor(() =>
+      expect(
+        view.getByTestId(MarketStandardCardTestIds.card(event.markets[0].id)),
+      ).toBeOnTheScreen(),
     );
+    // One Market tab: no bar, so no Positions tab to insert.
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS),
+    ).not.toBeOnTheScreen();
+    expect(view.getByTestId(EventMarketListTestIds.TABS_GAP)).toBeOnTheScreen();
     expect(
       view.queryByTestId(EventMarketListTestIds.POSITIONS_TAB),
     ).not.toBeOnTheScreen();
@@ -250,6 +403,10 @@ describe('EventMarketList', () => {
     );
     await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB);
 
+    expect(view.getByTestId(EventMarketListTestIds.TABS)).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS_GAP),
+    ).not.toBeOnTheScreen();
     expect(
       view.getByTestId(MarketStandardCardTestIds.card(event.markets[0].id)),
     ).toBeOnTheScreen();
@@ -428,11 +585,15 @@ describe('EventMarketList', () => {
         { queryClient },
       );
 
+      // Cached holdings make a second tab, so the screen opens on Positions
+      // behind the bar; without them the single Markets tab has no bar.
+      if (hasCache) {
+        fireEvent.press(
+          await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
+        );
+      }
       fireEvent.press(
-        await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
-      );
-      fireEvent.press(
-        view.getByTestId(
+        await view.findByTestId(
           MarketStandardCardTestIds.yesButton(event.markets[0].id),
         ),
       );
@@ -681,10 +842,11 @@ describe('EventMarketList', () => {
 
     await waitFor(() => expect(messengerCall).toHaveBeenCalledTimes(2));
     act(() => view.updateProps({ ...props, event: { ...event } }));
-    fireEvent.press(view.getByTestId(EventMarketListTestIds.MARKETS_TAB));
 
     expect(
-      view.getByTestId(MarketStandardCardTestIds.card(event.markets[0].id)),
+      await view.findByTestId(
+        MarketStandardCardTestIds.card(event.markets[0].id),
+      ),
     ).toBeOnTheScreen();
     expect(
       view.queryByTestId(EventMarketListTestIds.POSITIONS_TAB),
@@ -748,9 +910,15 @@ describe('EventMarketList', () => {
         expect(queryClient.getQueryState(key)?.status).toBe('error'),
       );
       act(() => view.updateProps({ ...props, event: { ...event } }));
-      fireEvent.press(view.getByTestId(EventMarketListTestIds.MARKETS_TAB));
+      // Holdings make a second tab and a bar; without them the single Markets
+      // tab shows no bar.
+      if (hasHoldings) {
+        fireEvent.press(
+          await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
+        );
+      }
       fireEvent.press(
-        view.getByTestId(
+        await view.findByTestId(
           MarketStandardCardTestIds.noButton(event.markets[0].id),
         ),
       );
@@ -818,9 +986,15 @@ describe('EventMarketList', () => {
         ).toHaveLength(5);
       });
       act(() => view.updateProps({ ...props, event: { ...event } }));
-      fireEvent.press(view.getByTestId(EventMarketListTestIds.MARKETS_TAB));
+      // Holdings make a second tab and a bar; without them the single Markets
+      // tab shows no bar.
+      if (hasHoldings) {
+        fireEvent.press(
+          await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
+        );
+      }
       fireEvent.press(
-        view.getByTestId(
+        await view.findByTestId(
           MarketStandardCardTestIds.yesButton(event.markets[0].id),
         ),
       );
@@ -1166,12 +1340,20 @@ describe('EventMarketList', () => {
       const key = market.group?.key ?? '';
       fireEvent.press(view.getByTestId(MarketGroupCardTestIds.title(key)));
       fireEvent.press(
+        view.getByTestId(MarketGroupCardTestIds.label(key, market.id, 'no')),
+      );
+      fireEvent.press(
         view.getByTestId(
           MarketGroupCardTestIds.outcomeButton(key, market.id, 'yes'),
         ),
       );
     }
-    expect(callbacks.onRulesPress.mock.calls).toEqual([[updated], [spread]]);
+    expect(callbacks.onRulesPress.mock.calls).toEqual([
+      [updated],
+      [updated],
+      [spread],
+      [spread],
+    ]);
     expect(callbacks.onOrder.mock.calls).toEqual([
       [updated, updated.outcomes[0]],
       [spread, spread.outcomes[0]],
@@ -1297,6 +1479,10 @@ describe('EventMarketList', () => {
     expect(
       view.queryByTestId(EventMarketListTestIds.TABS),
     ).not.toBeOnTheScreen();
+    // No tabs means no content below the header, so no spacer either.
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS_GAP),
+    ).not.toBeOnTheScreen();
     expect(
       view.queryByTestId(EventMarketListTestIds.POSITIONS_TAB),
     ).not.toBeOnTheScreen();
@@ -1327,13 +1513,23 @@ describe('EventMarketList', () => {
 
   it('offers every Game Market, including winner Markets, in Game Lines', async () => {
     const event = makePredictNextCompositeGameEvent();
-    const onOrder = jest.fn();
-    const view = renderEventMarketList({
-      event,
-      onOrder,
-      onRulesPress: jest.fn(),
-      onCashOut: jest.fn(),
+    // A held position gives the single Market tab a Positions sibling, so
+    // the bar shows its Game Lines label.
+    const position = makePredictNextPosition({
+      marketId: event.markets[0].id,
     });
+    const { queryClient } = createPositionsCache(event, [position]);
+    configurePredictNextFeeds({ positions: [position] });
+    const onOrder = jest.fn();
+    const view = renderEventMarketList(
+      {
+        event,
+        onOrder,
+        onRulesPress: jest.fn(),
+        onCashOut: jest.fn(),
+      },
+      { queryClient },
+    );
 
     fireEvent.press(
       await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
@@ -1364,6 +1560,8 @@ describe('EventMarketList', () => {
       event.markets[0],
       event.markets[0].outcomes[0],
     );
+    view.unmount();
+    queryClient.clear();
   });
 
   it.each(['standard', 'sports-context', 'sports-category'])(
@@ -1379,16 +1577,29 @@ describe('EventMarketList', () => {
             ? { sport: game.sports.sport, competition: game.sports.competition }
             : undefined,
       };
-      const onOrder = jest.fn();
-      const view = renderEventMarketList({
-        event,
-        onOrder,
-        onRulesPress: jest.fn(),
-        onCashOut: jest.fn(),
+      // A held position gives the single Market tab a Positions sibling, so
+      // the bar shows its label.
+      const position = makePredictNextPosition({
+        marketId: event.markets[0].id,
       });
+      const { queryClient } = createPositionsCache(event, [position]);
+      configurePredictNextFeeds({ positions: [position] });
+      const onOrder = jest.fn();
+      const view = renderEventMarketList(
+        {
+          event,
+          onOrder,
+          onRulesPress: jest.fn(),
+          onCashOut: jest.fn(),
+        },
+        { queryClient },
+      );
 
       fireEvent.press(
-        await view.findByTestId(
+        await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
+      );
+      fireEvent.press(
+        view.getByTestId(
           MarketStandardCardTestIds.noButton(event.markets[0].id),
         ),
       );
@@ -1402,6 +1613,8 @@ describe('EventMarketList', () => {
         event.markets[0],
         event.markets[0].outcomes[1],
       );
+      view.unmount();
+      queryClient.clear();
     },
   );
 
@@ -1509,14 +1722,13 @@ describe('EventMarketList', () => {
         .getAllByTestId(MarketStandardCardTestIds.TITLE_PATTERN)
         .map(({ props }) => props.children);
 
-    it('shows the Outcomes tab with a Markets section and its volume', async () => {
+    it('shows the Markets section of a single Outcomes tab with its volume', async () => {
       const { view } = await renderStandard();
 
+      // One Outcomes tab: the section shows without a tab bar.
       expect(
-        within(
-          view.getByTestId(EventMarketListTestIds.layoutTab('outcomes')),
-        ).getAllByText(strings('predict_next.event.outcomes'))[0],
-      ).toBeOnTheScreen();
+        view.queryByTestId(EventMarketListTestIds.TABS),
+      ).not.toBeOnTheScreen();
       const section = within(
         view.getByTestId(EventMarketLayoutSectionTestIds.section('markets')),
       );
@@ -1635,13 +1847,13 @@ describe('EventMarketList', () => {
     it('shows the Game lines sections in order, open, with chips only where a section has periods', async () => {
       const { view } = renderLaidOut();
 
-      const tab = await view.findByTestId(
-        EventMarketListTestIds.layoutTab('game_lines'),
+      // One Game lines tab: the sections show without a tab bar.
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.section('moneyline'),
       );
-
       expect(
-        within(tab).getAllByText(strings('predict_next.event.game_lines'))[0],
-      ).toBeOnTheScreen();
+        view.queryByTestId(EventMarketListTestIds.TABS),
+      ).not.toBeOnTheScreen();
       expect(
         view.queryByTestId(EventMarketListTestIds.MARKETS_TAB),
       ).not.toBeOnTheScreen();
@@ -2300,6 +2512,87 @@ describe('EventMarketList', () => {
           EventMarketListTestIds.positionBuy(position.marketId, 'yes'),
         ),
       ).toHaveTextContent('Buy 43¢');
+    });
+
+    it('shows an executed average price of 1 as 100¢ in the holding label', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const position = makePredictNextPosition({
+        marketId: market.id,
+        averagePrice: '1',
+      });
+      const { view } = await renderPositions(event, [position]);
+
+      expect(
+        cardOf(view, position).getByLabelText(
+          new RegExp(`${formatSharesAmount(position.shares)} shares at 100¢`),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps a sub-cent ask open in the chance and Buy', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const subCent: PredictEvent = {
+        ...event,
+        markets: [
+          {
+            ...market,
+            outcomes: [
+              { ...market.outcomes[0], askPrice: '0.003' as PredictDecimal },
+              market.outcomes[1],
+            ],
+          },
+          ...event.markets.slice(1),
+        ],
+      };
+      const position = makePredictNextPosition({ marketId: market.id });
+      const { view } = await renderPositions(subCent, [position]);
+      const card = cardOf(view, position);
+
+      expect(
+        card.getByTestId(
+          EventMarketListTestIds.positionChance(position.marketId, 'yes'),
+        ),
+      ).toHaveTextContent('<1% to win');
+      expect(
+        card.getByTestId(
+          EventMarketListTestIds.positionBuy(position.marketId, 'yes'),
+        ),
+      ).toHaveTextContent('Buy <1¢');
+    });
+
+    it('shows the empty-book Ask Price of 1 as unavailable on the Position card', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const emptyBook: PredictEvent = {
+        ...event,
+        markets: [
+          {
+            ...market,
+            outcomes: [
+              { ...market.outcomes[0], askPrice: '1' as PredictDecimal },
+              market.outcomes[1],
+            ],
+          },
+          ...event.markets.slice(1),
+        ],
+      };
+      const position = makePredictNextPosition({ marketId: market.id });
+      const { view } = await renderPositions(emptyBook, [position]);
+      const card = cardOf(view, position);
+      const buy = card.getByTestId(
+        EventMarketListTestIds.positionBuy(position.marketId, 'yes'),
+      );
+
+      expect(
+        card.queryByTestId(
+          EventMarketListTestIds.positionChance(position.marketId, 'yes'),
+        ),
+      ).not.toBeOnTheScreen();
+      expect(buy).toHaveTextContent('Buy –');
+      expect(buy.props.accessibilityLabel).toBe('Buy, price unavailable');
+      expect(buy).toBeDisabled();
     });
 
     it('shows a losing No Position in red and buys its No side', async () => {

@@ -6,7 +6,7 @@ import Logger from '../../util/Logger';
 import { selectSelectedInternalAccountAddress } from '../../selectors/accountsController';
 import { selectIsUnlocked } from '../../selectors/keyringController';
 import { selectFollowingProfileIds } from '../../selectors/socialController';
-import { selectIsSocialV1Enabled } from '../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../selectors/featureFlagController/socialLeaderboard';
 import { MetaMetricsEvents } from '../../core/Analytics';
 import {
   resetFollowingSyncForTests,
@@ -93,7 +93,7 @@ const mockFollowToggleSelectors = (): void => {
     if (selector === selectFollowingProfileIds) {
       return selectorState.followingProfileIds;
     }
-    if (selector === selectIsSocialV1Enabled) {
+    if (selector === selectSocialLeaderboardEnabled) {
       return selectorState.isSocialV1Enabled;
     }
     if (selector === selectIsUnlocked) {

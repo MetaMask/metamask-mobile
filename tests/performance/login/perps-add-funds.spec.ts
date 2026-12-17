@@ -22,17 +22,17 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
       test.setTimeout(10 * 60 * 1000); // 10 minutes
 
       const selectPerpsMainScreenTimer = new TimerHelper(
-        'Select Perps Main Screen',
+        'Perps tap → Perps tutorial',
         { ios: 1500, android: 4200 },
         currentDeviceDetails.platform,
       );
       const openAddFundsTimer = new TimerHelper(
-        'Open Add Funds',
+        'Add funds tap → Add funds screen',
         { ios: 5000, android: 4000 },
         currentDeviceDetails.platform,
       );
       const getQuoteTimer = new TimerHelper(
-        'Get Quote',
+        'Continue tap → Deposit quote',
         { ios: 6000, android: 7000 },
         currentDeviceDetails.platform,
       );
@@ -71,7 +71,16 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
         );
       });
 
-      await PerpsDepositView.typeUSD('1');
+      // Deposit prefill can open Add funds in Review stage with the keypad
+      // collapsed and a prefilled amount (e.g. 50% of USDC balance). Open the
+      // keypad and clear any prefilled value outside timed spans; opening the
+      // keypad also unmounts the prefill quote/fee before we request a $10 quote.
+      await PerpsDepositView.ensureKeypadOpen(20_000);
+      await PerpsDepositView.clearAmountIfPrefilled();
+      // Hyperliquid requires a $10 minimum deposit (@metamask/perps-controller
+      // validateDepositParams); $1 triggers no_pay_token_quotes. Keep within
+      // the funded test account's ~$14 USDC balance.
+      await PerpsDepositView.typeUSD('10');
       await PerpsDepositView.tapContinue();
 
       // Get quote

@@ -114,6 +114,7 @@ describe('selectMoneyDepositBlockedTokens', () => {
       preferredTokens: { default: [], overrides: {} },
       blockedTokens: { default: blockedTokens, overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
 
     const result = selectMoneyDepositBlockedTokens(state);
@@ -140,6 +141,7 @@ describe('selectMoneyDepositBlockedTokens', () => {
         },
       },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
 
     const result = selectMoneyDepositBlockedTokens(state);
@@ -165,6 +167,7 @@ describe('selectMoneyDepositPayTokens', () => {
       },
       blockedTokens: { default: emptyBlockedTokens, overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
 
     const result = selectMoneyDepositPayTokens(state);
@@ -187,6 +190,7 @@ describe('selectMoneyDepositPayTokens', () => {
       },
       blockedTokens: { default: emptyBlockedTokens, overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
 
     const result = selectMoneyDepositPayTokens(state);
@@ -209,6 +213,7 @@ describe('selectMoneyDepositPayTokens', () => {
       },
       blockedTokens: { default: emptyBlockedTokens, overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
 
     const result = selectMoneyDepositPayTokens(state);
@@ -236,6 +241,7 @@ describe('selectMoneyDepositPayTokens', () => {
         overrides: {},
       },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
 
     const result = selectMoneyDepositPayTokens(state);
@@ -258,6 +264,7 @@ describe('selectMoneyDepositAssetsMeetingMinimumBalance', () => {
       preferredTokens: { default: [], overrides: {} },
       blockedTokens: { default: emptyBlockedTokens, overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
     mockSelectMoneyDepositMinBalance.mockReturnValue(0.01);
 
@@ -276,6 +283,7 @@ describe('selectMoneyDepositAssetsMeetingMinimumBalance', () => {
       preferredTokens: { default: [], overrides: {} },
       blockedTokens: { default: emptyBlockedTokens, overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
     mockSelectMoneyDepositMinBalance.mockReturnValue(0.01);
 
@@ -296,6 +304,7 @@ describe('selectHasMoneyDepositAssetsMeetingMinimumBalance', () => {
       preferredTokens: { default: [], overrides: {} },
       blockedTokens: { default: emptyBlockedTokens, overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
     mockSelectMoneyDepositMinBalance.mockReturnValue(0.01);
 
@@ -315,6 +324,7 @@ describe('selectHasMoneyDepositAssetsMeetingMinimumBalance', () => {
       preferredTokens: { default: [], overrides: {} },
       blockedTokens: { default: emptyBlockedTokens, overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
     });
     mockSelectMoneyDepositMinBalance.mockReturnValue(0.01);
 

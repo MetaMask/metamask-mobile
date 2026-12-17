@@ -453,8 +453,10 @@ export function restoreRewardsDashboardStore(): void {
 }
 
 /**
- * Rewards dashboard on the Money preset. Social V1 and the referral copy come
- * from Redux. The Social profile-onboarding route is a probe.
+ * The flag-off points dashboard (`RewardsDashboard`) on the Money preset. Social
+ * V1 and the referral copy come from Redux. The Social profile-onboarding route
+ * is a probe. With the Money flag on, plain users land on
+ * `renderRewardsMoneyDashboard` instead.
  */
 export function renderRewardsDashboard(
   options: RenderRewardsMoneyOptions = {},
@@ -572,7 +574,6 @@ export function renderWaysToEarnTab({
     return (
       <WaysToEarnTab
         profileId={REWARDS_MONEY_PROFILE_ID}
-        persona={persona}
         onOpenShareCode={onOpenShareCode}
         onOpenCampaigns={onOpenCampaigns}
       />

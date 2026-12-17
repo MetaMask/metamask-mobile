@@ -1,0 +1,480 @@
+{
+  "venueId": "kalshi",
+  "id": "KXEPLGAME-27JAN23ARSCHE",
+  "title": "Arsenal vs Chelsea",
+  "startsAt": "2027-01-23T15:00:00Z",
+  "category": "sports",
+  "volume": "1615000",
+  "sports": {
+    "sport": {
+      "id": "soccer",
+      "label": "Soccer"
+    },
+    "competition": {
+      "id": "epl",
+      "label": "Premier League"
+    },
+    "game": {
+      "status": "in_progress",
+      "teamOrder": "home_first",
+      "homeTeam": {
+        "name": "Arsenal",
+        "abbreviation": "ARS",
+        "logoUrl": "https://kalshi-public-docs.s3.amazonaws.com/team-logos/soccer/ARS.png",
+        "primaryColor": "#EF0107"
+      },
+      "awayTeam": {
+        "name": "Chelsea",
+        "abbreviation": "CHE",
+        "logoUrl": "https://kalshi-public-docs.s3.amazonaws.com/team-logos/soccer/CHE.png",
+        "primaryColor": "#034694"
+      },
+      "score": {
+        "home": "1",
+        "away": "0"
+      },
+      "period": "1H",
+      "clock": "15",
+      "observedAt": "2027-01-23T15:16:02Z"
+    }
+  },
+  "markets": [
+    {
+      "id": "KXEPLGAME-27JAN23ARSCHE-ARS",
+      "question": "Will Arsenal win?",
+      "outcomes": [
+        {
+          "id": "KXEPLGAME-27JAN23ARSCHE-ARS:yes",
+          "side": "yes",
+          "label": "Arsenal",
+          "askPrice": "0.54",
+          "bidPrice": "0.53",
+          "gameSelection": "home"
+        },
+        {
+          "id": "KXEPLGAME-27JAN23ARSCHE-ARS:no",
+          "side": "no",
+          "label": "Not Arsenal",
+          "askPrice": "0.47",
+          "bidPrice": "0.46"
+        }
+      ],
+      "status": "active",
+      "volume": "812000",
+      "group": {
+        "key": "KXEPLGAME-27JAN23ARSCHE:moneyline",
+        "groupType": "choice",
+        "displayOrder": 0
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "moneyline",
+          "order": 0
+        },
+        "subgroup": {
+          "key": "full_game",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXEPLGAME-27JAN23ARSCHE-TIE",
+      "question": "Will the match end in a draw?",
+      "outcomes": [
+        {
+          "id": "KXEPLGAME-27JAN23ARSCHE-TIE:yes",
+          "side": "yes",
+          "label": "Tie",
+          "askPrice": "0.25",
+          "bidPrice": "0.24",
+          "gameSelection": "draw"
+        },
+        {
+          "id": "KXEPLGAME-27JAN23ARSCHE-TIE:no",
+          "side": "no",
+          "label": "Not Tie",
+          "askPrice": "0.76",
+          "bidPrice": "0.75"
+        }
+      ],
+      "status": "active",
+      "volume": "301000",
+      "group": {
+        "key": "KXEPLGAME-27JAN23ARSCHE:moneyline",
+        "groupType": "choice",
+        "displayOrder": 1
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "moneyline",
+          "order": 0
+        },
+        "subgroup": {
+          "key": "full_game",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXEPLGAME-27JAN23ARSCHE-CHE",
+      "question": "Will Chelsea win?",
+      "outcomes": [
+        {
+          "id": "KXEPLGAME-27JAN23ARSCHE-CHE:yes",
+          "side": "yes",
+          "label": "Chelsea",
+          "askPrice": "0.23",
+          "bidPrice": "0.22",
+          "gameSelection": "away"
+        },
+        {
+          "id": "KXEPLGAME-27JAN23ARSCHE-CHE:no",
+          "side": "no",
+          "label": "Not Chelsea",
+          "askPrice": "0.78",
+          "bidPrice": "0.77"
+        }
+      ],
+      "status": "active",
+      "volume": "402000",
+      "group": {
+        "key": "KXEPLGAME-27JAN23ARSCHE:moneyline",
+        "groupType": "choice",
+        "displayOrder": 2
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "moneyline",
+          "order": 0
+        },
+        "subgroup": {
+          "key": "full_game",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXEPLTOTAL-27JAN23ARSCHE-15",
+      "question": "Over 1.5 goals?",
+      "outcomes": [
+        {
+          "id": "KXEPLTOTAL-27JAN23ARSCHE-15:yes",
+          "side": "yes",
+          "label": "Over 1.5 goals",
+          "askPrice": "0.78",
+          "bidPrice": "0.76"
+        },
+        {
+          "id": "KXEPLTOTAL-27JAN23ARSCHE-15:no",
+          "side": "no",
+          "label": "Under 1.5 goals",
+          "askPrice": "0.24",
+          "bidPrice": "0.22"
+        }
+      ],
+      "status": "active",
+      "volume": "12000",
+      "group": {
+        "key": "KXEPLTOTAL-27JAN23ARSCHE:total",
+        "groupType": "marketSelector",
+        "marketType": "total",
+        "option": {
+          "type": "number",
+          "value": 1.5
+        },
+        "displayOrder": 0
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "total_points",
+          "order": 1
+        },
+        "subgroup": {
+          "key": "full_game",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXEPLTOTAL-27JAN23ARSCHE-25",
+      "question": "Over 2.5 goals?",
+      "outcomes": [
+        {
+          "id": "KXEPLTOTAL-27JAN23ARSCHE-25:yes",
+          "side": "yes",
+          "label": "Over 2.5 goals",
+          "askPrice": "0.55",
+          "bidPrice": "0.53"
+        },
+        {
+          "id": "KXEPLTOTAL-27JAN23ARSCHE-25:no",
+          "side": "no",
+          "label": "Under 2.5 goals",
+          "askPrice": "0.47",
+          "bidPrice": "0.45"
+        }
+      ],
+      "status": "active",
+      "volume": "12000",
+      "group": {
+        "key": "KXEPLTOTAL-27JAN23ARSCHE:total",
+        "groupType": "marketSelector",
+        "marketType": "total",
+        "option": {
+          "type": "number",
+          "value": 2.5
+        },
+        "displayOrder": 1
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "total_points",
+          "order": 1
+        },
+        "subgroup": {
+          "key": "full_game",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXEPLTOTAL-27JAN23ARSCHE-35",
+      "question": "Over 3.5 goals?",
+      "outcomes": [
+        {
+          "id": "KXEPLTOTAL-27JAN23ARSCHE-35:yes",
+          "side": "yes",
+          "label": "Over 3.5 goals",
+          "askPrice": "0.31",
+          "bidPrice": "0.29"
+        },
+        {
+          "id": "KXEPLTOTAL-27JAN23ARSCHE-35:no",
+          "side": "no",
+          "label": "Under 3.5 goals",
+          "askPrice": "0.71",
+          "bidPrice": "0.69"
+        }
+      ],
+      "status": "active",
+      "volume": "12000",
+      "group": {
+        "key": "KXEPLTOTAL-27JAN23ARSCHE:total",
+        "groupType": "marketSelector",
+        "marketType": "total",
+        "option": {
+          "type": "number",
+          "value": 3.5
+        },
+        "displayOrder": 2
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "total_points",
+          "order": 1
+        },
+        "subgroup": {
+          "key": "full_game",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXEPLSPREAD-27JAN23ARSCHE-15",
+      "question": "Arsenal?",
+      "outcomes": [
+        {
+          "id": "KXEPLSPREAD-27JAN23ARSCHE-15:yes",
+          "side": "yes",
+          "label": "Arsenal",
+          "askPrice": "0.38",
+          "bidPrice": "0.36",
+          "gameSelection": "home"
+        },
+        {
+          "id": "KXEPLSPREAD-27JAN23ARSCHE-15:no",
+          "side": "no",
+          "label": "Chelsea",
+          "askPrice": "0.64",
+          "bidPrice": "0.62"
+        }
+      ],
+      "status": "active",
+      "volume": "12000",
+      "group": {
+        "key": "KXEPLSPREAD-27JAN23ARSCHE:spread",
+        "groupType": "marketSelector",
+        "marketType": "spread",
+        "option": {
+          "type": "number",
+          "value": 1.5
+        },
+        "displayOrder": 0
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "spread",
+          "order": 2
+        },
+        "subgroup": {
+          "key": "full_game",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXEPLSPREAD-27JAN23ARSCHE-25",
+      "question": "Arsenal?",
+      "outcomes": [
+        {
+          "id": "KXEPLSPREAD-27JAN23ARSCHE-25:yes",
+          "side": "yes",
+          "label": "Arsenal",
+          "askPrice": "0.17",
+          "bidPrice": "0.15",
+          "gameSelection": "home"
+        },
+        {
+          "id": "KXEPLSPREAD-27JAN23ARSCHE-25:no",
+          "side": "no",
+          "label": "Chelsea",
+          "askPrice": "0.85",
+          "bidPrice": "0.83"
+        }
+      ],
+      "status": "active",
+      "volume": "12000",
+      "group": {
+        "key": "KXEPLSPREAD-27JAN23ARSCHE:spread",
+        "groupType": "marketSelector",
+        "marketType": "spread",
+        "option": {
+          "type": "number",
+          "value": 2.5
+        },
+        "displayOrder": 1
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "spread",
+          "order": 2
+        },
+        "subgroup": {
+          "key": "full_game",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXEPL1HSPREAD-27JAN23ARSCHE-05",
+      "question": "Arsenal?",
+      "outcomes": [
+        {
+          "id": "KXEPL1HSPREAD-27JAN23ARSCHE-05:yes",
+          "side": "yes",
+          "label": "Arsenal",
+          "askPrice": "0.41",
+          "bidPrice": "0.39",
+          "gameSelection": "home"
+        },
+        {
+          "id": "KXEPL1HSPREAD-27JAN23ARSCHE-05:no",
+          "side": "no",
+          "label": "Chelsea",
+          "askPrice": "0.61",
+          "bidPrice": "0.59"
+        }
+      ],
+      "status": "active",
+      "volume": "12000",
+      "group": {
+        "key": "KXEPL1HSPREAD-27JAN23ARSCHE:spread",
+        "groupType": "marketSelector",
+        "marketType": "spread",
+        "option": {
+          "type": "number",
+          "value": 0.5
+        },
+        "displayOrder": 0
+      },
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "spread",
+          "order": 2
+        },
+        "subgroup": {
+          "key": "first_half",
+          "order": 1
+        }
+      }
+    },
+    {
+      "id": "KXEPLBTTS-27JAN23ARSCHE",
+      "question": "Will both teams score?",
+      "outcomes": [
+        {
+          "id": "KXEPLBTTS-27JAN23ARSCHE:yes",
+          "side": "yes",
+          "label": "Yes",
+          "askPrice": "0.48",
+          "bidPrice": "0.47"
+        },
+        {
+          "id": "KXEPLBTTS-27JAN23ARSCHE:no",
+          "side": "no",
+          "label": "No",
+          "askPrice": "0.53",
+          "bidPrice": "0.52"
+        }
+      ],
+      "status": "active",
+      "volume": "64000",
+      "layout": {
+        "tab": {
+          "key": "game_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "both_teams_to_score",
+          "order": 3
+        }
+      }
+    }
+  ]
+}

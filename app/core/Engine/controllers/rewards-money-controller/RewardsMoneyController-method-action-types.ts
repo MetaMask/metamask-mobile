@@ -142,6 +142,11 @@ export type RewardsMoneyControllerGetCardClaimAction = {
   handler: RewardsMoneyController['getCardClaim'];
 };
 
+export type RewardsMoneyControllerGetCardEarningsSummaryAction = {
+  type: `RewardsMoneyController:getCardEarningsSummary`;
+  handler: RewardsMoneyController['getCardEarningsSummary'];
+};
+
 export type RewardsMoneyControllerGetEarningsLedgerAction = {
   type: `RewardsMoneyController:getEarningsLedger`;
   handler: RewardsMoneyController['getEarningsLedger'];
@@ -246,6 +251,7 @@ export type RewardsMoneyControllerMethodActions =
   | RewardsMoneyControllerGetCardLedgerAction
   | RewardsMoneyControllerGetCardClaimHistoryAction
   | RewardsMoneyControllerGetCardClaimAction
+  | RewardsMoneyControllerGetCardEarningsSummaryAction
   | RewardsMoneyControllerGetEarningsLedgerAction
   | RewardsMoneyControllerGetClaimHistoryAction
   | RewardsMoneyControllerGetCommissionsAction

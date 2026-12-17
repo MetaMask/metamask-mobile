@@ -8,8 +8,6 @@ import {
   ButtonSize,
   ButtonVariant,
 } from '@metamask/design-system-react-native';
-import { useStyles } from '../../../../../hooks/useStyles';
-import styleSheet from '../../info/custom-amount-info/custom-amount-info.styles';
 import { strings } from '../../../../../../../locales/i18n';
 import { useParams } from '../../../../../../util/navigation/navUtils';
 import {
@@ -30,15 +28,20 @@ import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyA
 import { CONVERT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 export function CustomAmountConfirmButton({
+  beforeConfirm,
   isDisabled,
   onContinue,
   stage,
 }: Readonly<{
+  /**
+   * Runs on press, before the confirmation submits. Resolve `false` to stop
+   * the submit. Without it, the press submits at once.
+   */
+  beforeConfirm?: () => Promise<boolean>;
   isDisabled: boolean;
   onContinue?: () => void;
   stage: CustomAmountStage;
 }>) {
-  const { styles } = useStyles(styleSheet, {});
   const { hasBlockingAlerts } = useAlerts();
   const { isHeadlessBuyInProgress, setIsConfirmationSubmitting } =
     useConfirmationContext();
@@ -52,6 +55,13 @@ export function CustomAmountConfirmButton({
   } = usePredictWithdrawGasFeeToken();
 
   const handleConfirm = useCallback(async () => {
+    // Without `beforeConfirm` nothing is awaited before the submitting flag is
+    // set. With it, the flag waits for the check, so a dismissal during the
+    // check still rejects the transaction.
+    if (beforeConfirm && !(await beforeConfirm())) {
+      return;
+    }
+
     setIsConfirmationSubmitting(true);
 
     // The cached check can be stale by now. Check again so a withdraw pUSD
@@ -70,6 +80,7 @@ export function CustomAmountConfirmButton({
       throw error;
     }
   }, [
+    beforeConfirm,
     onConfirm,
     onContinue,
     recheckPredictWithdrawGasFeeToken,
@@ -88,7 +99,7 @@ export function CustomAmountConfirmButton({
 
   return (
     <Button
-      style={[disabled && styles.disabledButton]}
+      className={disabled ? 'opacity-50' : undefined}
       size={ButtonSize.Lg}
       variant={ButtonVariant.Primary}
       isFullWidth

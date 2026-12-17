@@ -34,6 +34,16 @@ describe('isBareZeroBalanceAmount', () => {
   ])('leaves %s alone', (_label, amount) => {
     expect(isBareZeroBalanceAmount(amount)).toBe(false);
   });
+
+  it('treats a symbol-less zero token balance as a bare zero in a comma-decimal language', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'de';
+
+    const result = isBareZeroBalanceAmount('0,000000');
+
+    I18n.locale = originalLocale;
+    expect(result).toBe(true);
+  });
 });
 
 describe('formatCardHomeZeroBalance', () => {

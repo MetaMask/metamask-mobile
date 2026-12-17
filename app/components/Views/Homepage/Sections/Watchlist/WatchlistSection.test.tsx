@@ -32,6 +32,11 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+}));
+
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: (selector: (state: unknown) => unknown) => {
@@ -278,6 +283,7 @@ const makeSuggestedPool = (...names: string[]) =>
 describe('WatchlistSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockInvalidateQueries.mockResolvedValue(undefined);
     mockIsWatchlistEnabled = true;
     mockIsUnifiedWatchlistEnabled = false;
     mockIsPerpsEnabled = false;

@@ -1,4 +1,4 @@
-import type { VaultApyHistoryDirection } from '../../types/moneyHistoricalVaultApys';
+import type { ApyDirection } from '@metamask/money-account-api-data-service';
 
 export type MoneyVaultApysChartRange = '1W' | '1M' | '3M' | '6M' | 'All';
 
@@ -20,7 +20,7 @@ export interface MoneyVaultApysChartModel {
   currentApyChangePercent?: number;
   currentApyDateRange?: MoneyVaultApysDateRange;
   selectedRangeApyChangePercent?: number;
-  selectedRangeApyChangeDirection?: VaultApyHistoryDirection | null;
+  selectedRangeApyChangeDirection?: ApyDirection | null;
   selectedRangeApyDateRange?: MoneyVaultApysDateRange;
 }
 

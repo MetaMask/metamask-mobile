@@ -489,4 +489,15 @@ describe('useMoneyVaultApy', () => {
     expect(result.current.apyDecimal).toBe(0.08);
     expect(result.current.apyPercentFormatted).toBe('8%');
   });
+
+  it('keeps the base vault query enabled when interval refetches are paused', () => {
+    renderHook(() => useMoneyVaultApy({ baseVaultRefetchInterval: false }));
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        refetchInterval: false,
+      }),
+    );
+  });
 });

@@ -1,14 +1,14 @@
 import { useCallback, useMemo } from 'react';
-import {
-  POLYMARKET_EDGE_BLOCK_STATUS,
-  PolymarketEdgeBlockedError,
-} from '../providers/polymarket/edgeBlock';
+import { polymarketPauseError } from '../providers/polymarket/edgeBlock';
 import {
   PredictPositionStatus,
   type AccountState,
   type PredictPosition,
 } from '../types';
-import { isActionableClaimablePosition } from '../utils/positions';
+import {
+  getOpenPositionsPnl,
+  isActionableClaimablePosition,
+} from '../utils/positions';
 import { usePredictAccountState } from './usePredictAccountState';
 import { usePredictBalance } from './usePredictBalance';
 import { usePredictClaim } from './usePredictClaim';
@@ -50,6 +50,7 @@ export interface PredictPortfolioModel {
   openPositionsValue: number;
   portfolioValue: number;
   positionsBadgeCount: number;
+  /** Refreshes the portfolio and rejects if a required query fails. */
   refetch: () => Promise<void>;
   showPnlLine: boolean;
   showUnrealizedPnl: boolean;
@@ -67,25 +68,6 @@ interface UsePredictPortfolioOptions {
   livePriceUpdates?: boolean;
 }
 
-const getPositionsPnl = (positions: PredictPosition[]) => {
-  const totals = positions.reduce(
-    (acc, position) => ({
-      currentValue: acc.currentValue + position.currentValue,
-      initialValue: acc.initialValue + position.initialValue,
-    }),
-    { currentValue: 0, initialValue: 0 },
-  );
-  const amount = totals.currentValue - totals.initialValue;
-
-  return {
-    amount,
-    percent:
-      totals.initialValue > 0
-        ? (amount / totals.initialValue) * 100
-        : undefined,
-  };
-};
-
 export function usePredictPortfolio({
   enabled = true,
   livePriceUpdates = true,
@@ -98,10 +80,7 @@ export function usePredictPortfolio({
   // Pausing positions queries avoids 451 retries, but callers (Predict tab,
   // positions view) still need to know positions could not be loaded.
   const edgeBlockedError = useMemo(
-    () =>
-      enabled && isEdgeBlocked
-        ? new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS)
-        : null,
+    () => (enabled && isEdgeBlocked ? polymarketPauseError() : null),
     [enabled, isEdgeBlocked],
   );
 
@@ -159,7 +138,7 @@ export function usePredictPortfolio({
   });
   const refetchAccountState = accountStateQuery.refetch;
   const totalUnrealizedPnl = useMemo(
-    () => getPositionsPnl(openPositions),
+    () => getOpenPositionsPnl(openPositions),
     [openPositions],
   );
 
@@ -179,12 +158,28 @@ export function usePredictPortfolio({
     Math.abs(totalUnrealizedPnlAmount) >= PNL_DISPLAY_THRESHOLD;
 
   const refetch = useCallback(async () => {
-    await Promise.all([
-      refetchBalance(),
-      refetchActivePositions(),
-      refetchClaimablePositions(),
-      refetchAccountState(),
-    ]);
+    const [balance, activePositionsResult, claimablePositionsResult] =
+      await Promise.allSettled([
+        refetchBalance(),
+        refetchActivePositions(),
+        // Both positions observers share a query key. Join the refresh started
+        // above instead of canceling it and masking its result.
+        refetchClaimablePositions({ cancelRefetch: false }),
+        refetchAccountState(),
+      ]);
+
+    for (const result of [
+      balance,
+      activePositionsResult,
+      claimablePositionsResult,
+    ]) {
+      if (result.status === 'rejected') {
+        throw result.reason;
+      }
+      if (result.value.isError) {
+        throw result.value.error;
+      }
+    }
   }, [
     refetchBalance,
     refetchActivePositions,

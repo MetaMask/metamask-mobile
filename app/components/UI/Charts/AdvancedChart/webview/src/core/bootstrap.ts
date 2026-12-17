@@ -127,6 +127,10 @@ export function bootstrap(): ChartConfig {
   registerHandler('SET_THEME_COLORS', (payload) => {
     applyThemeColors(payload);
   });
+  registerHandler('SET_PRICE_DECIMALS', (payload) => {
+    // The price formatter reads window.CONFIG on every call.
+    config.priceDecimals = payload.priceDecimals;
+  });
   registerHandler('SET_OHLCV_DATA', (payload) => {
     handleSetOHLCVData(payload);
   });

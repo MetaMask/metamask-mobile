@@ -1,20 +1,18 @@
 import { renderHook } from '@testing-library/react-native';
-import { useBalanceRefresh } from '../../../../Views/Wallet/hooks/useBalanceRefresh';
+import { useRefreshTokens } from '../../../Tokens/hooks/useRefreshTokens';
 import { useWalletHomeOnboardingBalanceRefreshEffect } from './useWalletHomeOnboardingBalanceRefreshEffect';
 
-jest.mock('../../../../Views/Wallet/hooks/useBalanceRefresh', () => ({
-  useBalanceRefresh: jest.fn(),
+jest.mock('../../../Tokens/hooks/useRefreshTokens', () => ({
+  useRefreshTokens: jest.fn(),
 }));
 
 describe('useWalletHomeOnboardingBalanceRefreshEffect', () => {
-  const mockRefreshBalance = jest.fn();
+  const mockRefresh = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(useBalanceRefresh).mockReturnValue({
-      refreshBalance: mockRefreshBalance,
-      handleRefresh: jest.fn(),
-      refreshing: false,
+    jest.mocked(useRefreshTokens).mockReturnValue({
+      refresh: mockRefresh,
     });
   });
 
@@ -25,7 +23,7 @@ describe('useWalletHomeOnboardingBalanceRefreshEffect', () => {
       }),
     );
 
-    expect(mockRefreshBalance).not.toHaveBeenCalled();
+    expect(mockRefresh).not.toHaveBeenCalled();
   });
 
   it('refreshes once when enabled', () => {
@@ -42,13 +40,13 @@ describe('useWalletHomeOnboardingBalanceRefreshEffect', () => {
       },
     );
 
-    expect(mockRefreshBalance).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
 
     rerender({
       enabled: true,
     });
 
-    expect(mockRefreshBalance).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes once when enabled after an initial disabled render', () => {
@@ -69,6 +67,6 @@ describe('useWalletHomeOnboardingBalanceRefreshEffect', () => {
       enabled: true,
     });
 
-    expect(mockRefreshBalance).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 });

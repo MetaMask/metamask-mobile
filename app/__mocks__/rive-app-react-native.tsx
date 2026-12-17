@@ -136,11 +136,19 @@ export const __fireRiveTrigger = (path: string): void => {
 };
 
 let lastRiveViewOnError: ((error: RiveError) => void) | undefined;
+let riveFileError: Error | null = null;
+const useRiveFileCalls: unknown[] = [];
 
 /** Fires the `onError` passed to the most recently rendered `RiveView`. */
 export const __fireRiveViewError = (error: RiveError): void => {
   lastRiveViewOnError?.(error);
 };
+
+export const __setRiveFileError = (error: Error | null): void => {
+  riveFileError = error;
+};
+
+export const __getUseRiveFileCalls = (): unknown[] => useRiveFileCalls;
 
 export const __resetRiveMocks = (): void => {
   __mockRiveTriggerInput.mockClear();
@@ -148,6 +156,8 @@ export const __resetRiveMocks = (): void => {
   mockRiveTriggerPropertyFire.mockClear();
   lastRiveViewMethods = undefined;
   lastRiveViewOnError = undefined;
+  riveFileError = null;
+  useRiveFileCalls.length = 0;
   useRiveViewMethods.length = 0;
   propertySetters.clear();
   propertyValues.clear();
@@ -223,11 +233,28 @@ export const RiveImages = {
   loadFromBytesAsync: jest.fn(() => Promise.resolve(MOCK_RIVE_IMAGE)),
 };
 
-export const useRiveFile = (_input?: unknown, _options?: unknown) => ({
-  riveFile: MOCK_RIVE_FILE,
-  isLoading: false,
-  error: null,
-});
+export const useRiveFile = (input?: unknown, _options?: unknown) => {
+  useRiveFileCalls.push(input);
+  if (input == null) {
+    return {
+      riveFile: null,
+      isLoading: false,
+      error: new Error('No Rive file input provided.'),
+    };
+  }
+  if (riveFileError) {
+    return {
+      riveFile: null,
+      isLoading: false,
+      error: riveFileError,
+    };
+  }
+  return {
+    riveFile: MOCK_RIVE_FILE,
+    isLoading: false,
+    error: null,
+  };
+};
 
 export const useRive = () => {
   const methods = useMemo(() => {

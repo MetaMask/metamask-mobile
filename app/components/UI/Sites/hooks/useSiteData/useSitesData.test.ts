@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   useSitesData,
   clearSitesCache,
@@ -381,5 +381,66 @@ describe('matchesSiteQuery', () => {
 
   it('returns false when no field contains the query', () => {
     expect(matchesSiteQuery(site, 'opensea')).toBe(false);
+  });
+});
+
+describe('useSitesData refetch', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (fetch as jest.Mock).mockClear();
+    clearSitesCache();
+  });
+
+  it('returns a promise that resolves when the refetched request completes', async () => {
+    (fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ dapps: [] }),
+    });
+
+    const { result } = renderHook(() => useSitesData());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let resolveRefetchFetch!: (value: unknown) => void;
+    (fetch as jest.Mock).mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          resolveRefetchFetch = resolve;
+        }),
+    );
+
+    let settled = false;
+    let refetchPromise!: Promise<void>;
+    act(() => {
+      refetchPromise = result.current.refetch().then(() => {
+        settled = true;
+      });
+    });
+
+    expect(settled).toBe(false);
+
+    await act(async () => {
+      resolveRefetchFetch({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          dapps: [
+            {
+              id: '1',
+              name: 'Uniswap',
+              website: 'https://uniswap.org',
+            },
+          ],
+        }),
+      });
+      await refetchPromise;
+    });
+
+    expect(settled).toBe(true);
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.sites).toHaveLength(2);
   });
 });

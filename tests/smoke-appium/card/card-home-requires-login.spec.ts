@@ -47,14 +47,11 @@ appiumTest.describe(SmokeMoney('CardHome - Requires login'), () => {
           await Assertions.expectElementToBeVisible(
             WalletView.navbarCardButton,
           );
-          await WalletView.tapNavbarCardButton();
-          await Assertions.expectElementToBeVisible(
-            CardAuthenticationView.countrySelect,
-            {
-              timeout: 30000,
-              elemDescription: 'Card login country select',
-            },
-          );
+          // Re-tap while wallet Card chrome remains — Appium can click the
+          // navbar control without RN receiving onPress (still on wallet home).
+          await CardAuthenticationView.openLoginFromWallet(async () => {
+            await WalletView.tapNavbarCardButton();
+          });
           await Assertions.expectElementToNotBeVisible(
             CardHomeView.addFundsButton,
             {

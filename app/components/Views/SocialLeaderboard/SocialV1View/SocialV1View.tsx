@@ -1,4 +1,9 @@
 import {
+  BadgeStatus,
+  BadgeStatusStatus,
+  BadgeWrapper,
+  BadgeWrapperPosition,
+  BadgeWrapperPositionAnchorShape,
   BannerAlert,
   BannerAlertSeverity,
   Box,
@@ -55,6 +60,7 @@ import {
   useSocialLeaderboardAnalytics,
   useSocialInteraction,
   useTrackSocialActionBlocked,
+  buildFeedFilterAppliedProperties,
 } from '../analytics';
 import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -68,7 +74,7 @@ import {
   type TabViewRoute,
 } from '../../../../component-library/components-temp/Tabs';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
-import { useSocialV1Exposure } from '../../../../hooks/useSocialV1Exposure';
+import { useRewardsEarningsStatus } from '../../../UI/Rewards/hooks/useRewardsEarningsStatus';
 import FollowingView from '../FollowingView';
 import LeaderboardShellTabPage from '../shell/LeaderboardShellTabPage';
 import {
@@ -113,7 +119,7 @@ import {
   usePostTradeShareReopen,
 } from '../PostTradeShareBottomSheet';
 import { useQuoteTokensQuery } from '../PostTradeShareBottomSheet/useQuoteTokensQuery';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectSocialTraderSearchEnabled } from '../../../../selectors/featureFlagController/socialTraderSearch';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
@@ -218,7 +224,8 @@ const SocialFeedPageProviders: React.FC<{
 
 /**
  * Social Bundle V1 Follow Trading home: Trending | Following | Leaderboard |
- * Live under a collapsing header. Opened only for TSA-1122 treatment.
+ * Live under a collapsing header. Opened only while the Social kill switch
+ * (`aiSocialLeaderboardEnabled`) is on.
  */
 const SocialV1ViewContent: React.FC = () => {
   const tw = useTailwind();
@@ -243,14 +250,13 @@ const SocialV1ViewContent: React.FC = () => {
   const { openComposer } = useOpenSocialPostComposer();
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
-  const isSocialV1Treatment = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const isTraderSearchEnabled = useSelector(selectSocialTraderSearchEnabled);
-  useQuoteTokensQuery(isSocialV1Treatment);
+  useQuoteTokensQuery(isSocialV1Enabled);
   const isFocused = useIsFocused();
   const networkTier = useNetworkTier();
   const [hardwareTier] = useState(() => getHardwareTier());
 
-  useSocialV1Exposure();
   useEffect(markSocialTabVisited, []);
   const tabOrder = SOCIAL_V1_TAB_ORDER;
   const trendingIndex = tabOrder.indexOf('trending');
@@ -273,21 +279,21 @@ const SocialV1ViewContent: React.FC = () => {
     () =>
       ({
         trending: {
-          enabled: isSocialV1Treatment,
+          enabled: isSocialV1Enabled,
           hardwareTier,
           isActive: pageActiveIndex === trendingIndex,
           isFocused,
           networkTier,
         },
         following: {
-          enabled: isSocialV1Treatment,
+          enabled: isSocialV1Enabled,
           hardwareTier,
           isActive: pageActiveIndex === followingIndex,
           isFocused,
           networkTier,
         },
         leaderboard: {
-          enabled: isSocialV1Treatment,
+          enabled: isSocialV1Enabled,
           hardwareTier,
           isActive: pageActiveIndex === leaderboardIndex,
           isFocused,
@@ -301,7 +307,7 @@ const SocialV1ViewContent: React.FC = () => {
       pageActiveIndex,
       hardwareTier,
       isFocused,
-      isSocialV1Treatment,
+      isSocialV1Enabled,
       followingIndex,
       leaderboardIndex,
       networkTier,
@@ -335,10 +341,11 @@ const SocialV1ViewContent: React.FC = () => {
     if (openTab && hasDraftChanges) {
       trackFilter(Interaction.FILTER_APPLIED, {
         filter_name: Filter.SOCIAL_FILTERS,
+        ...buildFeedFilterAppliedProperties(openTab, draft, applied[openTab]),
       });
     }
     applyFilters();
-  }, [applyFilters, hasDraftChanges, openTab, trackFilter]);
+  }, [applied, applyFilters, draft, hasDraftChanges, openTab, trackFilter]);
 
   const handleOpenLiveFilters = useCallback(() => {
     openSheet('live');
@@ -479,6 +486,9 @@ const SocialV1ViewContent: React.FC = () => {
   const handleOpenRewards = useCallback(() => {
     navigation.navigate(Routes.REWARDS_VIEW);
   }, [navigation]);
+
+  // Same claim dot as the wallet header's Rewards button.
+  const { showClaimIndicator } = useRewardsEarningsStatus();
 
   const handleOpenSearch = useCallback(() => {
     navigation.navigate(Routes.SOCIAL.TRADER_SEARCH);
@@ -960,7 +970,7 @@ const SocialV1ViewContent: React.FC = () => {
               // avatar needs the other 8px to share that left edge.
               style={tw.style('ml-2')}
             >
-              <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+              <SocialHeaderGlassSurface className="w-10 justify-center">
                 {myProfile ? (
                   <ProfileAvatar
                     imageUrl={myProfile.imageUrl}
@@ -981,7 +991,7 @@ const SocialV1ViewContent: React.FC = () => {
             </Pressable>
           }
           endAccessory={
-            <SocialHeaderGlassSurface twClassName="gap-2 px-2">
+            <SocialHeaderGlassSurface className="gap-2 px-2">
               {isTraderSearchEnabled ? (
                 <ButtonIcon
                   iconName={IconName.Search}
@@ -995,17 +1005,36 @@ const SocialV1ViewContent: React.FC = () => {
                   className="bg-transparent"
                 />
               ) : null}
-              <ButtonIcon
-                iconName={IconName.Gift}
-                iconProps={{ color: IconColor.IconDefault }}
-                size={ButtonIconSize.Md}
-                onPress={handleOpenRewards}
-                accessibilityLabel={strings(
-                  'wallet.rewards_accessibility_label',
-                )}
-                testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
-                className="bg-transparent"
-              />
+              <BadgeWrapper
+                className="self-center"
+                position={BadgeWrapperPosition.TopRight}
+                positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
+                badge={
+                  showClaimIndicator ? (
+                    <BadgeStatus
+                      status={BadgeStatusStatus.Active}
+                      // Drops the dot onto the glyph's corner, as on the Social tab.
+                      className="translate-y-1"
+                      pointerEvents="none"
+                      testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON_BADGE}
+                    />
+                  ) : null
+                }
+              >
+                <ButtonIcon
+                  iconName={IconName.Gift}
+                  iconProps={{ color: IconColor.IconDefault }}
+                  size={ButtonIconSize.Md}
+                  onPress={handleOpenRewards}
+                  accessibilityLabel={strings(
+                    showClaimIndicator
+                      ? 'wallet.rewards_claimable_accessibility_label'
+                      : 'wallet.rewards_accessibility_label',
+                  )}
+                  testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
+                  className="bg-transparent"
+                />
+              </BadgeWrapper>
               <ButtonIcon
                 iconName={IconName.FeedPost}
                 iconProps={{ color: IconColor.IconDefault }}

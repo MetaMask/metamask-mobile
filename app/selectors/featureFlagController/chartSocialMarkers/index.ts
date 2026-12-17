@@ -2,7 +2,6 @@ import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '..';
 import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';
 import { FeatureFlagNames } from '../../../constants/featureFlags';
-import { selectHasSocialV1Access } from '../socialV1';
 import { selectSocialLeaderboardEnabled } from '../socialLeaderboard';
 
 /**
@@ -34,8 +33,7 @@ export const selectChartSocialMarkersEnabled = createSelector(
  */
 export const selectIsChartSocialMarkersAvailable = createSelector(
   selectChartSocialMarkersEnabled,
-  selectHasSocialV1Access,
   selectSocialLeaderboardEnabled,
-  (isMarkersEnabled, hasSocialV1Access, isSocialLeaderboardEnabled): boolean =>
-    isMarkersEnabled && (hasSocialV1Access || isSocialLeaderboardEnabled),
+  (isMarkersEnabled, isSocialLeaderboardEnabled): boolean =>
+    isMarkersEnabled && isSocialLeaderboardEnabled,
 );

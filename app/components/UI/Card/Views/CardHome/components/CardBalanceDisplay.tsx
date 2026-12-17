@@ -22,6 +22,7 @@ import {
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import { formatWithThreshold } from '../../../../../../util/assets';
 import type { MoneyBalanceDisplayState } from '../../../../Money/types';
+import { formatCardTokenBalance } from '../../../util/formatCardTokenBalance';
 
 /**
  * True when the amount would render as a bare "0": missing, empty, or a
@@ -38,7 +39,8 @@ export const isBareZeroBalanceAmount = (
   if (trimmed === '') {
     return true;
   }
-  return /^0(?:\.0+)?$/.test(trimmed);
+  // A symbol-less token balance uses the app language's decimal mark.
+  return /^0(?:\.0+)?$/.test(trimmed) || trimmed === formatCardTokenBalance(0);
 };
 
 /**

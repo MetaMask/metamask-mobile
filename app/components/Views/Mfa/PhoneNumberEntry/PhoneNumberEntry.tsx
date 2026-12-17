@@ -29,6 +29,7 @@ import {
   getCountryFlag,
   getCountryName,
   getInitialPhone,
+  hasOtherCountrysAreaCode,
   isValidNational,
   parsePhoneInput,
   toPhoneNumberValue,
@@ -52,6 +53,13 @@ export interface PhoneNumberEntryProps {
   defaultCountry?: string;
   /** A number to start with: E.164, or national digits of `defaultCountry`. */
   initialValue?: string;
+  /**
+   * Keeps the number in `defaultCountry`: the country picker does not open, a
+   * pasted number from another country is dropped, and a number with another
+   * country's area code (a +1 territory, for the US) is invalid. For flows
+   * that accept one country only.
+   */
+  isCountryLocked?: boolean;
   /**
    * Called with a valid number when the user submits. The caller sends the
    * code and reports a failure through `error`; a rejection is ignored here.
@@ -83,6 +91,7 @@ const PhoneNumberEntry = ({
   disclaimer,
   defaultCountry,
   initialValue,
+  isCountryLocked = false,
   onSubmit,
   isSubmitting = false,
   error,
@@ -90,14 +99,16 @@ const PhoneNumberEntry = ({
 }: PhoneNumberEntryProps) => {
   const ids = getPhoneNumberEntryTestIds(testIdPrefix);
   const [phone, setPhone] = useState(() =>
-    getInitialPhone(initialValue, defaultCountry),
+    getInitialPhone(initialValue, defaultCountry, isCountryLocked),
   );
   const [isTouched, setIsTouched] = useState(false);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const isSending = useRef(false);
 
   const { country, digits } = phone;
-  const isValid = isValidNational(digits, country);
+  const isValid =
+    isValidNational(digits, country) &&
+    !(isCountryLocked && hasOtherCountrysAreaCode(digits, country));
   const showInvalid = isTouched && digits.length > 0 && !isValid;
 
   const submit = async () => {
@@ -160,12 +171,12 @@ const PhoneNumberEntry = ({
         footer={
           <>
             {disclaimer ? (
-              <Box twClassName="pb-2" testID={ids.DISCLAIMER}>
+              <Box className="pb-2" testID={ids.DISCLAIMER}>
                 {typeof disclaimer === 'string' ? (
                   <Text
                     variant={TextVariant.BodyXs}
                     color={TextColor.TextAlternative}
-                    twClassName="text-center"
+                    className="text-center"
                   >
                     {disclaimer}
                   </Text>
@@ -190,38 +201,42 @@ const PhoneNumberEntry = ({
           </>
         }
       >
-        <Box twClassName="gap-2">
+        <Box className="gap-2">
           <TextField
             value={formatNational(digits, country)}
             startAccessory={
               <Pressable
                 onPress={() => setIsPickerOpen(true)}
-                accessibilityRole="button"
+                disabled={isCountryLocked}
+                accessibilityRole={isCountryLocked ? 'text' : 'button'}
                 accessibilityLabel={`${strings(
                   'mfa.phone_entry.country_label',
                 )}: ${getCountryName(country.iso)} +${country.callingCode}`}
                 testID={ids.COUNTRY_BUTTON}
               >
-                <Box twClassName="flex-row items-center gap-2">
+                <Box className="flex-row items-center gap-2">
                   <Text
                     variant={TextVariant.BodyMd}
                     fontWeight={FontWeight.Medium}
                   >
                     {getCountryFlag(country.iso)} +{country.callingCode}
                   </Text>
-                  <Icon
-                    name={IconName.ArrowDown}
-                    size={IconSize.Xs}
-                    color={IconColor.IconAlternative}
-                  />
-                  <Box twClassName="h-3.5 w-px bg-border-muted" />
+                  {isCountryLocked ? null : (
+                    <Icon
+                      name={IconName.ArrowDown}
+                      size={IconSize.Xs}
+                      color={IconColor.IconAlternative}
+                    />
+                  )}
+                  <Box className="h-3.5 w-px bg-border-muted" />
                 </Box>
               </Pressable>
             }
             onChangeText={(text) => {
-              // Typing and pasting both land here; a pasted `+44…` number
-              // also switches the country.
-              setPhone(parsePhoneInput(text, country));
+              // Typing and pasting both land here. A pasted `+44…` number
+              // switches the country, or is dropped when the country is
+              // locked.
+              setPhone(parsePhoneInput(text, country, isCountryLocked));
               setIsTouched(false);
             }}
             placeholder={formatNational(
@@ -245,7 +260,7 @@ const PhoneNumberEntry = ({
           {message}
         </Box>
       </StepLayout>
-      {isPickerOpen ? (
+      {isPickerOpen && !isCountryLocked ? (
         <CountrySheet
           selected={country}
           onClose={() => setIsPickerOpen(false)}

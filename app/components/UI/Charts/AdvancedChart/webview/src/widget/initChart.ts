@@ -15,6 +15,7 @@
 
 import { postToRN, reportErrorToRN } from '../core/bridge';
 import { loadTradingViewLibrary } from '../core/loadLibrary';
+import { buildLayoutSettledPayload } from './layoutSettledPayload';
 import {
   getWidget,
   setWidget,
@@ -271,7 +272,7 @@ function hideLoadingOverlay(): void {
 export function scheduleChartLayoutSettledNotify(): void {
   const send = (): void => {
     if (getWidget()) {
-      postToRN('CHART_LAYOUT_SETTLED', {});
+      postToRN('CHART_LAYOUT_SETTLED', buildLayoutSettledPayload());
     }
   };
   try {

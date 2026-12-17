@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
   WithTimingConfig,
 } from 'react-native-reanimated';
-import { PaymentCustomAction } from '@consensys/on-ramp-sdk/dist/API';
+import { PaymentCustomAction } from '@metamask/money-mvmt-sdk';
 import Box from '../Box';
 import Title from '../../../../../Base/Title';
 import Button, {

@@ -5,7 +5,7 @@ import {
   FiatCurrency,
   QuoteResponse,
   SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
+} from '@metamask/money-mvmt-sdk';
 
 import { renderAggregatorQuotesView } from '../../../../../../../tests/component-view/renderers/ramps';
 import {

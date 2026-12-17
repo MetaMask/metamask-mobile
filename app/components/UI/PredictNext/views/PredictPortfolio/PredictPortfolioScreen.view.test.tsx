@@ -24,6 +24,8 @@ import {
   routePredictPortfolioServicesTo,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 // eslint-disable-next-line import-x/no-namespace -- spy on named `endTrace` export
@@ -194,6 +196,34 @@ describe('PredictPortfolioScreen', () => {
           data: { success: true },
         }),
       ),
+    );
+  });
+
+  it('sends Predict Balance Viewed once from the summary card when the balance loads', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    configurePredictNextFeeds({
+      positions: [makePredictNextPosition()],
+      summary: makePredictNextSummary({ availableBalance: '120.50' }),
+    });
+    const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
+    const balanceViews = () =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter(
+          (event) =>
+            event.name === MetaMetricsEvents.PREDICT_BALANCE_VIEWED.category,
+        )
+        .map((event) => event.properties);
+    await waitFor(() =>
+      expect(balanceViews()).toEqual([
+        expect.objectContaining({
+          balance_usd: 120.5,
+          has_open_positions: true,
+          predict_component: 'portfolio_summary_card',
+        }),
+      ]),
     );
   });
 
@@ -1715,6 +1745,7 @@ describe('PredictPortfolioScreen', () => {
 
     it.each([
       ['loading', 'pending' as const],
+      ['failed detail read', 'pending' as const],
       ['unavailable', new Error('catalog failed')],
       [
         'missing_environment',
@@ -1732,6 +1763,11 @@ describe('PredictPortfolioScreen', () => {
         const baseImplementation = messengerCall.getMockImplementation();
         messengerCall.mockImplementation(
           (action: string, ...args: unknown[]) => {
+            if (action === 'PredictFundingService:getDeposit') {
+              return label === 'failed detail read'
+                ? Promise.reject(new Error('detail unavailable'))
+                : Promise.resolve(awaitingTransferDeposit);
+            }
             if (action === 'PredictFundingService:cancelDeposit') {
               return Promise.resolve({
                 ...awaitingTransferDeposit,
@@ -1744,9 +1780,7 @@ describe('PredictPortfolioScreen', () => {
         );
         const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
-        const statusLine = await view.findByTestId(
-          PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
-        );
+        await view.findByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS);
         // Re-query at press time (the summary card re-renders when reads
         // land under stress, which can detach the captured status line).
         fireEvent.press(
@@ -1755,7 +1789,7 @@ describe('PredictPortfolioScreen', () => {
 
         // The sheet opens before the venue catalog read settles, so Continue
         // appearing does not prove the availability copy has rendered yet.
-        if (label === 'loading') {
+        if (label === 'loading' || label === 'failed detail read') {
           await waitFor(() =>
             expect(
               view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_LOADING),
@@ -1800,10 +1834,31 @@ describe('PredictPortfolioScreen', () => {
           );
         });
 
-        expect(messengerCall).toHaveBeenCalledWith(
-          'PredictFundingService:cancelDeposit',
-          'kalshi',
-          awaitingTransferDeposit.operationId,
+        if (label === 'failed detail read') {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.cancel_failed'),
+          );
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          ).toBeEnabled();
+        } else {
+          await waitForDepositSheetClosed(view);
+        }
+
+        const detail = 'PredictFundingService:getDeposit';
+        const cancel = 'PredictFundingService:cancelDeposit';
+        const expectedActions =
+          label === 'failed detail read' ? [detail, detail] : [detail, cancel];
+        expect(
+          messengerCall.mock.calls.filter(
+            ([action]) => action === detail || action === cancel,
+          ),
+        ).toEqual(
+          expectedActions.map((action) => [
+            action,
+            'kalshi',
+            awaitingTransferDeposit.operationId,
+          ]),
         );
       },
     );

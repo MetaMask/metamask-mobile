@@ -141,23 +141,10 @@ describe('getSwapsLimitOrderSecondaryValue', () => {
   });
 
   describe('token limit price mode', () => {
-    it('returns formatted fiat when token amount converts to positive fiat', () => {
+    it('returns fiat with exactly two decimal places when token amount converts to positive fiat', () => {
       const result = getSwapsLimitOrderSecondaryValue(tokenModeDefaults);
 
-      expect(result).toBe('$50');
-    });
-
-    it('formats fiat with exactly two decimal places', () => {
-      getSwapsLimitOrderSecondaryValue(tokenModeDefaults);
-
-      expect(mockGetIntlNumberFormatter).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          style: 'currency',
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }),
-      );
+      expect(result).toBe('$50.00');
     });
 
     it('returns zero fiat without decimals when token converts to zero fiat', () => {
@@ -167,31 +154,16 @@ describe('getSwapsLimitOrderSecondaryValue', () => {
       });
 
       expect(result).toBe('$0');
-      expect(mockGetIntlNumberFormatter).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          style: 'currency',
-          currency: 'USD',
-          minimumFractionDigits: 0,
-          maximumFractionDigits: 0,
-        }),
-      );
     });
 
     it('defaults missing current currency to usd when formatting fiat', () => {
-      getSwapsLimitOrderSecondaryValue({
+      const result = getSwapsLimitOrderSecondaryValue({
         ...tokenModeDefaults,
         currentCurrency: undefined,
         limitPrice: '0',
       });
 
-      expect(mockGetIntlNumberFormatter).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          style: 'currency',
-          currency: 'usd',
-        }),
-      );
+      expect(result).toBe('$0');
     });
 
     it('returns zero fiat when token fiat rate is unavailable', () => {
@@ -238,14 +210,6 @@ describe('getSwapsLimitOrderSecondaryValue', () => {
       });
 
       expect(result).toBe('$0.003799');
-      expect(mockGetIntlNumberFormatter).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          style: 'currency',
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 6,
-        }),
-      );
     });
   });
 });

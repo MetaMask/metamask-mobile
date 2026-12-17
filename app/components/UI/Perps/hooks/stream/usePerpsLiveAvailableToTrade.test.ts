@@ -105,6 +105,26 @@ describe('usePerpsLiveAvailableToTrade', () => {
     expect(result.current.isInitialLoading).toBe(false);
   });
 
+  it('waits for the replacement venue instead of reusing the previous buying power', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
+    );
+    act(() =>
+      latestParams().callback({
+        providerId: 'hyperliquid',
+        symbol: 'ETH',
+        long: '800',
+        short: '150',
+      }),
+    );
+    act(() => latestParams().onReset?.());
+    expect(result.current).toEqual({
+      availableToTrade: null,
+      isInitialLoading: true,
+      isUnavailable: false,
+    });
+  });
+
   it('clears the value when the stream errors', () => {
     const { result } = renderHook(() =>
       usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),

@@ -264,11 +264,72 @@ describe('EventMarketLayoutCard', () => {
       expect(
         screen.getByTestId(MarketGroupCardTestIds.title('team-total')),
       ).toHaveTextContent(title);
-      expect(
-        screen.getByTestId(MarketGroupCardTestIds.title('team-total')),
-      ).not.toHaveProp('accessibilityRole', 'button');
     },
   );
+
+  it.each([
+    ['spread', 'spreads'],
+    ['total', 'totals'],
+    ['team_total', 'team-total'],
+  ])(
+    'opens the selected %s line rules from its Outcome labels',
+    (type, key) => {
+      const { onRulesPress } = renderCard(lines(key, type, 'away'), {
+        selectedMarketId: 'over-2',
+      });
+
+      fireEvent.press(
+        screen.getByTestId(MarketGroupCardTestIds.label(key, 'over-2', 'yes')),
+      );
+      fireEvent.press(
+        screen.getByTestId(MarketGroupCardTestIds.label(key, 'over-2', 'no')),
+      );
+
+      expect(onRulesPress).toHaveBeenCalledTimes(2);
+      expect(onRulesPress).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ id: 'over-2' }),
+      );
+      expect(onRulesPress).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ id: 'over-2' }),
+      );
+    },
+  );
+
+  it('keeps the team total title inert when the line has rules', () => {
+    const { onRulesPress } = renderCard(
+      lines('team-total', 'team_total', 'home'),
+    );
+
+    const title = screen.getByTestId(
+      MarketGroupCardTestIds.title('team-total'),
+    );
+    fireEvent.press(title);
+
+    expect(title).not.toHaveProp('accessibilityRole', 'button');
+    expect(onRulesPress).not.toHaveBeenCalled();
+  });
+
+  it("opens a labelled choice row's rules from its label", () => {
+    const { onRulesPress } = renderCard({
+      ...henry,
+      markets: henry.markets.map((market) => ({
+        ...market,
+        rules: 'Henry rules',
+      })),
+    });
+
+    fireEvent.press(
+      screen.getByTestId(
+        ChoiceMarketGroupCardTestIds.label('henry', 'henry-40'),
+      ),
+    );
+
+    expect(onRulesPress).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'henry-40' }),
+    );
+  });
 
   it.each([
     ['without a Team', lines('team-total', 'team_total'), true],

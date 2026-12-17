@@ -179,7 +179,6 @@ describe('QuickBuyAmountSection', () => {
       width: 1,
       height: Math.round(fontSize * 0.95),
       backgroundColor: mockTheme.colors.text.muted,
-      transform: [{ translateY: Math.round(fontSize * -0.04) }],
     });
     expect(cursorStyle.marginHorizontal).toBeUndefined();
   });

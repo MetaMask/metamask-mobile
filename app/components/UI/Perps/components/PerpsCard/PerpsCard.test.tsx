@@ -52,6 +52,15 @@ jest.mock('../../../../../../locales/i18n', () => ({
     if (key === 'perps.order.short_label' || key === 'perps.market.short') {
       return 'Short';
     }
+    if (key === 'perps.order.type.limit.title') {
+      return 'Limit';
+    }
+    if (key === 'perps.market.long_lowercase') {
+      return 'long';
+    }
+    if (key === 'perps.market.short_lowercase') {
+      return 'short';
+    }
     return key;
   },
 }));
@@ -189,6 +198,63 @@ describe('PerpsCard', () => {
           }),
           initialTab: 'orders',
         },
+      });
+    });
+
+    it('opens the market on the exchange that holds the position', () => {
+      const { getByTestId } = render(
+        <PerpsCard
+          position={{ ...mockPosition, providerId: 'lighter' }}
+          testID="test-position-card"
+        />,
+      );
+
+      fireEvent.press(getByTestId('test-position-card'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({
+          initialTab: 'position',
+          providerId: 'lighter',
+        }),
+      });
+    });
+
+    it('opens the market on the exchange that holds the order', () => {
+      const { getByTestId } = render(
+        <PerpsCard
+          order={{ ...mockOrder, providerId: 'lighter' }}
+          testID="test-order-card"
+        />,
+      );
+
+      fireEvent.press(getByTestId('test-order-card'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({
+          initialTab: 'orders',
+          providerId: 'lighter',
+        }),
+      });
+    });
+
+    it('still navigates when the position venue has no listed market row', () => {
+      const { getByTestId } = render(
+        <PerpsCard
+          position={{ ...mockPosition, providerId: 'hyperliquid' }}
+          testID="test-position-card"
+        />,
+      );
+
+      fireEvent.press(getByTestId('test-position-card'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({
+          initialTab: 'position',
+          providerId: 'hyperliquid',
+        }),
       });
     });
 
@@ -441,6 +507,7 @@ describe('PerpsCard', () => {
         isTrigger: true,
         orderType: 'limit' as const,
         detailedOrderType: 'Take Profit Limit',
+        triggerOrderType: 'take_profit_limit' as const,
         triggerPrice: '0',
         price: '2800',
       };

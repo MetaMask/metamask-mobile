@@ -13,6 +13,7 @@ import PerpsTradingCampaignStatsHeader from '../components/Campaigns/PerpsTradin
 import { useGetPerpsTradingCampaignLeaderboard } from '../hooks/useGetPerpsTradingCampaignLeaderboard';
 import { useGetPerpsTradingCampaignLeaderboardPosition } from '../hooks/useGetPerpsTradingCampaignLeaderboardPosition';
 import { useGetCampaignParticipantStatus } from '../hooks/useGetCampaignParticipantStatus';
+import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
 import {
   selectReferralCode,
@@ -41,6 +42,12 @@ const PerpsTradingCampaignLeaderboardView: React.FC = () => {
     >();
   const { campaignId } = route.params;
   const referralCode = useSelector(selectReferralCode);
+
+  useTrackRewardsPageView({
+    page_type: 'perps_trading_campaign_leaderboard',
+    campaign_id: campaignId,
+    enabled: Boolean(campaignId),
+  });
 
   const selectCampaign = useMemo(
     () => selectCampaignById(campaignId),

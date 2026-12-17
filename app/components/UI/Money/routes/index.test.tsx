@@ -152,6 +152,9 @@ jest.mock('../components/MoneyLinkCardSheet', () => () => (
 jest.mock('../components/MoneyEarnCryptoInfoSheet', () => () => (
   <MockView testID="mock-money-earn-crypto-info-sheet" />
 ));
+jest.mock('../components/MoneyTooltipSheet', () => () => (
+  <MockView testID="mock-money-tooltip-sheet" />
+));
 jest.mock('../../../Views/confirmations/components/confirm', () => ({
   Confirm: () => <MockView testID="mock-confirm" />,
 }));
@@ -422,6 +425,16 @@ describe('MoneyModalStack', () => {
 
     expect(
       getByTestId('money-screen-MoneyEarnCryptoInfoSheet'),
+    ).toBeOnTheScreen();
+  });
+
+  it('registers the vault fee sheet as a modal screen', () => {
+    const { getByTestId } = renderWithProvider(<MoneyModalStack />, {
+      theme: themeWithCustomBackground,
+    });
+
+    expect(
+      getByTestId(`money-screen-${Routes.MONEY.MODALS.TOOLTIP_SHEET}`),
     ).toBeOnTheScreen();
   });
 

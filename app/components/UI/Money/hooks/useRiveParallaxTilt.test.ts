@@ -81,6 +81,25 @@ describe('useRiveParallaxTilt', () => {
     });
   });
 
+  it('forwards onInit to the view-model instance hook', () => {
+    const onInit = jest.fn();
+
+    renderHook(() =>
+      useRiveParallaxTilt(mockRiveFile, {
+        artboardName: 'Artboard A',
+        enabled: true,
+        shapeTilt: identityShape,
+        onInit,
+      }),
+    );
+
+    expect(mockUseViewModelInstance).toHaveBeenCalledWith(mockRiveFile, {
+      artboardName: 'Artboard A',
+      async: true,
+      onInit,
+    });
+  });
+
   it('returns the bound view-model instance', () => {
     const { result } = setUp();
 

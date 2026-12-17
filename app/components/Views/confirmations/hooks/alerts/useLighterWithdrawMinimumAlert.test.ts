@@ -5,7 +5,7 @@ import {
 import { AlertKeys } from '../../constants/alerts';
 import { RowAlertKey } from '../../components/UI/info-row/alert-row/constants';
 import { Severity } from '../../types/alerts';
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
@@ -17,6 +17,8 @@ import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert
 jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../pay/useTransactionPayToken');
 jest.mock('../../context/confirmation-context');
+
+const ORIGINAL_LOCALE = I18n.locale;
 
 function mockPayTokenAssetId(assetId: string | undefined) {
   jest.mocked(useTransactionPayToken).mockReturnValue({
@@ -53,6 +55,10 @@ describe('useLighterWithdrawMinimumAlert', () => {
     mockPayTokenAssetId(undefined);
   });
 
+  afterEach(() => {
+    I18n.locale = ORIGINAL_LOCALE;
+  });
+
   it('returns the fiat buy amount limit alert when the amount is below 2 USD', () => {
     const { result } = runHook({ pendingAmount: '1.99' });
 
@@ -65,6 +71,20 @@ describe('useLighterWithdrawMinimumAlert', () => {
         severity: Severity.Danger,
         isBlocking: true,
       },
+    ]);
+  });
+
+  it('puts the "$" before the minimum amount in a non-English locale', () => {
+    I18n.locale = 'de-DE';
+
+    const { result } = runHook({ pendingAmount: '1.99' });
+
+    expect(result.current).toEqual([
+      expect.objectContaining({
+        message: strings('alert_system.lighter_withdraw_minimum.message', {
+          amount: '$2,00',
+        }),
+      }),
     ]);
   });
 

@@ -29,7 +29,6 @@ export const PAY_ENABLE_MONEY_ACCOUNT_TRANSACTIONS_DEFAULT: Record<
 export const PAY_DEFAULT_PAY_SELECTED_SECTION_DEFAULT:
   | Record<string, string>
   | undefined = undefined;
-export const PAY_DEPOSIT_LIMITS_DEFAULT: Record<string, number> = {};
 export const PAY_PREFILLED_AMOUNT_DEFAULT: PrefilledAmountFlags = {
   default: { enabled: false },
   overrides: {},
@@ -93,6 +92,7 @@ export interface MetaMaskPayTokensFlags {
   preferredTokens: PreferredTokensConfig;
   blockedTokens: BlockedTokensConfig;
   minimumRequiredTokenBalance: number;
+  minimumUsableTokenBalance: number;
 }
 
 export interface PayPostQuoteConfig {
@@ -217,19 +217,6 @@ export function selectPrefilledAmountConfig(
   return prefilledAmount.default;
 }
 
-export function selectDepositLimits(state: RootState): Record<string, number> {
-  const featureFlags = selectRemoteFeatureFlags(state);
-
-  const metaMaskPayExtendedFlags = featureFlags?.confirmations_pay_extended as
-    | Record<string, Json>
-    | undefined;
-
-  return (
-    (metaMaskPayExtendedFlags?.depositLimit as Record<string, number>) ??
-    PAY_DEPOSIT_LIMITS_DEFAULT
-  );
-}
-
 /**
  * True when `confirmations_relay_fixed_spread` lists the Monad mUSD →
  * Hyperliquid perps route. That route gates the Money account "No fee" tag
@@ -256,6 +243,15 @@ export const selectMetaMaskPayTokensFlags = createSelector(
       | BlockedTokensConfig
       | undefined;
 
+    const rawMinimumUsableTokenBalance =
+      payTokenFlags?.minimumUsableTokenBalance;
+    const minimumUsableTokenBalance =
+      typeof rawMinimumUsableTokenBalance === 'number' &&
+      Number.isFinite(rawMinimumUsableTokenBalance) &&
+      rawMinimumUsableTokenBalance > 0
+        ? rawMinimumUsableTokenBalance
+        : 0;
+
     return {
       preferredTokens: {
         default:
@@ -274,6 +270,7 @@ export const selectMetaMaskPayTokensFlags = createSelector(
       },
       minimumRequiredTokenBalance:
         (payTokenFlags?.minimumRequiredTokenBalance as number) ?? 0,
+      minimumUsableTokenBalance,
     };
   },
 );

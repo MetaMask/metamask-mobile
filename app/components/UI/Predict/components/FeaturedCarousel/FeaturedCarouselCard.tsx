@@ -17,6 +17,8 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import Routes from '../../../../../constants/navigation/Routes';
+import I18n from '../../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import {
   PredictMarket,
   PredictOutcome,
@@ -124,7 +126,7 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
   const totalVolume = calculateTotalVolume(market.outcomes);
 
   const formattedEndDate = market.endDate
-    ? new Intl.DateTimeFormat(undefined, {
+    ? getIntlDateTimeFormatter(I18n.locale, {
         day: 'numeric',
         month: 'long',
         year: 'numeric',

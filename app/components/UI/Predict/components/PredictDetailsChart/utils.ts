@@ -1,4 +1,7 @@
 import { curveCatmullRom } from 'd3-shape';
+import I18n from '../../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../../util/intl';
+import { getFormatters } from '../../../../hooks/useFormatters';
 import { PredictPriceHistoryInterval } from '../../types';
 
 export const DEFAULT_EMPTY_LABEL = '';
@@ -40,12 +43,12 @@ export const formatPriceHistoryLabel = (
 
   if (shouldUseShortMaxFormat) {
     if (timeRangeMs !== null && timeRangeMs < DAY_IN_MS) {
-      return new Intl.DateTimeFormat('en-US', {
+      return getIntlDateTimeFormatter(I18n.locale, {
         hour: 'numeric',
         minute: '2-digit',
       }).format(date);
     }
-    return new Intl.DateTimeFormat('en-US', {
+    return getIntlDateTimeFormatter(I18n.locale, {
       month: 'short',
       day: 'numeric',
     }).format(date);
@@ -55,43 +58,38 @@ export const formatPriceHistoryLabel = (
     case PredictPriceHistoryInterval.ONE_HOUR:
     case PredictPriceHistoryInterval.SIX_HOUR:
     case PredictPriceHistoryInterval.ONE_DAY:
-      return new Intl.DateTimeFormat('en-US', {
+      return getIntlDateTimeFormatter(I18n.locale, {
         hour: 'numeric',
         minute: '2-digit',
       }).format(date);
-    case PredictPriceHistoryInterval.ONE_WEEK: {
-      const weekday = new Intl.DateTimeFormat('en-US', {
+    case PredictPriceHistoryInterval.ONE_WEEK:
+      return getIntlDateTimeFormatter(I18n.locale, {
         weekday: 'short',
+        hour: 'numeric',
       }).format(date);
-      const period = date.getHours() >= 12 ? 'PM' : 'AM';
-      return `${weekday} ${period}`;
-    }
     case PredictPriceHistoryInterval.ONE_MONTH:
-      return new Intl.DateTimeFormat('en-US', {
+      return getIntlDateTimeFormatter(I18n.locale, {
         month: 'short',
         day: 'numeric',
       }).format(date);
     case PredictPriceHistoryInterval.MAX:
     default:
-      return new Intl.DateTimeFormat('en-US', {
+      return getIntlDateTimeFormatter(I18n.locale, {
         month: 'short',
         year: '2-digit',
       }).format(date);
   }
 };
 
-export const formatTickValue = (value: number, range: number) => {
-  if (!Number.isFinite(value)) {
-    return '0';
-  }
+/** Formats a 0-100 chart value as a percent in the app language, with fewer decimals as the range grows. */
+export const formatTickPercent = (value: number, range: number) => {
+  const decimals = range < 1 ? 2 : range < 10 ? 1 : 0;
+  const rounded = Number.isFinite(value) ? Number(value.toFixed(decimals)) : 0;
 
-  if (range < 1) {
-    return value.toFixed(2);
-  }
-
-  if (range < 10) {
-    return value.toFixed(1);
-  }
-
-  return value.toFixed(0);
+  return getFormatters().formatNumber(rounded / 100, {
+    style: 'percent',
+    minimumFractionDigits: Number.isFinite(value) ? decimals : 0,
+    maximumFractionDigits: decimals,
+    useGrouping: false,
+  });
 };

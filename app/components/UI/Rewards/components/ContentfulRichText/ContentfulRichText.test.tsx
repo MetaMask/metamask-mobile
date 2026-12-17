@@ -120,6 +120,7 @@ describe('ContentfulRichText', () => {
       Routes.BROWSER.HOME,
       expect.objectContaining({
         newTabUrl: 'https://example.com',
+        fromRewards: true,
       }),
     );
   });

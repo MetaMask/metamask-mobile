@@ -3,8 +3,13 @@ import {
   POLYMARKET_EDGE_BLOCK_STATUS,
   isPolymarketEdgeBlockResponse,
   markPolymarketEdgeBlocked,
+  arePolymarketRequestsPaused,
+  isPredictWalletLocked,
+  polymarketPauseError,
+  pendingPolymarketCheck,
 } from './edgeBlock';
 
+export const POLYMARKET_GEOBLOCK_URL = 'https://polymarket.com/api/geoblock';
 export const POLYMARKET_REQUEST_TIMEOUT_MS = 35_000;
 
 /**
@@ -57,6 +62,23 @@ export async function fetchWithTimeout(
   init: RequestInit = {},
   { timeoutMs = POLYMARKET_REQUEST_TIMEOUT_MS }: FetchWithTimeoutOptions = {},
 ): Promise<Response> {
+  const polymarket = isPolymarketHost(input);
+  const initialCheck = pendingPolymarketCheck();
+  if (
+    initialCheck &&
+    polymarket &&
+    input !== POLYMARKET_GEOBLOCK_URL &&
+    !isPredictWalletLocked()
+  ) {
+    await initialCheck;
+  }
+  if (
+    polymarket &&
+    arePolymarketRequestsPaused() &&
+    (isPredictWalletLocked() || input !== POLYMARKET_GEOBLOCK_URL)
+  ) {
+    throw polymarketPauseError();
+  }
   const controller = new AbortController();
   let didTimeout = false;
   let didCallerAbort = init.signal?.aborted ?? false;
@@ -104,7 +126,7 @@ export async function fetchWithTimeout(
     init.signal?.removeEventListener('abort', abortFromCaller);
   }
 
-  if (isPolymarketHost(input)) {
+  if (polymarket) {
     await throwIfEdgeBlocked(response);
   }
   return response;

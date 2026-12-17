@@ -1,10 +1,12 @@
 import React from 'react';
 import { Skeleton, TextColor } from '@metamask/design-system-react-native';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
-import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
 import MoneyVaultCompositionHero from './MoneyVaultCompositionHero';
 import { MoneyVaultCompositionHeroTestIds } from './MoneyVaultCompositionHero.testIds';
+
+type VaultCompositionComponent = VaultCompositionResponse['components'][number];
 
 const createComponent = (
   overrides: Partial<VaultCompositionComponent> = {},

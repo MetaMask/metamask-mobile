@@ -25,6 +25,7 @@ interface QuickBuySheetControls {
 }
 
 interface UseQuickBuySheetResult extends QuickBuySheetControls {
+  isQuickBuyOpen: boolean;
   quickBuySheet: React.ReactNode;
 }
 
@@ -116,6 +117,7 @@ export const useQuickBuySheet = (): UseQuickBuySheetResult => {
     return {
       openQuickBuy: openHostedSheet,
       closeQuickBuy: closeHostedSheet,
+      isQuickBuyOpen: false,
       quickBuySheet: null,
     };
   }
@@ -123,6 +125,7 @@ export const useQuickBuySheet = (): UseQuickBuySheetResult => {
   return {
     openQuickBuy: setOptions,
     closeQuickBuy: closeInlineSheet,
+    isQuickBuyOpen: options !== null,
     quickBuySheet: (
       <QuickBuySheet options={options} onClose={closeInlineSheet} />
     ),

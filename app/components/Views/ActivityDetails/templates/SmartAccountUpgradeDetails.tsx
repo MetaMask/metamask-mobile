@@ -1,5 +1,5 @@
 import React from 'react';
-import { truncate } from 'lodash';
+import truncate from 'lodash/truncate';
 import { useSelector } from 'react-redux';
 import {
   AvatarAccount,

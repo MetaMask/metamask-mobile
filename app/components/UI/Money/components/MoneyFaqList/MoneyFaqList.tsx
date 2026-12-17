@@ -23,24 +23,42 @@ import Animated, {
 } from 'react-native-reanimated';
 import { strings } from '../../../../../../locales/i18n';
 
-const FAQ_KEYS = [
-  'faq_q1',
-  'faq_q2',
-  'faq_q3',
-  'faq_q4',
-  'faq_q5',
-  'faq_q6',
-  'faq_q7',
-  'faq_q8',
-  'faq_q9',
-  'faq_q10',
-] as const;
+type FaqQuestionKey = `faq_q${number}`;
+type FaqAnswerKey = `faq_a${number}`;
 
-// Answers that quote the live rate need copy without a number when it is unavailable.
-const NO_APY_ANSWER_KEYS: Partial<Record<(typeof FAQ_KEYS)[number], string>> = {
-  faq_q1: 'faq_a1_no_apy',
-  faq_q5: 'faq_a5_no_apy',
-};
+interface FaqItemConfig {
+  questionKey: FaqQuestionKey;
+  answerKey: FaqAnswerKey;
+  noApyAnswerKey?: `${FaqAnswerKey}_no_apy`;
+  hasCardFeesLink?: boolean;
+}
+
+const FAQ_ITEMS: readonly FaqItemConfig[] = [
+  {
+    questionKey: 'faq_q1',
+    answerKey: 'faq_a1',
+    noApyAnswerKey: 'faq_a1_no_apy',
+  },
+  { questionKey: 'faq_q2', answerKey: 'faq_a2' },
+  { questionKey: 'faq_q3', answerKey: 'faq_a3' },
+  { questionKey: 'faq_q11', answerKey: 'faq_a11' },
+  { questionKey: 'faq_q12', answerKey: 'faq_a12' },
+  {
+    questionKey: 'faq_q4',
+    answerKey: 'faq_a4',
+    hasCardFeesLink: true,
+  },
+  {
+    questionKey: 'faq_q5',
+    answerKey: 'faq_a5',
+    noApyAnswerKey: 'faq_a5_no_apy',
+  },
+  { questionKey: 'faq_q6', answerKey: 'faq_a6' },
+  { questionKey: 'faq_q7', answerKey: 'faq_a7' },
+  { questionKey: 'faq_q8', answerKey: 'faq_a8' },
+  { questionKey: 'faq_q9', answerKey: 'faq_a9' },
+  { questionKey: 'faq_q10', answerKey: 'faq_a10' },
+];
 
 const ANIMATION_DURATION = 200;
 
@@ -132,17 +150,17 @@ export const MoneyFaqList = ({
   linkTestId,
 }: MoneyFaqListProps) => (
   <>
-    {FAQ_KEYS.map((key, index) => {
+    {FAQ_ITEMS.map((item, index) => {
       const itemNumber = index + 1;
       const answerKey =
-        apyPercent === undefined
-          ? (NO_APY_ANSWER_KEYS[key] ?? `faq_a${itemNumber}`)
-          : `faq_a${itemNumber}`;
+        apyPercent === undefined && item.noApyAnswerKey
+          ? item.noApyAnswerKey
+          : item.answerKey;
       return (
-        <React.Fragment key={key}>
+        <React.Fragment key={item.questionKey}>
           {index > 0 && <FaqDivider />}
           <FaqItem
-            question={strings(`money.how_it_works_page.${key}`, {
+            question={strings(`money.how_it_works_page.${item.questionKey}`, {
               percentage: apyPercent,
             })}
             answer={strings(`money.how_it_works_page.${answerKey}`, {
@@ -150,7 +168,7 @@ export const MoneyFaqList = ({
               tokenBullets,
             })}
             link={
-              itemNumber === 4
+              item.hasCardFeesLink
                 ? {
                     label: strings('money.how_it_works_page.faq_a4_link'),
                     testID: linkTestId,

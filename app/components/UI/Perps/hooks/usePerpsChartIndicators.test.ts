@@ -14,7 +14,6 @@ import {
   PERPS_CHART_INDICATORS_VARIANTS,
   PerpsChartIndicatorsVariant,
 } from '../abTestConfig';
-import { selectPerpsAdvancedChartEnabledFlag } from '../selectors/featureFlags';
 import {
   selectPerpsChartIndicators,
   selectPerpsChartShowFills,
@@ -47,12 +46,10 @@ const mockUseSelector = jest.mocked(useSelector);
 
 const setup = ({
   variant = PerpsChartIndicatorsVariant.Treatment,
-  advanced = true,
   saved = ['Volume', 'RSI', 'MA20'],
   showFills = true,
 }: {
   variant?: PerpsChartIndicatorsVariant;
-  advanced?: boolean;
   saved?: string[];
   showFills?: boolean;
 } = {}) => {
@@ -62,7 +59,6 @@ const setup = ({
     isActive: true,
   });
   mockUseSelector.mockImplementation((selector) => {
-    if (selector === selectPerpsAdvancedChartEnabledFlag) return advanced;
     if (selector === selectPerpsChartIndicators) return saved;
     if (selector === selectPerpsChartShowFills) return showFills;
     return undefined;
@@ -73,16 +69,13 @@ const setup = ({
 describe('usePerpsChartIndicators', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('enrolls only advanced chart users in the experiment', () => {
-    setup({ advanced: false });
+  it('enrolls users in the experiment', () => {
+    setup();
 
     expect(mockUseABTest).toHaveBeenCalledWith(
       PERPS_CHART_INDICATORS_AB_TEST_KEY,
       PERPS_CHART_INDICATORS_VARIANTS,
-      {
-        ...PERPS_CHART_INDICATORS_AB_TEST_EXPOSURE_OPTIONS,
-        trackExposure: false,
-      },
+      PERPS_CHART_INDICATORS_AB_TEST_EXPOSURE_OPTIONS,
     );
   });
 
@@ -92,12 +85,6 @@ describe('usePerpsChartIndicators', () => {
     expect(result.current.isEnabled).toBe(false);
     expect(result.current.chartIndicators).toEqual([]);
     expect(result.current.showVolume).toBe(true);
-  });
-
-  it('is disabled in treatment when the advanced chart is off', () => {
-    const { result } = setup({ advanced: false });
-
-    expect(result.current.isEnabled).toBe(false);
   });
 
   it('splits Volume out of the chart indicators in treatment', () => {

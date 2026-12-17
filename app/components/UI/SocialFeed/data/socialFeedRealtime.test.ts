@@ -24,6 +24,9 @@ import {
   mergeRealtimeRows,
   pinRealtimeRows,
   rememberEvictedRevision,
+  rememberWindowEvictedRevisions,
+  SOCIAL_FEED_EVICTED_LEDGER_SIZE,
+  SOCIAL_FEED_WINDOW_EVICTED_SIZE,
   shouldDeferPendingNewRow,
   toRealtimeEventPost,
   toSocialFeedRow,
@@ -355,16 +358,57 @@ describe('socialFeedRealtime', () => {
     rememberEvictedRevision(ledger, 'pos-0', 3);
     rememberEvictedRevision(ledger, 'pos-0', 2);
     const keptRevision = ledger.get('pos-0');
-    for (let index = 1; index <= SOCIAL_FEED_REALTIME_BUFFER_SIZE; index++) {
+    for (let index = 1; index <= SOCIAL_FEED_EVICTED_LEDGER_SIZE; index++) {
       rememberEvictedRevision(ledger, `pos-${index}`, index);
     }
 
     expect(keptRevision).toBe(3);
     expect(ledger.has('pos-0')).toBe(false);
-    expect(ledger.get(`pos-${SOCIAL_FEED_REALTIME_BUFFER_SIZE}`)).toBe(
-      SOCIAL_FEED_REALTIME_BUFFER_SIZE,
+    expect(ledger.get(`pos-${SOCIAL_FEED_EVICTED_LEDGER_SIZE}`)).toBe(
+      SOCIAL_FEED_EVICTED_LEDGER_SIZE,
     );
-    expect(ledger.size).toBe(SOCIAL_FEED_REALTIME_BUFFER_SIZE);
+    expect(ledger.size).toBe(SOCIAL_FEED_EVICTED_LEDGER_SIZE);
+  });
+
+  it('keeps window-evicted posts when a later socket write hits the shared ledger', () => {
+    const ledger = new Map<string, number>();
+    const dropped = Array.from(
+      { length: SOCIAL_FEED_WINDOW_EVICTED_SIZE },
+      (_, index) => ({
+        feedItemId: `window-${index}`,
+        revision: index + 1,
+      }),
+    );
+    rememberWindowEvictedRevisions(ledger, dropped);
+
+    // The socket path uses the default cap. It must not shrink the window
+    // entries the previous write just recorded.
+    rememberEvictedRevision(ledger, 'window-0', 99);
+
+    expect(ledger.size).toBe(SOCIAL_FEED_WINDOW_EVICTED_SIZE);
+    expect(ledger.get('window-0')).toBe(99);
+    expect(ledger.get(`window-${SOCIAL_FEED_WINDOW_EVICTED_SIZE - 1}`)).toBe(
+      SOCIAL_FEED_WINDOW_EVICTED_SIZE,
+    );
+  });
+
+  it('keeps the newest window-evicted posts when a full page is dropped', () => {
+    const ledger = new Map<string, number>();
+    const dropped = Array.from(
+      { length: SOCIAL_FEED_WINDOW_EVICTED_SIZE + 5 },
+      (_, index) => ({
+        feedItemId: `pos-${index}`,
+        revision: index + 1,
+      }),
+    );
+
+    rememberWindowEvictedRevisions(ledger, dropped);
+
+    // Newest-first input is remembered oldest-first. The shared ledger holds
+    // a window plus the socket buffer, so one page of 35 fits in full.
+    expect(ledger.size).toBe(dropped.length);
+    expect(ledger.get('pos-0')).toBe(1);
+    expect(ledger.get(`pos-${dropped.length - 1}`)).toBe(dropped.length);
   });
 
   it('maps an event to the post it would render as', () => {

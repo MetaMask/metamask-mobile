@@ -105,17 +105,17 @@ describe('MoneyBalanceSummary', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders the Premium tag when isPremium is true', () => {
+  it('renders the Member badge when isPremium is true', () => {
     const { getByTestId } = render(
       <MoneyBalanceSummary apy={7.1} displayState={balanceState()} isPremium />,
     );
 
     expect(
       getByTestId(MoneyBalanceSummaryTestIds.PREMIUM_TAG),
-    ).toHaveTextContent('Premium');
+    ).toHaveTextContent('Member');
   });
 
-  it('hides the Premium tag when isPremium is false', () => {
+  it('hides the Member badge when isPremium is false', () => {
     const { queryByTestId } = render(
       <MoneyBalanceSummary apy={5} displayState={balanceState()} />,
     );

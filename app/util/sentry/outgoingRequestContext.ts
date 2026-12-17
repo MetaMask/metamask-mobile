@@ -5,6 +5,7 @@ import {
   type Span,
 } from '@sentry/core';
 import NavigationService from '../../core/NavigationService';
+import { toNavigationTelemetryRouteName } from '../navigationTelemetryRouteName';
 
 /**
  * Attributes added to every `http.client` span when the request starts.
@@ -153,7 +154,10 @@ export function installStandaloneOutgoingFetchSpan(): void {
               routeName: readRouteName(),
               connectionType,
             });
-            return wrappedFetch(input, init);
+            return wrappedFetch(input, init).then((response) => {
+              span.setAttribute('http.response.status_code', response.status);
+              return response;
+            });
           },
         ),
       })).response;
@@ -205,7 +209,9 @@ function describeOutgoingFetch(
 function readRouteName(): string | undefined {
   try {
     const name = NavigationService.getCurrentRoute()?.name;
-    return typeof name === 'string' && name.length > 0 ? name : undefined;
+    return typeof name === 'string' && name.length > 0
+      ? toNavigationTelemetryRouteName(name)
+      : undefined;
   } catch {
     return undefined;
   }

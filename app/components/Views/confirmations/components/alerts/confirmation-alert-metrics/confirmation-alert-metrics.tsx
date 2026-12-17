@@ -12,7 +12,7 @@ import { useConfirmationAlertMetrics } from '../../../hooks/metrics/useConfirmat
  * because `isFooterVisible` is never set to `true` anywhere. Those flows use
  * `CustomAmountConfirmButton` instead. While this effect lived inside the
  * footer those eight transaction types silently wrote no alert metrics at all,
- * so alerts that only ever block the amount keypad (`deposit_limit`,
+ * so alerts that only ever block the amount keypad (such as
  * `fiat_buy_amount_limit`) never reached Mixpanel.
  *
  * Rendering `null` as a sibling of the confirmation content keeps the alert

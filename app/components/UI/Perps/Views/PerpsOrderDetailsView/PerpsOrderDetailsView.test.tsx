@@ -94,6 +94,10 @@ jest.mock('../../../../../../locales/i18n', () => ({
 
 jest.mock('../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
 
+jest.mock('../../hooks/usePerpsVenueBadgeProviderId', () => ({
+  usePerpsVenueBadgeProviderId: jest.fn((id?: string) => id),
+}));
+
 jest.mock('../../utils/formatUtils', () => ({
   formatPerpsFiat: jest.fn((value) => `$${value.toFixed(2)}`),
   formatPositionSize: jest.fn((value) => value.toFixed(4)),
@@ -189,10 +193,39 @@ describe('PerpsOrderDetailsView', () => {
     mockRouteParams = {};
   });
 
+  it("cancels on the order's venue", async () => {
+    // Arrange
+    mockRouteParams = { order: { ...mockOrder, providerId: 'lighter' } };
+    render(<PerpsOrderDetailsView />);
+
+    // Act
+    fireEvent.press(screen.getByText('perps.order_details.cancel_order'));
+
+    // Assert: without it Core cancels on the default venue
+    await waitFor(() => {
+      expect(mockCancelOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderId: 'order-123',
+          providerId: 'lighter',
+        }),
+      );
+    });
+  });
+
   it('renders order details view with order data', () => {
     render(<PerpsOrderDetailsView />);
 
     expect(screen.getByText('BTC')).toBeOnTheScreen();
+  });
+
+  it('passes the order venue to the token logo for the badge', () => {
+    mockRouteParams = { order: { ...mockOrder, providerId: 'lighter' } };
+
+    render(<PerpsOrderDetailsView />);
+
+    expect(
+      screen.UNSAFE_getByType('PerpsTokenLogo' as never).props.providerId,
+    ).toBe('lighter');
   });
 
   it('strips DEX prefix from visible asset symbol while preserving raw symbol for cancellation', async () => {

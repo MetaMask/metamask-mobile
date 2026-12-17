@@ -257,6 +257,27 @@ describe('vaultShareValuations', () => {
         ]),
       ).toBeUndefined();
     });
+
+    it('resolves historical transfer_out valuation for subscription payments', () => {
+      const subscription = {
+        ...cardActivity(),
+        kind: 'subscription' as const,
+      };
+      expect(
+        getVaultShareValuationTarget({
+          activity: subscription,
+          moneyAddress: ACCOUNT,
+          vaultShareTokens: [{ chainId: '0x8f', address: STANDARD_VAULT }],
+        }),
+      ).toBeDefined();
+      expect(
+        getHistoricalVaultShareDisplayAmount(subscription, [stored]),
+      ).toEqual({
+        type: 'historical',
+        value: stored.assetsWei,
+        decimals: stored.assetDecimals,
+      });
+    });
   });
 
   describe('getApproximateVaultShareDisplayAmount', () => {

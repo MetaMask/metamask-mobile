@@ -247,7 +247,7 @@ const PerpsProSizeInput = ({
           showPercentageLabels={false}
           showPercentageMarkers
           variant="compact"
-          disabled={isDisabled}
+          disabled={isDisabled || sizeSlider.disabled}
           testID={ids.SIZE_SLIDER}
           accessibilityLabel={strings(
             'perps.pro_order_form.size_percentage_unit',

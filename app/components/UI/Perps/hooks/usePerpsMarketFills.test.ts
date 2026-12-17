@@ -245,6 +245,46 @@ describe('usePerpsMarketFills', () => {
       expect(result.current.fills).toEqual([]);
     });
 
+    it('excludes fills tagged to another venue and keeps untagged fills', async () => {
+      const lighterFill = createMockFill({
+        orderId: 'lt-1',
+        symbol: 'BTC',
+        providerId: 'lighter',
+        timestamp: 1640995300000,
+      });
+      const hyperliquidFill = createMockFill({
+        orderId: 'hl-1',
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+        timestamp: 1640995250000,
+      });
+      mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
+        fills: [lighterFill, hyperliquidFill, mockBtcFill1],
+        isInitialLoading: false,
+      });
+
+      const { result: lighter } = renderHook(() =>
+        usePerpsMarketFills({ symbol: 'BTC', providerId: 'lighter' }),
+      );
+      const { result: hyperliquid } = renderHook(() =>
+        usePerpsMarketFills({ symbol: 'BTC', providerId: 'hyperliquid' }),
+      );
+      const { result: unscoped } = renderHook(() =>
+        usePerpsMarketFills({ symbol: 'BTC' }),
+      );
+
+      expect(lighter.current.fills.map((f) => f.orderId)).toEqual([
+        'lt-1',
+        'btc-1',
+      ]);
+      expect(hyperliquid.current.fills.map((f) => f.orderId)).toEqual([
+        'hl-1',
+        'btc-1',
+      ]);
+      expect(unscoped.current.fills).toHaveLength(3);
+    });
+
     it('filters REST fills to only include requested symbol', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({

@@ -360,7 +360,7 @@ const WhatsHappeningDetailView = () => {
               {items.length > 0 && (
                 <WhatsHappeningAIGeneratedLabel
                   onInfoPress={handleAIDisclaimerPress}
-                  twClassName="mt-1 mb-4 justify-center"
+                  className="mb-4 mt-1 justify-center"
                 />
               )}
 

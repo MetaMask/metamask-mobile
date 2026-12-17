@@ -59,6 +59,7 @@ import { handleMethodData } from '../../util/transaction-controller';
 import EthQuery from '@metamask/eth-query';
 import { EIP_7702_REVOKE_ADDRESS } from '../../components/Views/confirmations/hooks/7702/useEIP7702Accounts';
 import { hasTransactionType } from '../../components/Views/confirmations/utils/transaction';
+import { PERPS_ALL_DEPOSIT_TYPES, PERPS_WITHDRAW_TYPES } from './perps';
 import {
   isValidSwapsContractAddress,
   getSwapsContractAddress,
@@ -220,6 +221,12 @@ const actionKeys = {
   [TransactionType.perpsDepositAndOrder]: strings(
     'transactions.tx_review_perps_deposit',
   ),
+  [TransactionType.perpsLighterDeposit]: strings(
+    'transactions.tx_review_perps_deposit',
+  ),
+  [TransactionType.perpsLighterDepositAndOrder]: strings(
+    'transactions.tx_review_perps_deposit',
+  ),
   [TransactionType.predictDeposit]: strings(
     'transactions.tx_review_predict_deposit',
   ),
@@ -231,6 +238,9 @@ const actionKeys = {
   ),
   [TransactionType.predictWithdraw]: strings(
     'transactions.tx_review_predict_withdraw',
+  ),
+  [TransactionType.perpsLighterWithdraw]: strings(
+    'transactions.tx_review_perps_withdraw',
   ),
   [TransactionType.perpsWithdraw]: strings(
     'transactions.tx_review_perps_withdraw',
@@ -572,8 +582,7 @@ export async function getTransactionActionKey(transaction, chainId) {
       TransactionType.stakingUnstake,
       TransactionType.lendingDeposit,
       TransactionType.lendingWithdraw,
-      TransactionType.perpsDeposit,
-      TransactionType.perpsDepositAndOrder,
+      ...PERPS_ALL_DEPOSIT_TYPES,
       TransactionType.musdConversion,
       TransactionType.musdClaim,
       TransactionType.moneyAccountDeposit,
@@ -615,8 +624,11 @@ export async function getTransactionActionKey(transaction, chainId) {
     return TransactionType.predictWithdraw;
   }
 
-  if (hasTransactionType(transaction, [TransactionType.perpsWithdraw])) {
-    return TransactionType.perpsWithdraw;
+  const perpsWithdrawType = PERPS_WITHDRAW_TYPES.find((withdrawType) =>
+    hasTransactionType(transaction, [withdrawType]),
+  );
+  if (perpsWithdrawType) {
+    return perpsWithdrawType;
   }
 
   if (hasTransactionType(transaction, [TransactionType.moneyAccountDeposit])) {

@@ -1,7 +1,7 @@
 import React from 'react';
 import DeleteWalletModal from './';
 import { backgroundState } from '../../../util/test/initial-root-state';
-import { fireEvent } from '@testing-library/react-native';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 import renderWithProvider, {
   DeepPartial,
 } from '../../../util/test/renderWithProvider';
@@ -9,9 +9,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootState } from '../../../reducers';
 import { strings } from '../../../../locales/i18n';
 import { ForgotPasswordModalSelectorsIDs } from '../../../util/ForgotPasswordModal.testIds';
-import { InteractionManager } from 'react-native';
-import { clearHistory } from '../../../actions/browser';
 import { Authentication } from '../../../core/Authentication/Authentication';
+import Routes from '../../../constants/navigation/Routes';
 
 const mockInitialState = {
   engine: { backgroundState },
@@ -28,6 +27,8 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
+const mockReset = jest.fn();
 
 // Mock useRoute with default params
 const mockUseRoute = jest.fn().mockReturnValue({ params: {} });
@@ -38,8 +39,8 @@ jest.mock('@react-navigation/native', () => {
     ...actualNav,
     useNavigation: () => ({
       navigate: mockNavigate,
-      goBack: jest.fn(),
-      reset: jest.fn(),
+      goBack: mockGoBack,
+      reset: mockReset,
     }),
     useRoute: () => mockUseRoute(),
   };
@@ -84,18 +85,11 @@ const renderComponent = (
 };
 
 describe('DeleteWalletModal', () => {
-  const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-    cb();
-    return {
-      then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-      done: (onfulfilled: () => void, onrejected: () => void) =>
-        Promise.resolve().then(onfulfilled, onrejected),
-      cancel: jest.fn(),
-    };
+  beforeEach(() => {
+    mockReset.mockClear();
+    mockGoBack.mockClear();
+    jest.mocked(Authentication.deleteWallet).mockResolvedValue(undefined);
   });
-  jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation(mockRunAfterInteractions);
 
   describe('bottom sheet', () => {
     it('renders the forgot password description', () => {
@@ -151,6 +145,59 @@ describe('DeleteWalletModal', () => {
       await Promise.resolve();
 
       expect(Authentication.deleteWallet).toHaveBeenCalled();
+    });
+
+    it('navigates to onboarding after the sheet closes when deletion succeeds', async () => {
+      const { getByTestId } = renderComponent(mockInitialState, {
+        isResetWallet: true,
+      });
+
+      fireEvent.press(
+        getByTestId(ForgotPasswordModalSelectorsIDs.YES_RESET_WALLET_BUTTON),
+      );
+
+      await waitFor(() => {
+        expect(mockReset).toHaveBeenCalledWith({
+          routes: [
+            {
+              name: Routes.ONBOARDING.ROOT_NAV,
+              state: {
+                routes: [
+                  {
+                    name: Routes.ONBOARDING.NAV,
+                    params: {
+                      screen: Routes.ONBOARDING.ONBOARDING,
+                      params: { delete: true },
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      });
+    });
+
+    it('stays in the flow when deletion fails', async () => {
+      jest
+        .mocked(Authentication.deleteWallet)
+        .mockRejectedValueOnce(new Error('delete failed'));
+      const errorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      const { getByTestId } = renderComponent(mockInitialState, {
+        isResetWallet: true,
+      });
+
+      fireEvent.press(
+        getByTestId(ForgotPasswordModalSelectorsIDs.YES_RESET_WALLET_BUTTON),
+      );
+
+      await waitFor(() => {
+        expect(errorSpy).toHaveBeenCalled();
+      });
+      expect(mockReset).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
     });
   });
 
@@ -208,16 +255,12 @@ describe('DeleteWalletModal', () => {
 
   describe('error handling', () => {
     it('handles errors during wallet deletion and resets loading state', async () => {
-      // Arrange - Mock console.error to track error logging
       const consoleSpy = jest
         .spyOn(console, 'error')
         .mockImplementation(() => undefined);
-
-      // Mock clearHistory to return a thunk that throws an error
-      const mockClearHistoryThunk = jest
-        .fn()
-        .mockRejectedValue(new Error('Test error'));
-      (clearHistory as jest.Mock).mockReturnValue(mockClearHistoryThunk);
+      jest
+        .mocked(Authentication.deleteWallet)
+        .mockRejectedValueOnce(new Error('Test error'));
 
       const { getByTestId } = renderComponent(mockInitialState);
 

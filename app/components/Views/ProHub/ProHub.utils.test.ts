@@ -10,13 +10,47 @@ import {
 import I18n from '../../../../locales/i18n';
 import {
   canResumeMembership,
+  formatMemberSince,
+  formatSignedEarnings,
+  formatUsd,
+  formatWholeUsd,
+  formatGroupedNumber,
+  hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
+  getAnnualMembershipPrice,
   getMembershipManageAction,
   isCancelBlocked,
   isMembershipPeriodEnded,
   isPeriodEndCancellationPending,
   MembershipManageAction,
 } from './ProHub.utils';
+
+describe('hasPositiveEarnings', () => {
+  it.each(['$192.34', '+$192.34', '<$0.01', '$1,000.00'])(
+    'returns true for %s',
+    (input) => {
+      expect(hasPositiveEarnings(input)).toBe(true);
+    },
+  );
+
+  it.each(['$0.00', '+$0.00', '—', ''])('returns false for %s', (input) => {
+    expect(hasPositiveEarnings(input)).toBe(false);
+  });
+});
+
+describe('formatSignedEarnings', () => {
+  it.each([
+    ['$192.34', '+$192.34'],
+    ['$1,000.00', '+$1,000.00'],
+    ['$0.01', '+$0.01'],
+  ])('adds a plus to %s', (input, expected) => {
+    expect(formatSignedEarnings(input)).toBe(expected);
+  });
+
+  it.each(['$0.00', '—', '<$0.01'])('leaves %s without a sign', (input) => {
+    expect(formatSignedEarnings(input)).toBe(input);
+  });
+});
 
 describe('formatSubscriptionPeriodEnd', () => {
   const originalLocale = I18n.locale;
@@ -243,17 +277,17 @@ describe('canResumeMembership', () => {
     SUBSCRIPTION_STATUSES.unpaid,
     SUBSCRIPTION_STATUSES.awaitingFunds,
     SUBSCRIPTION_STATUSES.provisional,
-  ])('is false for a %s plan even when the period end is ahead', (status) => {
+  ])('is true for a %s plan when the period end is ahead', (status) => {
     const subscription = createSubscription({
       status,
       cancelAtPeriodEnd: true,
       currentPeriodEnd: '2027-07-20T00:00:00.000Z',
     });
 
-    expect(canResumeMembership(subscription, now)).toBe(false);
+    expect(canResumeMembership(subscription, now)).toBe(true);
   });
 
-  it('is false when the latest invoice failed', () => {
+  it('is true when the latest invoice failed', () => {
     const subscription = createSubscription({
       cancelAtPeriodEnd: true,
       currentPeriodEnd: '2027-07-20T00:00:00.000Z',
@@ -263,13 +297,13 @@ describe('canResumeMembership', () => {
       },
     });
 
-    expect(canResumeMembership(subscription, now)).toBe(false);
+    expect(canResumeMembership(subscription, now)).toBe(true);
   });
 
-  it('is false for a canceled subscription that is not pending period-end cancellation', () => {
+  it('is false for a canceled subscription even when cancelAtPeriodEnd is true', () => {
     const subscription = createSubscription({
       status: SUBSCRIPTION_STATUSES.canceled,
-      cancelAtPeriodEnd: false,
+      cancelAtPeriodEnd: true,
       currentPeriodEnd: '2027-07-20T00:00:00.000Z',
     });
 
@@ -306,7 +340,7 @@ describe('getMembershipManageAction', () => {
     );
   });
 
-  it('hides resume when a past-due plan is also scheduled to cancel', () => {
+  it('returns resume when a past-due plan is scheduled to cancel', () => {
     const subscription = createSubscription({
       status: SUBSCRIPTION_STATUSES.pastDue,
       cancelAtPeriodEnd: true,
@@ -314,7 +348,7 @@ describe('getMembershipManageAction', () => {
     });
 
     expect(getMembershipManageAction(subscription, now)).toBe(
-      MembershipManageAction.Hidden,
+      MembershipManageAction.Resume,
     );
   });
 
@@ -373,5 +407,165 @@ describe('isCancelBlocked', () => {
 
   it('is false when there is no subscription', () => {
     expect(isCancelBlocked(undefined)).toBe(false);
+  });
+});
+
+describe('formatMemberSince', () => {
+  const originalLocale = I18n.locale;
+
+  beforeEach(() => {
+    I18n.locale = 'en';
+  });
+
+  afterEach(() => {
+    I18n.locale = originalLocale;
+  });
+
+  it('formats the month and year of the current period start', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: '2027-01-15T10:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('January 2027');
+  });
+
+  it('prefers the trial start over the current period start', () => {
+    const subscription = createSubscription({
+      trialStart: '2026-11-30T12:00:00.000Z',
+      currentPeriodStart: '2027-01-15T10:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('November 2026');
+  });
+
+  it('uses UTC so a month start does not slip to the month before', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: '2027-02-01T00:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('February 2027');
+  });
+
+  it('returns undefined without a subscription', () => {
+    expect(formatMemberSince(undefined)).toBeUndefined();
+  });
+
+  it('returns undefined for an unparseable date', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: 'not-a-date',
+    });
+
+    expect(formatMemberSince(subscription)).toBeUndefined();
+  });
+});
+
+describe('formatGroupedNumber', () => {
+  it('groups thousands without a currency symbol', () => {
+    expect(formatGroupedNumber(1234567, 0)).toBe('1,234,567');
+    expect(formatGroupedNumber(16384, 0)).toBe('16,384');
+    expect(formatGroupedNumber(999, 0)).toBe('999');
+  });
+
+  it('shows fixed cents', () => {
+    expect(formatGroupedNumber(500, 2)).toBe('500.00');
+    expect(formatGroupedNumber(16384.3, 2)).toBe('16,384.30');
+  });
+
+  it('follows the app language', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'de';
+
+    try {
+      expect(formatGroupedNumber(16384.3, 2)).toBe('16.384,30');
+    } finally {
+      I18n.locale = originalLocale;
+    }
+  });
+});
+
+describe('formatWholeUsd', () => {
+  it('shows small amounts without separators', () => {
+    expect(formatWholeUsd(500)).toBe('$500');
+  });
+
+  it('groups thousands', () => {
+    expect(formatWholeUsd(1000)).toBe('$1,000');
+    expect(formatWholeUsd(12000)).toBe('$12,000');
+  });
+
+  it('rounds to whole dollars', () => {
+    expect(formatWholeUsd(1000.6)).toBe('$1,001');
+  });
+});
+
+describe('formatUsd', () => {
+  it.each([
+    [0, '$0.00'],
+    [885, '$885.00'],
+    [16384.34, '$16,384.34'],
+    [1234567.891, '$1,234,567.89'],
+    [-12.5, '-$12.50'],
+  ])('formats %s as %s', (amount, expected) => {
+    expect(formatUsd(amount)).toBe(expected);
+  });
+
+  it('shows two decimals', () => {
+    expect(formatUsd(60.48)).toBe('$60.48');
+  });
+
+  it('groups thousands with two decimals', () => {
+    expect(formatUsd(12000)).toBe('$12,000.00');
+    expect(formatUsd(1234567.5)).toBe('$1,234,567.50');
+  });
+});
+
+describe('getAnnualMembershipPrice', () => {
+  const makeSubscription = (
+    overrides: Partial<Subscription> = {},
+  ): Subscription =>
+    ({
+      id: 'sub_1',
+      products: [
+        {
+          name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+          currency: 'usd',
+          unitAmount: 6195,
+          unitDecimals: 2,
+        },
+      ],
+      currentPeriodStart: '2026-01-01T00:00:00.000Z',
+      currentPeriodEnd: '2027-01-01T00:00:00.000Z',
+      status: SUBSCRIPTION_STATUSES.active,
+      interval: RECURRING_INTERVALS.year,
+      paymentMethod: { type: PAYMENT_TYPES.byCard },
+      isEligibleForSupport: true,
+      ...overrides,
+    }) as Subscription;
+
+  it('returns the annual price as-is', () => {
+    expect(getAnnualMembershipPrice(makeSubscription())).toBe(61.95);
+  });
+
+  it('multiplies a monthly price by 12', () => {
+    const subscription = makeSubscription({
+      interval: RECURRING_INTERVALS.month,
+      products: [
+        {
+          name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+          currency: 'usd',
+          unitAmount: 999,
+          unitDecimals: 2,
+        },
+      ],
+    });
+
+    expect(getAnnualMembershipPrice(subscription)).toBeCloseTo(119.88, 2);
+  });
+
+  it('returns undefined when subscription or Plus product is missing', () => {
+    expect(getAnnualMembershipPrice(undefined)).toBeUndefined();
+    expect(
+      getAnnualMembershipPrice(makeSubscription({ products: [] })),
+    ).toBeUndefined();
   });
 });

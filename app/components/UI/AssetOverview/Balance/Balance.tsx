@@ -258,9 +258,7 @@ const Balance = ({
 
   // Create percentage text for secondary balance
   const percentageText = hasPercentageChange
-    ? `${pricePercentChange1d >= 0 ? '+' : ''}${pricePercentChange1d.toFixed(
-        2,
-      )}%`
+    ? formatSignedPercent(pricePercentChange1d)
     : undefined;
 
   const resolvedSecondaryBalance = resolveSecondaryBalance({

@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { Pressable } from 'react-native';
-import { strings } from '../../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../../../../util/intl';
 import {
   Box,
   BoxFlexDirection,
@@ -22,6 +23,14 @@ export interface PredictMarketDetailsAboutProps {
   market: PredictMarket | null;
   onPolymarketResolution: () => void;
 }
+
+// Intl throws on an invalid date, which would crash the screen.
+const formatEndDate = (endDate?: string): string => {
+  const date = new Date(endDate ?? '');
+  return isNaN(date.getTime())
+    ? 'N/A'
+    : getIntlDateTimeFormatter(I18n.locale).format(date);
+};
 
 interface AboutRowProps {
   icon: IconName;
@@ -73,11 +82,7 @@ const PredictMarketDetailsAbout = memo(
         <AboutRow
           icon={IconName.Clock}
           label={strings('predict.market_details.end_date')}
-          value={
-            market?.endDate
-              ? new Date(market?.endDate).toLocaleDateString()
-              : 'N/A'
-          }
+          value={formatEndDate(market?.endDate)}
         />
         <AboutRow
           icon={IconName.Bank}

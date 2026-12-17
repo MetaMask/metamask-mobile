@@ -3,6 +3,7 @@ import { screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import {
   NavigationProp,
   ParamListBase,
+  StackActions,
   useNavigation,
 } from '@react-navigation/native';
 import PerpsMarketListView from './PerpsMarketListView';
@@ -1615,7 +1616,7 @@ describe('PerpsMarketListView', () => {
       );
     });
 
-    it('replaces underlying market details when opened as the header picker', () => {
+    it('pops back to the existing market details with the picked market when opened as the header picker', () => {
       mockUseRoute.mockReturnValue({
         key: 'PerpsMarketListView-picker',
         name: 'PerpsMarketListView',
@@ -1629,59 +1630,15 @@ describe('PerpsMarketListView', () => {
 
       fireEvent.press(screen.getAllByTestId('market-row-ETH')[0]);
 
+      // popTo reuses the mounted details entry (same key) instead of pushing a
+      // new screen, and replaces its params.
       expect(mockNavigation.dispatch).toHaveBeenCalledTimes(1);
-      const stackReducer = mockNavigation.dispatch.mock.calls[0][0] as (state: {
-        key: string;
-        index: number;
-        routeNames: string[];
-        routes: { key: string; name: string; params?: object }[];
-        type: string;
-        stale: boolean;
-      }) => unknown;
-
-      expect(typeof stackReducer).toBe('function');
-      expect(
-        stackReducer({
-          key: 'stack',
-          index: 2,
-          routeNames: [
-            'PerpsMarketListView',
-            'PerpsMarketDetails',
-            'PerpsMarketListView',
-          ],
-          routes: [
-            { key: 'list', name: 'PerpsMarketListView' },
-            {
-              key: 'details-btc',
-              name: 'PerpsMarketDetails',
-              params: { market: mockMarketData[0] },
-            },
-            {
-              key: 'picker',
-              name: 'PerpsMarketListView',
-              params: { replaceOnSelect: true },
-            },
-          ],
-          type: 'stack',
-          stale: false,
-        }),
-      ).toEqual(
-        expect.objectContaining({
-          type: 'RESET',
-          payload: expect.objectContaining({
-            index: 1,
-            routes: [
-              { key: 'list', name: 'PerpsMarketListView' },
-              expect.objectContaining({
-                name: 'PerpsMarketDetails',
-                params: expect.objectContaining({
-                  market: mockMarketData[1],
-                  source: 'perp_markets',
-                  detailGenerationTrigger: 'market_switch',
-                }),
-              }),
-            ],
-          }),
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+        StackActions.popTo('PerpsMarketDetails', {
+          market: mockMarketData[1],
+          source: 'perp_markets',
+          source_section: 'all_markets',
+          detailGenerationTrigger: 'market_switch',
         }),
       );
     });
@@ -1724,57 +1681,31 @@ describe('PerpsMarketListView', () => {
           replaceOnSelect: true,
         },
       });
+      mockNavigation.getState.mockReturnValue({
+        index: 1,
+        routes: [
+          {
+            key: 'details-btc',
+            name: 'PerpsMarketDetails',
+            params: { homeDroppedFromHistory: true },
+          },
+          { key: 'picker', name: 'PerpsMarketListView' },
+        ],
+      });
 
       renderWithProvider(<PerpsMarketListView />, { state: mockState });
 
       fireEvent.press(screen.getAllByTestId('market-row-ETH')[0]);
 
-      const stackReducer = mockNavigation.dispatch.mock.calls[0][0] as (state: {
-        key: string;
-        index: number;
-        routeNames: string[];
-        routes: { key: string; name: string; params?: object }[];
-        type: string;
-        stale: boolean;
-      }) => unknown;
-
-      expect(
-        stackReducer({
-          key: 'stack',
-          index: 1,
-          routeNames: ['PerpsMarketDetails', 'PerpsMarketListView'],
-          routes: [
-            {
-              key: 'details-btc',
-              name: 'PerpsMarketDetails',
-              params: {
-                market: mockMarketData[0],
-                homeDroppedFromHistory: true,
-              },
-            },
-            {
-              key: 'picker',
-              name: 'PerpsMarketListView',
-              params: { replaceOnSelect: true },
-            },
-          ],
-          type: 'stack',
-          stale: false,
-        }),
-      ).toEqual(
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'RESET',
+          type: 'POP_TO',
           payload: expect.objectContaining({
-            index: 0,
-            routes: [
-              expect.objectContaining({
-                name: 'PerpsMarketDetails',
-                params: expect.objectContaining({
-                  market: mockMarketData[1],
-                  homeDroppedFromHistory: true,
-                }),
-              }),
-            ],
+            name: 'PerpsMarketDetails',
+            params: expect.objectContaining({
+              market: mockMarketData[1],
+              homeDroppedFromHistory: true,
+            }),
           }),
         }),
       );

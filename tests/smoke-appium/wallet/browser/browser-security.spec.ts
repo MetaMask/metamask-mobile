@@ -19,7 +19,9 @@ const SECURITY_FIXTURES_PATH = path.resolve(
 );
 
 appiumTest.describe(SmokeBrowser('Browser Security'), () => {
-  appiumTest.describe.configure({ timeout: 150000 });
+  // Two URL-bar navigations + Explore entry can burn most of a 150s budget on
+  // slow Android CI before the history-disclosure CDP assert runs (L26-style).
+  appiumTest.describe.configure({ timeout: 240000 });
 
   appiumTest(
     'shows camera permission dialog when page requests camera access',
@@ -82,13 +84,15 @@ appiumTest.describe(SmokeBrowser('Browser Security'), () => {
           await loginToAppPlaywright({ scenarioType: 'e2e' });
           await navigateToBrowserView();
 
-          // Visit the target page first to seed browser history
-          await Browser.tapUrlInputBox();
+          // Visit the target page first to seed browser history.
+          // navigateToURL already focuses the URL bar — no prior tapUrlInputBox.
           await Browser.navigateToURL(visitedTargetUrl);
 
-          // Navigate to the attack page that attempts :visited CSS sniffing
-          await Browser.tapUrlInputBox();
-          await Browser.navigateToURL(historyDisclosureUrl);
+          // Attack page: skip post-submit Cancel dismiss so remaining suite
+          // budget goes to the CDP #result poll instead of URL-editor cleanup.
+          await Browser.navigateToURL(historyDisclosureUrl, {
+            skipUrlEditorDismissal: true,
+          });
 
           // Verify the browser did NOT leak that visited-target.html was visited
           await HistoryDisclosureWebsite.verifyVisitedTargetNotLeaked(

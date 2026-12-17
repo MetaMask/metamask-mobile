@@ -144,6 +144,45 @@ describe('MarketStandardCard', () => {
     ).toHaveStyle({ width: '0%' });
   });
 
+  it('shows a dash and no quote bar for the empty-book Ask Price of 1', () => {
+    const market = createMarket({
+      outcomes: [
+        createOutcome('yes', '1', 'Dodgers'),
+        createOutcome('no', '0.5'),
+      ],
+    });
+
+    renderMarketCard(market);
+
+    expect(
+      screen.queryByTestId(MarketStandardCardTestIds.line(market.id, 'yes')),
+    ).not.toBeOnTheScreen();
+    const yesButton = screen.getByTestId(
+      MarketStandardCardTestIds.yesButton(market.id),
+    );
+    expect(yesButton).toHaveTextContent('-');
+    expect(yesButton.props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true }),
+    );
+    expect(
+      screen.getByLabelText('Dodgers, Yes price unavailable'),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps sub-cent and near-one Ask Prices open', () => {
+    const market = createMarket({
+      outcomes: [
+        createOutcome('yes', '0.003', 'Dodgers'),
+        createOutcome('no', '0.999'),
+      ],
+    });
+
+    renderMarketCard(market);
+
+    expect(screen.getByText('<1¢')).toBeOnTheScreen();
+    expect(screen.getByText('>99¢')).toBeOnTheScreen();
+  });
+
   it('shows a dash and no quote bar for a missing Ask Price', () => {
     const market = createMarket({
       outcomes: [
@@ -160,7 +199,7 @@ describe('MarketStandardCard', () => {
     expect(
       screen.queryByTestId(MarketStandardCardTestIds.line(market.id, 'no')),
     ).not.toBeOnTheScreen();
-    expect(screen.getAllByText('—')).toHaveLength(2);
+    expect(screen.getAllByText('-')).toHaveLength(2);
   });
 
   it('finds Outcomes by side when the backend tuple order changes', () => {

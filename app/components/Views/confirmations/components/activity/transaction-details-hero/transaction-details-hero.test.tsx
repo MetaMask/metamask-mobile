@@ -174,6 +174,8 @@ describe('TransactionDetailsHero', () => {
 
   it.each([
     TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterWithdraw,
     TransactionType.predictDeposit,
     TransactionType.predictKalshiDeposit,
   ])('renders fiat (not mUSD) for %s with targetFiat', (type) => {
@@ -346,11 +348,14 @@ describe('TransactionDetailsHero', () => {
       expect(getAllByTestId('money-account-icon').length).toBeGreaterThan(0);
     });
 
-    it('renders two-asset hero for perpsDeposit with fiat amounts', () => {
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+    ])('renders two-asset hero for %s with fiat amounts', (type) => {
       useTransactionDetailsMock.mockReturnValue({
         transactionMeta: {
           ...TRANSACTION_META_MOCK,
-          type: TransactionType.perpsDeposit,
+          type,
           metamaskPay: {
             tokenAddress: TOKEN_ADDRESS_MOCK,
             chainId: CHAIN_ID_MOCK,
@@ -562,11 +567,14 @@ describe('TransactionDetailsHero', () => {
       expect(queryByText('You received')).toBeNull();
     });
 
-    it('renders two-asset hero for perpsWithdraw with fiat amounts', () => {
+    it.each([
+      TransactionType.perpsWithdraw,
+      TransactionType.perpsLighterWithdraw,
+    ])('renders two-asset hero for %s with fiat amounts', (type) => {
       useTransactionDetailsMock.mockReturnValue({
         transactionMeta: {
           ...TRANSACTION_META_MOCK,
-          type: TransactionType.perpsWithdraw,
+          type,
           metamaskPay: {
             tokenAddress: TOKEN_ADDRESS_MOCK,
             chainId: CHAIN_ID_MOCK,

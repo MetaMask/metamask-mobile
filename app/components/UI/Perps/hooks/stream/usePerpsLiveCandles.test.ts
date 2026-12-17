@@ -492,6 +492,36 @@ describe('usePerpsLiveCandles', () => {
     expect(result.current.candleData).toBeNull();
   });
 
+  it('clears the stream error when candles resume on the same subscription', () => {
+    let capturedCallback: (data: CandleData) => void = jest.fn();
+    let capturedOnError: (err: Error) => void = jest.fn();
+    mockCandleSubscribe.mockImplementation((params) => {
+      capturedCallback = params.callback;
+      capturedOnError = params.onError;
+      return jest.fn();
+    });
+    const { result } = renderHook(() =>
+      usePerpsLiveCandles({
+        symbol: 'BTC',
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+      }),
+    );
+
+    act(() => {
+      capturedOnError(new Error('candle stream dropped'));
+    });
+    expect(result.current.error?.message).toBe('candle stream dropped');
+
+    act(() => {
+      capturedCallback(mockCandleData);
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.candleData).toEqual(mockCandleData);
+    expect(mockCandleSubscribe).toHaveBeenCalledTimes(1);
+  });
+
   it('does not fetch more history when symbol is empty', async () => {
     mockCandleSubscribe.mockReturnValue(jest.fn());
 
@@ -510,6 +540,33 @@ describe('usePerpsLiveCandles', () => {
     expect(mockFetchHistoricalCandles).not.toHaveBeenCalled();
     expect(result.current.isLoadingMore).toBe(false);
   });
+
+  it.each(['hyperliquid', 'lighter'] as const)(
+    'fetches history from the %s venue for a chart pinned to it',
+    async (providerId) => {
+      mockCandleSubscribe.mockReturnValue(jest.fn());
+      mockFetchHistoricalCandles.mockResolvedValue(undefined);
+      const { result } = renderHook(() =>
+        usePerpsLiveCandles({
+          symbol: 'BTC',
+          providerId,
+          interval: CandlePeriod.OneHour,
+          duration: TimeDuration.OneDay,
+        }),
+      );
+
+      await act(async () => {
+        await result.current.fetchMoreHistory();
+      });
+
+      expect(mockFetchHistoricalCandles).toHaveBeenCalledWith(
+        'BTC',
+        CandlePeriod.OneHour,
+        TimeDuration.OneDay,
+        providerId,
+      );
+    },
+  );
 
   it('fetches more historical candles successfully', async () => {
     mockCandleSubscribe.mockReturnValue(jest.fn());

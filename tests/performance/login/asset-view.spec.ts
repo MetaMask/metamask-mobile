@@ -22,7 +22,7 @@ perfTest.describe(
         await loginToAppPlaywright();
 
         const assetViewScreen = new TimerHelper(
-          'Time since the user clicks on the asset view button until the user sees the token overview screen',
+          'Token tap → Token overview',
           { ios: 6000, android: 4000 },
           currentDeviceDetails.platform,
         );

@@ -15,6 +15,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import type { PredictMarket, PredictOutcome } from '../../types';
 import type { PredictNavigationParamList } from '../../types/navigation';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
+import { formatPercentage } from '../../utils/format';
 
 interface PredictMarketCardProps {
   market: PredictMarket;
@@ -26,10 +27,8 @@ const MAX_OUTCOMES_DISPLAYED = 2;
 /**
  * Format price as percentage (e.g., 0.55 -> "55%")
  */
-const formatPrice = (price: number): string => {
-  const pct = Math.round(price * 100);
-  return `${pct}%`;
-};
+const formatPrice = (price: number): string =>
+  formatPercentage(Math.round(price * 100));
 
 /**
  * OutcomeRow - Single outcome row with image, name, and percentage

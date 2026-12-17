@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import type {
@@ -12,7 +12,11 @@ import type {
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
 import type { RootState } from '../../../../../../reducers';
+import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
+import { selectIsSignedIn } from '../../../../../../selectors/identity';
+import { selectBasicFunctionalityEnabled } from '../../../../../../selectors/settings';
 import {
   selectKycProviderFlowStatus,
   selectKycSessionStatus,
@@ -22,6 +26,8 @@ import {
   selectSelectedVbaWalletAddress,
   selectUsableVbaAutoramp,
 } from '../../../../../../selectors/rampsController';
+import { VBA_KYC_VENDOR } from '../constants';
+import { shouldShowVbaSplashForState } from './useVbaOnboardingRouting';
 import { useVbaEligibility } from './useVbaEligibility';
 import { hasVbaWalletEvidence } from '../vbaWalletEvidence';
 import { hasAcceptedVbaVendorTerms } from '../vbaVendorTermsStorage';
@@ -506,5 +512,112 @@ export const useVbaHomeCardRefresh = (): void => {
       });
       return undefined;
     }, [isEligible, walletAddress]),
+  );
+};
+
+/** Wallets that returned null (404) from account discovery this app session. */
+const noSessionDiscoveryWallets = new Set<string>();
+
+/** In-flight discovery requests keyed by normalized wallet address. */
+const inFlightDiscoveryByWallet = new Map<
+  string,
+  Promise<KycSessionStatus | null>
+>();
+
+/** Clears module-level account discovery caches between unit tests. */
+export const resetVbaAccountDiscoveryForTests = (): void => {
+  noSessionDiscoveryWallets.clear();
+  inFlightDiscoveryByWallet.clear();
+};
+
+/**
+ * Checks whether an eligible user whose local splash gate is still open
+ * already has a server-side Iron KYC session (for example after a reinstall).
+ * A returned session marks `vbaSplashSeen` so the first-time splash is skipped.
+ * A null (404) response is remembered per wallet for this app session so
+ * repeat Money home focuses do not resend. Errors are ignored and retry on the
+ * next focus.
+ */
+export const useVbaAccountDiscovery = (): void => {
+  const { isEligible } = useVbaEligibility();
+  const networkTier = useNetworkTier();
+  const walletAddress = useSelector(selectSelectedVbaWalletAddress);
+  const isUnlocked = useSelector(selectIsUnlocked);
+  const isSignedIn = useSelector(selectIsSignedIn);
+  const isBasicFunctionalityEnabled = useSelector(
+    selectBasicFunctionalityEnabled,
+  );
+  const store = useStore<RootState>();
+  const networkTierRef = useRef(networkTier);
+  networkTierRef.current = networkTier;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (
+        !isEligible ||
+        !walletAddress ||
+        !isUnlocked ||
+        !isSignedIn ||
+        !isBasicFunctionalityEnabled ||
+        networkTierRef.current === 'NONE'
+      ) {
+        return undefined;
+      }
+
+      const normalizedWallet = walletAddress.toLowerCase();
+      if (noSessionDiscoveryWallets.has(normalizedWallet)) {
+        return undefined;
+      }
+
+      if (!shouldShowVbaSplashForState(store.getState())) {
+        return undefined;
+      }
+
+      let cancelled = false;
+      let request = inFlightDiscoveryByWallet.get(normalizedWallet);
+      if (!request) {
+        const pendingRequest =
+          Engine.context.KycController.getSessionStatusForVendor(
+            VBA_KYC_VENDOR,
+          );
+        const clearInFlight = (): void => {
+          if (
+            inFlightDiscoveryByWallet.get(normalizedWallet) === pendingRequest
+          ) {
+            inFlightDiscoveryByWallet.delete(normalizedWallet);
+          }
+        };
+        pendingRequest.then(clearInFlight, clearInFlight);
+        inFlightDiscoveryByWallet.set(normalizedWallet, pendingRequest);
+        request = pendingRequest;
+      }
+
+      request
+        .then((session) => {
+          if (cancelled) {
+            return;
+          }
+          if (session) {
+            store.dispatch(setVbaSplashSeen(true));
+            return;
+          }
+          noSessionDiscoveryWallets.add(normalizedWallet);
+        })
+        .catch(() => {
+          // Opportunistic lookup: stay silent on transient errors and retry on
+          // the next focus.
+        });
+
+      return (): void => {
+        cancelled = true;
+      };
+    }, [
+      isBasicFunctionalityEnabled,
+      isEligible,
+      isSignedIn,
+      isUnlocked,
+      store,
+      walletAddress,
+    ]),
   );
 };

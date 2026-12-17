@@ -6,7 +6,7 @@ import type Engine from '../../../app/core/Engine';
 import {
   CollectiblesLayout,
   collectiblesRoutes,
-} from '../../../app/components/UI/Collectibles';
+} from '#app/features/Collectibles';
 import Homepage from '../../../app/components/Views/Homepage/Homepage';
 import { createEngineStateHarness } from '../helpers/createEngineStateHarness';
 import { initialStateCollectibles } from '../presets/collectibles';
@@ -22,7 +22,7 @@ export const renderHomepageWithCollectibles = (
   }
   return renderScreenWithRoutes(
     Homepage,
-    { name: Routes.WALLET_VIEW },
+    { name: Routes.WALLET.HOME },
     [{ name: collectiblesRoutes.root, Component: CollectiblesLayout }],
     { state: state.build() },
   );

@@ -11,7 +11,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import type { PredictDecimal, PredictOrderPreview } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatContractCount } from '../../../utils/formatShares';
-import { formatUsd } from '../../../utils/formatUsd';
+import { formatFeeUsd, formatUsd } from '../../../utils/formatUsd';
 
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
 
@@ -135,7 +135,7 @@ export const OrderDetailsRows = ({
               description={strings(
                 'predict.fee_summary.metamask_fee_description',
               )}
-              amount={formatUsd(metamaskFee.amount)}
+              amount={formatFeeUsd(metamaskFee.amount)}
               testID={PredictOrderFlowTestIds.DETAILS_METAMASK_FEE}
             />
           ) : null}
@@ -145,7 +145,7 @@ export const OrderDetailsRows = ({
               description={strings(
                 'predict.fee_summary.exchange_fee_description',
               )}
-              amount={formatUsd(exchangeFee.amount)}
+              amount={formatFeeUsd(exchangeFee.amount)}
               testID={PredictOrderFlowTestIds.DETAILS_EXCHANGE_FEE}
             />
           ) : null}
@@ -153,7 +153,7 @@ export const OrderDetailsRows = ({
       ) : (
         <FeeRow
           title={strings('predict_next.order_preview.fees')}
-          amount={formatUsd(preview.fee)}
+          amount={formatFeeUsd(preview.fee)}
           testID={PredictOrderFlowTestIds.DETAILS_FEES}
         />
       )}

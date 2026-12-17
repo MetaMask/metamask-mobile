@@ -7,16 +7,23 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, type TextLayoutEvent } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  type TextLayoutEvent,
+} from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { selectAiSocialCommentTranslationEnabled } from '../../../../selectors/featureFlagController/socialCommentTranslation';
+import { normalizeLanguageCode } from '../../../../selectors/preferencesController';
+import { useUserLanguage } from '../hooks/useUserLanguage';
 import type { SocialV1FeedPost } from '../types';
 import { translateComment } from '../translateComment';
+import { shouldShowTranslateButton } from '../utils/commentLanguage';
 import { stripKlipyGifUrls } from '../utils/klipyGifComment';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
 
-const ENGLISH = 'en';
+const DEFAULT_LANGUAGE = 'en';
 
 /** Feed captions collapse after this many lines. */
 const FEED_COMMENT_PREVIEW_LINES = 4;
@@ -86,7 +93,12 @@ const FeedCommentBody = ({ text }: { text: string }) => {
   );
 };
 
-type TranslationPhase = 'idle' | 'pending' | 'translated' | 'failed';
+type TranslationPhase =
+  | 'idle'
+  | 'pending'
+  | 'translated'
+  | 'alreadyInTarget'
+  | 'failed';
 
 interface TranslationState {
   identity: string;
@@ -96,11 +108,24 @@ interface TranslationState {
 }
 
 /**
- * Shown under every saved Call, including English.
+ * Shown under a saved Call when the comment has translatable text whose
+ * detected language differs from the user's normalized language.
  * A pending composer post stays as written until the Call exists on the server.
  */
-export const showsTranslationControl = (post: SocialV1FeedPost): boolean =>
-  Boolean(post.item.comment && post.commentId && !post.isPending);
+export const showsTranslationControl = (
+  post: SocialV1FeedPost,
+  userLanguage: string = DEFAULT_LANGUAGE,
+): boolean =>
+  Boolean(
+    post.item.comment &&
+      post.commentId &&
+      !post.isPending &&
+      shouldShowTranslateButton({
+        commentText: post.item.comment,
+        sourceLanguage: post.sourceLanguage,
+        userLanguage,
+      }),
+  );
 
 const TranslationAction = ({
   label,
@@ -138,17 +163,32 @@ const TranslationStatus = ({
   canShowOriginal: boolean;
   showsOriginal: boolean;
 }) => {
+  if (phase === 'alreadyInTarget') {
+    return null;
+  }
+
   if (phase === 'pending') {
     return (
-      <Text
-        variant={TextVariant.BodySm}
-        color={TextColor.TextAlternative}
+      <Box
+        className="flex-row items-center gap-1"
         accessibilityLiveRegion="polite"
         accessibilityState={{ busy: true }}
-        testID={`${SocialFeedPostShellSelectorsIDs.TRANSLATING}-${postId}`}
       >
-        {strings('social_leaderboard.translation.translating')}
-      </Text>
+        <ActivityIndicator
+          size="small"
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+        <Text
+          variant={TextVariant.BodySm}
+          color={TextColor.TextAlternative}
+          accessibilityState={{ busy: true }}
+          testID={`${SocialFeedPostShellSelectorsIDs.TRANSLATING}-${postId}`}
+        >
+          {strings('social_leaderboard.translation.translating')}
+        </Text>
+      </Box>
     );
   }
 
@@ -161,6 +201,7 @@ const TranslationStatus = ({
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
+          accessibilityRole="alert"
           testID={`${SocialFeedPostShellSelectorsIDs.TRANSLATION_FAILED}-${postId}`}
         >
           {strings('social_leaderboard.translation.failed')}
@@ -203,7 +244,7 @@ const TranslationStatus = ({
         accessibilityLiveRegion="polite"
         testID={`${SocialFeedPostShellSelectorsIDs.TRANSLATED}-${postId}`}
       >
-        {strings('social_leaderboard.translation.translated_to_english')}
+        {strings('social_leaderboard.translation.translated')}
       </Text>
     );
   }
@@ -217,12 +258,28 @@ const TranslationStatus = ({
   );
 };
 
-const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
+export interface SocialFeedPostTranslationProps {
+  post: SocialV1FeedPost;
+  /**
+   * User's normalized ISO 639-1 language code. When omitted, reads live
+   * locale from `useUserLanguage`.
+   */
+  userLanguage?: string;
+}
+
+const SocialFeedPostTranslation = ({
+  post,
+  userLanguage,
+}: SocialFeedPostTranslationProps) => {
   const translationEnabled = useSelector(
     selectAiSocialCommentTranslationEnabled,
   );
+  const selectedUserLanguage = useUserLanguage();
+  const targetLanguage =
+    normalizeLanguageCode(userLanguage ?? selectedUserLanguage) ??
+    DEFAULT_LANGUAGE;
   const comment = post.item.comment ?? '';
-  const identity = JSON.stringify([post.commentId, comment]);
+  const identity = JSON.stringify([post.commentId, comment, targetLanguage]);
   const [translation, setTranslation] = useState<TranslationState>({
     identity,
     phase: 'idle',
@@ -245,7 +302,7 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
       : comment;
 
   useEffect(() => {
-    if (phase === 'idle') {
+    if (phase === 'idle' || phase === 'alreadyInTarget') {
       return;
     }
     const announcement =
@@ -256,7 +313,7 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
           : showsOriginal
             ? visibleComment
             : `${visibleComment} ${strings(
-                'social_leaderboard.translation.translated_to_english',
+                'social_leaderboard.translation.translated',
               )}`;
     AccessibilityInfo.announceForAccessibility(announcement);
   }, [phase, showsOriginal, visibleComment]);
@@ -276,12 +333,13 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
       return;
     }
 
-    const cached = stripKlipyGifUrls(post.translations?.[ENGLISH]) || null;
+    const cached =
+      stripKlipyGifUrls(post.translations?.[targetLanguage]) || null;
     if (cached) {
       setTranslation({
         identity,
-        phase: 'translated',
-        translatedText: cached,
+        phase: cached === comment ? 'alreadyInTarget' : 'translated',
+        translatedText: cached === comment ? null : cached,
         showsOriginal: false,
       });
       return;
@@ -295,7 +353,7 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
       translatedText: null,
       showsOriginal: false,
     });
-    translateComment({ commentId, targetLanguage: ENGLISH })
+    translateComment({ commentId, targetLanguage })
       .then((result) => {
         if (requestId.current !== id || currentIdentity.current !== identity) {
           return;
@@ -309,12 +367,30 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
           });
           return;
         }
-        const rawTranslation = result.translations[ENGLISH];
+        const rawTranslation = result.translations[targetLanguage];
+        if (rawTranslation == null) {
+          setTranslation({
+            identity,
+            phase: 'alreadyInTarget',
+            translatedText: null,
+            showsOriginal: false,
+          });
+          return;
+        }
         const translated = stripKlipyGifUrls(rawTranslation) || null;
-        if (rawTranslation && !translated) {
+        if (!translated) {
           setTranslation({
             identity,
             phase: 'failed',
+            translatedText: null,
+            showsOriginal: false,
+          });
+          return;
+        }
+        if (translated === comment) {
+          setTranslation({
+            identity,
+            phase: 'alreadyInTarget',
             translatedText: null,
             showsOriginal: false,
           });
@@ -353,7 +429,7 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
         key={`${post.id}:${visibleComment}`}
         text={visibleComment}
       />
-      {translationEnabled && showsTranslationControl(post) ? (
+      {translationEnabled && showsTranslationControl(post, targetLanguage) ? (
         <TranslationStatus
           phase={phase}
           onTranslate={onTranslate}

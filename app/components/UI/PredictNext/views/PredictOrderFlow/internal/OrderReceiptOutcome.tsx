@@ -17,7 +17,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import type { PredictOrderReceipt } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatContractCount } from '../../../utils/formatShares';
-import { formatUsd } from '../../../utils/formatUsd';
+import { formatFeeUsd, formatUsd } from '../../../utils/formatUsd';
 
 import { OrderDataRow } from './OrderDataRow';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
@@ -37,80 +37,129 @@ const StatusIcon = ({ iconName, color, background }: StatusIconProps) => (
   </Box>
 );
 
+/** The heading of a resolved receipt, also announced when an unresolved
+ * Order reaches it. Unresolved statuses share the reconciling title. */
+export const getReceiptTitle = (receipt: PredictOrderReceipt): string => {
+  const isSell = receipt.action === 'sell';
+  switch (receipt.status) {
+    case 'filled':
+      return strings(
+        isSell
+          ? 'predict_next.order_receipt.sell_filled_title'
+          : 'predict_next.order_receipt.filled_title',
+      );
+    case 'partially_filled':
+      return strings(
+        isSell
+          ? 'predict_next.order_receipt.sell_partial_title'
+          : 'predict_next.order_receipt.partial_title',
+      );
+    case 'not_filled':
+      return strings('predict_next.order_receipt.not_filled_title');
+    case 'rejected':
+      return strings('predict_next.order_receipt.rejected_title');
+    case 'needs_manual_review':
+      return strings('predict_next.order_receipt.needs_review_title');
+    case 'pending':
+    case 'submitted':
+    case 'reconciliation_required':
+      return strings('predict_next.order_receipt.reconciling_title');
+  }
+  const unhandledStatus: never = receipt.status;
+  throw new Error(
+    `Unhandled Predict order receipt status: ${String(unhandledStatus)}`,
+  );
+};
+
 /** The execution values the Venue reported, rendered only when reported.
  * Fill fields are projected as fixed-point decimal strings, identical
  * across actions; only the spend and proceeds rows are action-specific. */
-const FillRows = ({ receipt }: { receipt: PredictOrderReceipt }) => (
-  <>
-    {receipt.filledContracts !== null && (
-      <OrderDataRow
-        label={strings('predict_next.order_receipt.filled_contracts')}
-        value={formatContractCount(receipt.filledContracts)}
-        testID={PredictOrderFlowTestIds.FILLED_CONTRACTS}
-      />
-    )}
-    {receipt.averageFillPrice !== null && (
-      <OrderDataRow
-        label={strings('predict_next.order_receipt.average_fill_price')}
-        value={formatCents(receipt.averageFillPrice)}
-        testID={PredictOrderFlowTestIds.AVERAGE_FILL_PRICE}
-      />
-    )}
-    {receipt.fee !== null && (
-      <OrderDataRow
-        label={strings('predict_next.order_preview.fee')}
-        value={formatUsd(receipt.fee)}
-        testID={PredictOrderFlowTestIds.FEE}
-      />
-    )}
-    {receipt.action === 'buy' ? (
-      <>
-        {receipt.actualSpend !== null && (
-          <OrderDataRow
-            label={strings('predict_next.order_receipt.actual_spend')}
-            value={formatUsd(receipt.actualSpend)}
-            testID={PredictOrderFlowTestIds.ACTUAL_SPEND}
-            bold
-          />
-        )}
-        {receipt.payoutExposure !== null && (
-          <OrderDataRow
-            label={strings('predict_next.order_receipt.payout_exposure')}
-            value={formatUsd(receipt.payoutExposure)}
-            valueColor={TextColor.SuccessDefault}
-            testID={PredictOrderFlowTestIds.PAYOUT_EXPOSURE}
-          />
-        )}
-      </>
-    ) : (
-      // What was sold and what it credited, never a profit figure.
-      <>
-        {receipt.actualProceeds !== null && (
-          <OrderDataRow
-            label={strings('predict_next.order_preview.proceeds')}
-            value={formatUsd(receipt.actualProceeds)}
-            testID={PredictOrderFlowTestIds.PROCEEDS}
-          />
-        )}
-        {receipt.netProceeds !== null && (
-          <OrderDataRow
-            label={strings('predict_next.order_preview.net_proceeds')}
-            value={formatUsd(receipt.netProceeds)}
-            testID={PredictOrderFlowTestIds.NET_PROCEEDS}
-            bold
-          />
-        )}
-      </>
-    )}
-  </>
-);
+const FillRows = ({
+  receipt,
+}: {
+  receipt: PredictOrderReceipt;
+}): React.JSX.Element => {
+  const fee =
+    receipt.action === 'buy' ? receipt.chargedFee : (receipt.fee ?? undefined);
+
+  return (
+    <>
+      {receipt.filledContracts !== null && (
+        <OrderDataRow
+          label={strings('predict_next.order_receipt.filled_contracts')}
+          value={formatContractCount(receipt.filledContracts)}
+          testID={PredictOrderFlowTestIds.FILLED_CONTRACTS}
+        />
+      )}
+      {receipt.averageFillPrice !== null && (
+        <OrderDataRow
+          label={strings('predict_next.order_receipt.average_fill_price')}
+          value={formatCents(receipt.averageFillPrice)}
+          testID={PredictOrderFlowTestIds.AVERAGE_FILL_PRICE}
+        />
+      )}
+      {fee !== undefined && (
+        <OrderDataRow
+          label={strings('predict_next.order_preview.fee')}
+          value={formatFeeUsd(fee)}
+          testID={PredictOrderFlowTestIds.FEE}
+        />
+      )}
+      {receipt.action === 'buy' ? (
+        <>
+          {receipt.actualDebit !== undefined && (
+            <OrderDataRow
+              label={strings('predict_next.order_receipt.actual_spend')}
+              value={formatUsd(receipt.actualDebit)}
+              testID={PredictOrderFlowTestIds.ACTUAL_SPEND}
+              bold
+            />
+          )}
+          {receipt.payoutExposure !== null && (
+            <OrderDataRow
+              label={strings('predict_next.order_receipt.payout_exposure')}
+              value={formatUsd(receipt.payoutExposure)}
+              valueColor={TextColor.SuccessDefault}
+              testID={PredictOrderFlowTestIds.PAYOUT_EXPOSURE}
+            />
+          )}
+        </>
+      ) : (
+        // What was sold and what it credited, never a profit figure.
+        <>
+          {receipt.actualProceeds !== null && (
+            <OrderDataRow
+              label={strings('predict_next.order_preview.proceeds')}
+              value={formatUsd(receipt.actualProceeds)}
+              testID={PredictOrderFlowTestIds.PROCEEDS}
+            />
+          )}
+          {receipt.netProceeds !== null && (
+            <OrderDataRow
+              label={strings('predict_next.order_preview.net_proceeds')}
+              value={formatUsd(receipt.netProceeds)}
+              testID={PredictOrderFlowTestIds.NET_PROCEEDS}
+              bold
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+};
+
+/** What the last manual check found: nothing new, or no answer at all. */
+export interface OrderCheckStatus {
+  message: string;
+  testID: string;
+}
 
 interface OrderReconcilingOutcomeProps {
   isRechecking: boolean;
   /** Keep checking is disabled; leaving never is. */
   areActionsDisabled?: boolean;
-  /** Why the last manual check said nothing new. */
-  checkFailureMessage?: string;
+  /** What the last manual check found, until the Order resolves. */
+  checkStatus?: OrderCheckStatus;
   onKeepChecking: () => void;
   onDone: () => void;
 }
@@ -124,7 +173,7 @@ interface OrderReconcilingOutcomeProps {
 export const OrderReconcilingOutcome = ({
   isRechecking,
   areActionsDisabled = false,
-  checkFailureMessage,
+  checkStatus,
   onKeepChecking,
   onDone,
 }: OrderReconcilingOutcomeProps): React.JSX.Element => (
@@ -145,16 +194,16 @@ export const OrderReconcilingOutcome = ({
       color={TextColor.TextAlternative}
       className="text-center"
     >
-      {strings('predict_next.order_receipt.reconciling_description')}
+      {strings('predict_next.order_receipt.reconciling_sheet_description')}
     </Text>
-    {checkFailureMessage ? (
+    {checkStatus ? (
       <Text
         variant={TextVariant.BodySm}
         color={TextColor.TextAlternative}
         className="text-center"
-        testID={PredictOrderFlowTestIds.CHECK_FAILED}
+        testID={checkStatus.testID}
       >
-        {checkFailureMessage}
+        {checkStatus.message}
       </Text>
     ) : null}
     <Box className="w-full gap-2">
@@ -240,8 +289,8 @@ interface OrderReceiptOutcomeProps {
   /** The sheet is stale: re-quote and keep-checking are disabled. The
    * service keeps observing the operation either way. */
   areActionsDisabled?: boolean;
-  /** Why the last manual check of an unresolved receipt said nothing new. */
-  checkFailureMessage?: string;
+  /** What the last manual check of an unresolved receipt found. */
+  checkStatus?: OrderCheckStatus;
   onKeepChecking: () => void;
   onRequote: () => void;
   onDone: () => void;
@@ -269,7 +318,7 @@ export const OrderReceiptOutcome = ({
   quotedPrice,
   isRechecking,
   areActionsDisabled = false,
-  checkFailureMessage,
+  checkStatus,
   onKeepChecking,
   onRequote,
   onDone,
@@ -301,15 +350,7 @@ export const OrderReceiptOutcome = ({
             background="bg-success-muted"
           />
           <Text variant={TextVariant.HeadingSm}>
-            {strings(
-              isPartial
-                ? isSell
-                  ? 'predict_next.order_receipt.sell_partial_title'
-                  : 'predict_next.order_receipt.partial_title'
-                : isSell
-                  ? 'predict_next.order_receipt.sell_filled_title'
-                  : 'predict_next.order_receipt.filled_title',
-            )}
+            {getReceiptTitle(receipt)}
           </Text>
           {isPartial && (
             <Text
@@ -371,7 +412,7 @@ export const OrderReceiptOutcome = ({
             background="bg-warning-muted"
           />
           <Text variant={TextVariant.HeadingSm}>
-            {strings('predict_next.order_receipt.not_filled_title')}
+            {getReceiptTitle(receipt)}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
@@ -409,7 +450,7 @@ export const OrderReceiptOutcome = ({
             background="bg-error-muted"
           />
           <Text variant={TextVariant.HeadingSm}>
-            {strings('predict_next.order_receipt.rejected_title')}
+            {getReceiptTitle(receipt)}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
@@ -452,7 +493,7 @@ export const OrderReceiptOutcome = ({
             accessibilityRole="header"
             testID={PredictOrderFlowTestIds.RECEIPT_NEEDS_REVIEW_TITLE}
           >
-            {strings('predict_next.order_receipt.needs_review_title')}
+            {getReceiptTitle(receipt)}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
@@ -480,7 +521,7 @@ export const OrderReceiptOutcome = ({
         <OrderReconcilingOutcome
           isRechecking={isRechecking}
           areActionsDisabled={areActionsDisabled}
-          checkFailureMessage={checkFailureMessage}
+          checkStatus={checkStatus}
           onKeepChecking={onKeepChecking}
           onDone={onDone}
         />

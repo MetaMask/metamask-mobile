@@ -9,6 +9,7 @@ import {
   type TPSLTrackingData,
 } from '@metamask/perps-controller';
 import usePerpsToasts from './usePerpsToasts';
+import { useWatchOnlyGuard } from '../../../hooks/useWatchOnlyGuard';
 import {
   isNoPositionFoundError,
   translatePerpsError,
@@ -45,6 +46,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
   const stream = usePerpsStream();
 
   const { showToast, PerpsToastOptions } = usePerpsToasts();
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
 
   const handleUpdateTPSL = useCallback(
     async (
@@ -53,6 +55,9 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
       stopLossPrice: string | undefined,
       trackingData?: TPSLTrackingData,
     ): Promise<{ success: boolean }> => {
+      if (guardWatchOnly()) {
+        return { success: false };
+      }
       setIsUpdating(true);
       DevLogger.log('usePerpsTPSLUpdate: Setting isUpdating to true');
 
@@ -230,6 +235,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
     },
     [
       updatePositionTPSL,
+      guardWatchOnly,
       showToast,
       PerpsToastOptions.positionManagement.tpsl,
       PerpsToastOptions.positionManagement.closePosition,

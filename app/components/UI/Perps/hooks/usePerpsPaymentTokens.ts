@@ -14,6 +14,7 @@ import {
   type PerpsToken,
 } from '@metamask/perps-controller';
 import { usePerpsNetwork } from './index';
+import { formatPerpsUsdCents } from '../utils/formatUtils';
 import {
   readMaxAvailableToTradeUsd,
   usePerpsLiveAvailableToTrade,
@@ -85,7 +86,7 @@ export function usePerpsPaymentTokens(symbol?: string): PerpsToken[] {
       image: USDC_TOKEN_ICON_URL,
       ...(hyperliquidBalance !== undefined && {
         balance: (hyperliquidBalance * 1e6).toString(),
-        balanceFiat: `$${hyperliquidBalance.toFixed(2)}`,
+        balanceFiat: formatPerpsUsdCents(hyperliquidBalance),
       }),
     };
 

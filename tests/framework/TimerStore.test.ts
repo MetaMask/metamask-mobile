@@ -9,7 +9,7 @@ describe('TimerStore.excludeFromActiveTimers', () => {
     TimerStore.resetTimers();
   });
 
-  it('moves the start of running timers forward', () => {
+  it('moves the start of running timers forward without shifting wallStart', () => {
     TimerStore.createTimer('running');
     TimerStore.startTimer('running');
     const start = TimerStore.getTimer('running').start as number;
@@ -18,6 +18,17 @@ describe('TimerStore.excludeFromActiveTimers', () => {
 
     expect(adjusted).toBe(1);
     expect(TimerStore.getTimer('running').start).toBe(start + 1_500);
+    expect(TimerStore.getTimer('running').wallStart).toBe(start);
+  });
+
+  it('skips networkOnly timers in hasActiveTimer and excludeFromActiveTimers', () => {
+    TimerStore.createTimer('net-only', { networkOnly: true });
+    TimerStore.startTimer('net-only');
+    const start = TimerStore.getTimer('net-only').start as number;
+
+    expect(TimerStore.hasActiveTimer()).toBe(false);
+    expect(TimerStore.excludeFromActiveTimers(1_500)).toBe(0);
+    expect(TimerStore.getTimer('net-only').start).toBe(start);
   });
 
   it('leaves stopped and never-started timers untouched', () => {

@@ -13,7 +13,8 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, { memo, useCallback, useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView } from 'react-native';
+import { Pressable } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { useSelector } from 'react-redux';
 import {
   SafeAreaView,
@@ -36,7 +37,6 @@ import PredictRegTimeInfoSheet from './PredictRegTimeInfoSheet';
 import { useGameDetailsTabs } from '../../hooks/useGameDetailsTabs';
 import { usePredictGame } from '../../hooks/usePredictGame';
 import { PredictGameDetailsContentProps } from './PredictGameDetailsContent.types';
-import { useTheme } from '../../../../../util/theme';
 import { PredictMarketDetailsSelectorsIDs } from '../../Predict.testIds';
 import { PREDICT_GAME_DETAILS_CONTENT_TEST_IDS } from './PredictGameDetailsContent.testIds';
 
@@ -49,6 +49,7 @@ const PredictGameDetailsContentComponent: React.FC<
   onBack,
   onRefresh,
   refreshing,
+  updatedAnnouncement,
   onBetPress,
   onClaimPress,
   claimableAmount = 0,
@@ -57,7 +58,6 @@ const PredictGameDetailsContentComponent: React.FC<
   nonRegTimeSportsMarketTypes = [],
 }) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
 
@@ -187,19 +187,16 @@ const PredictGameDetailsContentComponent: React.FC<
         />
       </Box>
 
-      <ScrollView
-        testID={PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW}
-        style={tw.style('flex-1')}
-        contentContainerStyle={tw.style('pb-4')}
-        stickyHeaderIndices={stickyHeaderIndices}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary.default}
-            colors={[colors.primary.default]}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        updatedAnnouncement={updatedAnnouncement}
+        scrollViewProps={{
+          testID: PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW,
+          style: tw.style('flex-1'),
+          contentContainerStyle: tw.style('pb-4'),
+          stickyHeaderIndices,
+        }}
       >
         <Box className="px-4 py-2">
           <PredictSportScoreboard
@@ -249,7 +246,7 @@ const PredictGameDetailsContentComponent: React.FC<
           nonRegTimeSportsMarketTypes={nonRegTimeSportsMarketTypes}
           onRegTimeInfoPress={handleRegTimeInfoPress}
         />
-      </ScrollView>
+      </PullToRefreshScrollView>
 
       {showFooter && (
         <PredictGameDetailsFooter

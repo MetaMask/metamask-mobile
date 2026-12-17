@@ -57,6 +57,7 @@ const createStyles = (params: StylesParams) => {
       paddingVertical: 8,
       paddingRight: 12,
       ...shadows.size.xs,
+      height: 48,
     },
     tokenSymbol: {
       color: theme.colors.text.default,

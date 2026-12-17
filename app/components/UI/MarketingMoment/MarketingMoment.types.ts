@@ -33,7 +33,7 @@ export interface MarketingMomentProps {
   title?: ReactNode;
   /**
    * Props spread onto `MarketingMomentTitle` when `title` is a string.
-   * The template sets `w-full text-center`. `twClassName` and `style` are
+   * The template sets `w-full text-center`. `className` and `style` are
    * applied after that.
    */
   titleProps?: Partial<TextProps>;
@@ -71,7 +71,7 @@ export interface MarketingMomentProps {
    * horizontal padding; callers override alignment and padding here.
    * `className` is merged onto the box layout classes.
    */
-  artworkWrapperProps?: Omit<BoxProps, 'children' | 'twClassName'> & {
+  artworkWrapperProps?: Omit<BoxProps, 'children'> & {
     className?: string;
   };
   /**

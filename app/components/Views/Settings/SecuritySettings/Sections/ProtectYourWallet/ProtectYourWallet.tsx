@@ -31,12 +31,18 @@ import { capitalize } from '../../../../../../util/general';
 
 interface IProtectYourWalletProps {
   srpBackedup: boolean;
+  unbackedUpCount?: number;
+  unbackedUpKeyringId?: string;
+  unbackedUpWalletName?: string;
   hintText: string;
   toggleHint: () => void;
 }
 
 const ProtectYourWallet = ({
   srpBackedup,
+  unbackedUpCount = srpBackedup ? 0 : 1,
+  unbackedUpKeyringId,
+  unbackedUpWalletName,
   hintText,
   toggleHint,
 }: IProtectYourWalletProps) => {
@@ -68,7 +74,15 @@ const ProtectYourWallet = ({
   };
 
   const goToBackup = (): void => {
-    navigation.navigate(Routes.ACCOUNT_BACKUP.STEP_1_B);
+    if (unbackedUpKeyringId) {
+      navigation.navigate(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
+        isNewWallet: true,
+        settingsBackup: true,
+        keyringId: unbackedUpKeyringId,
+      });
+    } else {
+      navigation.navigate(Routes.ACCOUNT_BACKUP.STEP_1_B);
+    }
 
     trackEvent(
       createEventBuilder(MetaMetricsEvents.WALLET_SECURITY_STARTED)
@@ -137,34 +151,44 @@ const ProtectYourWallet = ({
         ) : (
           <BannerAlert
             severity={BannerAlertSeverity.Danger}
-            title={strings('app_settings.seedphrase_not_backed_up')}
+            title={
+              unbackedUpCount >= 2
+                ? strings('app_settings.wallets_not_backed_up', {
+                    count: unbackedUpCount,
+                  })
+                : unbackedUpWalletName
+                  ? strings('app_settings.wallet_not_backed_up', {
+                      walletName: unbackedUpWalletName,
+                    })
+                  : strings('app_settings.seedphrase_not_backed_up')
+            }
             className="mt-4"
           />
         ))}
 
-      {!oauthFlow &&
-        (!srpBackedup ? (
-          <Button
-            isFullWidth
-            variant={ButtonVariant.Primary}
-            size={ButtonSize.Lg}
-            onPress={goToBackup}
-            style={styles.accessory}
-          >
-            {strings('app_settings.back_up_now')}
-          </Button>
-        ) : (
-          <Button
-            isFullWidth
-            variant={ButtonVariant.Secondary}
-            size={ButtonSize.Lg}
-            onPress={onRevealPressed}
-            style={styles.accessory}
-            testID={SecurityPrivacyViewSelectorsIDs.REVEAL_SEED_BUTTON}
-          >
-            {strings('reveal_credential.seed_phrase_title')}
-          </Button>
-        ))}
+      {!oauthFlow && !srpBackedup && (
+        <Button
+          isFullWidth
+          variant={ButtonVariant.Primary}
+          size={ButtonSize.Lg}
+          onPress={goToBackup}
+          style={styles.accessory}
+        >
+          {strings('app_settings.back_up_now')}
+        </Button>
+      )}
+      {!oauthFlow && (srpBackedup || shouldShowSRPList) && (
+        <Button
+          isFullWidth
+          variant={ButtonVariant.Secondary}
+          size={ButtonSize.Lg}
+          onPress={onRevealPressed}
+          style={styles.accessory}
+          testID={SecurityPrivacyViewSelectorsIDs.REVEAL_SEED_BUTTON}
+        >
+          {strings('reveal_credential.seed_phrase_title')}
+        </Button>
+      )}
       {oauthFlow && authConnection && (
         <BannerAlert
           severity={BannerAlertSeverity.Success}

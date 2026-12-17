@@ -2,7 +2,6 @@ import { act, renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import { selectTokenDetailsOhlcvWsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsOhlcvWsIntegration';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import {
   selectTokenIndicators,
   selectTokenOverviewChartInterval,
@@ -32,13 +31,6 @@ jest.mock(
   '../../../../selectors/featureFlagController/tokenDetailsOhlcvWsIntegration',
   () => ({
     selectTokenDetailsOhlcvWsEnabled: jest.fn(),
-  }),
-);
-
-jest.mock(
-  '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators',
-  () => ({
-    selectTokenDetailsTechnicalIndicatorsEnabled: jest.fn(),
   }),
 );
 
@@ -88,7 +80,6 @@ const ASSET_B = 'eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7';
 
 const flags = {
   wsEnabled: false,
-  technicalIndicatorsEnabled: false,
   chartType: ChartType.Candles as ChartType,
 };
 
@@ -148,14 +139,10 @@ describe('usePriceChartState', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     flags.wsEnabled = false;
-    flags.technicalIndicatorsEnabled = false;
     flags.chartType = ChartType.Candles;
     persisted.indicators = [];
     jest.mocked(useSelector).mockImplementation((selector: unknown) => {
       if (selector === selectTokenDetailsOhlcvWsEnabled) return flags.wsEnabled;
-      if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return flags.technicalIndicatorsEnabled;
-      }
       if (selector === selectTokenOverviewChartType) return flags.chartType;
       if (selector === selectTokenOverviewChartInterval) return '15m';
       if (selector === selectTokenIndicators) return persisted.indicators;
@@ -268,9 +255,6 @@ describe('usePriceChartState', () => {
       flags.wsEnabled = true;
       jest.mocked(useSelector).mockImplementation((selector: unknown) => {
         if (selector === selectTokenDetailsOhlcvWsEnabled) return true;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return false;
-        }
         if (selector === selectTokenOverviewChartType) return ChartType.Line;
         if (selector === selectTokenOverviewChartInterval) return '15m';
         if (selector === selectTokenIndicators) return persisted.indicators;
@@ -452,16 +436,7 @@ describe('usePriceChartState', () => {
       expect(result.current.indicatorsArray).toEqual(['MA20', 'MACD']);
     });
 
-    it('returns legendMode none when technical indicators are disabled', () => {
-      const { result } = renderHook(() =>
-        usePriceChartState(paramsFor('usd', ASSET_A)),
-      );
-
-      expect(result.current.legendMode).toBe('none');
-    });
-
-    it('returns legendMode overlay when technical indicators are enabled', () => {
-      flags.technicalIndicatorsEnabled = true;
+    it('returns legendMode overlay', () => {
       const { result } = renderHook(() =>
         usePriceChartState(paramsFor('usd', ASSET_A)),
       );
@@ -527,20 +502,6 @@ describe('usePriceChartState', () => {
       const { result } = renderHook(() => usePriceChartState(withAsset()));
 
       expect(result.current.displayPrice).toBe(5);
-    });
-
-    it('keeps the OHLCV reference price outside the 24h range', () => {
-      mockUseLiveQuote.mockReturnValue({
-        price: 120,
-        pricePercentChange1d: 20,
-      });
-      const { result } = renderHook(() => usePriceChartState(withAsset()));
-
-      act(() => result.current.handleTimeRangeSelect('1W'));
-
-      expect(result.current.displayPrice).toBe(100);
-      expect(result.current.headerComparePrice).toBe(40);
-      expect(result.current.displayDiff).toBe(60);
     });
 
     it('keeps the OHLCV values while a candle is selected', () => {

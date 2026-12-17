@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { BigNumber } from 'bignumber.js';
 import {
   TransactionMeta,
   TransactionType,
@@ -13,7 +14,7 @@ import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useTransactionPayToken } from '../pay/useTransactionPayToken';
 import { useConfirmationContext } from '../../context/confirmation-context';
-import { useFormatters } from '../../../../hooks/useFormatters';
+import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 
 /**
  * Blocks moving funds out of Lighter below the minimum (2 USD), on a Lighter
@@ -32,7 +33,7 @@ export function useLighterWithdrawMinimumAlert({
 } = {}): Alert[] {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
   const { pendingFiatAmount } = useConfirmationContext();
-  const { formatCurrency } = useFormatters();
+  const formatFiat = useFiatFormatter({ currency: 'usd', fractionDigits: 2 });
   const { payToken } = useTransactionPayToken();
 
   const isLighterWithdraw = hasTransactionType(transactionMeta, [
@@ -52,9 +53,7 @@ export function useLighterWithdrawMinimumAlert({
       return NO_ALERTS;
     }
 
-    const minimum = formatCurrency(LIGHTER_MINIMUM_WITHDRAW, 'USD', {
-      currencyDisplay: 'narrowSymbol',
-    });
+    const minimum = formatFiat(new BigNumber(LIGHTER_MINIMUM_WITHDRAW));
 
     return [
       {
@@ -70,10 +69,5 @@ export function useLighterWithdrawMinimumAlert({
         isBlocking: true,
       },
     ];
-  }, [
-    isLighterWithdraw,
-    isLighterBalanceDeposit,
-    isBelowMinimum,
-    formatCurrency,
-  ]);
+  }, [formatFiat, isBelowMinimum, isLighterBalanceDeposit, isLighterWithdraw]);
 }

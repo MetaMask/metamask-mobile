@@ -6,7 +6,12 @@
 // to close-only and looks "zoomed in" vs the candle chart's high/low range.
 
 import { reportErrorToRN } from '../core/bridge';
-import { getWidget, isChartReady, setCurrentChartType } from '../core/state';
+import {
+  getCurrentChartType,
+  getWidget,
+  isChartReady,
+  setCurrentChartType,
+} from '../core/state';
 import type { SetChartTypeMessage } from '../messages/contract';
 import { applyScaleLayout } from './scaleLayout';
 
@@ -17,6 +22,11 @@ export function handleSetChartType(
   if (!widget) {
     // Widget not built yet; persist the desired type so initChart picks it up.
     setCurrentChartType(payload.type);
+    return;
+  }
+
+  // Re-applying the current type would re-run detachToRight() and strand studies (MAs) on the old price scale.
+  if (isChartReady() && getCurrentChartType() === payload.type) {
     return;
   }
 

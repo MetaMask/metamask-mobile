@@ -1,4 +1,5 @@
 import Engine from '../../../core/Engine';
+import { normalizeLanguageCode } from '../../../selectors/preferencesController';
 
 export interface TranslateCommentOptions {
   commentId: string;
@@ -31,8 +32,8 @@ const isStringRecord = (value: unknown): value is Record<string, string> =>
   Object.values(value).every((entry) => typeof entry === 'string');
 
 /**
- * SocialController returns `{ sourceLanguage, translations }` from
- * `POST /swap-comment/:commentId/translate`. The screen uses a local
+ * SocialController returns `{ uid, sourceLanguage, translations, text }` from
+ * `POST /v1/swap-comment/:commentId/translate`. The screen uses a local
  * `state` so a thrown error and a reported failure share one result.
  */
 const toTranslateCommentResult = (
@@ -46,6 +47,18 @@ const toTranslateCommentResult = (
   const translations = isStringRecord(value.translations)
     ? { ...value.translations }
     : {};
+  const sourceLanguage =
+    typeof value.sourceLanguage === 'string' ? value.sourceLanguage : null;
+
+  if (value.text === null) {
+    delete translations[targetLanguage];
+    return {
+      state: 'translated',
+      sourceLanguage,
+      translations,
+    };
+  }
+
   if (
     typeof value.text === 'string' &&
     value.text.length > 0 &&
@@ -53,8 +66,7 @@ const toTranslateCommentResult = (
   ) {
     translations[targetLanguage] = value.text;
   }
-  const sourceLanguage =
-    typeof value.sourceLanguage === 'string' ? value.sourceLanguage : null;
+
   const alreadyInTargetLanguage =
     value.text == null &&
     sourceLanguage?.toLowerCase() === targetLanguage.toLowerCase();
@@ -70,20 +82,32 @@ const toTranslateCommentResult = (
 };
 
 /**
- * Asks SocialController to translate a Call.
+ * Asks SocialController to translate a Call via
+ * `POST /v1/swap-comment/:commentId/translate` with `{ targetLanguage }`
+ * (strictly an ISO 639-1 two-letter language code).
  *
- * A thrown error, including the published controller's missing-route throw,
- * is the same failed state the controller returns once that change ships.
+ * A thrown error (including 429 rate-limit or missing-route errors) resolves
+ * to `{ state: 'translationFailed' }`.
  */
 export const translateComment = async (
   options: TranslateCommentOptions,
 ): Promise<TranslateCommentResult> => {
+  const normalizedTargetLanguage = normalizeLanguageCode(
+    options.targetLanguage,
+  );
+  if (!normalizedTargetLanguage) {
+    return { state: 'translationFailed' };
+  }
+
   try {
     const result = await getMessenger().call(
       'SocialController:translateComment',
-      options,
+      {
+        commentId: options.commentId,
+        targetLanguage: normalizedTargetLanguage,
+      },
     );
-    return toTranslateCommentResult(result, options.targetLanguage);
+    return toTranslateCommentResult(result, normalizedTargetLanguage);
   } catch {
     return { state: 'translationFailed' };
   }

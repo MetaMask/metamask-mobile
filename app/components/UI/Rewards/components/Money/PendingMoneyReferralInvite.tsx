@@ -16,7 +16,6 @@ import NavigationService from '../../../../../core/NavigationService';
 import Routes from '../../../../../constants/navigation/Routes';
 import { detectAppInstallation } from '../../../../../core/DeeplinkManager/util/deeplinks/deepLinkAnalytics';
 import { useReferralMe } from '../../hooks/useReferralMe';
-import { runAfterInteractions } from '../../utils/runAfterInteractions';
 import { usePendingSocialPreviewTarget } from '../../../../Views/SocialLeaderboard/TraderPreviewSheet/pendingSocialPreviewTarget';
 
 /**
@@ -72,7 +71,6 @@ const PendingMoneyReferralInvitePresenter = ({
 
   useEffect(() => {
     let cancelled = false;
-    let budgetTimer: ReturnType<typeof setTimeout> | undefined;
     const dropCode = () => {
       if (!cancelled) {
         cancelled = true;
@@ -85,7 +83,6 @@ const PendingMoneyReferralInvitePresenter = ({
         return;
       }
       cancelled = true;
-      clearTimeout(budgetTimer);
       if (
         NavigationService.getCurrentRoute()?.name ===
         Routes.MODAL.REWARDS_MONEY_INVITE_SHEET
@@ -101,78 +98,67 @@ const PendingMoneyReferralInvitePresenter = ({
       );
     };
 
-    const handle = runAfterInteractions(() => {
-      if (cancelled) {
-        return;
-      }
-      // Mirrors the settled detection result for the budget timer, which
-      // cannot await it. Starts at detectAppInstallation's error default
-      // (`true`); a first-session Branch link overwrites it with `false` once
-      // detection settles, normally long before the budget fires.
-      let wasAppInstalled = true;
-      const appInstallationPromise = detectAppInstallationWithTimeout().then(
-        (appInstalled) => {
-          wasAppInstalled = appInstalled;
-          return appInstalled;
-        },
-      );
-      // The load budget bounds the whole wait: if eligibility has not settled
-      // in time, the sheet opens anyway and owns the outcome.
-      budgetTimer = setTimeout(
-        () => openInvite(wasAppInstalled),
-        MONEY_REFERRAL_INVITE_LOAD_BUDGET_MS,
-      );
-      Promise.all([
-        fetchReferralMe({ forceFresh: true }),
-        appInstallationPromise,
-      ])
-        .then(([result, appInstalled]) => {
-          if (cancelled) {
-            return;
-          }
-          clearTimeout(budgetTimer);
-          if (
-            NavigationService.getCurrentRoute()?.name ===
-            Routes.MODAL.REWARDS_MONEY_INVITE_SHEET
-          ) {
-            return;
-          }
-          // A discarded run never confirms eligibility: only a settled read
-          // can, so the sheet decides.
-          if (result.status !== 'settled') {
-            openInvite(appInstalled);
-            return;
-          }
-          const state = store.getState();
-          const referralMeEntry = selectReferralMeEntry(
-            state,
-            result.profileId,
-          );
-          const referralMe = referralMeEntry?.data ?? null;
-          if (
-            referralMe &&
-            (!canAcceptMoneyReferralInvite(referralMe) ||
-              !selectMoneyReferralAllowedForGeo(state, result.profileId))
-          ) {
-            dropCode();
-            return;
-          }
-          // A newer link while the sheet is open is not a second prompt. The
-          // sheet answers its own code when it closes, which runs this again
-          // for the newer one.
+    // Mirrors the settled detection result for the budget timer, which
+    // cannot await it. Starts at detectAppInstallation's error default
+    // (`true`); a first-session Branch link overwrites it with `false` once
+    // detection settles, normally long before the budget fires.
+    let wasAppInstalled = true;
+    const appInstallationPromise = detectAppInstallationWithTimeout().then(
+      (appInstalled) => {
+        wasAppInstalled = appInstalled;
+        return appInstalled;
+      },
+    );
+    // The load budget bounds the whole wait: if eligibility has not settled
+    // in time, the sheet opens anyway and owns the outcome.
+    const budgetTimer = setTimeout(
+      () => openInvite(wasAppInstalled),
+      MONEY_REFERRAL_INVITE_LOAD_BUDGET_MS,
+    );
+    Promise.all([fetchReferralMe({ forceFresh: true }), appInstallationPromise])
+      .then(([result, appInstalled]) => {
+        if (cancelled) {
+          return;
+        }
+        clearTimeout(budgetTimer);
+        if (
+          NavigationService.getCurrentRoute()?.name ===
+          Routes.MODAL.REWARDS_MONEY_INVITE_SHEET
+        ) {
+          return;
+        }
+        // A discarded run never confirms eligibility: only a settled read
+        // can, so the sheet decides.
+        if (result.status !== 'settled') {
           openInvite(appInstalled);
-        })
-        .catch(() => {
-          // Any failure while settling eligibility — a rejected read or an
-          // error evaluating it — leaves eligibility unconfirmed, so the
-          // sheet decides.
-          openInvite(wasAppInstalled);
-        });
-    });
+          return;
+        }
+        const state = store.getState();
+        const referralMeEntry = selectReferralMeEntry(state, result.profileId);
+        const referralMe = referralMeEntry?.data ?? null;
+        if (
+          referralMe &&
+          (!canAcceptMoneyReferralInvite(referralMe) ||
+            !selectMoneyReferralAllowedForGeo(state, result.profileId))
+        ) {
+          dropCode();
+          return;
+        }
+        // A newer link while the sheet is open is not a second prompt. The
+        // sheet answers its own code when it closes, which runs this again
+        // for the newer one.
+        openInvite(appInstalled);
+      })
+      .catch(() => {
+        // Any failure while settling eligibility — a rejected read or an
+        // error evaluating it — leaves eligibility unconfirmed, so the
+        // sheet decides.
+        clearTimeout(budgetTimer);
+        openInvite(wasAppInstalled);
+      });
 
     return () => {
       cancelled = true;
-      handle.cancel();
       clearTimeout(budgetTimer);
     };
   }, [answeredReferralCode, dispatch, fetchReferralMe, referralCode, store]);

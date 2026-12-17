@@ -84,6 +84,8 @@ class MultichainTestDApp {
    * True when `#auto-connect-postmessage-button` exists and is DOM-enabled.
    */
   private async isAutoConnectButtonEnabled(): Promise<boolean> {
+    // Short target wait: cold/post-reload WebView churn must not spend the
+    // full enable budget inside a single CDP target lookup.
     const ready = await ChromeCdpHelpers.evaluateInWebView<boolean>(
       getMultichainTestDappBaseUrl(),
       `(() => {
@@ -95,6 +97,7 @@ class MultichainTestDApp {
         if (el.getAttribute('aria-disabled') === 'true') return false;
         return true;
       })()`,
+      { targetTimeoutMs: 3_000 },
     );
     return ready === true;
   }
@@ -110,35 +113,53 @@ class MultichainTestDApp {
     return false;
   }
 
-  private async reloadMultichainDapp(): Promise<void> {
-    await ChromeCdpHelpers.evaluateInWebView(
+  /**
+   * Reloads the multichain test dapp and waits until the auto-connect control
+   * is back in the DOM. Returns false when the page does not recover in time
+   * (Bitcoin/Solana `reloadDappWithin` shape) so callers can keep recovering
+   * instead of aborting on a brittle PerformanceNavigationTiming check.
+   */
+  private async reloadMultichainDappWithin(
+    timeoutMs: number = CONNECT_TIMEOUT_MS,
+  ): Promise<boolean> {
+    if (timeoutMs <= 0) {
+      return false;
+    }
+
+    const reloaded = await ChromeCdpHelpers.evaluateInWebView(
       getMultichainTestDappBaseUrl(),
       '(() => { location.reload(); return true; })()',
+      { targetTimeoutMs: 5_000 },
     );
+    if (reloaded !== true) {
+      return false;
+    }
     ChromeCdpHelpers.resetMetaMaskWebViewCache();
 
-    const deadline = Date.now() + CONNECT_TIMEOUT_MS;
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
+      // Short CDP target wait: post-reload target churn must not burn the full
+      // outer budget inside a single evaluateInWebView poll.
       const loaded = await ChromeCdpHelpers.evaluateInWebView<boolean>(
         getMultichainTestDappBaseUrl(),
         `(() => {
-          const navigation = performance.getEntriesByType('navigation')[0];
           return document.readyState === 'complete' &&
-            navigation?.type === 'reload' &&
             Boolean(document.getElementById(${JSON.stringify(
               SELECTORS.AUTO_CONNECT_BUTTON,
             )}));
         })()`,
+        { targetTimeoutMs: 3_000 },
       );
       if (loaded) {
-        return;
+        return true;
       }
       await wait(POLL_INTERVAL_MS);
     }
 
-    throw new Error(
-      `Multichain test dapp did not finish reloading within ${CONNECT_TIMEOUT_MS}ms`,
+    logger.warn(
+      `Multichain test dapp did not finish reloading within ${timeoutMs}ms`,
     );
+    return false;
   }
 
   /**
@@ -155,7 +176,12 @@ class MultichainTestDApp {
         logger.warn(
           `auto-connect attempt ${attempt}/${maxAttempts}: reloading dapp after enable/connect miss`,
         );
-        await this.reloadMultichainDapp();
+        const reloaded = await this.reloadMultichainDappWithin();
+        if (!reloaded) {
+          logger.warn(
+            `auto-connect attempt ${attempt}/${maxAttempts}: reload did not confirm ready; continuing enable wait`,
+          );
+        }
       }
 
       const enabled = await this.waitForAutoConnectButtonEnabled();

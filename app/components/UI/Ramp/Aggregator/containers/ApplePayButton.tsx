@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { QuoteResponse } from '@consensys/on-ramp-sdk';
+import { QuoteResponse } from '@metamask/money-mvmt-sdk';
 import {
   addAuthenticationUrl,
   FiatOrder,

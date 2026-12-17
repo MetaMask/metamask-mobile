@@ -91,7 +91,7 @@ const KycIdentityVerified = ({
         <TitleStandard
           title={
             <Animated.View style={[tw.style('w-full'), titleStyle]}>
-              <MarketingMomentTitle twClassName="w-full text-center">
+              <MarketingMomentTitle className="w-full text-center">
                 {strings('kyc.identity_verified.title')}
               </MarketingMomentTitle>
             </Animated.View>

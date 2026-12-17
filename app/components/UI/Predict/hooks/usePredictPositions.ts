@@ -1,3 +1,4 @@
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
@@ -62,7 +63,7 @@ function buildSelect(
 
 export function usePredictPositions(options: UsePredictPositionsOptions = {}) {
   const {
-    enabled = true,
+    enabled: requested = true,
     refetchInterval,
     claimable,
     marketId,
@@ -71,6 +72,8 @@ export function usePredictPositions(options: UsePredictPositionsOptions = {}) {
     livePriceUpdates = false,
   } = options;
 
+  const paused = usePredictEdgeBlocked();
+  const enabled = requested && !paused;
   const { ensurePolygonNetworkExists } = usePredictNetworkManagement();
   // Subscribe to account group changes so the hook re-renders when the user switches accounts
   useSelector(selectSelectedAccountGroupId);

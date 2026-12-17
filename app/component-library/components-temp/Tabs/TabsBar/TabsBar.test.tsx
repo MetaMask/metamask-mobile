@@ -1705,22 +1705,5 @@ describe('TabsBar', () => {
         expect.objectContaining({ marginTop: 16 }),
       );
     });
-
-    it('lets className win over the deprecated twClassName', () => {
-      const { getByTestId } = render(
-        <TabsBar
-          tabs={mockTabs}
-          activeIndex={0}
-          onTabPress={jest.fn()}
-          testID="tabs-bar"
-          twClassName="mt-1 pt-2"
-          className="mt-4"
-        />,
-      );
-
-      expect(StyleSheet.flatten(getByTestId('tabs-bar').props.style)).toEqual(
-        expect.objectContaining({ marginTop: 16, paddingTop: 8 }),
-      );
-    });
   });
 });

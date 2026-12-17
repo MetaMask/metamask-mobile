@@ -12,6 +12,11 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import type {
+  ApyDirection,
+  ApyHistoryPeriod,
+  ApyHistoryPeriods,
+} from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
@@ -23,11 +28,6 @@ import {
   MONEY_BUTTON_TYPES,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
-import type {
-  VaultApyHistoryDirection,
-  VaultApyHistoryPeriod,
-  VaultApyHistoryPeriods,
-} from '../../types/moneyHistoricalVaultApys';
 import EarningsApyHero from './EarningsApyHero';
 import MoneyVaultApysChart, {
   MoneyVaultApysChartEmptyState,
@@ -58,7 +58,7 @@ const RANGE_LABEL_KEYS: Record<MoneyVaultApysChartRange, string> = {
 };
 
 const AVERAGE_APY_PERIODS: {
-  key: keyof VaultApyHistoryPeriods;
+  key: keyof ApyHistoryPeriods;
   labelKey:
     | 'money.earnings.apy_period_7d'
     | 'money.earnings.apy_period_30d'
@@ -71,14 +71,12 @@ const AVERAGE_APY_PERIODS: {
   { key: '180d', labelKey: 'money.earnings.apy_period_180d' },
 ];
 
-const getApyValueColor = (period: VaultApyHistoryPeriod): TextColor =>
+const getApyValueColor = (period: ApyHistoryPeriod): TextColor =>
   period.status === 'available'
     ? TextColor.SuccessDefault
     : TextColor.TextAlternative;
 
-const getApyChangeColor = (
-  direction: VaultApyHistoryDirection | null,
-): TextColor => {
+const getApyChangeColor = (direction: ApyDirection | null): TextColor => {
   if (direction === 'increase') {
     return TextColor.SuccessDefault;
   }
@@ -91,7 +89,7 @@ const getApyChangeColor = (
 };
 
 interface AverageApySectionProps {
-  periods?: VaultApyHistoryPeriods;
+  periods?: ApyHistoryPeriods;
   isLoading?: boolean;
   animationsEnabled?: boolean;
 }
@@ -238,7 +236,7 @@ const ApyTab = ({
     data,
     isError,
     isLoading,
-    refetch: refetchHistoricalVaultApys,
+    refresh: refreshHistoricalVaultApys,
   } = useHistoricalVaultApys();
   const [selectedRange, setSelectedRange] =
     useState<MoneyVaultApysChartRange>(DEFAULT_APY_RANGE);
@@ -296,17 +294,20 @@ const ApyTab = ({
   );
 
   const handleRetry = useCallback(() => {
-    refetchHistoricalVaultApys({ throwOnError: true }).catch(
-      (error: unknown) => {
-        const retryError =
-          error instanceof Error ? error : new Error(String(error));
-        Logger.error(
-          retryError,
-          '[ApyTab] Failed to refetch historical vault APYs',
-        );
-      },
-    );
-  }, [refetchHistoricalVaultApys]);
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+      label_key: 'money.earnings.apy_retry',
+    });
+    refreshHistoricalVaultApys().catch((error: unknown) => {
+      const retryError =
+        error instanceof Error ? error : new Error(String(error));
+      Logger.error(
+        retryError,
+        '[ApyTab] Failed to refetch historical vault APYs',
+      );
+    });
+  }, [refreshHistoricalVaultApys, trackButtonClicked]);
 
   const renderApyContent = (): React.ReactElement | null => {
     if (isLoading) {

@@ -394,10 +394,10 @@ describe('usePredictPortfolio', () => {
   });
 
   it('aggregates loading, error, and refetch state', async () => {
-    const balanceRefetch = jest.fn();
-    const activeRefetch = jest.fn();
-    const claimableRefetch = jest.fn();
-    const accountStateRefetch = jest.fn();
+    const balanceRefetch = jest.fn().mockResolvedValue({ isError: false });
+    const activeRefetch = jest.fn().mockResolvedValue({ isError: false });
+    const claimableRefetch = jest.fn().mockResolvedValue({ isError: false });
+    const accountStateRefetch = jest.fn().mockResolvedValue({ isError: false });
     const balanceError = new Error('balance failed');
     const activePositionsError = new Error('active positions failed');
     const claimablePositionsError = new Error('claimable positions failed');

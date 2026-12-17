@@ -76,7 +76,7 @@ const KalshiStepLayout = ({
       style={tw.style('flex-1 bg-default')}
       testID={KalshiOnboardingTestIds.CONTAINER}
     >
-      <Box paddingHorizontal={4} twClassName="flex-row py-2">
+      <Box paddingHorizontal={4} className="flex-row py-2">
         <ButtonIcon
           iconName={IconName.ArrowLeft}
           size={ButtonIconSize.Md}
@@ -105,7 +105,7 @@ const KalshiStepLayout = ({
               <Text
                 variant={TextVariant.BodySm}
                 color={TextColor.TextAlternative}
-                twClassName="mt-2"
+                className="mt-2"
               >
                 {caption}
               </Text>
@@ -113,7 +113,7 @@ const KalshiStepLayout = ({
             {title ? (
               <Text
                 variant={TextVariant.HeadingLg}
-                twClassName="mt-2"
+                className="mt-2"
                 accessibilityRole="header"
               >
                 {title}
@@ -123,7 +123,7 @@ const KalshiStepLayout = ({
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.TextAlternative}
-                twClassName="mt-2"
+                className="mt-2"
               >
                 {body}
               </Text>
@@ -136,7 +136,7 @@ const KalshiStepLayout = ({
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.ErrorDefault}
-            twClassName="mt-4"
+            className="mt-4"
             accessibilityRole="alert"
             testID={KalshiOnboardingTestIds.ERROR}
           >
@@ -145,7 +145,7 @@ const KalshiStepLayout = ({
         ) : null}
       </ScrollView>
       {loading ? null : (
-        <Box twClassName="p-4 gap-2">
+        <Box className="gap-2 p-4">
           {primary ? (
             <Button
               variant={ButtonVariant.Primary}

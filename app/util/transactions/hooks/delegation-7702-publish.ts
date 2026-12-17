@@ -45,6 +45,7 @@ import {
   sanitizeOrigin,
 } from '../../../constants/smartTransactions';
 import { prefixError } from '../error-prefix';
+import { getAccountHardwareType } from '../../hardware-wallets/account-hardware-type';
 
 // Test chain ID (Sepolia) used in E2E tests to match the delegation package's test contract configuration
 const SEPOLIA_CHAIN_ID = '0xaa36a7';
@@ -208,16 +209,24 @@ export class Delegation7702PublishHook {
       executions,
     });
 
+    const accountHardwareType = getAccountHardwareType(this.#messenger, from);
+
+    const metadata: NonNullable<RelaySubmitRequest['metadata']> = {
+      txType: transactionMeta.type,
+      client: getClientForTransactionMetadata(),
+      clientVersion: getClientVersionForTransactionMetadata(),
+      origin: sanitizeOrigin(transactionMeta.origin),
+    };
+
+    if (accountHardwareType) {
+      metadata.accountHardwareType = accountHardwareType;
+    }
+
     const relayRequest: RelaySubmitRequest = {
       chainId,
       data: transactionData,
       to: delegationManagerAddress,
-      metadata: {
-        txType: transactionMeta.type,
-        client: getClientForTransactionMetadata(),
-        clientVersion: getClientVersionForTransactionMetadata(),
-        origin: sanitizeOrigin(transactionMeta.origin),
-      },
+      metadata,
     };
 
     const authorizationList = await this.#resolveAuthorizationList(

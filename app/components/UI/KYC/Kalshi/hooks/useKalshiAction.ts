@@ -1,19 +1,30 @@
 import { useCallback, useState } from 'react';
+import { KycApiError } from '@metamask/kyc-controller';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../../../locales/i18n';
-import { describeKalshiError, shouldRefreshAfter } from '../kalshiErrors';
-import { logKalshiError, refreshKalshiStep } from '../kalshiFlow';
+import { describeKalshiError, isStepStale } from '../kalshiErrors';
+import {
+  flushKalshiState,
+  logKalshiError,
+  refreshKalshiStep,
+} from '../kalshiFlow';
 
 /**
- * The text to show for a failed Kalshi action.
+ * The text to show for a failed Kalshi action. A recognized Kalshi code gets
+ * its own copy. Any other kyc-api failure gets the generic message, because its
+ * text carries the request URL and session id. Other errors show their message,
+ * which is copy the app wrote or a message the runtime raised.
  *
  * @param error - The failure.
- * @returns The message, from Kalshi when it gave one.
+ * @returns The message to show.
  */
 export const errorMessage = (error: unknown): string => {
   const kalshiMessage = describeKalshiError(error);
   if (kalshiMessage) {
     return kalshiMessage;
+  }
+  if (error instanceof KycApiError) {
+    return strings('kyc.kalshi_onboarding.generic_error');
   }
   if (error instanceof Error && error.message) {
     const { status, code } = error as Error & {
@@ -34,7 +45,8 @@ export interface KalshiAction {
 
 /**
  * Runs a page's controller actions. Every action saves the step it ended on,
- * so nothing is read after one, and the router shows the next page.
+ * so nothing is read after one. The saved step is flushed to Redux before the
+ * page stops being busy, so the router shows the next page in the same render.
  *
  * @returns The runner, whether an action is running, and its error.
  */
@@ -48,12 +60,13 @@ export const useKalshiAction = (): KalshiAction => {
       setError(undefined);
       try {
         await action();
+        flushKalshiState();
       } catch (caught) {
         if (getMfaErrorCode(caught) === 'flow_cancelled') {
           return;
         }
         logKalshiError(caught);
-        if (shouldRefreshAfter(caught)) {
+        if (isStepStale(caught)) {
           await refreshKalshiStep();
           return;
         }

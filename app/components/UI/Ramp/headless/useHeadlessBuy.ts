@@ -8,7 +8,6 @@ import { selectSelectedInternalAccountByScope } from '../../../../selectors/mult
 import { getFormattedAddressFromInternalAccount } from '../../../../core/Multichain/utils';
 import Logger from '../../../../util/Logger';
 import { getRampCallbackBaseUrl } from '../utils/getRampCallbackBaseUrl';
-import { resolveRampControllerAssetId } from '../utils/resolveRampControllerAssetId';
 import useRampsController from '../hooks/useRampsController';
 import {
   closeSession,
@@ -158,21 +157,19 @@ export function useHeadlessBuy(): HeadlessBuyResult {
         closeSession(previousId, { reason: 'consumer_cancelled' });
       }
 
-      // Catalog ids from topTokens may be checksummed while the caller (for
-      // example TransactionPayController) sends lowercase. Select the
-      // catalog's own id so RampsController's exact match succeeds.
-      const catalogAssetId = resolveRampControllerAssetId(
-        params.assetId,
-        tokens?.allTokens ?? [],
-      );
-
       // Synchronous start failures report through `onError` and return
       // undefined. Callers should still defend their own UI (e.g. MM Pay
       // spinner), but they should not need a try/catch for the common case
       // of a missing catalog token.
+      //
+      // Pass the raw asset id straight through: RampsController.setSelectedToken
+      // validates and canonicalizes at its own boundary (case-insensitive
+      // ERC-20 and native `slip44:.` resolution), so a checksummed-vs-lowercase
+      // mismatch from the caller still selects the catalog token. A malformed or
+      // unlisted id throws, which the catch below turns into an aborted session.
       let sessionId: string | undefined;
       try {
-        setSelectedToken(catalogAssetId);
+        setSelectedToken(params.assetId);
         const matchedProvider =
           providers.find((p) => p.id === params.quote.providerInfo?.id) ?? null;
         setSelectedProvider(matchedProvider);
@@ -228,7 +225,6 @@ export function useHeadlessBuy(): HeadlessBuyResult {
       navigation,
       providers,
       paymentMethods,
-      tokens,
       setSelectedToken,
       setSelectedProvider,
       setSelectedPaymentMethod,

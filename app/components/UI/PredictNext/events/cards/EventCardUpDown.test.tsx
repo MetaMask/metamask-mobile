@@ -330,6 +330,19 @@ describe('EventCardUpDown', () => {
       );
     });
 
+    it('shows a dash and disables a side with the empty-book Ask Price of 1', () => {
+      renderCard(withAskPrices('1', '0.999'), { onOrder: jest.fn() });
+
+      const up = screen.getByTestId(TestIds.up(ID));
+      expect(up).toHaveTextContent('Up · —');
+      expect(up).toBeDisabled();
+      expect(up.props.accessibilityLabel).toContain('price unavailable');
+      expect(screen.getByTestId(TestIds.down(ID))).toHaveTextContent(
+        'Down · >99%',
+      );
+      expect(screen.getByTestId(TestIds.down(ID))).toBeEnabled();
+    });
+
     it('names the sides in the app strings, not the Venue Outcome labels', () => {
       const [market] = LIVE_EVENT.markets;
       renderCard({
@@ -353,6 +366,21 @@ describe('EventCardUpDown', () => {
       expect(screen.getByTestId(TestIds.down(ID))).toHaveTextContent(
         'Down · 37%',
       );
+    });
+
+    it('outlines Up in green and Down in red on transparent backgrounds', () => {
+      renderCard(LIVE_EVENT, { onOrder: jest.fn() });
+
+      expect(screen.getByTestId(TestIds.up(ID))).toHaveStyle({
+        borderWidth: 1,
+        borderColor: mockTheme.colors.success.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(screen.getByTestId(TestIds.down(ID))).toHaveStyle({
+        borderWidth: 1,
+        borderColor: mockTheme.colors.error.muted,
+        backgroundColor: 'transparent',
+      });
     });
 
     it('keeps the label on one line and reaches a 48pt touch target', () => {

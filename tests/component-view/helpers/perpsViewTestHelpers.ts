@@ -3,6 +3,7 @@ import {
   DEFAULT_ORDER_BOOK_PREFERENCES,
   type MarginMode,
   type OrderBookPreferences,
+  type PerpsActiveProviderMode,
   type PerpsControllerState,
   type PerpsMode,
   type PerpsProviderType,
@@ -12,6 +13,9 @@ import Engine from '../../../app/core/Engine';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
 import type { ReduxStore } from '../../../app/core/redux/types';
+import type { RootState } from '../../../app/reducers';
+import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
+import { selectPerpsLighterProviderEnabledFlag } from '../../../app/components/UI/Perps/selectors/featureFlags';
 
 /**
  * Shared helpers for Perps component/view tests.
@@ -19,18 +23,45 @@ import type { ReduxStore } from '../../../app/core/redux/types';
  */
 
 /**
+ * Builds a `PerpsController` Redux override for `activeProvider` and an optional
+ * saved `defaultProvider` (plus any extra `PerpsController` fields).
+ */
+export const perpsProviderState = (
+  activeProvider: PerpsActiveProviderMode,
+  defaultProvider?: PerpsProviderType,
+  extra?: Partial<PerpsControllerState>,
+): DeepPartial<RootState> => ({
+  engine: {
+    backgroundState: {
+      PerpsController: {
+        activeProvider,
+        ...(defaultProvider ? { defaultProvider } : {}),
+        ...extra,
+      },
+    },
+  },
+});
+
+/**
  * Sets the Lighter build flag for a describe block and restores the previous
  * value after each test. The `perpsTwoExchangeState` presets also enable the
  * remote flag. When no remote flag is configured, the selector falls back to
  * the build flag.
+ *
+ * `selectPerpsLighterProviderEnabledFlag` reads the env var inside a memoized
+ * selector keyed only on the remote flags, so its cache is cleared on both
+ * sides. Otherwise a later test that shares the same remote-flags reference
+ * reads the stale value, depending on random test order.
  */
 export const withLighterBuildEnabled = (): void => {
   let previous: string | undefined;
   beforeEach(() => {
     previous = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
+    selectPerpsLighterProviderEnabledFlag.clearCache();
   });
   afterEach(() => {
+    selectPerpsLighterProviderEnabledFlag.clearCache();
     if (previous === undefined) {
       delete process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
     } else {

@@ -13,19 +13,25 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
-import { getTeamAbbreviation } from '../../../events/game';
+import {
+  getGameOutcomeLabel,
+  getGameTeamPresentation,
+  isDrawOutcome,
+  type GameTeamPresentation,
+} from '../../../events/game';
 import {
   formatAskPrice,
+  formatPercentValue,
+  formatPriceCents,
   getAskPricePercent,
 } from '../../../events/shared/formatting';
 import { isOutcomeTradeable } from '../../../events/shared/tradeable';
-import { TeamLogo } from '../../../events/shared/ui';
+import { TeamLogo, type TeamLogoVariant } from '../../../events/shared/ui';
 import type {
   PredictGame,
   PredictMarket,
   PredictOutcome,
   PredictPosition,
-  PredictTeam,
 } from '../../../types';
 import { getOutcomeName } from '../../../utils/entryCopy';
 import {
@@ -51,6 +57,8 @@ interface EventPositionCardProps {
   /** The Event's Market for this Position, when it is loaded. */
   market?: PredictMarket;
   game?: PredictGame;
+  /** `flag` for tennis Players. Defaults to Team logos. */
+  logoVariant?: TeamLogoVariant;
   isPrivacyMode: boolean;
   onOrder: (market: PredictMarket, outcome: PredictOutcome) => void;
   onCashOut: (position: PredictPosition) => void;
@@ -61,14 +69,13 @@ interface EventPositionCardProps {
 const getMarketTeam = (
   market?: PredictMarket,
   game?: PredictGame,
-): PredictTeam | undefined => {
+): GameTeamPresentation | undefined => {
   const selection = market?.outcomes.find(
     (outcome) => outcome.side === 'yes',
   )?.gameSelection;
-  if (selection === 'home') {
-    return game?.homeTeam;
-  }
-  return selection === 'away' ? game?.awayTeam : undefined;
+  return game && (selection === 'home' || selection === 'away')
+    ? getGameTeamPresentation(game, selection)
+    : undefined;
 };
 
 /**
@@ -86,8 +93,10 @@ const getTitle = (
     return getOutcomeName(position.side, position.context);
   }
   const outcome =
-    position.context?.outcomeLabel ??
-    (heldOutcome?.label || getOutcomeName(position.side));
+    heldOutcome && isDrawOutcome(heldOutcome)
+      ? getGameOutcomeLabel(heldOutcome)
+      : (position.context?.outcomeLabel ??
+        (heldOutcome?.label || getOutcomeName(position.side)));
   const label =
     market?.group?.groupType === 'choice' ? market.group.label : undefined;
   const name = label ? `${label} ${outcome}` : outcome;
@@ -102,11 +111,10 @@ export const getPositionChanceText = (
   heldOutcome?: PredictOutcome,
 ): string | undefined => {
   const chance = getAskPricePercent(heldOutcome?.askPrice);
-  return chance === undefined
+  const percent = formatPercentValue(chance);
+  return percent === undefined
     ? undefined
-    : strings('predict_next.event.position.chance_to_win', {
-        percent: Math.round(chance),
-      });
+    : strings('predict_next.event.position.chance_to_win', { percent });
 };
 
 /** "12 shares at 64¢" for screen readers, or `undefined` in privacy mode. */
@@ -118,7 +126,7 @@ export const getPositionHoldingText = (
     return undefined;
   }
   const shares = formatSharesAmount(position.shares);
-  const averagePriceText = formatAskPrice(position.averagePrice);
+  const averagePriceText = formatPriceCents(position.averagePrice);
   return averagePriceText === undefined
     ? strings('predict_next.event.position.holding_shares', { shares })
     : strings('predict_next.event.position.holding', {
@@ -128,20 +136,18 @@ export const getPositionHoldingText = (
 };
 
 const PositionImage = ({
-  team,
+  teamPresentation,
+  logoVariant,
   imageUrl,
 }: {
-  team?: PredictTeam;
+  teamPresentation?: GameTeamPresentation;
+  logoVariant?: TeamLogoVariant;
   imageUrl?: string;
 }) => {
   const tw = useTailwind();
-  if (team) {
+  if (teamPresentation) {
     return (
-      <TeamLogo
-        team={team}
-        abbreviation={getTeamAbbreviation(team)}
-        size="medium"
-      />
+      <TeamLogo {...teamPresentation} size="medium" variant={logoVariant} />
     );
   }
   return imageUrl ? (
@@ -157,7 +163,9 @@ const PositionImage = ({
 
 export interface PositionCardFrameProps {
   testID: string;
-  team?: PredictTeam;
+  teamPresentation?: GameTeamPresentation;
+  /** `flag` for tennis Players. Defaults to Team logos. */
+  logoVariant?: TeamLogoVariant;
   imageUrl?: string;
   title: string;
   /** The line under the title, such as the chance to win. */
@@ -178,7 +186,8 @@ export interface PositionCardFrameProps {
  */
 export const PositionCardFrame = ({
   testID,
-  team,
+  teamPresentation,
+  logoVariant,
   imageUrl,
   title,
   detail,
@@ -191,7 +200,11 @@ export const PositionCardFrame = ({
   return (
     <Box testID={testID} className="gap-4 rounded-2xl bg-section p-4">
       <Box className="flex-row items-center gap-3">
-        <PositionImage team={team} imageUrl={imageUrl} />
+        <PositionImage
+          teamPresentation={teamPresentation}
+          logoVariant={logoVariant}
+          imageUrl={imageUrl}
+        />
         <Box
           className="min-w-0 flex-1"
           accessible
@@ -329,6 +342,7 @@ const EventPositionCardComponent = ({
   position,
   market,
   game,
+  logoVariant,
   isPrivacyMode,
   onOrder,
   onCashOut,
@@ -348,7 +362,8 @@ const EventPositionCardComponent = ({
   return (
     <PositionCardFrame
       testID={testIds.root}
-      team={getMarketTeam(market, game)}
+      teamPresentation={getMarketTeam(market, game)}
+      logoVariant={logoVariant}
       imageUrl={position.context?.imageUrl}
       title={title}
       detail={chanceText}

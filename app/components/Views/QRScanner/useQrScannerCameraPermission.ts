@@ -4,29 +4,43 @@ import { useCameraPermission } from 'react-native-vision-camera';
 
 interface UseQrScannerCameraPermissionOptions {
   isActive: boolean;
+  /**
+   * When true, re-check camera permission on AppState foreground even if the
+   * scanner briefly lost focus (e.g. Settings). Opt-in for add-device / QR Sync
+   * only — other scanner callers keep the default isActive-gated behavior.
+   */
+  recheckPermissionOnForeground?: boolean;
 }
 
 export function useQrScannerCameraPermission({
   isActive,
+  recheckPermissionOnForeground = false,
 }: UseQrScannerCameraPermissionOptions) {
   const { hasPermission, requestPermission } = useCameraPermission();
   const [permissionCheckCompleted, setPermissionCheckCompleted] =
     useState(false);
   const appState = useRef<AppStateStatus>(AppState.currentState);
 
-  const refreshCameraPermission = useCallback(async () => {
-    if (!isActive || hasPermission) {
-      return;
-    }
+  const refreshCameraPermission = useCallback(
+    async ({ force = false }: { force?: boolean } = {}) => {
+      if (hasPermission) {
+        return;
+      }
 
-    try {
-      await requestPermission();
-    } catch {
-      // Permission denied or request failed; completion is still set in finally.
-    } finally {
-      setPermissionCheckCompleted(true);
-    }
-  }, [hasPermission, isActive, requestPermission]);
+      if (!force && !isActive) {
+        return;
+      }
+
+      try {
+        await requestPermission();
+      } catch {
+        // Permission denied or request failed; completion is still set in finally.
+      } finally {
+        setPermissionCheckCompleted(true);
+      }
+    },
+    [hasPermission, isActive, requestPermission],
+  );
 
   useEffect(() => {
     if (hasPermission) {
@@ -35,12 +49,12 @@ export function useQrScannerCameraPermission({
     }
 
     if (!permissionCheckCompleted) {
-      refreshCameraPermission();
+      refreshCameraPermission().catch(() => undefined);
     }
   }, [hasPermission, permissionCheckCompleted, refreshCameraPermission]);
 
   useEffect(() => {
-    if (!isActive) {
+    if (!recheckPermissionOnForeground && !isActive) {
       return undefined;
     }
 
@@ -55,7 +69,9 @@ export function useQrScannerCameraPermission({
         appState.current = nextAppState;
 
         if (hasReturnedToForeground && !hasPermission) {
-          refreshCameraPermission();
+          refreshCameraPermission({
+            force: recheckPermissionOnForeground,
+          }).catch(() => undefined);
         }
       },
     );
@@ -63,7 +79,12 @@ export function useQrScannerCameraPermission({
     return () => {
       subscription.remove();
     };
-  }, [hasPermission, isActive, refreshCameraPermission]);
+  }, [
+    hasPermission,
+    isActive,
+    recheckPermissionOnForeground,
+    refreshCameraPermission,
+  ]);
 
   return {
     hasPermission,

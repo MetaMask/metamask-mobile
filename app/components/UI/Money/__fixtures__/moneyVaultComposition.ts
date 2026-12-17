@@ -1,7 +1,6 @@
-import type {
-  VaultCompositionComponent,
-  VaultCompositionResponse,
-} from '../types/moneyVaultComposition';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
+
+type VaultCompositionComponent = VaultCompositionResponse['components'][number];
 
 export const createVaultCompositionComponent = (
   overrides: Partial<VaultCompositionComponent> = {},
@@ -120,5 +119,15 @@ export const moneyVaultCompositionResponse: VaultCompositionResponse = {
     weighted_gross_organic_apy: '0.0312',
     weighted_incentive_apr: '0.006',
     warning: null,
+  },
+  yield_breakdown: {
+    status: 'available',
+    unavailable_reason: null,
+    window_start: '2026-11-19T00:00:00Z',
+    window_end: '2026-11-26T00:00:00Z',
+    headline_net_rate: '0.0412',
+    organic_net_rate: '0.0312',
+    incentives_residual_rate: '0.01',
+    organic_snapshots_in_window: 7,
   },
 };

@@ -14,6 +14,14 @@ import {
 } from './PredictController';
 
 jest.mock('../providers/polymarket/PolymarketProvider');
+jest.mock('../../../../core/redux', () => ({
+  store: {
+    getState: () => ({
+      engine: { backgroundState: { KeyringController: { isUnlocked: true } } },
+    }),
+    subscribe: () => jest.fn(),
+  },
+}));
 
 type AllPredictControllerMessengerActions =
   MessengerActions<PredictControllerMessenger>;

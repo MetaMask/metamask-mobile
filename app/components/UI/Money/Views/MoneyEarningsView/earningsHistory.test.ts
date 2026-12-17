@@ -1,4 +1,4 @@
-import type { InterestHistoryResponse } from '../../types/moneyInterestHistory';
+import type { InterestHistoryResponse } from '@metamask/money-account-api-data-service';
 import {
   createInterestHistoryBucket,
   createInterestHistoryRange,
@@ -14,7 +14,7 @@ import {
   type EarningsRange,
 } from './earningsHistory';
 import {
-  hasInvalidInterestHistoryResponse,
+  isValidInterestHistoryResponse,
   parseFiniteUsd,
 } from './earningsHistoryValidation';
 
@@ -163,20 +163,39 @@ describe('earningsHistory', () => {
   });
 
   it('accepts a complete full-contract response', () => {
-    expect(hasInvalidInterestHistoryResponse(createResponse())).toBe(false);
+    expect(isValidInterestHistoryResponse(createResponse())).toBe(true);
+  });
+
+  it('accepts new unavailable reason codes at every level', () => {
+    const response = createResponse();
+    const [range] = response.ranges;
+    const [bucket] = range.buckets;
+    const reasons = ['future_unavailable_reason'];
+    range.unavailable_reasons = reasons;
+    bucket.unavailable_reasons = reasons;
+    bucket.by_vault = [
+      {
+        vault_key: 'standard',
+        vault_address: response.address,
+        period_status: bucket.period_status,
+        availability: bucket.availability,
+        unavailable_reasons: reasons,
+        interest_earned_musd_assets: null,
+        interest_earned_usd: null,
+      },
+    ];
+
+    expect(isValidInterestHistoryResponse(response)).toBe(true);
   });
 
   it.each([
-    'missing address',
     'invalid updated_through',
     'invalid bucket amount',
     'invalid bucket boundary',
+    'out-of-order bucket boundaries',
   ])('rejects malformed response: %s', (caseName) => {
     const response = createResponse();
 
-    if (caseName === 'missing address') {
-      delete (response as unknown as Record<string, unknown>).address;
-    }
     if (caseName === 'invalid updated_through') {
       response.updated_through = 'not-a-date';
     }
@@ -186,7 +205,21 @@ describe('earningsHistory', () => {
     if (caseName === 'invalid bucket boundary') {
       response.ranges[0].buckets[0].end = 'not-a-date';
     }
+    if (caseName === 'out-of-order bucket boundaries') {
+      response.ranges[0].buckets[0].end = '2026-11-08T00:00:00.000Z';
+    }
 
-    expect(hasInvalidInterestHistoryResponse(response)).toBe(true);
+    expect(isValidInterestHistoryResponse(response)).toBe(false);
+  });
+
+  it('rejects a response with an unsupported denomination precision', () => {
+    const response = createResponse();
+
+    expect(
+      isValidInterestHistoryResponse({
+        ...response,
+        denomination: { ...response.denomination, decimals: 18 },
+      }),
+    ).toBe(false);
   });
 });

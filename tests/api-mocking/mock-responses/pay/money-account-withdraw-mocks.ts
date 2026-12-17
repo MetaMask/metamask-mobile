@@ -11,6 +11,7 @@ import {
 import { USDC_MAINNET } from '../../../constants/musd-mainnet';
 import { DEFAULT_FIXTURE_ACCOUNT } from '../../../framework/fixtures/FixtureBuilder';
 import { mockAccountsApiTransactionRoutes } from './accounts-api-transactions-mock';
+import { mockMoneyVbaTransfers } from './money-account-deposit-mocks';
 
 const MUSD_MONAD = '0xacA92E438df0B2401fF60dA7E4337B687a2435DA';
 const MUSD_MONAD_HEX = 'aca92e438df0b2401ff60da7e4337b687a2435da';
@@ -27,6 +28,9 @@ const UINT256_ZERO =
 function toUint256Hex(amountBaseUnits: string): string {
   return `0x${BigInt(amountBaseUnits).toString(16).padStart(64, '0')}`;
 }
+
+const ACCOUNTANT_GET_RATE_SELECTOR = '0x679aefce';
+const VAULT_RATE_ONE_TO_ONE = toUint256Hex('1000000');
 
 const MAINNET_SPOT_PRICES = {
   'eip155:1/slip44:60': {
@@ -89,7 +93,7 @@ export async function MONEY_ACCOUNT_WITHDRAW_MOCKS(
   await mockTokenApiMetadata(mockServer);
   await mockMainnetTokenApi(mockServer);
   await mockMonadTokenApi(mockServer);
-  await mockMainnetRpc(mockServer);
+  await mockMainnetRpc(mockServer, fundedBaseUnits);
   await mockMonadRpc(mockServer, amountBaseUnits, fundedBaseUnits);
   await mockMainnetSentinel(mockServer);
   await mockMonadSentinel(mockServer);
@@ -99,6 +103,7 @@ export async function MONEY_ACCOUNT_WITHDRAW_MOCKS(
   await mockAccountsApiTransactions(mockServer, amountBaseUnits);
   await mockAccountsApiActiveNetworks(mockServer);
   await mockMoneyAccountApis(mockServer, fundedBaseUnits);
+  await mockMoneyVbaTransfers(mockServer);
 
   const quote = buildRelayQuoteMock({
     srcChainId: 143,
@@ -126,7 +131,7 @@ export async function MONEY_ACCOUNT_WITHDRAW_MOCKS(
   await mockRelayStatusSuccess(mockServer);
 }
 
-async function mockMainnetRpc(mockServer: Mockttp) {
+async function mockMainnetRpc(mockServer: Mockttp, fundedBaseUnits: string) {
   await mockServer
     .forPost('/proxy')
     .asPriority(1001)
@@ -203,11 +208,10 @@ async function mockMainnetRpc(mockServer: Mockttp) {
         // Mainnet mock previously returned zero here, causing a division by
         // zero in getSharesForWithdrawal when the withdraw confirmation
         // resolves its provider to the Mainnet network client.
-        if (data.slice(0, 10).toLowerCase() === '0x679aefce') {
-          result = `0x${BigInt('1000000000000000000').toString(16).padStart(64, '0')}`;
-        } else {
-          result = UINT256_ZERO;
-        }
+        result =
+          data.slice(0, 10).toLowerCase() === ACCOUNTANT_GET_RATE_SELECTOR
+            ? VAULT_RATE_ONE_TO_ONE
+            : mockVaultShareBalance(String(call?.to), data, fundedBaseUnits);
       }
 
       return {
@@ -229,8 +233,17 @@ const ERC20_BALANCE_OF_SELECTOR = '0x70a08231';
 const ERC20_ALLOWANCE_SELECTOR = '0xdd62ed3e';
 const ERC20_DECIMALS_SELECTOR = '0x313ce567';
 const MULTICALL3_AGGREGATE3_SELECTOR = '0x82ad56cb';
-const ACCOUNTANT_GET_RATE_SELECTOR = '0x679aefce';
-const VAULT_RATE_1E18 = `0x${BigInt('1000000000000000000').toString(16).padStart(64, '0')}`;
+function mockVaultShareBalance(
+  to: string,
+  data: string,
+  fundedBaseUnits: string,
+): string {
+  const balanceOfMoneyAccount = `${ERC20_BALANCE_OF_SELECTOR}${E2E_MONEY_ACCOUNT.slice(2).padStart(64, '0')}`;
+  return to.toLowerCase() === DEV_BORING_VAULT.toLowerCase() &&
+    data.toLowerCase() === balanceOfMoneyAccount
+    ? toUint256Hex(fundedBaseUnits)
+    : UINT256_ZERO;
+}
 
 function encodeAggregate3Result(callData: string): string {
   const n = parseInt(callData.slice(74, 138), 16) || 0;
@@ -329,7 +342,7 @@ function resolveMonadRpcResult(
     }
     switch (selector) {
       case ACCOUNTANT_GET_RATE_SELECTOR:
-        return VAULT_RATE_1E18;
+        return VAULT_RATE_ONE_TO_ONE;
       case ERC20_ALLOWANCE_SELECTOR:
         return UINT256_MAX;
       case ERC20_DECIMALS_SELECTOR:
@@ -339,6 +352,7 @@ function resolveMonadRpcResult(
           ? encodeMoneyBalanceAggregate3(fundedBaseUnits)
           : encodeAggregate3Result(data);
       case ERC20_BALANCE_OF_SELECTOR:
+        return mockVaultShareBalance(to, data, fundedBaseUnits);
       default:
         return UINT256_ZERO;
     }

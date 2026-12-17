@@ -27,6 +27,7 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import PerpsTokenLogo from '../../../components/PerpsTokenLogo';
+import { usePerpsVenueBadgeProviderId } from '../../../hooks/usePerpsVenueBadgeProviderId';
 import {
   getPerpsProTwapMarketSelector,
   getPerpsProTwapTerminateSelector,
@@ -132,6 +133,7 @@ const PerpsProTwapCard = ({
   const createdAtLabel = formatProOrderCardTimestamp(twapOrder.startedAt);
   const statusLabel = strings(STATUS_LABEL_KEYS[twapOrder.status]);
   const providerId = getTwapOrderProviderId(twapOrder);
+  const venueBadgeProviderId = usePerpsVenueBadgeProviderId(providerId);
 
   const totalSize = formatPositionSize(twapOrder.size);
   const executedSize = formatPositionSize(twapOrder.executedSize);
@@ -183,7 +185,11 @@ const PerpsProTwapCard = ({
               alignItems={BoxAlignItems.Center}
               className="flex-1 gap-4"
             >
-              <PerpsTokenLogo symbol={twapOrder.symbol} size={40} />
+              <PerpsTokenLogo
+                symbol={twapOrder.symbol}
+                size={40}
+                providerId={venueBadgeProviderId}
+              />
               <Box>
                 <Box
                   flexDirection={BoxFlexDirection.Row}

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 import {
   PanResponder,
   StyleSheet,
@@ -9,9 +10,10 @@ import { cancelAnimation, withTiming } from 'react-native-reanimated';
 import { act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
-import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
 import MoneyVaultCompositionChart from './MoneyVaultCompositionChart';
 import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.testIds';
+
+type VaultCompositionComponent = VaultCompositionResponse['components'][number];
 
 jest.mock('react-native-reanimated', () => {
   const { createReanimatedChartMock } = jest.requireActual<

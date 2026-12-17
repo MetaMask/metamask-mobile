@@ -411,6 +411,35 @@ describe('GaslessQuickPickOptions', () => {
       expect(mockOnAmountSelect).toHaveBeenCalledWith('90.45');
     });
 
+    it.each([
+      ['0.0000004', '0.0000001'],
+      ['5000000000000000000000', '1250000000000000000000'],
+    ])(
+      'emits a plain decimal amount for 25%% of balance %s',
+      (tokenBalance, expectedAmount) => {
+        const { getByText } = renderWithRedux(
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <GaslessQuickPickOptions
+              onAmountSelect={mockOnAmountSelect}
+              token={mockToken}
+              tokenBalance={tokenBalance}
+              onMaxPress={mockOnMaxPress}
+            />
+          </SwapsFeatureIdProvider>,
+        );
+
+        act(() => {
+          fireEvent.press(getByText('25%'));
+        });
+
+        expect(mockOnAmountSelect).toHaveBeenCalledWith(expectedAmount);
+        expect(mockTrackUnifiedSwapBridgeEvent).toHaveBeenCalledWith(
+          UnifiedSwapBridgeEventName.InputChanged,
+          expect.objectContaining({ input_value: expectedAmount }),
+        );
+      },
+    );
+
     it('tracks the amount change with the feature id of the flow rendering the presets', () => {
       mockUseShouldRenderMaxOption.mockReturnValue(true);
 

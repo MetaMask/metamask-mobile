@@ -1,7 +1,11 @@
 import React from 'react';
 import { StyleProp, TextStyle } from 'react-native';
-import { Payment, PaymentType } from '@consensys/on-ramp-sdk';
-import { PaymentIcon, PaymentIconType } from '@consensys/on-ramp-sdk/dist/API';
+import {
+  Payment,
+  PaymentType,
+  PaymentIcon,
+  PaymentIconType,
+} from '@metamask/money-mvmt-sdk';
 
 import AntDesignIcon from 'react-native-vector-icons/AntDesign';
 import EntypoIcon from 'react-native-vector-icons/Entypo';

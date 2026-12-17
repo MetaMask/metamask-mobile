@@ -1,10 +1,8 @@
 import { TransactionStatus } from '@metamask/transaction-controller';
 import Engine from '../../../../../core/Engine';
-import type { PredictAmount, PredictHex, PredictVenueId } from '../../types';
+import type { PredictHex, PredictVenueId } from '../../types';
 import {
-  createEngineDepositFunding,
   createPayDepositContinueDeps,
-  findPayDepositNetworkClientId,
   writePayDepositTransfer,
 } from './payDepositEngine';
 import {
@@ -20,7 +18,6 @@ jest.mock('../../../../../core/Engine', () => ({
       updateTransactionMetadata: jest.fn(),
       updateEditableParams: jest.fn(),
     },
-    NetworkController: { findNetworkClientIdByChainId: jest.fn() },
   },
   controllerMessenger: { call: jest.fn() },
 }));
@@ -59,8 +56,9 @@ describe('writePayDepositTransfer', () => {
   const setTransactions = (transactions: unknown[]) =>
     Object.assign(TransactionController, { state: { transactions } });
 
-  const write = async () =>
+  const write = async (canWrite = () => true) =>
     writePayDepositTransfer({
+      canWrite,
       transactionId: ID,
       data: data as PredictHex,
       requestId: REQUEST_ID,
@@ -105,6 +103,21 @@ describe('writePayDepositTransfer', () => {
 
     expect(applyMetadataUpdate().gasLimitNoBuffer).toBe('0x5208');
     expect(editMock).toHaveBeenCalledWith(ID, edit);
+  });
+
+  it('does not update the transfer for a quote when the cutoff passes during estimation', async () => {
+    let payable = true;
+    estimateMock.mockImplementationOnce(async () => {
+      payable = false;
+      return estimate;
+    });
+
+    await expect(write(() => payable)).rejects.toThrow(
+      'can no longer be quoted',
+    );
+
+    expect(metadataMock).not.toHaveBeenCalled();
+    expect(editMock).not.toHaveBeenCalled();
   });
 
   it('puts the old request ID back when the call data cannot be written', async () => {
@@ -153,19 +166,6 @@ describe('writePayDepositTransfer', () => {
   );
 });
 
-it('signs the deposit request with the Continue press as the user approval', async () => {
-  const params = { amount: '25.50' as PredictAmount, clientOperationId: 'id' };
-
-  await createEngineDepositFunding(VENUE).prepareDeposit(params);
-
-  expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-    'PredictFundingService:prepareDeposit',
-    'kalshi',
-    params,
-    { kind: 'user-approved' },
-  );
-});
-
 it('createPayDepositContinueDeps asks the keyring whether signing requires MFA', () => {
   const { requiresMfa, walletAddresses } = createPayDepositContinueDeps(VENUE);
 
@@ -182,32 +182,4 @@ it('createPayDepositContinueDeps reads the request ID on the transfer the wallet
 
   expect(getTransferRequestId(ID)).toBe(transaction.requestId);
   expect(getTransferRequestId('tx-unknown')).toBeUndefined();
-});
-
-describe('findPayDepositNetworkClientId', () => {
-  const findMock = jest.mocked(
-    Engine.context.NetworkController.findNetworkClientIdByChainId,
-  );
-
-  it('answers the network client for the chain', () => {
-    findMock.mockReturnValue('base-sepolia');
-
-    expect(findPayDepositNetworkClientId(84532)).toBe('base-sepolia');
-    expect(findMock).toHaveBeenCalledWith('0x14a34');
-  });
-
-  it.each([
-    ['has none', () => findMock.mockReturnValue('')],
-    [
-      'throws',
-      () =>
-        findMock.mockImplementation(() => {
-          throw new Error('No network client');
-        }),
-    ],
-  ])('answers nothing when the wallet %s', (_, arrange) => {
-    arrange();
-
-    expect(findPayDepositNetworkClientId(84532)).toBeUndefined();
-  });
 });

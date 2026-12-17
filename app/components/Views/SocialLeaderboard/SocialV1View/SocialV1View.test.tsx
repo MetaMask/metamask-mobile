@@ -12,7 +12,6 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Routes from '../../../../constants/navigation/Routes';
 import SocialV1View from './SocialV1View';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
-import { SOCIAL_V1_AB_KEY } from './abTestConfig';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import { getSocialFeedPositionCardTestId } from '../../../UI/SocialFeed/components/SocialFeedPositionCard.testIds';
 import {
@@ -20,6 +19,7 @@ import {
   resetPendingPosts,
 } from '../pendingPosts/pendingPostsStore';
 import { LiveViewSelectorsIDs } from '../LiveView/LiveView.testIds';
+import { SocialEvent } from '../analytics/socialEvents';
 import { SocialFeedRealtimeSelectorsIDs } from '../../../UI/SocialFeed/components/SocialFeedRealtime';
 import type { UseMyProfileResult } from '../MyProfileView/hooks';
 import type { SocialShellTab } from '../shell/types';
@@ -192,9 +192,13 @@ jest.mock('../../../../hooks/useABTest', () => ({
 jest.mock('../analytics', () => {
   const events = jest.requireActual('../analytics/socialLeaderboardEvents');
   const socialEvents = jest.requireActual('../analytics/socialEvents');
+  const filterProperties = jest.requireActual(
+    '../analytics/buildFeedFilterAppliedProperties',
+  );
   return {
     ...events,
     ...socialEvents,
+    ...filterProperties,
     useSocialLeaderboardAnalytics: () => ({ track: mockTrack }),
     useTrackSocialActionBlocked: () => jest.fn(),
     useSocialFeedInteractions: () => mockFeedInteractions,
@@ -298,28 +302,27 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => 'WIFI',
 }));
 
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: () => true,
-  selectHasSocialV1Access: () => true,
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: () => true,
+  }),
+);
 
 let mockIsTraderSearchEnabled = true;
+let mockShowRewardsClaimIndicator = false;
+jest.mock('../../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
+  useRewardsEarningsStatus: () => ({
+    showClaimIndicator: mockShowRewardsClaimIndicator,
+    claimableBaseUnits: undefined,
+  }),
+}));
 jest.mock(
   '../../../../selectors/featureFlagController/socialTraderSearch',
   () => ({
     selectSocialTraderSearchEnabled: (): boolean => mockIsTraderSearchEnabled,
   }),
 );
-
-jest.mock('../TopTradersView', () => {
-  const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: () =>
-      ReactActual.createElement(View, { testID: 'top-traders-view' }),
-  };
-});
 
 jest.mock('../shell/LeaderboardShellTabPage', () => {
   const ReactActual = jest.requireActual('react');
@@ -909,16 +912,6 @@ describe('SocialV1View', () => {
     });
   });
 
-  it('emits TSA-1122 exposure when the v1 home opens', () => {
-    renderWithProvider(<SocialV1View />);
-
-    expect(mockUseABTest).toHaveBeenCalledWith(
-      SOCIAL_V1_AB_KEY,
-      expect.anything(),
-      expect.objectContaining({ experimentName: 'Social V1' }),
-    );
-  });
-
   it('marks Social as visited when the v1 home opens', () => {
     renderWithProvider(<SocialV1View />);
 
@@ -1027,6 +1020,27 @@ describe('SocialV1View', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.REWARDS_VIEW);
+  });
+
+  it('shows the claim dot on the gift button when Rewards has something to claim', () => {
+    mockShowRewardsClaimIndicator = true;
+    try {
+      renderWithProvider(<SocialV1View />);
+
+      expect(
+        screen.getByTestId(SocialV1ViewSelectorsIDs.REWARDS_BUTTON_BADGE),
+      ).toBeOnTheScreen();
+    } finally {
+      mockShowRewardsClaimIndicator = false;
+    }
+  });
+
+  it('shows no claim dot on the gift button when nothing is claimable', () => {
+    renderWithProvider(<SocialV1View />);
+
+    expect(
+      screen.queryByTestId(SocialV1ViewSelectorsIDs.REWARDS_BUTTON_BADGE),
+    ).toBeNull();
   });
 
   it('keeps the header action icons transparent while pressed', () => {
@@ -1167,6 +1181,30 @@ describe('SocialV1View', () => {
     expect(filterBeforeApply).toEqual(expect.any(Function));
     expect(mockSocialFeed.mock.lastCall?.[0].filterPost).not.toBe(
       filterBeforeApply,
+    );
+  });
+
+  it('sends the applied Live filter values with filter_applied', () => {
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialV1ViewSelectorsIDs.TABS}-tab-3`),
+    );
+    fireEvent.press(screen.getByTestId(LiveViewSelectorsIDs.FILTER_BUTTON));
+    fireEvent.press(screen.getByTestId('social-filters-win-rate-50'));
+    fireEvent.press(screen.getByTestId('social-filters-position-size-1000'));
+    fireEvent.press(screen.getByTestId('social-filters-bottom-sheet-apply'));
+
+    expect(mockTrack).toHaveBeenCalledWith(
+      SocialEvent.Interaction.FILTER_APPLIED,
+      {
+        filter_name: SocialEvent.Filter.SOCIAL_FILTERS,
+        filter_asset_type: 'all',
+        filter_position_status: 'all',
+        filter_min_win_rate: '50',
+        filter_min_position_size: '1000',
+        changed_filters: ['min_win_rate', 'min_position_size'],
+      },
     );
   });
 

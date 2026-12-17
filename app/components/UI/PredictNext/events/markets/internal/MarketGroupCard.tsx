@@ -26,11 +26,10 @@ export interface MarketGroupCardProps {
   markets: readonly PredictMarket[];
   selectedMarket: PredictMarket;
   onSelectMarket: (marketId: PredictMarket['id']) => void;
-  /**
-   * Opens the selected line's rules from the title, when it has rules. The
-   * title is the only entry point, so without a `title` this never fires.
-   */
+  /** Opens the selected line's rules from the title, when both exist. */
   onRulesPress?: (market: PredictMarket) => void;
+  /** Opens the selected line's rules from either Outcome label. */
+  onOutcomeRulesPress?: (market: PredictMarket) => void;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
   /** Supplied by the spread or total composition. */
   describeOutcome: (
@@ -65,12 +64,15 @@ function OutcomeRow({
   market,
   outcome,
   onOrder,
+  onLabelPress,
   appearance: { color, value },
 }: {
   groupKey: string;
   market: PredictMarket;
   outcome: PredictOutcome;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
+  /** Opens the line's rules from the Outcome label. */
+  onLabelPress?: () => void;
   appearance: MarketGroupOutcomeAppearance;
 }): React.JSX.Element {
   const price = formatAskPrice(outcome.askPrice);
@@ -90,6 +92,15 @@ function OutcomeRow({
         }
         color={color}
         lineTestID={MarketGroupCardTestIds.quoteBar(
+          groupKey,
+          market.id,
+          outcome.side,
+        )}
+        onLabelPress={onLabelPress}
+        labelAccessibilityHint={strings(
+          'predict.rules.market_accessibility_label',
+        )}
+        labelTestID={MarketGroupCardTestIds.label(
           groupKey,
           market.id,
           outcome.side,
@@ -126,13 +137,20 @@ export function MarketGroupCard({
   selectedMarket,
   onSelectMarket,
   onRulesPress,
+  onOutcomeRulesPress,
   onOrder,
   describeOutcome,
   orderSides,
 }: MarketGroupCardProps): React.JSX.Element | null {
   const rules = selectedMarket.rules?.trim();
-  const handleRulesPress =
-    rules && onRulesPress ? () => onRulesPress(selectedMarket) : undefined;
+  const handleTitlePress =
+    rules && onRulesPress
+      ? (): void => onRulesPress(selectedMarket)
+      : undefined;
+  const handleLabelPress =
+    rules && onOutcomeRulesPress
+      ? (): void => onOutcomeRulesPress(selectedMarket)
+      : undefined;
   const yesOutcome = findOutcome(selectedMarket, 'yes');
   const noOutcome = findOutcome(selectedMarket, 'no');
 
@@ -145,7 +163,7 @@ export function MarketGroupCard({
       {title ? (
         <MarketCard.Title
           testID={MarketGroupCardTestIds.title(groupKey)}
-          onPress={handleRulesPress}
+          onPress={handleTitlePress}
           accessibilityHint={strings(
             'predict.rules.market_accessibility_label',
           )}
@@ -163,6 +181,7 @@ export function MarketGroupCard({
               market={selectedMarket}
               outcome={outcome}
               onOrder={onOrder}
+              onLabelPress={handleLabelPress}
               appearance={describeOutcome(selectedMarket, outcome)}
             />
           );

@@ -1,4 +1,6 @@
 import React, { useCallback, useMemo, useRef } from 'react';
+import { formatCardTokenBalance } from '../../util/formatCardTokenBalance';
+import { getAppLocale, getFormatters } from '../../../../hooks/useFormatters';
 import { type ScrollViewProps } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
@@ -136,8 +138,15 @@ const AssetSelectionBottomSheet: React.FC = () => {
           const balanceInfo = balanceMap.get(getAssetBalanceKey(token));
           return {
             ...token,
-            balance: balanceInfo?.rawTokenBalance?.toFixed(6) || '0',
-            balanceFiat: balanceInfo?.balanceFiat || '$0.00',
+            balance:
+              balanceInfo?.rawTokenBalance === undefined
+                ? '0'
+                : formatCardTokenBalance(balanceInfo.rawTokenBalance),
+            balanceFiat:
+              balanceInfo?.balanceFiat ||
+              getFormatters(getAppLocale()).formatCurrency(0, 'USD', {
+                currencyDisplay: 'narrowSymbol',
+              }),
             rawFiatNumber: balanceInfo?.rawFiatNumber,
           };
         })

@@ -8,7 +8,7 @@ import Text, {
   TextColor,
   TextVariant,
 } from '../../../../../../component-library/components/Texts/Text';
-import { formatTickValue } from '../utils';
+import { formatTickPercent } from '../utils';
 import { ChartSeries } from '../PredictDetailsChart';
 
 interface ChartLegendProps {
@@ -38,7 +38,7 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
             : seriesItem.data[seriesItem.data.length - 1];
 
         const valueLabel = dataPoint
-          ? `${formatTickValue(dataPoint.value, range)}%`
+          ? formatTickPercent(dataPoint.value, range)
           : '\u2014';
 
         return (

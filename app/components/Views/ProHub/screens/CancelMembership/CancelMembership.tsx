@@ -28,9 +28,10 @@ import CancelPostCancelSheet, {
 } from './components/CancelPostCancelSheet';
 import CancelSurveyStep from './components/CancelSurveyStep';
 import CancelStayStep from './components/CancelStayStep';
+import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
+import { useResumeMembership } from '../../hooks/useResumeMembership';
+import { MUSD_BACK_RATE_LABEL } from '../../ProHub.constants';
 
-/** Cashback stays fixed until the membership API exposes the rate. */
-const POST_CANCEL_CASHBACK_RATE = '3%';
 /** Shown when the premium vault rate is not in the cache yet. */
 const MISSING_PREMIUM_APY = '—';
 
@@ -49,6 +50,13 @@ const CancelMembership = () => {
     refetchInterval: false,
   });
   const postCancelApy = ratePercentFormatted ?? MISSING_PREMIUM_APY;
+  const {
+    resumeMembership,
+    isResuming,
+    errorMessage: resumeErrorMessage,
+    isResumedSheetVisible,
+    dismissResumedSheet,
+  } = useResumeMembership();
   const [orderedReasons] = useState(() => shuffleCancelReasons(CANCEL_REASONS));
   const [step, setStep] = useState<CancelStep>(CANCEL_STEPS.REASON);
   const [selectedReasonId, setSelectedReasonId] = useState<string | null>(null);
@@ -90,6 +98,19 @@ const CancelMembership = () => {
       ),
     );
   }, [cancelOutcome, navigation]);
+
+  const handleCancelOutcomeResume = useCallback(() => {
+    if (!cancelOutcome || isNavigatingRef.current) return;
+    resumeMembership().catch(() => undefined);
+  }, [cancelOutcome, resumeMembership]);
+
+  const handleResumedSheetClose = useCallback(() => {
+    if (isNavigatingRef.current) return;
+    isNavigatingRef.current = true;
+    setCancelOutcome(null);
+    dismissResumedSheet();
+    navigation.goBack();
+  }, [dismissResumedSheet, navigation]);
 
   const handleCancelConfirm = useCallback(async () => {
     if (isSubmittingRef.current || isNavigatingRef.current) return;
@@ -244,12 +265,22 @@ const CancelMembership = () => {
           errorMessage={errorMessage}
         />
       )}
-      {cancelOutcome && (
+      {cancelOutcome && !isResumedSheetVisible && (
         <CancelPostCancelSheet
           {...cancelOutcome}
           apy={postCancelApy}
-          rate={POST_CANCEL_CASHBACK_RATE}
+          rate={MUSD_BACK_RATE_LABEL}
           onConfirm={handleCancelOutcomeConfirm}
+          onResume={handleCancelOutcomeResume}
+          isResuming={isResuming}
+          resumeErrorMessage={resumeErrorMessage}
+        />
+      )}
+      {isResumedSheetVisible && (
+        <ResumeMembershipSheet
+          apy={postCancelApy}
+          rate={MUSD_BACK_RATE_LABEL}
+          onClose={handleResumedSheetClose}
         />
       )}
     </SafeAreaView>

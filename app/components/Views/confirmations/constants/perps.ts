@@ -1,3 +1,9 @@
+import {
+  USDC_DECIMALS,
+  USDC_NAME,
+  USDC_SYMBOL,
+} from '@metamask/perps-controller/constants/hyperLiquidConfig';
+import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
 import { Hex } from '@metamask/utils';
 
 export const PERPS_CURRENCY = 'usd';
@@ -14,4 +20,11 @@ export const ARBITRUM_USDC = {
   decimals: 6,
   name: 'USD Coin',
   symbol: 'USDC',
+};
+
+export const MAINNET_USDC = {
+  address: LIGHTER_BRIDGE_CONFIG.mainnet.usdcContract as Hex,
+  decimals: USDC_DECIMALS,
+  name: USDC_NAME,
+  symbol: USDC_SYMBOL,
 };

@@ -125,6 +125,7 @@ const EarnRewardsPreview: React.FC = () => {
       navigation.navigate(Routes.BROWSER.HOME, {
         newTabUrl: MONEY_DISCLAIMER_URL,
         timestamp: Date.now(),
+        fromRewards: true,
       });
     },
     [navigation],

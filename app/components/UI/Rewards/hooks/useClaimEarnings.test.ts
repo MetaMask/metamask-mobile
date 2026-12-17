@@ -6,6 +6,7 @@
  */
 import { act, renderHook } from '@testing-library/react-hooks';
 import type { Action } from '@reduxjs/toolkit';
+import { captureException } from '@sentry/react-native';
 import { KeyringTypes } from '@metamask/keyring-controller';
 import {
   BtcAccountType,
@@ -103,6 +104,10 @@ jest.mock(
 
 jest.mock('../../../../util/networks', () => ({
   isMonadMainnetChainId: jest.fn(() => true),
+}));
+
+jest.mock('@sentry/react-native', () => ({
+  captureException: jest.fn(),
 }));
 
 jest.mock('../../../../core/Engine', () => ({
@@ -1270,6 +1275,52 @@ describe('useClaimEarnings', () => {
     },
   );
 
+  it.each(['CONFIRMATION_FAILED', 'CONFIRMATION_TIMEOUT'] as const)(
+    'reports %s confirmation errors to Sentry',
+    async (reason) => {
+      mockSubmitClaimVoucher.mockImplementation(async (request) => {
+        request.onBatchSubmitted?.('0xbatch');
+        throw new ClaimBatchConfirmationError(reason, reason);
+      });
+      const { result } = renderClaim();
+
+      await act(async () => {
+        await result.current.claim(summary(ONE_DOLLAR));
+      });
+
+      expect(captureException).toHaveBeenCalledWith(
+        expect.any(ClaimBatchConfirmationError),
+        {
+          tags: {
+            feature: 'rewards-money',
+            context: 'claimEarnings.submitVoucher',
+            route: 'referral-trade-fee-cashback',
+            reason,
+          },
+        },
+      );
+    },
+  );
+
+  it('reports the caught error to Sentry when voucher submission throws before confirmation', async () => {
+    const submitError = new Error('sponsorship rejected');
+    mockSubmitClaimVoucher.mockRejectedValue(submitError);
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(captureException).toHaveBeenCalledWith(submitError, {
+      tags: {
+        feature: 'rewards-money',
+        context: 'claimEarnings.submitVoucher',
+        route: 'referral-trade-fee-cashback',
+        reason: 'BATCH_NOT_SUBMITTED',
+      },
+    });
+  });
+
   it('shows the generic failure toast when the vault is missing', async () => {
     (selectMoneyAccountVaultConfig as unknown as jest.Mock).mockReturnValue(
       undefined,
@@ -1779,7 +1830,7 @@ describe('useClaimEarnings', () => {
     try {
       let rejectClaim: (error: unknown) => void = () => undefined;
       mockEngineCall.mockImplementation(
-        () =>
+        async () =>
           new Promise((_resolve, reject) => {
             rejectClaim = reject;
           }),
@@ -1820,7 +1871,7 @@ describe('useClaimEarnings', () => {
   it('ignores a second press while a claim is in flight', async () => {
     let release: (result: InitiateClaimResult) => void = () => undefined;
     mockEngineCall.mockImplementation(
-      () =>
+      async () =>
         new Promise<InitiateClaimResult>((resolve) => {
           release = resolve;
         }),
@@ -1858,7 +1909,7 @@ describe('useClaimEarnings', () => {
   it('keeps Claim disabled after the tab remounts while a claim is running', async () => {
     let release: (result: InitiateClaimResult) => void = () => undefined;
     mockEngineCall.mockImplementation(
-      () =>
+      async () =>
         new Promise<InitiateClaimResult>((resolve) => {
           release = resolve;
         }),
@@ -1886,5 +1937,30 @@ describe('useClaimEarnings', () => {
     });
     remounted.rerender();
     expect(remounted.result.current.isClaiming).toBe(false);
+  });
+
+  it('ignores a press on another mounted hook before it re-renders with the store lock', async () => {
+    let release: (result: InitiateClaimResult) => void = () => undefined;
+    mockEngineCall.mockImplementation(
+      async () =>
+        new Promise<InitiateClaimResult>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const first = renderClaim();
+    const second = renderClaim();
+    let runningClaim: Promise<void> = Promise.resolve();
+
+    await act(async () => {
+      runningClaim = first.result.current.claim(summary(ONE_DOLLAR));
+      await second.result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(mockEngineCall).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      release(authorized());
+      await runningClaim;
+    });
   });
 });

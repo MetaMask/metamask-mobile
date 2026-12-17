@@ -1,23 +1,41 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import {
+  arePolymarketReadsBlocked,
   isPolymarketEdgeBlocked,
+  isPolymarketUnavailable,
+  isPredictWalletLocked,
+  polymarketPauseError,
   subscribePolymarketEdgeBlocked,
 } from '../providers/polymarket/edgeBlock';
 
-/**
- * Whether Polymarket is edge blocked (HTTP 451) right now. Once true,
- * background Predict reads such as homepage queries, price polling and live
- * price sockets stop, because every further request would fail the same way.
- *
- * The block lapses on its own after `POLYMARKET_EDGE_BLOCK_TTL_MS`, so leaving
- * the region recovers without restarting the app. The snapshot is a plain
- * boolean, so a re-render only happens when that boolean actually flips.
- *
- * @returns true while Polymarket is blocked for this network.
- */
+// A lock pauses silently. Lists must also react when the reason changes
+// without the boolean gate changing, e.g. unlocking during an outage.
+const getListPause = (): 'locked' | 'unavailable' | 'regional' | null => {
+  if (isPredictWalletLocked()) return 'locked';
+  if (isPolymarketUnavailable()) return 'unavailable';
+  if (isPolymarketEdgeBlocked()) return 'regional';
+  return null;
+};
+
+export const usePredictListPause = (): {
+  paused: boolean;
+  error: Error | null;
+} => {
+  const reason = useSyncExternalStore(
+    subscribePolymarketEdgeBlocked,
+    getListPause,
+  );
+  const error = useMemo(
+    () => (reason && reason !== 'locked' ? polymarketPauseError() : null),
+    [reason],
+  );
+  return { paused: reason !== null, error };
+};
+
+/** Pauses reads on lock, regional blocks and failed eligibility checks. */
 export const usePredictEdgeBlocked = (): boolean =>
   useSyncExternalStore(
     subscribePolymarketEdgeBlocked,
-    isPolymarketEdgeBlocked,
-    isPolymarketEdgeBlocked,
+    arePolymarketReadsBlocked,
+    arePolymarketReadsBlocked,
   );

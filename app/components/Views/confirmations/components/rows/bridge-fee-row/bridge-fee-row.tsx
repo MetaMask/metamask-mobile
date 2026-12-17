@@ -52,15 +52,11 @@ import { TokenIcon, TokenIconVariant } from '../../token-icon';
 import DottedUnderline from '../../../../../UI/DottedUnderline';
 import { useTheme } from '../../../../../../util/theme';
 import { decodeEvmAssetId } from '../../../../../../util/transactions/payment-token';
+import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
 
-// TODO: temporary cast. Read `fees.lighter` directly once this app depends on a
-// `@metamask/transaction-pay-controller` release with MetaMask/core#11730,
-// which adds it to `TransactionPayFees`.
-function getLighterFee(
-  fees: TransactionPayTotals['fees'],
-): { usd: string } | undefined {
-  return (fees as TransactionPayTotals['fees'] & { lighter?: { usd: string } })
-    .lighter;
+interface FeeToken {
+  address: Hex;
+  chainId: Hex;
 }
 
 export function BridgeFeeRow() {
@@ -156,11 +152,9 @@ function TransactionFeeRow({
     const provider = totals.fees.provider.usd;
     const sourceNetwork = totals.fees.sourceNetwork.estimate.usd;
     const targetNetwork = totals.fees.targetNetwork.usd;
-    const lighter = getLighterFee(totals.fees)?.usd ?? 0;
 
     return formatFiat(
       new BigNumber(metaMask)
-        .plus(lighter)
         .plus(provider)
         .plus(sourceNetwork)
         .plus(targetNetwork),
@@ -191,6 +185,7 @@ function TransactionFeeRow({
   const tooltipContent =
     hasFeeTooltip && totals ? (
       <Tooltip
+        isFiatPayment={isFiatPayment}
         quotes={quotes}
         transactionMeta={transactionMeta}
         totals={totals}
@@ -265,10 +260,10 @@ function PaidByLabel() {
     >
       <Icon
         name={IconName.CheckBold}
-        color={IconColor.Success}
+        color={IconColor.Alternative}
         size={IconSize.Sm}
       />
-      <Text variant={TextVariant.BodyMd} color={TextColor.SuccessDefault}>
+      <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
         {strings('transactions.paid_by_metamask')}
       </Text>
     </Box>
@@ -306,7 +301,9 @@ const TOOLTIP_MESSAGE_KEY: Partial<Record<TransactionType, string>> = {
   [TransactionType.perpsDeposit]:
     'confirm.tooltip.perps_deposit.transaction_fee',
   [TransactionType.perpsLighterDeposit]:
-    'confirm.tooltip.perps_deposit.transaction_fee',
+    'confirm.tooltip.perps_lighter_deposit.transaction_fee',
+  [TransactionType.perpsLighterDepositAndOrder]:
+    'confirm.tooltip.perps_lighter_deposit.transaction_fee',
   [TransactionType.perpsLighterWithdraw]:
     'confirm.tooltip.perps_withdraw.swap_to_token',
 };
@@ -325,10 +322,12 @@ function getTooltipMessageKey(
 }
 
 function Tooltip({
+  isFiatPayment,
   quotes,
   transactionMeta,
   totals,
 }: {
+  isFiatPayment: boolean;
   quotes?: TransactionPayQuote<Json>[];
   transactionMeta: TransactionMeta;
   totals: TransactionPayTotals;
@@ -339,6 +338,7 @@ function Tooltip({
 
   return (
     <FeesTooltip
+      isFiatPayment={isFiatPayment}
       message={strings(key)}
       quotes={quotes}
       totals={totals}
@@ -348,40 +348,69 @@ function Tooltip({
 }
 
 /**
- * Resolve the token that pays the source network fee.
+ * Resolve the token the quote is paid from, which covers the provider and
+ * MetaMask fees.
  *
  * The source is read from the quote request rather than the payment token,
  * since post-quote flows (withdrawals) treat the payment token as the
- * destination. Defaults to the native token of the source chain, unless a gas
- * fee token is used, which the gas station always prices in the source token.
+ * destination.
+ */
+function getSourceToken(
+  quotes?: TransactionPayQuote<Json>[],
+): FeeToken | undefined {
+  const request = quotes?.[0]?.request;
+
+  return request && decodeEvmAssetId(request.sourceAssetId);
+}
+
+/**
+ * Resolve the token that pays the source network fee.
+ *
+ * Defaults to the native token of the source chain, unless a gas fee token is
+ * used, which the gas station always prices in the source token. A network fee
+ * with a value but no token amount is covered by the provider and recovered
+ * within the quote, so it is also paid in the source token, as is a zero fee.
  */
 function getNetworkFeeToken({
-  quotes,
+  networkFeeUsd,
+  sourceToken,
   totals,
   transactionMeta,
 }: {
-  quotes?: TransactionPayQuote<Json>[];
+  networkFeeUsd: BigNumber;
+  sourceToken?: FeeToken;
   totals: TransactionPayTotals;
   transactionMeta: TransactionMeta;
-}): { address: Hex; chainId: Hex } {
-  const request = quotes?.[0]?.request;
-  const sourceAsset = request && decodeEvmAssetId(request.sourceAssetId);
-  const chainId = sourceAsset?.chainId ?? transactionMeta.chainId;
+}): FeeToken {
+  const chainId = sourceToken?.chainId ?? transactionMeta.chainId;
+
+  const isPaidInSourceToken =
+    totals.fees.isSourceGasFeeToken === true ||
+    isNetworkFeeInQuote(totals) ||
+    networkFeeUsd.isZero();
 
   const address =
-    totals.fees.isSourceGasFeeToken && sourceAsset
-      ? sourceAsset.address
+    isPaidInSourceToken && sourceToken
+      ? sourceToken.address
       : getNativeTokenAddress(chainId);
 
   return { address, chainId };
 }
 
+function isNetworkFeeInQuote(totals: TransactionPayTotals): boolean {
+  const { raw, usd } = totals.fees.sourceNetwork?.estimate ?? {};
+
+  return raw === '0' && new BigNumber(usd ?? 0).isGreaterThan(0);
+}
+
 function FeesTooltip({
+  isFiatPayment,
   message,
   quotes,
   totals,
   transactionMeta,
 }: {
+  isFiatPayment: boolean;
   message: string;
   quotes?: TransactionPayQuote<Json>[];
   totals: TransactionPayTotals;
@@ -389,24 +418,29 @@ function FeesTooltip({
 }) {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
 
-  const networkFeeToken = getNetworkFeeToken({
-    quotes,
-    totals,
-    transactionMeta,
-  });
+  // Fiat payments fund the quote through an on-ramp, so no token held by the
+  // user pays the fees.
+  const sourceToken = isFiatPayment ? undefined : getSourceToken(quotes);
 
   const networkFeeUsdBN = useMemo(
     () => getNetworkFeeUsdBN({ totals }),
     [totals],
   );
 
+  const networkFeeToken =
+    networkFeeUsdBN && !isFiatPayment
+      ? getNetworkFeeToken({
+          networkFeeUsd: networkFeeUsdBN,
+          sourceToken,
+          totals,
+          transactionMeta,
+        })
+      : undefined;
+
   const networkFeeUsd = useMemo(
     () => (networkFeeUsdBN ? formatFiat(networkFeeUsdBN) : ''),
     [networkFeeUsdBN, formatFiat],
   );
-
-  // No token is paid when there is no fee, so the icon would be misleading.
-  const showNetworkFeeToken = Boolean(networkFeeUsdBN?.isGreaterThan(0));
 
   const providerFeeUsd = useMemo(
     () => formatFiat(new BigNumber(totals.fees.provider.usd)),
@@ -418,66 +452,68 @@ function FeesTooltip({
     [totals, formatFiat],
   );
 
-  const lighterFeeUsd = useMemo(() => {
-    const lighterFee = getLighterFee(totals.fees);
-    return lighterFee ? formatFiat(new BigNumber(lighterFee.usd)) : undefined;
-  }, [totals, formatFiat]);
-
   return (
     <Box gap={14}>
       <Text>{message}</Text>
-      <Box
-        flexDirection={FlexDirection.Row}
-        justifyContent={JustifyContent.spaceBetween}
-        alignItems={AlignItems.center}
-      >
-        <Text color={TextColor.TextAlternative}>
-          {strings('confirm.label.network_fee')}
-        </Text>
-        <Box
-          flexDirection={FlexDirection.Row}
-          alignItems={AlignItems.center}
-          gap={6}
-        >
-          {showNetworkFeeToken && (
-            <TokenIcon
-              address={networkFeeToken.address}
-              chainId={networkFeeToken.chainId}
-              variant={TokenIconVariant.Row}
-            />
-          )}
-          <Text color={TextColor.TextAlternative}>{networkFeeUsd}</Text>
-        </Box>
-      </Box>
-      <Box
-        flexDirection={FlexDirection.Row}
-        justifyContent={JustifyContent.spaceBetween}
-      >
-        <Text color={TextColor.TextAlternative}>
-          {strings('confirm.label.provider_fee')}
-        </Text>
-        <Text color={TextColor.TextAlternative}>{providerFeeUsd}</Text>
-      </Box>
-      <Box
-        flexDirection={FlexDirection.Row}
-        justifyContent={JustifyContent.spaceBetween}
-      >
-        <Text color={TextColor.TextAlternative}>
-          {strings('confirm.label.metamask_fee')}
-        </Text>
-        <Text color={TextColor.TextAlternative}>{metaMaskFeeUsd}</Text>
-      </Box>
-      {lighterFeeUsd !== undefined && (
-        <Box
-          flexDirection={FlexDirection.Row}
-          justifyContent={JustifyContent.spaceBetween}
-        >
-          <Text color={TextColor.TextAlternative}>
-            {strings('confirm.label.lighter_fee')}
-          </Text>
-          <Text color={TextColor.TextAlternative}>{lighterFeeUsd}</Text>
-        </Box>
-      )}
+      <FeeRow
+        label={strings('confirm.label.network_fee')}
+        token={networkFeeToken}
+        value={networkFeeUsd}
+      />
+      <FeeRow
+        label={strings('confirm.label.provider_fee')}
+        token={sourceToken}
+        value={providerFeeUsd}
+      />
+      <FeeRow
+        label={strings('confirm.label.metamask_fee')}
+        token={sourceToken}
+        value={metaMaskFeeUsd}
+      />
     </Box>
+  );
+}
+
+function FeeRow({
+  label,
+  token,
+  value,
+}: {
+  label: string;
+  token?: FeeToken;
+  value: string;
+}) {
+  return (
+    <Box
+      flexDirection={FlexDirection.Row}
+      justifyContent={JustifyContent.spaceBetween}
+      alignItems={AlignItems.center}
+    >
+      <Text color={TextColor.TextAlternative}>{label}</Text>
+      <Box
+        flexDirection={FlexDirection.Row}
+        alignItems={AlignItems.center}
+        gap={6}
+      >
+        <Text color={TextColor.TextAlternative}>{value}</Text>
+        {token && <FeeTokenLabel token={token} />}
+      </Box>
+    </Box>
+  );
+}
+
+function FeeTokenLabel({ token }: { token: FeeToken }) {
+  const { address, chainId } = token;
+  const symbol = useTokenWithBalance(address, chainId)?.symbol;
+
+  return (
+    <>
+      <TokenIcon
+        address={address}
+        chainId={chainId}
+        variant={TokenIconVariant.Row}
+      />
+      {symbol && <Text color={TextColor.TextAlternative}>{symbol}</Text>}
+    </>
   );
 }

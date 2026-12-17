@@ -47,18 +47,4 @@ describe('WatchlistErrorRow', () => {
 
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
-
-  it('applies className and the deprecated twClassName', () => {
-    render(
-      <WatchlistErrorRow
-        testID="error-row"
-        twClassName="mt-2"
-        className="mb-3"
-      />,
-    );
-
-    expect(
-      StyleSheet.flatten(screen.getByTestId('error-row').props.style),
-    ).toEqual(expect.objectContaining({ marginTop: 8, marginBottom: 12 }));
-  });
 });

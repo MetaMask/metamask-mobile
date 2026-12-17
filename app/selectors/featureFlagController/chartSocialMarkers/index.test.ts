@@ -79,20 +79,25 @@ describe('selectChartSocialMarkersEnabled', () => {
 
 describe('selectIsChartSocialMarkersAvailable', () => {
   it.each([
-    [true, true, false, true],
-    [true, false, true, true],
-    [true, false, false, false],
-    [false, true, true, false],
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+    [false, false, false],
   ])(
-    'markers=%s socialV1=%s leaderboard=%s -> %s',
-    (markers, socialV1, leaderboard, expected) => {
+    'markers=%s socialLeaderboard=%s -> %s',
+    (markers, socialLeaderboard, expected) => {
       expect(
         selectIsChartSocialMarkersAvailable.resultFunc(
           markers,
-          socialV1,
-          leaderboard,
+          socialLeaderboard,
         ),
       ).toBe(expected);
     },
   );
+
+  it('hides the markers when the Social kill switch is off, even if the markers flag is on', () => {
+    expect(selectIsChartSocialMarkersAvailable.resultFunc(true, false)).toBe(
+      false,
+    );
+  });
 });

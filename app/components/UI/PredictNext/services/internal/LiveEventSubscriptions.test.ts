@@ -469,6 +469,120 @@ describe('LiveEventSubscriptions', () => {
         'all',
       );
     });
+
+    it('allows a list snapshot only when resolving a card-only watch', async () => {
+      const { subscriptions, resolveEvent } = createSubscriptions({
+        'card-only': makeEvent({ eventId: 'card-only', marketIds: ['m-1'] }),
+        'all-watch': makeEvent({ eventId: 'all-watch', marketIds: ['m-2'] }),
+        'visible-watch': makeEvent({
+          eventId: 'visible-watch',
+          marketIds: ['m-3'],
+        }),
+      });
+
+      subscriptions.watch([id('card-only')], 'card');
+      subscriptions.watch([id('all-watch')], 'all');
+      subscriptions.watch([id('visible-watch')], {
+        type: 'visible',
+        marketIds: [id('m-3')],
+      });
+      await flush();
+
+      expect(resolveEvent).toHaveBeenCalledWith(id('card-only'), {
+        allowListSnapshot: true,
+      });
+      expect(resolveEvent).toHaveBeenCalledWith(id('all-watch'));
+      expect(resolveEvent).toHaveBeenCalledWith(id('visible-watch'));
+    });
+
+    it('upgrades a snapshot-resolved card watch to the full Event when all joins', async () => {
+      const feedSnapshot = makeEvent({
+        eventId: 'event-1',
+        marketIds: ['m-1', 'm-2'],
+      });
+      const detailEvent = makeEvent({
+        eventId: 'event-1',
+        marketIds: ['m-1', 'm-2', 'm-spread', 'm-total'],
+        gameStatus: 'in_progress',
+      });
+      const subscribe = jest.fn();
+      const unsubscribe = jest.fn();
+      const replay = jest.fn();
+      const resolveEvent = jest.fn(
+        async (
+          _eventId: PredictEntityId,
+          options?: { allowListSnapshot?: boolean },
+        ) => (options?.allowListSnapshot ? feedSnapshot : detailEvent),
+      );
+      const subscriptions = new LiveEventSubscriptions({
+        resolveEvent,
+        subscribe,
+        unsubscribe,
+        replay,
+        now: () => NOW,
+      });
+
+      subscriptions.watch([id('event-1')], 'card');
+      await flush();
+      expect(subscribe).toHaveBeenCalledWith('market', [id('m-1'), id('m-2')]);
+      expect(subscribe).not.toHaveBeenCalledWith('game', [id('event-1')]);
+
+      subscriptions.watch([id('event-1')], 'all');
+      await flush();
+
+      expect(resolveEvent.mock.calls).toEqual([
+        [id('event-1'), { allowListSnapshot: true }],
+        [id('event-1')],
+      ]);
+      expect(subscribe).toHaveBeenCalledWith('market', [
+        id('m-spread'),
+        id('m-total'),
+      ]);
+      expect(subscribe).toHaveBeenCalledWith('game', [id('event-1')]);
+    });
+
+    it('upgrades after an in-flight card resolution when all joins before it settles', async () => {
+      const feedSnapshot = makeEvent({
+        eventId: 'event-1',
+        marketIds: ['m-1', 'm-2'],
+      });
+      const detailEvent = makeEvent({
+        eventId: 'event-1',
+        marketIds: ['m-1', 'm-2', 'm-spread'],
+      });
+      let releaseSnapshot!: (event: PredictEvent) => void;
+      const subscribe = jest.fn();
+      const resolveEvent = jest.fn(
+        async (
+          _eventId: PredictEntityId,
+          options?: { allowListSnapshot?: boolean },
+        ) =>
+          options?.allowListSnapshot
+            ? new Promise<PredictEvent>((resolve) => {
+                releaseSnapshot = resolve;
+              })
+            : detailEvent,
+      );
+      const subscriptions = new LiveEventSubscriptions({
+        resolveEvent,
+        subscribe,
+        unsubscribe: jest.fn(),
+        replay: jest.fn(),
+        now: () => NOW,
+      });
+
+      subscriptions.watch([id('event-1')], 'card');
+      subscriptions.watch([id('event-1')], 'all');
+      releaseSnapshot(feedSnapshot);
+      await flush();
+
+      expect(resolveEvent.mock.calls).toEqual([
+        [id('event-1'), { allowListSnapshot: true }],
+        [id('event-1')],
+      ]);
+      expect(subscribe).toHaveBeenCalledWith('market', [id('m-1'), id('m-2')]);
+      expect(subscribe).toHaveBeenCalledWith('market', [id('m-spread')]);
+    });
   });
 
   describe('visible scope', () => {

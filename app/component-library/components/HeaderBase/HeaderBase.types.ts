@@ -79,11 +79,4 @@ export interface HeaderBaseProps extends ViewProps {
    * Optional Tailwind class names for the header container.
    */
   className?: string;
-  /**
-   * Optional Tailwind class names for the header container.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
 }

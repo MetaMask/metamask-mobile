@@ -101,7 +101,8 @@ import { useSwapsFeatureId } from '../../hooks/useSwapsFeatureId';
 import { isArcUsdcErc20AssetId } from '../../../../../enablement/assets/arc';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
-import { useMoneyToken } from '../../hooks/useBridgeMoneyToken';
+import { useBridgeMoneyToken } from '../../hooks/useBridgeMoneyToken';
+import { useMoneyAsDefaultDestinationAbTest } from '../../hooks/useMoneyAsDefaultDestinationAbTest';
 import {
   getBridgeTokenSelectorRowKey,
   isBridgeTokenSelectorRowSelected,
@@ -360,7 +361,8 @@ export const BridgeTokenSelectorContent: React.FC<
     () =>
       !hostManagesNetworkFilter &&
       selectedToken?.chainId &&
-      type === TokenSelectorType.Dest
+      type === TokenSelectorType.Dest &&
+      !selectedToken.isMoneyToken
         ? formatChainIdToCaip(selectedToken.chainId)
         : undefined,
     [], // eslint-disable-line react-hooks/exhaustive-deps
@@ -441,6 +443,9 @@ export const BridgeTokenSelectorContent: React.FC<
     [selectedChainId, enabledChainRanking],
   );
 
+  const { shouldUseMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const moneyToken = useBridgeMoneyToken({ type, featureId });
+
   // If the current filter falls outside this picker's allowed chain set,
   // clear it in Redux so pills, the network modal, and the fetched token
   // list all agree on "All networks" instead of silently diverging (token
@@ -470,7 +475,13 @@ export const BridgeTokenSelectorContent: React.FC<
     }
 
     dispatch(setSourceToken(defaultPair.sourceToken));
-    if (defaultPair.destToken) {
+    if (
+      shouldUseMoneyAsDefaultDest &&
+      moneyToken &&
+      !defaultPair.sourceToken.isMoneyToken
+    ) {
+      dispatch(setDestToken(moneyToken));
+    } else if (defaultPair.destToken) {
       dispatch(setDestToken(defaultPair.destToken));
     }
   }, [
@@ -478,6 +489,8 @@ export const BridgeTokenSelectorContent: React.FC<
     enabledChainRanking,
     isSelectedChainInEnabledRanking,
     dispatch,
+    shouldUseMoneyAsDefaultDest,
+    moneyToken,
   ]);
 
   const chainIdsToFetch = useMemo(() => {
@@ -533,8 +546,6 @@ export const BridgeTokenSelectorContent: React.FC<
     includeAssets: searchIncludeAssets,
     enabled: !balanceOnly,
   });
-
-  const moneyToken = useMoneyToken({ type });
 
   const balanceOnlyTokens = useMemo(
     () =>

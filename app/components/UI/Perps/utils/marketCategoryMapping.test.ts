@@ -3,24 +3,32 @@ import {
   CATEGORY_DISPLAY_ORDER,
   HIP3_FILTER_KEYS,
   filterMarketsByCategory,
+  isCryptoMarket,
   isHip3Filter,
   isMemecoinMarket,
   normalizeFilterKey,
 } from './marketCategoryMapping';
 
-type TestMarket = Pick<
-  PerpsMarketData,
-  'isHip3' | 'isNewMarket' | 'marketType' | 'tags'
-> & { symbol: string };
-
-const buildMarket = (overrides: Partial<TestMarket>): TestMarket => ({
+const buildMarket = (overrides: Partial<PerpsMarketData>): PerpsMarketData => ({
   symbol: 'TEST',
+  name: 'Test',
+  maxLeverage: '10x',
+  price: '$1',
+  change24h: '$0',
+  change24hPercent: '0%',
+  volume: '$1',
   isHip3: false,
   isNewMarket: false,
   marketType: undefined,
   tags: undefined,
   ...overrides,
 });
+
+// Lighter rows come from the native provider: no `isHip3`, but the Terminal
+// snapshot merge sets `marketType` (and tags).
+const buildLighterMarket = (
+  overrides: Partial<PerpsMarketData>,
+): PerpsMarketData => buildMarket({ isHip3: undefined, ...overrides });
 
 describe('marketCategoryMapping', () => {
   describe('HIP3_FILTER_KEYS', () => {
@@ -83,6 +91,36 @@ describe('marketCategoryMapping', () => {
     });
   });
 
+  describe('isCryptoMarket', () => {
+    it.each([
+      ['HL main-DEX without marketType', buildMarket({ isHip3: false })],
+      [
+        'HL main-DEX with marketType crypto',
+        buildMarket({ isHip3: false, marketType: 'crypto' }),
+      ],
+      [
+        'Lighter row with marketType crypto',
+        buildLighterMarket({ marketType: 'crypto' }),
+      ],
+      ['Lighter row without marketType', buildLighterMarket({})],
+    ])('returns true for %s', (_label, market) => {
+      expect(isCryptoMarket(market)).toBe(true);
+    });
+
+    it.each([
+      ['Lighter stock', buildLighterMarket({ marketType: 'stock' })],
+      ['Lighter commodity', buildLighterMarket({ marketType: 'commodity' })],
+      ['Lighter etf', buildLighterMarket({ marketType: 'etf' })],
+      ['HIP-3 stock', buildMarket({ isHip3: true, marketType: 'stock' })],
+      [
+        'HIP-3 market with marketType crypto',
+        buildMarket({ isHip3: true, marketType: 'crypto' }),
+      ],
+    ])('returns false for %s', (_label, market) => {
+      expect(isCryptoMarket(market)).toBe(false);
+    });
+  });
+
   describe('normalizeFilterKey', () => {
     it.each([
       ['pre-ipo', 'pre_ipo'],
@@ -99,7 +137,7 @@ describe('marketCategoryMapping', () => {
   });
 
   describe('filterMarketsByCategory', () => {
-    const markets: TestMarket[] = [
+    const markets: PerpsMarketData[] = [
       buildMarket({ symbol: 'BTC', isHip3: false }),
       buildMarket({ symbol: 'ETH', isHip3: false }),
       buildMarket({
@@ -139,7 +177,7 @@ describe('marketCategoryMapping', () => {
     });
 
     it('does not include HIP-3 markets carrying the memecoin tag under "memecoin"', () => {
-      const withHip3Meme: TestMarket[] = [
+      const withHip3Meme: PerpsMarketData[] = [
         ...markets,
         buildMarket({
           symbol: 'FAKE',
@@ -170,6 +208,47 @@ describe('marketCategoryMapping', () => {
 
     it('returns an empty array when no market matches the category', () => {
       expect(filterMarketsByCategory(markets, 'forex')).toEqual([]);
+    });
+
+    describe('with Lighter rows (isHip3 unset, marketType set)', () => {
+      const mixed: PerpsMarketData[] = [
+        buildMarket({ symbol: 'BTC', isHip3: false, marketType: 'crypto' }),
+        buildLighterMarket({ symbol: 'L-ETH', marketType: 'crypto' }),
+        buildLighterMarket({
+          symbol: 'L-PEPE',
+          marketType: 'crypto',
+          tags: ['memecoin'],
+        }),
+        buildLighterMarket({ symbol: 'L-XAU', marketType: 'commodity' }),
+        buildLighterMarket({ symbol: 'L-NVDA', marketType: 'stock' }),
+        buildLighterMarket({ symbol: 'L-SPY', marketType: 'etf' }),
+        buildMarket({
+          symbol: 'xyz:GOLD',
+          isHip3: true,
+          marketType: 'commodity',
+        }),
+      ];
+
+      it('excludes non-crypto Lighter rows from "crypto"', () => {
+        expect(
+          filterMarketsByCategory(mixed, 'crypto').map((m) => m.symbol),
+        ).toEqual(['BTC', 'L-ETH', 'L-PEPE']);
+      });
+
+      it('includes Lighter rows in their own category', () => {
+        expect(
+          filterMarketsByCategory(mixed, 'commodity').map((m) => m.symbol),
+        ).toEqual(['L-XAU', 'xyz:GOLD']);
+        expect(
+          filterMarketsByCategory(mixed, 'stock').map((m) => m.symbol),
+        ).toEqual(['L-NVDA']);
+      });
+
+      it('keeps Lighter memecoins under "memecoin"', () => {
+        expect(
+          filterMarketsByCategory(mixed, 'memecoin').map((m) => m.symbol),
+        ).toEqual(['L-PEPE']);
+      });
     });
 
     it('preserves input order', () => {

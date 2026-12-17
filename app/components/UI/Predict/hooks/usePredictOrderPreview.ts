@@ -8,10 +8,7 @@ import {
   reportPredictError,
 } from '../utils/predictErrorHandler';
 import { PREDICT_ERROR_CODES, PREDICT_CONSTANTS } from '../constants/errors';
-import {
-  POLYMARKET_EDGE_BLOCK_STATUS,
-  PolymarketEdgeBlockedError,
-} from '../providers/polymarket/edgeBlock';
+import { polymarketPauseError } from '../providers/polymarket/edgeBlock';
 import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 /**
@@ -98,7 +95,7 @@ export function usePredictOrderPreview(
     () =>
       hasValidSize && isEdgeBlocked
         ? parseErrorMessage({
-            error: new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS),
+            error: polymarketPauseError(),
             defaultCode: PREDICT_ERROR_CODES.PREVIEW_FAILED,
           })
         : null,

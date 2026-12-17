@@ -2,6 +2,7 @@ import {
   InvalidTimestampError,
   AuthorizationFailedError,
   AccountAlreadyRegisteredError,
+  CampaignOptInError,
   SeasonNotFoundError,
   RewardsDataService,
   type RewardsDataServiceMessenger,
@@ -4584,6 +4585,59 @@ describe('RewardsDataService', () => {
       await expect(
         service.optInToCampaign(mockSubscriptionId, mockCampaignId),
       ).rejects.toThrow('Opt-in to campaign failed: 500');
+    });
+
+    it('throws a CampaignOptInError carrying the refusal code from the response body', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: jest.fn().mockResolvedValue({
+          statusCode: 400,
+          code: 'SOCIAL_PROFILE_ALREADY_JOINED',
+          message:
+            'This social profile has already joined this campaign with another account',
+        }),
+      } as unknown as Response);
+
+      const error = await service
+        .optInToCampaign(mockSubscriptionId, mockCampaignId)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(CampaignOptInError);
+      expect(error).toMatchObject({
+        message: 'Opt-in to campaign failed: 400',
+        status: 400,
+        code: 'SOCIAL_PROFILE_ALREADY_JOINED',
+      });
+    });
+
+    it('throws a CampaignOptInError without a code when the response body is not JSON', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: jest.fn().mockRejectedValue(new SyntaxError('Unexpected token')),
+      } as unknown as Response);
+
+      const error = await service
+        .optInToCampaign(mockSubscriptionId, mockCampaignId)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(CampaignOptInError);
+      expect(error).toMatchObject({ status: 400, code: undefined });
+    });
+
+    it('throws a CampaignOptInError without a code when the body has no string code', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: jest.fn().mockResolvedValue({ code: 42 }),
+      } as unknown as Response);
+
+      const error = await service
+        .optInToCampaign(mockSubscriptionId, mockCampaignId)
+        .catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ status: 503, code: undefined });
     });
   });
 

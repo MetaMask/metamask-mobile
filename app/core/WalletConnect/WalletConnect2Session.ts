@@ -36,9 +36,10 @@ import Logger from '../../util/Logger';
 import { addTransaction } from '../../util/transaction-controller';
 import BackgroundBridge from '../BackgroundBridge/BackgroundBridge';
 import { Minimizer } from '../NativeModules';
-import { getPermittedAccounts, getPermittedCaipChainIds } from '../Permissions';
+import { getPermittedCaipChainIds } from '../Permissions';
 import { INTERNAL_ORIGINS } from '../../constants/transaction';
 import getRpcMethodMiddleware, {
+  checkActiveAccountAndChainId,
   getRpcMethodMiddlewareHooks,
 } from '../RPCMethods/RPCMethodMiddleware';
 import DevLogger from '../SDKConnect/utils/DevLogger';
@@ -889,7 +890,32 @@ class WalletConnect2Session {
   ) {
     try {
       validateTransactionParams(methodParams[0]);
+
+      // The account check below is skipped for a falsy address, so an empty
+      // `from` must not reach it.
+      if (
+        typeof methodParams[0].from !== 'string' ||
+        methodParams[0].from.length === 0
+      ) {
+        throw rpcErrors.invalidParams({
+          message: 'Invalid parameters: must provide an Ethereum address.',
+        });
+      }
+
       const networkClientId = getNetworkClientIdForCaipChainId(caip2ChainId);
+
+      // Validate the request account against the accounts permitted for this
+      // session on the requested scope.
+      await checkActiveAccountAndChainId({
+        hostname: this.selfReportedHostname,
+        address: methodParams[0].from,
+        channelId: this.channelId,
+        chainId: Number.parseInt(parseCaipChainId(caip2ChainId).reference, 10),
+        isWalletConnect: true,
+        networkClientId,
+        scope: caip2ChainId,
+      });
+
       const trx = await addTransaction(methodParams[0], {
         deviceConfirmedOn: WalletDevice.MM_MOBILE,
         networkClientId,

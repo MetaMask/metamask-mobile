@@ -875,7 +875,7 @@ const MarketInsightsView: React.FC = () => {
                 <PerpsDirectionButton
                   direction="long"
                   size={ButtonSize.Lg}
-                  twClassName="flex-1"
+                  className="flex-1"
                   onPress={() => handlePerpsDirectionPress('long')}
                   testID={MarketInsightsSelectorsIDs.LONG_BUTTON}
                 >
@@ -884,7 +884,7 @@ const MarketInsightsView: React.FC = () => {
                 <PerpsDirectionButton
                   direction="short"
                   size={ButtonSize.Lg}
-                  twClassName="flex-1"
+                  className="flex-1"
                   onPress={() => handlePerpsDirectionPress('short')}
                   testID={MarketInsightsSelectorsIDs.SHORT_BUTTON}
                 >

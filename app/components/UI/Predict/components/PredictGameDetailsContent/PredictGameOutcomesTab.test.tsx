@@ -21,6 +21,7 @@ jest.mock('./PredictRegTimeInfoSheet', () => {
 });
 
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string) => {
     const translations: Record<string, string> = {
       'predict.sports_market_types.moneyline': 'Moneyline',

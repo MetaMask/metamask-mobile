@@ -114,6 +114,9 @@ jest.mock('../../../UI/SocialFeed/utils/perp', () => ({
     position.chain === 'hyperliquid',
   isClosedPosition: () => false,
   getPerpPositionDirection: () => null,
+  getSupportedXyzPerpMarketSymbol: (symbol: string) => ({
+    targetSymbol: symbol === 'NVDA' ? 'xyz:NVDA' : symbol,
+  }),
 }));
 
 jest.mock('../../../UI/SocialFeed/utils/formatters', () => ({
@@ -822,6 +825,7 @@ describe('SocialPostComposerView', () => {
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_submitted',
       expect.objectContaining({
+        asset: 'ETH',
         post_id: 'comment-1',
         author_trader_id: 'current-user',
         has_thesis: true,
@@ -1010,7 +1014,7 @@ describe('SocialPostComposerView', () => {
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_failed',
-      expect.objectContaining({ failure_reason: 'unknown' }),
+      expect.objectContaining({ asset: 'ETH', failure_reason: 'unknown' }),
     );
     expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
       expect.any(Error),
@@ -1695,6 +1699,82 @@ describe('SocialPostComposerView', () => {
         },
         source: 'metamask-mobile',
       });
+    });
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'post_submitted',
+      expect.objectContaining({
+        trade_type: 'perps',
+        asset: 'ETH',
+      }),
+    );
+  });
+
+  it('sends the remapped HIP-3 perp symbol as asset when posting a selected perps position', async () => {
+    mockRouteParams = {
+      position: {
+        ...openSpot,
+        positionId: 'nvda-perp',
+        chain: 'hyperliquid',
+        tokenSymbol: 'NVDA',
+      },
+    };
+
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'long nvda',
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+        'post_submitted',
+        expect.objectContaining({
+          trade_type: 'perps',
+          asset: 'xyz:NVDA',
+        }),
+      );
+    });
+  });
+
+  it('sends tradeSymbol as asset when posting a HIP-3 perps trade in flight', async () => {
+    mockRouteParams = {
+      tradeInFlight: {
+        orderId: '99',
+        chain: 'hyperliquid',
+        tokenAddress: 'xyz:NVDA',
+      },
+      preview: {
+        product: 'perps',
+        tokenSymbol: 'NVDA',
+        tradeSymbol: 'xyz:NVDA',
+        tokenAddress: 'xyz:NVDA',
+        direction: 'long',
+        leverageLabel: '10x',
+      },
+    };
+
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'in flight nvda',
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+        'post_submitted',
+        expect.objectContaining({
+          trade_type: 'perps',
+          asset: 'xyz:NVDA',
+        }),
+      );
     });
   });
 

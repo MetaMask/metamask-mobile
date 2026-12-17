@@ -2098,15 +2098,28 @@ describe('CardAuthentication', () => {
       ]);
     });
 
-    it('pre-selects a live geolocation country', () => {
-      mockGeoLocation = 'US';
+    it.each(['US', 'US-NY'])(
+      'pre-selects a live geolocation country from %s',
+      (location) => {
+        mockGeoLocation = location;
+        setResolution({ kind: 'email', option: emailOption });
+        render();
+
+        expect(screen.getByText(/United States/)).toBeOnTheScreen();
+        expect(mockUseCardSignIn).toHaveBeenCalledWith('US');
+        expect(mockSetUserLocation).toHaveBeenCalledWith('us');
+        expect(mockSetSelectedCountry).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not pre-select a subdivision that is not a live country', () => {
+      mockGeoLocation = 'CA-ON';
       setResolution({ kind: 'email', option: emailOption });
       render();
 
-      expect(screen.getByText(/United States/)).toBeOnTheScreen();
-      expect(mockUseCardSignIn).toHaveBeenCalledWith('US');
-      expect(mockSetUserLocation).toHaveBeenCalledWith('us');
-      expect(mockSetSelectedCountry).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Canada/)).toBeNull();
+      expect(mockUseCardSignIn).toHaveBeenCalledWith(null);
+      expect(mockSetUserLocation).not.toHaveBeenCalled();
     });
 
     it('does not commit a picked country to the controller before sign-in', () => {

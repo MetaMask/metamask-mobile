@@ -1320,6 +1320,11 @@ export function useActivityListItemRowContent(
       ? item.data.sourceToken?.symbol
       : undefined
     : undefined;
+  const perpsProviderId = isPerpsMarketAvatarKind(item.type)
+    ? 'perpsProviderId' in item.data
+      ? item.data.perpsProviderId
+      : undefined
+    : undefined;
   const predictIconUrl =
     isPredictTradeKind(item.type) &&
     'icon' in item.data &&
@@ -1341,6 +1346,7 @@ export function useActivityListItemRowContent(
     avatarTokens,
     avatarIconUrl: predictIconUrl,
     perpsMarketSymbol,
+    perpsProviderId,
     primaryToken,
     secondaryToken,
     primaryAmount,

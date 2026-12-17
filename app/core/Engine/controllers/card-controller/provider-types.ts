@@ -173,6 +173,8 @@ export interface CardAuthTokens {
   cardholderAccountId?: string;
   accountAddress?: string;
   keyringId?: string;
+  /** MetaMask profile the session was signed in under (card-link bearer `sub`). */
+  profileId?: string;
 }
 
 export type AuthTokenValidity = 'valid' | 'needs_refresh' | 'expired';
@@ -334,6 +336,17 @@ export interface CardSecureViewParams {
 export interface CardSecureView {
   url: string;
   token: string;
+}
+
+/**
+ * Result of POST /v1/card/details/token.
+ * `hostedPageUrl` and `imageUrl` share one single-use token when both are set,
+ * so callers open only the hosted page.
+ */
+export interface CardDetailsView {
+  token: string;
+  imageUrl?: string;
+  hostedPageUrl?: string;
 }
 
 export interface CardSensitiveDetails {
@@ -764,7 +777,7 @@ export interface ICardProvider {
   getCardDetailsView?(
     tokens: CardAuthTokens,
     params: CardSecureViewParams,
-  ): Promise<CardSecureView>;
+  ): Promise<CardDetailsView>;
   getCardPinView?(
     tokens: CardAuthTokens,
     params: CardSecureViewParams,

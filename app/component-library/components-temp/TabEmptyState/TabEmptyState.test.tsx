@@ -166,19 +166,21 @@ describe('TabEmptyState', () => {
       );
     });
 
-    it('lets className win over the deprecated twClassName', () => {
+    it('merges actionButtonProps.className with self-center', () => {
       const { getByTestId } = render(
         <TabEmptyState
           description="No items"
           actionButtonText="Add"
-          testID="container"
-          twClassName="mt-1 pt-2"
-          className="mt-4"
+          onAction={jest.fn()}
+          actionButtonProps={{
+            testID: 'action-btn',
+            className: 'mt-3 self-stretch',
+          }}
         />,
       );
 
-      expect(StyleSheet.flatten(getByTestId('container').props.style)).toEqual(
-        expect.objectContaining({ marginTop: 16, paddingTop: 8 }),
+      expect(StyleSheet.flatten(getByTestId('action-btn').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 12, alignSelf: 'stretch' }),
       );
     });
   });

@@ -230,7 +230,10 @@ interface AgenticBridge {
     error?: string;
     accounts?: { address: string; name: string }[];
   }>;
-  showStep: (step: AgenticHudStep) => void;
+  showStep: (step: AgenticHudStep) => {
+    ok: true;
+    placement: NonNullable<AgenticHudStep['placement']>;
+  };
   hideStep: () => void;
   refreshPerpsStreams: () => Promise<{ ok: boolean; positions: number }>;
   findFiberByTestId: (testId: string) => boolean;
@@ -1644,10 +1647,6 @@ function installPostToFeedProofMock(): {
       enabled: true,
       minimumVersion: '0.0.0',
     });
-    RemoteFeatureFlagController.setFlagOverride(
-      'socialAiTSA1122AbtestSocialBundleV1',
-      'treatment',
-    );
     RemoteFeatureFlagController.setFlagOverride('aiSocialLeaderboardEnabled', {
       enabled: true,
       minimumVersion: '0.0.0',
@@ -1765,7 +1764,6 @@ function clearPostToFeedProofMock(): { ok: boolean } {
     removeFlagOverride?: (key: string) => void;
   };
   flags.removeFlagOverride?.('perpsSocialEnabled');
-  flags.removeFlagOverride?.('socialAiTSA1122AbtestSocialBundleV1');
   flags.removeFlagOverride?.('aiSocialLeaderboardEnabled');
   delete (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY];
   // Drops the seeded cache and account context, then resubscribes to the
@@ -2190,14 +2188,19 @@ const AgenticService = {
         return { switched: true, ...toAccountSummary(target) };
       },
       showStep: (step: AgenticHudStep) => {
+        const placement: NonNullable<AgenticHudStep['placement']> =
+          step?.placement === 'top' || step?.placement === 'bottom'
+            ? step.placement
+            : isBottomSheetShown(
+                  navRef.getRootState() as RouteTreeState | undefined,
+                )
+              ? 'top'
+              : 'bottom';
         emitStepHud({
           ...step,
-          placement: isBottomSheetShown(
-            navRef.getRootState() as RouteTreeState | undefined,
-          )
-            ? 'top'
-            : 'bottom',
+          placement,
         });
+        return { ok: true, placement };
       },
       hideStep: () => {
         emitStepHud(null);

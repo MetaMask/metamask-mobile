@@ -18,6 +18,7 @@ import {
   getBackendWebSocketServiceInitMessenger,
   getAccountActivityServiceMessenger,
   getOHLCVServiceMessenger,
+  getLaunchpadTokenDetailsServiceMessenger,
 } from './core-backend';
 import {
   getCronjobControllerMessenger,
@@ -161,6 +162,7 @@ import {
   getMfaRecoveryControllerMessenger,
   getMfaRecoveryControllerInitMessenger,
 } from './mfa-recovery-controller-messenger';
+import { getWatchOnlyAccountServiceMessenger } from './watch-only-account-service-messenger/watch-only-account-service-messenger';
 
 /**
  * The messenger factories for the messenger clients that have been modularized.
@@ -428,6 +430,10 @@ export const MESSENGER_FACTORIES = {
     getMessenger: getOHLCVServiceMessenger,
     getInitMessenger: noop,
   },
+  LaunchpadTokenDetailsService: {
+    getMessenger: getLaunchpadTokenDetailsServiceMessenger,
+    getInitMessenger: noop,
+  },
   ProfileMetricsController: {
     getMessenger: getProfileMetricsControllerMessenger,
     getInitMessenger: getProfileMetricsControllerInitMessenger,
@@ -527,5 +533,9 @@ export const MESSENGER_FACTORIES = {
   MfaRecoveryController: {
     getMessenger: getMfaRecoveryControllerMessenger,
     getInitMessenger: getMfaRecoveryControllerInitMessenger,
+  },
+  WatchOnlyAccountService: {
+    getMessenger: getWatchOnlyAccountServiceMessenger,
+    getInitMessenger: noop,
   },
 } as const;

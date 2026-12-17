@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import Engine from '../../../../core/Engine';
+import { analytics } from '../../../../util/analytics/analytics';
 import packageJSON from '../../../../../package.json';
 import { getPredictApiUrl } from '../config/predictClusterUrls';
 import { KalshiOnboardingClient } from '../adapters/remote/KalshiOnboardingClient';
@@ -11,6 +12,7 @@ export const createKalshiActivationClient = (): KalshiOnboardingClient =>
     baseUrl: getPredictApiUrl(),
     clientVersion: packageJSON.version,
     clientPlatform: Platform.OS,
+    getAnalyticsEnabled: () => analytics.isEnabled(),
     getBearerToken: async () =>
       Engine.context.AuthenticationController.getBearerToken(),
     getA2t: async () =>

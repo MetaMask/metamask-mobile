@@ -6,14 +6,18 @@ import {
   selectMoneyAccountDepositQuotePipelineEnabled,
   selectMoneyMovementNeobank,
   selectNeobankMarkets,
+  selectNeobankOfframpMarkets,
   isVbaGeoBypassEnabled,
   selectProSubscriptionEnabled,
+  readSubscriptionMoneyAccountOrangeRemotelyEnabled,
   SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY,
   MONEY_ACCOUNT_DEPOSIT_QUOTE_PIPELINE_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY,
   DEV_VAULT_CONFIG,
 } from './index';
 import type { Json } from '@metamask/utils';
@@ -352,6 +356,92 @@ describe('Money Account feature flag selectors', () => {
     });
   });
 
+  describe('selectNeobankOfframpMarkets', () => {
+    const brlOfframpOn = {
+      enabled: true,
+      minimumVersion: '0.0.0',
+      currency: 'BRL',
+      regions: ['br'],
+    };
+    const usdOfframpOn = {
+      enabled: true,
+      minimumVersion: '0.0.0',
+      currency: 'USD',
+      regions: ['US'],
+    };
+
+    it('reads the camelCase keys Client Config stores for the off-ramp flags', () => {
+      expect(MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY).toBe(
+        'moneyMovementNeobankOfframpBrl',
+      );
+      expect(MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY).toBe(
+        'moneyMovementNeobankOfframpUsd',
+      );
+    });
+
+    it('returns both markets when both off-ramp flags are open', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: {
+          name: 'on',
+          value: usdOfframpOn,
+        },
+      });
+
+      expect(result).toEqual([
+        { currency: 'BRL', regions: ['BR'] },
+        { currency: 'USD', regions: ['US'] },
+      ]);
+    });
+
+    it('opens USD alone when BRL is closed', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: {
+          ...brlOfframpOn,
+          enabled: false,
+        },
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: usdOfframpOn,
+      });
+
+      expect(result).toEqual([{ currency: 'USD', regions: ['US'] }]);
+    });
+
+    it('opens BRL alone when USD is closed', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: {
+          ...usdOfframpOn,
+          minimumVersion: '999.0.0',
+        },
+      });
+
+      expect(result).toEqual([{ currency: 'BRL', regions: ['BR'] }]);
+    });
+
+    it('stays closed when only the deposit flags are open', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY]: usdOfframpOn,
+      });
+
+      expect(result).toEqual([]);
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['disabled', { ...usdOfframpOn, enabled: false }],
+      ['too old', { ...usdOfframpOn, minimumVersion: '999.0.0' }],
+      ['for another currency', { ...usdOfframpOn, currency: 'BRL' }],
+      ['without regions', { ...usdOfframpOn, regions: [] }],
+    ])('leaves out an off-ramp flag that is %s', (_label, flag) => {
+      expect(
+        selectNeobankOfframpMarkets.resultFunc({
+          [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: flag as Json,
+        }),
+      ).toEqual([]);
+    });
+  });
+
   describe('isVbaGeoBypassEnabled', () => {
     const originalBypass = process.env.MM_MONEY_VBA_GEO_BYPASS;
 
@@ -515,17 +605,30 @@ describe('Money Account feature flag selectors', () => {
       expect(result).toBe(false);
     });
 
-    it('returns true when the local override is enabled, regardless of remote flag', () => {
+    it.each([
+      { name: 'boolean', flag: false },
+      { name: 'versioned', flag: { enabled: false, minimumVersion: '0.0.0' } },
+    ])(
+      'lets the local override enable checkout with a disabled $name flag',
+      ({ flag }) => {
+        process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
+
+        const enabled = selectProSubscriptionEnabled.resultFunc({
+          [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: flag,
+        });
+
+        expect(enabled).toBe(true);
+      },
+    );
+
+    it('keeps the local override out of the remote reader', () => {
       process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
 
-      expect(
-        selectProSubscriptionEnabled.resultFunc({
-          [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: {
-            enabled: false,
-            minimumVersion: '0.0.0',
-          },
-        }),
-      ).toBe(true);
+      const enabled = readSubscriptionMoneyAccountOrangeRemotelyEnabled({
+        [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: false,
+      });
+
+      expect(enabled).toBe(false);
     });
 
     it('defaults to false when the flag is absent or malformed', () => {

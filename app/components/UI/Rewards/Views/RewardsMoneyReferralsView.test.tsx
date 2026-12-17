@@ -166,13 +166,16 @@ describe('RewardsMoneyReferralsView', () => {
     expect(useReferralEarningsLedger).toHaveBeenCalledWith(PROFILE_ID);
   });
 
-  it('shows the recent activities title above the rows', () => {
+  it('shows the recent activities title above the rows, under a divider', () => {
     const { getByTestId } = renderWithProvider(<RewardsMoneyReferralsView />, {
       state: stateWith(),
     });
 
     expect(
       getByTestId(EARN_PAGE_HEADER_TEST_IDS.HISTORY_HEADER),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(EARN_FAMILY_EARNINGS_TEST_IDS.TRAILING_DIVIDER),
     ).toBeOnTheScreen();
   });
 
@@ -185,6 +188,9 @@ describe('RewardsMoneyReferralsView', () => {
     );
 
     expect(queryByTestId(EARN_PAGE_HEADER_TEST_IDS.HISTORY_HEADER)).toBeNull();
+    expect(
+      queryByTestId(EARN_FAMILY_EARNINGS_TEST_IDS.TRAILING_DIVIDER),
+    ).toBeNull();
     expect(getByTestId(EARN_ACTION_HEADER_TEST_IDS.TITLE)).toBeOnTheScreen();
   });
 

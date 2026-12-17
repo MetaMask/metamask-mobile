@@ -2,8 +2,10 @@ import React from 'react';
 import { render, within } from '@testing-library/react-native';
 import PerpsProMarketStatsBar from './PerpsProMarketStatsBar';
 import type { PerpsProMarketStatsBarProps } from './PerpsProMarketStatsBar.types';
-import { PERPS_CONSTANTS } from '@metamask/perps-controller';
-import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
+import {
+  FUNDING_RATE_CONFIG,
+  PERPS_CONSTANTS,
+} from '@metamask/perps-controller';
 import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
 import {
   FontWeight,
@@ -16,8 +18,11 @@ import {
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
+import I18n from '../../../../../../locales/i18n';
 
 jest.mock('../../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en-US', translations: { en: {}, de: {} } },
   strings: jest.fn((key: string) => key),
 }));
 
@@ -39,9 +44,12 @@ const mockMarketStats: UsePerpsMarketStatsReturn = {
   hasError: false,
   refresh: jest.fn(),
 };
-const mockUsePerpsMarketStats = jest.fn((_symbol?: string) => mockMarketStats);
+const mockUsePerpsMarketStats = jest.fn(
+  (_symbol?: string, _providerId?: string) => mockMarketStats,
+);
 jest.mock('../../hooks/usePerpsMarketStats', () => ({
-  usePerpsMarketStats: (symbol: string) => mockUsePerpsMarketStats(symbol),
+  usePerpsMarketStats: (symbol: string, providerId?: string) =>
+    mockUsePerpsMarketStats(symbol, providerId),
 }));
 
 const mockUsePerpsLivePrices = jest.fn(() => ({}));
@@ -153,7 +161,13 @@ describe('PerpsProMarketStatsBar', () => {
   it('subscribes to live stats using the provided symbol', () => {
     renderComponent({ symbol: 'ETH' });
 
-    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH');
+    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH', undefined);
+  });
+
+  it('scopes live stats to the market exchange', () => {
+    renderComponent({ symbol: 'ETH', providerId: 'lighter' });
+
+    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH', 'lighter');
   });
 
   it('keeps readiness loading until live volume or open interest arrives', () => {
@@ -232,6 +246,42 @@ describe('PerpsProMarketStatsBar', () => {
     expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
   });
 
+  describe('in a non-English app language', () => {
+    afterEach(() => {
+      I18n.locale = 'en-US';
+    });
+
+    it('colours a localized zero rate neutrally', () => {
+      I18n.locale = 'de';
+      mockUsePerpsMarketStats.mockReturnValue({
+        ...mockMarketStats,
+        fundingRate: '0,0000%',
+      });
+
+      const { UNSAFE_getAllByType } = renderComponent();
+
+      const fundingRateText = UNSAFE_getAllByType(Text).find(
+        (textElement) => textElement.props.children === '0,0000% / 39:24',
+      );
+      expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
+    });
+
+    it('shows the unknown-rate placeholder, not the zero rate, when there is no rate', () => {
+      I18n.locale = 'de';
+      mockUsePerpsMarketStats.mockReturnValue({
+        ...mockMarketStats,
+        fundingRate: '',
+      });
+
+      const { getByText, queryByText } = renderComponent();
+
+      expect(
+        getByText(`${PERPS_CONSTANTS.FallbackPercentageDisplay} / 39:24`),
+      ).toBeOnTheScreen();
+      expect(queryByText('0,0000% / 39:24')).toBeNull();
+    });
+  });
+
   it('displays a positive threshold funding rate in success color', () => {
     mockUsePerpsMarketStats.mockReturnValue({
       ...mockMarketStats,
@@ -244,6 +294,20 @@ describe('PerpsProMarketStatsBar', () => {
       (textElement) => textElement.props.children === '<0.0001% / 39:24',
     );
     expect(fundingRateText?.props.color).toBe(TextColor.SuccessDefault);
+  });
+
+  it('shows the unknown-rate placeholder in the default colour', () => {
+    mockUsePerpsMarketStats.mockReturnValue({
+      ...mockMarketStats,
+      fundingRate: '--%',
+    });
+
+    const { UNSAFE_getAllByType } = renderComponent();
+
+    const fundingRateText = UNSAFE_getAllByType(Text).find(
+      (textElement) => textElement.props.children === '--% / 39:24',
+    );
+    expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
   });
 
   it('displays a negative threshold funding rate in error color', () => {

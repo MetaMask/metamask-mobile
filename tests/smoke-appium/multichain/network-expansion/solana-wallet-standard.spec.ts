@@ -15,6 +15,7 @@ import SolanaTestDApp, {
   SOLANA_DAPP_PORT,
 } from '../../../page-objects/Browser/SolanaTestDApp.js';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
+import ToastModal from '../../../page-objects/wallet/ToastModal.js';
 import Gestures from '../../../framework/Gestures.js';
 import Matchers from '../../../framework/Matchers.js';
 import { navigateToBrowserView } from '../../../flows/browser.flow.js';
@@ -103,6 +104,7 @@ appiumTest.describe(SmokeNetworkExpansion('Solana Wallet Standard'), () => {
         async () => {
           await SolanaTestDApp.setupAndNavigate();
           await SolanaTestDApp.connect();
+          await ToastModal.waitForToastToDismiss();
 
           await SolanaTestDApp.verifyAccount(account1Short);
 

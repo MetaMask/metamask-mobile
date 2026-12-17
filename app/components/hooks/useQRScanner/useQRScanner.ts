@@ -8,6 +8,7 @@ import DeeplinkManager from '../../../core/DeeplinkManager/DeeplinkManager';
 import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
 import { navigateWithDetails } from '../../../util/navigation/navUtils';
+import { showImportPrivateKeyErrorAlert } from '../../../util/importPrivateKeyError';
 import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
 import { useAnalytics } from '../useAnalytics/useAnalytics';
 
@@ -54,11 +55,8 @@ export function useQRScanner(): { openQRScanner: () => void } {
                       true,
                     );
                   }
-                } catch {
-                  Alert.alert(
-                    strings('import_private_key.error_title'),
-                    strings('import_private_key.error_message'),
-                  );
+                } catch (error) {
+                  showImportPrivateKeyErrorAlert(error);
                 }
               },
             },

@@ -45,6 +45,7 @@ import { usePayWithNoFeeToken } from '../../../hooks/pay/usePayWithNoFeeToken';
 import { useClearPaymentOverride } from '../../../hooks/pay/sections/useClearPaymentOverride';
 import { useEnsurePayToken } from '../../../hooks/tokens/useEnsurePayToken';
 import { selectEvmAssetIdEncoder } from '../../../../../../selectors/assets/assets-controller';
+import { selectMetaMaskPayTokensFlags } from '../../../../../../selectors/featureFlagController/confirmations';
 import BottomSheetHeaderGlass from '../../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useIsGlassHeader } from '../../../../../hooks/useIsGlassHeader';
 import { isSameAssetId } from '../../../../../../util/transactions/payment-token';
@@ -82,6 +83,9 @@ export function PayWithModal() {
   const perpsBalanceTokenFilter = usePerpsBalanceTokenFilter();
   const withdrawTokenFilter = useWithdrawTokenFilter();
   const blockedTokens = useTransactionPayBlockedTokens();
+  const { minimumUsableTokenBalance } = useSelector(
+    selectMetaMaskPayTokensFlags,
+  );
   const {
     onPaymentTokenChange: onPredictPaymentTokenChange,
     resetSelectedPaymentToken,
@@ -236,11 +240,12 @@ export function PayWithModal() {
 
       // Standard deposit/payment token filtering
       const availableTokens = getAvailableTokens({
+        blockedTokens,
+        fiatPayment,
+        minimumUsableTokenBalance,
         payToken,
         requiredTokens,
         tokens,
-        blockedTokens,
-        fiatPayment,
       });
 
       let filteredTokens: TokenListItem[] = availableTokens;
@@ -260,13 +265,14 @@ export function PayWithModal() {
     [
       blockedTokens,
       fiatPayment,
-      withdrawTokenFilter,
-      payToken,
-      requiredTokens,
-      transactionMeta,
       isPredictContext,
+      minimumUsableTokenBalance,
+      payToken,
       perpsBalanceTokenFilter,
       predictBalanceTokenFilter,
+      requiredTokens,
+      transactionMeta,
+      withdrawTokenFilter,
       wrapHighlightedItemCallbacks,
     ],
   );

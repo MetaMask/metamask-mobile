@@ -888,15 +888,6 @@ const BASE_PERPS_FLAGS = [
     perpsAbtestButtonColor: 'monochrome',
   },
   {
-    perpsAdvancedChartEnabled: false,
-  },
-  {
-    perpsAdvancedChartEnabledV2: {
-      minimumVersion: '8.3.0',
-      enabled: true,
-    },
-  },
-  {
     perpsDefaultPayTokenWhenNoBalanceEnabled: {
       enabled: false,
     },
@@ -1069,12 +1060,6 @@ const BASE_PERPS_FLAGS = [
     perpsShowFullAssetNames: {
       minimumVersion: '8.3.0',
       enabled: true,
-    },
-  },
-  {
-    perpsTerminalBackendEnabled: {
-      enabled: true,
-      minimumVersion: '8.3.0',
     },
   },
 ];

@@ -1,6 +1,7 @@
 import {
   MarketCategory,
   MARKET_CATEGORIES,
+  matchesCategory,
   type MarketTypeFilter,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
@@ -45,13 +46,23 @@ export function isHip3Filter(
 }
 
 /**
- * Non-HIP-3 market tagged `memecoin`. Overlaps Crypto by design.
- * Local because Core `matchesCategory` also matches HIP-3 crypto.
+ * Crypto bucket: a non-HIP-3 market whose `marketType` is `crypto` or unset.
+ * `!isHip3` alone is not enough: Lighter rows never set `isHip3` but carry a
+ * `marketType` (stock, commodity, ...) that must keep them out of Crypto.
  */
-export function isMemecoinMarket(
-  market: Pick<PerpsMarketData, 'isHip3' | 'tags'>,
+export function isCryptoMarket(
+  market: Pick<PerpsMarketData, 'isHip3' | 'marketType'>,
 ): boolean {
-  return !market.isHip3 && !!market.tags?.includes(MarketCategory.Memecoin);
+  return (
+    !market.isHip3 &&
+    (market.marketType === undefined ||
+      market.marketType === MarketCategory.CryptoCurrency)
+  );
+}
+
+/** Core's memecoin rule: a main-DEX market tagged `memecoin`. Overlaps Crypto. */
+export function isMemecoinMarket(market: PerpsMarketData): boolean {
+  return matchesCategory(market, MarketCategory.Memecoin);
 }
 
 /**
@@ -67,24 +78,22 @@ export function normalizeFilterKey(filter: string): string {
  * Filters markets by the active product category filter.
  *
  * - `'all'`: no filtering.
- * - `'crypto'`: non-HIP3 markets (main DEX).
+ * - `'crypto'`: non-HIP3 markets typed `crypto` or untyped (see {@link isCryptoMarket}).
  * - `'memecoin'`: non-HIP3 markets carrying the `'memecoin'` tag. Overlaps
  * with `'crypto'` by design — memecoins appear under both pills.
  * - `'new'`: uncategorized HIP-3 markets flagged as new.
  * - Any other {@link MarketTypeFilter}: HIP-3 markets whose `marketType` matches the filter exactly.
  */
-export function filterMarketsByCategory<
-  T extends Pick<
-    PerpsMarketData,
-    'isHip3' | 'isNewMarket' | 'marketType' | 'tags'
-  >,
->(markets: T[], filter: MarketTypeFilter): T[] {
+export function filterMarketsByCategory<T extends PerpsMarketData>(
+  markets: T[],
+  filter: MarketTypeFilter,
+): T[] {
   if (filter === 'all') {
     return markets;
   }
 
   if (filter === 'crypto') {
-    return markets.filter((market) => !market.isHip3);
+    return markets.filter(isCryptoMarket);
   }
 
   if (filter === MarketCategory.Memecoin) {

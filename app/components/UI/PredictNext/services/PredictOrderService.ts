@@ -688,6 +688,11 @@ export class PredictOrderService {
   refreshRecovery(venueId: PredictVenueId): Promise<void> {
     this.#assertVenue(venueId);
     if (this.#recoveryPromise) {
+      // The round in flight answers this refresh; a fresh budget lets
+      // observation go on after it instead of pausing on the old one.
+      this.#recoveryActive = true;
+      this.#recoveryStartedAt = Date.now();
+      this.#recoveryCalls = 0;
       return this.#recoveryPromise;
     }
     if (!this.#identityScope || !this.#sessionAvailable) {

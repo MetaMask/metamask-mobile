@@ -280,7 +280,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     percentPnl,
   } = getPredictPositionDisplay({
     initialValue,
-    netValue,
+    value: netValue,
   });
   const currentPrice = preview?.sharePrice ?? 0;
   const { avgPrice } = position;
@@ -384,7 +384,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                   style={styles.percentPnl}
                   className="font-medium"
                   color={
-                    percentPnl > 0
+                    percentPnl >= 0
                       ? TextColor.SuccessDefault
                       : TextColor.ErrorDefault
                   }
@@ -484,7 +484,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                     variant={TextVariant.BodyLg}
                     className="font-medium"
                     color={
-                      percentPnl > 0
+                      percentPnl >= 0
                         ? TextColor.SuccessDefault
                         : TextColor.ErrorDefault
                     }

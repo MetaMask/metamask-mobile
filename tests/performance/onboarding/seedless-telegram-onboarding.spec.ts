@@ -77,22 +77,22 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       // baselines once this coverage has 10+ clean RC/release-profile runs
       // (see TO-916 acceptance criteria for p50/p95 documentation).
       const timer1 = new TimerHelper(
-        'Telegram: Tap "Create new wallet" → OnboardingSheet visible',
+        'Create wallet tap → Onboarding sheet',
         { ios: 1500, android: 2000 },
         platform,
       );
       const timer2 = new TimerHelper(
-        'Telegram: Tap Telegram login → post-OAuth screen visible',
+        'Social login tap → Post-OAuth screen',
         { ios: 15000, android: 15000 },
         platform,
       );
       const timer3 = new TimerHelper(
-        'Telegram: Post-OAuth action → Password fields visible',
+        'Account found login → Login screen',
         { ios: 4000, android: 4000 },
         platform,
       );
       const timer4 = new TimerHelper(
-        'Telegram: Final onboarding action → wallet main screen visible',
+        'Create password → Wallet home',
         { ios: 30000, android: 5000 },
         platform,
       );

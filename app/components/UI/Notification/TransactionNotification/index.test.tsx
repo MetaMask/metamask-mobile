@@ -205,6 +205,7 @@ describe('TransactionNotification', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(2);
     expect(mockNavigate).toHaveBeenNthCalledWith(1, Routes.TRANSACTIONS_VIEW);
     expect(mockNavigate).toHaveBeenNthCalledWith(2, Routes.ACTIVITY_DETAILS, {
+      activityKind: 'contractInteraction',
       chainId: 'eip155:59144',
       txIdentifier: TRANSACTION_ID,
     });
@@ -255,6 +256,7 @@ describe('TransactionNotification', () => {
     await pressNotification();
 
     expect(mockNavigate).toHaveBeenNthCalledWith(2, Routes.ACTIVITY_DETAILS, {
+      activityKind: 'contractInteraction',
       chainId: 'eip155:59144',
       txIdentifier: TRANSACTION_ID,
     });

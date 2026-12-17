@@ -1,5 +1,7 @@
 export const MoneyEarningsViewTestIds = {
   CONTAINER: 'money-earnings-view-container',
+  VAULT_LOADING: 'money-earnings-view-vault-loading',
+  VAULT_LOADING_SPINNER: 'money-earnings-view-vault-loading-spinner',
   EARNINGS_PANEL: 'money-earnings-view-panel-earnings',
   ALLOCATION_PANEL: 'money-earnings-view-panel-allocation',
   BACK_BUTTON: 'money-earnings-view-back-button',

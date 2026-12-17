@@ -1,6 +1,11 @@
 import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
 import { SmokeNetworkAbstractions } from '../../tags.js';
-import { loginToAppPlaywright } from '../../flows/wallet.flow.js';
+import {
+  loginToAppPlaywright,
+  navigateBackFromTokensFullView,
+  navigateToTokensFullView,
+  openNetworkManagerFromHomepage,
+} from '../../flows/wallet.flow.js';
 import {
   navigateToBrowserView,
   waitForTestDappToLoad,
@@ -56,7 +61,7 @@ appiumTest.describe(SmokeNetworkAbstractions('Network Manager'), () => {
         async () => {
           await loginToAppPlaywright({ scenarioType: 'e2e' });
 
-          await NetworkManager.openNetworkManagerFromHomepage();
+          await openNetworkManagerFromHomepage();
           await NetworkManager.checkPopularNetworksContainerIsVisible();
           await NetworkManager.checkTabIsSelected('Popular');
 
@@ -65,7 +70,7 @@ appiumTest.describe(SmokeNetworkAbstractions('Network Manager'), () => {
             NetworkToCaipChainId.ETHEREUM,
           );
 
-          await NetworkManager.navigateBackFromTokensFullView();
+          await navigateBackFromTokensFullView();
 
           await navigateToBrowserView();
           await waitForTestDappToLoad();
@@ -91,7 +96,7 @@ appiumTest.describe(SmokeNetworkAbstractions('Network Manager'), () => {
           await Browser.tapCloseBrowserButton();
           await TabBarComponent.tapWallet();
 
-          await NetworkManager.navigateToTokensFullView();
+          await navigateToTokensFullView();
           await NetworkManager.checkBaseControlBarText(
             NetworkToCaipChainId.ETHEREUM,
           );

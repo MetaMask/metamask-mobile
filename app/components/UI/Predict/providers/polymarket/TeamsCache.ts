@@ -7,7 +7,7 @@ import {
   getPredictSportsLeagueFromTeamApi,
 } from '../../utils/gameParser';
 import type { PolymarketApiTeam } from './types';
-import { isPolymarketEdgeBlockedError } from './edgeBlock';
+import { isPolymarketPauseError } from './edgeBlock';
 import { fetchWithTimeout } from './fetchWithTimeout';
 import { getPolymarketEndpoints } from './utils';
 
@@ -370,7 +370,7 @@ export class TeamsCache {
         `[TeamsCache] Error fetching teams for ${league}:`,
         error instanceof Error ? error.message : 'Unknown error',
       );
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           {

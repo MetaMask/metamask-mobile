@@ -1,6 +1,8 @@
 import React, { useCallback } from 'react';
 import {
   Box,
+  Button,
+  ButtonVariant,
   Text,
   TextColor,
   TextVariant,
@@ -38,7 +40,8 @@ const PredictTrendingSection: React.FC<PredictTrendingSectionProps> = ({
   testID = PREDICT_TRENDING_SECTION_TEST_IDS.SECTION,
 }) => {
   const navigation = useNavigation<AppNavigationProp>();
-  const { markets, isLoading, showEmptyState } = usePredictTrendingSection();
+  const { markets, isLoading, showEmptyState, error, refetch } =
+    usePredictTrendingSection();
 
   const handleSeeAll = useCallback(() => {
     Engine.context.PredictController.trackHomeSectionInteraction({
@@ -95,6 +98,21 @@ const PredictTrendingSection: React.FC<PredictTrendingSectionProps> = ({
         </Box>
       ) : (
         <Box>
+          {error && markets.length > 0 && (
+            <Box className="mb-3 gap-2 rounded-xl bg-muted p-4">
+              <Text variant={TextVariant.BodyMd}>
+                {strings('predict.error.title')}
+              </Text>
+              <Button
+                variant={ButtonVariant.Secondary}
+                onPress={() => {
+                  void refetch();
+                }}
+              >
+                {strings('predict.error.retry')}
+              </Button>
+            </Box>
+          )}
           {markets.map((market) => (
             <PredictMarket
               key={market.id}

@@ -40,9 +40,20 @@ describe('PredictWithdrawInfo', () => {
     );
   });
 
-  it('calls useDefaultPaySelectedSection', () => {
-    render(<PredictWithdrawInfo />);
+  it.each([
+    { canSelectWithdrawToken: true, disable: false },
+    { canSelectWithdrawToken: false, disable: true },
+  ])(
+    'passes disable=$disable to useDefaultPaySelectedSection when canSelectWithdrawToken=$canSelectWithdrawToken',
+    ({ canSelectWithdrawToken, disable }) => {
+      useTransactionPayWithdrawMock.mockReturnValue({
+        canSelectWithdrawToken,
+        isWithdraw: true,
+      });
 
-    expect(useDefaultPaySelectedSection).toHaveBeenCalled();
-  });
+      render(<PredictWithdrawInfo />);
+
+      expect(useDefaultPaySelectedSection).toHaveBeenCalledWith({ disable });
+    },
+  );
 });

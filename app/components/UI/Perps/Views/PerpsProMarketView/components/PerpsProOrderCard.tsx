@@ -29,6 +29,7 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import PerpsTokenLogo from '../../../components/PerpsTokenLogo';
+import { usePerpsVenueBadgeProviderId } from '../../../hooks/usePerpsVenueBadgeProviderId';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
 import {
   formatPerpsFiat,
@@ -147,6 +148,7 @@ const PerpsProOrderCard = ({
   isEditSizeDisabled = false,
 }: PerpsProOrderCardProps) => {
   const privacyMode = useSelector(selectPrivacyMode);
+  const venueBadgeProviderId = usePerpsVenueBadgeProviderId(order.providerId);
   const displaySymbol = getPerpsDisplaySymbol(order.symbol);
   const isClosing = isClosingOrder(order);
   const positionDirection = getOrderPositionDirection(order);
@@ -255,7 +257,11 @@ const PerpsProOrderCard = ({
               alignItems={BoxAlignItems.Center}
               className="flex-1 gap-4"
             >
-              <PerpsTokenLogo symbol={order.symbol} size={40} />
+              <PerpsTokenLogo
+                symbol={order.symbol}
+                size={40}
+                providerId={venueBadgeProviderId}
+              />
               <Box>
                 <Box
                   flexDirection={BoxFlexDirection.Row}

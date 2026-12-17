@@ -8,9 +8,12 @@ import { providerErrors } from '@metamask/rpc-errors';
 import { Hex } from '@metamask/utils';
 import { TransactionType } from '@metamask/transaction-controller';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { createMoneyAccountBatchId } from '../utils/createMoneyAccountBatchId';
 import {
   buildMoneyAccountDepositBatch,
@@ -377,10 +380,14 @@ export function useMoneyAccountDeposit() {
 }
 
 export function useMoneyAccountWithdrawal() {
-  const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const baseVaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
+  const vaultConfig = baseVaultConfig ?? premiumVaultConfig;
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const { assertMoneyAccountAccessible } = useMoneyAccountAvailability();
-  const recipient = useSelector(selectEvmAddress);
+  const selectedEvmAccount = useSelector(
+    selectSelectedAccountGroupEvmInternalAccount,
+  );
   const { navigateToConfirmation } = useConfirmNavigation();
   const navigation = useNavigation<AppNavigationProp>();
   const { showToast, MoneyToastOptions } = useMoneyToasts();
@@ -388,34 +395,37 @@ export function useMoneyAccountWithdrawal() {
   const initiateWithdrawal = useCallback(async () => {
     assertMoneyAccountAccessible();
 
-    if (!vaultConfig) {
-      throw new Error(`${LOG_TAG} Missing vault config`);
-    }
-    if (!primaryMoneyAccount?.address) {
-      throw new Error(`${LOG_TAG} Missing money account address`);
-    }
-    if (!recipient) {
-      throw new Error(`${LOG_TAG} Missing recipient EVM address`);
-    }
-
-    const { chainId, tellerAddress, accountantAddress } = vaultConfig;
-
-    const chainIdHex = chainId as Hex;
-    const provider = getProviderByChainId(chainIdHex);
-    if (!provider) {
-      throw new Error(`${LOG_TAG} No provider available for chain ${chainId}`);
-    }
-
-    const networkClientId = resolveNetworkClientId(chainIdHex);
-    const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
-
-    // Show the confirmation skeleton while the withdrawal batch is created.
-    navigateToConfirmation({
-      loader: ConfirmationLoader.AdvancedCustomAmount,
-      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
-    });
-
     try {
+      if (!vaultConfig) {
+        throw new Error(`${LOG_TAG} Missing vault config`);
+      }
+      if (!primaryMoneyAccount?.address) {
+        throw new Error(`${LOG_TAG} Missing money account address`);
+      }
+
+      const recipient = selectedEvmAccount?.address;
+      if (!recipient) {
+        throw new Error(`${LOG_TAG} Missing recipient EVM address`);
+      }
+
+      const { chainId, tellerAddress, accountantAddress } = vaultConfig;
+
+      const chainIdHex = chainId as Hex;
+      const provider = getProviderByChainId(chainIdHex);
+      if (!provider) {
+        throw new Error(
+          `${LOG_TAG} No provider available for chain ${chainId}`,
+        );
+      }
+
+      const networkClientId = resolveNetworkClientId(chainIdHex);
+      const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
+
+      navigateToConfirmation({
+        loader: ConfirmationLoader.AdvancedCustomAmount,
+        stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+      });
+
       // Allows confirmation skeleton to render immediately before setup work for immediate navigation.
       await waitForNextFrame();
 
@@ -456,7 +466,7 @@ export function useMoneyAccountWithdrawal() {
         Logger.error(errorObj, `${LOG_TAG} Withdrawal transaction failed`);
         showDevErrorAlert(`${LOG_TAG} Withdrawal transaction failed`, errorObj);
       }
-      // Rethrow so the caller can roll back navigation / surface a toast.
+      // Rethrow so the caller can log the failure.
       throw error;
     }
   }, [
@@ -465,7 +475,7 @@ export function useMoneyAccountWithdrawal() {
     navigateToConfirmation,
     navigation,
     primaryMoneyAccount,
-    recipient,
+    selectedEvmAccount,
     showToast,
     vaultConfig,
   ]);

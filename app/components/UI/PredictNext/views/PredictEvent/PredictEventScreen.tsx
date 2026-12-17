@@ -25,6 +25,7 @@ import {
   findWinnerMarketQuotes,
   getEventGame,
   getGameMoneylineMarkets,
+  isTennisEvent,
 } from '../../events/game';
 import { useEvent } from '../../hooks/useEvent';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
@@ -48,6 +49,7 @@ import {
   GameEventHeader,
   StandardEventHeader,
 } from './internal/EventHeaders';
+import { TennisEventHeader } from './internal/TennisEventHeader';
 import RulesBottomSheet from './internal/RulesBottomSheet';
 import { EventMarketList } from './internal/EventMarketList';
 import { EventScreenChrome } from './internal/EventScreenChrome';
@@ -58,7 +60,12 @@ import {
   type MarketGroupProjection,
 } from './internal/createMarketGroupProjection';
 import { usePredictNextEventShare } from './internal/usePredictNextEventShare';
+import { markPredictEventViewed } from '../../analytics/predictSession';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
+import {
+  EventScreenAnalyticsProvider,
+  useEventScreenAnalytics,
+} from './internal/eventAnalytics';
 
 type RulesTarget =
   | { type: 'event' }
@@ -91,9 +98,10 @@ const getHistoryMarket = (
 
 /**
  * Market ids the header chart prices, following the same choice as
- * {@link EventLoadedHeader}: both winner lines of a Game, the top Markets of
- * a multi-Market Event, or the single history Market. Picking these Markets
- * reads only their identity, so the REST Event answers before live data does.
+ * {@link EventLoadedHeader}: the winner lines of a Game (and the draw of a
+ * 3-way result), the top Markets of a multi-Market Event, or the single
+ * history Market. Picking these Markets reads only their identity, so the
+ * REST Event answers before live data does.
  */
 const getChartMarketIds = (
   event: PredictEvent,
@@ -102,7 +110,11 @@ const getChartMarketIds = (
   const game = getEventGame(event);
   const winnerQuotes = game ? findWinnerMarketQuotes(event) : undefined;
   if (winnerQuotes) {
-    return [winnerQuotes.away.market.id, winnerQuotes.home.market.id];
+    return [
+      winnerQuotes.away.market.id,
+      winnerQuotes.home.market.id,
+      ...(winnerQuotes.draw ? [winnerQuotes.draw.market.id] : []),
+    ];
   }
   if (!game && event.markets.length > 1) {
     return topChartMarketIds;
@@ -154,8 +166,19 @@ const areEventLoadedHeaderPropsEqual = (
   previous.topChartMarkets === next.topChartMarkets &&
   previous.event.venueId === next.event.venueId &&
   previous.event.startsAt === next.event.startsAt &&
+  previous.event.sports?.sport.id === next.event.sports?.sport.id &&
+  previous.event.sports?.competition?.label ===
+    next.event.sports?.competition?.label &&
   getEventGame(previous.event) === getEventGame(next.event) &&
   previous.event.markets.length > 1 === next.event.markets.length > 1;
+
+/** The Game header for the Event's sport: the tennis scoreboard or Teams. */
+const MatchHeader = ({ event }: { event: PredictEvent }): React.ReactElement =>
+  isTennisEvent(event) ? (
+    <TennisEventHeader event={event} />
+  ) : (
+    <GameEventHeader event={event} />
+  );
 
 const EventLoadedHeader = React.memo(
   ({
@@ -171,6 +194,7 @@ const EventLoadedHeader = React.memo(
         return (
           <PredictGameMarketHistory
             venueId={event.venueId}
+            game={game}
             home={{
               market: winnerQuotes.home.market,
               outcome: winnerQuotes.home.outcome,
@@ -181,6 +205,7 @@ const EventLoadedHeader = React.memo(
               outcome: winnerQuotes.away.outcome,
               team: game.awayTeam,
             }}
+            draw={winnerQuotes.draw}
           />
         );
       }
@@ -211,7 +236,7 @@ const EventLoadedHeader = React.memo(
 
     return (
       <Box>
-        {game ? <GameEventHeader event={event} /> : null}
+        {game ? <MatchHeader event={event} /> : null}
         {marketHistory ? (
           <Box className="mb-6 mt-4">{marketHistory}</Box>
         ) : null}
@@ -301,7 +326,9 @@ const StandardEventContent = ({
         previous.away.market === next.away.market &&
         previous.away.outcome === next.away.outcome &&
         previous.home.market === next.home.market &&
-        previous.home.outcome === next.home.outcome;
+        previous.home.outcome === next.home.outcome &&
+        previous.draw?.market === next.draw?.market &&
+        previous.draw?.outcome === next.draw?.outcome;
       if (isSame) {
         return previous;
       }
@@ -328,12 +355,21 @@ const StandardEventContent = ({
   useEffect(() => {
     setRulesTarget(null);
   }, [event.id]);
+  const { trackInteraction } = useEventScreenAnalytics();
   const handleEventRulesPress = useCallback(() => {
+    trackInteraction('rules_opened', { rules_scope: 'event' });
     setRulesTarget({ type: 'event' });
-  }, []);
-  const handleMarketRulesPress = useCallback((market: PredictMarket) => {
-    setRulesTarget({ type: 'market', marketId: market.id });
-  }, []);
+  }, [trackInteraction]);
+  const handleMarketRulesPress = useCallback(
+    (market: PredictMarket) => {
+      trackInteraction('rules_opened', {
+        rules_scope: 'market',
+        market_id: market.id,
+      });
+      setRulesTarget({ type: 'market', marketId: market.id });
+    },
+    [trackInteraction],
+  );
   const handleRulesClose = useCallback(() => {
     setRulesTarget(null);
   }, []);
@@ -343,13 +379,13 @@ const StandardEventContent = ({
   });
   const handlePositionCashOut = useCallback(
     (position: PredictPosition) => {
-      openCashOut(position, liveEventRef.current);
+      openCashOut(position, liveEventRef.current, 'event_position_card');
     },
     [openCashOut],
   );
   const handleMarketOrder = useCallback(
     (market: PredictMarket, outcome: (typeof market.outcomes)[number]) => {
-      openBuyOrder(liveEventRef.current, market, outcome);
+      openBuyOrder(liveEventRef.current, market, outcome, 'event_market_card');
     },
     [openBuyOrder],
   );
@@ -416,7 +452,7 @@ const StandardEventContent = ({
  * Event with a parsed `window`) gets the Up/Down page; everything else the
  * standard Event screen.
  */
-export const PredictEventScreen = (): React.ReactElement => {
+const PredictEventRoute = (): React.ReactElement => {
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const { venueId, eventId, titleSnapshot } =
@@ -436,6 +472,12 @@ export const PredictEventScreen = (): React.ReactElement => {
       isUpDown: Boolean(upDownWindow),
     },
   });
+  const viewedEventId = query.data?.id;
+  useEffect(() => {
+    if (viewedEventId !== undefined) {
+      markPredictEventViewed(venueId, viewedEventId);
+    }
+  }, [venueId, viewedEventId]);
   useEffect(() => {
     if (query.isError) {
       setHasBlockingError(true);
@@ -450,6 +492,31 @@ export const PredictEventScreen = (): React.ReactElement => {
         : navigation.navigate(PredictNextRoutes.HOME),
     [navigation],
   );
+  // The standard screen reports its view from the Market list, which owns
+  // the active tab. The error state and the Up/Down page, which has no tabs,
+  // report here.
+  const { reportView, reportAssetView, reportError } =
+    useEventScreenAnalytics();
+  const shownEvent = query.data;
+  const shownEventRef = useRef(shownEvent);
+  shownEventRef.current = shownEvent;
+  useEffect(() => {
+    if (shownEventRef.current) {
+      reportAssetView(shownEventRef.current);
+    }
+  }, [viewedEventId, reportAssetView]);
+  const isErrorShown = !shownEvent && (query.isError || hasBlockingError);
+  useEffect(() => {
+    if (isErrorShown) {
+      reportError(eventId);
+    }
+  }, [eventId, isErrorShown, reportError]);
+  const isUpDown = Boolean(upDownWindow);
+  useEffect(() => {
+    if (isUpDown && shownEventRef.current) {
+      reportView(shownEventRef.current, 'up_down');
+    }
+  }, [isUpDown, shownEvent?.id, reportView]);
 
   if (query.data) {
     return upDownWindow ? (
@@ -502,3 +569,9 @@ export const PredictEventScreen = (): React.ReactElement => {
     </EventScreenLayout>
   );
 };
+
+export const PredictEventScreen = (): React.ReactElement => (
+  <EventScreenAnalyticsProvider>
+    <PredictEventRoute />
+  </EventScreenAnalyticsProvider>
+);

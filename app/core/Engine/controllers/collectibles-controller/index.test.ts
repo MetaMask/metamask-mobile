@@ -1,27 +1,31 @@
-import { MOCK_ANY_NAMESPACE, type MockAnyNamespace } from '@metamask/messenger';
+import { getCollectiblesControllerMessenger } from '../../messengers/collectibles-controller-messenger';
+import {
+  MOCK_ANY_NAMESPACE,
+  type MockAnyNamespace,
+  type MessengerActions,
+  type MessengerEvents,
+} from '@metamask/messenger';
 
 import {
   CollectiblesController,
   getDefaultCollectiblesControllerState,
   type CollectiblesControllerMessenger,
-} from '../../../../components/UI/Collectibles/controllers/CollectiblesController';
-import { createCollectiblesApiClient } from '../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient';
+} from '#app/features/Collectibles/controllers/CollectiblesController';
+import { createCollectiblesApiClient } from '#app/features/Collectibles/services/clients/createCollectiblesApiClient';
 import { ExtendedMessenger } from '../../../ExtendedMessenger';
 import type { MessengerClientInitRequest } from '../../types';
 import { buildMessengerClientInitRequestMock } from '../../utils/test-utils';
 import { collectiblesControllerInit } from '.';
-import { selectPackPartnerInternalAccount } from '../../../../components/UI/Collectibles/providers/pack-partner/selectors/account';
-import { MOCK_INTERNAL_ACCOUNT } from '../../../../components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { selectPackPartnerInternalAccount } from '#app/features/Collectibles/providers/pack-partner/selectors/account';
+import { MOCK_INTERNAL_ACCOUNT } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 
 jest.mock(
-  '../../../../components/UI/Collectibles/providers/pack-partner/selectors/account',
+  '#app/features/Collectibles/providers/pack-partner/selectors/account',
 );
 
+jest.mock('#app/features/Collectibles/controllers/CollectiblesController');
 jest.mock(
-  '../../../../components/UI/Collectibles/controllers/CollectiblesController',
-);
-jest.mock(
-  '../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient',
+  '#app/features/Collectibles/services/clients/createCollectiblesApiClient',
 );
 
 describe('collectiblesControllerInit', () => {
@@ -42,18 +46,26 @@ describe('collectiblesControllerInit', () => {
 
   it('obtains the API bearer token from the authentication controller on demand', async () => {
     const getBearerToken = jest.fn().mockResolvedValue('bearer');
-    initRequestMock.getMessengerClient.mockReturnValue({
+    const root = new ExtendedMessenger<
+      MockAnyNamespace,
+      MessengerActions<CollectiblesControllerMessenger>,
+      MessengerEvents<CollectiblesControllerMessenger>
+    >({
+      namespace: MOCK_ANY_NAMESPACE,
+    });
+    root.registerActionHandler(
+      'AuthenticationController:getBearerToken',
       getBearerToken,
-    } as unknown as ReturnType<typeof initRequestMock.getMessengerClient>);
+    );
+    initRequestMock.controllerMessenger =
+      getCollectiblesControllerMessenger(root);
     collectiblesControllerInit(initRequestMock);
     const getToken = jest.mocked(createCollectiblesApiClient).mock.calls[0][1];
 
     const token = await getToken();
 
     expect(token).toBe('bearer');
-    expect(initRequestMock.getMessengerClient).toHaveBeenCalledWith(
-      'AuthenticationController',
-    );
+    expect(initRequestMock.getMessengerClient).not.toHaveBeenCalled();
     expect(getBearerToken).toHaveBeenCalledTimes(1);
   });
 
@@ -84,8 +96,8 @@ describe('collectiblesControllerInit', () => {
     delete initRequestMock.persistedState.CollectiblesController;
     const workflowApi = jest
       .requireActual<
-        typeof import('../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient')
-      >('../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient')
+        typeof import('#app/features/Collectibles/services/clients/createCollectiblesApiClient')
+      >('#app/features/Collectibles/services/clients/createCollectiblesApiClient')
       .createCollectiblesApiClient(undefined, async () => '');
     jest.mocked(createCollectiblesApiClient).mockReturnValue(workflowApi);
 

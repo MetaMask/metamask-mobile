@@ -367,5 +367,90 @@ describe('LiveEventSubscriptions', () => {
       expect(subscribe).toHaveBeenCalledWith('market', [id('m-2')]);
       expect(subscribe).toHaveBeenCalledWith('market', [id('m-3')]);
     });
+
+    it('retries a retryable full-event upgrade when all joins a snapshot-resolved card watch', async () => {
+      const feedSnapshot = makeEvent({
+        eventId: 'event-1',
+        marketIds: ['m-1'],
+      });
+      const detailEvent = makeEvent({
+        eventId: 'event-1',
+        marketIds: ['m-1', 'm-spread'],
+      });
+      let failDetail = true;
+      const subscribe = jest.fn();
+      const resolveEvent = jest.fn(
+        async (
+          _eventId: PredictEntityId,
+          options?: { allowListSnapshot?: boolean },
+        ) => {
+          if (options?.allowListSnapshot) {
+            return feedSnapshot;
+          }
+          if (failDetail) {
+            throw rateLimited();
+          }
+          return detailEvent;
+        },
+      );
+      const subscriptions = new LiveEventSubscriptions({
+        resolveEvent,
+        subscribe,
+        unsubscribe: jest.fn(),
+        replay: jest.fn(),
+        now: clock,
+      });
+
+      subscriptions.watch([id('event-1')], 'card');
+      await flush();
+      subscriptions.watch([id('event-1')], 'all');
+      await flush();
+      expect(resolveEvent).toHaveBeenCalledTimes(2);
+      expect(subscribe).toHaveBeenCalledTimes(1);
+
+      failDetail = false;
+      jest.advanceTimersByTime(PREDICT_LIVE_RESOLVE_RETRY_BASE_MS);
+      await flush();
+
+      expect(resolveEvent).toHaveBeenCalledTimes(3);
+      expect(subscribe).toHaveBeenCalledWith('market', [id('m-spread')]);
+    });
+
+    it('cancels a scheduled full-event upgrade retry when the all watcher leaves', async () => {
+      const feedSnapshot = makeEvent({
+        eventId: 'event-1',
+        marketIds: ['m-1'],
+      });
+      const resolveEvent = jest.fn(
+        async (
+          _eventId: PredictEntityId,
+          options?: { allowListSnapshot?: boolean },
+        ) => {
+          if (options?.allowListSnapshot) {
+            return feedSnapshot;
+          }
+          throw rateLimited();
+        },
+      );
+      const subscriptions = new LiveEventSubscriptions({
+        resolveEvent,
+        subscribe: jest.fn(),
+        unsubscribe: jest.fn(),
+        replay: jest.fn(),
+        now: clock,
+      });
+
+      subscriptions.watch([id('event-1')], 'card');
+      await flush();
+      subscriptions.watch([id('event-1')], 'all');
+      await flush();
+      expect(resolveEvent).toHaveBeenCalledTimes(2);
+
+      subscriptions.unwatch([id('event-1')], 'all');
+      jest.advanceTimersByTime(PREDICT_LIVE_RESOLVE_RETRY_MAX_MS);
+      await flush();
+
+      expect(resolveEvent).toHaveBeenCalledTimes(2);
+    });
   });
 });

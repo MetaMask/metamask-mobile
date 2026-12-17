@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../../../../../Base/Text';
-import StyledButton from '../../../../../UI/StyledButton';
 import PropTypes from 'prop-types';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import EvilIcons from 'react-native-vector-icons/EvilIcons';
@@ -19,6 +18,8 @@ import {
   BottomSheet,
   BottomSheetHeader,
   Box,
+  Button,
+  ButtonVariant,
 } from '@metamask/design-system-react-native';
 
 const createStyles = (theme) => {
@@ -79,15 +80,6 @@ const createStyles = (theme) => {
       lineHeight: 16,
       width: '100%',
       flex: 1,
-    },
-    actionRow: {
-      flexDirection: 'row',
-      marginBottom: 16,
-      marginTop: 16,
-    },
-    actionButton: {
-      flex: 1,
-      marginHorizontal: 8,
     },
     incrementHit: {
       padding: 4,
@@ -222,22 +214,22 @@ const CustomModalNonce = ({ proposedNonce, nonceValue, close, save }) => {
               {strings('transaction.think_of_the_nonce')}
             </Text>
           </View>
-          <View style={styles.actionRow}>
-            <StyledButton
-              type="normal"
-              containerStyle={styles.actionButton}
+          <Box className="my-4 flex-row gap-4">
+            <Button
+              variant={ButtonVariant.Secondary}
+              className="flex-1"
               onPress={handleRequestClose}
             >
               {strings('transaction.cancel')}
-            </StyledButton>
-            <StyledButton
-              type="blue"
+            </Button>
+            <Button
+              variant={ButtonVariant.Primary}
+              className="flex-1"
               onPress={() => saveAndClose(nonce)}
-              containerStyle={styles.actionButton}
             >
               {strings('transaction.save')}
-            </StyledButton>
-          </View>
+            </Button>
+          </Box>
         </Box>
       </BottomSheet>
     </Modal>

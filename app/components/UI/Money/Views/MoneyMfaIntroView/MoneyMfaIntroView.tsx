@@ -113,7 +113,7 @@ const MoneyMfaIntroView = () => {
         title={strings('money.mfa.intro_screen_title')}
         titleProps={{
           accessibilityRole: 'header',
-          twClassName: 'text-accent03-normal text-center',
+          className: 'text-accent03-normal text-center',
         }}
         description={strings('money.mfa.intro_screen_description')}
         descriptionProps={{ className: 'text-accent03-light text-center' }}

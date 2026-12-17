@@ -17,6 +17,8 @@ export interface PerpsActionSheetProps<T extends string> {
   title: string;
   options: PerpsActionSheetOption<T>[];
   onSelectAction: (action: T) => void;
+  /** While set, every option is disabled and this one shows a spinner. */
+  pendingAction?: T;
   sheetRef?: React.RefObject<BottomSheetRef | null>;
   testID?: string;
 }

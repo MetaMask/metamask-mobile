@@ -14,6 +14,7 @@ import {
   Text,
   TextColor,
   TextVariant,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import {
   ImpactMoment,
@@ -21,8 +22,6 @@ import {
   useHaptics,
 } from '../../../../../util/haptics';
 import { strings } from '../../../../../../locales/i18n';
-import { IconName } from '../../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../../component-library/components/Toast/Toast.types';
 import {
   usePerpsLivePositions,
   usePerpsCloseAllCalculations,
@@ -41,7 +40,9 @@ import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
+  getBatchOperationStatus,
   type ClosePositionsResult,
+  type WithBatchOperationStatus,
   type Position,
 } from '@metamask/perps-controller';
 import { PerpsCloseAllPositionsViewSelectorsIDs } from '../../Perps.testIds';
@@ -118,52 +119,44 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   const showSuccessToast = useCallback(
     (title: string, message?: string) => {
       const toastConfig: PerpsToastOptions = {
-        variant: ToastVariants.Icon,
-        iconName: IconName.CheckBold,
-        backgroundColor: theme.colors.accent03.normal,
-        iconColor: theme.colors.accent03.dark,
+        severity: ToastSeverity.Success,
         hapticsType: NotificationMoment.Success,
         hasNoTimeout: false,
-        labelOptions: message
-          ? [
-              { label: title, isBold: true },
-              { label: '\n', isBold: false },
-              { label: message, isBold: false },
-            ]
-          : [{ label: title, isBold: true }],
-      } as PerpsToastOptions;
+        showCloseButton: false,
+        title,
+        description: message,
+      };
       showToast(toastConfig);
     },
-    [showToast, theme.colors.accent03],
+    [showToast],
   );
 
   // Toast helper for errors
   const showErrorToast = useCallback(
     (title: string, message?: string) => {
       const toastConfig: PerpsToastOptions = {
-        variant: ToastVariants.Icon,
-        iconName: IconName.Warning,
-        backgroundColor: theme.colors.accent01.light,
-        iconColor: theme.colors.accent01.dark,
+        severity: ToastSeverity.Danger,
         hapticsType: NotificationMoment.Error,
         hasNoTimeout: false,
-        labelOptions: message
-          ? [
-              { label: title, isBold: true },
-              { label: '\n', isBold: false },
-              { label: message, isBold: false },
-            ]
-          : [{ label: title, isBold: true }],
-      } as PerpsToastOptions;
+        showCloseButton: false,
+        title,
+        description: message,
+      };
       showToast(toastConfig);
     },
-    [showToast, theme.colors.accent01],
+    [showToast],
   );
 
   // Handle success callback from hook
   const handleSuccess = useCallback(
-    (result: ClosePositionsResult) => {
-      if (result.success && result.successCount > 0) {
+    (
+      result:
+        | ClosePositionsResult
+        | WithBatchOperationStatus<ClosePositionsResult>,
+    ) => {
+      const status =
+        'status' in result ? result.status : getBatchOperationStatus(result);
+      if (status === 'all') {
         showSuccessToast(
           strings('perps.close_all_modal.success_title'),
           strings('perps.close_all_modal.success_message', {
@@ -176,20 +169,13 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
             onExternalClose?.();
           });
         }
-      } else if (result.successCount > 0 && result.failureCount > 0) {
+      } else if (status === 'partial') {
         showSuccessToast(
-          strings('perps.close_all_modal.success_title'),
           strings('perps.close_all_modal.partial_success', {
             successCount: result.successCount,
             totalCount: result.successCount + result.failureCount,
           }),
         );
-        // Close sheet after partial success when using external ref
-        if (externalSheetRef && result.successCount > 0) {
-          sheetRef.current?.onCloseBottomSheet(() => {
-            onExternalClose?.();
-          });
-        }
       }
     },
     [showSuccessToast, externalSheetRef, sheetRef, onExternalClose],

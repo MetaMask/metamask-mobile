@@ -72,7 +72,7 @@ const MicaDisclaimer: React.FC<MicaDisclaimerProps> = ({ termsIds, style }) => {
             key={termId}
             testID={`mica-disclaimer-${termId}`}
             severity={BannerAlertSeverity.Warning}
-            twClassName="my-3"
+            className="my-3"
             style={style}
           >
             <Text variant={TextVariant.BodySm}>

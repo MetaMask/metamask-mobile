@@ -25,6 +25,8 @@ jest.mock('@metamask/perps-controller', () => {
       IOC_CANCEL: 'IOC_CANCEL',
       CONNECTION_TIMEOUT: 'CONNECTION_TIMEOUT',
       WITHDRAW_INSUFFICIENT_BALANCE: 'WITHDRAW_INSUFFICIENT_BALANCE',
+      DEPOSIT_AMOUNT_INVALID: 'DEPOSIT_AMOUNT_INVALID',
+      DEPOSIT_INVALID_CALLDATA: 'DEPOSIT_INVALID_CALLDATA',
       // New error codes for better UX
       TRANSFER_FAILED: 'TRANSFER_FAILED',
       SWAP_FAILED: 'SWAP_FAILED',
@@ -909,6 +911,19 @@ describe('handlePerpsError', () => {
           providerId: 'dydx',
         },
       );
+    });
+
+    it.each([
+      [
+        PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
+        'perps.errors.depositValidation.amountInvalid',
+      ],
+      [
+        PERPS_ERROR_CODES.DEPOSIT_INVALID_CALLDATA,
+        'perps.errors.depositValidation.invalidConfirmation',
+      ],
+    ])('translates %s', (errorCode, expectedKey) => {
+      expect(translatePerpsError(errorCode)).toBe(expectedKey);
     });
   });
 });

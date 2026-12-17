@@ -94,6 +94,7 @@ const PerpsTradingCampaignLeaderboard: React.FC<
     navigation.navigate(Routes.BROWSER.HOME, {
       newTabUrl: HYPERTRACKER_ATTRIBUTION_URL,
       timestamp: Date.now(),
+      fromRewards: true,
     });
   }, [navigation]);
 

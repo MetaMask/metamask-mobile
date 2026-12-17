@@ -12,7 +12,7 @@ import { merge } from 'lodash';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
 import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
 import { useFiatOrderStatus } from '../../../hooks/activity/useFiatOrderStatus';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 
 jest.mock('../../../hooks/activity/useTransactionDetails');
 jest.mock('../../../hooks/activity/useIsMoneyAccountContext');
@@ -128,11 +128,17 @@ describe('TransactionDetailsPaidWithRow', () => {
     expect(queryByText(TOKEN_SYMBOL_MOCK)).toBeNull();
   });
 
-  it('renders nothing for deposit types in money context', () => {
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsWithdraw,
+    TransactionType.perpsLighterWithdraw,
+  ])('renders nothing for %s in money context', (type) => {
     useIsMoneyAccountContextMock.mockReturnValue(true);
     useTransactionDetailsMock.mockReturnValue({
       transactionMeta: {
-        type: TransactionType.moneyAccountDeposit,
+        type,
         metamaskPay: {
           chainId: CHAIN_ID_MOCK,
           tokenAddress: TOKEN_ADDRESS_MOCK,

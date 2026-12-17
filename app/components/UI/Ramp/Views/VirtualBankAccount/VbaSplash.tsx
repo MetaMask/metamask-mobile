@@ -105,7 +105,7 @@ const GRADIENT_END = { x: 0.5, y: 1 };
 // pill, so it takes the button text color.
 const SPINNER_PROPS = {
   spinnerIconProps: {
-    twClassName: `text-[${VBA_SPLASH_THEME.buttonText}]`,
+    className: `text-[${VBA_SPLASH_THEME.buttonText}]`,
     testID: VbaSplashSelectorsIDs.CTA_SPINNER,
   },
 };
@@ -321,6 +321,11 @@ const VbaSplash = ({
               style: styles.buttonText,
             }}
             spinnerProps={SPINNER_PROPS}
+            // The loading state toggles whether Fabric flattens the button's
+            // content row. If that lands in the same commit that removes the
+            // screen (tapping Get started triggers navigation), Android crashes
+            // re-parenting the label ("addViewAt: ... View already has a parent").
+            contentWrapperProps={{ collapsable: false }}
             onPress={onGetStarted}
             testID={VbaSplashSelectorsIDs.CTA_BUTTON}
           >

@@ -113,8 +113,20 @@ class TransactionPayConfirmation {
     return Matchers.getElementByID(ConfirmationRowComponentIDs.TOTAL);
   }
 
+  get totalRow(): Promise<AppiumElement> {
+    return Matchers.getElementByID('total-row');
+  }
+
   get receive(): Promise<AppiumElement> {
     return Matchers.getElementByID(ConfirmationRowComponentIDs.RECEIVE);
+  }
+
+  get receiveRow(): Promise<AppiumElement> {
+    return Matchers.getElementByID('receive-row');
+  }
+
+  get totalRowSkeleton(): Promise<AppiumElement> {
+    return Matchers.getElementByID('total-row-skeleton');
   }
 
   get availableBalance(): Promise<AppiumElement> {

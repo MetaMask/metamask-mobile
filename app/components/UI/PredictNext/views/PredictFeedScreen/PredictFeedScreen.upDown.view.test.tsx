@@ -10,7 +10,9 @@ import {
 import Engine from '../../../../../core/Engine';
 // eslint-disable-next-line import-x/no-namespace -- spy on the named `useNetInfo` export
 import * as NetInfoModule from '@react-native-community/netinfo';
-import { act, fireEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import {
   KALSHI_CRYPTO_UP_DOWN_CATALOG,
@@ -352,6 +354,54 @@ describe('Crypto Feed Screen Up/Down cards', () => {
         view.getByTestId(PredictFeedScreenTestIds.LIVE_WINDOWS),
       ).getAllByTestId(CardIds.root(KALSHI_VENUE_ID, 'KXBTC15M-live')),
     ).toHaveLength(1);
+  });
+
+  it('reports Feed Viewed once both reads land, counting a window in the live block and not the list', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    let answerLive: (events: readonly PredictEvent[]) => void = () => undefined;
+    const liveFeed = new Promise<readonly PredictEvent[]>((resolve) => {
+      answerLive = resolve;
+    });
+    const standard = [makeWindowEvent('BTC'), standardEvent];
+    messengerCall.mockImplementation(
+      async (action: string, venueId: string, feedId: PredictFeedId) => {
+        const catalogResponse = answerPredictNextCatalog(action);
+        if (catalogResponse) {
+          return catalogResponse;
+        }
+        if (action !== 'PredictMarketDataService:getFeed') {
+          return undefined;
+        }
+        const events = feedId === LIVE_FEED_ID ? await liveFeed : standard;
+        return { venueId, id: feedId, title: feedId, events };
+      },
+    );
+    const feedViewed = () =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter(
+          ({ name }) => name === MetaMetricsEvents.PREDICT_FEED_VIEWED.category,
+        );
+
+    const view = renderCrypto();
+    await view.findByTestId(CardIds.root(KALSHI_VENUE_ID, 'crypto-standard-1'));
+
+    expect(feedViewed()).toEqual([]);
+    await act(async () => answerLive([makeWindowEvent('BTC')]));
+
+    await waitFor(() =>
+      expect(feedViewed()).toEqual([
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            feed_screen_id: 'crypto',
+            events_loaded_count: 1,
+            live_window_count: 1,
+            view_state: 'content',
+          }),
+        }),
+      ]),
+    );
+    trackEvent.mockRestore();
   });
 
   it('keeps the live cards while the standard Feed is loading', async () => {

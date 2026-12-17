@@ -46,6 +46,10 @@ const mockKeyring2 = {
 };
 
 const initialState = {
+  user: {
+    seedphraseBackedUp: true,
+    srpBackupState: {},
+  },
   engine: {
     backgroundState: {
       ...backgroundState,
@@ -110,5 +114,50 @@ describe('SelectSRP', () => {
 
     expect(onKeyringSelect).toHaveBeenCalledWith(mockKeyring1.metadata.id);
     expect(mockedNavigate).not.toHaveBeenCalled();
+  });
+
+  it('navigates to primary SRP backup when primary SRP is not backed up', () => {
+    const { getByText } = renderWithProvider(<SelectSRP />, {
+      state: {
+        ...initialState,
+        user: {
+          seedphraseBackedUp: false,
+          srpBackupState: {},
+        },
+      },
+    });
+
+    fireEvent.press(
+      getByText(`${strings('accounts.secret_recovery_phrase')} 1`),
+    );
+
+    expect(mockedNavigate).toHaveBeenCalledWith(Routes.ACCOUNT_BACKUP.STEP_1_B);
+  });
+
+  it('navigates to ManualBackupStep1 when a secondary SRP is not backed up', () => {
+    const { getByText } = renderWithProvider(<SelectSRP />, {
+      state: {
+        ...initialState,
+        user: {
+          seedphraseBackedUp: true,
+          srpBackupState: {
+            [mockKeyring2.metadata.id]: false,
+          },
+        },
+      },
+    });
+
+    fireEvent.press(
+      getByText(`${strings('accounts.secret_recovery_phrase')} 2`),
+    );
+
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1,
+      {
+        isNewWallet: true,
+        settingsBackup: true,
+        keyringId: mockKeyring2.metadata.id,
+      },
+    );
   });
 });

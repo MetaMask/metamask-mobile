@@ -57,10 +57,6 @@ const config: KnipConfig = {
     'tests/**/*.{js,mjs,cjs,ts,tsx}',
     '.github/**/*.{js,mjs,cjs,ts}',
     '.ai-pr-analyzer/**/*.{js,mjs,ts}',
-    // Storybook (React Native, on-device). Stories are also picked up from
-    // .rnstorybook/main.ts by the Storybook plugin.
-    '.rnstorybook/**/*.{ts,tsx}',
-    'app/**/*.stories.{js,jsx,ts,tsx}',
     // Node polyfills injected by Metro.
     'polyfills/**/*.js',
     // Standalone translator utility run by hand against locales/.
@@ -199,6 +195,10 @@ const config: KnipConfig = {
     '@react-native-community/viewpager',
     'estree',
     '@scure/bip32',
+    // Native-only module: no JS import anywhere (app/core/Encryptor/lib/aes-native.ts
+    // reaches it through NativeModules.Aes), wired for native autolinking via
+    // react-native.config.js, the iOS project and Yarn patches — invisible to knip.
+    'react-native-aes-crypto',
   ],
 };
 

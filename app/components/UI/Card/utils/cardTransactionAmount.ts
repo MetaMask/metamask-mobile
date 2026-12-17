@@ -1,8 +1,12 @@
 import BigNumber from 'bignumber.js';
-import I18n from '../../../../../locales/i18n';
-import { getIntlNumberFormatter } from '../../../../util/intl';
 import type { CardTransactionAmount } from '../../../../core/Engine/controllers/card-controller/provider-types';
+import { isCryptoDisplayCurrency } from '../../../../util/isCryptoDisplayCurrency';
+import { INTL_CURRENCY_CODE } from '../../../../util/subscription/formatSubscriptionFiat';
+import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
 import { moneyFormatUsd } from '../../Money/utils/moneyFormatFiat';
+import { formatCardRawBalance } from '../util/formatCardTokenBalance';
+
+const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
 export function formatNetworkFeeLabel(
   feeAmount?: CardTransactionAmount,
@@ -16,10 +20,12 @@ export function formatNetworkFeeLabel(
   if (!Number.isFinite(num)) {
     return `${feeAmount.value} ${symbol}`;
   }
+  const { formatToken } = getFormatters(getAppLocale());
+  // Zero and negative fees also show the floor.
   if (num < 0.01) {
-    return `<0.01 ${symbol}`;
+    return `<${formatToken(0.01, symbol, TWO_DECIMALS)}`;
   }
-  return `${num.toFixed(2)} ${symbol}`;
+  return formatToken(num, symbol, { ...TWO_DECIMALS, useGrouping: false });
 }
 
 export function formatNetworkFeeUsd(
@@ -32,6 +38,7 @@ export function formatNetworkFeeUsd(
   if (!Number.isFinite(num)) {
     return `${feeAmount.value} USD`;
   }
+  // Only Money activity shows this fee, so it matches Money's en-US headline.
   if (num < 0.01) {
     return '<$0.01';
   }
@@ -50,22 +57,20 @@ export function formatCardAmount(
     return isDebit === undefined ? fallback : `${sign}${fallback}`;
   }
 
-  const absValue = Math.abs(numericValue);
+  // API data: the currency can be missing despite the type.
+  const currency = amount.currency?.toUpperCase() ?? '';
 
-  let formatted: string;
-  try {
-    formatted = getIntlNumberFormatter(I18n.locale, {
-      style: 'currency',
-      currency: amount.currency,
-      currencyDisplay: 'narrowSymbol',
-    }).format(absValue);
-  } catch {
-    formatted = `${amount.value} ${amount.currency}`;
-    return isDebit === undefined ? formatted : `${sign}${formatted}`;
+  // Format the absolute value and apply our own debit/credit sign.
+  if (!INTL_CURRENCY_CODE.test(currency) || isCryptoDisplayCurrency(currency)) {
+    // Token codes like USDC or ETH: keep the decimals the API sent, even as a number.
+    const unsigned = String(amount.value).trim().replace(/^[-+]/u, '');
+    return `${sign}${formatCardRawBalance(unsigned, amount.currency ?? '')}`;
   }
 
-  // Intl may already include a minus for negative inputs; we always format the
-  // absolute value and apply our own debit/credit sign.
-  const withoutLeadingSign = formatted.replace(/^[+-]/, '');
-  return `${sign}${withoutLeadingSign}`;
+  const formatted = getFormatters(getAppLocale()).formatCurrency(
+    Math.abs(numericValue),
+    currency,
+    { currencyDisplay: 'narrowSymbol' },
+  );
+  return `${sign}${formatted}`;
 }

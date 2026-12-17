@@ -6,8 +6,10 @@ import {
   withPendingTransactionActiveAbTests,
   type TransactionActiveAbTestEntry,
 } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
-import { PROVIDER_CONFIG } from '../constants/perpsConfig';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 import { selectPerpsSelectedAccountAddress } from '../selectors/selectedAccountAddress';
 import {
   discardPrewarmedDepositOrder,
@@ -15,6 +17,8 @@ import {
   releasePrewarmedDepositOrderClaim,
   resolveDepositOrderProvider,
 } from '../utils/prewarmedDepositOrder';
+import { isVenueBalanceFunded } from '../utils/venueFunding';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
 import { usePerpsConnection } from './usePerpsConnection';
 import { usePerpsTrading } from './usePerpsTrading';
 
@@ -70,9 +74,16 @@ export function usePerpsPrewarmDepositOrder({
   const { depositWithOrder } = usePerpsTrading();
   const { isInitialized } = usePerpsConnection();
   const activeProvider = useSelector(selectPerpsProvider);
+  const defaultProvider = useSelector(selectPerpsDefaultProvider);
   const accountAddress = useSelector(selectPerpsSelectedAccountAddress);
 
-  const depositProvider = resolveDepositOrderProvider(activeProvider);
+  const isLighterAvailable = usePerpsLighterAvailable();
+
+  const depositProvider = resolveDepositOrderProvider(
+    activeProvider,
+    defaultProvider,
+    isLighterAvailable,
+  );
   // A market pinned to another provider needs a provider switch first, which
   // this prewarm deliberately does not perform.
   const requiresProviderSwitch =
@@ -82,7 +93,7 @@ export function usePerpsPrewarmDepositOrder({
     enabled &&
     isInitialized &&
     !requiresProviderSwitch &&
-    depositProvider !== PROVIDER_CONFIG.LighterProvider;
+    !isVenueBalanceFunded(depositProvider);
 
   // Kept out of the focus effect's dependencies so an unstable AB test array or
   // controller callback cannot discard and re-create the transaction on render.

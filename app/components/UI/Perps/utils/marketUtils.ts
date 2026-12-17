@@ -37,26 +37,6 @@ export const resolvePerpsIconSymbol = (
 };
 
 /**
- * Venue mark on a list row. Shared rows and a single selected provider
- * show no badge. A row that exists on one venue shows that venue.
- */
-export const marketRowVenueBadgeProvider = (
-  market: {
-    providerId?: PerpsProviderType;
-    venues?: readonly { providerId?: PerpsProviderType }[];
-  },
-  selectedProviderCount: number,
-): PerpsProviderType | undefined => {
-  if (selectedProviderCount < 2) {
-    return undefined;
-  }
-  if (market.venues?.length !== 1) {
-    return undefined;
-  }
-  return market.providerId;
-};
-
-/**
  * Per-row live prices. Offline and slow cellular skip them. A low-memory
  * device on a fast network also skips them. Unknown hardware or network
  * keeps the product default.
@@ -88,6 +68,18 @@ export const getMarketBadgeType = (
   market: Pick<PerpsMarketData, 'marketType' | 'marketSource'>,
 ): BadgeType | undefined =>
   market.marketType || (market.marketSource ? 'experimental' : undefined);
+
+/**
+ * Soft provider match used to scope orders, positions, and rows to a
+ * picked exchange. There is no filter, or the item predates provider
+ * tagging, or the two providers agree — only an item explicitly tagged to
+ * a *different* provider is excluded.
+ */
+export const matchesPerpsProvider = (
+  itemProviderId: PerpsProviderType | undefined,
+  filterProviderId: PerpsProviderType | undefined,
+): boolean =>
+  !filterProviderId || !itemProviderId || itemProviderId === filterProviderId;
 
 /**
  * Generate the appropriate icon URL for an asset symbol

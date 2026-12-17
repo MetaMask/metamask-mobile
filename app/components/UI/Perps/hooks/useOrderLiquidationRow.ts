@@ -23,6 +23,8 @@ interface UseOrderLiquidationRowParams {
   refreshKey?: string;
   hasValidAmount: boolean;
   isolatedPrice: string | undefined;
+  /** Delay before the cross estimate request; used while leverage is dragged. */
+  debounceMs?: number;
 }
 
 /**
@@ -41,8 +43,14 @@ export const useOrderLiquidationRow = ({
   refreshKey,
   hasValidAmount,
   isolatedPrice,
+  debounceMs,
 }: UseOrderLiquidationRowParams): OrderLiquidationRow & {
   isCrossEstimateLoading: boolean;
+  /**
+   * A cross estimate is in flight, including a refresh that still holds the
+   * previous estimate (for example after a leverage change).
+   */
+  isCrossEstimateRecalculating: boolean;
 } => {
   const { estimate: crossEstimate, isCalculating } =
     usePerpsCrossLiquidationEstimate({
@@ -54,6 +62,7 @@ export const useOrderLiquidationRow = ({
       leverage,
       providerId,
       refreshKey,
+      debounceMs,
     });
   const row = useMemo(
     () =>
@@ -69,5 +78,7 @@ export const useOrderLiquidationRow = ({
     ...row,
     isCrossEstimateLoading:
       isCrossOrder && hasValidAmount && isCalculating && !crossEstimate,
+    isCrossEstimateRecalculating:
+      isCrossOrder && hasValidAmount && isCalculating,
   };
 };

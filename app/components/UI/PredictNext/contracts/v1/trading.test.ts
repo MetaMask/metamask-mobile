@@ -320,6 +320,16 @@ describe('parsePredictOrderReceipt', () => {
     });
   });
 
+  it('preserves a charged fee without adding an absent debit to a buy receipt', () => {
+    const receipt = parsePredictOrderReceipt({
+      ...validReceipt,
+      chargedFee: '0.07',
+    });
+
+    expect(receipt).toMatchObject({ action: 'buy', chargedFee: '0.07' });
+    expect(receipt).not.toHaveProperty('actualDebit');
+  });
+
   it('defaults an absent action to the buy variant and normalizes it', () => {
     const { action: _action, ...withoutAction } = validReceipt;
 
@@ -453,6 +463,68 @@ describe('parsePredictOrderReceipt', () => {
     ).toThrow();
     expect(() =>
       parsePredictOrderReceipt({ ...validReceipt, actualProceeds: null }),
+    ).toThrow();
+  });
+
+  const rejectedReceipt = {
+    ...validReceipt,
+    status: 'rejected',
+    venueOrderId: null,
+    averageFillPrice: null,
+    fee: null,
+    filledContracts: null,
+    actualSpend: null,
+    payoutExposure: null,
+  };
+
+  const rejectedSellReceipt = {
+    ...validSellReceipt,
+    status: 'rejected',
+    venueOrderId: null,
+    averageFillPrice: null,
+    fee: null,
+    filledContracts: null,
+    actualProceeds: null,
+    netProceeds: null,
+  };
+
+  it.each([
+    ['buy', rejectedReceipt],
+    ['sell', rejectedSellReceipt],
+  ] as const)(
+    'accepts a rejected %s receipt that names the venue reason',
+    (_action, fixture) => {
+      const receipt = parsePredictOrderReceipt({
+        ...fixture,
+        rejectionCode: 'insufficient_balance',
+      });
+
+      expect(receipt).toMatchObject({
+        status: 'rejected',
+        rejectionCode: 'insufficient_balance',
+      });
+    },
+  );
+
+  it('accepts a rejection code on a receipt that is not rejected', () => {
+    const receipt = parsePredictOrderReceipt({
+      ...rejectedReceipt,
+      status: 'needs_manual_review',
+      rejectionCode: 'insufficient_balance',
+    });
+
+    expect(receipt).toMatchObject({
+      status: 'needs_manual_review',
+      rejectionCode: 'insufficient_balance',
+    });
+  });
+
+  it('rejects a rejection code the venue does not define', () => {
+    expect(() =>
+      parsePredictOrderReceipt({
+        ...rejectedReceipt,
+        rejectionCode: 'unexpected_refusal',
+      }),
     ).toThrow();
   });
 

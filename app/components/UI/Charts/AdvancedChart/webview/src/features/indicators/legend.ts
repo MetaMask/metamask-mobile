@@ -34,6 +34,7 @@ import {
   setLegendOwnsLayoutSettle,
 } from '../../core/state';
 import { eachChartDocument } from '../../widget/tvDomHelpers';
+import { buildLayoutSettledPayload } from '../../widget/layoutSettledPayload';
 import type {
   IndicatorDefinitionCfg,
   IndicatorDefinitionsCfg,
@@ -422,7 +423,7 @@ function notifyLegendRendered(): void {
       postToRN('LEGEND_RENDERED', {});
       if (doesLegendOwnLayoutSettle()) {
         setLegendOwnsLayoutSettle(false);
-        postToRN('CHART_LAYOUT_SETTLED', {});
+        postToRN('CHART_LAYOUT_SETTLED', buildLayoutSettledPayload());
       }
     });
   });

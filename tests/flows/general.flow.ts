@@ -3,7 +3,6 @@ import Assertions from '../framework/Assertions';
 import Gestures from '../framework/Gestures';
 import Matchers from '../framework/Matchers';
 import { sleep } from '../framework/Utilities';
-import LoginView from '../page-objects/wallet/LoginView';
 import { PlatformDetector } from '../framework/PlatformLocator';
 import {
   isUiAutomator2SessionDeadError,
@@ -256,6 +255,28 @@ export const waitForAppReady = async (
 
   try {
     while (Date.now() < deadline) {
+      // Probe login before wallet-screen on both platforms:
+      // - On Android, the wallet container may exist in the native tree while
+      //   the lock screen is showing.
+      // - On iOS, checking login first avoids 6 failing wallet-home WDA probes
+      //   on every cold boot and prevents overshooting the deadline.
+      if (await isLoginScreenDisplayed()) {
+        await sleep(500);
+        if (await isLoginScreenDisplayed()) {
+          logger.debug(`App ready on login after ${Date.now() - startTime}ms`);
+          return 'login';
+        }
+        // Login flickered during rehydration — skip wallet probe this iteration.
+        if (Date.now() < deadline) {
+          await sleep(pollIntervalMs);
+        }
+        continue;
+      }
+
+      if (Date.now() >= deadline) {
+        break;
+      }
+
       if (PlatformDetector.isIOS()) {
         if (await isWalletHomeReadyOnIOS()) {
           logger.debug(
@@ -264,20 +285,6 @@ export const waitForAppReady = async (
           return 'wallet';
         }
       } else if (PlatformDetector.isAndroid()) {
-        // Android Appium: probe login before wallet-screen. The wallet container
-        // may exist in the native tree while the lock screen is showing.
-        if (await isLoginScreenDisplayed()) {
-          await sleep(500);
-          if (await isLoginScreenDisplayed()) {
-            logger.debug(
-              `App ready on login after ${Date.now() - startTime}ms`,
-            );
-            return 'login';
-          }
-          // Login flickered during rehydration — skip wallet probe this iteration.
-          await sleep(pollIntervalMs);
-          continue;
-        }
         if (await isWalletHomeReadyOnAndroidStable()) {
           logger.debug(
             `App on wallet home after ${Date.now() - startTime}ms — skipping login wait`,
@@ -286,30 +293,9 @@ export const waitForAppReady = async (
         }
       }
 
-      if (!PlatformDetector.isAndroid()) {
-        try {
-          await Assertions.expectElementToBeVisible(LoginView.container, {
-            description: 'Login view should be stable',
-            timeout: 3000,
-          });
-          await sleep(500);
-          await Assertions.expectElementToBeVisible(LoginView.container, {
-            description: 'Login view should remain visible',
-            timeout: 1500,
-          });
-          logger.debug(`App ready on login after ${Date.now() - startTime}ms`);
-          return 'login';
-        } catch (error) {
-          // A dead iOS accessibility server is not "still booting". Surfacing
-          // it here lets the outer catch drop the shared session instead of
-          // burning the login timeout and reporting a rehydration hang.
-          if (isDeviceHealthError(error)) {
-            throw error;
-          }
-        }
+      if (Date.now() < deadline) {
+        await sleep(pollIntervalMs);
       }
-
-      await sleep(pollIntervalMs);
     }
   } catch (error) {
     // Soft-reload can leave the Appium session up while UiAutomator2 is dead.

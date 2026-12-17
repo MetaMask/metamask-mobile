@@ -1,6 +1,12 @@
 import { bindOrderRecoveryLifecycle } from './orderRecoveryLifecycle';
 import type { AppStateStatus } from 'react-native';
 import type { NetInfoState } from '@react-native-community/netinfo';
+import Logger from '../../../../../util/Logger';
+
+jest.mock('../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn() },
+}));
 
 // ES2022 has no Promise.withResolvers; keep test barriers explicit.
 const deferred = <Value>(): {
@@ -177,6 +183,63 @@ describe('order recovery lifecycle', () => {
 
     expect(lifecycle.service.resumeRecovery).toHaveBeenCalledTimes(1);
     lifecycle.dispose();
+  });
+
+  it('stays suspended instead of throwing when an eligibility check throws', async () => {
+    let appChanged: (state: AppStateStatus) => void = () => undefined;
+    let networkChanged: (state: NetInfoState) => void = () => undefined;
+    const service = {
+      resumeRecovery: jest.fn().mockResolvedValue(undefined),
+      suspendRecovery: jest.fn(),
+      getRecoveryGeneration: (): number => 0,
+    };
+    const bind = (): (() => void) =>
+      bindOrderRecoveryLifecycle({
+        service,
+        isUnlocked: () => true,
+        isSignedIn: () => true,
+        isEnabled: () => {
+          throw new TypeError(
+            "Cannot read property 'remoteFeatureFlags' of undefined",
+          );
+        },
+        getIdentityScope: jest.fn().mockResolvedValue('canonical-user-one'),
+        subscribeSession: () => jest.fn(),
+        appState: {
+          currentState: 'active',
+          addEventListener: jest.fn((_event, listener) => {
+            appChanged = listener;
+            return { remove: jest.fn() };
+          }),
+        },
+        network: {
+          addEventListener: jest.fn((listener) => {
+            networkChanged = listener;
+            return jest.fn();
+          }),
+        },
+      });
+
+    const dispose = bind();
+
+    expect(() => appChanged('background')).not.toThrow();
+    expect(() => appChanged('active')).not.toThrow();
+    expect(() =>
+      networkChanged({
+        isConnected: false,
+        isInternetReachable: false,
+      } as NetInfoState),
+    ).not.toThrow();
+    await settle();
+    expect(service.resumeRecovery).not.toHaveBeenCalled();
+    expect(service.suspendRecovery).toHaveBeenCalled();
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Cannot read property 'remoteFeatureFlags' of undefined",
+      }),
+      'PredictNext: order recovery eligibility check failed',
+    );
+    dispose();
   });
 
   it('does not perform recovery while signed out, disabled or destroyed', async () => {

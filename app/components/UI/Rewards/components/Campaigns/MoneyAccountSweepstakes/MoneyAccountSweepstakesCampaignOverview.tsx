@@ -25,7 +25,11 @@ import type {
   MoneyAccountSweepstakesLocalizedTextDto,
   MoneyAccountSweepstakesStatsMeDto,
 } from '../../../../../../core/Engine/controllers/rewards-controller/types';
-import { formatRewardsTimeOnly, formatUsd } from '../../../utils/formatUtils';
+import {
+  formatNumber,
+  formatRewardsTimeOnly,
+  formatUsd,
+} from '../../../utils/formatUtils';
 import { AMOUNT_PLACEHOLDER, ENTRIES_COUNT_PLACEHOLDER } from './constants';
 import RewardsErrorBanner from '../../RewardsErrorBanner';
 import { strings } from '../../../../../../../locales/i18n';
@@ -146,7 +150,7 @@ const MoneyAccountSweepstakesCampaignOverview: React.FC<
     const entriesDisplay = stats
       ? localizedText.entriesCountValue.replace(
           ENTRIES_COUNT_PLACEHOLDER,
-          String(stats.entryCount),
+          formatNumber(stats.entryCount),
         )
       : '—';
     const isQualified = stats?.todayStatus === 'on_track';

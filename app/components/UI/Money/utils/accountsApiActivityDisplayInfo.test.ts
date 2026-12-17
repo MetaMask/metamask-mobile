@@ -546,4 +546,33 @@ describe('details and list amount parity', () => {
       expect(list.fiatAmount).toBe('');
     },
   );
+
+  it('formats subscription payment and refund rows', () => {
+    const subscription: AccountsApiActivity = {
+      ...card,
+      kind: 'subscription',
+      displayAmount: { type: 'historical', value: '4990000', decimals: 6 },
+    };
+    const subRefund: AccountsApiActivity = {
+      ...refund,
+      kind: 'subscription_refund',
+      amount: '4990000',
+    };
+
+    const paymentInfo = accountsApiActivityDisplayInfo(subscription);
+    expect(paymentInfo).toMatchObject({
+      description: 'MetaMask',
+      label: 'Membership',
+      primaryAmount: '-$4.99',
+      isIncoming: false,
+    });
+
+    const refundInfo = accountsApiActivityDisplayInfo(subRefund);
+    expect(refundInfo).toMatchObject({
+      description: 'MetaMask',
+      label: 'Membership refund',
+      primaryAmount: '+$4.99',
+      isIncoming: true,
+    });
+  });
 });

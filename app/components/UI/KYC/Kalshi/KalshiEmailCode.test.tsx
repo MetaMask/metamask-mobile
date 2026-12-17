@@ -1,4 +1,5 @@
 import React from 'react';
+import { TextInput } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../Views/Mfa/Mfa.testIds';
@@ -56,6 +57,21 @@ describe('KalshiEmailCode', () => {
     const { getByTestId } = renderCode({ isCodeSent: false, isSending: true });
 
     expect(getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON)).toBeDisabled();
+  });
+
+  it('does not offer a code from a message', () => {
+    const { UNSAFE_getByType } = renderCode();
+    const { textContentType, autoComplete, importantForAutofill } =
+      UNSAFE_getByType(TextInput).props;
+
+    expect({ textContentType, autoComplete, importantForAutofill })
+      .toMatchInlineSnapshot(`
+      {
+        "autoComplete": "off",
+        "importantForAutofill": "no",
+        "textContentType": "none",
+      }
+    `);
   });
 
   it('submits a full code once', async () => {

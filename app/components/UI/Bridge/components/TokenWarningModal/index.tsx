@@ -39,6 +39,7 @@ import {
 } from '@metamask/design-system-react-native';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 
 export interface TokenWarningModalParams {
   warningType:
@@ -48,6 +49,7 @@ export interface TokenWarningModalParams {
   features: SecurityFeature[];
   mode: TokenWarningModalMode;
   location: MetaMetricsSwapsEventSource;
+  transactionActiveAbTests?: TransactionActiveAbTestEntry[];
   /**
    * Execution mode only: runs on Proceed instead of the Bridge confirm, for
    * flows that submit outside the Bridge screens (e.g. Quick Buy).
@@ -92,12 +94,14 @@ interface TokenWarningModalSheetProps {
   activeQuote?: BridgeQuoteData['activeQuote'];
   shouldShowPriceImpactError?: BridgeQuoteData['shouldShowPriceImpactError'];
   confirmBridge?: ReturnType<typeof useBridgeConfirm>;
+  isProceedDisabled?: boolean;
 }
 
 const TokenWarningModalSheet = ({
   activeQuote,
   shouldShowPriceImpactError,
   confirmBridge,
+  isProceedDisabled = false,
 }: TokenWarningModalSheetProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppStackNavigationProp>();
@@ -109,6 +113,7 @@ const TokenWarningModalSheet = ({
     features = [],
     mode,
     location,
+    transactionActiveAbTests,
     onProceed,
   } = useParams<TokenWarningModalParams>();
 
@@ -123,6 +128,7 @@ const TokenWarningModalSheet = ({
     if (!onProceed && hasMissingPriceData(activeQuote)) {
       navigation.replace(Routes.BRIDGE.MODALS.MISSING_PRICE_MODAL, {
         location,
+        transactionActiveAbTests,
       });
       return;
     }
@@ -131,6 +137,7 @@ const TokenWarningModalSheet = ({
       navigation.replace(Routes.BRIDGE.MODALS.PRICE_IMPACT_MODAL, {
         type: PriceImpactModalType.Execution,
         location,
+        transactionActiveAbTests,
       });
       return;
     }
@@ -147,6 +154,7 @@ const TokenWarningModalSheet = ({
     confirmBridge,
     navigation,
     location,
+    transactionActiveAbTests,
     shouldShowPriceImpactError,
     onProceed,
   ]);
@@ -271,7 +279,7 @@ const TokenWarningModalSheet = ({
               isDanger
               isFullWidth
               onPress={handleProceed}
-              isDisabled={loading}
+              isDisabled={loading || isProceedDisabled}
               isLoading={loading}
               testID="footer-secondary-button"
             >
@@ -292,7 +300,7 @@ const TokenWarningModalSheet = ({
             secondaryButtonProps={{
               children: strings('bridge.proceed'),
               onPress: handleProceed,
-              isDisabled: loading,
+              isDisabled: loading || isProceedDisabled,
               isLoading: loading,
               testID: 'footer-secondary-button',
             }}
@@ -321,16 +329,22 @@ const TokenWarningModalSheet = ({
 // read only in Execution mode without `onProceed`. The other cases can open
 // from outside them (e.g. Quick Buy).
 const TokenWarningExecutionModal = () => {
-  const { location } = useParams<TokenWarningModalParams>();
-  const { activeQuote, shouldShowPriceImpactError } =
+  const { location, transactionActiveAbTests } =
+    useParams<TokenWarningModalParams>();
+  const { activeQuote, needsNewQuote, shouldShowPriceImpactError } =
     useBridgeQuoteDataContext();
-  const confirmBridge = useBridgeConfirm({ activeQuote, location });
+  const confirmBridge = useBridgeConfirm({
+    activeQuote,
+    location,
+    transactionActiveAbTests,
+  });
 
   return (
     <TokenWarningModalSheet
       activeQuote={activeQuote}
       shouldShowPriceImpactError={shouldShowPriceImpactError}
       confirmBridge={confirmBridge}
+      isProceedDisabled={needsNewQuote || !activeQuote}
     />
   );
 };

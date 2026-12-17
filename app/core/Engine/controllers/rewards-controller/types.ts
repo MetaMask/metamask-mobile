@@ -619,6 +619,28 @@ export interface CampaignParticipantStatusDto {
 }
 
 /**
+ * Why the rewards API refused a campaign opt-in.
+ */
+export interface CampaignOptInRefusal {
+  /** HTTP status of the refusal */
+  status: number;
+
+  /**
+   * Stable refusal code from the response body, when it carries one
+   * @example "SOCIAL_PROFILE_ALREADY_JOINED"
+   */
+  code?: string;
+}
+
+/**
+ * Outcome of one campaign in a batch opt-in. `refusal` is set only when the
+ * API refused the opt-in with a 4xx, so the caller can say why.
+ */
+export interface CampaignOptInBatchResult extends CampaignParticipantStatusDto {
+  refusal?: CampaignOptInRefusal;
+}
+
+/**
  * A single entry in the campaign leaderboard
  */
 export interface CampaignLeaderboardEntry {

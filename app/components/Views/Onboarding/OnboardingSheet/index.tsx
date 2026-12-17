@@ -44,7 +44,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import ButtonGlass from '../../../../component-library/components-temp/ButtonGlass';
 import { OnboardingScreenIds } from '../../../../hooks/performance/onboardingPerformanceIds';
 import { useNavigationPerformance } from '../../../../hooks/performance/useNavigationPerformance';
-import { selectAddDeviceSyncEnabled } from '../../../../selectors/featureFlagController/addDeviceSync';
+import { selectQrSyncEnabled } from '../../../../selectors/featureFlagController/qrSync';
 import { useScreenPerformance } from '../../../../hooks/performance/useScreenPerformance';
 
 export interface OnboardingSheetProps {
@@ -79,7 +79,7 @@ const OnboardingSheet = ({
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const isSocialLoading = loadingProvider !== null;
-  const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
+  const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
   const [showImportOptions, setShowImportOptions] = useState(false);
   const { colors, themeAppearance } = useTheme();
   const tw = useTailwind();
@@ -141,7 +141,7 @@ const OnboardingSheet = ({
   };
   const hasMultipleImportMethods =
     !createWallet &&
-    isAddDeviceSyncEnabled &&
+    isQrSyncEnabled &&
     onPressImportFromExtension !== undefined;
 
   // Early return keeps the primary sheet body at main's indentation so the

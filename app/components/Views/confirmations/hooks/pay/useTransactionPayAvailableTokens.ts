@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 
+import { selectMetaMaskPayTokensFlags } from '../../../../../selectors/featureFlagController/confirmations';
 import { useAccountTokens } from '../send/useAccountTokens';
+import { isTransactionPayWithdraw } from '../../utils/transaction';
 import { getAvailableTokens } from '../../utils/transaction-pay';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
-import { isTransactionPayWithdraw } from '../../utils/transaction';
 import { useTransactionPayBlockedTokens } from './useTransactionPayBlockedTokens';
 
 export function useTransactionPayAvailableTokens() {
@@ -11,14 +13,18 @@ export function useTransactionPayAvailableTokens() {
   const transactionMeta = useTransactionMetadataRequest();
   const isPostQuote = isTransactionPayWithdraw(transactionMeta);
   const blockedTokens = useTransactionPayBlockedTokens();
+  const { minimumUsableTokenBalance } = useSelector(
+    selectMetaMaskPayTokensFlags,
+  );
 
   const availableTokens = useMemo(
     () =>
       getAvailableTokens({
-        tokens,
         blockedTokens,
+        minimumUsableTokenBalance: isPostQuote ? 0 : minimumUsableTokenBalance,
+        tokens,
       }),
-    [tokens, blockedTokens],
+    [blockedTokens, isPostQuote, minimumUsableTokenBalance, tokens],
   );
 
   // For post-quote transactions, tokens are always available

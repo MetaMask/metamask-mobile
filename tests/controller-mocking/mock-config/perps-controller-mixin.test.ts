@@ -29,6 +29,7 @@ const EXPECTED_E2E_STREAM_ROOT_KEYS = [
   'candles',
   'fills',
   'focusedPrice',
+  'marginLimits',
   'marketData',
   'oiCaps',
   'orders',
@@ -59,6 +60,17 @@ const CHANNELS_REQUIRING_GET_LAST_DELIVERED_AT = [
   'account',
   'orders',
   'positions',
+] as const;
+
+/**
+ * Channels whose hooks read `getError()` like production `StreamChannel`.
+ * `usePerpsMarketStats` calls it on the first focused price tick; missing it
+ * throws and takes down the market details screen in E2E.
+ */
+const CHANNELS_REQUIRING_GET_ERROR = [
+  'fills',
+  'focusedPrice',
+  'orders',
 ] as const;
 
 describe('createE2EMockStreamManager', () => {
@@ -113,6 +125,18 @@ describe('createE2EMockStreamManager', () => {
 
       expect(typeof getLastDeliveredAt).toBe('function');
       expect(() => (getLastDeliveredAt as () => number | null)()).not.toThrow();
+    },
+  );
+
+  it.each(CHANNELS_REQUIRING_GET_ERROR)(
+    'channel %s reports no stream error through getError',
+    (channel) => {
+      const manager = createE2EMockStreamManager() as Record<
+        string,
+        { getError: () => Error | null }
+      >;
+
+      expect(manager[channel].getError()).toBeNull();
     },
   );
 
@@ -299,6 +323,13 @@ describe('applyE2EPerpsControllerMocks account state protection', () => {
 
     // Only the one update itself, no re-seed.
     expect(stateChangedListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a minimum order size for every mock market', async () => {
+    const markets = await new E2EControllerOverrides({}).getMarkets();
+
+    const minimums = new Set(markets.map((market) => market.minimumOrderSize));
+    expect([...minimums]).toEqual([10]);
   });
 
   it('does not throw when the controller has no messenger', () => {

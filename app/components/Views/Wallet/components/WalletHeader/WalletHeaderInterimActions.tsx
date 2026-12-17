@@ -16,6 +16,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
 import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
+import WalletHeaderRewardsButton from './WalletHeaderRewardsButton';
 
 interface TouchAreaSlop {
   top: number;
@@ -93,14 +94,9 @@ const WalletHeaderInterimActions = ({
 
   if (isSocialLayout) {
     secondaryAction = (
-      <ButtonIcon
-        iconProps={{ color: MMDSIconColor.IconDefault }}
+      <WalletHeaderRewardsButton
         onPress={handleRewardsPress}
-        iconName={MMDSIconName.Gift}
-        size={ButtonIconSize.Md}
-        testID={WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON}
-        accessibilityLabel={strings('wallet.rewards_accessibility_label')}
-        hitSlop={touchAreaSlop}
+        touchAreaSlop={touchAreaSlop}
         className={HEADER_ICON_BUTTON_CLASS}
       />
     );

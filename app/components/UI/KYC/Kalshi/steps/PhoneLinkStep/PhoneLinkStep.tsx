@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import {
   formatNational,
@@ -11,11 +12,12 @@ import { KALSHI_RESEND_COOLDOWN_MS } from '../../KalshiEmailCode';
 import { sendCodeWithRetryDialog } from '../../codeNotSentAlert';
 import { errorMessage } from '../../hooks/useKalshiAction';
 import {
+  flushKalshiState,
   KALSHI_VENDOR,
   logKalshiError,
   refreshKalshiStep,
 } from '../../kalshiFlow';
-import { describeKalshiError, shouldRefreshAfter } from '../../kalshiErrors';
+import { describeKalshiError, isStepStale } from '../../kalshiErrors';
 
 interface PhoneLinkStepProps {
   onBack: () => void;
@@ -87,7 +89,7 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
         });
       } catch (caught) {
         logKalshiError(caught);
-        if (shouldRefreshAfter(caught)) {
+        if (isStepStale(caught)) {
           await refreshKalshiStep();
           return false;
         }
@@ -134,10 +136,11 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
         vendor: KALSHI_VENDOR,
         code,
       });
+      flushKalshiState();
       return undefined;
     } catch (caught) {
       logKalshiError(caught);
-      if (shouldRefreshAfter(caught)) {
+      if (isStepStale(caught)) {
         await refreshKalshiStep();
         return undefined;
       }
@@ -147,7 +150,9 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
 
   return sent ? (
     <KalshiPhoneCode
-      phoneNumber={sent.displayNumber}
+      description={strings('kyc.kalshi_phone_code.description', {
+        phoneNumber: sent.displayNumber,
+      })}
       codesSent={codesSent}
       resendAvailableAt={resendAvailableAt}
       isSending={isSending}

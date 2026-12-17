@@ -18,6 +18,9 @@ jest.mock('../sdk', () => ({
 jest.mock('../util/getErrorMessage');
 jest.mock('../../../../core/Engine', () => ({
   context: {
+    CardController: {
+      getBaanxRegistrationReference: jest.fn(),
+    },
     AuthenticationController: {
       isSignedIn: jest.fn(),
       getSessionProfile: jest.fn(),
@@ -41,6 +44,10 @@ const mockUseCardSDK = useCardSDK as jest.MockedFunction<typeof useCardSDK>;
 const mockGetErrorMessage = getErrorMessage as jest.MockedFunction<
   typeof getErrorMessage
 >;
+const mockGetBaanxRegistrationReference = Engine.context.CardController
+  .getBaanxRegistrationReference as jest.MockedFunction<
+  typeof Engine.context.CardController.getBaanxRegistrationReference
+>;
 const mockIsSignedIn = Engine.context.AuthenticationController
   .isSignedIn as jest.MockedFunction<
   typeof Engine.context.AuthenticationController.isSignedIn
@@ -53,6 +60,7 @@ const mockGetSessionProfile = Engine.context.AuthenticationController
 describe('useEmailVerificationVerify', () => {
   const mockEmailVerificationVerify = jest.fn();
   const mockProfileId = 'mock-profile-id-from-jwt';
+  const mockReference = '7f1c2a9e-4b3d-4c8e-9a1f-2d6b5e8c0a3b';
 
   const mockSDK = {
     emailVerificationVerify: mockEmailVerificationVerify,
@@ -87,6 +95,7 @@ describe('useEmailVerificationVerify', () => {
       ...jest.requireMock('../sdk'),
       sdk: mockSDK,
     });
+    mockGetBaanxRegistrationReference.mockResolvedValue(mockReference);
     mockIsSignedIn.mockReturnValue(true);
     mockGetSessionProfile.mockResolvedValue({
       profileId: mockProfileId,
@@ -125,7 +134,7 @@ describe('useEmailVerificationVerify', () => {
 
       expect(mockEmailVerificationVerify).toHaveBeenCalledWith({
         ...mockVerifyRequest,
-        userExternalId: mockProfileId,
+        userExternalId: mockReference,
       });
       expect(response).toEqual(mockVerifyResponse);
       expect(result.current.isLoading).toBe(false);
@@ -254,7 +263,7 @@ describe('useEmailVerificationVerify', () => {
       expect(result.current.error).toBeNull();
     });
 
-    it('includes profileId when user is signed in', async () => {
+    it('sends the card-api registration reference as userExternalId', async () => {
       mockEmailVerificationVerify.mockResolvedValue(mockVerifyResponse);
 
       const { result } = renderHook(() => useEmailVerificationVerify());
@@ -263,16 +272,15 @@ describe('useEmailVerificationVerify', () => {
         await result.current.verifyEmailVerification(mockVerifyRequest);
       });
 
-      expect(mockIsSignedIn).toHaveBeenCalled();
-      expect(mockGetSessionProfile).toHaveBeenCalled();
+      expect(mockGetBaanxRegistrationReference).toHaveBeenCalledTimes(1);
       expect(mockEmailVerificationVerify).toHaveBeenCalledWith({
         ...mockVerifyRequest,
-        userExternalId: mockProfileId,
+        userExternalId: mockReference,
       });
     });
 
-    it('does not include userExternalId when user is not signed in', async () => {
-      mockIsSignedIn.mockReturnValue(false);
+    it('sends no userExternalId when no reference is available', async () => {
+      mockGetBaanxRegistrationReference.mockResolvedValue(undefined);
       mockEmailVerificationVerify.mockResolvedValue(mockVerifyResponse);
 
       const { result } = renderHook(() => useEmailVerificationVerify());
@@ -281,69 +289,29 @@ describe('useEmailVerificationVerify', () => {
         await result.current.verifyEmailVerification(mockVerifyRequest);
       });
 
-      expect(mockIsSignedIn).toHaveBeenCalled();
+      expect(mockEmailVerificationVerify).toHaveBeenCalledWith(
+        mockVerifyRequest,
+      );
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    it.each([
+      ['a reference is issued', mockReference],
+      ['no reference is available', undefined],
+    ])('never sends the profile id when %s', async (_, reference) => {
+      mockGetBaanxRegistrationReference.mockResolvedValue(reference);
+      mockEmailVerificationVerify.mockResolvedValue(mockVerifyResponse);
+
+      const { result } = renderHook(() => useEmailVerificationVerify());
+
+      await act(async () => {
+        await result.current.verifyEmailVerification(mockVerifyRequest);
+      });
+
       expect(mockGetSessionProfile).not.toHaveBeenCalled();
-      expect(mockEmailVerificationVerify).toHaveBeenCalledWith(
-        mockVerifyRequest,
-      );
-    });
-
-    it('does not include userExternalId when getSessionProfile throws error', async () => {
-      mockGetSessionProfile.mockRejectedValue(new Error('Session error'));
-      mockEmailVerificationVerify.mockResolvedValue(mockVerifyResponse);
-
-      const { result } = renderHook(() => useEmailVerificationVerify());
-
-      await act(async () => {
-        await result.current.verifyEmailVerification(mockVerifyRequest);
-      });
-
-      expect(mockEmailVerificationVerify).toHaveBeenCalledWith(
-        mockVerifyRequest,
-      );
-      expect(result.current.isSuccess).toBe(true);
-    });
-
-    it('sends the canonical profile id when it differs from the session profile', async () => {
-      mockGetSessionProfile.mockResolvedValue({
-        profileId: 'alias-profile-id',
-        identifierId: 'mock-identifier-id',
-        metaMetricsId: 'mock-metametrics-id',
-        canonicalProfileId: 'canonical-profile-id',
-      });
-      mockEmailVerificationVerify.mockResolvedValue(mockVerifyResponse);
-
-      const { result } = renderHook(() => useEmailVerificationVerify());
-
-      await act(async () => {
-        await result.current.verifyEmailVerification(mockVerifyRequest);
-      });
-
-      expect(mockEmailVerificationVerify).toHaveBeenCalledWith({
-        ...mockVerifyRequest,
-        userExternalId: 'canonical-profile-id',
-      });
-    });
-
-    it('does not include userExternalId when session profile has empty profileId', async () => {
-      mockGetSessionProfile.mockResolvedValue({
-        profileId: '',
-        identifierId: 'mock-identifier-id',
-        metaMetricsId: 'mock-metametrics-id',
-        canonicalProfileId: '',
-      });
-      mockEmailVerificationVerify.mockResolvedValue(mockVerifyResponse);
-
-      const { result } = renderHook(() => useEmailVerificationVerify());
-
-      await act(async () => {
-        await result.current.verifyEmailVerification(mockVerifyRequest);
-      });
-
-      expect(mockEmailVerificationVerify).toHaveBeenCalledWith(
-        mockVerifyRequest,
-      );
-      expect(result.current.isSuccess).toBe(true);
+      expect(
+        JSON.stringify(mockEmailVerificationVerify.mock.calls),
+      ).not.toContain(mockProfileId);
     });
 
     it('resets success state for new verification', async () => {
@@ -456,7 +424,7 @@ describe('useEmailVerificationVerify', () => {
   });
 
   describe('SDK integration', () => {
-    it('calls SDK emailVerificationVerify with profileId from AuthenticationController', async () => {
+    it('calls SDK emailVerificationVerify with the registration reference', async () => {
       mockEmailVerificationVerify.mockResolvedValue(mockVerifyResponse);
 
       const { result } = renderHook(() => useEmailVerificationVerify());
@@ -477,7 +445,7 @@ describe('useEmailVerificationVerify', () => {
 
       expect(mockEmailVerificationVerify).toHaveBeenCalledWith({
         ...customRequest,
-        userExternalId: mockProfileId,
+        userExternalId: mockReference,
       });
     });
   });
@@ -499,7 +467,7 @@ describe('useEmailVerificationVerify', () => {
 
       expect(mockEmailVerificationVerify).toHaveBeenCalledWith({
         ...requestWithEmptyCode,
-        userExternalId: mockProfileId,
+        userExternalId: mockReference,
       });
     });
 
@@ -520,7 +488,7 @@ describe('useEmailVerificationVerify', () => {
 
       expect(mockEmailVerificationVerify).toHaveBeenCalledWith({
         ...requestWithSpecialChars,
-        userExternalId: mockProfileId,
+        userExternalId: mockReference,
       });
     });
   });

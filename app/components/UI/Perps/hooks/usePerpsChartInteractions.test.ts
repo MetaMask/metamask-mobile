@@ -8,14 +8,13 @@ import { setPerpsChartPreferredCandlePeriod } from '../../../../actions/settings
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import {
   getPerpsChartAnalyticsProperties,
-  getPerpsChartLibrary,
+  PERPS_CONFIGURED_CHART_LIBRARY,
 } from '../utils/chartAnalytics';
 import { usePerpsChartInteractions } from './usePerpsChartInteractions';
 
 const mockDispatch = jest.fn();
 const mockTrack = jest.fn();
 const mockLoggerError = jest.fn();
-const mockOnAdvancedChartError = jest.fn();
 
 jest.mock('react-redux', () => ({
   useDispatch: () => mockDispatch,
@@ -32,19 +31,15 @@ jest.mock('../../../../util/Logger', () => ({
   },
 }));
 
-const chartAnalyticsProperties = getPerpsChartAnalyticsProperties(
-  getPerpsChartLibrary(true),
-);
-
-const renderInteractions = (isAdvancedChartEnabled = true) =>
-  renderHook(() =>
-    usePerpsChartInteractions({
-      asset: 'BTC',
-      chartAnalyticsProperties,
-      chartErrorMessage: 'Chart failed',
-      isAdvancedChartEnabled,
-      onAdvancedChartError: mockOnAdvancedChartError,
-    }),
+const renderInteractions = () =>
+  renderHook(
+    ({ resetKey }: { resetKey: string }) =>
+      usePerpsChartInteractions({
+        asset: 'BTC',
+        resetKey,
+        chartErrorMessage: 'Chart failed',
+      }),
+    { initialProps: { resetKey: 'BTC|1' } },
   );
 
 describe('usePerpsChartInteractions', () => {
@@ -111,23 +106,59 @@ describe('usePerpsChartInteractions', () => {
     );
   });
 
-  it('falls back after an Advanced Chart error', () => {
+  it('starts on the configured chart library', () => {
+    const { result } = renderInteractions();
+
+    expect(result.current.effectiveChartLibrary).toBe(
+      PERPS_CONFIGURED_CHART_LIBRARY,
+    );
+    expect(result.current.chartAnalyticsProperties).toEqual(
+      getPerpsChartAnalyticsProperties(PERPS_CONFIGURED_CHART_LIBRARY),
+    );
+  });
+
+  it('falls back to the Lightweight chart after a chart error', () => {
     const { result } = renderInteractions();
 
     act(() => {
       result.current.handleChartError('WebView failed');
     });
 
-    expect(mockOnAdvancedChartError).toHaveBeenCalledTimes(1);
+    expect(result.current.effectiveChartLibrary).toBe(
+      PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
+    );
+    expect(result.current.chartAnalyticsProperties).toEqual(
+      getPerpsChartAnalyticsProperties(
+        PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
+      ),
+    );
   });
 
-  it('does not request fallback after a Lightweight Chart error', () => {
-    const { result } = renderInteractions(false);
-
+  it('returns to the configured chart library when the reset key changes', () => {
+    const { result, rerender } = renderInteractions();
     act(() => {
       result.current.handleChartError('WebView failed');
     });
 
-    expect(mockOnAdvancedChartError).not.toHaveBeenCalled();
+    rerender({ resetKey: 'ETH|1' });
+
+    expect(result.current.effectiveChartLibrary).toBe(
+      PERPS_CONFIGURED_CHART_LIBRARY,
+    );
+  });
+
+  it('returns to the configured chart library on resetChartLibrary', () => {
+    const { result } = renderInteractions();
+    act(() => {
+      result.current.handleChartError('WebView failed');
+    });
+
+    act(() => {
+      result.current.resetChartLibrary();
+    });
+
+    expect(result.current.effectiveChartLibrary).toBe(
+      PERPS_CONFIGURED_CHART_LIBRARY,
+    );
   });
 });

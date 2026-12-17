@@ -43,50 +43,24 @@ export interface MoneyVaultState {
   currentVault: MoneyVaultKind;
   effectiveApyDecimal: number | undefined;
   /**
-   * True when `effectiveApyDecimal` is the base vault rate, or a blend that
-   * includes it. Premium-only states do not wait on the base APY query.
+   * True when `effectiveApyDecimal` is the base vault rate. Premium-only
+   * states do not wait on the base APY query.
    */
   usesBaseApy: boolean;
 }
 
-const ZERO = new BigNumber(0);
-
 const normalizeAddress = (address: unknown): string | undefined =>
   typeof address === 'string' ? address.toLowerCase() : undefined;
 
-const parseUsd = (value: string | undefined): BigNumber => {
+const hasPositiveUsd = (value: string | undefined): boolean => {
   if (value === undefined) {
-    return ZERO;
+    return false;
   }
   const parsed = new BigNumber(value);
-  if (parsed.isNaN() || !parsed.isFinite() || parsed.lte(0)) {
-    return ZERO;
-  }
-  return parsed;
+  return !parsed.isNaN() && parsed.isFinite() && parsed.gt(0);
 };
 
-/**
- * Whether a position USD string is a positive finite amount.
- *
- * @param value - `current_value_usd` from a vault position.
- * @returns True when the value is a finite number greater than zero.
- */
-export const hasPositiveUsd = (value: string | undefined): boolean =>
-  parseUsd(value).gt(0);
-
-/**
- * Whether a position belongs to a vault.
- *
- * Address match wins when `vaultAddress` is set. Otherwise, and when the
- * address does not match, `vault_key` decides. Callers that must prefer a
- * known address over an earlier key hit have to check the address first.
- *
- * @param position - Position from the Money positions payload.
- * @param vaultAddress - Configured vault address, if the config has loaded.
- * @param vaultKey - Stable vault identity, such as `standard` or `premium`.
- * @returns True when the address matches, or the position key is `vaultKey`.
- */
-export const matchesVault = (
+const matchesVault = (
   position: MoneyVaultPositionLike,
   vaultAddress: string | undefined,
   vaultKey: string,
@@ -124,76 +98,37 @@ export const findVault = <Vault extends MoneyVaultPositionLike>(
   return addressMatch ?? vaults?.find((vault) => vault.vault_key === vaultKey);
 };
 
-const getVaultBalances = ({
+/**
+ * Checks whether positions hold positive USD in the base or premium vault.
+ *
+ * @param params - Positions payload and configured vault addresses.
+ * @returns Flags indicating presence in each vault.
+ */
+export const getVaultPresence = ({
   positions,
   baseVaultAddress,
   premiumVaultAddress,
 }: Pick<
   GetMoneyVaultStateParams,
   'positions' | 'baseVaultAddress' | 'premiumVaultAddress'
->): { baseUsd: BigNumber; premiumUsd: BigNumber } => {
-  let baseUsd = ZERO;
-  let premiumUsd = ZERO;
+>): { inBase: boolean; inPremium: boolean } => {
+  let inBase = false;
+  let inPremium = false;
 
   for (const position of positions ?? []) {
-    const value = parseUsd(position.current_value_usd);
-    if (value.lte(0)) {
+    if (!hasPositiveUsd(position.current_value_usd)) {
       continue;
     }
     if (matchesVault(position, baseVaultAddress, 'standard')) {
-      baseUsd = baseUsd.plus(value);
+      inBase = true;
       continue;
     }
     if (matchesVault(position, premiumVaultAddress, 'premium')) {
-      premiumUsd = premiumUsd.plus(value);
+      inPremium = true;
     }
   }
 
-  return { baseUsd, premiumUsd };
-};
-
-const weightedApy = ({
-  baseUsd,
-  premiumUsd,
-  baseApy,
-  premiumApy,
-}: {
-  baseUsd: BigNumber;
-  premiumUsd: BigNumber;
-  baseApy: number | undefined;
-  premiumApy: number | undefined;
-}): number | undefined => {
-  const total = baseUsd.plus(premiumUsd);
-  if (total.lte(0)) {
-    return undefined;
-  }
-
-  // A missing leg is not a zero rate. Publishing the other vault's APY would
-  // close Money home's time-to-content span before the base APY query returns.
-  if (
-    (baseUsd.gt(0) && baseApy === undefined) ||
-    (premiumUsd.gt(0) && premiumApy === undefined)
-  ) {
-    return undefined;
-  }
-
-  let weighted = ZERO;
-  let weight = ZERO;
-
-  if (baseUsd.gt(0) && baseApy !== undefined) {
-    weighted = weighted.plus(baseUsd.multipliedBy(baseApy));
-    weight = weight.plus(baseUsd);
-  }
-  if (premiumUsd.gt(0) && premiumApy !== undefined) {
-    weighted = weighted.plus(premiumUsd.multipliedBy(premiumApy));
-    weight = weight.plus(premiumUsd);
-  }
-
-  if (weight.lte(0)) {
-    return undefined;
-  }
-
-  return weighted.dividedBy(weight).toNumber();
+  return { inBase, inPremium };
 };
 
 /**
@@ -201,8 +136,9 @@ const weightedApy = ({
  * positions.
  *
  * Status reflects whether funds have finished migrating after a subscribe or
- * lapse. The effective APY is always that of the vault holding the funds. When
- * funds are split, it is the USD-weighted average of the two vault APYs.
+ * lapse. CHOMP migrates funds atomically between vaults, so funds in the
+ * target vault mean migration is done (even if a stale source-vault row
+ * remains in positions).
  *
  * @param params - Entitlement, positions, vault addresses, and vault APYs.
  * @returns Status, current vault kind, and effective APY decimal.
@@ -232,28 +168,18 @@ export const getMoneyVaultState = ({
         };
   }
 
-  const { baseUsd, premiumUsd } = getVaultBalances({
+  const { inBase, inPremium } = getVaultPresence({
     positions,
     baseVaultAddress,
     premiumVaultAddress,
   });
 
-  const inBase = baseUsd.gt(0);
-  const inPremium = premiumUsd.gt(0);
-
   if (isEntitled) {
-    if (inBase) {
+    if (inBase && !inPremium) {
       return {
         status: MoneyVaultStatus.Upgrading,
         currentVault: MoneyVaultKind.Base,
-        effectiveApyDecimal: inPremium
-          ? weightedApy({
-              baseUsd,
-              premiumUsd,
-              baseApy: baseApyDecimal,
-              premiumApy: premiumApyDecimal,
-            })
-          : baseApyDecimal,
+        effectiveApyDecimal: baseApyDecimal,
         usesBaseApy: true,
       };
     }
@@ -265,19 +191,12 @@ export const getMoneyVaultState = ({
     };
   }
 
-  if (inPremium) {
+  if (inPremium && !inBase) {
     return {
       status: MoneyVaultStatus.Downgrading,
       currentVault: MoneyVaultKind.Premium,
-      effectiveApyDecimal: inBase
-        ? weightedApy({
-            baseUsd,
-            premiumUsd,
-            baseApy: baseApyDecimal,
-            premiumApy: premiumApyDecimal,
-          })
-        : premiumApyDecimal,
-      usesBaseApy: inBase,
+      effectiveApyDecimal: premiumApyDecimal,
+      usesBaseApy: false,
     };
   }
 

@@ -270,8 +270,28 @@ describe('handlePredictUrl', () => {
             eventId: 'KXNFLGAME-1',
             titleSnapshot: '',
           },
+          predictEntry: {
+            entryPoint: 'deeplink',
+            attributionSource: 'deeplink',
+          },
         },
       ]);
+    });
+
+    it('opens a shared Kalshi link with the share attribution and its UTM tags', async () => {
+      givenState({ predictConfig: KALSHI_ONLY });
+
+      const [, params] = await open(
+        '?venue=kalshi&event=KXNFLGAME-1&utm_source=user_shared&utm_medium=app&utm_campaign=nfl',
+      );
+
+      expect(params).toHaveProperty('predictEntry', {
+        entryPoint: 'deeplink',
+        attributionSource: 'share',
+        utmSource: 'user_shared',
+        utmMedium: 'app',
+        utmCampaign: 'nfl',
+      });
     });
 
     it.each([

@@ -92,6 +92,8 @@ Composition roots build the enabled graph and own initialization and teardown. T
 
 `PredictDeviceAuthService` is an Engine-owned stateless capability service. It owns the unlocked P-256 key and in-memory A2T lifecycle, delegates only the Authentication, Keyring, and feature-flag dependencies it needs, and exposes no generic signing action. PredictNext can ask it to prepare credentials without blocking rendering. Lock, identity replacement, flag disable, and wallet reset invalidate credentials independently of React mount state. The service binds a bundled authentication profile to an allowlisted key implementation. Configuration can select a bundled profile ID, never supply cryptographic instructions. Profile IDs version protocol behavior, and stable key slots define key rotation.
 
+For Kalshi request signing, Predict API supplies the profile bytes and LaunchDarkly independently pins their hash per release. The phone checks the current pin, version floor and build limits before signing. Unsigned reads do not require a profile. See [ADR-0007](./adr/0007-release-pinned-signing-profiles.md).
+
 ### 3. React integration
 
 A query hook runs one Venue-qualified query. A component needing only Balance must not also fetch Positions or Activity.

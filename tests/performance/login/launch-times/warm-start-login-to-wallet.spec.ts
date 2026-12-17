@@ -56,7 +56,7 @@ perfTest.describe(
         await LoginView.enterPassword(loginPassword);
 
         const timer1 = new TimerHelper(
-          'Time since the user clicks on unlock button, until the app unlocks',
+          'Unlock tap → Wallet home',
           { ios: 2500, android: 3000 },
           currentDeviceDetails.platform,
         );

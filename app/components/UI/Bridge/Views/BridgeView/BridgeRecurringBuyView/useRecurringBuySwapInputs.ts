@@ -28,6 +28,7 @@ import { normalizeSourceAmountToMaxLength } from '../../../utils/normalizeSource
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
 import { useEnsureSameChainDestToken } from '../../../hooks/useEnsureSameChainDestToken';
 import { useRecurringOrderMinAmount } from '../../../hooks/useRecurringOrderMinAmount';
+import { BridgeTabKey } from '../BridgeView.constants';
 
 export const useRecurringBuySwapInputs = () => {
   const dispatch = useDispatch();
@@ -77,7 +78,8 @@ export const useRecurringBuySwapInputs = () => {
   const isSourceNetworkGasSponsored = useIsNetworkGasSponsored(
     sourceToken?.chainId,
   );
-  const { latestSourceBalance } = useBridgeSession();
+  const { latestSourceBalance, renderedTab } = useBridgeSession();
+  const isRenderedTab = renderedTab === BridgeTabKey.Recurring;
 
   // Gas sponsorship only covers trades that stay on a single sponsored chain.
   const isQuoteSponsored =
@@ -99,6 +101,7 @@ export const useRecurringBuySwapInputs = () => {
   // Both pickers are restricted to EVM chains, so no destination address is
   // needed: that is only required for bridges involving a non-EVM chain.
   const hasValidBridgeInputs =
+    isRenderedTab &&
     !isHardwareWallet &&
     sourceAmount !== undefined &&
     sourceAmount !== '.' &&

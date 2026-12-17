@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Logger from '../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
-import { isPolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
+import { isPolymarketPauseError } from '../providers/polymarket/edgeBlock';
 import { ensureError } from '../utils/predictErrorHandler';
 import { predictQueries } from '../queries';
 import type { AccountState } from '../types';
@@ -39,7 +39,7 @@ export function usePredictAccountState(
     if (reportedErrorRef.current === queryResult.error) return;
     reportedErrorRef.current = queryResult.error;
 
-    if (isPolymarketEdgeBlockedError(queryResult.error)) {
+    if (isPolymarketPauseError(queryResult.error)) {
       return;
     }
 

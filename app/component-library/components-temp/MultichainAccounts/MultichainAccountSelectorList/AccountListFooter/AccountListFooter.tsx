@@ -6,7 +6,7 @@ import React, {
   useMemo,
   useRef,
 } from 'react';
-import { View, TouchableOpacity, InteractionManager } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
 import { useSelector } from 'react-redux';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -71,6 +71,9 @@ const AccountListFooter = memo(
     // Per-create span id. Kept in a ref so finally can end only this create's
     // span after FlashList clipping / screen abandon / a newer create starts.
     const createTraceIdRef = useRef<string | undefined>(undefined);
+    const createInFlightRef = useRef(false);
+    const mountedRef = useRef(true);
+    const paintFrameRef = useRef<number | null>(null);
     const { styles } = useStyles(createStyles, {});
     const {
       areAnyOperationsLoading,
@@ -114,14 +117,27 @@ const AccountListFooter = memo(
     }, []);
 
     // End trace when the loading finishes.
-    // Do not end on unmount/blur here: this footer is a FlashList cell with
-    // removeClippedSubviews, so scrolling can tear it down while creation is
-    // still running. Screen-level abandon lives on MultichainAccountSelectorList.
+    // This footer is a FlashList cell with removeClippedSubviews, so scrolling
+    // can tear it down while creation is still running. Screen-level abandon
+    // lives on MultichainAccountSelectorList and closes that in-flight span.
     useEffect(() => {
       if (!isLoading) {
         endCreateMultichainAccountTrace();
       }
     }, [endCreateMultichainAccountTrace, isLoading]);
+
+    useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+        if (paintFrameRef.current !== null) {
+          cancelAnimationFrame(paintFrameRef.current);
+          paintFrameRef.current = null;
+          createInFlightRef.current = false;
+          endCreateMultichainAccountTrace();
+        }
+      };
+    }, [endCreateMultichainAccountTrace]);
 
     const handleCreateAccount = useCallback(async () => {
       if (!walletInfo?.keyringId) {
@@ -158,7 +174,10 @@ const AccountListFooter = memo(
         // (unmounted) before creation finished and local isLoading state is gone.
         // Uses this create's id so a stale finally cannot close a newer span.
         endCreateMultichainAccountTrace();
-        setIsLoading(false);
+        createInFlightRef.current = false;
+        if (mountedRef.current) {
+          setIsLoading(false);
+        }
       }
     }, [
       endCreateMultichainAccountTrace,
@@ -167,6 +186,15 @@ const AccountListFooter = memo(
     ]);
 
     const handlePress = useCallback(() => {
+      if (
+        createInFlightRef.current ||
+        isLoadingState ||
+        !walletInfo?.keyringId
+      ) {
+        return;
+      }
+
+      createInFlightRef.current = true;
       const createTraceId = uuidv4();
       createTraceIdRef.current = createTraceId;
       activeCreateMultichainAccountTraceId = createTraceId;
@@ -181,11 +209,29 @@ const AccountListFooter = memo(
       // Force immediate state update
       setIsLoading(true);
 
-      // Use InteractionManager to ensure animations complete before heavy work
-      InteractionManager.runAfterInteractions(() => {
-        handleCreateAccount();
+      // One frame lets the loading spinner commit before account creation.
+      // The ref is marked before scheduling so a frame that runs in this turn
+      // can clear it, and the returned id is kept only while that frame is
+      // still waiting.
+      paintFrameRef.current = -1;
+      const frameId = requestAnimationFrame(() => {
+        paintFrameRef.current = null;
+        if (!mountedRef.current) {
+          createInFlightRef.current = false;
+          endCreateMultichainAccountTrace();
+          return;
+        }
+        void handleCreateAccount();
       });
-    }, [handleCreateAccount]);
+      if (paintFrameRef.current !== null) {
+        paintFrameRef.current = frameId;
+      }
+    }, [
+      endCreateMultichainAccountTrace,
+      handleCreateAccount,
+      isLoadingState,
+      walletInfo?.keyringId,
+    ]);
 
     if (!wallet || wallet.type !== AccountWalletType.Entropy) {
       return null;

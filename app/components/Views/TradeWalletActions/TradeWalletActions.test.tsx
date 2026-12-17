@@ -38,9 +38,9 @@ import TradeWalletActions, {
   TRADE_FOCUSED_BORDER_OPACITY,
 } from './TradeWalletActions';
 import { springboardEnter } from './TradeWalletActions.animations';
-import { selectCollectiblesEnabled } from '#app/components/UI/Collectibles/selectors/featureFlags';
-import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
+import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
 import {
   TRADE_TRAY_GLASS_FILL_OPACITY,
   TRADE_TRAY_GLASS_RADIUS,
@@ -143,7 +143,7 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-jest.mock('#app/components/UI/Collectibles/selectors/featureFlags', () => ({
+jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
   selectCollectiblesEnabled: jest.fn(),
 }));
 
@@ -158,7 +158,6 @@ jest.mock('../../UI/Perps/selectors/perpsController', () => {
   return {
     selectIsFirstTimePerpsUser: jest.fn(),
     selectPerpsMode: jest.fn(() => MockedPerpsMode.Lite),
-    selectPerpsLastViewedMarketSymbol: jest.fn(() => 'BTC'),
     selectPerpsWatchlistMarkets: jest.fn(() => []),
   };
 });
@@ -1497,7 +1496,7 @@ describe('TradeWalletActions', () => {
       });
     });
 
-    it('navigates to the default Pro market instead of Perps home when Pro mode is already active', async () => {
+    it('navigates to the market list instead of Perps home when Pro mode is already active', async () => {
       (
         selectPerpsEnabledFlag as jest.MockedFunction<
           typeof selectPerpsEnabledFlag
@@ -1530,10 +1529,11 @@ describe('TradeWalletActions', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-        screen: Routes.PERPS.MARKET_DETAILS,
-        params: expect.objectContaining({
-          market: expect.objectContaining({ symbol: 'BTC' }),
-        }),
+        screen: Routes.PERPS.MARKET_LIST,
+        params: {
+          showWatchlistOnly: false,
+          defaultMarketTypeFilter: 'all',
+        },
       });
     });
 

@@ -64,6 +64,7 @@ Code: `app/core/DeeplinkManager/handlers/intent/handlePerpsUrl.ts` `TAB_TO_FILTE
 - The symbol is matched case-insensitively against the cached market list. On a miss, a symbol already in normalized form (such as `BTC`) is used as is; any other goes to a standalone `getMarkets` call with a 2 s timeout.
 - With no match, the handler lowercases the DEX prefix and uppercases the asset.
 - `marketSource` comes from `getPerpsDexFromSymbol`.
+- The market opens with the `providerId` of the venue whose row matched. When several venues list it, the saved default venue wins (`selectPerpsDefaultProvider`, or `PROVIDER_CONFIG.DefaultProvider` when none is saved); otherwise the venue that lists it. Lighter rows are skipped while the Lighter provider is off. A symbol already in normalized form with an empty market cache skips the lookup and opens on the default venue.
 - A missing `symbol` opens the Perps home target. With `mode=pro` it opens BTC.
 
 Code: `app/core/DeeplinkManager/handlers/intent/handlePerpsUrl.ts` `parseHip3Symbol`, `resolvePerpsSymbol`, `MARKET_FETCH_TIMEOUT_MS`, `buildPerpsMarket`

@@ -19,6 +19,7 @@ import { useABTest } from '../../../hooks';
 import { createActiveABTestAssignment } from '../../analytics/activeABTestAssignments';
 import { BRIDGE_QUOTE_RESPONSE_MIGRATION_PHASE } from '../../../constants/bridge';
 import { CHAIN_VALUE_ORDER_AB_KEY } from '../../../components/UI/Bridge/components/BridgeTokenSelector/abTestConfig';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../../components/UI/Bridge/utils/moneyAsDefaultDestinationAbTestConfig';
 import { recordSocialTrade } from '../../social/socialActivityStorage';
 import { useBridgeSession } from '../../../components/UI/Bridge/hooks/useBridgeSession';
 import { loadAssetsForAddresses } from '../../../core/Assets/accountGroupAssetLoader';
@@ -170,14 +171,23 @@ const createQuoteResponse = (withIntent = false): BridgeQuoteResponse => {
 describe('useSubmitBridgeTx', () => {
   const mockABTests = ({
     chainValueOrder = inactiveABTestResult,
+    moneyAsDefault = inactiveABTestResult,
   }: {
     chainValueOrder?: MockABTestResult;
+    moneyAsDefault?: MockABTestResult;
   } = {}) => {
     jest
       .mocked(useABTest)
       .mockReset()
-      .mockReturnValue(inactiveABTestResult)
-      .mockReturnValueOnce(chainValueOrder);
+      .mockImplementation((flagKey: string) => {
+        if (flagKey === CHAIN_VALUE_ORDER_AB_KEY) {
+          return chainValueOrder;
+        }
+        if (flagKey === MONEY_AS_DEFAULT_DESTINATION_AB_KEY) {
+          return moneyAsDefault;
+        }
+        return inactiveABTestResult;
+      });
   };
 
   beforeEach(() => {
@@ -313,7 +323,7 @@ describe('useSubmitBridgeTx', () => {
     });
 
     await activeResult.current.submitBridgeTx({
-      quoteResponse: mockQuoteResponse as BridgeQuoteResponse,
+      quoteResponse: mockQuoteResponse,
     });
 
     expect(mockSubmitTx).toHaveBeenLastCalledWith({
@@ -365,7 +375,7 @@ describe('useSubmitBridgeTx', () => {
     } as TransactionMeta);
 
     const txResult = await result.current.submitBridgeTx({
-      quoteResponse: mockQuoteResponse as BridgeQuoteResponse,
+      quoteResponse: mockQuoteResponse,
     });
 
     expect(mockSubmitTx).toHaveBeenCalledWith({
@@ -414,7 +424,7 @@ describe('useSubmitBridgeTx', () => {
 
     await expect(
       result.current.submitBridgeTx({
-        quoteResponse: mockQuoteResponse as BridgeQuoteResponse,
+        quoteResponse: mockQuoteResponse,
       }),
     ).rejects.toThrow('Approval failed');
   });
@@ -434,7 +444,7 @@ describe('useSubmitBridgeTx', () => {
 
     await expect(
       result.current.submitBridgeTx({
-        quoteResponse: mockQuoteResponse as BridgeQuoteResponse,
+        quoteResponse: mockQuoteResponse,
       }),
     ).rejects.toThrow('Bridge transaction failed');
   });
@@ -459,7 +469,7 @@ describe('useSubmitBridgeTx', () => {
 
     await expect(
       result.current.submitBridgeTx({
-        quoteResponse: invalidQuoteResponse as BridgeQuoteResponse,
+        quoteResponse: invalidQuoteResponse,
       }),
     ).rejects.toThrow('Serialization failed');
   });
@@ -478,7 +488,7 @@ describe('useSubmitBridgeTx', () => {
 
     await expect(
       result.current.submitBridgeTx({
-        quoteResponse: mockQuoteResponse as BridgeQuoteResponse,
+        quoteResponse: mockQuoteResponse,
       }),
     ).rejects.toThrow('Wallet address is not set');
   });
@@ -655,7 +665,7 @@ describe('useSubmitBridgeTx', () => {
     });
 
     await result.current.submitBridgeTx({
-      quoteResponse: mockQuoteResponse as BridgeQuoteResponse,
+      quoteResponse: mockQuoteResponse,
       transactionActiveAbTests,
     });
 
@@ -707,7 +717,7 @@ describe('useSubmitBridgeTx', () => {
     };
 
     await result.current.submitBridgeTx({
-      quoteResponse: mockQuoteResponse as BridgeQuoteResponse,
+      quoteResponse: mockQuoteResponse,
       transactionActiveAbTests: [
         {
           key: 'existingExperiment',
@@ -747,6 +757,48 @@ describe('useSubmitBridgeTx', () => {
       migrationPhase: '1.5',
       operation: undefined,
     });
+  });
+
+  it('merges money as default destination assignment into transaction attribution', async () => {
+    mockABTests({
+      moneyAsDefault: {
+        variant: { useMoneyAsDefaultDest: true },
+        variantName: 'treatment',
+        isActive: true,
+      },
+    });
+    mockSubmitTx.mockResolvedValueOnce({
+      chainId: '0x1',
+      id: '1',
+      networkClientId: '1',
+      status: 'submitted',
+      time: Date.now(),
+      txParams: {
+        from: '0x1234567890123456789012345678901234567890',
+      },
+    } as TransactionMeta);
+    const { result } = renderHook(() => useSubmitBridgeTx(), {
+      wrapper: createWrapper(),
+    });
+    const mockQuoteResponse = {
+      ...DummyQuotesNoApproval.OP_0_005_ETH_TO_ARB[0],
+      ...DummyQuoteMetadata,
+    };
+
+    await result.current.submitBridgeTx({
+      quoteResponse: mockQuoteResponse,
+    });
+
+    expect(mockSubmitTx).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        activeAbTests: [
+          createActiveABTestAssignment(
+            MONEY_AS_DEFAULT_DESTINATION_AB_KEY,
+            'treatment',
+          ),
+        ],
+      }),
+    );
   });
 
   it('forwards tokenSecurityTypeDestination and inputPrimaryDenomination', async () => {
@@ -794,7 +846,7 @@ describe('useSubmitBridgeTx', () => {
     } as TransactionMeta);
 
     await result.current.submitBridgeTx({
-      quoteResponse: mockQuoteResponse as BridgeQuoteResponse,
+      quoteResponse: mockQuoteResponse,
     });
 
     expect(mockSubmitTx).toHaveBeenCalledWith({

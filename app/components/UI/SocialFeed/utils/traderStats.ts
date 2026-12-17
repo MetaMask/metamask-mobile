@@ -65,9 +65,6 @@ export function traderCohortEmoji(
   return cohort ? LEADERBOARD_COHORT_LEADING_EMOJI[cohort] : undefined;
 }
 
-/** Separator between stats on a single inline line. */
-export const TRADER_STAT_INLINE_SEPARATOR = ' · ';
-
 /** 30-day P&L label, or `null` when the API did not report it. */
 function pnl30dLabel(author: SocialV1FeedAuthor): string | null {
   if (author.pnl30d == null || !Number.isFinite(author.pnl30d)) {
@@ -123,13 +120,14 @@ export function buildTraderStatLabels(author: SocialV1FeedAuthor): string[] {
 }
 
 /**
- * The same stats as a single static line for the Live tab, ordered 30-day
- * P&L, win rate, then followers, so the most telling stats survive when the
- * line is truncated on a narrow screen. Missing stats are left out, and the
- * result is empty when the trader has no stats at all.
+ * The stats shown together on one static line for the Live tab: win rate,
+ * then 30-day P&L. Followers are left off to keep the line short. Missing
+ * stats are left out, and the result is empty when the trader has neither.
  */
-export function buildInlineTraderStatLine(author: SocialV1FeedAuthor): string {
-  return [pnl30dLabel(author), winRateLabel(author), followersLabel(author)]
-    .filter((label): label is string => label !== null)
-    .join(TRADER_STAT_INLINE_SEPARATOR);
+export function buildInlineTraderStatLabels(
+  author: SocialV1FeedAuthor,
+): string[] {
+  return [winRateLabel(author), pnl30dLabel(author)].filter(
+    (label): label is string => label !== null,
+  );
 }

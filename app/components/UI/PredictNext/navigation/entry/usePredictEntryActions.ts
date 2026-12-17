@@ -7,6 +7,15 @@ import { usePredictImplementation } from '../../implementation';
 import type { PredictIntent } from './intents';
 import { resolvePredictIntent } from './resolvePredictIntent';
 
+export interface OpenPredictOptions {
+  /**
+   * Return to the screen stack that is already open instead of opening a new
+   * one. Use it from a root-level screen, such as Pro Hub, so Home does not
+   * show before Predict.
+   */
+  pop?: boolean;
+}
+
 export interface PredictEntryActions {
   /**
    * Opens Predict for an intent with the calling component's navigation.
@@ -14,7 +23,7 @@ export interface PredictEntryActions {
    * @returns Whether it navigated. `false` means the intent is unavailable
    * for the Active Venue, and nothing happened.
    */
-  openPredict: (intent: PredictIntent) => boolean;
+  openPredict: (intent: PredictIntent, options?: OpenPredictOptions) => boolean;
   /**
    * Whether `openPredict` would navigate for this intent. A surface hides an
    * entry whose intent the Active Venue cannot open.
@@ -33,15 +42,20 @@ export const usePredictEntryActions = (): PredictEntryActions => {
   const implementation = usePredictImplementation();
 
   const openPredict = useCallback(
-    (intent: PredictIntent): boolean => {
+    (intent: PredictIntent, options?: OpenPredictOptions): boolean => {
       const resolution = resolvePredictIntent(intent, implementation);
       if (resolution.status !== 'ready') {
         return false;
       }
+      const popOption = options?.pop ? { pop: true } : undefined;
       const { target } = resolution;
       switch (target.kind) {
         case 'predict':
-          navigation.navigate(Routes.PREDICT.ROOT, target.params);
+          if (popOption) {
+            navigation.navigate(Routes.PREDICT.ROOT, target.params, popOption);
+          } else {
+            navigation.navigate(Routes.PREDICT.ROOT, target.params);
+          }
           break;
         case 'predictModals':
           navigation.navigate(Routes.PREDICT.MODALS.ROOT, target.params);

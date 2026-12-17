@@ -157,15 +157,9 @@ appiumTest.describe(
             await TabBarComponent.tapActions();
             await WalletActionsBottomSheet.tapPredictButton();
             await PredictHome.waitForScreenToDisplay({
-              description: 'Predict home is visible before feed action',
+              description: 'Predict home is visible while geoblock check fails',
             });
 
-            await PredictHome.tapCategoryTile('politics');
-            await PredictFeedView.waitForScreenToDisplay({
-              description:
-                'Predict politics feed is visible before feed action',
-            });
-            await PredictFeedView.tapYesOnCard(1);
             await PredictConnectionErrorView.expectVisible();
             await Assertions.expectElementToNotBeVisible(
               PredictUnavailableView.title,

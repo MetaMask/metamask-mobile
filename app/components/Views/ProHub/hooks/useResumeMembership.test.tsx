@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import {
@@ -101,14 +102,19 @@ describe('useResumeMembership', () => {
     mockUnCancelSubscription.mockResolvedValue(undefined);
   });
 
-  it('starts idle with no error', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('starts idle with no error and sheet hidden', () => {
     const { result } = renderResumeHook();
 
     expect(result.current.isResuming).toBe(false);
     expect(result.current.errorMessage).toBeNull();
+    expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
-  it('uncancels the pending subscription', async () => {
+  it('uncancels the pending subscription and shows the resumed sheet', async () => {
     const pendingCancellation: Subscription = {
       ...subscription,
       cancelAtPeriodEnd: true,
@@ -124,6 +130,23 @@ describe('useResumeMembership', () => {
     });
     expect(result.current.isResuming).toBe(false);
     expect(result.current.errorMessage).toBeNull();
+    expect(result.current.isResumedSheetVisible).toBe(true);
+  });
+
+  it('hides the resumed sheet when dismissed', async () => {
+    const { result } = renderResumeHook({
+      ...subscription,
+      cancelAtPeriodEnd: true,
+    });
+    await act(async () => {
+      await result.current.resumeMembership();
+    });
+
+    act(() => {
+      result.current.dismissResumedSheet();
+    });
+
+    expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
   it('does not uncancel when the membership cannot be resumed', async () => {
@@ -136,6 +159,7 @@ describe('useResumeMembership', () => {
     expect(mockUnCancelSubscription).not.toHaveBeenCalled();
     expect(result.current.isResuming).toBe(false);
     expect(result.current.errorMessage).toBeNull();
+    expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
   it('does not uncancel after the period end has passed', async () => {
@@ -206,6 +230,7 @@ describe('useResumeMembership', () => {
       }),
     );
     expect(result.current.isResuming).toBe(false);
+    expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
   it('clears the resume error after a later uncancel resolves', async () => {
@@ -234,5 +259,45 @@ describe('useResumeMembership', () => {
 
     expect(result.current.errorMessage).toBeNull();
     expect(mockUnCancelSubscription).toHaveBeenCalledTimes(2);
+  });
+
+  it('announces when resume is in progress', () => {
+    const announceSpy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    mockUnCancelSubscription.mockReturnValueOnce(
+      new Promise<void>(() => undefined),
+    );
+    const { result } = renderResumeHook({
+      ...subscription,
+      cancelAtPeriodEnd: true,
+    });
+
+    act(() => {
+      void result.current.resumeMembership();
+    });
+
+    expect(announceSpy).toHaveBeenCalledWith(
+      strings('pro_hub.membership.resume_in_progress'),
+    );
+  });
+
+  it('announces when resume fails', async () => {
+    const announceSpy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    mockUnCancelSubscription.mockRejectedValueOnce(new Error('request failed'));
+    const { result } = renderResumeHook({
+      ...subscription,
+      cancelAtPeriodEnd: true,
+    });
+
+    await act(async () => {
+      await result.current.resumeMembership();
+    });
+
+    expect(announceSpy).toHaveBeenCalledWith(
+      strings('pro_hub.membership.resume_failed'),
+    );
   });
 });

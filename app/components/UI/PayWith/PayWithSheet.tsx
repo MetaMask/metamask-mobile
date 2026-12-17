@@ -1,20 +1,31 @@
 import React, { type RefObject } from 'react';
 import { BottomSheetHeader } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
-import type { BridgeToken } from '../Bridge/types';
-import { Sheet, type SheetRef } from '../Collectibles/components/Sheet';
+import type { Asset } from '@metamask/assets-controller';
+import type { CaipAssetType } from '@metamask/utils';
+import type { WalletPayToken } from '../../../selectors/payTokens';
+import {
+  Sheet,
+  type SheetRef,
+} from '#app/features/Collectibles/components/Sheet';
 import { TokenPickerList } from './TokenPickerList';
 
 interface Props {
   ref: RefObject<SheetRef | null>;
-  selectedToken: BridgeToken | null;
-  onSelect: (token: BridgeToken) => void;
+  tokens?: readonly WalletPayToken[];
+  selectedAssetId?: CaipAssetType;
+  onSelect: (token: Asset) => void;
 }
 
-export function PayWithSheet({ ref, selectedToken, onSelect }: Props) {
+export function PayWithSheet({
+  ref,
+  tokens,
+  selectedAssetId,
+  onSelect,
+}: Props) {
   const close = () => ref.current?.dismiss();
 
-  const handleSelect = (token: BridgeToken) => {
+  const handleSelect = (token: Asset) => {
     onSelect(token);
     close();
   };
@@ -25,7 +36,11 @@ export function PayWithSheet({ ref, selectedToken, onSelect }: Props) {
         {strings('collectibles.buy_sheet.pay_with')}
       </BottomSheetHeader>
 
-      <TokenPickerList selectedToken={selectedToken} onSelect={handleSelect} />
+      <TokenPickerList
+        tokens={tokens}
+        selectedAssetId={selectedAssetId}
+        onSelect={handleSelect}
+      />
     </Sheet>
   );
 }

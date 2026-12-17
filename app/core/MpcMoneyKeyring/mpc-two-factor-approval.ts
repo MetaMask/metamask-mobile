@@ -7,7 +7,7 @@ import { MONEY_MPC_SIGN_OPERATION } from './constants';
 import { MPC_CLOUD_URL } from './mpc-money-keyring-builder';
 
 /** The MPC service host, as the auth API lists it in its allowed audiences. */
-export const MPC_APPROVAL_AUDIENCE = new URL(MPC_CLOUD_URL).host;
+export const getMpcApprovalAudience = () => new URL(MPC_CLOUD_URL).host;
 
 export interface MpcTwoFactorApprovalOptions {
   requestMfaApproval: (
@@ -23,7 +23,7 @@ export const createMpcTwoFactorApproval =
   async (hash: Uint8Array): Promise<string> => {
     const request: RequestMfaApprovalRequest = {
       requestHash: bytesToHex(hash),
-      audiences: [MPC_APPROVAL_AUDIENCE],
+      audiences: [getMpcApprovalAudience()],
       requireVerification: true,
       includeIdentifiers: false,
       reason: { operation: MONEY_MPC_SIGN_OPERATION },

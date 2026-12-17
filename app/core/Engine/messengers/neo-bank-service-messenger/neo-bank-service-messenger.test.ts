@@ -48,10 +48,7 @@ describe('getNeoBankServiceMessenger', () => {
     const result = getNeoBankServiceMessenger(mockRootMessenger as never);
 
     expect(mockRootMessenger.delegate).toHaveBeenCalledWith({
-      actions: [
-        'AuthenticationController:getBearerToken',
-        'AuthenticationController:getSessionProfile',
-      ],
+      actions: ['AuthenticationController:getBearerToken'],
       events: [],
       messenger: result,
     });

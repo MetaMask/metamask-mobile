@@ -1,0 +1,145 @@
+{
+  "venueId": "kalshi",
+  "id": "KXITFMATCH-26DEC15SMIJON",
+  "title": "Smith vs Jones",
+  "startsAt": "2026-12-15T14:00:00Z",
+  "category": "sports",
+  "volume": "96420",
+  "sports": {
+    "sport": {
+      "id": "tennis",
+      "label": "Tennis"
+    },
+    "competition": {
+      "id": "itf-men",
+      "label": "ITF Men"
+    },
+    "game": {
+      "status": "in_progress",
+      "teamOrder": "home_first",
+      "homeTeam": {
+        "name": "Alexander Smith",
+        "abbreviation": "SMI",
+        "logoUrl": "https://kalshi-public-docs.s3.amazonaws.com/flags/FLAG_USA.webp"
+      },
+      "awayTeam": {
+        "name": "Maximilian Jones-Fernández",
+        "abbreviation": "JON",
+        "logoUrl": "https://kalshi-public-docs.s3.amazonaws.com/flags/FLAG_ESP.webp"
+      },
+      "score": {
+        "home": "1",
+        "away": "1"
+      },
+      "tennis": {
+        "tour": "ITF",
+        "tournamentName": "M25 Monastir",
+        "round": "Quarterfinal",
+        "bestOf": 3,
+        "sets": [
+          {
+            "home": 7,
+            "away": 6,
+            "homeTiebreak": 7,
+            "awayTiebreak": 4
+          },
+          {
+            "home": 3,
+            "away": 6
+          },
+          {
+            "home": 2,
+            "away": 1
+          }
+        ],
+        "currentGame": {
+          "home": "40",
+          "away": "15"
+        },
+        "server": "home",
+        "seed": {
+          "home": 2
+        }
+      },
+      "observedAt": "2026-12-15T15:32:10Z"
+    }
+  },
+  "markets": [
+    {
+      "id": "KXITFMATCH-26DEC15SMIJON-SMI",
+      "question": "Will Alexander Smith win the match?",
+      "outcomes": [
+        {
+          "id": "KXITFMATCH-26DEC15SMIJON-SMI:yes",
+          "side": "yes",
+          "label": "Alexander Smith",
+          "askPrice": "0.64",
+          "bidPrice": "0.63",
+          "gameSelection": "home"
+        },
+        {
+          "id": "KXITFMATCH-26DEC15SMIJON-SMI:no",
+          "side": "no",
+          "label": "Not Alexander Smith",
+          "askPrice": "0.37",
+          "bidPrice": "0.36"
+        }
+      ],
+      "status": "active",
+      "volume": "48210",
+      "group": {
+        "key": "KXITFMATCH-26DEC15SMIJON:match_winner",
+        "groupType": "choice",
+        "displayOrder": 0
+      },
+      "layout": {
+        "tab": {
+          "key": "match_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "match_winner",
+          "order": 0
+        }
+      }
+    },
+    {
+      "id": "KXITFMATCH-26DEC15SMIJON-JON",
+      "question": "Will Maximilian Jones-Fernández win the match?",
+      "outcomes": [
+        {
+          "id": "KXITFMATCH-26DEC15SMIJON-JON:yes",
+          "side": "yes",
+          "label": "Maximilian Jones-Fernández",
+          "askPrice": "0.37",
+          "bidPrice": "0.36",
+          "gameSelection": "away"
+        },
+        {
+          "id": "KXITFMATCH-26DEC15SMIJON-JON:no",
+          "side": "no",
+          "label": "Not Maximilian Jones-Fernández",
+          "askPrice": "0.64",
+          "bidPrice": "0.63"
+        }
+      ],
+      "status": "active",
+      "volume": "48210",
+      "group": {
+        "key": "KXITFMATCH-26DEC15SMIJON:match_winner",
+        "groupType": "choice",
+        "displayOrder": 1
+      },
+      "layout": {
+        "tab": {
+          "key": "match_lines",
+          "order": 0
+        },
+        "section": {
+          "key": "match_winner",
+          "order": 0
+        }
+      }
+    }
+  ]
+}

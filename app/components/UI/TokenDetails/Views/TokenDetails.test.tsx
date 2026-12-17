@@ -44,10 +44,17 @@ import {
 } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { PRICE_API_BASE_URL } from '../../../../constants/urls';
 import { usePriceApiHost } from '../context/PriceApiHostContext';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { TokenDetailsIds } from '../testIds';
 import type { TokenDetailsV1TabKey } from '../constants/constants';
+import { TokenStatKey } from '../constants/tokenStats';
+import { StatBarSelectors } from '../components/V1/StatBar/StatBar.testIds';
+import {
+  MEMECOIN_STAT_KEYS,
+  NATIVE_STAT_KEYS,
+  STANDARD_STAT_KEYS,
+} from '../components/V1/StatBar/StatBar.constants';
+import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 
 const mockIsUnsupportedPostTradeAsset = jest.fn(
   (_tokenAddress: string, _chain: string) => false,
@@ -372,6 +379,7 @@ jest.mock('../components/AssetOverviewContent', () => {
   const { View } = jest.requireActual('react-native');
   const AssetOverviewContentMock = ({
     headerSpacer,
+    statBar,
     renderTabs,
     onMarketInsightsDisplayResolved,
     onPerpsMarketResolved,
@@ -383,6 +391,7 @@ jest.mock('../components/AssetOverviewContent', () => {
     priceDiff,
   }: {
     headerSpacer?: React.ReactNode;
+    statBar?: React.ReactNode;
     renderTabs?: (overview: React.ReactNode) => React.ReactNode;
     onMarketInsightsDisplayResolved?: (params: {
       isDisplayed: boolean;
@@ -435,6 +444,7 @@ jest.mock('../components/AssetOverviewContent', () => {
           accessibilityLabel={`${currentPrice ?? ''}:${priceDiff ?? ''}`}
         />
         {headerSpacer}
+        {statBar}
         {renderTabs?.(null)}
       </View>
     );
@@ -1889,6 +1899,58 @@ describe('TokenDetails', () => {
     });
   });
 
+  describe('stat bar', () => {
+    const MEMECOIN_ONLY_KEYS = MEMECOIN_STAT_KEYS.filter(
+      (key) => !STANDARD_STAT_KEYS.includes(key),
+    );
+
+    it('shows the standard stats, holders included, for an ERC20', () => {
+      const { getByTestId, queryByTestId } = render(<TokenDetails />);
+
+      expect(getByTestId(StatBarSelectors.BAR)).toBeOnTheScreen();
+      STANDARD_STAT_KEYS.forEach((key) =>
+        expect(getByTestId(StatBarSelectors.cell(key))).toBeOnTheScreen(),
+      );
+      MEMECOIN_ONLY_KEYS.forEach((key) =>
+        expect(queryByTestId(StatBarSelectors.cell(key))).toBeNull(),
+      );
+    });
+
+    it('drops holders for a native asset', () => {
+      mockRouteParams.mockReturnValue({
+        ...defaultRouteParams,
+        address: '0x0000000000000000000000000000000000000000',
+        symbol: 'ETH',
+        name: 'Ether',
+        isETH: true,
+        isNative: true,
+      });
+
+      const { getByTestId, queryByTestId } = render(<TokenDetails />);
+
+      NATIVE_STAT_KEYS.forEach((key) =>
+        expect(getByTestId(StatBarSelectors.cell(key))).toBeOnTheScreen(),
+      );
+      [TokenStatKey.Holders, ...MEMECOIN_ONLY_KEYS].forEach((key) =>
+        expect(queryByTestId(StatBarSelectors.cell(key))).toBeNull(),
+      );
+    });
+
+    it('opens the stat explainer when a label is pressed', () => {
+      const { getByTestId, getByText } = render(<TokenDetails />);
+
+      fireEvent.press(
+        getByTestId(StatBarSelectors.label(TokenStatKey.MarketCap)),
+      );
+
+      expect(
+        getByText(
+          strings(EXPLAINER_KEYS_BY_ROW[TokenStatKey.MarketCap].description),
+        ),
+      ).toBeOnTheScreen();
+    });
+  });
+
   describe('watchlist star button', () => {
     it('passes starButton ReactNode to header', () => {
       render(<TokenDetails />);
@@ -1944,7 +2006,6 @@ describe('TokenDetails', () => {
       socialEnabled = true,
     }: { socialEnabled?: boolean } = {}) => {
       mockUseSelector.mockImplementation((selector) => {
-        if (selector === selectIsSocialV1Enabled) return socialEnabled;
         if (selector === selectSocialLeaderboardEnabled) return socialEnabled;
         if (selector === selectMemecoinTdpV1TabConfigOrder)
           return FULL_TAB_ORDER;

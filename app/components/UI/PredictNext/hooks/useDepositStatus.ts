@@ -1,18 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import Engine from '../../../../core/Engine';
+import { isOneTimeDepositNotice, isOpenDeposit } from '../funding';
 import type { PredictFundingServiceDepositStatusChangedEvent } from '../services/PredictFundingService';
 import type { PredictDepositOperation, PredictVenueId } from '../types';
-
-const isOneTimeNotice = (
-  deposit: PredictDepositOperation | null,
-): deposit is PredictDepositOperation =>
-  deposit?.status === 'failed' || deposit?.status === 'cancelled';
-
-const isOpenDeposit = (deposit: PredictDepositOperation | null): boolean =>
-  deposit?.status === 'awaiting_transfer' ||
-  deposit?.status === 'processing' ||
-  deposit?.status === 'under_review';
 
 const readDepositStatus = (
   venueId: PredictVenueId,
@@ -105,7 +96,11 @@ export const useDepositStatus = (
       setShownNotice(null);
       return;
     }
-    if (isFocused && isOneTimeNotice(serviceDeposit) && shownNotice === null) {
+    if (
+      isFocused &&
+      isOneTimeDepositNotice(serviceDeposit) &&
+      shownNotice === null
+    ) {
       const noticeKey = `${serviceDeposit.operationId}:${serviceDeposit.status}`;
       setShownNotice(serviceDeposit);
       if (acknowledgedRef.current !== noticeKey) {
@@ -128,7 +123,7 @@ export const useDepositStatus = (
   if (shownNotice) {
     return shownNotice;
   }
-  if (isFocused && isOneTimeNotice(serviceDeposit)) {
+  if (isFocused && isOneTimeDepositNotice(serviceDeposit)) {
     return serviceDeposit;
   }
   return null;

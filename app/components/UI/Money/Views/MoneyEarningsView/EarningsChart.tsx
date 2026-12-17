@@ -11,8 +11,8 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import type { InterestHistoryResponse } from '@metamask/money-account-api-data-service';
 import I18n, { strings } from '../../../../../../locales/i18n';
-import type { InterestHistoryResponse } from '../../types/moneyInterestHistory';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import {
   getSelectedRange,
@@ -144,9 +144,7 @@ const EarningsChart = ({
     if (isError) {
       return (
         <Box
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Center}
-          className="h-40 gap-3 px-4"
+          className="h-40 items-center justify-center gap-3 px-4"
           testID={MoneyEarningsViewTestIds.ERROR}
         >
           <Text
@@ -161,6 +159,7 @@ const EarningsChart = ({
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Sm}
             onPress={onRetry}
+            className="justify-center self-center"
           >
             {strings('money.earnings.retry')}
           </Button>

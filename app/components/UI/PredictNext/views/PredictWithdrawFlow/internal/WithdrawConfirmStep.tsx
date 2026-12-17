@@ -73,7 +73,9 @@ export const WithdrawConfirmStep = ({
             <SensitiveText
               isHidden={isPrivacyMode}
               length={SensitiveTextLength.Medium}
-              className="flex-1"
+              className="flex-1 text-right"
+              numberOfLines={1}
+              ellipsizeMode="middle"
               testID={PredictWithdrawFlowTestIds.DESTINATION}
             >
               {preview.destination.address}

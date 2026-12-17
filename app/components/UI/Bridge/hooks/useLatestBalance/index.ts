@@ -25,7 +25,7 @@ import {
 } from '../../../../../util/trace';
 import { useNonEvmTokensWithBalance } from '../useNonEvmTokensWithBalance';
 import { isEthAddress } from '../../../../../util/address';
-import useMoneyAccountBalance from '../../../Money/hooks/useMoneyAccountBalance';
+import { useBridgeMoneyAccountBalance } from '../useBridgeMoneyAccountBalance';
 
 export async function fetchAtomicTokenBalance(
   address: string,
@@ -60,6 +60,7 @@ export const fetchEvmAtomicBalance = async (
 
 interface Balance {
   displayBalance: string;
+  displayFiatBalance?: string;
   atomicBalance: BigNumber;
 }
 
@@ -98,13 +99,14 @@ export const useLatestBalance = (
     refreshKey?: string | number;
   },
   featureId?: FeatureId,
-) => {
+): Partial<Balance> | undefined => {
   const [balance, setBalance] = useState<Balance | undefined>(undefined);
   const chainId = token.chainId;
   const isMoneyToken = Boolean(token.isMoneyToken);
-  const { withdrawableMusd, refetchBalance } = useMoneyAccountBalance({
-    enabled: isMoneyToken,
-  });
+  const { withdrawableMusd, refetchBalance, withdrawableFiatFormatted } =
+    useBridgeMoneyAccountBalance({
+      enabled: isMoneyToken,
+    });
   const getSelectedAccountByScope = useSelector(
     selectSelectedInternalAccountByScope,
   );
@@ -322,7 +324,11 @@ export const useLatestBalance = (
           atomicBalance = BigNumber.from(0);
         }
       }
-      return { displayBalance, atomicBalance };
+      return {
+        displayBalance,
+        displayFiatBalance: withdrawableFiatFormatted,
+        atomicBalance,
+      };
     }
     if (!token.address || token.decimals === undefined) {
       return undefined;
@@ -340,6 +346,7 @@ export const useLatestBalance = (
     balance,
     cachedBalance,
     isMoneyToken,
+    withdrawableFiatFormatted,
     token.address,
     token.balance,
     token.decimals,

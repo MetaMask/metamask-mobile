@@ -25,6 +25,10 @@ interface ExchangeAccount {
   total: string;
   marginUsed?: string;
   unrealizedPnl?: string;
+  /** The venue's cross margin totals, when it reports them. */
+  crossMarginSummary?: AccountState['crossMarginSummary'];
+  /** Spot USDC counted as cross collateral. `undefined` is not known yet. */
+  spotCollateral?: string;
 }
 
 interface Scenario {
@@ -72,6 +76,40 @@ const SCENARIOS = {
         unrealizedPnl: '1',
       }),
     ],
+  },
+  // Hyperliquid holds a cross position and reports its cross margin totals:
+  // maintenance 250 on an account value of 1,000 is a 25% account ratio.
+  crossOnHyperliquid: {
+    balances: {
+      hyperliquid: {
+        total: '1000',
+        marginUsed: '400',
+        crossMarginSummary: {
+          accountValue: '1000',
+          maintenanceMargin: '250',
+          marginUsed: '400',
+          notional: '2000',
+        },
+        spotCollateral: '0',
+      },
+      lighter: { total: '50' },
+    },
+    markets: [
+      eth('hyperliquid'),
+      createBtcMarketForViews({ providerId: 'lighter' }),
+    ],
+    positions: [
+      createLongPositionForViews({
+        providerId: 'hyperliquid',
+        leverage: { value: 5, type: 'cross' },
+      }),
+    ],
+  },
+  // Only one exchange reports (Lighter has no account entry), so the home
+  // balance sheet keeps the full single-pool layout.
+  hyperliquidOnly: {
+    balances: { hyperliquid: { total: '70' } },
+    markets: [eth('hyperliquid')],
   },
   lighterDown: {
     balances: { hyperliquid: { total: '100' } },
@@ -141,6 +179,12 @@ export const perpsTwoExchangeState = (
         ...createFundedAccountForViews(account.total),
         marginUsed: account.marginUsed ?? '0',
         unrealizedPnl: account.unrealizedPnl ?? '0',
+        ...(account.crossMarginSummary
+          ? { crossMarginSummary: account.crossMarginSummary }
+          : {}),
+        ...(account.spotCollateral === undefined
+          ? {}
+          : { spotCollateral: account.spotCollateral }),
       },
     };
   }

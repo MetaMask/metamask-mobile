@@ -25,14 +25,21 @@ export function resolveWalletEntry({
   canAddToWallet,
   isCardInWallet,
   platformWalletSupported,
+  walletAvailable = true,
 }: {
   cardStatus: CardStatus | undefined;
   isEligibilityLoading: boolean;
   canAddToWallet: boolean;
   isCardInWallet: boolean;
   platformWalletSupported: boolean;
+  /**
+   * False when the platform has no wallet to set up for this user, e.g. iOS
+   * in a region without Apple Pay. No wallet entry is offered at all.
+   */
+  walletAvailable?: boolean;
 }): WalletEntry {
   if (cardStatus !== CardStatus.ACTIVE) return 'none';
+  if (!walletAvailable) return 'none';
   if (canAddToWallet) return 'push';
   if (!platformWalletSupported) return 'instructions';
   if (isEligibilityLoading || isCardInWallet) return 'none';
@@ -44,6 +51,11 @@ export function useCardWalletProvisioning(
   options?: {
     onSuccess?: () => void;
     platformWalletSupported?: boolean;
+    /**
+     * False when the platform has no wallet to set up for this user (iOS in
+     * a region without Apple Pay). Hides the wallet entry entirely.
+     */
+    walletAvailable?: boolean;
   },
 ) {
   const navigation = useNavigation<AppStackNavigationProp>();
@@ -123,6 +135,7 @@ export function useCardWalletProvisioning(
         canAddToWallet,
         isCardInWallet,
         platformWalletSupported: options?.platformWalletSupported ?? false,
+        walletAvailable: options?.walletAvailable ?? true,
       });
 
   return {

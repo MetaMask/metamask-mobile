@@ -1,6 +1,7 @@
 import { merge } from 'lodash';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
 import { useNavigation } from '@react-navigation/native';
+import { act } from '@testing-library/react-native';
 import type { Country, UserRegion } from '@metamask/ramps-controller';
 import Routes from '../../../../constants/navigation/Routes';
 import { useRampNavigation } from './useRampNavigation';
@@ -104,11 +105,16 @@ jest.mock('../Views/BuildQuote', () => {
   };
 });
 const mockRefreshGeolocation = jest.fn();
+const mockGetCanonicalAssetId = jest.fn<string | undefined, [string]>();
 jest.mock('../../../../core/Engine', () => ({
   context: {
     GeolocationController: {
       refreshGeolocation: (...args: unknown[]) =>
         mockRefreshGeolocation(...args),
+    },
+    RampsController: {
+      getCanonicalAssetId: (...args: [string]) =>
+        mockGetCanonicalAssetId(...args),
     },
   },
 }));
@@ -187,6 +193,9 @@ describe('useRampNavigation', () => {
     } as unknown as ReturnType<typeof useNavigation>);
 
     mockRefreshGeolocation.mockResolvedValue('UNKNOWN');
+    // Default: the controller resolves nothing (catalog not loaded / unlisted).
+    // Per-test overrides set the canonical id where a match is expected.
+    mockGetCanonicalAssetId.mockReturnValue(undefined);
 
     mockCreateRampNavigationDetails.mockReturnValue([
       Routes.RAMP.BUY,
@@ -395,6 +404,7 @@ describe('useRampNavigation', () => {
           ],
           topTokens: [],
         };
+        mockGetCanonicalAssetId.mockReturnValue('eip155:1/erc20:0x123');
         const navDetails = createRampUnsupportedModalNavigationDetails();
 
         const { result } = renderUseRampNavigation();
@@ -417,6 +427,7 @@ describe('useRampNavigation', () => {
           ],
           topTokens: [],
         };
+        mockGetCanonicalAssetId.mockReturnValue('eip155:1/erc20:0x123');
         const mockNavDetails = [
           Routes.RAMP.TOKEN_SELECTION,
           {
@@ -442,6 +453,10 @@ describe('useRampNavigation', () => {
       });
 
       it('navigates to BuildQuote for Polygon native POL from token details intent', () => {
+        // The controller maps the native placeholder `slip44:.` to the
+        // catalog's `slip44:966`. The raw placeholder goes to setSelectedToken
+        // (the controller canonicalizes internally); the canonical id drives
+        // the support gate and the BuildQuote nav param.
         const polIntent = { assetId: 'eip155:137/slip44:.' };
         mockTokens = {
           allTokens: [
@@ -453,6 +468,7 @@ describe('useRampNavigation', () => {
           ],
           topTokens: [],
         };
+        mockGetCanonicalAssetId.mockReturnValue('eip155:137/slip44:966');
         const mockNavDetails = [
           Routes.RAMP.TOKEN_SELECTION,
           {
@@ -469,14 +485,45 @@ describe('useRampNavigation', () => {
 
         result.current.goToBuy(polIntent, { buyFlowOrigin: 'tokenInfo' });
 
-        expect(mockSetSelectedToken).toHaveBeenCalledWith(
-          'eip155:137/slip44:966',
+        expect(mockGetCanonicalAssetId).toHaveBeenCalledWith(
+          'eip155:137/slip44:.',
         );
+        // Raw placeholder passed to the controller boundary.
+        expect(mockSetSelectedToken).toHaveBeenCalledWith(
+          'eip155:137/slip44:.',
+        );
+        // Canonical id used for the nav param.
         expect(mockCreateBuildQuoteNavDetails).toHaveBeenCalledWith({
           assetId: 'eip155:137/slip44:966',
           buyFlowOrigin: 'tokenInfo',
         });
         expect(mockNavigate).toHaveBeenCalledWith(...mockNavDetails);
+        expect(mockNavigate).not.toHaveBeenCalledWith(
+          ...createRampUnsupportedModalNavigationDetails(),
+        );
+      });
+
+      it('falls back to the raw id for the nav param when the catalog has not loaded', async () => {
+        // Catalog not loaded: `rampsTokens` is undefined and the controller
+        // returns undefined, so the gate is skipped and the deep-linked token
+        // still opens with the raw id (today's tolerant passthrough).
+        mockTokens = undefined;
+        mockGetCanonicalAssetId.mockReturnValue(undefined);
+        const rawIntent = { assetId: 'eip155:1/erc20:0xABC' };
+
+        const { result } = renderUseRampNavigation();
+
+        await act(async () => {
+          await result.current.goToBuy(rawIntent);
+        });
+
+        expect(mockSetSelectedToken).toHaveBeenCalledWith(
+          'eip155:1/erc20:0xABC',
+        );
+        expect(mockCreateBuildQuoteNavDetails).toHaveBeenCalledWith({
+          assetId: 'eip155:1/erc20:0xABC',
+          buyFlowOrigin: undefined,
+        });
         expect(mockNavigate).not.toHaveBeenCalledWith(
           ...createRampUnsupportedModalNavigationDetails(),
         );

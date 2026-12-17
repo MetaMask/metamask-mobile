@@ -8,8 +8,28 @@ jest.mock('@rive-app/react-native', () => ({
 
 const mockUseRive = jest.mocked(useRive);
 
-const makeViewRef = (id: string): RiveViewRef =>
-  ({ id }) as unknown as RiveViewRef;
+interface Deferred {
+  promise: Promise<boolean>;
+  resolve: (ready: boolean) => void;
+}
+
+const createDeferred = (): Deferred => {
+  let resolve: (ready: boolean) => void = () => undefined;
+  const promise = new Promise<boolean>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+};
+
+/** A view whose own awaitViewReady() stays pending unless one is given. */
+const makeViewRef = (
+  id: string,
+  ready: Promise<boolean> = new Promise<boolean>(() => undefined),
+): RiveViewRef =>
+  ({
+    id,
+    awaitViewReady: jest.fn(async () => ready),
+  }) as unknown as RiveViewRef;
 
 describe('useMountedRiveView', () => {
   const mockSetHybridRef = jest.fn();
@@ -98,6 +118,95 @@ describe('useMountedRiveView', () => {
 
     // Re-mounting while useRive still holds the old viewA must wait for a new ref callback.
     rerender({ isMounted: true });
+    expect(result.current.riveViewRef).toBeNull();
+  });
+
+  it('becomes ready once the current node resolves awaitViewReady, even while useRive holds an older node', async () => {
+    const viewA = makeViewRef('a');
+    const readyB = createDeferred();
+    const viewB = makeViewRef('b', readyB.promise);
+    currentRiveViewRef = viewA;
+    const { result, rerender } = renderHook(
+      (props: { viewKey: string }) => useMountedRiveView(props),
+      { initialProps: { viewKey: '0' } },
+    );
+    act(() => {
+      result.current.hybridRef.f(viewA);
+    });
+    rerender({ viewKey: '1' });
+
+    act(() => {
+      result.current.hybridRef.f(viewB);
+    });
+    await act(async () => {
+      readyB.resolve(true);
+    });
+
+    expect(viewB.awaitViewReady).toHaveBeenCalledTimes(1);
+    expect(result.current.riveViewRef).toBe(viewB);
+  });
+
+  it('ignores a stale node that resolves awaitViewReady after the current node', async () => {
+    const readyA = createDeferred();
+    const readyB = createDeferred();
+    const viewA = makeViewRef('a', readyA.promise);
+    const viewB = makeViewRef('b', readyB.promise);
+    const { result, rerender } = renderHook(
+      (props: { viewKey: string }) => useMountedRiveView(props),
+      { initialProps: { viewKey: '0' } },
+    );
+    act(() => {
+      result.current.hybridRef.f(viewA);
+    });
+    rerender({ viewKey: '1' });
+    act(() => {
+      result.current.hybridRef.f(viewB);
+    });
+    await act(async () => {
+      readyB.resolve(true);
+    });
+
+    await act(async () => {
+      readyA.resolve(true);
+    });
+
+    expect(result.current.riveViewRef).toBe(viewB);
+  });
+
+  it('stays ready when the same node is reported again', async () => {
+    const readyA = createDeferred();
+    const viewA = makeViewRef('a', readyA.promise);
+    const { result } = renderHook(() => useMountedRiveView());
+    act(() => {
+      result.current.hybridRef.f(viewA);
+    });
+    await act(async () => {
+      readyA.resolve(true);
+    });
+    jest
+      .mocked(viewA.awaitViewReady)
+      .mockImplementationOnce(async () => new Promise(() => undefined));
+
+    act(() => {
+      result.current.hybridRef.f(viewA);
+    });
+
+    expect(viewA.awaitViewReady).toHaveBeenCalledTimes(2);
+    expect(result.current.riveViewRef).toBe(viewA);
+  });
+
+  it('stays unready when the current node reports it is not ready', async () => {
+    const readyA = createDeferred();
+    const viewA = makeViewRef('a', readyA.promise);
+    const { result } = renderHook(() => useMountedRiveView());
+    act(() => {
+      result.current.hybridRef.f(viewA);
+    });
+
+    await act(async () => {
+      readyA.resolve(false);
+    });
+
     expect(result.current.riveViewRef).toBeNull();
   });
 

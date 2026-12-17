@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   TransactionType,
   hasTransactionType,
@@ -8,7 +8,8 @@ import { useStyles } from '../../../../../../component-library/hooks';
 import { Box } from '../../../../../UI/Box/Box';
 import { AlignItems } from '../../../../../UI/Box/box.types';
 import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
-import { formatPerpsBalance } from '../../../../../UI/Perps/utils/formatUtils';
+import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
+import { toPerpsFiatAmount } from '../../rows/usePerpsProviderBalance';
 import { useLighterWithdrawableBalance } from '../../../temp-lighter/useLighterWithdrawableBalance';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import styleSheet from './perps-withdraw-balance.styles';
@@ -26,13 +27,12 @@ function WithdrawableBalance({
 }): React.ReactElement {
   const { styles } = useStyles(styleSheet, {});
 
-  // formatPerpsBalance truncates (ROUND_DOWN) to 2 decimals so the displayed
+  const formatFiat = useFiatFormatter({ currency: 'usd' });
+
+  // toPerpsFiatAmount truncates (ROUND_DOWN) to 2 decimals so the displayed
   // balance matches the Max button value and never overstates what the user
   // can actually withdraw.
-  const balanceFormatted = useMemo(
-    () => formatPerpsBalance(balance),
-    [balance],
-  );
+  const balanceFormatted = formatFiat(toPerpsFiatAmount(balance));
 
   return (
     <Box alignItems={AlignItems.center} style={styles.container}>

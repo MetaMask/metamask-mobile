@@ -13,6 +13,7 @@ import {
   type SocialFailureReason,
   type SocialOnboardingPath,
   type SocialOnboardingStep,
+  type SocialPostViewSource,
   type SocialScreenName,
   type SocialScreenViewedProperties,
   type SocialTabName,
@@ -90,9 +91,18 @@ export type SocialMilestoneEmission =
       properties: {
         composer_entry?: SocialComposerEntry;
         trade_type?: SocialTradeType;
+        asset?: string;
         has_gif?: boolean;
         source?: SocialEventSource;
         post_id?: string;
+      };
+    }
+  | {
+      event: (typeof MetaMetricsEvents)['SOCIAL_POST_VIEWED'];
+      properties: {
+        source: SocialPostViewSource;
+        post_id: string;
+        has_position: boolean;
       };
     }
   | {
@@ -114,6 +124,7 @@ export type SocialMilestoneEmission =
       event: (typeof MetaMetricsEvents)['SOCIAL_COPY_TRADE_TAPPED'];
       properties: {
         screen_name: SocialScreenName;
+        source?: SocialEventSource;
         trade_type?: SocialTradeType;
         tab_name?: SocialTabName;
         post_id?: string;
@@ -236,6 +247,24 @@ const getInteractionMilestones = (
       return [];
     }
 
+    case Interaction.SHEET_DISMISSED: {
+      if (
+        properties.screen_name === Screen.PROFILE_GATE_SHEET &&
+        properties.outcome === Outcome.DISMISSED
+      ) {
+        return [
+          {
+            event: MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED,
+            properties: {
+              ...definedOnly({ step: properties.step }),
+              exit_method: getExitMethod(properties.dismiss_method),
+            },
+          },
+        ];
+      }
+      return [];
+    }
+
     case Interaction.X_SIGN_IN: {
       if (!isOnboarding) {
         return [];
@@ -335,6 +364,7 @@ const getInteractionMilestones = (
           properties: definedOnly({
             composer_entry: properties.composer_entry,
             trade_type: properties.trade_type,
+            asset: properties.asset,
             has_gif: properties.has_gif,
             source: properties.source,
             post_id: properties.post_id,
@@ -380,6 +410,7 @@ const getInteractionMilestones = (
           properties: {
             screen_name: properties.screen_name,
             ...definedOnly({
+              source: properties.source,
               trade_type: properties.trade_type,
               tab_name: properties.tab_name,
               post_id: properties.post_id,
@@ -411,7 +442,30 @@ export const getSocialScreenViewedMilestones = (
       },
     ];
   }
-  if (properties.screen_name === Screen.PROFILE_ONBOARDING) {
+  if (
+    properties.screen_name === Screen.POST_VIEWED &&
+    properties.outcome === Outcome.CONTENT &&
+    (properties.source === SocialEvent.Source.DEEP_LINK ||
+      properties.source === SocialEvent.Source.FEED ||
+      properties.source === SocialEvent.Source.NOTIFICATION) &&
+    properties.post_id &&
+    properties.has_position !== undefined
+  ) {
+    return [
+      {
+        event: MetaMetricsEvents.SOCIAL_POST_VIEWED,
+        properties: {
+          source: properties.source,
+          post_id: properties.post_id,
+          has_position: properties.has_position,
+        },
+      },
+    ];
+  }
+  if (
+    properties.screen_name === Screen.PROFILE_ONBOARDING ||
+    properties.screen_name === Screen.PROFILE_GATE_SHEET
+  ) {
     return [
       {
         event: MetaMetricsEvents.SOCIAL_ONBOARDING_VIEWED,

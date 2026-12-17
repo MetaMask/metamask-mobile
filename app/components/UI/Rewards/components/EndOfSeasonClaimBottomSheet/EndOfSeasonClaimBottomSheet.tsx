@@ -204,6 +204,7 @@ const EndOfSeasonClaimBottomSheet = ({
           navigation.navigate(Routes.BROWSER.HOME, {
             newTabUrl: url,
             timestamp: Date.now(),
+            fromRewards: true,
           });
           break;
         case SeasonRewardType.LINEA_TOKENS: {

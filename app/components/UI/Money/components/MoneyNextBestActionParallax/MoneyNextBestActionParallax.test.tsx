@@ -30,7 +30,17 @@ const mockNumberProperty = jest.fn((path: string) => ({
 }));
 let mockInstanceReady = true;
 let mockViewReady = true;
-const mockRiveViewRefValue = { playIfNeeded: jest.fn() };
+// Picks which source reports readiness: `useRive` (default, synchronous) or
+// the view's own awaitViewReady(), which resolves to `mockViewReady`. Only one
+// source settles at a time, so readiness never updates outside act().
+let mockUseRiveReportsView = true;
+const mockRiveViewRefValue = {
+  playIfNeeded: jest.fn(),
+  awaitViewReady: jest.fn(
+    async (): Promise<boolean> =>
+      mockUseRiveReportsView ? new Promise(() => undefined) : mockViewReady,
+  ),
+};
 const mockSetHybridRef = { f: jest.fn() };
 let mockRiveFileResult: {
   riveFile: unknown;
@@ -80,7 +90,10 @@ jest.mock('@rive-app/react-native', () => {
     useRiveFile: () => mockRiveFileResult,
     useRive: () => ({
       riveRef: { current: null },
-      riveViewRef: mockViewReady ? mockRiveViewRefValue : undefined,
+      riveViewRef:
+        mockViewReady && mockUseRiveReportsView
+          ? mockRiveViewRefValue
+          : undefined,
       setHybridRef: mockSetHybridRef,
     }),
     useViewModelInstance: () => ({
@@ -159,6 +172,7 @@ describe('MoneyNextBestActionParallax', () => {
     mockMountCount.current = 0;
     mockInstanceReady = true;
     mockViewReady = true;
+    mockUseRiveReportsView = true;
     mockRiveFileResult = {
       riveFile: { id: 'mock-rive-file' },
       isLoading: false,
@@ -237,6 +251,43 @@ describe('MoneyNextBestActionParallax', () => {
     expect(
       getByTestId(MoneyNextBestActionParallaxTestIds.BACKGROUND),
     ).toBeOnTheScreen();
+  });
+
+  it('reveals the card once the view itself resolves awaitViewReady', async () => {
+    mockUseRiveReportsView = false;
+    const { getByTestId } = render(
+      <MoneyNextBestActionParallax
+        artboardName="Parallax Block 1"
+        fallbackImage={fallbackImage}
+      />,
+    );
+    expect(
+      getByTestId(MoneyNextBestActionParallaxTestIds.CONTAINER),
+    ).toHaveStyle({ opacity: 0 });
+
+    await act(async () => undefined);
+
+    expect(mockRiveViewRefValue.awaitViewReady).toHaveBeenCalled();
+    expect(
+      getByTestId(MoneyNextBestActionParallaxTestIds.CONTAINER),
+    ).not.toHaveStyle({ opacity: 0 });
+  });
+
+  it('keeps the card withheld when the view itself reports it is not ready', async () => {
+    mockUseRiveReportsView = false;
+    mockViewReady = false;
+    const { getByTestId } = render(
+      <MoneyNextBestActionParallax
+        artboardName="Parallax Block 1"
+        fallbackImage={fallbackImage}
+      />,
+    );
+
+    await act(async () => undefined);
+
+    expect(
+      getByTestId(MoneyNextBestActionParallaxTestIds.CONTAINER),
+    ).toHaveStyle({ opacity: 0 });
   });
 
   it('wires the Rive view to the hook that reports readiness', () => {

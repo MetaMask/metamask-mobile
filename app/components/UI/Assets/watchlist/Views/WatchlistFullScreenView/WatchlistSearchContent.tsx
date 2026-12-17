@@ -387,7 +387,7 @@ const WatchlistSearchContentBody: React.FC<WatchlistSearchContentBodyProps> = ({
           onSearchChange={setSearchQuery}
           onCancel={handleCancel}
           placeholder={strings('token_watchlist.search_placeholder')}
-          rowTwClassName="gap-3"
+          rowClassName="gap-3"
         />
       </View>
       <View style={styles.listContainer}>

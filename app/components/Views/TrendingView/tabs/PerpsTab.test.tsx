@@ -492,9 +492,10 @@ describe('PerpsTab', () => {
     });
 
     const list = getByTestId('perps-tab-market-list');
+    const refreshControl = list.props.refreshControl;
     await act(async () => {
-      if (list.props.refreshControl) {
-        list.props.refreshControl.props.onRefresh();
+      if (refreshControl && refreshControl.props.enabled !== false) {
+        refreshControl.props.onRefresh();
       } else {
         list.props.onAccessibilityAction({
           nativeEvent: { actionName: 'activate' },

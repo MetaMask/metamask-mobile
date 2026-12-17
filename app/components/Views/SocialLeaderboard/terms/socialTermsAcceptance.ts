@@ -4,6 +4,7 @@ import ReduxService from '../../../../core/redux/ReduxService';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { SocialOnboardingTrigger } from '../analytics/socialEvents';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
 
 /**
  * Version of the Social Supplemental Terms the user must accept. Bump it when
@@ -137,6 +138,11 @@ export interface EnsureSocialTermsAcceptedOptions {
   /** The gated action. Sent to onboarding so analytics knows what opened it. */
   trigger: SocialOnboardingTrigger;
   /**
+   * Handle of the trader the action targets, without the `@`. Only words the
+   * contextual sheet some variants open before onboarding.
+   */
+  targetUsername?: string;
+  /**
    * Reopens the caller's destination once the terms-only screen is accepted.
    */
   onAccepted?: () => void;
@@ -161,6 +167,7 @@ export const ensureSocialTermsAccepted = (
   navigate: SocialTermsNavigate,
   {
     trigger,
+    targetUsername,
     onAccepted,
     runNavigation = navigateNow,
   }: EnsureSocialTermsAcceptedOptions,
@@ -178,7 +185,7 @@ export const ensureSocialTermsAccepted = (
           trigger,
         });
       } else {
-        navigate(Routes.SOCIAL.PROFILE_ONBOARDING, { trigger });
+        navigateToSocialOnboarding(navigate, { trigger, targetUsername });
       }
     } catch {
       navigate(Routes.SOCIAL.PROFILE_ONBOARDING, { trigger });

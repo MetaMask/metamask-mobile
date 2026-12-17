@@ -553,6 +553,66 @@ describe('Engine', () => {
     expect(engine).not.toStrictEqual(newEngine);
   });
 
+  it('awaits Collectibles cache cleanup after the existing service teardown', async () => {
+    const engine = Engine.init(TEST_ANALYTICS_ID, {});
+    const cleanupStarted = createDeferredPromise<void>();
+    const cleanup = createDeferredPromise<void>();
+    const service = engine.context.CollectiblesApiDataService;
+    jest.spyOn(service, 'clearCache').mockImplementationOnce(async () => {
+      cleanupStarted.resolve();
+      await cleanup.promise;
+    });
+    const destroy = jest.spyOn(service, 'destroy');
+
+    const destroying = Engine.destroyEngine();
+
+    try {
+      await cleanupStarted.promise;
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(EngineClass.instance).toBe(engine);
+    } finally {
+      cleanup.resolve();
+      await destroying;
+    }
+    expect(EngineClass.instance).toBeNull();
+  });
+
+  it.each(['state', 'cache'] as const)(
+    'attempts both Collectibles cleanups when %s cleanup fails',
+    async (step) => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, {});
+      const failure = new Error('Collectibles cleanup failed');
+      const clearState = jest.spyOn(
+        engine.context.CollectiblesController,
+        'clearState',
+      );
+      const clearCache = jest.spyOn(
+        engine.context.CollectiblesApiDataService,
+        'clearCache',
+      );
+      if (step === 'state') {
+        clearState.mockImplementationOnce(() => {
+          throw failure;
+        });
+      } else {
+        clearCache.mockRejectedValueOnce(failure);
+      }
+      const logError = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      await Engine.destroyEngine();
+
+      expect(clearState).toHaveBeenCalledTimes(1);
+      expect(clearCache).toHaveBeenCalledTimes(1);
+      expect(logError).toHaveBeenCalledWith(
+        failure,
+        `Engine: failed to clear Collectibles ${step}`,
+      );
+      expect(EngineClass.instance).toBeNull();
+    },
+  );
+
   // Use this to keep the unit test initial background state fixture up-to-date
   it('matches initial state fixture', () => {
     Engine.init(TEST_ANALYTICS_ID, {});

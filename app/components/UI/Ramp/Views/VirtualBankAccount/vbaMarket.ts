@@ -2,6 +2,7 @@ import { createSelector } from 'reselect';
 import {
   selectMoneyMovementNeobank,
   selectNeobankMarkets,
+  selectNeobankOfframpMarkets,
 } from '../../../../../selectors/featureFlagController/moneyAccount';
 import { selectGeolocationLocation } from '../../../../../selectors/geolocationController';
 import {
@@ -15,6 +16,20 @@ import {
  */
 export const selectVbaMarket = createSelector(
   [selectMoneyMovementNeobank, selectNeobankMarkets, selectGeolocationLocation],
+  ({ regionOverride }, markets, location): VbaMarket | undefined =>
+    getVbaMarketForCountry(markets, regionOverride ?? location),
+);
+
+/**
+ * Open bank withdrawal market serving the effective location. Undefined means
+ * withdrawal to a bank is closed for this user.
+ */
+export const selectVbaOfframpMarket = createSelector(
+  [
+    selectMoneyMovementNeobank,
+    selectNeobankOfframpMarkets,
+    selectGeolocationLocation,
+  ],
   ({ regionOverride }, markets, location): VbaMarket | undefined =>
     getVbaMarketForCountry(markets, regionOverride ?? location),
 );

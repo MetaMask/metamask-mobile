@@ -7,9 +7,9 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { typography } from '@metamask/design-tokens';
+import type { InterestHistoryGranularity } from '@metamask/money-account-api-data-service';
 import I18n, { strings } from '../../../../../../locales/i18n';
 import { getIntlDateTimeFormatter } from '../../../../../util/intl';
-import type { InterestHistoryGranularity } from '../../types/moneyInterestHistory';
 import { formatSignedUsdWithThreshold } from '../../utils/moneyFormatFiat';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import { isCrossYearRange } from './EarningsChart.utils';

@@ -9,9 +9,7 @@ import { getDetectedGeolocation } from '../../../reducers/fiatOrders';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { useRampNavigation } from '../Ramp/hooks/useRampNavigation';
 import { useRampsButtonClickData } from '../Ramp/hooks/useRampsButtonClickData';
-import { useRampsUserRegion } from '../Ramp/hooks/useRampsUserRegion';
 import { RAMPS_BUY_CUF_SURFACE } from '../Ramp/constants/rampsBuyCufTags';
-import { useWalletHomeOnboardingFundRampIntent } from '../WalletHomeOnboardingSteps/useWalletHomeOnboardingFundRampIntent';
 import { useWalletHomeOnboardingChecklistReceivePress } from '../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress';
 import { HOME_FUNDING_LIST_ENTRY_POINT } from './abTestConfig';
 
@@ -37,8 +35,6 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
   const analytics = useAnalytics();
   const buttonClickData = useRampsButtonClickData();
   const { goToBuy } = useRampNavigation();
-  const { rampIntent } = useWalletHomeOnboardingFundRampIntent();
-  const { userRegion } = useRampsUserRegion();
 
   const trackOptionClicked = useCallback(
     (option: string, position: number) => {
@@ -92,26 +88,17 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
         })
         .build(),
     );
-    const defaultAmount = userRegion?.country?.defaultAmount;
-    goToBuy(
-      rampIntent
-        ? {
-            ...rampIntent,
-            amount: defaultAmount != null ? String(defaultAmount) : undefined,
-          }
-        : undefined,
-      { surface: RAMPS_BUY_CUF_SURFACE.HOME },
-    ).catch(() => undefined);
+    goToBuy(undefined, { surface: RAMPS_BUY_CUF_SURFACE.HOME }).catch(
+      () => undefined,
+    );
   }, [
     analytics,
     buttonClickData.is_authenticated,
     buttonClickData.order_count,
     buttonClickData.preferred_provider,
     goToBuy,
-    rampIntent,
     region,
     trackOptionClicked,
-    userRegion?.country?.defaultAmount,
   ]);
 
   return { onReceivePress, onBuyPress };

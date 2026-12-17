@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import PredictionsSection from './PredictionsSection';
+import { PredictPositionStatus } from '../types';
 import Routes from '../../../../constants/navigation/Routes';
 import { PREDICT_CLAIM_BUTTON_TEST_IDS } from '../components/PredictActionButtons/PredictClaimButton.testIds';
 import { PredictEventValues } from '../constants/eventNames';
@@ -146,11 +147,6 @@ jest.mock('../../../Views/Homepage/hooks/useSectionViewportVisible', () => ({
 jest.mock('../selectors/featureFlags', () => ({
   selectPredictEnabledFlag: jest.fn(() => true),
   selectPredictUpDownEnabledFlag: jest.fn(() => true),
-  selectPredictFeeCollectionFlag: jest.fn(() => ({
-    enabled: true,
-    metamaskFee: 0.02,
-    providerFee: 0.02,
-  })),
 }));
 
 jest.mock('../hooks/useLiveCryptoPrices', () => ({
@@ -181,7 +177,7 @@ jest.mock('../hooks/useCurrentCryptoUpDownMarketData', () => ({
 
 jest.mock('../hooks/useUnrealizedPnL', () => ({
   useUnrealizedPnL: jest.fn(() => ({
-    data: { cashUpnl: 10, percentUpnl: 5, user: '0x0' },
+    data: { cashUpnl: 999, percentUpnl: 99, user: '0x0' },
     isLoading: false,
     error: null,
   })),
@@ -216,6 +212,7 @@ jest.mock('./hooks', () => {
     })),
     usePredictPositionsForHomepage: jest.fn(() => ({
       positions: [],
+      allPositions: [],
       isLoading: false,
       error: null,
       refetch: jest.fn(),
@@ -262,6 +259,7 @@ const mockActivePositions = [
     currentValue: 12,
     size: 15,
     percentPnl: 20,
+    status: PredictPositionStatus.OPEN,
     claimable: false,
   },
   {
@@ -275,6 +273,7 @@ const mockActivePositions = [
     currentValue: 3,
     size: 8,
     percentPnl: -40,
+    status: PredictPositionStatus.OPEN,
     claimable: false,
   },
 ];
@@ -282,12 +281,14 @@ const mockActivePositions = [
 const mockPositionsHookResult = (
   overrides: {
     positions?: typeof mockActivePositions;
+    allPositions?: typeof mockActivePositions;
     isLoading?: boolean;
     error?: string | null;
     refetch?: jest.Mock;
   } = {},
 ) => ({
   positions: overrides.positions ?? [],
+  allPositions: overrides.allPositions ?? overrides.positions ?? [],
   isLoading: overrides.isLoading ?? false,
   error: overrides.error ?? null,
   refetch: overrides.refetch ?? jest.fn(),
@@ -331,6 +332,7 @@ describe('PredictionsSection', () => {
 
     mockUsePredictPositionsForHomepage.mockReturnValue({
       positions: [],
+      allPositions: [],
       isLoading: false,
       error: null,
       refetch: jest.fn(),
@@ -573,8 +575,8 @@ describe('PredictionsSection', () => {
         expect(screen.getByText('Test Position 1')).toBeOnTheScreen();
       });
 
-      expect(screen.getByText('$95.04')).toBeOnTheScreen();
-      expect(screen.getByText('850.4%')).toBeOnTheScreen();
+      expect(screen.getByText('$99')).toBeOnTheScreen();
+      expect(screen.getByText('890%')).toBeOnTheScreen();
       expect(screen.queryByText('$12')).not.toBeOnTheScreen();
     });
 
@@ -602,6 +604,126 @@ describe('PredictionsSection', () => {
       expect(
         screen.getByTestId('homepage-predict-unrealized-pnl'),
       ).toBeOnTheScreen();
+    });
+
+    it('derives the unrealized PnL header from positions instead of useUnrealizedPnL', async () => {
+      renderWithProvider(
+        <PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Test Position 1')).toBeOnTheScreen();
+      });
+
+      // (12 - 10) + (3 - 5) = 0 over 15 initial value
+      expect(
+        within(screen.getByTestId('homepage-predict-unrealized-pnl')).getByText(
+          /\+\$0\.00/,
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText(/999/)).not.toBeOnTheScreen();
+    });
+
+    it('matches the single position P&L using the live best bid value', async () => {
+      const position = {
+        ...mockActivePositions[0],
+        size: 9819.52,
+        initialValue: 5400.72,
+        currentValue: 9819.52 * 0.8,
+      };
+      mockUsePredictPositionsForHomepage.mockReturnValue(
+        mockPositionsHookResult({ positions: [position] }),
+      );
+
+      renderWithProvider(
+        <PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />,
+      );
+
+      const header = await screen.findByTestId(
+        'homepage-predict-unrealized-pnl',
+      );
+      expect(
+        within(header).getByText('+$2,454.90 (+45.45%)'),
+      ).toBeOnTheScreen();
+      expect(screen.getByText('45.45%')).toBeOnTheScreen();
+    });
+
+    it('updates the header and the row together when the price falls to a loss', async () => {
+      const position = {
+        ...mockActivePositions[0],
+        size: 9819.52,
+        initialValue: 5400.72,
+        currentValue: 9819.52 * 0.8,
+      };
+      mockUsePredictPositionsForHomepage.mockReturnValue(
+        mockPositionsHookResult({ positions: [position] }),
+      );
+      const { rerender } = renderWithProvider(
+        <PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />,
+      );
+      await screen.findByText('+$2,454.90 (+45.45%)');
+
+      // Live best bid drops to 0.50: a new position object, as the cache sync writes.
+      mockUsePredictPositionsForHomepage.mockReturnValue(
+        mockPositionsHookResult({
+          positions: [{ ...position, currentValue: 9819.52 * 0.5 }],
+        }),
+      );
+      rerender(<PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />);
+
+      const header = await screen.findByTestId(
+        'homepage-predict-unrealized-pnl',
+      );
+      expect(within(header).getByText('-$490.96 (-9.09%)')).toBeOnTheScreen();
+      expect(screen.getByText('-9.09%')).toBeOnTheScreen();
+      expect(screen.queryByText('+$2,454.90 (+45.45%)')).not.toBeOnTheScreen();
+      expect(screen.queryByText('45.45%')).not.toBeOnTheScreen();
+    });
+
+    it('shows no percent in the header or the row without a cost basis', async () => {
+      const position = {
+        ...mockActivePositions[0],
+        initialValue: 0,
+        currentValue: 4,
+      };
+      mockUsePredictPositionsForHomepage.mockReturnValue(
+        mockPositionsHookResult({ positions: [position] }),
+      );
+
+      renderWithProvider(
+        <PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />,
+      );
+
+      const header = await screen.findByTestId(
+        'homepage-predict-unrealized-pnl',
+      );
+      expect(within(header).getByText('+$4.00')).toBeOnTheScreen();
+      expect(screen.queryByText('0%')).not.toBeOnTheScreen();
+    });
+
+    it('sums every open position, not only the displayed rows', async () => {
+      const allPositions = Array.from({ length: 7 }, (_, index) => ({
+        ...mockActivePositions[0],
+        outcomeId: `outcome-${index}`,
+        title: `Position ${index}`,
+        initialValue: 10,
+        currentValue: 20,
+      }));
+      mockUsePredictPositionsForHomepage.mockReturnValue(
+        mockPositionsHookResult({
+          positions: allPositions.slice(0, 5),
+          allPositions,
+        }),
+      );
+
+      renderWithProvider(
+        <PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />,
+      );
+
+      const header = await screen.findByTestId(
+        'homepage-predict-unrealized-pnl',
+      );
+      expect(within(header).getByText('+$70.00 (+100%)')).toBeOnTheScreen();
     });
   });
 

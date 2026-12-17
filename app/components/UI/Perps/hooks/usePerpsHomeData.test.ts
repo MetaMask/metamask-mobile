@@ -3,32 +3,23 @@ import { useSelector } from 'react-redux';
 import {
   sortMarkets,
   type Order,
-  type OrderFill,
   type PerpsMarketData,
   type Position,
   type SortField,
 } from '@metamask/perps-controller';
-import type { PerpsTransaction } from '../types/transactionHistory';
-import { FillType } from '../components/PerpsTransactionItem/PerpsTransactionItem';
 
 // Type for markets with volumeNumber (returned by usePerpsMarkets)
 type PerpsMarketDataWithVolumeNumber = PerpsMarketData & {
   volumeNumber: number;
 };
-import {
-  usePerpsLiveFills,
-  usePerpsLiveOrders,
-  usePerpsLivePositions,
-} from './stream';
+import { usePerpsLiveOrders, usePerpsLivePositions } from './stream';
 import { usePerpsHomeData } from './usePerpsHomeData';
 import { usePerpsMarkets } from './usePerpsMarkets';
-import { usePerpsTransactionHistory } from './usePerpsTransactionHistory';
 import {
   selectPerpsWatchlistMarkets,
   selectPerpsMarketFilterPreferences,
+  selectPerpsControllerState,
 } from '../selectors/perpsController';
-import { usePerpsConnection } from './usePerpsConnection';
-import Engine from '../../../../core/Engine';
 
 // Mock dependencies
 jest.mock('./stream');
@@ -42,27 +33,6 @@ jest.mock('@metamask/perps-controller', () => ({
 }));
 jest.mock('react-redux');
 jest.mock('../selectors/perpsController');
-jest.mock('./usePerpsConnection', () => ({
-  usePerpsConnection: jest.fn(() => ({
-    isConnected: true,
-    isInitialized: true,
-    isConnecting: false,
-    error: null,
-    connect: jest.fn(),
-    disconnect: jest.fn(),
-    resetError: jest.fn(),
-  })),
-}));
-jest.mock('./usePerpsTransactionHistory');
-jest.mock('../../../../core/Engine', () => ({
-  context: {
-    PerpsController: {
-      getActiveProvider: jest.fn(),
-      getActiveProviderOrNull: jest.fn(),
-      getOrderFills: jest.fn().mockResolvedValue([]),
-    },
-  },
-}));
 
 // Type mock functions
 const mockUsePerpsLivePositions = usePerpsLivePositions as jest.MockedFunction<
@@ -71,16 +41,9 @@ const mockUsePerpsLivePositions = usePerpsLivePositions as jest.MockedFunction<
 const mockUsePerpsLiveOrders = usePerpsLiveOrders as jest.MockedFunction<
   typeof usePerpsLiveOrders
 >;
-const mockUsePerpsLiveFills = usePerpsLiveFills as jest.MockedFunction<
-  typeof usePerpsLiveFills
->;
 const mockUsePerpsMarkets = usePerpsMarkets as jest.MockedFunction<
   typeof usePerpsMarkets
 >;
-const mockUsePerpsTransactionHistory =
-  usePerpsTransactionHistory as jest.MockedFunction<
-    typeof usePerpsTransactionHistory
-  >;
 const mockSortMarkets = sortMarkets as jest.MockedFunction<typeof sortMarkets>;
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 const mockSelectPerpsWatchlistMarkets =
@@ -91,9 +54,6 @@ const mockSelectPerpsMarketFilterPreferences =
   selectPerpsMarketFilterPreferences as jest.MockedFunction<
     typeof selectPerpsMarketFilterPreferences
   >;
-const mockUsePerpsConnection = usePerpsConnection as jest.MockedFunction<
-  typeof usePerpsConnection
->;
 
 // Test data helper functions
 const createMockPosition = (overrides: Partial<Position> = {}): Position => ({
@@ -136,22 +96,6 @@ const createMockOrder = (overrides: Partial<Order> = {}): Order => ({
   ...overrides,
 });
 
-const createMockOrderFill = (
-  overrides: Partial<OrderFill> = {},
-): OrderFill => ({
-  orderId: 'fill-123',
-  symbol: 'ETH',
-  side: 'buy',
-  price: '3000',
-  size: '1.0',
-  pnl: '0',
-  direction: 'Open Long', // Format expected by transformFillsToTransactions
-  timestamp: 1234567890,
-  fee: '10',
-  feeToken: 'USDC',
-  ...overrides,
-});
-
 const createMockMarket = (
   overrides: Partial<PerpsMarketDataWithVolumeNumber> = {},
 ): PerpsMarketDataWithVolumeNumber => ({
@@ -169,8 +113,6 @@ const createMockMarket = (
 describe('usePerpsHomeData', () => {
   let mockPositions: Position[];
   let mockOrders: Order[];
-  let mockFills: OrderFill[];
-  let mockTransactions: PerpsTransaction[];
   let mockMarkets: PerpsMarketDataWithVolumeNumber[];
   let mockRefreshMarkets: jest.Mock;
 
@@ -186,72 +128,6 @@ describe('usePerpsHomeData', () => {
     mockOrders = [
       createMockOrder({ symbol: 'BTC' }),
       createMockOrder({ symbol: 'SOL' }),
-    ];
-
-    // Create mock fills that will be transformed to transactions
-    // Note: orderId is used as the transaction id, and timestamp must differ for sorting
-    mockFills = [
-      createMockOrderFill({
-        orderId: 'fill-eth-1',
-        symbol: 'ETH',
-        timestamp: 1234567890,
-      }),
-      createMockOrderFill({
-        orderId: 'fill-btc-1',
-        symbol: 'BTC',
-        timestamp: 1234567891,
-      }),
-    ];
-
-    // Create expected mock transactions that match transformFillsToTransactions output
-    // These are used for assertions in tests that still check mockTransactions
-    mockTransactions = [
-      {
-        id: 'fill-btc-1', // Sorted by timestamp desc, so BTC (newer) comes first
-        type: 'trade' as const,
-        category: 'position_open' as const,
-        title: 'Opened long',
-        subtitle: '1.0 BTC',
-        timestamp: 1234567891,
-        asset: 'BTC',
-        fill: {
-          shortTitle: 'Opened long',
-          amount: '-$10.00',
-          amountNumber: -10,
-          isPositive: false,
-          size: '1.0',
-          entryPrice: '3000',
-          pnl: '0',
-          fee: '10',
-          points: '0',
-          feeToken: 'USDC',
-          action: 'Opened',
-          fillType: FillType.Standard,
-        },
-      },
-      {
-        id: 'fill-eth-1',
-        type: 'trade' as const,
-        category: 'position_open' as const,
-        title: 'Opened long',
-        subtitle: '1.0 ETH',
-        timestamp: 1234567890,
-        asset: 'ETH',
-        fill: {
-          shortTitle: 'Opened long',
-          amount: '-$10.00',
-          amountNumber: -10,
-          isPositive: false,
-          size: '1.0',
-          entryPrice: '3000',
-          pnl: '0',
-          fee: '10',
-          points: '0',
-          feeToken: 'USDC',
-          action: 'Opened',
-          fillType: FillType.Standard,
-        },
-      },
     ];
 
     mockMarkets = [
@@ -289,28 +165,12 @@ describe('usePerpsHomeData', () => {
       isInitialLoading: false,
     });
 
-    mockUsePerpsLiveFills.mockReturnValue({
-      retry: jest.fn(),
-      fills: mockFills,
-      isInitialLoading: false,
-    });
-
     mockUsePerpsMarkets.mockReturnValue({
       markets: mockMarkets,
       isLoading: false,
       isRefreshing: false,
       error: null,
       refresh: mockRefreshMarkets,
-    });
-
-    mockUsePerpsTransactionHistory.mockReturnValue({
-      transactions: mockTransactions,
-      isLoading: false,
-      error: null,
-      refetch: jest.fn().mockResolvedValue(undefined),
-      loadMoreFunding: jest.fn().mockResolvedValue(undefined),
-      hasFundingMore: true,
-      isFetchingMoreFunding: false,
     });
 
     // Mock sortMarkets to return markets as-is by default
@@ -323,6 +183,15 @@ describe('usePerpsHomeData', () => {
       }
       if (selector === selectPerpsMarketFilterPreferences) {
         return mockSelectPerpsMarketFilterPreferences({} as never);
+      }
+      if (selector === selectPerpsControllerState) {
+        return {
+          isTestnet: false,
+          watchlistMarkets: {
+            mainnet: mockSelectPerpsWatchlistMarkets({} as never),
+            testnet: [],
+          },
+        };
       }
       throw new Error(`Unmocked selector called: ${selector.name || selector}`);
     });
@@ -341,11 +210,6 @@ describe('usePerpsHomeData', () => {
 
       expect(result.current.positions).toEqual(mockPositions);
       expect(result.current.orders).toEqual(mockOrders);
-      // recentActivity now comes from WebSocket fills (transformed to transactions)
-      expect(result.current.recentActivity).toHaveLength(mockFills.length);
-      expect(
-        result.current.recentActivity.every((tx) => tx.type === 'trade'),
-      ).toBe(true);
       expect(result.current.perpsMarkets).toEqual(mockMarkets);
       expect(result.current.watchlistMarkets).toEqual([
         mockMarkets[0],
@@ -353,15 +217,12 @@ describe('usePerpsHomeData', () => {
       ]);
     });
 
-    it('leaves positions and orders uncapped while limiting recent activity', () => {
+    it('leaves positions and orders uncapped', () => {
       const manyPositions = Array.from({ length: 10 }, (_, i) =>
         createMockPosition({ symbol: `COIN${i}` }),
       );
       const manyOrders = Array.from({ length: 10 }, (_, i) =>
         createMockOrder({ symbol: `COIN${i}` }),
-      );
-      const manyFills = Array.from({ length: 20 }, (_, i) =>
-        createMockOrderFill({ symbol: `COIN${i}` }),
       );
 
       mockUsePerpsLivePositions.mockReturnValue({
@@ -373,19 +234,12 @@ describe('usePerpsHomeData', () => {
         orders: manyOrders,
         isInitialLoading: false,
       });
-      mockUsePerpsLiveFills.mockReturnValue({
-        retry: jest.fn(),
-        fills: manyFills,
-        isInitialLoading: false,
-      });
 
       const { result } = renderHook(() => usePerpsHomeData());
 
       // Positions and orders are intentionally uncapped on the home screen.
       expect(result.current.positions).toHaveLength(10);
       expect(result.current.orders).toHaveLength(10);
-      // Recent activity keeps its dedicated limit from HOME_SCREEN_CONFIG.
-      expect(result.current.recentActivity.length).toBeLessThanOrEqual(3);
     });
 
     it('displays every open position when more than ten are open', () => {
@@ -499,28 +353,6 @@ describe('usePerpsHomeData', () => {
       expect(result.current.isLoading.positions).toBe(false);
       expect(result.current.isLoading.markets).toBe(false);
     });
-
-    it('keeps recent activity loading while reconnecting', () => {
-      mockUsePerpsConnection.mockReturnValue({
-        isConnected: true,
-        isInitialized: true,
-        isConnecting: true,
-        error: null,
-        connect: jest.fn(),
-        disconnect: jest.fn(),
-        resetError: jest.fn(),
-      } as never);
-      mockUsePerpsLiveFills.mockReturnValue({
-        retry: jest.fn(),
-        fills: [],
-        isInitialLoading: false,
-      });
-
-      const { result } = renderHook(() => usePerpsHomeData());
-
-      expect(result.current.isLoading.activity).toBe(true);
-      expect(result.current.recentActivity).toEqual([]);
-    });
   });
 
   describe('Watchlist filtering', () => {
@@ -540,6 +372,63 @@ describe('usePerpsHomeData', () => {
       const { result } = renderHook(() => usePerpsHomeData());
 
       expect(result.current.watchlistMarkets).toEqual([]);
+    });
+
+    it('keeps a grouped market saved under its market key or a venue reference', () => {
+      const groupedBtc = {
+        ...createMockMarket({ symbol: 'BTC' }),
+        marketKey: 'btc-usd',
+        venues: [
+          createMockMarket({
+            symbol: 'BTC',
+            providerId: 'hyperliquid',
+            marketKey: 'btc-usd',
+            priceScale: 1,
+          }),
+          createMockMarket({
+            symbol: 'BTC-USD',
+            providerId: 'lighter',
+            marketKey: 'btc-usd',
+            priceScale: 1,
+          }),
+        ],
+      };
+      const groupedEth = {
+        ...createMockMarket({ symbol: 'ETH' }),
+        marketKey: 'eth-usd',
+        venues: [
+          createMockMarket({
+            symbol: 'ETH',
+            providerId: 'hyperliquid',
+            marketKey: 'eth-usd',
+            priceScale: 1,
+          }),
+          createMockMarket({
+            symbol: 'ETH-USD',
+            providerId: 'lighter',
+            marketKey: 'eth-usd',
+            priceScale: 1,
+          }),
+        ],
+      };
+      mockUsePerpsMarkets.mockReturnValue({
+        markets: [groupedBtc, groupedEth],
+        isLoading: false,
+        isRefreshing: false,
+        error: null,
+        refresh: mockRefreshMarkets,
+      });
+      mockSelectPerpsWatchlistMarkets.mockReturnValue([
+        'market-key:btc-usd',
+        'venue:lighter:ETH-USD',
+      ]);
+
+      const { result } = renderHook(() => usePerpsHomeData());
+
+      expect(result.current.watchlistMarkets.map((m) => m.symbol)).toEqual([
+        'BTC',
+        'ETH',
+      ]);
     });
 
     it('returns all watchlist markets regardless of watchlistMarketsLimit', () => {
@@ -788,15 +677,6 @@ describe('usePerpsHomeData', () => {
       expect(result.current.orders[0].symbol).toBe('SOL');
     });
 
-    it('filters transactions by asset field', () => {
-      const { result } = renderHook(() =>
-        usePerpsHomeData({ searchQuery: 'ETH' }),
-      );
-
-      expect(result.current.recentActivity).toHaveLength(1);
-      expect(result.current.recentActivity[0].asset).toBe('ETH');
-    });
-
     it('filters watchlist markets by symbol or name', () => {
       const { result } = renderHook(() =>
         usePerpsHomeData({ searchQuery: 'Bit' }),
@@ -861,8 +741,6 @@ describe('usePerpsHomeData', () => {
 
       expect(result.current.positions).toEqual(mockPositions);
       expect(result.current.orders).toEqual(mockOrders);
-      // recentActivity now comes from WebSocket fills (transformed to transactions)
-      expect(result.current.recentActivity).toHaveLength(mockFills.length);
     });
 
     it('returns all data when search query is only whitespace', () => {
@@ -955,19 +833,6 @@ describe('usePerpsHomeData', () => {
       expect(result.current.orders).toEqual([]);
     });
 
-    it('handles empty fills array', () => {
-      // Activity now comes from WebSocket fills, not usePerpsTransactionHistory
-      mockUsePerpsLiveFills.mockReturnValue({
-        retry: jest.fn(),
-        fills: [],
-        isInitialLoading: false,
-      });
-
-      const { result } = renderHook(() => usePerpsHomeData());
-
-      expect(result.current.recentActivity).toEqual([]);
-    });
-
     it('handles empty markets array', () => {
       mockUsePerpsMarkets.mockReturnValue({
         markets: [],
@@ -993,11 +858,6 @@ describe('usePerpsHomeData', () => {
         orders: [],
         isInitialLoading: false,
       });
-      mockUsePerpsLiveFills.mockReturnValue({
-        retry: jest.fn(),
-        fills: [],
-        isInitialLoading: false,
-      });
       mockUsePerpsMarkets.mockReturnValue({
         markets: [],
         isLoading: false,
@@ -1005,21 +865,11 @@ describe('usePerpsHomeData', () => {
         error: null,
         refresh: mockRefreshMarkets,
       });
-      mockUsePerpsTransactionHistory.mockReturnValue({
-        transactions: [],
-        isLoading: false,
-        error: null,
-        refetch: jest.fn().mockResolvedValue(undefined),
-        loadMoreFunding: jest.fn().mockResolvedValue(undefined),
-        hasFundingMore: true,
-        isFetchingMoreFunding: false,
-      });
 
       const { result } = renderHook(() => usePerpsHomeData());
 
       expect(result.current.positions).toEqual([]);
       expect(result.current.orders).toEqual([]);
-      expect(result.current.recentActivity).toEqual([]);
       expect(result.current.perpsMarkets).toEqual([]);
       expect(result.current.watchlistMarkets).toEqual([]);
     });
@@ -1030,14 +880,12 @@ describe('usePerpsHomeData', () => {
           positionsLimit: 0,
           ordersLimit: 0,
           trendingLimit: 0,
-          activityLimit: 0,
         }),
       );
 
       expect(result.current.positions).toEqual([]);
       expect(result.current.orders).toEqual([]);
       expect(result.current.perpsMarkets).toEqual([]);
-      expect(result.current.recentActivity).toEqual([]);
     });
 
     it('handles very large limits', () => {
@@ -1046,252 +894,12 @@ describe('usePerpsHomeData', () => {
           positionsLimit: 1000,
           ordersLimit: 1000,
           trendingLimit: 1000,
-          activityLimit: 1000,
         }),
       );
 
       expect(result.current.positions).toEqual(mockPositions);
       expect(result.current.orders).toEqual(mockOrders);
       expect(result.current.perpsMarkets).toEqual(mockMarkets);
-      // recentActivity now comes from WebSocket fills (transformed to transactions)
-      expect(result.current.recentActivity).toHaveLength(mockFills.length);
-    });
-
-    it('skips REST fills fetch when not connected or not initialized', () => {
-      mockUsePerpsConnection.mockReturnValue({
-        isConnected: false,
-        isInitialized: false,
-        isConnecting: false,
-        error: null,
-        connect: jest.fn(),
-        disconnect: jest.fn(),
-        resetError: jest.fn(),
-      } as never);
-
-      renderHook(() => usePerpsHomeData());
-
-      // getActiveProviderOrNull should NOT be called when not connected
-      expect(
-        Engine.context.PerpsController.getActiveProviderOrNull,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('fetches REST fills when connected and initialized', async () => {
-      const mockFillsFromRest = [
-        createMockOrderFill({
-          orderId: 'rest-fill-1',
-          symbol: 'BTC',
-          timestamp: 1234567800,
-        }),
-      ];
-      const mockGetOrderFills = jest.fn().mockResolvedValue(mockFillsFromRest);
-      (
-        Engine.context.PerpsController.getActiveProviderOrNull as jest.Mock
-      ).mockReturnValue({
-        getOrderFills: mockGetOrderFills,
-      });
-      (
-        Engine.context.PerpsController.getOrderFills as jest.Mock
-      ).mockImplementation(mockGetOrderFills);
-
-      mockUsePerpsConnection.mockReturnValue({
-        isConnected: true,
-        isInitialized: true,
-        isConnecting: false,
-        error: null,
-        connect: jest.fn(),
-        disconnect: jest.fn(),
-        resetError: jest.fn(),
-      } as never);
-
-      await act(async () => {
-        renderHook(() => usePerpsHomeData());
-      });
-
-      expect(
-        Engine.context.PerpsController.getActiveProviderOrNull,
-      ).toHaveBeenCalled();
-      expect(mockGetOrderFills).toHaveBeenCalledWith({
-        aggregateByTime: false,
-      });
-    });
-
-    it('clears stale REST fills when the connection starts reconnecting', async () => {
-      const restFill = createMockOrderFill({
-        orderId: 'rest-fill-stale',
-        symbol: 'BTC',
-        timestamp: 1234567800,
-      });
-      const mockGetOrderFills = jest.fn().mockResolvedValue([restFill]);
-      (
-        Engine.context.PerpsController.getActiveProviderOrNull as jest.Mock
-      ).mockReturnValue({
-        getOrderFills: mockGetOrderFills,
-      });
-      (
-        Engine.context.PerpsController.getOrderFills as jest.Mock
-      ).mockImplementation(mockGetOrderFills);
-      mockUsePerpsLiveFills.mockReturnValue({
-        retry: jest.fn(),
-        fills: [],
-        isInitialLoading: false,
-      });
-
-      let connectionState = {
-        isConnected: true,
-        isInitialized: true,
-        isConnecting: false,
-        error: null,
-        connect: jest.fn(),
-        disconnect: jest.fn(),
-        resetError: jest.fn(),
-      };
-      mockUsePerpsConnection.mockImplementation(() => connectionState as never);
-
-      const { result, rerender } = renderHook(() => usePerpsHomeData());
-
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-
-      expect(result.current.recentActivity).toHaveLength(1);
-
-      connectionState = {
-        ...connectionState,
-        isConnecting: true,
-      };
-
-      await act(async () => {
-        rerender();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-
-      expect(result.current.isLoading.activity).toBe(true);
-      expect(result.current.recentActivity).toEqual([]);
-    });
-
-    it('preserves multi-fill trades with same orderId and timestamp but different size/price', async () => {
-      // Simulate a SL execution split across multiple fills (same orderId + timestamp)
-      const multiFill1 = createMockOrderFill({
-        orderId: 'sl-order-1',
-        symbol: 'ETH',
-        timestamp: 1234567890,
-        size: '0.3',
-        price: '49000',
-        pnl: '-15.00',
-        direction: 'Close Long',
-      });
-      const multiFill2 = createMockOrderFill({
-        orderId: 'sl-order-1',
-        symbol: 'ETH',
-        timestamp: 1234567890,
-        size: '0.2',
-        price: '49000',
-        pnl: '-10.00',
-        direction: 'Close Long',
-      });
-
-      // REST fills return both fills
-      const mockGetOrderFills = jest
-        .fn()
-        .mockResolvedValue([multiFill1, multiFill2]);
-      (
-        Engine.context.PerpsController.getActiveProviderOrNull as jest.Mock
-      ).mockReturnValue({
-        getOrderFills: mockGetOrderFills,
-      });
-      (
-        Engine.context.PerpsController.getOrderFills as jest.Mock
-      ).mockImplementation(mockGetOrderFills);
-
-      mockUsePerpsConnection.mockReturnValue({
-        isConnected: true,
-        isInitialized: true,
-        isConnecting: false,
-        error: null,
-        connect: jest.fn(),
-        disconnect: jest.fn(),
-        resetError: jest.fn(),
-      } as never);
-
-      // WebSocket returns same fills
-      mockUsePerpsLiveFills.mockReturnValue({
-        retry: jest.fn(),
-        fills: [multiFill1, multiFill2],
-        isInitialLoading: false,
-      });
-
-      const { result } = renderHook(() =>
-        usePerpsHomeData({ activityLimit: 10 }),
-      );
-
-      await act(async () => {
-        // Wait for REST fills useEffect to run
-      });
-
-      // Both fills are preserved in mergedFills, then aggregated by
-      // transformFillsToTransactions into 1 transaction with combined size.
-      // With the old dedup key (orderId-timestamp), one fill was lost,
-      // resulting in wrong PnL and size.
-      const activity = result.current.recentActivity;
-      expect(activity.length).toBeGreaterThan(0);
-      // The aggregated transaction should reflect the combined 0.5 total size
-      expect(activity[0].fill?.size).toBe('0.5');
-    });
-
-    it('preserves detailedOrderType from REST fill when WS fill lacks it', async () => {
-      // Arrange — REST fill has enriched detailedOrderType
-      const restFill = createMockOrderFill({
-        orderId: 'fill-tp-1',
-        symbol: 'BTC',
-        timestamp: 1234567800,
-        detailedOrderType: 'Take Profit Limit',
-      });
-      const mockGetOrderFills = jest.fn().mockResolvedValue([restFill]);
-      (
-        Engine.context.PerpsController.getActiveProviderOrNull as jest.Mock
-      ).mockReturnValue({
-        getOrderFills: mockGetOrderFills,
-      });
-      (
-        Engine.context.PerpsController.getOrderFills as jest.Mock
-      ).mockImplementation(mockGetOrderFills);
-
-      // WS fill with same key but no detailedOrderType
-      const wsFill = createMockOrderFill({
-        orderId: 'fill-tp-1',
-        symbol: 'BTC',
-        timestamp: 1234567800,
-      });
-      mockUsePerpsLiveFills.mockReturnValue({
-        retry: jest.fn(),
-        fills: [wsFill],
-        isInitialLoading: false,
-      });
-
-      mockUsePerpsConnection.mockReturnValue({
-        isConnected: true,
-        isInitialized: true,
-        isConnecting: false,
-        error: null,
-        connect: jest.fn(),
-        disconnect: jest.fn(),
-        resetError: jest.fn(),
-      } as never);
-
-      // Act
-      const { result } = renderHook(() => usePerpsHomeData());
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-
-      // Assert — recentActivity contains the merged fill with preserved detailedOrderType
-      // The detailedOrderType from REST is preserved during merge, then
-      // transformFillsToTransactions converts it to FillType.TakeProfit
-      expect(result.current.recentActivity).toHaveLength(1);
-      expect(result.current.recentActivity[0].fill?.fillType).toBe(
-        FillType.TakeProfit,
-      );
     });
 
     it('handles special characters in search query', () => {
@@ -1559,7 +1167,6 @@ describe('usePerpsHomeData', () => {
           positionsLimit: 1,
           ordersLimit: 1,
           trendingLimit: 1,
-          activityLimit: 1,
           searchQuery: 'BTC',
         }),
       );
@@ -1567,7 +1174,6 @@ describe('usePerpsHomeData', () => {
       expect(result.current.positions.length).toBeLessThanOrEqual(1);
       expect(result.current.orders.length).toBeLessThanOrEqual(1);
       expect(result.current.perpsMarkets.length).toBeLessThanOrEqual(1);
-      expect(result.current.recentActivity.length).toBeLessThanOrEqual(1);
     });
   });
 });

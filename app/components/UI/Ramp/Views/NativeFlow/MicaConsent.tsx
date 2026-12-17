@@ -325,7 +325,7 @@ const MicaConsent = (): React.JSX.Element => {
         </TouchableOpacity>
 
         {isDetailsExpanded && (
-          <Box style={styles.userDataBox} twClassName="rounded-lg">
+          <Box style={styles.userDataBox} className="rounded-lg">
             {userDetails ? (
               userDataRows.map(({ label, value }) => (
                 <Text
@@ -374,13 +374,13 @@ const MicaConsent = (): React.JSX.Element => {
         <Checkbox
           isSelected={dataProcessingConsent}
           onChange={setDataProcessingConsent}
-          twClassName="items-start"
+          className="items-start"
           testID="mica-consent-data-processing-checkbox"
           accessibilityLabel={strings(
             'deposit.mica_consent.data_processing_consent',
           )}
           label={
-            <Text variant={TextVariant.BodyMd} twClassName="ml-3 flex-1">
+            <Text variant={TextVariant.BodyMd} className="ml-3 flex-1">
               {strings('deposit.mica_consent.data_processing_consent')}
             </Text>
           }
@@ -389,7 +389,7 @@ const MicaConsent = (): React.JSX.Element => {
         <Checkbox
           isSelected={termsAndPrivacyConsent}
           onChange={setTermsAndPrivacyConsent}
-          twClassName="items-start"
+          className="items-start"
           testID="mica-consent-terms-checkbox"
           accessibilityLabel={[
             strings('deposit.mica_consent.terms_consent_prefix'),
@@ -398,7 +398,7 @@ const MicaConsent = (): React.JSX.Element => {
             strings('deposit.mica_consent.privacy_link_text'),
           ].join(' ')}
           label={
-            <Text variant={TextVariant.BodyMd} twClassName="ml-3 flex-1">
+            <Text variant={TextVariant.BodyMd} className="ml-3 flex-1">
               {strings('deposit.mica_consent.terms_consent_prefix')}{' '}
               <TextButton
                 variant={TextVariant.BodyMd}

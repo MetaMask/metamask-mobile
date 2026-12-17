@@ -303,6 +303,7 @@ export const buildPredictNextIntegrationHarness = (
       baseUrl: 'https://predict.example/',
       clientVersion: '1.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: getBearerTokenMock,
       signRead: async ({ method, path, query }) => ({
@@ -387,6 +388,7 @@ export const buildPredictNextIntegrationHarness = (
     messenger: marketDataMessenger,
     marketData: adapter.marketData,
     venueId: adapter.venueId,
+    getBearerToken: getBearerTokenMock,
     policyOptions,
   });
   const portfolioService = new PredictPortfolioService({
@@ -407,12 +409,19 @@ export const buildPredictNextIntegrationHarness = (
   const liveDataService = new PredictLiveDataService({
     messenger: liveDataMessenger,
     venueId: adapter.venueId,
-    resolveEvent: (venueId, eventId) =>
-      liveDataInitMessenger.call(
-        'PredictMarketDataService:getEvent',
-        venueId,
-        eventId,
-      ),
+    resolveEvent: (venueId, eventId, options) =>
+      options
+        ? liveDataInitMessenger.call(
+            'PredictMarketDataService:getEvent',
+            venueId,
+            eventId,
+            options,
+          )
+        : liveDataInitMessenger.call(
+            'PredictMarketDataService:getEvent',
+            venueId,
+            eventId,
+          ),
     createClient: ({ onGameUpdate, onQuoteUpdate }) =>
       new PredictLiveDataClient({
         baseUrl: 'https://predict.example/',

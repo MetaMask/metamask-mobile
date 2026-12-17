@@ -49,6 +49,7 @@ export const useSocialTermsGate = ({
     (gate: SocialGate, onAccepted?: () => void): boolean => {
       const isAccepted = ensureSocialTermsAccepted(navigation.navigate, {
         trigger: gate.trigger,
+        targetUsername: gate.targetUsername,
         onAccepted,
         runNavigation,
       });

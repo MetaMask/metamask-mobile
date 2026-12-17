@@ -70,6 +70,7 @@ import {
 } from '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance';
 import { formatAddress, toChecksumAddress } from '../../../../util/address';
 import ReactQueryService from '../../../../core/ReactQueryService';
+import Engine from '../../../../core/Engine';
 import { QUOTE_TOKENS_QUERY_KEY } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
 
 const SOLANA_MAINNET = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
@@ -209,6 +210,61 @@ describeForPlatforms('TokenDetailsV1', () => {
     expect(performance.getByText('-0.50%')).toBeOnTheScreen();
     expect(performance.getByText('+3.00%')).toBeOnTheScreen();
     expect(performance.getByText('+12.50%')).toBeOnTheScreen();
+  });
+
+  it('shows live launchpad liquidity and holders in the stat bar while Security keeps fetched holders', async () => {
+    const subscribe = Engine.controllerMessenger
+      .subscribe as unknown as jest.Mock;
+    subscribe.mockClear();
+    const { findByTestId, getByTestId } = renderTokenDetailsV1View();
+    expect(
+      await findByTestId(
+        StatBarSelectors.value(TokenStatKey.Liquidity),
+        {},
+        FIND_TIMEOUT,
+      ),
+    ).toHaveTextContent('$1.2M');
+    await waitFor(() => {
+      expect(subscribe).toHaveBeenCalledWith(
+        'LaunchpadTokenDetailsService:tokenUpdated',
+        expect.any(Function),
+      );
+    });
+    const [, onTokenUpdated] = subscribe.mock.calls.find(
+      ([event]) => event === 'LaunchpadTokenDetailsService:tokenUpdated',
+    ) as [string, (payload: unknown) => void];
+
+    act(() => {
+      onTokenUpdated({
+        channel: `launchpad-tokens.v1.${TOKEN_DETAILS_V1_ASSET_ID}`,
+        events: [
+          {
+            eventType: 'stats',
+            timestamp: 1,
+            assetId: TOKEN_DETAILS_V1_ASSET_ID,
+            liquidity: '3815',
+            holderCount: 69,
+          },
+        ],
+      });
+    });
+
+    expect(
+      getByTestId(StatBarSelectors.value(TokenStatKey.Liquidity)),
+    ).toHaveTextContent('$3.8K');
+    expect(
+      getByTestId(StatBarSelectors.value(TokenStatKey.Holders)),
+    ).toHaveTextContent('69');
+
+    await userEvent.press(getByTestId(SecurityPillSelectors.PILL));
+
+    expect(
+      await findByTestId(
+        SecurityTabSelectors.rowValue(TokenStatKey.Holders),
+        {},
+        FIND_TIMEOUT,
+      ),
+    ).toHaveTextContent('8.4K');
   });
 
   it('opens Security from the verdict and shows Blockaid checks, ignoring pool holders', async () => {
@@ -492,7 +548,7 @@ describeForPlatforms('TokenDetailsV1', () => {
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
     expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
     expect(queryByTestId(TokenDetailsIds.tab('holders'))).not.toBeOnTheScreen();
-    expect(queryByTestId(StatBarSelectors.BAR)).not.toBeOnTheScreen();
+    expect(getByTestId(StatBarSelectors.BAR)).toBeOnTheScreen();
 
     fireEvent(slot, 'layout', {
       nativeEvent: { layout: { x: 0, y: 420, width: 390, height: 48 } },

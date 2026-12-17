@@ -1,9 +1,10 @@
 import '../../../../../tests/component-view/mocks';
 import React from 'react';
-import { Platform, Switch } from 'react-native';
+import { Alert, Platform, Switch } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import {
+  getRouteProbeTestId,
   renderComponentViewScreen,
   renderScreenWithRoutes,
 } from '../../../../../tests/component-view/render';
@@ -20,6 +21,7 @@ import {
 } from '../../../../../tests/component-view/helpers/notificationSettings';
 import { getSwitchValue } from '../../../../../tests/component-view/helpers/switch';
 import NotificationsSettings from './';
+import { FeatureNotificationsGate } from './FeatureNotificationsGate';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 import Engine from '../../../../core/Engine';
 import Routes from '../../../../constants/navigation/Routes';
@@ -144,6 +146,70 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
+
+  describe.each([true, false])(
+    'price alert permissions with master enabled: %s',
+    (notificationsEnabled) => {
+      const modalId = getRouteProbeTestId(Routes.MODAL.ROOT_MODAL_FLOW);
+      const PriceAlertGate = () => (
+        <FeatureNotificationsGate feature="priceAlerts" />
+      );
+      const renderGate = () =>
+        renderScreenWithRoutes(
+          PriceAlertGate,
+          { name: Routes.CREATE_PRICE_ALERT },
+          [{ name: Routes.MODAL.ROOT_MODAL_FLOW }],
+          { state: buildNotificationsState({ notificationsEnabled }) },
+        );
+
+      it('requests push permission once when the OS can prompt', async () => {
+        setPushPermissionStatus(
+          Platform.OS === 'android'
+            ? AuthorizationStatus.DENIED
+            : AuthorizationStatus.NOT_DETERMINED,
+        );
+        if (Platform.OS === 'android') {
+          jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+        }
+        const request = jest.spyOn(NotificationService, 'getAllPermissions');
+
+        const { queryAllByTestId } = renderGate();
+
+        await waitFor(() => {
+          expect(request).toHaveBeenCalledWith(true);
+          expect(queryAllByTestId(modalId)).toHaveLength(
+            notificationsEnabled ? 0 : 1,
+          );
+        });
+        expect(request).toHaveBeenCalledTimes(1);
+      });
+
+      it('offers Settings once when the OS requires manual permission', async () => {
+        setPushPermissionStatus(AuthorizationStatus.DENIED);
+        if (Platform.OS === 'android') {
+          jest.spyOn(Platform, 'Version', 'get').mockReturnValue(32);
+        }
+        const settingsAlert = jest
+          .spyOn(Alert, 'alert')
+          .mockImplementation(jest.fn());
+
+        const { queryAllByTestId } = renderGate();
+
+        await waitFor(() => {
+          expect(queryAllByTestId(modalId)).toHaveLength(
+            notificationsEnabled ? 0 : 1,
+          );
+          expect(settingsAlert).toHaveBeenCalledWith(
+            strings('notifications.prompt_title'),
+            strings('notifications.prompt_desc'),
+            expect.any(Array),
+            expect.any(Object),
+          );
+        });
+        expect(settingsAlert).toHaveBeenCalledTimes(1);
+      });
+    },
+  );
 
   it('renders notification sections when notifications are enabled', async () => {
     const { getByTestId, getByText, findAllByText, findByText } =

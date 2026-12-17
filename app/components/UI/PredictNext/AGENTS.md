@@ -32,6 +32,8 @@ Read, in order:
 
 Proposed ADRs and doc examples are working direction, not accepted contracts. Report conflicts instead of silently choosing a side.
 
+For Kalshi deposit key changes, follow the [rotation and revocation runbook](docs/runbooks/kalshi-key-rotation.md).
+
 ## Working conventions
 
 - Issues and PRDs live in Consensys Jira (`https://consensyssoftware.atlassian.net`, project `PRED`).

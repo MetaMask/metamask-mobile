@@ -3,7 +3,7 @@ import { strings } from '../../../../../locales/i18n';
 import { describeKalshiError } from './kalshiErrors';
 
 /** Where a Kalshi code was going. */
-export type KalshiCodeChannel = 'email' | 'phone';
+export type KalshiCodeChannel = 'email' | 'phone' | 'vendor_mfa';
 
 /**
  * Sends a Kalshi code. On failure, shows a dialog whose Try again resends.

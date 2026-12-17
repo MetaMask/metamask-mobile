@@ -1,5 +1,8 @@
 import type { CaipChainId } from '@metamask/utils';
-import { isMoneyAccountEntry } from './isMoneyAccountEntry';
+import {
+  isMoneyAccountEntry,
+  isMoneyAccountFundingToken,
+} from './isMoneyAccountEntry';
 import type { VedaTokenConfig } from './vedaToken';
 
 const MONAD_CAIP: CaipChainId = 'eip155:143';
@@ -73,6 +76,56 @@ describe('isMoneyAccountEntry', () => {
         {
           address: '0x0000000000000000000000000000000000000001',
           caipChainId: MONAD_CAIP,
+        },
+        makeVedaConfig(),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('isMoneyAccountFundingToken', () => {
+  it('returns true when the token is flagged as a Money Account entry', () => {
+    expect(
+      isMoneyAccountFundingToken(
+        {
+          address: '0x0000000000000000000000000000000000000001',
+          caipChainId: 'eip155:1',
+          isMoneyAccountEntry: true,
+        },
+        null,
+      ),
+    ).toBe(true);
+  });
+
+  it('returns true when the token matches the VEDA config without the flag', () => {
+    expect(
+      isMoneyAccountFundingToken(
+        { address: VEDA_ADDRESS, caipChainId: MONAD_CAIP, symbol: 'USDC' },
+        makeVedaConfig(),
+      ),
+    ).toBe(true);
+  });
+
+  it('returns true when the symbol is veda on the VEDA chain', () => {
+    expect(
+      isMoneyAccountFundingToken(
+        {
+          address: '0x0000000000000000000000000000000000000001',
+          caipChainId: MONAD_CAIP,
+          symbol: 'VEDA',
+        },
+        makeVedaConfig(),
+      ),
+    ).toBe(true);
+  });
+
+  it('returns false for an unrelated token', () => {
+    expect(
+      isMoneyAccountFundingToken(
+        {
+          address: '0x0000000000000000000000000000000000000001',
+          caipChainId: 'eip155:59144',
+          symbol: 'USDC',
         },
         makeVedaConfig(),
       ),

@@ -18,6 +18,8 @@ import {
 import { PREDICT_THE_PITCH_PREDICT_CAMPAIGN } from '../../utils/predictCampaignConstants';
 import CampaignOptInCta, { CAMPAIGN_CTA_TEST_IDS } from './CampaignOptInCta';
 import { getCampaignStatus } from './CampaignTile.utils';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 
 /** "Predict now": Predict Home, scoped to the campaign's Venue. */
 const PREDICT_NOW_INTENT: PredictIntent = {
@@ -39,6 +41,7 @@ const PredictThePitchCampaignCTA: React.FC<PredictThePitchCampaignCTAProps> = ({
   participantStatus,
 }) => {
   const { openPredict, canOpenPredict } = usePredictEntryActions();
+  const analytics = useAnalytics();
   const isPredictAvailable = usePredictAvailability();
   const isPredictEligible = usePredictCampaignEligibility(
     PREDICT_THE_PITCH_PREDICT_CAMPAIGN,
@@ -48,8 +51,17 @@ const PredictThePitchCampaignCTA: React.FC<PredictThePitchCampaignCTAProps> = ({
   const isOptedIn = participantStatus.status?.optedIn === true;
 
   const navigateToPredict = useCallback(() => {
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED)
+        .addProperties({
+          button_type: 'predict_the_pitch_campaign_predict_now',
+          campaign_id: campaign.id,
+        })
+        .build(),
+    );
     openPredict(PREDICT_NOW_INTENT);
-  }, [openPredict]);
+  }, [analytics, campaign.id, openPredict]);
 
   if (!isLoading && campaignStatus === 'active' && isOptedIn) {
     // Absent, not disabled, while the campaign's Venue is not active.

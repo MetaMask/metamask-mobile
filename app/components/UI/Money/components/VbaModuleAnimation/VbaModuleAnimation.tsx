@@ -91,7 +91,11 @@ interface VbaModuleAnimationProps {
    * past the box. The host decides what to crop.
    */
   artboardScale?: number;
-  /** Wait before the animation starts, for example while a screen fades in. */
+  /**
+   * Wait before the animation starts, for example while a screen fades in.
+   * Delays the `intro` trigger in `splash` mode. In `banner` mode the entrance
+   * starts when the view mounts, so this only delays the tilt and the reveal.
+   */
   playDelayMs?: number;
   testID?: string;
 }
@@ -149,60 +153,44 @@ const getVbaPlaybackState = ({
   };
 };
 
-const prepareVbaRiveView = async ({
-  viewRef,
-  instance,
-  isBanner,
-}: {
-  viewRef: RiveViewRef;
-  instance: ViewModelInstance;
-  isBanner: boolean;
-}): Promise<void> => {
-  await viewRef.awaitViewReady();
-  await viewRef.reset();
-  viewRef.bindViewModelInstance(instance);
-  if (isBanner) {
-    setParallaxRestPose(instance);
-  }
-  await viewRef.play();
-};
-
-const activatePreparedVbaRiveView = ({
-  instance,
-  isBanner,
-  setIsBound,
-}: {
-  instance: ViewModelInstance;
-  isBanner: boolean;
-  setIsBound: (bound: boolean) => void;
-}): void => {
-  if (isBanner) {
-    setIsBound(true);
-    return;
-  }
+const startVbaIntro = (
+  viewRef: RiveViewRef,
+  instance: ViewModelInstance,
+): void => {
   const trigger = instance.triggerProperty(VBA_MODULE_TRIGGER_INTRO);
   if (trigger) {
     trigger.trigger();
   } else {
     log('Intro skipped: trigger property not found');
   }
+  // Wakes a state machine that settled while waiting for the trigger.
+  // playIfNeeded() reads isPlaying off the main thread and can skip it.
+  viewRef.play().catch((error: unknown): void => {
+    log(`Intro play failed: ${String(error)}`);
+  });
 };
 
 /**
  * Bank-and-coins hero from `vbas_module_v1.riv`.
  *
- * A state machine only advances once it is bound to its view model, and
- * `reset()` drops the binding, so the sequence is: wait for the native view,
- * reset, bind the instance again, play. The view stays invisible until a few
- * frames after that, so the design-time pose (the finished entrance) never
+ * The instance is bound by `RiveView` itself (`dataBind` with `autoPlay`)
+ * when the native view is configured, so the state machine starts bound.
+ * There is no reset-bind-play sequence: on Android `reset()` reloads the
+ * first artboard with no state machine and drops the binding. A replay
+ * remounts the view instead. The view stays invisible until a few frames
+ * after it starts, so the design-time pose (the finished entrance) never
  * flashes.
  *
+ * The view mounts only once the host screen has been focused, so a screen
+ * that mounts covered does not play the entrance offscreen. Each later focus
+ * remounts it to replay the entrance; the first focus does not.
+ *
  * `banner` runs `ParallaxInteraction` alone. Its state machine plays the
- * entrance when it starts and then eases into the live `xValue` / `yValue`
- * pose, so there is no trigger to fire and nothing to hand over. Tilt writes
- * begin as soon as the instance is bound. `splash` runs `Intro`, whose entrance
- * starts when the `intro` trigger fires on the bound instance. Both replay each
- * time the screen regains focus.
+ * entrance as soon as the view mounts and then eases into the live
+ * `xValue` / `yValue` pose, so there is no trigger to fire and nothing to
+ * hand over. The instance is put at the rest pose before each mount, and tilt
+ * writes begin after `playDelayMs`. `splash` runs `Intro`, whose entrance
+ * starts when the `intro` trigger fires after `playDelayMs`.
  */
 const VbaModuleAnimation = ({
   mode,
@@ -218,14 +206,33 @@ const VbaModuleAnimation = ({
   const isFocused = useIsFocused();
   const [hasRiveError, setHasRiveError] = useState(false);
   const [introStarted, setIntroStarted] = useState(false);
-  // True once the instance is bound to a playing state machine.
+  // True once the start delay has passed on a ready view; gates the tilt.
   const [isBound, setIsBound] = useState(false);
+  // Used as the RiveView key: bumping it remounts the view to replay.
   const [replayKey, setReplayKey] = useState(0);
+  const [hasFocusedOnce, setHasFocusedOnce] = useState(isFocused);
+  const [wasFocused, setWasFocused] = useState(isFocused);
+  // Set on a focus return until the rest pose is written and the view
+  // remounted, so the old view is not started again in the meantime.
+  const [isReplayPending, setIsReplayPending] = useState(false);
+  if (isFocused !== wasFocused) {
+    setWasFocused(isFocused);
+    if (isFocused && hasFocusedOnce) {
+      setIsReplayPending(true);
+      setIntroStarted(false);
+    } else if (isFocused) {
+      setHasFocusedOnce(true);
+    }
+  }
 
   const isBanner = mode === 'banner';
   const isLowHardware = useMemo(() => getHardwareTier() === 'LOW', []);
-  // Latched when the view stays pending past RIVE_LOAD_TIMEOUT_MS.
-  const [hasLoadTimedOut, setHasLoadTimedOut] = useState(false);
+  // Set when the view stays pending past RIVE_LOAD_TIMEOUT_MS. Scoped to the
+  // replay: the next focus return gets its own attempt.
+  const [timedOutReplayKey, setTimedOutReplayKey] = useState<number | null>(
+    null,
+  );
+  const hasLoadTimedOut = timedOutReplayKey === replayKey;
   const shouldLoadRiveFile = reduceMotion === false && !isLowHardware;
   // Pass undefined when animation cannot run so the 1.1 MB .riv is not decoded.
   // useRiveFile(undefined) reports a "No Rive file input provided." error, so
@@ -256,6 +263,8 @@ const VbaModuleAnimation = ({
     artboardName: VBA_MODULE_ARTBOARD_PARALLAX,
     enabled: wantsTilt,
     shapeTilt,
+    // RiveView binds the instance when it mounts, before any effect runs.
+    onInit: setParallaxRestPose,
   });
   const { instance: introInstance } = useViewModelInstance(introFile, {
     viewModelName: VBA_MODULE_VIEW_MODEL_INTRO,
@@ -263,82 +272,82 @@ const VbaModuleAnimation = ({
   });
   const instance = isBanner ? tiltInstance : introInstance;
 
-  const isViewMounted = Boolean(activeRiveFile && instance);
+  const isViewMounted = Boolean(hasFocusedOnce && activeRiveFile && instance);
+  // The mode is part of the key: an artboard swapped in place keeps the
+  // binding made for the previous artboard.
+  const viewKey = `${mode}-${replayKey}`;
   // Non-null only once the mounted native view resolves awaitViewReady.
-  const view = useMountedRiveView({ isMounted: isViewMounted });
+  const view = useMountedRiveView({
+    isMounted: isViewMounted,
+    viewKey,
+  });
   const isViewReady = Boolean(isViewMounted && view.riveViewRef);
 
-  const isLoadPending = animate && !isViewReady;
+  const isLoadPending = animate && isFocused && !isViewReady;
   useEffect(() => {
     if (!isLoadPending) {
       return undefined;
     }
     const timeout = setTimeout(
-      () => setHasLoadTimedOut(true),
+      () => setTimedOutReplayKey(replayKey),
       RIVE_LOAD_TIMEOUT_MS,
     );
     return (): void => clearTimeout(timeout);
-  }, [isLoadPending]);
+  }, [isLoadPending, replayKey]);
 
-  // Back to the start each time the host screen gains focus (the banner on
-  // every visit to Money, the splash each time it opens).
+  // Back to the start each time the host screen regains focus (the banner on
+  // every return to Money). The banner instance is rebound by the new view
+  // as it mounts, so it is put at rest first.
   useEffect(() => {
-    if (!isFocused) {
+    if (!isReplayPending) {
       return;
     }
-    setIntroStarted(false);
+    if (isBanner && instance) {
+      setParallaxRestPose(instance);
+    }
+    setIsReplayPending(false);
     setReplayKey((key) => key + 1);
-  }, [isFocused]);
+  }, [instance, isBanner, isReplayPending]);
 
   const viewRef = view.riveViewRef;
   useEffect(() => {
-    if (!isViewReady || !isFocused || !viewRef || !instance) {
+    if (
+      !isViewReady ||
+      !isFocused ||
+      isReplayPending ||
+      !viewRef ||
+      !instance
+    ) {
       return undefined;
     }
-    let cancelled = false;
     let revealTimer: ReturnType<typeof setTimeout> | undefined;
     setIntroStarted(false);
 
     const startTimer = setTimeout(() => {
-      const run = async (): Promise<void> => {
-        try {
-          await prepareVbaRiveView({ viewRef, instance, isBanner });
-        } catch (error) {
-          log(`Animation preparation failed: ${String(error)}`);
-          // Revealing a view that is not bound and playing would show the
-          // design-time pose.
-          if (!cancelled) {
-            setHasRiveError(true);
-          }
-          return;
-        }
-        if (cancelled) {
-          return;
-        }
-        activatePreparedVbaRiveView({ instance, isBanner, setIsBound });
-        revealTimer = setTimeout(
-          () => setIntroStarted(true),
-          VBA_MODULE_INTRO_REVEAL_DELAY_MS,
-        );
-      };
-      run().catch((error: unknown): void => {
-        log(`Animation run failed: ${String(error)}`);
-      });
+      if (isBanner) {
+        setIsBound(true);
+      } else {
+        startVbaIntro(viewRef, instance);
+      }
+      revealTimer = setTimeout(
+        () => setIntroStarted(true),
+        VBA_MODULE_INTRO_REVEAL_DELAY_MS,
+      );
     }, playDelayMs);
 
     return (): void => {
-      cancelled = true;
       setIsBound(false);
       clearTimeout(startTimer);
       if (revealTimer) {
         clearTimeout(revealTimer);
       }
     };
-    // replayKey: replay on every focus.
+    // replayKey: each replay mounts a new view, started on its own.
   }, [
     instance,
     isBanner,
     isFocused,
+    isReplayPending,
     isViewReady,
     playDelayMs,
     replayKey,
@@ -400,6 +409,7 @@ const VbaModuleAnimation = ({
       {isViewMounted && activeRiveFile && instance && (
         <Box style={[StyleSheet.absoluteFill, styles.centeredLayer]}>
           <RiveView
+            key={viewKey}
             hybridRef={view.hybridRef}
             file={activeRiveFile}
             artboardName={VBA_ARTBOARD_BY_MODE[mode]}

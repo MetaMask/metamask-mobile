@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "app/component-library/components/Toast/Toast.styles.ts": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 2
-    }
-  },
   "app/components/Approvals/SnapAccountCustomNameApproval/SnapAccountCustomNameApproval.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
@@ -81,12 +76,12 @@
   },
   "app/components/UI/ActivityListItemRow/ActivityListItemRow.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/AssetOverview/PriceChart/PriceChart.styles.tsx": {
@@ -131,7 +126,7 @@
   },
   "app/components/UI/Bridge/components/TokenInputArea/index.tsx": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 6
+      "count": 5
     }
   },
   "app/components/UI/Bridge/components/TokenSelectorItem.tsx": {
@@ -182,11 +177,6 @@
   "app/components/UI/CollectibleDetectionModal/index.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1
-    }
-  },
-  "app/components/UI/CollectibleOverview/index.js": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 3
     }
   },
   "app/components/UI/ConnectHeader/index.tsx": {
@@ -329,11 +319,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Perps/Views/PerpsAdjustMarginView/PerpsAdjustMarginView.tsx": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/Views/PerpsHeroCardView/PerpsHeroCardView.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
@@ -429,22 +414,12 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/Views/PerpsSelectAdjustMarginActionView/PerpsSelectAdjustMarginActionView.view.test.tsx": {
-    "component-view/no-clear-all-mocks-without-reset": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/Views/PerpsSelectModifyActionView/PerpsSelectModifyActionView.view.test.tsx": {
     "component-view/no-clear-all-mocks-without-reset": {
       "count": 1
     }
   },
   "app/components/UI/Perps/Views/PerpsSelectOrderTypeView/PerpsSelectOrderTypeView.view.test.tsx": {
-    "component-view/no-clear-all-mocks-without-reset": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsSelectProviderView/PerpsSelectProviderView.view.test.tsx": {
     "component-view/no-clear-all-mocks-without-reset": {
       "count": 1
     }
@@ -643,11 +618,6 @@
     }
   },
   "app/components/UI/Ramp/Aggregator/components/SkeletonText.tsx": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 4
-    }
-  },
-  "app/components/UI/Ramp/Aggregator/components/modals/Modal.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 4
     }

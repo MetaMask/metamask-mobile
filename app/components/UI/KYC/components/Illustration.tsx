@@ -15,10 +15,11 @@ export const KycIllustrationSource = {
  */
 const KycIllustration = ({
   source,
-  twClassName = 'h-[88px] w-[127px]',
+  className = 'h-[88px] w-[127px]',
 }: {
   source: ImageSourcePropType;
-  twClassName?: string;
+  /** Tailwind classes for the illustration. Defaults to `h-[88px] w-[127px]`. */
+  className?: string;
 }) => {
   const tw = useTailwind();
 
@@ -27,7 +28,7 @@ const KycIllustration = ({
       source={source}
       resizeMode="contain"
       accessibilityIgnoresInvertColors
-      style={tw.style(twClassName)}
+      style={tw.style(className)}
     />
   );
 };

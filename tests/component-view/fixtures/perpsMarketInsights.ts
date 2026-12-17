@@ -93,11 +93,20 @@ export function setupPerpsMarketInsightsEngineMock(
   (
     Engine as unknown as {
       context: {
-        RampsController?: { setSelectedToken: jest.Mock };
+        RampsController?: {
+          setSelectedToken: jest.Mock;
+          getCanonicalAssetId: jest.Mock;
+        };
       };
     }
   ).context.RampsController = {
     setSelectedToken: jest.fn(),
+    // Pure catalog read used by the unified buy gate (useRampNavigation). The
+    // default returns `undefined` ("catalog not loaded"), which matches these
+    // tests where the Redux ramps catalog is empty — the gate then falls back
+    // to the raw intent id. Without this stub the buy flow throws, since this
+    // fixture replaces the whole RampsController mock.
+    getCanonicalAssetId: jest.fn(),
   };
 }
 

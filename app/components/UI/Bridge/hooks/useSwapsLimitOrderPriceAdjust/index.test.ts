@@ -524,6 +524,24 @@ describe('useSwapsLimitOrderPriceAdjust', () => {
       });
     });
 
+    it('keeps the market comparison object stable across rerenders when the displayed comparison is unchanged', () => {
+      const { result, rerender } = renderPriceAdjustHook();
+
+      act(() => {
+        result.current.handlePercentPress(5);
+      });
+
+      const firstComparison = result.current.marketComparison;
+      expect(firstComparison).toEqual({
+        label: '(-5.00% from market)',
+        isNegative: true,
+      });
+
+      rerender({ destToken, sourceToken });
+
+      expect(result.current.marketComparison).toBe(firstComparison);
+    });
+
     it('seeds the limit price from the market rate on mount, but does not keep following it', () => {
       const { result, rerender } = renderPriceAdjustHook();
 

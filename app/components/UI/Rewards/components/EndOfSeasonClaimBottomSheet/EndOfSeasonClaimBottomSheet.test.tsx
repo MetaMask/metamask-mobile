@@ -699,6 +699,7 @@ describe('EndOfSeasonClaimBottomSheet', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
         newTabUrl: testUrl,
         timestamp: expect.any(Number),
+        fromRewards: true,
       });
     });
 
@@ -725,6 +726,7 @@ describe('EndOfSeasonClaimBottomSheet', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
         newTabUrl: testUrl,
         timestamp: expect.any(Number),
+        fromRewards: true,
       });
     });
 

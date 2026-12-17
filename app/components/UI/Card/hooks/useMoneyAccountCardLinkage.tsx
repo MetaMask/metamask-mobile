@@ -10,7 +10,9 @@ import {
   ToastSeverity,
 } from '@metamask/design-system-react-native';
 import type { MoneyAccount } from '@metamask/money-account-controller';
+import type { SubscriptionStatus } from '@metamask/subscription-controller';
 import Engine from '../../../../core/Engine';
+import type { CardOrangeWork } from '../../../../core/Engine/controllers/card-controller/cardOrangeWork';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 import Logger from '../../../../util/Logger';
@@ -115,6 +117,13 @@ export interface LinkFlowOrigin {
 export interface ConfirmLinkInBackgroundOptions {
   delegationAmountHuman?: string;
   entrypoint?: CardEntryPoint | string;
+  /**
+   * When set, this submission is new Orange work. It starts only when the
+   * remote flags and card-api both admit it. Standard links omit this.
+   */
+  orangeWork?: CardOrangeWork;
+  /** Checkout status required for a premium-only approval. */
+  subscriptionStatus?: SubscriptionStatus;
   /**
    * Delay every toast until this resolves. Nothing shows before then,
    * including a failed precondition. On resolve, a link that is still running
@@ -605,6 +614,21 @@ export const useMoneyAccountCardLinkage = ({
 
   const confirmLinkInBackground = useCallback(
     async (options?: ConfirmLinkInBackgroundOptions): Promise<boolean> => {
+      if (options?.orangeWork) {
+        try {
+          const allowed =
+            await Engine.context.CardController.resolveCardOrangeWork({
+              work: options.orangeWork,
+              subscriptionStatus: options.subscriptionStatus,
+            });
+          if (!allowed) {
+            return false;
+          }
+        } catch {
+          return false;
+        }
+      }
+
       const entrypoint =
         options?.entrypoint ?? CardEntryPoint.MONEY_LINK_CARD_SHEET;
       const isRevoke =

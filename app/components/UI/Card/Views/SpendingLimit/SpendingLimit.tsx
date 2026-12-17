@@ -389,36 +389,38 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
             onPress={handleOtherSelect}
           />
 
-          {/* Spending limit row */}
-          <TouchableOpacity
-            onPress={handleLimitSelect}
-            activeOpacity={0.7}
-            testID={SpendingLimitSelectors.SPENDING_LIMIT_ROW}
-          >
-            <Box className="flex-row items-center p-4">
-              <Text
-                variant={TextVariant.BodyMd}
-                className="flex-1 text-text-alternative"
-              >
-                {strings('card.card_spending_limit.restricted_limit_title')}
-              </Text>
-              <Box className="min-w-0 shrink flex-row items-center gap-2">
+          {/* Money Account delegations always use full access. */}
+          {!isMoneyAccountSource && !isMoneyAccountLocked && (
+            <TouchableOpacity
+              onPress={handleLimitSelect}
+              activeOpacity={0.7}
+              testID={SpendingLimitSelectors.SPENDING_LIMIT_ROW}
+            >
+              <Box className="flex-row items-center p-4">
                 <Text
                   variant={TextVariant.BodyMd}
-                  className="shrink self-center font-medium text-text-default"
-                  numberOfLines={1}
+                  className="flex-1 text-text-alternative"
                 >
-                  {spendingLimitLabel}
+                  {strings('card.card_spending_limit.restricted_limit_title')}
                 </Text>
-                <Icon
-                  name={IconName.ArrowDown}
-                  size={IconSize.Md}
-                  color={IconColor.IconDefault}
-                  style={tw.style('self-center shrink-0')}
-                />
+                <Box className="min-w-0 shrink flex-row items-center gap-2">
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    className="shrink self-center font-medium text-text-default"
+                    numberOfLines={1}
+                  >
+                    {spendingLimitLabel}
+                  </Text>
+                  <Icon
+                    name={IconName.ArrowDown}
+                    size={IconSize.Md}
+                    color={IconColor.IconDefault}
+                    style={tw.style('self-center shrink-0')}
+                  />
+                </Box>
               </Box>
-            </Box>
-          </TouchableOpacity>
+            </TouchableOpacity>
+          )}
         </Box>
 
         {canShowMoneyAccountCta && (

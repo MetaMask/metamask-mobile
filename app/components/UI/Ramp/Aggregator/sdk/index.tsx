@@ -14,7 +14,7 @@ import {
   CryptoCurrency,
   Payment,
   Environment,
-} from '@consensys/on-ramp-sdk';
+} from '@metamask/money-mvmt-sdk';
 import { getSdkEnvironment } from './getSdkEnvironment';
 import { getCaipChainIdFromCryptoCurrency } from '../utils';
 
@@ -53,6 +53,7 @@ if (Device.isAndroid()) {
 export const SDK = OnRampSdk.create(environment, context, {
   verbose: isDevelopment,
   locale: I18n.locale,
+  domain: 'io',
 });
 
 interface RampSDKConfig {

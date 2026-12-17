@@ -26,7 +26,7 @@ interface UseSitesDataResult {
   sites: SiteData[];
   isLoading: boolean;
   error: Error | null;
-  refetch: () => void;
+  refetch: () => Promise<void>;
 }
 
 // Module-level cache so fetched sites persist across mounts
@@ -190,9 +190,9 @@ export const useSitesData = (searchQuery?: string): UseSitesDataResult => {
   }, [fetchSites]);
 
   // refetch always bypasses the cache
-  const refetch = useCallback(() => {
+  const refetch = useCallback(async () => {
     clearSitesCache();
-    fetchSites();
+    return fetchSites();
   }, [fetchSites]);
 
   // Filter sites locally based on search query

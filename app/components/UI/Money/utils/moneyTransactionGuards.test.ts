@@ -5,11 +5,14 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import type { Hex } from '@metamask/utils';
+import { StatusTypes } from '@metamask/bridge-controller';
 import {
   MUSD_TOKEN_ADDRESS,
   MUSD_TOKEN_ADDRESS_BY_CHAIN,
 } from '../../Earn/constants/musd';
+import Engine from '../../../../core/Engine';
 import {
+  isBridgeActivity,
   isFiatMoneyDeposit,
   isMembershipTopUpTx,
   isMoneyAccountTx,
@@ -25,11 +28,22 @@ import {
   getMMPayChainIds,
   resolveMoneyDepositIntent,
 } from './moneyTransactionGuards';
+import type { BridgeHistoryItem } from '@metamask/bridge-status-controller';
 
 jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectPrimaryMoneyAccount: jest.fn(() => ({
     address: '0x644f0b46dc7f59ca1358f6b60c0fbbbc2b716610',
   })),
+}));
+
+jest.mock('../../../../core/Engine', () => ({
+  context: {
+    BridgeStatusController: {
+      state: {
+        txHistory: {},
+      },
+    },
+  },
 }));
 
 const MONEY_ACCOUNT_ADDRESS = '0x644f0b46dc7f59ca1358f6b60c0fbbbc2b716610';
@@ -45,12 +59,11 @@ const baseTx = {
 const makeTx = (
   type: TransactionType,
   nested?: { type: TransactionType }[],
-): TransactionMeta =>
-  ({
-    ...baseTx,
-    type,
-    nestedTransactions: nested,
-  }) as unknown as TransactionMeta;
+): TransactionMeta => ({
+  ...baseTx,
+  type,
+  nestedTransactions: nested,
+});
 
 describe('nestedTxWithType', () => {
   it('returns nested tx matching the target type', () => {
@@ -124,12 +137,11 @@ describe('isMembershipTopUpTx', () => {
 describe('resolveMoneyDepositIntent', () => {
   const makeDepositTx = (
     metamaskPay?: Record<string, unknown>,
-  ): TransactionMeta =>
-    ({
-      ...baseTx,
-      type: TransactionType.moneyAccountDeposit,
-      metamaskPay,
-    }) as unknown as TransactionMeta;
+  ): TransactionMeta => ({
+    ...baseTx,
+    type: TransactionType.moneyAccountDeposit,
+    metamaskPay,
+  });
 
   it('returns "card" for a fiat on-ramp deposit', () => {
     expect(resolveMoneyDepositIntent(makeDepositTx({ fiat: true }))).toBe(
@@ -248,7 +260,7 @@ describe('isSingleRowMusdMoneyWithdraw', () => {
           tokenAddress: MUSD_TOKEN_ADDRESS,
           chainId: CHAIN_IDS.MONAD,
         },
-      } as TransactionMeta),
+      }),
     ).toBe(true);
   });
 
@@ -260,7 +272,7 @@ describe('isSingleRowMusdMoneyWithdraw', () => {
           tokenAddress: MUSD_TOKEN_ADDRESS,
           chainId: CHAIN_IDS.LINEA_MAINNET,
         },
-      } as TransactionMeta),
+      }),
     ).toBe(true);
   });
 
@@ -272,7 +284,7 @@ describe('isSingleRowMusdMoneyWithdraw', () => {
           tokenAddress: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
           chainId: CHAIN_IDS.LINEA_MAINNET,
         },
-      } as TransactionMeta),
+      }),
     ).toBe(false);
   });
 
@@ -284,7 +296,7 @@ describe('isSingleRowMusdMoneyWithdraw', () => {
           tokenAddress: MUSD_TOKEN_ADDRESS,
           chainId: CHAIN_IDS.MONAD,
         },
-      } as TransactionMeta),
+      }),
     ).toBe(false);
   });
 });
@@ -303,7 +315,7 @@ describe('isMusdRescueSendTx', () => {
           data: '0xa9059cbb',
           value: '0x0',
         },
-      } as TransactionMeta),
+      }),
     ).toBe(true);
   });
 
@@ -376,7 +388,7 @@ describe('isMusdRescueSendTx', () => {
           data: '0xa9059cbb',
           value: '0x0',
         },
-      } as TransactionMeta),
+      }),
     ).toBe(false);
   });
 
@@ -391,7 +403,7 @@ describe('isMusdRescueSendTx', () => {
           data: '0xa9059cbb',
           value: '0x0',
         },
-      } as TransactionMeta),
+      }),
     ).toBe(false);
   });
 });
@@ -445,13 +457,12 @@ const makeServiceTx = (
   type: TransactionType | undefined,
   metamaskPay: Record<string, unknown> | undefined,
   nested?: { type: TransactionType }[],
-): TransactionMeta =>
-  ({
-    ...baseTx,
-    type,
-    metamaskPay,
-    nestedTransactions: nested,
-  }) as unknown as TransactionMeta;
+): TransactionMeta => ({
+  ...baseTx,
+  type,
+  metamaskPay,
+  nestedTransactions: nested,
+});
 
 describe('isPerpsPredictMoneyDeposit', () => {
   it.each([
@@ -589,16 +600,15 @@ describe('getMMPayChainIds', () => {
     chainId: `0x${string}`,
     payChainId: `0x${string}` | undefined,
     isPostQuote: boolean,
-  ): TransactionMeta =>
-    ({
-      ...baseTx,
-      chainId,
-      type: TransactionType.moneyAccountDeposit,
-      metamaskPay:
-        payChainId !== undefined
-          ? { chainId: payChainId, isPostQuote }
-          : undefined,
-    }) as unknown as TransactionMeta;
+  ): TransactionMeta => ({
+    ...baseTx,
+    chainId,
+    type: TransactionType.moneyAccountDeposit,
+    metamaskPay:
+      payChainId !== undefined
+        ? { chainId: payChainId, isPostQuote }
+        : undefined,
+  });
 
   it('returns pay chainId as source and local as destination when isPostQuote is false', () => {
     const tx = makePayTx('0x1', '0x89', false);
@@ -628,5 +638,31 @@ describe('getMMPayChainIds', () => {
 
     expect(result.sourceChainId).toBe(tx.chainId);
     expect(result.destinationChainId).toBe(tx.chainId);
+  });
+});
+
+describe('isBridgeActivity', () => {
+  const batchId = '0xbatch';
+
+  beforeEach(() => {
+    Engine.context.BridgeStatusController.state.txHistory = {};
+  });
+
+  it('returns true when the tx matches a local bridge history item', () => {
+    Engine.context.BridgeStatusController.state.txHistory = {
+      'bridge-1': {
+        depositTxMeta: { batchId },
+        status: {
+          srcChain: { chainId: 1, txHash: '0xabc' },
+          status: StatusTypes.COMPLETE,
+        },
+      } as unknown as BridgeHistoryItem,
+    };
+
+    expect(isBridgeActivity({ ...baseTx, batchId })).toBe(true);
+  });
+
+  it('returns false when no bridge history matches the tx', () => {
+    expect(isBridgeActivity(baseTx)).toBe(false);
   });
 });

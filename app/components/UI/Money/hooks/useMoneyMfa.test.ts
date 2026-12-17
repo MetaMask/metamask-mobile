@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import type { EnrolledCredential } from '@metamask/profile-sync-controller/sdk';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
@@ -83,6 +83,7 @@ jest.mock('../../../../lib/Money/mfa/moneyAccountMigration', () => {
         return () => listeners.delete(listener);
       },
       start: jest.fn(),
+      recheckFailed: jest.fn(async () => false),
       reset: () => setStatus('not_started'),
       setStatusForTest: setStatus,
     },
@@ -873,6 +874,24 @@ describe('useMoneyMfa', () => {
       result.current.refreshCredentials();
 
       expect(mockRefreshEnrolledCredentials).not.toHaveBeenCalled();
+    });
+
+    it('turns 2-step verification on when a failed setup finished on CHOMP', async () => {
+      jest
+        .mocked(moneyAccountMigration.recheckFailed)
+        .mockResolvedValueOnce(true);
+      const { result } = arrange();
+
+      act(() => {
+        result.current.refreshCredentials();
+      });
+
+      await waitFor(() =>
+        expect(moneyMfaStore.getState()).toMatchObject({
+          isMoneyAccountMfaEnabled: true,
+          hasUnseenEnabledConfirmation: true,
+        }),
+      );
     });
   });
 });

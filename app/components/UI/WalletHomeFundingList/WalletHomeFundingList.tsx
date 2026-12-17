@@ -22,6 +22,10 @@ import { suppressWalletHomeOnboardingSteps } from '../../../actions/onboarding';
 import { selectAccountGroupBalanceForEmptyState } from '../../../selectors/assets/balances';
 import { selectSelectedAccountGroupId } from '../../../selectors/multichainAccounts/accountTreeController';
 import useMoneyVaultApy from '../Money/hooks/useMoneyVaultApy';
+import { selectIsMoneyAccountVisible } from '../Money/selectors/visibility';
+import { useIsScreenFocused } from '../../../hooks/useIsScreenFocused';
+import { useNetworkTier } from '../../../hooks/useNetworkTier';
+import { MONEY_VAULT_POLL_DEADLINE } from '../Money/utils/moneyPolling';
 import { isPositiveNumberOrZero } from '../Money/utils/number';
 import { useWalletHomeOnboardingFundStepBalanceGate } from '../WalletHomeOnboardingSteps/useWalletHomeOnboardingFundStepBalanceGate';
 import { WalletHomeFundingListSelectors } from './WalletHomeFundingList.testIds';
@@ -154,7 +158,16 @@ const WalletHomeFundingList = ({
   const accountGroupBalance = useSelector(
     selectAccountGroupBalanceForEmptyState,
   );
-  const { apyPercent, isBaseApyLoading } = useMoneyVaultApy();
+  const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
+  const isFocused = useIsScreenFocused();
+  const networkTier = useNetworkTier();
+  const refetchInterval =
+    isFocused && networkTier !== 'NONE' ? MONEY_VAULT_POLL_DEADLINE : false;
+  const { apyPercent, isBaseApyLoading } = useMoneyVaultApy({
+    enabled: isMoneyAccountVisible,
+    baseVaultRefetchInterval: refetchInterval,
+    positionsRefetchInterval: refetchInterval,
+  });
   const { onReceivePress, onBuyPress } = useWalletHomeFundingListActions();
 
   // Match control: ignore funded flashes while the balance shell is visible.
@@ -172,6 +185,9 @@ const WalletHomeFundingList = ({
 
   useWalletHomeFundingListViewed({ isAwaitingBalance });
 
+  // Match Money tab: hide the Money pitch when the account is not visible.
+  const showMoneyDescription = isMoneyAccountVisible;
+
   if (isAwaitingBalance) {
     return (
       <Box
@@ -185,7 +201,14 @@ const WalletHomeFundingList = ({
       >
         <Box flexDirection={BoxFlexDirection.Column} gap={1}>
           <Skeleton width={220} height={20} className="rounded" />
-          <Skeleton width={180} height={16} className="rounded" />
+          {showMoneyDescription ? (
+            <Skeleton
+              testID={WalletHomeFundingListSelectors.LOADING_SUBTITLE}
+              width={180}
+              height={16}
+              className="rounded"
+            />
+          ) : null}
         </Box>
         <Box flexDirection={BoxFlexDirection.Column} gap={2}>
           <FundingRowSkeleton />
@@ -212,24 +235,26 @@ const WalletHomeFundingList = ({
         >
           {strings('wallet.home_funding_list.title')}
         </Text>
-        <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {hasApy ? (
-            <>
-              {strings('wallet.home_funding_list.subtitle_prefix')}
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.SuccessDefault}
-              >
-                {strings('wallet.home_funding_list.subtitle_apy', {
-                  percentage: apyPercent,
-                })}
-              </Text>
-              {strings('wallet.home_funding_list.subtitle_suffix')}
-            </>
-          ) : (
-            strings('wallet.home_funding_list.subtitle_no_apy')
-          )}
-        </Text>
+        {showMoneyDescription ? (
+          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+            {hasApy ? (
+              <>
+                {strings('wallet.home_funding_list.subtitle_prefix')}
+                <Text
+                  variant={TextVariant.BodyMd}
+                  color={TextColor.SuccessDefault}
+                >
+                  {strings('wallet.home_funding_list.subtitle_apy', {
+                    percentage: apyPercent,
+                  })}
+                </Text>
+                {strings('wallet.home_funding_list.subtitle_suffix')}
+              </>
+            ) : (
+              strings('wallet.home_funding_list.subtitle_no_apy')
+            )}
+          </Text>
+        ) : null}
       </Box>
       <Box flexDirection={BoxFlexDirection.Column} gap={2}>
         <FundingRow

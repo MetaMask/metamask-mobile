@@ -26,6 +26,29 @@ describe('formatAskPrice', () => {
     expect(result).toBe('29¢');
   });
 
+  it('keeps a sub-cent Ask Price above zero as "<1¢"', () => {
+    expect(formatAskPrice('0.003' as PredictDecimal)).toBe('<1¢');
+    expect(formatAskPrice('0.00003' as PredictDecimal)).toBe('<1¢');
+  });
+
+  it('keeps an Ask Price just below 1 as ">99¢"', () => {
+    expect(formatAskPrice('0.999' as PredictDecimal)).toBe('>99¢');
+    expect(formatAskPrice('0.995' as PredictDecimal)).toBe('>99¢');
+  });
+
+  it('keeps the whole-cent boundaries as whole cents', () => {
+    expect(formatAskPrice('0.01' as PredictDecimal)).toBe('1¢');
+    expect(formatAskPrice('0.99' as PredictDecimal)).toBe('99¢');
+  });
+
+  it('omits the empty-book Ask Price of 1', () => {
+    expect(formatAskPrice('1' as PredictDecimal)).toBeUndefined();
+  });
+
+  it('omits an Ask Price above 1', () => {
+    expect(formatAskPrice('1.5' as PredictDecimal)).toBeUndefined();
+  });
+
   it('omits a missing Ask Price', () => {
     const result = formatAskPrice();
 

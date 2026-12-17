@@ -8,6 +8,8 @@ import { moneyFormatUsd } from '../utils/moneyFormatFiat';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 import Engine from '../../../../core/Engine';
+import { MONEY_BALANCE_POLL_INTERVAL_MS } from '../constants/polling';
+import type { MoneyRefetchInterval } from '../utils/moneyPolling';
 import { invalidateMoneyAccountBalanceCaches } from '../utils/invalidateMoneyAccountBalanceCaches';
 import {
   FRESH_MONEY_BALANCE_WINDOW_MS,
@@ -23,8 +25,6 @@ import {
   setLastKnownMoneyBalance,
   setMoneyAccountRedeemableRaw,
 } from '../../../../core/redux/slices/moneyBalance';
-
-const DEFAULT_REFETCH_INTERVAL = 30 * 1000; // 30 seconds
 
 /**
  * Fetches the live exchange rate for the mUSD token.
@@ -68,12 +68,12 @@ interface UseMoneyAccountBalanceResult {
 
 interface UseMoneyAccountBalanceOptions {
   enabled?: boolean;
-  refetchInterval?: number;
+  refetchInterval?: MoneyRefetchInterval;
 }
 
 const useMoneyAccountBalance = ({
   enabled = true,
-  refetchInterval = DEFAULT_REFETCH_INTERVAL,
+  refetchInterval = MONEY_BALANCE_POLL_INTERVAL_MS,
 }: UseMoneyAccountBalanceOptions = {}): UseMoneyAccountBalanceResult => {
   const dispatch = useDispatch();
   const moneyAccountAddress = useSelector(selectMoneyAccountDisplayAddress);

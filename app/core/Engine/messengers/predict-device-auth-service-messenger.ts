@@ -11,7 +11,8 @@ type InitActionType =
   | 'AuthenticationController:getSessionProfile'
   | 'AuthenticationController:getState'
   | 'KeyringController:getState'
-  | 'RemoteFeatureFlagController:getState';
+  | 'RemoteFeatureFlagController:getState'
+  | 'RemoteFeatureFlagController:updateRemoteFeatureFlags';
 
 type InitEventType =
   | 'AuthenticationController:profileSignIn'
@@ -54,6 +55,7 @@ export const getPredictDeviceAuthServiceInitMessenger = (
       'AuthenticationController:getState',
       'KeyringController:getState',
       'RemoteFeatureFlagController:getState',
+      'RemoteFeatureFlagController:updateRemoteFeatureFlags',
     ],
     events: [
       'AuthenticationController:profileSignIn',

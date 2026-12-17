@@ -8,7 +8,10 @@ import {
   MOCK_HD_ACCOUNTS,
   MOCK_HD_KEYRING_METADATA,
 } from '../../../selectors/keyringController/testUtils';
-import { KeyringTypes } from '@metamask/keyring-controller';
+import {
+  KeyringControllerErrorMessage,
+  KeyringTypes,
+} from '@metamask/keyring-controller';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
@@ -574,9 +577,7 @@ describe('ImportNewSecretRecoveryPhrase', () => {
     it('displays error when import fails with duplicate account', async () => {
       const mockAlert = jest.spyOn(Alert, 'alert');
       mockImportNewSecretRecoveryPhrase.mockRejectedValueOnce(
-        new Error(
-          'KeyringController - The account you are trying to import is a duplicate',
-        ),
+        new Error(KeyringControllerErrorMessage.DuplicatedAccount),
       );
       mockGetString.mockResolvedValue(valid12WordMnemonic);
 

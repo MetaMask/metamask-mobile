@@ -1,6 +1,5 @@
 import {
   array,
-  boolean,
   coerce,
   defaulted,
   enums,
@@ -21,6 +20,7 @@ import {
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import { PredictError, PredictErrorCode } from '../../errors';
 import { amount, decimal, httpsUrl, timestamp } from './primitives';
+import { tolerantTennis } from './tennis';
 import type {
   FetchFeedParams,
   PredictEvent,
@@ -99,6 +99,7 @@ const gameSchema = object({
   ),
   period: optional(string()),
   clock: optional(string()),
+  tennis: tolerantTennis,
   observedAt: timestamp,
 });
 
@@ -379,7 +380,6 @@ const marketSchema = object({
   result: marketResultSchema,
   group: marketGroupSchema,
   layout: marketLayoutSchema,
-  fractionalTradingEnabled: optional(boolean()),
   imageUrl: marketImageUrlSchema,
   volume: optional(amount),
   volume24h: optional(amount),

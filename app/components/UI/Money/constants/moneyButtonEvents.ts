@@ -22,6 +22,7 @@ export enum MONEY_BUTTON_INTENTS {
   ENABLE_MFA = 'enable_mfa',
   DISABLE_MFA = 'disable_mfa',
   RETRY_MFA_SETUP = 'retry_mfa_setup',
+  REFRESH_DATA = 'refresh_data',
   VIEW_MFA_STATUS = 'view_mfa_status',
 }
 

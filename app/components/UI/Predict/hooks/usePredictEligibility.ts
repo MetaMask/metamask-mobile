@@ -8,6 +8,8 @@ import { RootState } from '../../../../reducers';
 import { PredictEligibility } from '../types';
 import {
   isPolymarketEdgeBlocked,
+  isPredictWalletLocked,
+  isPolymarketUnavailable,
   subscribePolymarketEdgeBlocked,
 } from '../providers/polymarket/edgeBlock';
 
@@ -25,22 +27,13 @@ const FALLBACK_ELIGIBILITY: PredictEligibility = { status: 'checking' };
 // Minimum time between automatic eligibility refreshes (1 minute)
 const DEBOUNCE_INTERVAL_MS = 60_000;
 
-// Delay between completed automatic retries when eligibility is unavailable
-const AUTO_RETRY_INTERVAL_MS = 2_000;
-
-// Maximum number of automatic retry attempts when eligibility is unavailable
-const AUTO_RETRY_MAX_ATTEMPTS = 3;
-
-const isDefinitiveEligibility = (eligibility: PredictEligibility) =>
-  eligibility.status === 'eligible' || eligibility.status === 'ineligible';
-
 const currentEligibility = (): PredictEligibility =>
   Engine.context.PredictController.state?.eligibility ?? FALLBACK_ELIGIBILITY;
 
 /**
  * Singleton manager to coordinate eligibility refreshes across multiple hook instances.
  * This ensures that only one AppState listener is active, only one refresh happens
- * at a time, and unavailable-eligibility recovery uses a single retry cycle.
+ * at a time. The controller owns recovery after a failed check.
  */
 class EligibilityRefreshManager {
   private static instance: EligibilityRefreshManager | null = null;
@@ -49,10 +42,6 @@ class EligibilityRefreshManager {
   private edgeBlockUnsubscribe: (() => void) | null = null;
   private lastRefreshTime = 0;
   private refreshPromise: Promise<PredictEligibility> | null = null;
-  private retryAttemptCount = 0;
-  private retryTimeoutId: ReturnType<typeof setTimeout> | null = null;
-  private retryInFlight = false;
-
   private constructor() {
     // Private constructor for singleton
   }
@@ -94,9 +83,6 @@ class EligibilityRefreshManager {
       DevLogger.log('PredictController: Stopping eligibility refresh manager');
       this.cleanupAppStateListener();
       this.cleanupEdgeBlockListener();
-      this.clearRetryTimer();
-      this.retryAttemptCount = 0;
-      this.retryInFlight = false;
     } else {
       DevLogger.log('PredictController: Listener unregistered', {
         activeListeners: this.activeListeners,
@@ -115,6 +101,11 @@ class EligibilityRefreshManager {
         'PredictController: Refresh already in progress, reusing promise',
       );
       return this.refreshPromise;
+    }
+
+    // The controller handles outage recovery even without a mounted guard.
+    if (isPredictWalletLocked() || (!force && isPolymarketUnavailable())) {
+      return currentEligibility();
     }
 
     // Once an edge block has settled eligibility as `ineligible`, foreground
@@ -146,15 +137,9 @@ class EligibilityRefreshManager {
     this.lastRefreshTime = now;
     const controller = Engine.context.PredictController;
 
-    this.refreshPromise = controller
-      .refreshEligibility()
-      .then((result) => {
-        this.handleCompletedRefresh(result);
-        return result;
-      })
-      .finally(() => {
-        this.refreshPromise = null;
-      });
+    this.refreshPromise = controller.refreshEligibility().finally(() => {
+      this.refreshPromise = null;
+    });
 
     return this.refreshPromise;
   }
@@ -242,13 +227,6 @@ class EligibilityRefreshManager {
     }
   }
 
-  private clearRetryTimer(): void {
-    if (this.retryTimeoutId) {
-      clearTimeout(this.retryTimeoutId);
-      this.retryTimeoutId = null;
-    }
-  }
-
   private startRecoveryIfNeeded(): void {
     const eligibility = currentEligibility();
     if (
@@ -264,119 +242,13 @@ class EligibilityRefreshManager {
       return;
     }
 
-    if (isDefinitiveEligibility(eligibility)) {
-      return;
-    }
-
-    if (eligibility.status === 'checking') {
-      this.refresh(true).catch((error) => {
+    if (eligibility.status === 'checking' && !isPolymarketUnavailable()) {
+      this.refresh().catch((error) => {
         DevLogger.log('PredictController: Initial eligibility refresh failed', {
           error: error instanceof Error ? error.message : 'Unknown',
         });
-        if (this.activeListeners > 0) {
-          this.scheduleAutoRetry(AUTO_RETRY_INTERVAL_MS);
-        }
       });
-      return;
     }
-
-    this.scheduleAutoRetry(0);
-  }
-
-  private handleCompletedRefresh(result: PredictEligibility): void {
-    if (!result) {
-      return;
-    }
-
-    if (isDefinitiveEligibility(result)) {
-      this.retryAttemptCount = 0;
-      this.clearRetryTimer();
-      return;
-    }
-
-    if (this.retryInFlight) {
-      return;
-    }
-
-    this.scheduleAutoRetry(AUTO_RETRY_INTERVAL_MS);
-  }
-
-  private scheduleAutoRetry(delayMs: number): void {
-    if (this.retryAttemptCount >= AUTO_RETRY_MAX_ATTEMPTS) {
-      return;
-    }
-
-    if (this.retryTimeoutId || this.retryInFlight) {
-      return;
-    }
-
-    this.retryTimeoutId = setTimeout(() => {
-      this.retryTimeoutId = null;
-      this.runAutoRetry();
-    }, delayMs);
-  }
-
-  private runAutoRetry(): void {
-    if (this.activeListeners === 0) {
-      return;
-    }
-
-    if (this.retryAttemptCount >= AUTO_RETRY_MAX_ATTEMPTS) {
-      return;
-    }
-
-    this.retryInFlight = true;
-    this.retryAttemptCount += 1;
-
-    DevLogger.log(
-      'PredictController: Eligibility unavailable, auto-refreshing',
-      {
-        retryCount: this.retryAttemptCount,
-        maxRetries: AUTO_RETRY_MAX_ATTEMPTS,
-      },
-    );
-
-    this.refresh(true)
-      .then((result) => {
-        this.retryInFlight = false;
-
-        if (this.activeListeners === 0) {
-          return;
-        }
-
-        if (isDefinitiveEligibility(result)) {
-          this.retryAttemptCount = 0;
-          return;
-        }
-
-        if (this.retryAttemptCount >= AUTO_RETRY_MAX_ATTEMPTS) {
-          DevLogger.log(
-            'PredictController: Max retries reached for unavailable eligibility',
-            { retryCount: this.retryAttemptCount },
-          );
-          return;
-        }
-
-        this.scheduleAutoRetry(AUTO_RETRY_INTERVAL_MS);
-      })
-      .catch((error) => {
-        this.retryInFlight = false;
-
-        DevLogger.log(
-          'PredictController: Auto-refresh for unavailable eligibility failed',
-          {
-            error: error instanceof Error ? error.message : 'Unknown',
-            retryCount: this.retryAttemptCount,
-          },
-        );
-
-        if (
-          this.activeListeners > 0 &&
-          this.retryAttemptCount < AUTO_RETRY_MAX_ATTEMPTS
-        ) {
-          this.scheduleAutoRetry(AUTO_RETRY_INTERVAL_MS);
-        }
-      });
   }
 
   /**
@@ -385,12 +257,9 @@ class EligibilityRefreshManager {
   reset(): void {
     this.cleanupAppStateListener();
     this.cleanupEdgeBlockListener();
-    this.clearRetryTimer();
     this.activeListeners = 0;
     this.lastRefreshTime = 0;
     this.refreshPromise = null;
-    this.retryAttemptCount = 0;
-    this.retryInFlight = false;
   }
 
   /**
@@ -423,10 +292,7 @@ interface UsePredictEligibilityReturn {
  * Automatically refreshes eligibility when the app comes to foreground.
  * Multiple components can safely use this hook without causing duplicate refreshes.
  *
- * When eligibility is `unavailable`, a single global retry cycle (max 3 attempts,
- * 2s between completed attempts) continues until a definitive result arrives or
- * the last listener unmounts. Explicit user retries remain available after the
- * automatic budget is exhausted.
+ * An explicit user retry bypasses the automatic foreground cooldown.
  */
 export const usePredictEligibility = (): UsePredictEligibilityReturn => {
   const eligibility =

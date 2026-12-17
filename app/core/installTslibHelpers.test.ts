@@ -1,3 +1,6 @@
+// testSetup.js stubs the module with configurable globals; test the real pin.
+jest.unmock('./pinTslibHelpers');
+
 import './installTslibHelpers';
 
 describe('installTslibHelpers', () => {

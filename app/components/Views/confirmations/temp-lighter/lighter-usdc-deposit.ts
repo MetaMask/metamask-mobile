@@ -6,7 +6,14 @@ import {
   LIGHTER_BRIDGE_CONFIG,
   getLighterHttpEndpoint,
 } from '@metamask/perps-controller/constants/lighterConfig';
-import { Hex, encodeFunctionData, isAddress, parseAbi, toHex } from 'viem';
+import {
+  Hex,
+  decodeFunctionData,
+  encodeFunctionData,
+  isAddress,
+  parseAbi,
+  toHex,
+} from 'viem';
 import { BigNumber } from 'bignumber.js';
 
 import { UpdateTransactionPayAmountCall } from '../types/transactions';
@@ -242,4 +249,39 @@ export function getLighterUsdcDepositAmountCalls(
   }
 
   return calls;
+}
+
+/**
+ * Extracts the USDC base-unit amount from a Lighter L1 `deposit(...)` call
+ * in `nestedTransactions` or `txParams.data`, if present and decodable.
+ *
+ * @param transactionMeta - Transaction metadata to inspect.
+ * @returns Base-unit USDC amount string (6 decimals), or undefined if absent.
+ */
+export function getLighterUsdcDepositCalldataAmount(
+  transactionMeta: TransactionMeta,
+): string | undefined {
+  const candidates = [
+    ...(transactionMeta.nestedTransactions?.map((nested) => nested.data) ?? []),
+    transactionMeta.txParams?.data,
+  ];
+
+  for (const data of candidates) {
+    if (!data?.toLowerCase().startsWith(LIGHTER_DEPOSIT_SELECTOR)) {
+      continue;
+    }
+
+    try {
+      const decoded = decodeFunctionData({
+        abi: LIGHTER_DEPOSIT_ABI,
+        data: data as Hex,
+      });
+      const amount = decoded.args[3];
+      return amount.toString();
+    } catch {
+      continue;
+    }
+  }
+
+  return undefined;
 }

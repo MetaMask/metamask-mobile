@@ -1,6 +1,23 @@
 /* eslint-disable import-x/no-commonjs */
 
 const baseConfig = require('./babel.config');
+// Transform cache keys on this file, not files it requires: run
+// `yarn jest --clearCache` after editing scripts/babel/lazy-imports.js.
+const {
+  getExpoPresetOptions,
+  isTestFile,
+  keepsEagerImports,
+  lazyImports,
+} = require('./scripts/babel/lazy-imports');
+
+const expoOptions = getExpoPresetOptions(baseConfig.presets);
+
+const newPresets = baseConfig.presets.map((preset) => {
+  const [name, options] = Array.isArray(preset) ? preset : [preset];
+  return name === 'babel-preset-expo'
+    ? ['babel-preset-expo', { ...options, lazyImports }]
+    : preset;
+});
 
 // `transform-inline-environment-variables` is configured in the base config as
 // an array (`[name, options]`) so it can exclude `JEST_WORKER_ID`. Match on the
@@ -40,8 +57,6 @@ const newOverrides = [
       // wipe, and later runs silently execute the wrong platform's tests no
       // matter what TEST_OS they export.
       'tests/component-view/platform.ts',
-      'app/components/UI/Collectibles/providers/pack-partner/constants/environment.ts',
-      'app/components/UI/Collectibles/providers/pack-partner/constants/environment.test.ts',
       'app/components/UI/Earn/selectors/featureFlags/index.ts',
       'app/components/UI/Money/selectors/featureFlags.ts',
       'app/components/UI/Money/selectors/featureFlags.test.ts',
@@ -117,6 +132,14 @@ const newOverrides = [
       // iOS Hermes liveness probe reads HERMES_CDP_ORIGIN at runtime
       'tests/llm-workflow/ios/hermes-health.ts',
       'app/core/apiEnv.ts',
+      // Predict cluster and onboarding lane resolve MM_API_ENV at call time.
+      'app/components/UI/PredictNext/adapters/remote/KalshiOnboardingClient.test.ts',
+      'app/components/UI/PredictNext/adapters/remote/kalshiOnboardingSigner.ts',
+      'app/components/UI/PredictNext/adapters/remote/kalshiOnboardingSigner.test.ts',
+      'app/components/UI/PredictNext/auth/venueSigningProfiles.ts',
+      'app/components/UI/PredictNext/auth/venueSigningProfiles.defaultResolver.test.ts',
+      'app/components/UI/PredictNext/config/predictClusterUrls.ts',
+      'app/core/Engine/controllers/sentinel-api-service-init.test.ts',
       'app/core/coreBackendApiUrls.ts',
       'app/core/coreBackendApiUrls.test.ts',
       'app/core/Engine/controllers/rewards-controller/utils/rewards-api-url.ts',
@@ -155,10 +178,19 @@ const newOverrides = [
     ],
     plugins: ['transform-inline-environment-variables'],
   },
+  {
+    test: keepsEagerImports,
+    presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
+  },
+  {
+    test: isTestFile,
+    presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
+  },
 ];
 
 module.exports = {
   ...baseConfig,
+  presets: newPresets,
   plugins: newPlugins,
   overrides: newOverrides,
 };

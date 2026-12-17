@@ -60,4 +60,15 @@ export const SocialProfileOnboardingSelectorsIDs = {
   USE_X_PROFILE_BUTTON: 'social-profile-onboarding-use-x-profile-button',
   TERMS_FOOTNOTE: 'social-profile-onboarding-terms-footnote',
   TERMS_FOOTNOTE_LINK: 'social-profile-onboarding-terms-footnote-link',
+  TERMS_FOOTNOTE_PRIVACY_LINK:
+    'social-profile-onboarding-terms-footnote-privacy-link',
+  VERIFYING_ACCOUNTS: 'social-profile-onboarding-verifying-accounts',
+  VERIFICATION_ERROR: 'social-profile-onboarding-verification-error',
+  VERIFICATION_ERROR_MESSAGE:
+    'social-profile-onboarding-verification-error-message',
+  VERIFICATION_RETRY_BUTTON:
+    'social-profile-onboarding-verification-retry-button',
+  INTRO_PRIVACY_NOTICE: 'social-profile-onboarding-intro-privacy-notice',
+  INTRO_PRIVACY_NOTICE_LINK:
+    'social-profile-onboarding-intro-privacy-notice-link',
 } as const;

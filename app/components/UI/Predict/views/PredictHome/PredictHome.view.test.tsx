@@ -20,6 +20,7 @@ import {
   getRouteProbeTestId,
 } from '../../../../../../tests/component-view/render';
 import {
+  act,
   cleanup,
   fireEvent,
   waitFor,
@@ -44,6 +45,13 @@ import {
   PredictFeedBannerPosition,
   PredictFeedBannerSeverity,
 } from '../../constants/feedBanner';
+
+import {
+  setPolymarketUnavailable,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../../providers/polymarket/edgeBlock';
+import { PREDICT_OFFLINE_TEST_IDS } from '../../components/PredictOffline/PredictOffline.testIds';
+import { PREDICT_TRENDING_SECTION_TEST_IDS } from './components/PredictTrendingSection/PredictTrendingSection.testIds';
 
 const SEARCH_PLACEHOLDER = 'Search prediction markets';
 const PREDICTIONS_TITLE = 'Predictions';
@@ -284,6 +292,57 @@ describe('PredictHome', () => {
           queryByTestId(PredictHomeSelectorsIDs.POPULAR_TODAY_IMPRESSION),
         ).not.toBeOnTheScreen();
       });
+    });
+  });
+
+  describe('Polymarket outage', () => {
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+    afterEach(() => {
+      resetPolymarketEdgeBlockedForTesting();
+      netInfoMock.__resetMockNetInfo();
+    });
+
+    it('keeps loaded Trending cards and offers an inline eligibility retry', async () => {
+      const { findByTestId, getByTestId } = renderPredictHomeView();
+      const card = `${PREDICT_TRENDING_SECTION_TEST_IDS.CARD_PREFIX}-${MOCK_PREDICT_LIVE_SPORT_MARKET.id}`;
+      await findByTestId(card);
+      act(() => setPolymarketUnavailable(true));
+      const trending = within(
+        getByTestId(PredictHomeSelectorsIDs.TRENDING_SECTION),
+      );
+      expect(trending.getByTestId(card)).toBeOnTheScreen();
+      jest
+        .mocked(Engine.context.PredictController.refreshEligibility)
+        .mockClear();
+      fireEvent.press(trending.getByText(strings('predict.error.retry')));
+      expect(
+        Engine.context.PredictController.refreshEligibility,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers retry instead of no matches for a search that could not run', async () => {
+      const { getByTestId, findByPlaceholderText, findByTestId, queryByText } =
+        renderPredictHomeView();
+      fireEvent.press(getByTestId(PredictSearchSelectorsIDs.SEARCH_BUTTON));
+      const input = await findByPlaceholderText(SEARCH_PLACEHOLDER);
+      act(() => setPolymarketUnavailable(true));
+      fireEvent.changeText(input, 'election');
+      const offline = await findByTestId(PREDICT_OFFLINE_TEST_IDS.ERROR_STATE);
+      const button = within(offline).getByText(strings('predict.error.retry'));
+      jest
+        .mocked(Engine.context.PredictController.refreshEligibility)
+        .mockClear();
+      expect(
+        queryByText(
+          strings('predict.search_no_markets_found', { q: 'election' }),
+        ),
+      ).toBeNull();
+      fireEvent.press(button);
+      expect(
+        Engine.context.PredictController.refreshEligibility,
+      ).toHaveBeenCalledTimes(1);
     });
   });
 

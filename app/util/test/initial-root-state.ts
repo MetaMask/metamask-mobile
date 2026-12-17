@@ -9,7 +9,6 @@ import { initialState as initialBridgeState } from '../../core/redux/slices/brid
 import { initialState as initialQrKeyringScannerState } from '../../core/redux/slices/qrKeyringScanner';
 import { initialState as initialCardState } from '../../core/redux/slices/card';
 import { initialState as initialMoneyBalanceState } from '../../core/redux/slices/moneyBalance';
-import { initialState as initialSocialEarlyAccessState } from '../../core/redux/slices/socialEarlyAccess';
 import { initialState as initialTerminalOrderAnalyticsState } from '../../core/redux/slices/terminalOrderAnalytics';
 import initialBackgroundState from './initial-background-state.json';
 import { userInitialState } from '../../reducers/user';
@@ -78,7 +77,6 @@ const initialRootState: RootState = {
   sampleCounter: initialSampleCounterState,
   card: initialCardState,
   moneyBalance: initialMoneyBalanceState,
-  socialEarlyAccess: initialSocialEarlyAccessState,
   rewards: initialRewardsState,
   rewardsMoney: initialRewardsMoneyState,
   attribution: {

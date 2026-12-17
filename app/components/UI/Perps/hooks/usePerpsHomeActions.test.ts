@@ -7,6 +7,13 @@ import {
 } from '../../../Views/confirmations/components/confirm/confirm-component';
 import { playImpact, ImpactMoment } from '../../../../util/haptics';
 import { usePerpsHomeActions } from './usePerpsHomeActions';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsEligibility,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
+import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
 import { usePerpsTrading } from './usePerpsTrading';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import Routes from '../../../../constants/navigation/Routes';
@@ -46,6 +53,12 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../selectors/perpsController', () => ({
   selectPerpsEligibility: jest.fn(),
+  selectPerpsProvider: jest.fn(),
+  selectPerpsDefaultProvider: jest.fn(),
+}));
+
+jest.mock('./usePerpsLighterAvailable', () => ({
+  usePerpsLighterAvailable: jest.fn(() => true),
 }));
 
 jest.mock('./usePerpsTrading', () => ({
@@ -87,6 +100,11 @@ const mockComplianceGate = jest.fn((action: () => Promise<unknown>) =>
   action(),
 );
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 jest.mock('../../Compliance', () => ({
   useComplianceGate: () => ({
     gate: mockComplianceGate,
@@ -126,7 +144,9 @@ describe('usePerpsHomeActions', () => {
       action(),
     );
     (useNavigation as jest.Mock).mockReturnValue(mockNavigation);
+    (useSelector as jest.Mock).mockReset();
     (useSelector as jest.Mock).mockReturnValue(true);
+    (usePerpsLighterAvailable as jest.Mock).mockReturnValue(true);
     (usePerpsTrading as jest.Mock).mockReturnValue({
       depositWithConfirmation: mockDepositWithConfirmation,
     });
@@ -199,6 +219,35 @@ describe('usePerpsHomeActions', () => {
         });
 
         expect(mockDepositWithConfirmation).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('opens the deposit confirmation on the exchange named by the row', async () => {
+      jest.useFakeTimers();
+      try {
+        const { result } = renderHook(() => usePerpsHomeActions());
+
+        await act(async () => {
+          await result.current.handleDepositToProvider('lighter');
+        });
+
+        expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
+          loader: ConfirmationLoader.CustomAmount,
+          stack: Routes.PERPS.ROOT,
+          perpsProvider: 'lighter',
+        });
+
+        await act(async () => {
+          await jest.runAllTimersAsync();
+        });
+
+        // Lighter has no deposit route, so the transaction is created on
+        // Hyperliquid and the confirmation switches it to the Lighter one.
+        expect(mockDepositWithConfirmation).toHaveBeenCalledWith(undefined, {
+          providerId: 'hyperliquid',
+        });
       } finally {
         jest.useRealTimers();
       }
@@ -541,6 +590,20 @@ describe('usePerpsHomeActions', () => {
       });
     });
 
+    it('withdraws from the chosen venue via confirmation instead of the legacy screen', async () => {
+      const { result } = renderHook(() => usePerpsHomeActions());
+
+      await act(async () => {
+        await result.current.handleWithdrawFromProvider('lighter');
+      });
+
+      expect(mockWithdrawWithConfirmation).toHaveBeenCalledWith('lighter');
+      expect(mockNavigation.navigate).not.toHaveBeenCalledWith(
+        Routes.PERPS.ROOT,
+        { screen: Routes.PERPS.WITHDRAW },
+      );
+    });
+
     it('triggers onWithdrawSuccess callback', async () => {
       const onWithdrawSuccess = jest.fn();
       const { result } = renderHook(() =>
@@ -555,6 +618,30 @@ describe('usePerpsHomeActions', () => {
         expect(onWithdrawSuccess).toHaveBeenCalledTimes(1);
       });
     });
+  });
+
+  it('refuses a watch-only withdrawal before any navigation or confirmation', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() => usePerpsHomeActions());
+
+    await act(async () => {
+      await result.current.handleWithdraw();
+    });
+
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    expect(mockWithdrawWithConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('refuses a watch-only venue withdrawal before any navigation or confirmation', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() => usePerpsHomeActions());
+
+    await act(async () => {
+      await result.current.handleWithdrawFromProvider('lighter');
+    });
+
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    expect(mockWithdrawWithConfirmation).not.toHaveBeenCalled();
   });
 
   describe('handleWithdraw - ineligible user (TAT-2337: withdrawals not geo-blocked)', () => {
@@ -633,6 +720,40 @@ describe('usePerpsHomeActions', () => {
           [PERPS_EVENT_PROPERTY.IS_GEO_BLOCKED]: false,
         }),
       );
+    });
+  });
+
+  describe('default exchange', () => {
+    const mockSelectors = ({
+      activeProvider,
+      defaultProvider,
+    }: {
+      activeProvider: string;
+      defaultProvider?: string;
+    }) => {
+      (useSelector as jest.Mock).mockImplementation((selector: unknown) => {
+        if (selector === selectPerpsProvider) return activeProvider;
+        if (selector === selectPerpsDefaultProvider) return defaultProvider;
+        if (selector === selectPerpsEligibility) return true;
+        if (selector === selectSelectedInternalAccountAddress) {
+          return '0x1234567890abcdef1234567890abcdef12345678';
+        }
+        return { enabled: true };
+      });
+    };
+
+    it('prefers the venue named by the row over the default exchange', async () => {
+      mockSelectors({
+        activeProvider: 'aggregated',
+        defaultProvider: 'lighter',
+      });
+      const { result } = renderHook(() => usePerpsHomeActions());
+
+      await act(async () => {
+        await result.current.handleWithdrawFromProvider('hyperliquid');
+      });
+
+      expect(mockWithdrawWithConfirmation).toHaveBeenCalledWith('hyperliquid');
     });
   });
 

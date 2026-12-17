@@ -1,5 +1,11 @@
 import React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import cryptoUpDownDeterminedEvent from '../../../../contracts/v1/fixtures/crypto-up-down-determined-event.json';
 import cryptoUpDownSettledEvent from '../../../../contracts/v1/fixtures/crypto-up-down-settled-event.json';
@@ -116,19 +122,22 @@ describe('UpDownEventBody reads after the close', () => {
       'This is taking longer than usual. Pull down to check again.',
     );
 
-    const scrollView = screen.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
     await act(async () => {
-      scrollView.props.refreshControl.props.onRefresh();
+      fireEvent(
+        screen.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'activate' } },
+      );
     });
+    expect(onRefresh).toHaveBeenCalledTimes(WINDOW_RESULT_MAX_ATTEMPTS + 1);
     expect(
       screen.queryByTestId(UpDownEventBodyTestIds.RESULT_HINT),
     ).not.toBeOnTheScreen();
 
-    const callsAfterPull = onRefresh.mock.calls.length;
     act(() => {
       jest.advanceTimersByTime(WINDOW_RESULT_REFRESH_MS);
     });
-    expect(onRefresh).toHaveBeenCalledTimes(callsAfterPull + 1);
+    expect(onRefresh).toHaveBeenCalledTimes(WINDOW_RESULT_MAX_ATTEMPTS + 2);
   });
 
   it('reads nothing more once the window has its result and settled price', () => {

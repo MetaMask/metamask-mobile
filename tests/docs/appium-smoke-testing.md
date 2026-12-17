@@ -1,5 +1,7 @@
 # Appium Smoke E2E Tests
 
+> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 Appium smoke is the mobile E2E path (Playwright + Appium). Specs live under `tests/smoke-appium/`.
 
 |                         | Appium smoke                                           |

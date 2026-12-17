@@ -72,6 +72,12 @@ export const PERPS_MODE_SELECTION_COMPLETED = `${prefix}perpsModeSelectionComple
 export const perpsCompetitionBannerDismissedKey = (campaignId: string) =>
   `${prefix}perpsCompetitionBannerDismissed:${campaignId}`;
 
+export const perpsOtherExchangePositionBannerDismissedKey = (
+  providerId: string,
+  marketKey: string,
+) =>
+  `${prefix}perpsOtherExchangePositionBannerDismissed:${providerId}:${marketKey}`;
+
 export const PERPS_LAST_ACTION_AT = `${prefix}perpsLastActionAt`;
 
 export const SOCIAL_LAST_TRADE_AT = `${prefix}socialLastTradeAt`;
@@ -107,3 +113,6 @@ export const OPTIN_META_METRICS_UI_SEEN = `${prefix}OptinMetaMetricsUISeen`;
 
 /** Persisted while an OAuth round trip is in flight (Android process-death detection). */
 export const OAUTH_IN_PROGRESS = `${prefix}oauthInProgress`;
+
+/** Epoch ms of an in-app JS reload, so the next startup is not measured as a process start. */
+export const STARTUP_JS_RELOAD = `${prefix}startupJsReload`;

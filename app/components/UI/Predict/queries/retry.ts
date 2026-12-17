@@ -1,4 +1,4 @@
-import { isPolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
+import { isPolymarketPauseError } from '../providers/polymarket/edgeBlock';
 
 /** Retries after the first attempt, matching the app-wide query default. */
 export const PREDICT_QUERY_MAX_RETRIES = 2;
@@ -16,7 +16,7 @@ export const shouldRetryPredictQuery = (
   failureCount: number,
   error: Error,
 ): boolean => {
-  if (isPolymarketEdgeBlockedError(error)) {
+  if (isPolymarketPauseError(error)) {
     return false;
   }
   if (error?.message?.includes('timed out')) {

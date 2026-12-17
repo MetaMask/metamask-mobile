@@ -40,6 +40,12 @@ interface UseRiveParallaxTiltOptions {
    * samples. Must be referentially stable.
    */
   shapeTilt: (x: number, y: number, hz: number) => { x: number; y: number };
+  /**
+   * Runs on each new instance before the hook returns it, so values written
+   * here are in place when a `RiveView` first binds it. Changing it does not
+   * recreate the instance.
+   */
+  onInit?: (instance: ViewModelInstance) => void;
 }
 
 /**
@@ -65,11 +71,12 @@ interface UseRiveParallaxTiltOptions {
  */
 export const useRiveParallaxTilt = (
   riveFile: RiveFile | null | undefined,
-  { artboardName, enabled, shapeTilt }: UseRiveParallaxTiltOptions,
+  { artboardName, enabled, shapeTilt, onInit }: UseRiveParallaxTiltOptions,
 ): ViewModelInstance | null => {
   const { instance } = useViewModelInstance(riveFile, {
     artboardName,
     async: true,
+    onInit,
   });
 
   const xPropertyRef = useRef<ViewModelNumberProperty | null>(null);

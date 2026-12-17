@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { BigNumber } from 'bignumber.js';
 import {
   TransactionMeta,
   TransactionType,
@@ -11,7 +12,7 @@ import { LIGHTER_MINIMUM_DEPOSIT } from '../../constants/perps';
 import { strings } from '../../../../../../locales/i18n';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useConfirmationContext } from '../../context/confirmation-context';
-import { useFormatters } from '../../../../hooks/useFormatters';
+import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 
 /**
  * Blocks a Lighter perps deposit below Lighter's minimum direct L1 deposit
@@ -32,7 +33,7 @@ export function useLighterDepositMinimumAlert({
 } = {}): Alert[] {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
   const { pendingFiatAmount } = useConfirmationContext();
-  const { formatCurrency } = useFormatters();
+  const formatFiat = useFiatFormatter({ currency: 'usd', fractionDigits: 2 });
 
   const isLighterDeposit = hasTransactionType(transactionMeta, [
     TransactionType.perpsLighterDeposit,
@@ -53,13 +54,11 @@ export function useLighterDepositMinimumAlert({
         field: RowAlertKey.Amount,
         title: strings('alert_system.fiat_buy_amount_limit.title'),
         message: strings('fiat_on_ramp.min_deposit_limit', {
-          amount: formatCurrency(LIGHTER_MINIMUM_DEPOSIT, 'USD', {
-            currencyDisplay: 'narrowSymbol',
-          }),
+          amount: formatFiat(new BigNumber(LIGHTER_MINIMUM_DEPOSIT)),
         }),
         severity: Severity.Danger,
         isBlocking: true,
       },
     ];
-  }, [isLighterDeposit, isBelowMinimum, formatCurrency]);
+  }, [formatFiat, isBelowMinimum, isLighterDeposit]);
 }

@@ -65,12 +65,11 @@ const MfaFlowHost = () => {
     [navigation, flow],
   );
 
-  // Android's back button goes back like the header's: a setup code returns
-  // to its setup; anywhere else, leaving the screen cancels the flow.
-  const isSetupCode =
-    state?.step.name === 'otp' && state.step.purpose === 'setup';
+  // Android's back button goes back like the header's: to the setup or
+  // picker behind a code; anywhere else, leaving the screen cancels the flow.
+  const canGoBack = state?.canGoBack ?? false;
   useEffect(() => {
-    if (!flow || !isSetupCode) {
+    if (!flow || !canGoBack) {
       return undefined;
     }
     const subscription = BackHandler.addEventListener(
@@ -81,7 +80,7 @@ const MfaFlowHost = () => {
       },
     );
     return () => subscription.remove();
-  }, [flow, isSetupCode]);
+  }, [flow, canGoBack]);
 
   useEffect(() => {
     if (isOnStack && !isRunning) {
@@ -99,11 +98,8 @@ const MfaFlowHost = () => {
 
   const { step } = state;
   const cancel = () => flow.dispatch({ type: 'cancel' });
-  // Enrollment codes have their setup screen behind them.
   const goBack = () =>
-    flow.dispatch({
-      type: step.name === 'otp' && step.purpose === 'setup' ? 'back' : 'cancel',
-    });
+    flow.dispatch({ type: state.canGoBack ? 'back' : 'cancel' });
   const shared = {
     state,
     reason: flow.reason,

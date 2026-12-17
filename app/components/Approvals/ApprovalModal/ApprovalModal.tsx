@@ -8,6 +8,10 @@ export interface ApprovalModalProps {
   onCancel: () => void;
   children: React.ReactNode;
   avoidKeyboard?: boolean;
+  /**
+   * Called after the approval modal has finished hiding.
+   */
+  onModalHide?: () => void;
 }
 
 const styles = StyleSheet.create({
@@ -33,6 +37,7 @@ const ApprovalModal = (props: ApprovalModalProps) => {
       animationOutTiming={600}
       onBackdropPress={props.onCancel}
       onSwipeComplete={props.onCancel}
+      onModalHide={props.onModalHide}
       swipeDirection={'down'}
       propagateSwipe
       avoidKeyboard={props.avoidKeyboard}

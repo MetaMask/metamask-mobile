@@ -12,7 +12,6 @@ import {
 import type { BridgeControllerInitMessenger } from '../../messengers/bridge-controller-messenger';
 import { TransactionParams } from '@metamask/transaction-controller';
 import { buildAndTrackEvent } from '../../utils/analytics';
-import type { AnalyticsUnfilteredProperties } from '../../../../util/analytics/analytics.types';
 import { ChainId, handleFetch } from '@metamask/controller-utils';
 import { BRIDGE_API_BASE_URL } from '../../../../constants/bridge';
 import { trace } from '../../../../util/trace';
@@ -114,24 +113,15 @@ export const bridgeControllerInit: MessengerClientInitFunction<
         transactionController.getLayer1GasFee({
           transactionParams,
           chainId,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        }) as any,
+        }),
       fetchFn: handleBridgeFetch,
       config: {
         customBridgeApiBaseUrl: BRIDGE_API_BASE_URL,
       },
       trackMetaMetricsFn: (event, properties) => {
-        buildAndTrackEvent(
-          initMessenger,
-          event,
-          properties as AnalyticsUnfilteredProperties,
-        );
+        buildAndTrackEvent(initMessenger, event, properties);
       },
       traceFn: trace,
-      // AssetsController is now the sole source of truth for asset rates
-      // (the legacy TokenRatesController/CurrencyRateController have been
-      // removed).
-      getUseAssetsControllerForRates: () => true,
       getShouldFetchFirstQuoteImmediately: () =>
         selectFirstQuoteAbTestVariant(
           ReduxService.store.getState(),

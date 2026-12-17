@@ -8,7 +8,6 @@ import { getDetectedGeolocation } from '../../../reducers/fiatOrders';
 import { useRampsButtonClickData } from '../Ramp/hooks/useRampsButtonClickData';
 import { RAMPS_BUY_CUF_SURFACE } from '../Ramp/constants/rampsBuyCufTags';
 import { walletHomeOnboardingPrimaryLabelForStep } from './walletHomeOnboardingStepsStrings';
-import { useWalletHomeOnboardingFundRampIntent } from './useWalletHomeOnboardingFundRampIntent';
 import {
   cancelWalletHomeOnboardingFundFlow,
   startWalletHomeOnboardingFundFlow,
@@ -28,7 +27,6 @@ export function useWalletHomeOnboardingChecklistFundPress(
   const { trackEvent, createEventBuilder } = useAnalytics();
   const buttonClickData = useRampsButtonClickData();
   const region = useSelector(getDetectedGeolocation);
-  const { rampIntent } = useWalletHomeOnboardingFundRampIntent();
 
   return useCallback(
     (onLaunchFailure: () => void) => {
@@ -57,7 +55,7 @@ export function useWalletHomeOnboardingChecklistFundPress(
 
       void Promise.resolve()
         .then(() =>
-          goToBuy(rampIntent, {
+          goToBuy(undefined, {
             surface: RAMPS_BUY_CUF_SURFACE.HOME,
           }),
         )
@@ -72,7 +70,6 @@ export function useWalletHomeOnboardingChecklistFundPress(
       buttonClickData.preferred_provider,
       createEventBuilder,
       goToBuy,
-      rampIntent,
       region,
       trackEvent,
     ],

@@ -2,6 +2,7 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
+import { signTestDeposit } from '../deposit/depositSignature.testUtils';
 import { BASE_SEPOLIA_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import awaitingTransfer from '../../contracts/v1/fixtures/funding-contract/awaiting-transfer.json';
 import type {
@@ -22,7 +23,9 @@ import {
 export const PAY_TRANSACTION_ID = 'tx-pay-deposit';
 /** 25.50 USDC on Base Sepolia, with a plan until fifteen minutes after
  * `PAY_DEPOSIT_NOW`. */
-export const PAY_DEPOSIT = awaitingTransfer as PredictDepositOperation;
+export const PAY_DEPOSIT = signTestDeposit(
+  awaitingTransfer as PredictDepositOperation,
+);
 export const PAY_DEPOSIT_NOW = Date.parse(PAY_DEPOSIT.createdAt);
 
 export const addPayDepositTestSession = (
@@ -37,12 +40,17 @@ export const addPayDepositTestSession = (
     ...overrides,
   });
 
-/** Leaves the session as Continue does: the deposit and its plan. */
+/** Leaves the session as Continue does: the deposit it created and its
+ * plan. */
 export const preparePayDepositTestPlan = (): void => {
   const { kind: _kind, ...plan } = PAY_DEPOSIT.next as PredictFundingPlan & {
     kind: string;
   };
-  updatePayDepositSession(PAY_TRANSACTION_ID, { deposit: PAY_DEPOSIT, plan });
+  updatePayDepositSession(PAY_TRANSACTION_ID, {
+    deposit: PAY_DEPOSIT,
+    ownsDeposit: true,
+    plan,
+  });
 };
 
 /** The deposit screen's transfer once Continue wrote the plan into it. */

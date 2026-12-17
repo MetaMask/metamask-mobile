@@ -59,15 +59,18 @@ jest.mock('../PerpsTokenLogo', () => {
     symbol,
     size,
     recyclingKey,
+    providerId,
   }: {
     symbol: string;
     size: number;
     recyclingKey: string;
+    providerId?: string;
   }) {
     return (
       <RNView testID={`perps-token-logo-${symbol}`}>
         <RNText testID="logo-size">{size}</RNText>
         <RNText testID="logo-key">{recyclingKey}</RNText>
+        {providerId && <RNText testID="logo-provider">{providerId}</RNText>}
       </RNView>
     );
   };
@@ -104,17 +107,14 @@ jest.mock('@metamask/perps-controller', () => {
     '@metamask/perps-controller/constants',
   );
 
-  const { calculateNetClosedPnl, formatPerpsFiat } = jest.requireActual(
-    '@metamask/perps-controller',
-  );
+  // History nets closed PnL and formats amounts with Core's real helpers.
+  const actual = jest.requireActual('@metamask/perps-controller');
 
   return {
+    ...actual,
     getPerpsDisplaySymbol: (symbol: string) => symbol,
-    // History nets closed PnL with Core's formula and formats fees with Core's
-    // fiat formatter.
-    calculateNetClosedPnl,
-    formatPerpsFiat,
     PERPS_CONSTANTS: {
+      ...actualConstants.PERPS_CONSTANTS,
       RecentActivityLimit: 3,
     },
     PERPS_EVENT_VALUE: {
@@ -334,6 +334,28 @@ describe('PerpsMarketTradesList', () => {
       expect(logos).toHaveLength(3);
     });
 
+    it('passes the fill venue to the token logo so it renders the venue badge', () => {
+      mockUsePerpsMarketFills.mockReturnValue(
+        createMockFillsReturn([
+          { ...mockOrderFills[0], providerId: 'lighter' as const },
+        ]),
+      );
+
+      render(<PerpsMarketTradesList symbol="ETH" />);
+
+      expect(screen.getByTestId('logo-provider')).toHaveTextContent('lighter');
+    });
+
+    it('does not pass a venue to the token logo when the fill has none', () => {
+      mockUsePerpsMarketFills.mockReturnValue(
+        createMockFillsReturn([mockOrderFills[0]]),
+      );
+
+      render(<PerpsMarketTradesList symbol="ETH" />);
+
+      expect(screen.queryByTestId('logo-provider')).not.toBeOnTheScreen();
+    });
+
     it('renders fill amounts correctly', () => {
       mockUsePerpsMarketFills.mockReturnValue(
         createMockFillsReturn(mockOrderFills),
@@ -465,6 +487,18 @@ describe('PerpsMarketTradesList', () => {
   });
 
   describe('Hook Integration', () => {
+    it('scopes the fills to the venue of the market', () => {
+      mockUsePerpsMarketFills.mockReturnValue(createMockFillsReturn());
+
+      render(<PerpsMarketTradesList symbol="BTC" providerId="lighter" />);
+
+      expect(mockUsePerpsMarketFills).toHaveBeenCalledWith({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        throttleMs: 0,
+      });
+    });
+
     it('calls usePerpsMarketFills with correct params', () => {
       mockUsePerpsMarketFills.mockReturnValue(createMockFillsReturn());
 

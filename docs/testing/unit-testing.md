@@ -2,6 +2,8 @@ Reference: [MetaMask Unit Testing Guidelines](https://github.com/MetaMask/contri
 
 # Unit Testing Guidelines
 
+> Bugbot reviews with a condensed copy of these rules in [`.cursor/BUGBOT.md`](../../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 ## Test Naming Rules
 
 - **NEVER use "should" in test names** - this is a hard rule with zero exceptions
@@ -136,7 +138,6 @@ fireEvent.press(closeButton);
 
 1. **Check TypeScript types** - Look at the component's props interface for props ending in `Props`
 2. **Check component source** - Search for `Props` suffix patterns
-3. **Check Storybook** - Component stories demonstrate these props
 
 ```tsx
 // Example: BottomSheetHeader TypeScript interface shows:
@@ -368,7 +369,7 @@ const mockApi: any = jest.fn(); // ❌ no any type
 - **Reset all mocks between tests**
 - **Tests MUST run in any order**
 - **Avoid duplicated or polluted tests**
-- **Screen / view UI behavior:** if `ComponentName.view.test.tsx` exists (or should exist), put user-visible screen scenarios there — do **not** add overlapping shallow unit tests that mock hooks/selectors/children. Keep unit tests for pure functions, selectors, and utils. Overlap reduction playbook: [unit-vs-component-view-overlap.md](./unit-vs-component-view-overlap.md).
+- **Screen / view UI behavior:** if `ComponentName.view.test.tsx` exists (or should exist), put user-visible screen scenarios there — do **not** add overlapping shallow unit tests that mock hooks/selectors/children. Keep unit tests for pure functions, selectors, reducers, utils, and hooks (`renderHook`). Overlap reduction playbook: [unit-vs-component-view-overlap.md](./unit-vs-component-view-overlap.md).
 - **Use mocks for all external dependencies**
 
 ```ts
@@ -709,5 +710,20 @@ it('renders and disables button when input is empty or missing required field');
 ## Workflow
 
 Always run tests after changes • Confirm all pass before commit • **Do not add new `toMatchSnapshot()` calls** — migrate existing ones to explicit assertions or `toMatchInlineSnapshot()` when touching a test file
+
+## CI Selective Unit Test Runs
+
+On pull requests and merge queue (`merge_group`) runs, the `unit-tests` CI job (`.github/scripts/selective-unit-tests.mjs`) invokes Jest directly with `--findRelatedTests --passWithNoTests` for the files changed relative to `HEAD^1` (PRs) or `merge_group.base_sha` (merge queue). On PRs, coverage is scoped via `--collectCoverageFrom` to changed non-test JS/TS files under `app/` so SonarCloud's New Code Coverage gate stays accurate without instrumenting the full repo; global `test:validate-coverage` runs only on full-suite runs.
+
+The full unit-test suite runs automatically on:
+
+- `main` (`push`) and other non-PR/non-merge_group runs
+- Any PR or merge-queue run with more than 500 changed files
+- Any PR or merge-queue run that deletes or renames a snapshot, code file, or non-mocked asset under `app/` or `locales/` (exempting `*.test.*`, `*.spec.*`, and mocked `.svg`/`.png`/`.mp4` files)
+- Any PR or merge-queue run that changes `jest*.{js,ts,json}`, `babel*.{js,ts,json}`, `.babelrc`, `scripts/react-compiler.js`, `tsconfig*.json`, `coverage-thresholds.json`, `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`, `patches/**`, `app/util/test/**`, `app/util/testUtils/**`, or `**/__mocks__/**`
+
+If the changed-file diff cannot be computed, that shard fails instead of switching to the full suite, so every shard keeps the same test list.
+
+**Limitation**: Jest's `--findRelatedTests` resolves static imports and `require()` calls only. Dynamic imports (e.g. `import(variable)`) and string-path references (e.g. `fs.readFileSync('...')`) are not detected by selective runs; those suites still run in the full suite on `main`.
 
 **Resources**: [Contributor docs](https://github.com/MetaMask/contributor-docs/blob/main/docs/testing/unit-testing.md) • [Jest Matchers](https://jestjs.io/docs/using-matchers) • [React Native Testing Library](https://testing-library.com/docs/react-native-testing-library/intro/)

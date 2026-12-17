@@ -14,7 +14,7 @@ import React from 'react';
 import { buildPerpsComponentHarness } from '../../../../../tests/integration/harnesses/perps/perps-component';
 import {
   PerpsFlipPositionConfirmSheetSelectorsIDs,
-  PerpsOrderViewSelectorsIDs,
+  PerpsTradeSheetSelectorsIDs,
 } from '../Perps.testIds';
 import PerpsFlipPositionConfirmSheet from '../components/PerpsFlipPositionConfirmSheet';
 import PerpsOrderView from '../Views/PerpsOrderView/PerpsOrderView';
@@ -43,15 +43,25 @@ describe('Perps component flows — integration', () => {
           },
         });
 
-        // Act — PerpsOrderView re-renders while fees/validation settle; always
-        // re-query the button inside waitFor to avoid stale unmounted nodes.
+        // The trade sheet swaps its placeholder for the form after the
+        // placeholder's native layout event, which the test renderer never
+        // emits, so fire it and let the mount frame run.
         await act(async () => {
+          fireEvent(
+            screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACEHOLDER),
+            'layout',
+          );
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
         });
+
+        // Act — PerpsOrderView re-renders while fees/validation settle; always
+        // re-query the button inside waitFor to avoid stale unmounted nodes.
         await waitFor(
           () => {
             expect(
-              screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
+              screen.getByTestId(
+                PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
+              ),
             ).not.toBeDisabled();
           },
           { timeout: 10000 },
@@ -59,7 +69,7 @@ describe('Perps component flows — integration', () => {
 
         await act(async () => {
           fireEvent.press(
-            screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
+            screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
           );
         });
 
@@ -80,22 +90,14 @@ describe('Perps component flows — integration', () => {
         );
         expect(perps.mocks.showToast).toHaveBeenCalledWith(
           expect.objectContaining({
-            labelOptions: expect.arrayContaining([
-              expect.objectContaining({
-                label: expect.stringMatching(/submitted/i),
-              }),
-            ]),
+            title: expect.stringMatching(/submitted/i),
           }),
         );
         await waitFor(
           () => {
             expect(perps.mocks.showToast).toHaveBeenCalledWith(
               expect.objectContaining({
-                labelOptions: expect.arrayContaining([
-                  expect.objectContaining({
-                    label: expect.stringMatching(/filled/i),
-                  }),
-                ]),
+                title: expect.stringMatching(/filled/i),
               }),
             );
           },
@@ -127,12 +129,18 @@ describe('Perps component flows — integration', () => {
           },
         });
         await act(async () => {
+          fireEvent(
+            screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACEHOLDER),
+            'layout',
+          );
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
         });
         await waitFor(
           () => {
             expect(
-              screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
+              screen.getByTestId(
+                PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
+              ),
             ).not.toBeDisabled();
           },
           { timeout: 10000 },
@@ -148,7 +156,7 @@ describe('Perps component flows — integration', () => {
         // Act
         await act(async () => {
           fireEvent.press(
-            screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
+            screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
           );
         });
 
@@ -222,11 +230,7 @@ describe('Perps component flows — integration', () => {
         );
         expect(perps.mocks.showToast).toHaveBeenCalledWith(
           expect.objectContaining({
-            labelOptions: expect.arrayContaining([
-              expect.objectContaining({
-                label: 'Order filled',
-              }),
-            ]),
+            title: 'Order filled',
           }),
         );
       } finally {

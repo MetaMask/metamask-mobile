@@ -3,10 +3,13 @@ import {
   PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller/constants';
 
-export const getPerpsChartLibrary = (isAdvancedChartEnabled: boolean) =>
-  isAdvancedChartEnabled
-    ? PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED
-    : PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT;
+/**
+ * Chart library configured for Perps charts. The advanced chart is the only
+ * configured library; the effective library can still drop to lightweight when
+ * the advanced chart errors and the fallback chart is rendered.
+ */
+export const PERPS_CONFIGURED_CHART_LIBRARY: string =
+  PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED;
 
 export const getPerpsChartAnalyticsProperties = (chartLibrary: string) => ({
   [PERPS_EVENT_PROPERTY.CHART_LIBRARY]: chartLibrary,

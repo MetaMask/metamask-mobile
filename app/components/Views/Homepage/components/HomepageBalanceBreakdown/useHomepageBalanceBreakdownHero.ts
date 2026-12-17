@@ -8,6 +8,7 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { TextColor } from '@metamask/design-system-react-native';
+import type { Hex } from '@metamask/utils';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getFormattedAmountChange,
@@ -34,6 +35,32 @@ const getDeltaColor = (
   return TextColor.TextAlternative;
 };
 
+/**
+ * Pure empty/loading flags for the homepage hero — safe to call from the
+ * parent without duplicating the full hero hook (animations, privacy, etc.).
+ */
+export const getHomepageBalanceBreakdownEmptyState = (
+  hero: HeroData,
+  accountGroupBalance:
+    | { totalBalanceInUserCurrency: number }
+    | null
+    | undefined,
+  selectedChainId: Hex,
+): { isLoading: boolean; shouldShowEmptyState: boolean } => {
+  const isLoading = hero.status === 'loading';
+  const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedChainId);
+  // A zero subtotal is not proof that every venue is empty.
+  const shouldShowEmptyState =
+    hero.status === 'ready' &&
+    hero.totalFiat === 0 &&
+    accountGroupBalance?.totalBalanceInUserCurrency === 0 &&
+    !hero.isPartiallyLoaded &&
+    !hero.hasErroredSlice &&
+    !isCurrentNetworkTestnet;
+
+  return { isLoading, shouldShowEmptyState };
+};
+
 export function useHomepageBalanceBreakdownHero(hero: HeroData) {
   const { PreferencesController } = Engine.context;
   const { formatCurrency } = useFormatters();
@@ -48,16 +75,12 @@ export function useHomepageBalanceBreakdownHero(hero: HeroData) {
   const animatedBalanceStyle = useAnimatedStyle(() => ({
     opacity: balanceOpacity.value,
   }));
-  const isLoading = hero.status === 'loading';
-  const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedChainId);
-  // A zero subtotal is not proof that every venue is empty.
-  const shouldShowEmptyState =
-    hero.status === 'ready' &&
-    hero.totalFiat === 0 &&
-    accountGroupBalance?.totalBalanceInUserCurrency === 0 &&
-    !hero.isPartiallyLoaded &&
-    !hero.hasErroredSlice &&
-    !isCurrentNetworkTestnet;
+  const { isLoading, shouldShowEmptyState } =
+    getHomepageBalanceBreakdownEmptyState(
+      hero,
+      accountGroupBalance,
+      selectedChainId,
+    );
   const displayBalance =
     hero.status === 'error' || hero.status === 'ineligible'
       ? '—'

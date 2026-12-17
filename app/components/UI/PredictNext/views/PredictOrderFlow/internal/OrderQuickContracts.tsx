@@ -25,7 +25,10 @@ interface OrderQuickContractsProps {
   /** The smallest count a Cash Out can sign. */
   minimumContracts: BigNumber.Value;
   /** Sets the entered contract count to the pressed chip's count. */
-  onSetContracts: (contracts: BigNumber) => void;
+  onSetContracts: (
+    contracts: BigNumber,
+    preset: 'quarter' | 'half' | 'max',
+  ) => void;
   /** Disables chips while a quote is being submitted. */
   isDisabled?: boolean;
 }
@@ -60,7 +63,7 @@ export const OrderQuickContracts = ({
             contracts.isZero() ||
             contracts.isLessThan(minimumContracts)
           }
-          onPress={() => onSetContracts(contracts)}
+          onPress={() => onSetContracts(contracts, key)}
           className="h-12 min-w-0 flex-1 rounded-full"
         >
           <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
@@ -74,7 +77,7 @@ export const OrderQuickContracts = ({
       variant={ButtonVariant.Secondary}
       size={ButtonSize.Lg}
       isDisabled={isDisabled}
-      onPress={() => onSetContracts(new BigNumber(maxContracts))}
+      onPress={() => onSetContracts(new BigNumber(maxContracts), 'max')}
       className="h-12 min-w-0 flex-1 rounded-full"
     >
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>

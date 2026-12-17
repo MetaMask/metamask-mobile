@@ -17,7 +17,7 @@ import SkipAccountSecurityModal from '../../page-objects/Onboarding/SkipAccountS
 import MetaMetricsOptInView from '../../page-objects/Onboarding/MetaMetricsOptInView.js';
 import {
   closePredictModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
 } from '../../flows/wallet.flow.js';
 import { withImplicitWait } from '../../framework/AppiumUtilities.js';
@@ -94,23 +94,23 @@ test.describe(`${Performance} ${System} ${PerformanceOnboarding} ${PerformanceAc
         MetaMetricsOptInView.screenTitle,
       );
       await MetaMetricsOptInView.tapAgreeButton();
-      await dismissOnboardingInterestQuestionnaire();
+      await dismissPostMetricsOnboardingSteps();
       await dismissPushNotificationExistingUserSheet();
       await closePredictModal();
       await dismissProtectWalletModalIfPresent();
 
       const screen1Timer = new TimerHelper(
-        'Time since the user clicks on "Account list" button until the account list is visible',
+        'Account list tap → Account list',
         { ios: 2000, android: 2200 },
         currentDeviceDetails.platform,
       );
       const screen2Timer = new TimerHelper(
-        'Time since the user clicks on "Create account" button until the account is in the account list',
+        'Create account tap → Account in list',
         { ios: 1800, android: 2000 },
         currentDeviceDetails.platform,
       );
       const screen3Timer = new TimerHelper(
-        'Time since the user clicks on new account created until the Token list is visible',
+        'Account tap → Wallet home',
         { ios: 2000, android: 3000 },
         currentDeviceDetails.platform,
       );

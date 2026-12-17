@@ -9,7 +9,7 @@ import { renderComponentViewScreen } from '../render';
 import { initialStateSeedlessOnboarding } from '../presets/seedlessOnboarding';
 
 interface RenderOnboardingSheetOptions {
-  addDeviceSyncEnabled?: boolean;
+  qrSyncEnabled?: boolean;
   createWallet?: boolean;
   loadingProvider?: OnboardingSheetProps['loadingProvider'];
   onPressImportFromExtension?: () => void;
@@ -20,7 +20,7 @@ export function renderOnboardingSheet(
   options: RenderOnboardingSheetOptions = {},
 ): ReturnType<typeof renderComponentViewScreen> {
   const {
-    addDeviceSyncEnabled = false,
+    qrSyncEnabled = false,
     createWallet = false,
     loadingProvider = null,
     onPressImportFromExtension,
@@ -29,7 +29,7 @@ export function renderOnboardingSheet(
 
   const state = initialStateSeedlessOnboarding()
     .withRemoteFeatureFlags({
-      [FeatureFlagNames.addDeviceSyncEnabled]: addDeviceSyncEnabled,
+      [FeatureFlagNames.qrSyncEnabled]: qrSyncEnabled,
     })
     .build();
 

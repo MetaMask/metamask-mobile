@@ -69,13 +69,16 @@ const PositionSheetHeader = ({
 
   const handleFollowPress = useCallback(
     () =>
-      followWithSetup(isFollowing, () =>
-        toggleFollow({
-          source: 'trader_feed',
-          traderAddress: author.address ?? '',
-          traderUsername: author.username,
-          traderAvatarUri: author.avatarUri,
-        }),
+      followWithSetup(
+        isFollowing,
+        () =>
+          toggleFollow({
+            source: 'trader_feed',
+            traderAddress: author.address ?? '',
+            traderUsername: author.username,
+            traderAvatarUri: author.avatarUri,
+          }),
+        author.username,
       ),
     [followWithSetup, isFollowing, toggleFollow, author],
   );

@@ -509,6 +509,7 @@ export class PredictDeviceAuthService {
       return undefined;
     }
     return {
+      profileSha256: resolved.sha256,
       name: VENUE_AUTHORIZATION_HEADER,
       value: buildVenueAuthorization({
         profile: {

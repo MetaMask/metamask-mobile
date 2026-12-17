@@ -28,7 +28,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { strings } from '../../../../../../locales/i18n';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
-import { PERPS_COLLATERAL_SYMBOL } from '../../constants/perpsConfig';
+import {
+  PERPS_COLLATERAL_SYMBOL,
+  PROVIDER_CONFIG,
+} from '../../constants/perpsConfig';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import LivePriceHeader from '../LivePriceDisplay/LivePriceHeader';
 import PerpsMarketIdentity from '../PerpsMarketIdentity';
 import PerpsModeToggle from '../PerpsModeToggle';
@@ -155,6 +159,10 @@ const PerpsMarketHeader = ({
 }: PerpsMarketHeaderProps) => {
   const { playImpact, playSelection } = useHaptics();
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
+  const { isMultiProviderEnabled } = usePerpsProvider();
+  const badgeProviderId = isMultiProviderEnabled
+    ? (providerId ?? market.providerId ?? PROVIDER_CONFIG.DefaultProvider)
+    : undefined;
   const shouldEnableModeHaptics = enableModeHaptics || enableHaptics;
   const fallbackScrollY = useSharedValue(0);
   const fallbackPriceSectionHeight = useSharedValue(0);
@@ -363,7 +371,7 @@ const PerpsMarketHeader = ({
         {/* On glass the icons share one capsule, as on the home header. */}
         {isBrandRefresh && iconButtons.length > 0 ? (
           <CapsuleGlass
-            twClassName="gap-1 px-1.5"
+            className="gap-1 px-1.5"
             testID={`${testIDs.container}-actions-capsule`}
           >
             {iconButtons}
@@ -374,7 +382,6 @@ const PerpsMarketHeader = ({
         {onModeChange && mode ? (
           <PerpsModeToggle
             mode={mode}
-            variant="active"
             onChange={onModeChange}
             enableHaptics={shouldEnableModeHaptics}
             isCapsule={isBrandRefresh}
@@ -410,7 +417,9 @@ const PerpsMarketHeader = ({
             symbol={market.symbol}
             name={market.name}
             maxLeverage={market.maxLeverage}
-            providerId={providerId}
+            providerId={badgeProviderId}
+            marketKey={market.marketKey}
+            iconProviderId={market.providerId}
             size={32}
             gap={2}
             onPress={onIdentityPress ? handleIdentityPress : undefined}

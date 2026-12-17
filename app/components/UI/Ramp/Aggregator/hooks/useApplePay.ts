@@ -4,11 +4,12 @@ import { PaymentRequest } from '@metamask/react-native-payments';
 
 import { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
-import { CryptoCurrency, QuoteResponse } from '@consensys/on-ramp-sdk';
 import {
+  CryptoCurrency,
+  QuoteResponse,
   ApplePayPurchaseStatus,
   IApplePaySetup,
-} from '@consensys/on-ramp-sdk/dist/ApplePay';
+} from '@metamask/money-mvmt-sdk';
 
 //* Payment Request */
 

@@ -5,7 +5,7 @@ import {
 import { MfaRecoveryControllerError } from '../../Engine/controllers/mfa-recovery-controller/errors';
 import { isSameIdentifier } from './recovery-setup';
 
-/** Cubist may hold several passkeys but one identifier of each other type. */
+/** An escrow may hold several passkeys but one identifier of each other type. */
 export function isIdentifierEnrolled(
   enrolled: readonly Identifier[],
   candidate: Identifier,
@@ -47,7 +47,7 @@ export function withIdentifiersAdded(
     (next, identifier) => {
       if (isIdentifierEnrolled(next, identifier)) {
         throw new MfaRecoveryControllerError(
-          `The ${identifier.type} identifier is already enrolled in Cubist`,
+          `The ${identifier.type} identifier is already enrolled in the escrow`,
           'identifier_already_enrolled',
         );
       }
@@ -66,13 +66,13 @@ export function withIdentifierRemoved(
   );
   if (remaining.length === current.length) {
     throw new MfaRecoveryControllerError(
-      `The ${target.type} identifier is not enrolled in Cubist`,
+      `The ${target.type} identifier is not enrolled in the escrow`,
       'identifier_not_enrolled',
     );
   }
   if (remaining.length < MIN_IDENTIFIERS) {
     throw new MfaRecoveryControllerError(
-      `Cubist needs at least ${MIN_IDENTIFIERS} identifiers`,
+      `The escrow needs at least ${MIN_IDENTIFIERS} identifiers`,
       'too_few_identifiers',
     );
   }
@@ -94,7 +94,7 @@ export function pickAuthorizingIdentifier(
     kept.find((identifier) => identifier.type === 'siwe') ?? kept[0];
   if (authorizing === undefined) {
     throw new MfaRecoveryControllerError(
-      'Cubist has no enrolled identifier to authorize with',
+      'The escrow has no enrolled identifier to authorize with',
       'no_enrolled_identifier',
     );
   }

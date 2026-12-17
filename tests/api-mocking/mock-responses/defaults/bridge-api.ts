@@ -624,6 +624,12 @@ export const DEFAULT_BRIDGE_API_MOCKS = {
       response: { orders: [], hasNextPage: false, total: 0 },
       responseCode: 200,
     },
+    {
+      urlEndpoint:
+        /^https:\/\/bridge\.(api|dev-api)\.cx\.metamask\.io\/v2\/orders\/recurring(\?.*)?$/,
+      response: { orders: [], hasNextPage: false, total: 0 },
+      responseCode: 200,
+    },
   ],
   POST: [
     {

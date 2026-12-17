@@ -17,6 +17,10 @@ import {
   CHAIN_VALUE_ORDER_AB_KEY,
   CHAIN_VALUE_ORDER_VARIANTS,
 } from '../../../components/UI/Bridge/components/BridgeTokenSelector/abTestConfig';
+import {
+  MONEY_AS_DEFAULT_DESTINATION_AB_KEY,
+  MONEY_AS_DEFAULT_DESTINATION_VARIANTS,
+} from '../../../components/UI/Bridge/utils/moneyAsDefaultDestinationAbTestConfig';
 import { useMemo } from 'react';
 
 import {
@@ -65,6 +69,13 @@ export default function useSubmitBridgeTx() {
     variantName: chainValueOrderVariantName,
     isActive: isChainValueOrderAbActive,
   } = useABTest(CHAIN_VALUE_ORDER_AB_KEY, CHAIN_VALUE_ORDER_VARIANTS);
+  const {
+    variantName: moneyAsDefaultDestinationVariantName,
+    isActive: isMoneyAsDefaultDestinationAbActive,
+  } = useABTest(
+    MONEY_AS_DEFAULT_DESTINATION_AB_KEY,
+    MONEY_AS_DEFAULT_DESTINATION_VARIANTS,
+  );
 
   const abTests = abTestContext?.assetsASSETS2493AbtestTokenDetailsLayout
     ? {
@@ -84,8 +95,22 @@ export default function useSubmitBridgeTx() {
       );
     }
 
+    if (isMoneyAsDefaultDestinationAbActive) {
+      tests.push(
+        createActiveABTestAssignment(
+          MONEY_AS_DEFAULT_DESTINATION_AB_KEY,
+          moneyAsDefaultDestinationVariantName,
+        ),
+      );
+    }
+
     return tests.length > 0 ? tests : undefined;
-  }, [isChainValueOrderAbActive, chainValueOrderVariantName]);
+  }, [
+    isChainValueOrderAbActive,
+    chainValueOrderVariantName,
+    isMoneyAsDefaultDestinationAbActive,
+    moneyAsDefaultDestinationVariantName,
+  ]);
 
   const operation = useMemo(
     () => resolveMoneyAccountOperation(srcToken, destToken),

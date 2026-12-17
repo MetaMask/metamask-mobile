@@ -17,18 +17,22 @@ import {
 export const PriceImpactModal = () => {
   const { goBack } = useNavigation<AppNavigationProp>();
   const [loading, setLoading] = useState(false);
-  const { type, location } = useParams<PriceImpactModalRouterParams>();
+  const { type, location, transactionActiveAbTests } =
+    useParams<PriceImpactModalRouterParams>();
   const sheetRef = useRef<BottomSheetRef>(null);
 
   const {
     formattedQuoteData,
     activeQuote,
+    needsNewQuote,
     shouldShowPriceImpactError: isDangerousPriceImpact,
   } = useBridgeQuoteDataContext();
   const confirmBridge = useBridgeConfirm({
     activeQuote,
     location,
+    transactionActiveAbTests,
   });
+  const isProceedDisabled = needsNewQuote || !activeQuote;
   const priceImpactViewData = usePriceImpactViewData(
     activeQuote?.quote.priceData?.priceImpact?.amount,
   );
@@ -62,9 +66,10 @@ export const PriceImpactModal = () => {
       />
       <PriceImpactFooter
         type={type}
-        onConfirm={handleClose}
-        onCancel={handleProceed}
+        onProceed={handleProceed}
+        onClose={handleClose}
         loading={loading}
+        isProceedDisabled={isProceedDisabled}
       />
     </BottomSheet>
   );

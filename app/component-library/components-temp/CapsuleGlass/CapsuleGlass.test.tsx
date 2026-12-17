@@ -161,19 +161,5 @@ describe('CapsuleGlass', () => {
         StyleSheet.flatten(screen.getByTestId(CAPSULE_TEST_ID).props.style),
       ).toEqual(expect.objectContaining({ marginTop: 16 }));
     });
-
-    it('lets className win over the deprecated twClassName', () => {
-      render(
-        <CapsuleGlass
-          testID={CAPSULE_TEST_ID}
-          twClassName="mt-1 pt-2"
-          className="mt-4"
-        />,
-      );
-
-      expect(
-        StyleSheet.flatten(screen.getByTestId(CAPSULE_TEST_ID).props.style),
-      ).toEqual(expect.objectContaining({ marginTop: 16, paddingTop: 8 }));
-    });
   });
 });

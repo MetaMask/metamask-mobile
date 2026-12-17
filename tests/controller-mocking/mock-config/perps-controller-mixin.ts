@@ -22,8 +22,10 @@ import {
   type PerpsControllerState,
   type GetMarketsParams,
   type MarketInfo,
+  type MarginAdjustmentLimits,
   type OrderBookData,
   type OrderBookLevel,
+  TRADING_DEFAULTS,
   WebSocketConnectionState,
 } from '@metamask/perps-controller';
 
@@ -211,6 +213,7 @@ export class E2EControllerOverrides {
       szDecimals: E2E_MARKET_SZ_DECIMALS[m.symbol] ?? 4,
       maxLeverage: parseMockMaxLeverageFormatted(m.maxLeverage),
       marginTableId: 1,
+      minimumOrderSize: TRADING_DEFAULTS.amount.mainnet,
     }));
 
     const symbols = params?.symbols;
@@ -810,6 +813,7 @@ export function buildE2EMockStreamManagerPlain(): Record<
      */
     focusedPrice: {
       getSnapshot: (): PriceUpdate | undefined | null => null,
+      getError: (): Error | null => null,
       clearCache: (): void => undefined,
       subscribeToSymbol: (params: {
         symbol: string;
@@ -918,6 +922,15 @@ export function buildE2EMockStreamManagerPlain(): Record<
         setTimeout(() => params.callback(undefined), 0);
         return () => undefined;
       },
+    },
+    marginLimits: {
+      subscribeToSymbol: (params: {
+        callback: (limits: MarginAdjustmentLimits) => void;
+      }) => {
+        params.callback({ status: 'unavailable', reason: 'provider' });
+        return () => undefined;
+      },
+      reopenFailed: (): void => undefined,
     },
     candles: {
       subscribe: (params: { callback: (data: unknown) => void }) => {

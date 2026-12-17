@@ -1,10 +1,9 @@
-import { renderHook } from '@testing-library/react-native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@metamask/react-data-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
-import { MoneyQueryKeys } from '../queryKeys';
-import { fetchMoneyHistoricalVaultApys } from '../services/moneyHistoricalVaultApys';
-import type { VaultApyHistoryResponse } from '../types/moneyHistoricalVaultApys';
+import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { useHistoricalVaultApys } from './useHistoricalVaultApys';
 
 jest.mock('react-redux', () => ({
@@ -12,30 +11,27 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock('@tanstack/react-query', () => ({
+jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(),
+}));
+
+const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: jest.fn(),
 }));
 
 jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
   selectMoneyAccountVaultConfig: jest.fn(),
 }));
 
-jest.mock('../services/moneyHistoricalVaultApys', () => ({
-  fetchMoneyHistoricalVaultApys: jest.fn(),
-}));
-
 const mockUseSelector = jest.mocked(useSelector);
 const mockUseQuery = jest.mocked(useQuery);
-const mockFetchMoneyHistoricalVaultApys = jest.mocked(
-  fetchMoneyHistoricalVaultApys,
-);
+const mockUseQueryClient = jest.mocked(useQueryClient);
 
 const VAULT_CONFIG = {
   boringVault: '0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa',
   chainId: '0x8f',
 };
-
-const MOCK_RESPONSE = {} as VaultApyHistoryResponse;
 
 interface VaultConfig {
   boringVault?: string;
@@ -44,8 +40,6 @@ interface VaultConfig {
 
 interface QueryOptions {
   queryKey: readonly unknown[];
-  queryFn: () => Promise<VaultApyHistoryResponse>;
-  staleTime: number;
   enabled: boolean;
 }
 
@@ -68,28 +62,36 @@ describe('useHistoricalVaultApys', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     setSelector();
+    mockUseQuery.mockReturnValue({ refetch: jest.fn() } as never);
+    mockUseQueryClient.mockReturnValue({
+      invalidateQueries: mockInvalidateQueries,
+    } as never);
   });
 
   it('uses the configured vault address and decimal chain ID', () => {
     renderHook(() => useHistoricalVaultApys());
 
     expect(getQueryOptions().queryKey).toEqual([
-      MoneyQueryKeys.FETCH_VAULT_APY_HISTORY,
-      VAULT_CONFIG.boringVault.toLowerCase(),
-      143,
+      MoneyAccountApiDataServiceQueryKeys.FETCH_APY_HISTORY,
+      {
+        chainId: 143,
+        vaultAddress: VAULT_CONFIG.boringVault.toLowerCase(),
+      },
     ]);
+  });
+
+  it('delegates freshness and retries to the data service', () => {
+    renderHook(() => useHistoricalVaultApys());
+
+    expect(getQueryOptions()).not.toHaveProperty('queryFn');
+    expect(getQueryOptions()).not.toHaveProperty('staleTime');
+    expect(getQueryOptions()).not.toHaveProperty('retry');
   });
 
   it('enables the query by default', () => {
     renderHook(() => useHistoricalVaultApys());
 
     expect(getQueryOptions().enabled).toBe(true);
-  });
-
-  it('sets 15-minute query freshness', () => {
-    renderHook(() => useHistoricalVaultApys());
-
-    expect(getQueryOptions().staleTime).toBe(15 * 60 * 1000);
   });
 
   it('disables the query when caller enablement is false', () => {
@@ -114,33 +116,36 @@ describe('useHistoricalVaultApys', () => {
     expect(getQueryOptions().enabled).toBe(false);
   });
 
-  it('passes normalized vault address and decimal chain ID to the fetcher', async () => {
-    mockFetchMoneyHistoricalVaultApys.mockResolvedValue(MOCK_RESPONSE);
-    renderHook(() => useHistoricalVaultApys());
+  it('invalidates matching service and UI caches when refresh is called', async () => {
+    const { result } = renderHook(() => useHistoricalVaultApys());
 
-    const result = await getQueryOptions().queryFn();
+    await act(async () => {
+      await result.current.refresh();
+    });
 
-    expect(result).toBe(MOCK_RESPONSE);
-    expect(mockFetchMoneyHistoricalVaultApys).toHaveBeenCalledWith(
-      VAULT_CONFIG.boringVault.toLowerCase(),
-      143,
+    expect(mockInvalidateQueries).toHaveBeenCalledWith(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_APY_HISTORY,
+          {
+            chainId: 143,
+            vaultAddress: VAULT_CONFIG.boringVault.toLowerCase(),
+          },
+        ],
+      },
+      { throwOnError: true },
     );
+    expect(result.current).not.toHaveProperty('refetch');
   });
 
-  it('propagates fetcher failures', async () => {
-    const error = new Error('historical APY unavailable');
-    mockFetchMoneyHistoricalVaultApys.mockRejectedValue(error);
-    renderHook(() => useHistoricalVaultApys());
-
-    await expect(getQueryOptions().queryFn()).rejects.toBe(error);
-  });
-
-  it('throws when the query function lacks required configuration', async () => {
+  it('does not invalidate caches when configuration is missing', async () => {
     setSelector({});
-    renderHook(() => useHistoricalVaultApys());
+    const { result } = renderHook(() => useHistoricalVaultApys());
 
-    await expect(getQueryOptions().queryFn()).rejects.toThrow(
-      'Cannot fetch Money historical vault APYs without a vault address and valid chain ID',
-    );
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
   });
 });

@@ -25,6 +25,8 @@ export interface PredictVenueSelectorButtonProps {
    * variant draws the same sliders icon.
    */
   variant: 'standard' | 'glass' | 'glass-group';
+  /** Identifies the standalone glass capsule, separate from the button. */
+  capsuleTestID?: string;
 }
 
 const hasVenueChoice = (venues: readonly PredictConfiguredVenue[]): boolean =>
@@ -46,6 +48,7 @@ export const useIsVenueSelectorShown = (): boolean =>
  */
 export const PredictVenueSelectorButton = ({
   variant,
+  capsuleTestID,
 }: PredictVenueSelectorButtonProps) => {
   const { selectableVenues, activeVenue, selectVenue } = useVenueSelection();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -73,7 +76,13 @@ export const PredictVenueSelectorButton = ({
   const renderButton = (): React.JSX.Element => {
     switch (variant) {
       case 'glass':
-        return <ButtonIconGlass isCapsule {...buttonProps} />;
+        return (
+          <ButtonIconGlass
+            isCapsule
+            capsuleTestID={capsuleTestID}
+            {...buttonProps}
+          />
+        );
       case 'glass-group':
         return <ButtonIcon {...buttonProps} hitSlop={CAPSULE_ITEM_HIT_SLOP} />;
       default:

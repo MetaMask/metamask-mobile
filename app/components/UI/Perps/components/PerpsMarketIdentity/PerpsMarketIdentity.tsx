@@ -51,11 +51,18 @@ export interface PerpsMarketIdentityProps {
    * subtitle row entirely (e.g. Pro's scroll-linked live price crossfade).
    */
   subtitleContent?: React.ReactNode;
-  /**
-   * Venue whose mark overlays the token logo. Callers gate this
-   * on the multi-provider flag.
-   */
+  /** Venue whose mark overlays the token logo (the badge only). */
   providerId?: PerpsProviderType;
+  /**
+   * Backend market key. Non-Hyperliquid icons are keyed by it, so pass the
+   * market's own key to get the same logo as the market list row.
+   */
+  marketKey?: string;
+  /**
+   * Venue of the market the icon belongs to. Independent of the badge
+   * `providerId`, so the logo resolves even when the badge is hidden.
+   */
+  iconProviderId?: PerpsProviderType;
 }
 
 /**
@@ -75,6 +82,8 @@ const PerpsMarketIdentity = ({
   testIDs,
   subtitleContent,
   providerId,
+  marketKey,
+  iconProviderId,
 }: PerpsMarketIdentityProps) => {
   const displaySymbol = getPerpsDisplaySymbol(symbol);
   const displayTitle = getPerpsDisplaySymbol(name || symbol);
@@ -95,6 +104,8 @@ const PerpsMarketIdentity = ({
         size={size}
         testID={testIDs?.assetIcon}
         providerId={providerId}
+        marketKey={marketKey}
+        iconProviderId={iconProviderId}
       />
       <Box flexDirection={BoxFlexDirection.Column} className="min-w-0 flex-1">
         <Box

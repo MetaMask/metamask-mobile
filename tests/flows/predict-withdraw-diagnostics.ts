@@ -17,10 +17,13 @@ const logger = createLogger({
 const REVIEW_PROBE_IDS = [
   'total-row',
   ConfirmationRowComponentIDs.TOTAL,
+  'receive-row',
+  ConfirmationRowComponentIDs.RECEIVE,
   'total-row-skeleton',
   'bridge-fee-row-skeleton',
-  // Not present on current UI; still probed so absence is visible in CI logs.
-  'custom-amount-review-rows',
+  // Current CustomAmount review container id (older probes used review-rows).
+  'custom-amount-info-review-rows',
+  'alert-message-banner',
   TransactionPayComponentIDs.KEYBOARD_CONTAINER,
   TransactionPayComponentIDs.KEYBOARD_CONTINUE_BUTTON,
   ConfirmationFooterSelectorIDs.CONFIRM_BUTTON,
@@ -50,6 +53,7 @@ const probeElement = async (testId: string): Promise<ProbeResult> => {
 
 const readAssistiveOrAlertText = async (): Promise<string> => {
   const candidates = [
+    'alert-message-banner',
     'custom-amount-assistive',
     'inline-alert',
     ConfirmationRowComponentIDs.AMOUNT,

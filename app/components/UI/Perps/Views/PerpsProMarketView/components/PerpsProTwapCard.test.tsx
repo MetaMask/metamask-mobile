@@ -14,6 +14,10 @@ import PerpsProTwapCard from './PerpsProTwapCard';
 
 jest.mock('../../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
 
+jest.mock('../../../hooks/usePerpsVenueBadgeProviderId', () => ({
+  usePerpsVenueBadgeProviderId: jest.fn((id?: string) => id),
+}));
+
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: jest.fn(() => false),
@@ -480,5 +484,17 @@ describe('PerpsProTwapCard', () => {
       'accessibilityLabel',
       expect.stringContaining('Terminated'),
     );
+  });
+
+  it('passes the venue to the token logo for the badge', () => {
+    render(
+      <PerpsProTwapCard
+        twapOrder={buildTwapOrder({ providerId: 'lighter' })}
+      />,
+    );
+
+    expect(
+      screen.UNSAFE_getByType('PerpsTokenLogo' as never).props.providerId,
+    ).toBe('lighter');
   });
 });

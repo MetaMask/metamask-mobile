@@ -1,3 +1,5 @@
+import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
+
 /**
  * Consumed fraction at which the Manage limit sublabel (and the progress
  * bar fill) turns warning. Matches the old bar's >= 80% consumed cutoff.
@@ -10,5 +12,9 @@ export const SPENDING_LIMIT_WARNING_THRESHOLD = 0.8;
  */
 export const formatSpendingLimitDisplayValue = (value: number): string => {
   const precision = value < 1 ? 6 : 2;
-  return parseFloat(value.toFixed(precision)).toString();
+  // toFixed keeps the existing rounding; `|| 0` keeps -0 from showing a sign.
+  return getFormatters(getAppLocale()).formatNumber(
+    Number(value.toFixed(precision)) || 0,
+    { maximumFractionDigits: precision, useGrouping: false },
+  );
 };

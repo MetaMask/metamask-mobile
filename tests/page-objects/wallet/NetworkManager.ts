@@ -10,11 +10,6 @@ import {
 import { WalletViewSelectorsIDs } from '../../../app/components/Views/Wallet/WalletView.testIds';
 import { type AppiumElement } from '../../framework';
 import { PlatformDetector } from '../../framework/PlatformLocator';
-import { resolveE2EWaitTimeoutMs } from '../../framework/Constants';
-import { waitForWalletHomePlaywright } from '../../flows/wallet.flow';
-import WalletView from './WalletView';
-import TokensFullView from './HomeSections';
-
 class NetworkManager {
   /**
    * Button to open the network manager
@@ -253,44 +248,6 @@ class NetworkManager {
   async openNetworkManager(): Promise<void> {
     await Gestures.waitAndTap(this.openNetworkManagerButton, {
       elemDescription: 'Open Network Manager Button',
-    });
-    await this.waitForNetworkManagerToLoad();
-  }
-
-  /**
-   * Navigate to the TokensFullView (via the homepage Tokens section header)
-   * so that the network filter control bar becomes accessible.
-   */
-  async navigateToTokensFullView(): Promise<void> {
-    await WalletView.tapOnNewTokensSection();
-    await TokensFullView.waitForVisible();
-  }
-
-  /**
-   * Navigate back from TokensFullView to the homepage and wait until wallet
-   * home is ready. Back can leave wallet chrome mid-settle, which makes the
-   * next Explore tab step burn its retry budget.
-   */
-  async navigateBackFromTokensFullView(): Promise<void> {
-    const backButton = Matchers.getElementByID(
-      WalletViewSelectorsIDs.BACK_BUTTON,
-    );
-    await Gestures.waitAndTap(backButton, {
-      elemDescription: 'Back button (return from TokensFullView)',
-    });
-    await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
-  }
-
-  /**
-   * Open the network manager from the redesigned homepage.
-   * The TOKEN_NETWORK_FILTER control only exists in TokensFullView,
-   * so this navigates there first, then opens the network manager sheet.
-   */
-  async openNetworkManagerFromHomepage(): Promise<void> {
-    await this.navigateToTokensFullView();
-    await Gestures.waitAndTap(this.openNetworkManagerButton, {
-      elemDescription: 'Open Network Manager Button (from TokensFullView)',
-      timeout: 10_000,
     });
     await this.waitForNetworkManagerToLoad();
   }

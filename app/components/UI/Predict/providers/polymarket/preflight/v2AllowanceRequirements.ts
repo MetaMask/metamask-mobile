@@ -1,8 +1,11 @@
+import { ethers } from 'ethers';
 import {
   POLYMARKET_V2_PROTOCOL,
   type PolymarketProtocolDefinition,
 } from '../protocol/definitions';
 import { PERMIT2_ADDRESS } from '../safe/constants';
+
+export const REQUIRED_ERC20_ALLOWANCE = ethers.constants.MaxUint256.toBigInt();
 
 export interface Erc20AllowanceRequirement {
   type: 'erc20-allowance';

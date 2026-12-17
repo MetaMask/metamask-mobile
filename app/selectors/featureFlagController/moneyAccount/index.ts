@@ -7,6 +7,12 @@ import {
   validatedVersionGatedFeatureFlag,
   type VersionGatedFeatureFlag,
 } from '../../../util/remoteFeatureFlag';
+import { readSubscriptionMoneyAccountOrangeRemotelyEnabled } from './readOrange';
+
+export {
+  readSubscriptionMoneyAccountOrangeRemotelyEnabled,
+  SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY,
+} from './readOrange';
 import type {
   VbaMarket,
   VbaSourceCurrency,
@@ -38,8 +44,8 @@ export const selectMoneyAccountWithdrawEnabledFlag = createSelector(
 
 /**
  * LaunchDarkly key: `money-movement-neobank`.
- * Client Config camelCases kebab-case keys before the app reads them, same as
- * `tokenDetailsTechnicalIndicators`. This is the key in `remoteFeatureFlags`.
+ * Client Config camelCases kebab-case keys before the app reads them. This is
+ * the key in `remoteFeatureFlags`.
  */
 export const MONEY_MOVEMENT_NEOBANK_FLAG_KEY = 'moneyMovementNeobank' as const;
 
@@ -54,6 +60,14 @@ export const MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY =
 /** LaunchDarkly key: `money-movement-neobank-eur`. */
 export const MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY =
   'moneyMovementNeobankEur' as const;
+
+/** LaunchDarkly key: `money-movement-neobank-offramp-usd`. */
+export const MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY =
+  'moneyMovementNeobankOfframpUsd' as const;
+
+/** LaunchDarkly key: `money-movement-neobank-offramp-brl`. */
+export const MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY =
+  'moneyMovementNeobankOfframpBrl' as const;
 
 interface MoneyMovementNeobankFlag extends VersionGatedFeatureFlag {
   chooseCurrency?: unknown;
@@ -241,6 +255,28 @@ export const selectNeobankMarkets = createSelector(
 );
 
 /**
+ * Open bank withdrawal (off-ramp) markets, one flag per payout currency, read
+ * the same way as `selectNeobankMarkets`. Kept apart from the deposit flags so
+ * each market can open withdrawals on its own date.
+ *
+ * @returns The open withdrawal markets, BRL first.
+ */
+export const selectNeobankOfframpMarkets = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): VbaMarket[] =>
+    [
+      readNeobankMarket(
+        remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY],
+        'BRL',
+      ),
+      readNeobankMarket(
+        remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY],
+        'USD',
+      ),
+    ].filter((market): market is VbaMarket => market !== undefined),
+);
+
+/**
  * Local escape hatch so engineers can open the live Bank account row from an
  * IP outside every market's `regions`. At least one currency flag must still
  * be open. Set `MM_MONEY_VBA_GEO_BYPASS=true` in `.js.env` and restart Metro.
@@ -251,29 +287,22 @@ export function isVbaGeoBypassEnabled(): boolean {
   return process.env.MM_MONEY_VBA_GEO_BYPASS === 'true';
 }
 
-export const SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY =
-  'subscriptionMoneyAccountOrangeEnabled' as const;
-
 /**
  * Gates the MetaMask Pro subscription flow (sign-up paywall, benefit sheets,
  * success screen, Pro landing page, plan management, and cancel flow).
  *
  * Set `MM_PRO_SUBSCRIPTION_FLOW_ENABLED=true` to force it on locally.
+ * That override does not open Card × Orange work.
  */
 export const selectProSubscriptionEnabled = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags): boolean => {
-    const localOverrideEnabled =
-      process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED === 'true';
-    const remoteFlag =
-      remoteFeatureFlags?.[SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY];
-    if (localOverrideEnabled) {
+    if (process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED === 'true') {
       return true;
     }
-    if (typeof remoteFlag === 'boolean') {
-      return remoteFlag;
-    }
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
+    return readSubscriptionMoneyAccountOrangeRemotelyEnabled(
+      remoteFeatureFlags,
+    );
   },
 );
 

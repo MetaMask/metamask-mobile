@@ -9,7 +9,6 @@ import {
   getPredictExchangeFee,
   getPredictMarketFee,
   getPredictPositionDisplay,
-  getPredictPositionNetValue,
   getPredictSellNetProceeds,
   roundToFiveDecimals,
   roundUpToCents,
@@ -442,10 +441,10 @@ describe('orders utils', () => {
   });
 
   describe('getPredictPositionDisplay', () => {
-    it('returns negative cash PnL when net value is below cost', () => {
+    it('returns negative cash PnL when value is below cost', () => {
       const result = getPredictPositionDisplay({
         initialValue: 100,
-        netValue: 80,
+        value: 80,
       });
 
       expect(result).toEqual({
@@ -458,7 +457,7 @@ describe('orders utils', () => {
     it('returns zero percent PnL when initial value is not positive', () => {
       const result = getPredictPositionDisplay({
         initialValue: 0,
-        netValue: 50,
+        value: 50,
       });
 
       expect(result).toEqual({
@@ -467,68 +466,43 @@ describe('orders utils', () => {
         percentPnl: 0,
       });
     });
-  });
 
-  describe('getPredictPositionNetValue', () => {
-    const feeCollection = {
-      enabled: true,
-      metamaskFee: 0.02,
-      providerFee: 0.02,
-    };
-
-    it('returns floored gross value when the position is not sellable', () => {
-      const result = getPredictPositionNetValue({
-        sellable: false,
-        grossValue: 101.019,
-        preview: {
-          marketId: 'market-1',
-          outcomeId: 'outcome-1',
-          outcomeTokenId: 'token-1',
-          timestamp: 1,
-          side: Side.SELL,
-          sharePrice: 1,
-          maxAmountSpent: 0,
-          minAmountReceived: 80,
-          slippage: 0,
-          tickSize: 0.01,
-          minOrderSize: 1,
-          negRisk: false,
-        },
-        feeCollection,
+    it('rounds a sub-display-precision loss to non-negative zero', () => {
+      const result = getPredictPositionDisplay({
+        initialValue: 100,
+        value: 99.996,
       });
 
-      expect(result).toBe(101.01);
+      expect(result.cashPnl).toBe(0);
+      expect(result.percentPnl).toBe(0);
+      expect(Object.is(result.cashPnl, -0)).toBe(false);
+      expect(Object.is(result.percentPnl, -0)).toBe(false);
     });
 
-    it('returns preview proceeds when sellable and a preview exists', () => {
-      const result = getPredictPositionNetValue({
-        sellable: true,
-        grossValue: 100,
-        preview: {
-          marketId: 'market-1',
-          outcomeId: 'outcome-1',
-          outcomeTokenId: 'token-1',
-          timestamp: 1,
-          side: Side.SELL,
-          sharePrice: 0.5,
-          maxAmountSpent: 0,
-          minAmountReceived: 20,
-          slippage: 0,
-          tickSize: 0.01,
-          minOrderSize: 1,
-          negRisk: false,
-          fees: {
-            metamaskFee: 0.1,
-            providerFee: 0.1,
-            totalFee: 0.2,
-            totalFeePercentage: 1,
-            collector: '0x0',
-          },
-        },
-        feeCollection,
+    it('rounds PnL to cents and two-decimal percent', () => {
+      const result = getPredictPositionDisplay({
+        initialValue: 3,
+        value: 4,
       });
 
-      expect(result).toBe(19.8);
+      expect(result).toEqual({
+        value: 4,
+        cashPnl: 1,
+        percentPnl: 33.33,
+      });
+    });
+
+    it('returns zero PnL when value equals cost', () => {
+      const result = getPredictPositionDisplay({
+        initialValue: 25,
+        value: 25,
+      });
+
+      expect(result).toEqual({
+        value: 25,
+        cashPnl: 0,
+        percentPnl: 0,
+      });
     });
   });
 

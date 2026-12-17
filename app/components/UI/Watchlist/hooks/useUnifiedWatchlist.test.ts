@@ -17,6 +17,11 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
+const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+}));
+
 jest.mock('../../Perps/hooks', () => ({
   usePerpsMarkets: jest.fn(),
 }));
@@ -101,6 +106,7 @@ const mockSelectorValues = ({
 describe('useUnifiedWatchlist', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockInvalidateQueries.mockResolvedValue(undefined);
     mockSelectorValues();
     mockedUseNetworkTier.mockReturnValue('WIFI');
     mockedGetHardwareTier.mockReturnValue('HIGH');
@@ -221,5 +227,18 @@ describe('useUnifiedWatchlist', () => {
 
     expect(result.current.orderError).toBe('Order storage unavailable');
     expect(retryOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('invalidates the blob cache before refetching tokens during refresh', async () => {
+    const { result } = renderHook(() => useUnifiedWatchlist());
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['tokenWatchlist', 'blob'],
+    });
+    expect(mockRefetchTokens).toHaveBeenCalled();
   });
 });

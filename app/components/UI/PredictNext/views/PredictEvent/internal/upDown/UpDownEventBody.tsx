@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
@@ -19,7 +19,7 @@ import { strings } from '../../../../../../../../locales/i18n';
 import { useNetworkTier } from '../../../../../../../hooks/useNetworkTier';
 import { selectPrivacyMode } from '../../../../../../../selectors/preferencesController';
 import { getHardwareTier } from '../../../../../../../util/deviceCapability';
-import { useTheme } from '../../../../../../../util/theme';
+import { PullToRefreshScrollView } from '../../../../../../../component-library/components-temp/PullToRefresh';
 import type { PredictEventLiveWindow } from '../../../../events/window';
 import { portfolioQueries } from '../../../../queries/portfolioQueries';
 import type {
@@ -92,7 +92,6 @@ export const UpDownEventBody = ({
   onNextRound,
 }: UpDownEventBodyProps) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
   const { height: screenHeight } = useWindowDimensions();
   const { window: windowInfo, market, startsAt, endsAt } = liveWindow;
   const isPrivacyMode = useSelector(selectPrivacyMode);
@@ -209,19 +208,15 @@ export const UpDownEventBody = ({
 
   return (
     <Box className="flex-1" testID={UpDownEventBodyTestIds.ROOT}>
-      <ScrollView
-        testID={UpDownEventBodyTestIds.SCROLL_VIEW}
-        style={tw.style('flex-1')}
-        contentContainerStyle={tw.style('gap-4 px-4 pt-3 pb-6')}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary.default}
-            colors={[colors.primary.default]}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        scrollViewProps={{
+          testID: UpDownEventBodyTestIds.SCROLL_VIEW,
+          style: tw.style('flex-1'),
+          contentContainerStyle: tw.style('gap-4 px-4 pt-3 pb-6'),
+          showsVerticalScrollIndicator: false,
+        }}
       >
         {phase === 'live' ? (
           <UpDownCountdown mode="live" until={endsAt} onEnd={markClosed} />
@@ -269,7 +264,7 @@ export const UpDownEventBody = ({
             ))}
           </Box>
         ) : null}
-      </ScrollView>
+      </PullToRefreshScrollView>
       <UpDownActions
         eventTitle={event.title}
         market={market}

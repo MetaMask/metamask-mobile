@@ -20,6 +20,7 @@ import {
   PerpsMarketListViewSelectorsIDs,
   getPerpsMarketRowItemSelector,
   PerpsProviderLogosSelectorsIDs,
+  PerpsRecentlyViewedRailSelectorsIDs,
 } from '../../Perps.testIds';
 import { PerpsExchangeFilterSheetSelectorsIDs } from '../../components/PerpsExchangeFilterSheet/PerpsExchangeFilterSheet';
 import { PERPS_SHOW_FULL_ASSET_NAMES_FLAG_KEY } from '../../selectors/featureFlags';
@@ -823,5 +824,52 @@ describe('Market-count exchange logos — TAT-4511', () => {
         ),
       ).not.toBeOnTheScreen();
     });
+  });
+});
+
+describe('Recently viewed rail with one market on both exchanges', () => {
+  withLighterBuildEnabled();
+
+  it('shows one tile per exchange for the shared market', async () => {
+    const sameMarket = perpsTwoExchangeState('sameMarketOnBoth');
+    const viewedAt = Date.now() - 60_000;
+    renderPerpsMarketListView({
+      ...sameMarket,
+      overrides: {
+        engine: {
+          backgroundState: {
+            ...sameMarket.overrides.engine?.backgroundState,
+            PerpsController: {
+              ...sameMarket.overrides.engine?.backgroundState?.PerpsController,
+              recentlyViewedMarkets: {
+                testnet: [],
+                mainnet: [
+                  { symbol: 'venue:lighter:ETH', viewedAt },
+                  { symbol: 'venue:hyperliquid:ETH', viewedAt },
+                ],
+              },
+            },
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                ...sameMarket.overrides.engine?.backgroundState
+                  ?.RemoteFeatureFlagController?.remoteFeatureFlags,
+                perpsRecentlyViewedEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.0',
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const rail = await screen.findByTestId(
+      PerpsRecentlyViewedRailSelectorsIDs.RAIL,
+    );
+
+    expect(
+      within(rail).getAllByTestId('perps-recently-viewed-tile-ETH'),
+    ).toHaveLength(2);
   });
 });

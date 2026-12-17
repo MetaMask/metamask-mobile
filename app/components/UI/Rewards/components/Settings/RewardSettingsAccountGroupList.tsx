@@ -20,6 +20,7 @@ import {
   IconColor,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
+import { formatPercent } from '../../utils/formatUtils';
 import { selectRewardsSubscriptionId } from '../../../../../selectors/rewards';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { useRewardOptinSummary } from '../../hooks/useRewardOptinSummary';
@@ -116,7 +117,7 @@ const AccountProgressSection: React.FC<AccountProgressSectionProps> = memo(
                 })}
               </Text>
               <Text variant={TextVariant.BodySm} fontWeight={FontWeight.Medium}>
-                {progressPercent}%
+                {formatPercent(progressPercent / 100, 0)}
               </Text>
             </>
           ) : (

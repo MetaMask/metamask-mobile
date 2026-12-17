@@ -5,14 +5,16 @@ const styleSheet = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
+    left: 0,
+    right: 0,
   },
-  // Bars fill away from the outer edge of the screen, so they anchor to
+  // Bars fill away from the outer edge of the screen, so they scale from
   // whichever side the column is pinned to.
   depthBarFromLeft: {
-    left: 0,
+    transformOrigin: 'left',
   },
   depthBarFromRight: {
-    right: 0,
+    transformOrigin: 'right',
   },
   interactiveRow: {
     height: 32,

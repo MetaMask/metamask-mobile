@@ -1,19 +1,19 @@
 import type {
-  InterestHistoryAvailability,
+  InterestHistoryAvailabilityBlock,
   InterestHistoryBucket,
   InterestHistoryGranularity,
   InterestHistoryRange,
   InterestHistoryRangeKey,
   InterestHistoryResponse,
-  UnavailableReason,
-} from '../types/moneyInterestHistory';
+  InterestHistoryUnavailableReason,
+} from '@metamask/money-account-api-data-service';
 
-const available: InterestHistoryAvailability = {
+const available: InterestHistoryAvailabilityBlock = {
   earnings: 'available',
   usd_pricing: 'available',
 };
 
-const unavailable: InterestHistoryAvailability = {
+const unavailable: InterestHistoryAvailabilityBlock = {
   earnings: 'unavailable',
   usd_pricing: 'unavailable',
 };
@@ -22,7 +22,7 @@ interface CreateInterestHistoryBucketOptions {
   start?: string;
   end?: string;
   interestEarnedUsd?: string | null;
-  availability?: InterestHistoryAvailability;
+  availability?: InterestHistoryAvailabilityBlock;
 }
 
 export const createInterestHistoryBucket = ({
@@ -60,8 +60,8 @@ interface CreateInterestHistoryRangeOptions {
   total?: string | null;
   rangeStart?: string;
   rangeEnd?: string;
-  availability?: InterestHistoryAvailability;
-  unavailableReasons?: UnavailableReason[];
+  availability?: InterestHistoryAvailabilityBlock;
+  unavailableReasons?: InterestHistoryUnavailableReason[];
 }
 
 export const createInterestHistoryRange = ({

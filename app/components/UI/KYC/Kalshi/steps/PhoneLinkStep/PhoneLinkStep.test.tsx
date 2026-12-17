@@ -3,6 +3,7 @@ import { Alert, type AlertButton } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { KycApiError } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
+import EngineService from '../../../../../../core/EngineService';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
 import { KalshiPhoneEntrySelectorsIDs } from '../../KalshiPhoneEntry';
@@ -12,6 +13,11 @@ import PhoneLinkStep from './PhoneLinkStep';
 jest.mock('../../../../../../util/Logger', () => ({
   __esModule: true,
   default: { log: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../../../../core/EngineService', () => ({
+  __esModule: true,
+  default: { flushState: jest.fn() },
 }));
 
 jest.mock('../../../../../../core/Engine', () => ({
@@ -26,6 +32,8 @@ jest.mock('../../../../../../core/Engine', () => ({
     },
   },
 }));
+
+const mockFlushState = EngineService.flushState as jest.Mock;
 
 const flow = Engine.context.VendorOnboardingController as unknown as Record<
   string,
@@ -77,8 +85,8 @@ describe('PhoneLinkStep', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    flow.sendPhoneOtp.mockResolvedValue('kalshi_phone_link');
-    flow.verifyPhoneOtp.mockResolvedValue('sumsub');
+    flow.sendPhoneOtp.mockResolvedValue({ id: 'kalshi_phone_link' });
+    flow.verifyPhoneOtp.mockResolvedValue({ id: 'sumsub' });
   });
 
   it('does not send an empty number', () => {
@@ -124,41 +132,27 @@ describe('PhoneLinkStep', () => {
     expect(flow.sendPhoneOtp).not.toHaveBeenCalled();
   });
 
-  it('sends a pasted international number with its own dial code, dropping the dial-out zero', async () => {
+  it('sends a pasted +1 number as a US number', async () => {
+    const screen = render();
+
+    typePhone(screen, '+1 (888) 888-8888');
+    await sendCode(screen);
+
+    expect(flow.sendPhoneOtp).toHaveBeenCalledWith({
+      vendor: 'kalshi',
+      phoneNumber: '+18888888888',
+    });
+  });
+
+  it('does not send a pasted non-US number', () => {
     const screen = render();
 
     typePhone(screen, '+44 07400 123456');
-    await sendCode(screen);
 
-    expect(flow.sendPhoneOtp).toHaveBeenCalledWith({
-      vendor: 'kalshi',
-      phoneNumber: '+447400123456',
-    });
     expect(
-      await screen.findByText(/We sent it to \+44 7400 123456/u),
-    ).toBeOnTheScreen();
-  });
-
-  it('opens the country sheet and sends the picked country’s dial code', async () => {
-    const screen = render();
-
-    fireEvent.press(
-      screen.getByTestId(KalshiPhoneEntrySelectorsIDs.COUNTRY_BUTTON),
-    );
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Search by country'),
-      'fran',
-    );
-    fireEvent.press(
-      screen.getByTestId(KalshiPhoneEntrySelectorsIDs.COUNTRY_OPTION('FR')),
-    );
-    typePhone(screen, '612345678');
-    await sendCode(screen);
-
-    expect(flow.sendPhoneOtp).toHaveBeenCalledWith({
-      vendor: 'kalshi',
-      phoneNumber: '+33612345678',
-    });
+      screen.getByTestId(KalshiPhoneEntrySelectorsIDs.SUBMIT_BUTTON),
+    ).toBeDisabled();
+    expect(flow.sendPhoneOtp).not.toHaveBeenCalled();
   });
 
   it('verifies the code', async () => {
@@ -175,9 +169,17 @@ describe('PhoneLinkStep', () => {
     expect(flow.verifyPhoneOtp).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the saved step to the router once Kalshi accepts the code', async () => {
+    const screen = await reachPhoneCode();
+
+    typeCode(screen, '888888');
+
+    await waitFor(() => expect(mockFlushState).toHaveBeenCalledTimes(1));
+  });
+
   it('shows what Kalshi said under the boxes when it refuses the code', async () => {
     flow.verifyPhoneOtp.mockRejectedValue(
-      new KycApiError(400, 'bad', 'invalid_or_expired_code'),
+      new KycApiError(400, 'bad', 'otp_incorrect'),
     );
     const screen = await reachPhoneCode();
 
@@ -185,7 +187,7 @@ describe('PhoneLinkStep', () => {
 
     expect(
       await screen.findByText(
-        'That code is wrong or has expired. Check it and try again, or send a new code.',
+        'That code is wrong or has expired. Check it, or tap Resend code to get a new one.',
       ),
     ).toBeOnTheScreen();
   });
@@ -202,6 +204,21 @@ describe('PhoneLinkStep', () => {
       expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
     );
     expect(screen.queryByTestId(MfaFlowSelectorsIDs.ERROR)).toBeNull();
+    expect(mockFlushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands nothing to the router when Kalshi refuses the code', async () => {
+    flow.verifyPhoneOtp.mockRejectedValue(
+      new KycApiError(400, 'bad', 'otp_incorrect'),
+    );
+    const screen = await reachPhoneCode();
+
+    typeCode(screen, '000000');
+
+    expect(
+      await screen.findByText(/That code is wrong or has expired/u),
+    ).toBeOnTheScreen();
+    expect(mockFlushState).not.toHaveBeenCalled();
   });
 
   describe('resend', () => {
@@ -356,7 +373,7 @@ describe('PhoneLinkStep', () => {
 
     const error = await screen.findByTestId(KalshiPhoneEntrySelectorsIDs.ERROR);
     expect(error.props.children).toMatchInlineSnapshot(
-      `"This phone number already has a Kalshi account. Linking an existing account isn’t supported yet."`,
+      `"This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email."`,
     );
     expect(screen.getByText('Verify your phone number')).toBeOnTheScreen();
     expect(Alert.alert).not.toHaveBeenCalled();

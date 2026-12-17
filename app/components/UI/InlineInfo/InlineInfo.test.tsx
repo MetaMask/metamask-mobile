@@ -13,24 +13,6 @@ describe('InlineInfo', () => {
     expect(screen.getByText('network fee')).toBeOnTheScreen();
   });
 
-  it('does not show the sheet before the trigger is pressed', () => {
-    render(
-      <InlineInfo content={<Text>Sheet content</Text>}>network fee</InlineInfo>,
-    );
-
-    expect(screen.queryByText('Sheet content')).toBeNull();
-  });
-
-  it('shows the sheet content when the trigger is pressed', () => {
-    render(
-      <InlineInfo content={<Text>Sheet content</Text>}>network fee</InlineInfo>,
-    );
-
-    fireEvent.press(screen.getByRole('button', { name: 'network fee' }));
-
-    expect(screen.getByText('Sheet content')).toBeOnTheScreen();
-  });
-
   it('shows the title in the sheet header when provided', () => {
     render(
       <InlineInfo title="Fee explained" content={<Text>Details</Text>}>

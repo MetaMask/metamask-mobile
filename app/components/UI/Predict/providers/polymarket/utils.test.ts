@@ -98,6 +98,7 @@ const createPolymarketApiMarket = (): PolymarketApiMarket => ({
 });
 
 jest.mock('@metamask/controller-utils', () => ({
+  ...jest.requireActual('@metamask/controller-utils'),
   query: jest.fn(),
 }));
 

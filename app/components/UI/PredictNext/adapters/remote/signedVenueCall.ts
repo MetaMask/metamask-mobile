@@ -1,7 +1,7 @@
 import Logger from '../../../../../util/Logger';
 import {
   confirmVenueProfileVersion,
-  refreshVenueProfileAfterRefusal,
+  refreshVenueProfile,
   resolveVenueProfile,
   type VenueIntentName,
 } from '../../auth/venueSigningProfiles';
@@ -78,11 +78,6 @@ export class VenueProfilePreviewExpiredError extends Error {
   }
 }
 
-/** The resolver owns the acquisition deadline and reports admission changes. */
-const refreshProfileOnce = async (): Promise<{ changed: boolean }> => ({
-  changed: await refreshVenueProfileAfterRefusal(),
-});
-
 /** Read work paused after the bounded signed calls; server scan progress
  * remains authoritative and a later observation can continue it. */
 export class VenueReadBudgetExhaustedError extends Error {
@@ -123,7 +118,7 @@ const isRenewable = (attempt: SignedAttempt): boolean =>
   (attempt.status === 403 && attempt.code === 'venue_authorization_invalid') ||
   (attempt.status === 409 && attempt.code === 'venue_signature_expired');
 
-/** predict-api wants a profile version this phone has not resolved yet.
+/** The API refused the profile. Only a fresh flag can select another.
  * Statuses follow `contracts/v1/fixtures/api-errors.v1.json`: update
  * required is 409, not ready is 503. */
 const isProfileStale = (attempt: SignedAttempt): boolean =>
@@ -156,7 +151,7 @@ export const sendSigned = async <Response>(
       let signed = await deps.signOperation(intent, signInput);
       if (!signed && !(await resolveVenueProfile())) {
         // A missing profile can be fixed by one bounded refresh.
-        await refreshProfileOnce();
+        await refreshVenueProfile();
         signed = await deps.signOperation(intent, signInput);
       }
       if (!signed) {
@@ -195,7 +190,7 @@ export const sendSigned = async <Response>(
   let retrySigned: SignedOperation;
   try {
     if (stale) {
-      await refreshProfileOnce();
+      await refreshVenueProfile('refusal');
       const snapshot = await resolveVenueProfile();
       if (described.code === 'venue_profile_not_ready') {
         if (!snapshot) {
@@ -203,7 +198,7 @@ export const sendSigned = async <Response>(
         }
       } else if (input?.profile) {
         if (!snapshot) {
-          // The reviewed version was revoked and no replacement is admitted.
+          // The flag no longer authorizes an available profile.
           // The order's 409 and its not_placed outcome remain authoritative.
           return response;
         }
@@ -219,10 +214,7 @@ export const sendSigned = async <Response>(
         (snapshot.version === signed.profile.version &&
           snapshot.sha256 === signed.profile.sha256)
       ) {
-        // A background refresh may have admitted the new version before this
-        // refusal, in which case the refresh just now reports no change. The
-        // retry is correct whenever the admitted snapshot differs from the
-        // one that signed the refused request.
+        // Retry only when the flag now authorizes a different snapshot.
         return response;
       }
     }
@@ -278,7 +270,7 @@ export const sendSignedRead = async <Response>(
     try {
       let header = await deps.signRead(proposed);
       if (!header && !(await resolveVenueProfile())) {
-        await refreshProfileOnce();
+        await refreshVenueProfile();
         header = await deps.signRead(proposed);
       }
       if (!header) {
@@ -311,22 +303,33 @@ export const sendSignedRead = async <Response>(
     return request;
   };
 
-  const retryAction = async (
+  const shouldRetry = async (
     response: Response,
     retried: boolean,
-    allowRenew: boolean,
-  ): Promise<'refresh' | 'renew' | undefined> => {
+    header?: DeviceAuthHeader,
+  ): Promise<boolean> => {
     const described = await readAttempt(response);
     if (!retried && isProfileStale(described)) {
-      return 'refresh';
+      try {
+        await refreshVenueProfile('refusal');
+        const current = await resolveVenueProfile();
+        return (
+          !!current &&
+          (described.code === 'venue_profile_not_ready' ||
+            (header?.profileSha256 !== undefined &&
+              current.sha256 !== header.profileSha256))
+        );
+      } catch {
+        return false;
+      }
     }
-    if (!allowRenew || retried || !isRenewable(described)) {
-      return undefined;
+    if (!header || retried || !isRenewable(described)) {
+      return false;
     }
     if (described.code === 'venue_authorization_invalid') {
       deps.invalidateSigningSession();
     }
-    return 'renew';
+    return true;
   };
 
   const attempt = async (retried: boolean): Promise<Response> => {
@@ -335,37 +338,20 @@ export const sendSignedRead = async <Response>(
     const first = await send();
     let proposed = await describedProposal(first);
     if (proposed === undefined) {
-      const action = await retryAction(first, retried, false);
-      if (action === 'refresh') {
-        try {
-          await refreshProfileOnce();
-        } catch {
-          return first;
-        }
-        return attempt(true);
-      }
-      return first;
+      return (await shouldRetry(first, retried)) ? attempt(true) : first;
     }
     for (
       let signatures = 0;
       signatures < MAX_READ_SIGNATURES;
       signatures += 1
     ) {
-      const response = await send(await sign(proposed), proposed);
+      const header = await sign(proposed);
+      const response = await send(header, proposed);
       const next = await describedProposal(response);
       if (next === undefined) {
-        const action = await retryAction(response, retried, true);
-        if (action === 'refresh') {
-          try {
-            await refreshProfileOnce();
-          } catch {
-            return response;
-          }
-        }
-        if (action) {
-          return attempt(true);
-        }
-        return response;
+        return (await shouldRetry(response, retried, header))
+          ? attempt(true)
+          : response;
       }
       proposed = next;
     }

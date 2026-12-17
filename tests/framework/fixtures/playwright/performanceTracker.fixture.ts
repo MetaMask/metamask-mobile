@@ -7,8 +7,9 @@ import {
   getTestId,
   hasQualityGateFailure,
   markQualityGateFailure,
+  QUALITY_GATE_RETRY_ABORTED_ANNOTATION,
+  QualityGateRetryAbortedError,
   QualityGatesValidator,
-  QualityGateError,
 } from '../../quality-gates';
 import { getTeamInfoFromTags } from '../../utils/teams';
 import { publishPerformanceScenarioToSentry } from '../../../reporters/providers/sentry/PerformanceSentryPublisher';
@@ -51,9 +52,11 @@ export const performanceTrackerFixture = {
       testInfo.retry > 0 &&
       hasQualityGateFailure(testId)
     ) {
-      throw new QualityGateError(
-        `Quality Gates failed on a previous attempt for "${testInfo.title}". Retries are not allowed for quality gate failures.`,
-      );
+      testInfo.annotations.push({
+        type: QUALITY_GATE_RETRY_ABORTED_ANNOTATION,
+        description: testId,
+      });
+      throw new QualityGateRetryAbortedError(testInfo.title);
     }
 
     const performanceTracker = new PerformanceTracker();

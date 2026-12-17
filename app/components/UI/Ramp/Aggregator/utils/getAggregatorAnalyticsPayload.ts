@@ -1,5 +1,4 @@
-import { Order } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { Order, OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { FiatOrder } from '../../../../../reducers/fiatOrders';
 import { AnalyticsEvents } from '../types';
 import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';

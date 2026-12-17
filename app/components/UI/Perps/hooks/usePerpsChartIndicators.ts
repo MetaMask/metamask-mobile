@@ -21,7 +21,6 @@ import {
   PERPS_CHART_INDICATORS_AB_TEST_KEY,
   PERPS_CHART_INDICATORS_VARIANTS,
 } from '../abTestConfig';
-import { selectPerpsAdvancedChartEnabledFlag } from '../selectors/featureFlags';
 import {
   selectPerpsChartIndicators,
   selectPerpsChartShowFills,
@@ -46,21 +45,15 @@ export const usePerpsChartIndicators = (asset?: string) => {
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const { track } = usePerpsEventTracking();
-  const isAdvancedChartEnabled = useSelector(
-    selectPerpsAdvancedChartEnabledFlag,
-  );
   const saved = useSelector(selectPerpsChartIndicators);
   const showFills = useSelector(selectPerpsChartShowFills);
 
   const { variant } = useABTest(
     PERPS_CHART_INDICATORS_AB_TEST_KEY,
     PERPS_CHART_INDICATORS_VARIANTS,
-    {
-      ...PERPS_CHART_INDICATORS_AB_TEST_EXPOSURE_OPTIONS,
-      trackExposure: isAdvancedChartEnabled,
-    },
+    PERPS_CHART_INDICATORS_AB_TEST_EXPOSURE_OPTIONS,
   );
-  const isEnabled = isAdvancedChartEnabled && variant.showIndicators;
+  const isEnabled = variant.showIndicators;
 
   const activeIndicators = useMemo(
     () => new Set(isEnabled ? saved : [VOLUME]),

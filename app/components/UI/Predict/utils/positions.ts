@@ -14,3 +14,30 @@ export const isActionableClaimablePosition = (
 ): boolean =>
   position.status === PredictPositionStatus.WON ||
   position.status === PredictPositionStatus.REDEEMABLE;
+
+/**
+ * Aggregate unrealized P&L across open positions: amount is
+ * `Σ(currentValue - initialValue)` and percent is `amount / Σ initialValue`.
+ * Percent is undefined when the total cost basis is not positive. Fees are not
+ * part of the calculation.
+ */
+export const getOpenPositionsPnl = (
+  positions: Pick<PredictPosition, 'currentValue' | 'initialValue'>[],
+): { amount: number; percent?: number } => {
+  const totals = positions.reduce(
+    (acc, position) => ({
+      currentValue: acc.currentValue + position.currentValue,
+      initialValue: acc.initialValue + position.initialValue,
+    }),
+    { currentValue: 0, initialValue: 0 },
+  );
+  const amount = totals.currentValue - totals.initialValue;
+
+  return {
+    amount,
+    percent:
+      totals.initialValue > 0
+        ? (amount / totals.initialValue) * 100
+        : undefined,
+  };
+};

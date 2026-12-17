@@ -541,6 +541,20 @@ describe('tokenUtils', () => {
     it('returns false for the same address on a different chain', () => {
       expect(isSameBridgeToken(usdcToken, usdcPolygonToken)).toBe(false);
     });
+
+    it('returns false when only isMoneyToken differs', () => {
+      const walletMusd: BridgeToken = {
+        ...usdcToken,
+        symbol: 'MUSD',
+      };
+      const moneyMusd: BridgeToken = {
+        ...walletMusd,
+        isMoneyToken: true,
+      };
+
+      expect(isSameBridgeToken(walletMusd, moneyMusd)).toBe(false);
+      expect(isSameBridgeToken(moneyMusd, { ...walletMusd })).toBe(false);
+    });
   });
 });
 

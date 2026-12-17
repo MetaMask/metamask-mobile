@@ -171,7 +171,7 @@ const KycVerifyIdentityV2 = ({
               </TextButton>
             </Text>
           }
-          twClassName="px-4 pt-2 pb-4"
+          className="px-4 pb-4 pt-2"
         />
         <Box>
           {VERIFICATION_STEPS.map((step) => (
@@ -194,7 +194,7 @@ const KycVerifyIdentityV2 = ({
         {/* Inset to the content margin. 8px margin each side plus the last
               row's 12px bottom padding and the heading's 12px top padding:
               20px above and below. */}
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <SectionDivider
             marginVertical={2}
             testID={KycVerifyIdentityV2SelectorsIDs.PARTNER_DIVIDER}
@@ -206,7 +206,7 @@ const KycVerifyIdentityV2 = ({
         <Text
           variant={TextVariant.BodyLg}
           fontWeight={FontWeight.Bold}
-          twClassName="px-4 pb-1.5 pt-3"
+          className="px-4 pb-1.5 pt-3"
         >
           {strings('kyc.verify_identity.partner_title')}
         </Text>
@@ -215,7 +215,7 @@ const KycVerifyIdentityV2 = ({
             <ListItem
               key={benefit.id}
               variant={ListItemVariant.MultiLine}
-              twClassName="min-h-0 justify-start py-2"
+              className="min-h-0 justify-start py-2"
               avatar={
                 <AvatarIcon
                   iconName={benefit.icon}
@@ -231,14 +231,14 @@ const KycVerifyIdentityV2 = ({
         </Box>
       </ScrollView>
 
-      <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
+      <Box className="gap-4 border-t border-muted px-4 pb-2 pt-4">
         <SentenceWithLinks
           i18nKey={
             dataRecipient === 'kalshi'
               ? 'kyc.verify_identity.agreement_kalshi'
               : 'kyc.verify_identity.agreement'
           }
-          twClassName="text-center"
+          className="text-center"
           testID={KycVerifyIdentityV2SelectorsIDs.AGREEMENT}
           links={{
             termsOfUse: {

@@ -11,10 +11,6 @@ import { selectSessionProfileId } from '../../../../selectors/identity';
 import type { RootState } from '../../../../reducers';
 import { useReferralMe, type FetchReferralMeResult } from './useReferralMe';
 
-const isMoneyDashboard = (
-  persona: MoneyDashboardPersona | undefined,
-): boolean => persona === 'referrer' || persona === 'referee';
-
 interface ReferralResolution {
   resolved: boolean;
   profileId: string | undefined;
@@ -147,8 +143,10 @@ export interface RewardsMoneyTabRouting {
    */
   moneyReferralResolved: boolean;
   /**
-   * `referrer` or `referee` opens the Money dashboard. `plain` keeps the
-   * points dashboard. `undefined` means the fetch has not resolved.
+   * The persona the Money dashboard shows its tabs for: `referrer` and
+   * `referee` keep the Earn tab, `plain` does not. `undefined` means no
+   * profile or a failed fetch. Routing does not read it: with the flag on,
+   * every persona opens the Money dashboard.
    */
   moneyPersona: MoneyDashboardPersona | undefined;
   /** Remounts the nested stack when its destination family or profile changes. */
@@ -282,10 +280,7 @@ export function useRewardsMoneyTabRouting(): RewardsMoneyTabRouting {
       (profileId === undefined || resolution.profileId === profileId));
   // The flag is part of the key. RewardsHome applies its initial route only
   // when this key changes, so turning Money off has to leave that family.
-  const destinationFamily =
-    moneyEnabled && isMoneyDashboard(moneyPersona)
-      ? 'rewards-money'
-      : 'rewards';
+  const destinationFamily = moneyEnabled ? 'rewards-money' : 'rewards';
   const navigatorKey = `${routingProfileId ?? 'unknown'}:${destinationFamily}`;
 
   return {

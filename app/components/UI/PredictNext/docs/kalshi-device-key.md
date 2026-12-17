@@ -28,7 +28,7 @@ Do not copy the private key into AsyncStorage, MMKV, Redux, logs, or the Keyring
 
 ## Venue signing profiles
 
-Remote signing profiles, revocations, build ceilings (`venueProfileCeiling.ts`), and hash pinning are governed by [ADR-0005](./adr/0005-remote-venue-profiles.md). `PredictDeviceAuthService` never exposes generic arbitrary-byte signing.
+[ADR-0007](./adr/0007-release-pinned-signing-profiles.md) defines how the phone checks Predict API bytes against the release's LaunchDarkly hash and built-in signing limits. The service rechecks authorization before key use and before returning an envelope. `PredictDeviceAuthService` never exposes generic arbitrary-byte signing.
 
 ## Native production key requirements
 

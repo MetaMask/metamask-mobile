@@ -56,7 +56,7 @@ import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagControl
 // Locales such as Greek wrap this title onto a second line, which defaults to
 // left alignment inside the centered header column.
 const HEADER_TITLE_PROPS = {
-  twClassName: 'text-center',
+  className: 'text-center',
   testID: RevealSeedViewSelectorsIDs.REVEAL_CREDENTIAL_TITLE_ID,
 } as const;
 

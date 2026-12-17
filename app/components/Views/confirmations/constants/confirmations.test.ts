@@ -50,6 +50,9 @@ describe('confirmation constants', () => {
     expect(FULL_SCREEN_CONFIRMATIONS).toContain(
       TransactionType.perpsLighterDeposit,
     );
+    expect(BUY_FALLBACK_PAY_TYPES).toContain(
+      TransactionType.perpsLighterDeposit,
+    );
   });
 
   it('registers Lighter deposit-and-order across the confirmation and Perps constants', () => {

@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -15,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import { useIsFocused } from '@react-navigation/native';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import {
   type PerpsMarketData,
@@ -149,6 +151,7 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
     ref,
   ) => {
     const isHomepageFocused = useIsFocused();
+    const isHomepageTabSelected = useContext(TabSelectionContext) ?? true;
     const { proposedLifecycle, sessionContext, sessionReady } =
       usePerpsHomepageLoadingSession(isHomepageFocused);
     const sectionViewRef = useRef<View>(null);
@@ -167,7 +170,7 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
         throttleMs: HOMEPAGE_THROTTLE_MS,
         // Recompute value and PnL from live mark prices, matching PerpsPositionsView
         // and PerpsProPositionsPanel, so the row moves between socket pushes.
-        useLivePnl: true,
+        useLivePnl: isHomepageTabSelected,
       });
 
     // Only the initial-load flag is consumed here; the account value itself is not
@@ -313,11 +316,21 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
         return null;
       }
       const totals = calculatePositionAggregateTotals(positions);
-      const roe = parseFloat(totals.returnOnEquity);
-      const pnlNum = parseFloat(totals.unrealizedPnl);
+      // An unknown position leaves the totals unknown: placeholder, neutral tone.
+      const roe = totals.returnOnEquity;
+      const pnlNum =
+        totals.unrealizedPnl === undefined
+          ? undefined
+          : parseFloat(totals.unrealizedPnl);
       const valueText = `${formatPnl(pnlNum)} (${formatPercentage(roe, 1)})`;
       const tone: HomepageUnrealizedPnlTone =
-        pnlNum > 0 ? 'positive' : pnlNum < 0 ? 'negative' : 'neutral';
+        pnlNum === undefined
+          ? 'neutral'
+          : pnlNum > 0
+            ? 'positive'
+            : pnlNum < 0
+              ? 'negative'
+              : 'neutral';
       return { valueText, tone };
     }, [positions, showHomepageUnrealizedPnl]);
 
@@ -367,6 +380,7 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
           }) as PerpsMarketData,
           initialTab: 'position',
           source: 'section_position',
+          ...(position.providerId && { providerId: position.providerId }),
         });
       },
       [navigateToTutorialOrScreen, markets, perpsPillsData, track],

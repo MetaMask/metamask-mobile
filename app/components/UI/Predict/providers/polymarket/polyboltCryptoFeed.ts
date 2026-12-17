@@ -3,6 +3,7 @@ import type { CryptoPriceProvider, CryptoPriceUpdate } from '../../types';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../../constants/errors';
+import { arePolymarketRequestsPaused } from './edgeBlock';
 import { POLYMARKET_PROVIDER_ID } from './constants';
 
 export const POLYBOLT_WS_URL = 'wss://ws-live-v2.polymarket.com/ws';
@@ -488,6 +489,7 @@ export class PolyBoltCryptoFeed {
   }
 
   private connect(): void {
+    if (arePolymarketRequestsPaused()) return;
     if (!this.credentials || this.authBlocked || this.policyBlocked) {
       return;
     }
@@ -595,6 +597,7 @@ export class PolyBoltCryptoFeed {
   }
 
   private scheduleReconnect(delayMs: number): void {
+    if (arePolymarketRequestsPaused()) return;
     if (this.reconnectTimer || this.authBlocked || this.policyBlocked) {
       return;
     }

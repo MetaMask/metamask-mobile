@@ -16,6 +16,7 @@ import ShareCodeSheet from '../components/Money/ShareCodeSheet';
 import TradingActivityListView from '../components/Money/TradingActivityListView';
 import { useReferralEarningsLedger } from '../hooks/useReferralEarningsLedger';
 import { useReferralFunnel } from '../hooks/useReferralFunnel';
+import { formatNumber } from '../utils/formatUtils';
 import { isShareableReferralCode } from '../utils/shareableReferralCode';
 
 export const REWARDS_MONEY_REFERRALS_VIEW_TEST_IDS = {
@@ -111,7 +112,7 @@ const RewardsMoneyReferralsView: React.FC = () => {
                     key: 'confirmed',
                     label: localizedText.funnelConfirmed,
                     value: funnel
-                      ? String(funnel.enrolled)
+                      ? formatNumber(funnel.enrolled)
                       : FUNNEL_UNAVAILABLE,
                     iconName: IconName.UserCheck,
                     placement: 'before',
@@ -120,7 +121,7 @@ const RewardsMoneyReferralsView: React.FC = () => {
                     key: 'feeGenerating',
                     label: localizedText.funnelFeeGenerating,
                     value: funnel
-                      ? String(funnel.earning_generating)
+                      ? formatNumber(funnel.earning_generating)
                       : FUNNEL_UNAVAILABLE,
                     iconName: IconName.Coin,
                     placement: 'before',

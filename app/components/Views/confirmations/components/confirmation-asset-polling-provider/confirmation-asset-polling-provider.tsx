@@ -13,7 +13,7 @@ import { useSelector } from 'react-redux';
  * @component
  * @param props - The component props
  * @param props.children - React nodes to be rendered within the provider
- * @returns The children wrapped with AssetPollingProvider if transaction metadata exists, otherwise returns children directly without polling
+ * @returns The children with AssetPollingProvider enabled once transaction metadata exists
  */
 export const ConfirmationAssetPollingProvider = ({
   children,
@@ -39,16 +39,16 @@ export const ConfirmationAssetPollingProvider = ({
     return bridgeChainIds;
   }, [bridgeChains, transactionMeta?.chainId]);
 
-  if (!transactionMeta) {
-    return children;
-  }
-
+  // Keep the fragment and the children's slot stable when metadata arrives.
+  // Returning children directly before this point would remount a bottom sheet.
   return (
     <>
-      <AssetPollingProvider
-        chainIds={pollChainIds}
-        address={transactionMeta.txParams.from as Hex}
-      />
+      {transactionMeta ? (
+        <AssetPollingProvider
+          chainIds={pollChainIds}
+          address={transactionMeta.txParams.from as Hex}
+        />
+      ) : null}
       {children}
     </>
   );

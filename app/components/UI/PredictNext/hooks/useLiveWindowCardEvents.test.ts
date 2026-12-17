@@ -53,7 +53,10 @@ describe('useLiveWindowCardEvents', () => {
       useLiveWindowCardEvents(KALSHI, LIVE_FEED),
     );
 
-    expect(result.current).toEqual([WINDOW_EVENT]);
+    expect(result.current).toEqual({
+      events: [WINDOW_EVENT],
+      isLoading: false,
+    });
     expect(useLiveWindowEvents).toHaveBeenCalledWith(
       KALSHI,
       LIVE_FEED,
@@ -65,6 +68,20 @@ describe('useLiveWindowCardEvents', () => {
       [WINDOW_EVENT],
       { isVisible: true, marketScope: 'card' },
     );
+  });
+
+  it('reports the live Feed loading until its first read lands', () => {
+    jest.mocked(useLiveWindowEvents).mockReturnValue({
+      events: [],
+      isLoading: true,
+      isError: false,
+    });
+
+    const { result } = renderHook(() =>
+      useLiveWindowCardEvents(KALSHI, LIVE_FEED),
+    );
+
+    expect(result.current.isLoading).toBe(true);
   });
 
   it('releases the live odds while the device does not allow live windows', () => {

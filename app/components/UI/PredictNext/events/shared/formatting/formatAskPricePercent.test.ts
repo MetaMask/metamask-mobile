@@ -26,10 +26,29 @@ describe('formatAskPricePercent', () => {
     expect(result).toBe('29%');
   });
 
-  it('caps an Ask Price above 1 at 100%', () => {
+  it('keeps a sub-cent Ask Price above zero as "<1%"', () => {
+    expect(formatAskPricePercent('0.003' as PredictDecimal)).toBe('<1%');
+    expect(formatAskPricePercent('0.009' as PredictDecimal)).toBe('<1%');
+  });
+
+  it('keeps an Ask Price just below 1 as ">99%"', () => {
+    expect(formatAskPricePercent('0.999' as PredictDecimal)).toBe('>99%');
+    expect(formatAskPricePercent('0.995' as PredictDecimal)).toBe('>99%');
+  });
+
+  it('keeps the whole-number boundaries as whole percents', () => {
+    expect(formatAskPricePercent('0.01' as PredictDecimal)).toBe('1%');
+    expect(formatAskPricePercent('0.99' as PredictDecimal)).toBe('99%');
+  });
+
+  it('omits the empty-book Ask Price of 1', () => {
+    expect(formatAskPricePercent('1' as PredictDecimal)).toBeUndefined();
+  });
+
+  it('omits an Ask Price above 1', () => {
     const result = formatAskPricePercent('1.5' as PredictDecimal);
 
-    expect(result).toBe('100%');
+    expect(result).toBeUndefined();
   });
 
   it('omits a missing Ask Price', () => {

@@ -5,7 +5,7 @@ import { PORTFOLIO_PAGE_LIMIT } from '../../../queries/portfolioQueries';
 import type { PredictEvent, PredictMarket } from '../../../types';
 import { dedupeLatestPositions } from '../../../utils/positions';
 
-const PAGE_PARAMS = { limit: PORTFOLIO_PAGE_LIMIT };
+export const EVENT_POSITIONS_PAGE_PARAMS = { limit: PORTFOLIO_PAGE_LIMIT };
 /** Includes the initial page, matching the existing Event Screen discovery bound. */
 const MAX_DISCOVERY_PAGES = 5;
 
@@ -22,7 +22,9 @@ export const useEventPositions = (
   const networkTier = useNetworkTier();
   const canFetch = networkTier !== 'NONE';
   const { data, isError, isFetching, hasNextPage, fetchNextPage } =
-    usePositions(event.venueId, PAGE_PARAMS, { enabled: canFetch });
+    usePositions(event.venueId, EVENT_POSITIONS_PAGE_PARAMS, {
+      enabled: canFetch,
+    });
 
   useEffect(() => {
     if (

@@ -3,9 +3,12 @@ import { useSelector } from 'react-redux';
 import { SUBSCRIPTION_STATUSES } from '@metamask/subscription-controller';
 import { useQuery } from '@tanstack/react-query';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { selectCardActiveProviderId } from '../../../../selectors/cardController';
+import { selectCardOrangeEnabledByProvider } from '../../../../selectors/featureFlagController/card';
 import { selectIsSignedIn } from '../../../../selectors/identity';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import { selectMoneyAccountPlusSubscription } from '../../../../selectors/subscriptionController';
+import { requestCardOrangePremiumApproval } from '../../../UI/Card/util/requestCardOrangePremiumApproval';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { SUBSCRIPTIONS_QUERY_KEY } from '../../../hooks/useSubscriptions';
 import {
@@ -45,6 +48,10 @@ jest.mock('../../../../util/deviceCapability', () => ({
 const mockShowActiveToast = jest.fn();
 const mockDismissPaymentToast = jest.fn();
 
+jest.mock('../../../UI/Card/util/requestCardOrangePremiumApproval', () => ({
+  requestCardOrangePremiumApproval: jest.fn(),
+}));
+
 jest.mock('./useProSubscriptionPaymentToasts', () => ({
   useProSubscriptionPaymentToasts: () => ({
     showProcessingToast: jest.fn(),
@@ -57,6 +64,9 @@ const mockedUseSelector = jest.mocked(useSelector);
 const mockedUseQuery = jest.mocked(useQuery);
 const mockedUseNetworkTier = jest.mocked(useNetworkTier);
 const mockedGetHardwareTier = jest.mocked(getHardwareTier);
+const mockedRequestCardOrangePremiumApproval = jest.mocked(
+  requestCardOrangePremiumApproval,
+);
 
 describe('useProSubscriptionPaymentMonitor', () => {
   let status: string | undefined;
@@ -457,5 +467,100 @@ describe('useProSubscriptionPaymentMonitor', () => {
         enabled: false,
       }),
     );
+  });
+
+  describe('Orange premium approval', () => {
+    const subscriptionId = 'sub-1';
+    let signedIn = true;
+    let unlocked = true;
+    let providerOrangeOpen = true;
+
+    beforeEach(() => {
+      signedIn = true;
+      unlocked = true;
+      providerOrangeOpen = true;
+      status = SUBSCRIPTION_STATUSES.active;
+      mockedUseSelector.mockImplementation((selector) => {
+        if (selector === selectMoneyAccountPlusSubscription) {
+          return { id: subscriptionId, status };
+        }
+        if (selector === selectCardActiveProviderId) {
+          return 'baanx';
+        }
+        if (selector === selectCardOrangeEnabledByProvider) {
+          return { baanx: providerOrangeOpen };
+        }
+        if (selector === selectIsSignedIn) {
+          return signedIn;
+        }
+        if (selector === selectIsUnlocked) {
+          return unlocked;
+        }
+        return undefined;
+      });
+    });
+
+    it('does not ask while the wallet is locked', () => {
+      unlocked = false;
+
+      renderHook(() => useProSubscriptionPaymentMonitor());
+
+      expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+    });
+
+    it('does not ask while identity is signed out', () => {
+      signedIn = false;
+
+      renderHook(() => useProSubscriptionPaymentMonitor());
+
+      expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+    });
+
+    it('does not ask for a provisional checkout', () => {
+      status = SUBSCRIPTION_STATUSES.provisional;
+
+      renderHook(() => useProSubscriptionPaymentMonitor());
+
+      expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+    });
+
+    it('does not ask when the active provider is closed', () => {
+      providerOrangeOpen = false;
+
+      renderHook(() => useProSubscriptionPaymentMonitor());
+
+      expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+    });
+
+    it('asks once after the wallet unlocks with the same active plan', () => {
+      unlocked = false;
+      const { rerender } = renderHook(() => useProSubscriptionPaymentMonitor());
+      expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+
+      unlocked = true;
+      rerender(undefined);
+
+      expect(mockedRequestCardOrangePremiumApproval).toHaveBeenCalledTimes(1);
+      expect(mockedRequestCardOrangePremiumApproval).toHaveBeenCalledWith({
+        subscriptionId,
+        status: SUBSCRIPTION_STATUSES.active,
+      });
+    });
+
+    it('asks once after sign-in with the same trialing plan', () => {
+      status = SUBSCRIPTION_STATUSES.trialing;
+      signedIn = false;
+      const { rerender } = renderHook(() => useProSubscriptionPaymentMonitor());
+      expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+
+      signedIn = true;
+      rerender(undefined);
+
+      expect(mockedRequestCardOrangePremiumApproval).toHaveBeenCalledTimes(1);
+      expect(mockedRequestCardOrangePremiumApproval).toHaveBeenCalledWith({
+        subscriptionId,
+        status: SUBSCRIPTION_STATUSES.trialing,
+      });
+    });
   });
 });

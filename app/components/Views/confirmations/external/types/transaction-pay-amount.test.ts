@@ -3,6 +3,7 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
+import { TEST_NON_EVM_TRANSACTION_TYPE } from '../../constants/confirmations';
 import { getTransactionPayAmountCalls } from './transaction-pay-amount';
 import {
   updateMoneyAccountDepositTokenAmount,
@@ -59,6 +60,15 @@ describe('getTransactionPayAmountCalls', () => {
         type: TransactionType.batch,
         nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
       } as TransactionMeta,
+      AMOUNT_MOCK,
+    );
+
+    expect(result).toStrictEqual([]);
+  });
+
+  it('returns no calls for a test non-EVM transaction so only the required asset amount is committed', async () => {
+    const result = await getTransactionPayAmountCalls(
+      buildTransactionMeta(TEST_NON_EVM_TRANSACTION_TYPE),
       AMOUNT_MOCK,
     );
 

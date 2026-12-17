@@ -25,6 +25,7 @@ import PerpsTradingCampaignStatsHeader from '../components/Campaigns/PerpsTradin
 import { StatCell } from '../components/Campaigns/OndoCampaignStatsSummary';
 import { useGetPerpsTradingCampaignLeaderboardPosition } from '../hooks/useGetPerpsTradingCampaignLeaderboardPosition';
 import { useGetCampaignParticipantStatus } from '../hooks/useGetCampaignParticipantStatus';
+import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import { selectCampaignById } from '../../../../reducers/rewards/selectors';
@@ -71,6 +72,12 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
       >
     >();
   const { campaignId } = route.params;
+
+  useTrackRewardsPageView({
+    page_type: 'perps_trading_campaign_stats',
+    campaign_id: campaignId,
+    enabled: Boolean(campaignId),
+  });
 
   const selectCampaign = useMemo(
     () => selectCampaignById(campaignId),

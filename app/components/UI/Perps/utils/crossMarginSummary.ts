@@ -1,26 +1,24 @@
 import {
   calculateAccountSummary,
-  formatPerpsFiat,
   PERPS_CONSTANTS,
   PRICE_RANGES_UNIVERSAL,
   type AccountState,
   type CrossLiquidationEstimate,
+  type CrossMarginRatioTone,
   type PerpsAccountSummary,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import type {
   HardwareTier,
   NetworkTier,
 } from '../../../../util/deviceCapability/types';
-import { formatCrossMarginRatio } from './formatUtils';
+import { formatCrossMarginRatio, formatPerpsFiat } from './formatUtils';
 import {
-  CROSS_MARGIN_RATIO_DANGER_THRESHOLD,
-  CROSS_MARGIN_RATIO_WARNING_THRESHOLD,
   CROSS_MARGIN_SUMMARY_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS,
   CROSS_MARGIN_SUMMARY_SLOW_NETWORK_THROTTLE_MS,
 } from '../constants/perpsConfig';
-
-export type CrossMarginRatioTone = 'safe' | 'warning' | 'danger';
+import { matchesPerpsProvider } from './marketUtils';
 
 /** A ratio that needs an alert. Safe and unknown ratios do not. */
 export type CrossMarginRatioAlert = Exclude<CrossMarginRatioTone, 'safe'>;
@@ -33,23 +31,74 @@ const EMPTY_ACCOUNT_SUMMARY: PerpsAccountSummary = {
 };
 
 /**
+ * The venue account that cross margin figures come from.
+ *
+ * Margin is per venue. An aggregated account carries summed totals and keeps
+ * each venue's `crossMarginSummary` and `spotCollateral` under
+ * `providerStates`, so its figures are read from the venue's own entry.
+ *
+ * A direct account belongs to one venue. Core also sends that shape in
+ * aggregated mode while only one venue is loaded, so it is rejected when the
+ * caller asks for another venue.
+ *
+ * @param account - Streamed account, aggregated or direct.
+ * @param providerId - Venue to read. Omit to accept any direct account.
+ * @param liveProviderId - Venue the controller runs. It owns a direct account
+ * that carries no venue of its own, as direct streams send.
+ * @returns The venue account, or null when that venue has no data.
+ */
+export const getCrossMarginVenueAccount = (
+  account: AccountState | null | undefined,
+  providerId: PerpsProviderType | null | undefined,
+  liveProviderId?: PerpsProviderType,
+): AccountState | null => {
+  if (!account) {
+    return null;
+  }
+  if (!account.providerStates) {
+    return matchesPerpsProvider(
+      account.providerId ?? liveProviderId,
+      providerId ?? undefined,
+    )
+      ? account
+      : null;
+  }
+  const entry = providerId ? account.providerStates[providerId] : undefined;
+  return entry?.status === 'available' ? entry.state : null;
+};
+
+/**
  * Derives the cross margin metrics shown in the balance summary from the
  * streamed account, using Core's account summary.
  *
  * The ratio and usage stay undefined until the controller publishes
  * `account.spotCollateral`, which it does once the spot state and the
  * Hyperliquid abstraction mode are known. Standard accounts report `'0'`.
+ *
+ * @param account - Streamed account, aggregated or direct.
+ * @param providerId - Venue to summarize.
+ * @param liveProviderId - Venue that owns an untagged direct account.
+ * @returns The account summary; empty when the venue has no data.
  */
 export const calculateCrossMarginAccountSummaryFromAccount = (
   account: AccountState | null | undefined,
-): PerpsAccountSummary =>
-  account
+  providerId?: PerpsProviderType | null,
+  liveProviderId?: PerpsProviderType,
+): PerpsAccountSummary => {
+  const venueAccount = getCrossMarginVenueAccount(
+    account,
+    providerId,
+    liveProviderId,
+  );
+  return venueAccount
     ? calculateAccountSummary({
-        totalEquity: account.totalBalance,
-        crossMarginSummary: account.crossMarginSummary,
-        spotCollateral: account.spotCollateral,
+        totalEquity: venueAccount.totalBalance,
+        crossMarginSummary: venueAccount.crossMarginSummary,
+        spotCollateral: venueAccount.spotCollateral,
+        accountMode: venueAccount.accountMode,
       })
     : EMPTY_ACCOUNT_SUMMARY;
+};
 
 /**
  * Stream throttle for the cross margin summary from the UX matrix in
@@ -91,23 +140,43 @@ export interface PresentedCrossLiquidation {
 }
 
 /**
+ * The streamed account figures a Cross liquidation estimate depends on, as a
+ * request key: the estimate is made again when they move, never on a timer.
+ */
+export const getCrossAccountKey = (
+  account: AccountState | null | undefined,
+): string | undefined =>
+  account?.crossMarginSummary
+    ? JSON.stringify([
+        account.accountMode,
+        account.crossMarginSummary,
+        account.spotCollateral,
+      ])
+    : undefined;
+
+/**
  * Key that changes with the account figures and open position behind a cross
  * liquidation estimate, so an unchanged order is re-estimated when they move.
  */
 export const getCrossLiquidationRefreshKey = ({
   account,
   positionSize,
+  providerId,
 }: {
   account: AccountState | null | undefined;
   /** Signed size open on the market, if any. */
   positionSize: string | undefined;
-}): string =>
-  [
-    account?.crossMarginSummary?.accountValue,
-    account?.crossMarginSummary?.maintenanceMargin,
-    account?.spotCollateral,
+  /** Venue of the market. */
+  providerId?: PerpsProviderType | null;
+}): string => {
+  const venueAccount = getCrossMarginVenueAccount(account, providerId);
+  return [
+    venueAccount?.crossMarginSummary?.accountValue,
+    venueAccount?.crossMarginSummary?.maintenanceMargin,
+    venueAccount?.spotCollateral,
     positionSize,
   ].join('|');
+};
 
 /**
  * Liquidation price to compare with a stop loss.
@@ -269,18 +338,6 @@ export const selectOrderLiquidationRow = ({
     rawPrice: isolatedPrice ?? '',
     distancePrice: hasIsolatedPrice ? parsedIsolatedPrice : undefined,
   };
-};
-
-export const getCrossMarginRatioTone = (
-  ratio: number | undefined,
-): CrossMarginRatioTone | undefined => {
-  if (ratio === undefined || !Number.isFinite(ratio)) {
-    return undefined;
-  }
-  if (ratio < CROSS_MARGIN_RATIO_WARNING_THRESHOLD) {
-    return 'safe';
-  }
-  return ratio <= CROSS_MARGIN_RATIO_DANGER_THRESHOLD ? 'warning' : 'danger';
 };
 
 /** The alert level of a tone, or undefined when the ratio is safe or unknown. */

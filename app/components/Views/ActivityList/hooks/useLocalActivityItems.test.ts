@@ -200,6 +200,99 @@ describe('useLocalActivityItems', () => {
     });
   });
 
+  it('scopes the earliest-nonce check to the sender and chain', () => {
+    const otherSender = '0x1111111111111111111111111111111111111111';
+    selectorState.localTransactions = [
+      // A lower nonce from a different sender must not queue this one.
+      makeTx({
+        id: 'other-sender-nonce-1',
+        hash: '0xothersender',
+        status: TransactionStatus.submitted,
+        time: 1,
+        txParams: { from: otherSender, nonce: '0x1', to: recipient },
+      }),
+      // A lower nonce on a different chain must not queue it either.
+      makeTx({
+        id: 'other-chain-nonce-1',
+        hash: '0xotherchain',
+        chainId: '0x1',
+        status: TransactionStatus.submitted,
+        time: 2,
+        txParams: { from, nonce: '0x1', to: recipient },
+      }),
+      makeTx({
+        id: 'same-sender-chain-nonce-5',
+        hash: '0xsamesenderchain',
+        status: TransactionStatus.submitted,
+        time: 3,
+        txParams: { from, nonce: '0x5', to: recipient },
+      }),
+    ];
+
+    const { result } = renderHook(() => useLocalActivityItems());
+
+    expect(
+      result.current.find((item) => item.hash === '0xsamesenderchain'),
+    ).toMatchObject({
+      isEarliestNonce: true,
+    });
+  });
+
+  it('treats the sender as case-insensitive when comparing nonces', () => {
+    selectorState.localTransactions = [
+      makeTx({
+        id: 'upper-case-sender',
+        hash: '0xuppercase',
+        status: TransactionStatus.submitted,
+        time: 1,
+        txParams: {
+          from: from.toUpperCase().replace('0X', '0x'),
+          nonce: '0x1',
+        },
+      }),
+      makeTx({
+        id: 'lower-case-sender',
+        hash: '0xlowercase',
+        status: TransactionStatus.submitted,
+        time: 2,
+        txParams: { from, nonce: '0x2' },
+      }),
+    ];
+
+    const { result } = renderHook(() => useLocalActivityItems());
+
+    expect(
+      result.current.find((item) => item.hash === '0xlowercase'),
+    ).toMatchObject({
+      isEarliestNonce: false,
+    });
+  });
+
+  it('treats a non-numeric nonce as earliest rather than queued', () => {
+    selectorState.localTransactions = [
+      makeTx({
+        id: 'blocking-nonce-1',
+        hash: '0xblocking',
+        status: TransactionStatus.submitted,
+        time: 1,
+        txParams: { from, nonce: '0x1' },
+      }),
+      makeTx({
+        id: 'nan-nonce',
+        hash: '0xnan',
+        status: TransactionStatus.submitted,
+        time: 2,
+        txParams: { from, nonce: 'not-a-nonce' },
+      }),
+    ];
+
+    const { result } = renderHook(() => useLocalActivityItems());
+
+    expect(result.current.find((item) => item.hash === '0xnan')).toMatchObject({
+      isEarliestNonce: true,
+    });
+  });
+
   it('marks a higher-nonce pending transaction as queued when a lower nonce is signed', () => {
     selectorState.localTransactions = [
       makeTx({

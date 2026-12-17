@@ -7,7 +7,6 @@ import {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,
 } from '../../SocialFeed/data/feed-constants';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectMemecoinTdpV1TabConfigOrder } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { STABLECOIN_TOKEN_SYMBOLS } from '../../Money/constants/moneyTokens';
@@ -40,11 +39,9 @@ export const useTokenDetailsSocialTabs = ({
   showHoldersTab: boolean;
 } => {
   const tabConfigOrder = useSelector(selectMemecoinTdpV1TabConfigOrder);
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
-  const feedEnabled = useSelector(selectSocialLeaderboardEnabled);
+  const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
   const canCheckFeedEligibility =
     socialEnabled &&
-    feedEnabled &&
     tabConfigOrder.includes('feed') &&
     caip19AssetId !== null &&
     orderAssetChainId !== undefined &&

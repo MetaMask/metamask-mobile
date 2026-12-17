@@ -1,14 +1,18 @@
+import Clipboard from '@react-native-clipboard/clipboard';
 import { Platform } from 'react-native';
 import Share from 'react-native-share';
 import { SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL } from './socialShareOpenGraph';
 import {
   buildSocialLongShareUrl,
+  buildSocialPostDeeplink,
   buildSocialTraderDeeplink,
   buildSocialTraderPositionDeeplink,
   buildSocialTraderPositionShareContent,
   buildSocialTraderShareContent,
+  copySocialPostLink,
   createSocialBranchShortUrl,
   resolveSocialShareImageUrl,
+  shareSocialPost,
   shareSocialProfile,
   shareSocialTraderPosition,
   toSocialBranchDeeplinkPath,
@@ -81,6 +85,16 @@ describe('buildSocialTraderPositionDeeplink', () => {
   it('builds the social trader position universal link', () => {
     expect(buildSocialTraderPositionDeeplink('position-1', 'trader-1')).toBe(
       'https://link.metamask.io/social/profile/position?positionId=position-1&traderId=trader-1',
+    );
+  });
+});
+
+describe('buildSocialPostDeeplink', () => {
+  it('uses the comment id as one path segment and puts the trader in the query', () => {
+    const url = buildSocialPostDeeplink('comment/With?Case', 'trader/1');
+
+    expect(url).toBe(
+      'https://link.metamask.io/social/post/comment%2FWith%3FCase?traderId=trader%2F1',
     );
   });
 });
@@ -169,6 +183,49 @@ const mockShortLink = (url: string | Promise<{ url: string }>) => {
   return { generateShortUrl, release };
 };
 
+describe('shared post links', () => {
+  beforeEach(() => {
+    mockCreateBranchUniversalObject.mockReset();
+    jest.mocked(Clipboard.setString).mockClear();
+    jest.mocked(Share.open).mockReset();
+  });
+
+  it('copies the same marked Branch URL as the native share sheet', async () => {
+    jest.mocked(Share.open).mockResolvedValue({ success: true, message: '' });
+    const shareBranch = mockShortLink(shortUrl);
+    const copyBranch = mockShortLink(shortUrl);
+    const route = 'social/post/comment-1?traderId=trader-1';
+
+    await shareSocialPost('comment-1', 'trader-1');
+    const copied = await copySocialPostLink('comment-1', 'trader-1');
+
+    expect(copied).toBe(true);
+    expect(Clipboard.setString).toHaveBeenCalledWith(sharedShortUrl);
+    expect(Share.open).toHaveBeenCalledTimes(1);
+    expect(Share.open).toHaveBeenCalledWith({
+      [Platform.OS === 'ios' ? 'url' : 'message']: sharedShortUrl,
+      failOnCancel: false,
+    });
+    for (const branch of [shareBranch, copyBranch]) {
+      expect(branch.generateShortUrl).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ $deeplink_path: route }),
+      );
+    }
+  });
+
+  it('copies the canonical post URL when Branch returns no usable short link', async () => {
+    mockShortLink('not a url');
+
+    await copySocialPostLink('comment-1', 'trader-1');
+
+    expect(Clipboard.setString).toHaveBeenCalledWith(
+      'https://link.metamask.io/social/post/comment-1?traderId=trader-1&share=1',
+    );
+    expect(Share.open).not.toHaveBeenCalled();
+  });
+});
+
 describe('toSocialBranchDeeplinkPath', () => {
   it('keeps the route ids on the path', () => {
     expect(
@@ -189,6 +246,23 @@ describe('toSocialBranchDeeplinkPath', () => {
         $deeplink_path: toSocialBranchDeeplinkPath(canonicalUrl),
       }),
     ).toBe(canonicalUrl);
+  });
+
+  it('round-trips a single post through the Branch rewrite', () => {
+    const canonicalUrl = buildSocialPostDeeplink(
+      'b624115c-6302-4c03-9029-28c7f608e602',
+      'trader-1',
+    );
+
+    const opened = rewriteBranchUri(
+      'https://metamask-alternate.app.link/AbCdEf',
+      {
+        '+clicked_branch_link': true,
+        $deeplink_path: toSocialBranchDeeplinkPath(canonicalUrl),
+      },
+    );
+
+    expect(opened).toBe(canonicalUrl);
   });
 
   it('carries ref through rewriteBranchUri so the opened link has the promo code', () => {

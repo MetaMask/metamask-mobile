@@ -31,11 +31,6 @@ export interface PerpsExchangeFilterSheetProps {
   testID?: string;
 }
 
-const TAGLINE_STRING_KEY: Record<PerpsProviderType, string> = {
-  lighter: 'perps.exchange_filter.tagline_lighter',
-  hyperliquid: 'perps.exchange_filter.tagline_hyperliquid',
-};
-
 const PerpsExchangeFilterSheet: React.FC<PerpsExchangeFilterSheetProps> = ({
   selectedProviderIds,
   onSave,
@@ -95,7 +90,6 @@ const PerpsExchangeFilterSheet: React.FC<PerpsExchangeFilterSheetProps> = ({
               isSelected={isChecked}
               onPress={() => toggleProvider(providerId)}
               title={name}
-              description={strings(TAGLINE_STRING_KEY[providerId])}
               startAccessory={
                 <PerpsProviderLogos
                   providerIds={[providerId]}

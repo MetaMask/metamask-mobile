@@ -2,7 +2,7 @@ import {
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsMarketHeaderSelectorsIDs,
   PerpsCandlestickChartSelectorsIDs,
-  PerpsClosePositionViewSelectorsIDs,
+  PerpsClosePositionBottomSheetSelectorsIDs,
   PerpsPositionCardSelectorsIDs,
   PerpsCompactOrderRowSelectorsIDs,
 } from '../../../app/components/UI/Perps/Perps.testIds';
@@ -129,7 +129,7 @@ class PerpsMarketDetailsView {
 
   get confirmCloseButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(
-      PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
+      PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
     );
   }
 

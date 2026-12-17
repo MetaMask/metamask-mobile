@@ -1,3 +1,4 @@
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { useEffect, useMemo } from 'react';
 import {
   useInfiniteQuery,
@@ -35,8 +36,10 @@ export interface UsePredictActivityResult
 
 export function usePredictActivity({
   limit = PREDICT_ACTIVITY_PAGE_SIZE,
-  enabled = true,
+  enabled: requested = true,
 }: UsePredictActivityOptions = {}): UsePredictActivityResult {
+  const paused = usePredictEdgeBlocked();
+  const enabled = requested && !paused;
   type PredictActivityQueryKey = ReturnType<
     typeof predictQueries.activity.keys.byAddress
   >;
