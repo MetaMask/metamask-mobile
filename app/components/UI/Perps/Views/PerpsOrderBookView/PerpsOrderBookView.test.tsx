@@ -1409,11 +1409,10 @@ describe('PerpsOrderBookView', () => {
     it('does not opt into the 5-level fast stream (TAT-5035)', () => {
       renderWithProvider(<PerpsOrderBookView />, { state: initialState });
 
-      const calls = mockUsePerpsLiveOrderBook.mock.calls;
-      expect(calls.length).toBeGreaterThan(0);
-      calls.forEach(([params]) => {
-        expect(params.fast).toBeUndefined();
-      });
+      expect(mockUsePerpsLiveOrderBook).toHaveBeenCalled();
+      expect(mockUsePerpsLiveOrderBook).not.toHaveBeenCalledWith(
+        expect.objectContaining({ fast: true }),
+      );
     });
 
     it('subscribes to live order book with correct throttleMs', () => {
