@@ -1166,12 +1166,20 @@ describe('EventMarketList', () => {
       const key = market.group?.key ?? '';
       fireEvent.press(view.getByTestId(MarketGroupCardTestIds.title(key)));
       fireEvent.press(
+        view.getByTestId(MarketGroupCardTestIds.label(key, market.id, 'no')),
+      );
+      fireEvent.press(
         view.getByTestId(
           MarketGroupCardTestIds.outcomeButton(key, market.id, 'yes'),
         ),
       );
     }
-    expect(callbacks.onRulesPress.mock.calls).toEqual([[updated], [spread]]);
+    expect(callbacks.onRulesPress.mock.calls).toEqual([
+      [updated],
+      [updated],
+      [spread],
+      [spread],
+    ]);
     expect(callbacks.onOrder.mock.calls).toEqual([
       [updated, updated.outcomes[0]],
       [spread, spread.outcomes[0]],

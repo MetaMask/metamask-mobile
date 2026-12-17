@@ -344,10 +344,6 @@ describe('MultiChain utils', () => {
   });
 
   describe('lastSelectedAccountAddressInEvmNetwork', () => {
-    beforeEach(() => {
-      jest.resetModules();
-    });
-
     it('returns the selected EVM account address', () => {
       // @ts-expect-error - getSelectedAccount is mocked in the top of the file
       Engine.context.AccountsController.getSelectedAccount.mockReturnValue({
@@ -368,10 +364,6 @@ describe('MultiChain utils', () => {
   });
 
   describe('lastSelectedAccountAddressByNonEvmNetworkChainId', () => {
-    beforeEach(() => {
-      jest.resetModules();
-    });
-
     it('returns the selected non-EVM account address for Solana', () => {
       // @ts-expect-error - getSelectedMultichainAccount is mocked in the top of the file
       Engine.context.AccountsController.getSelectedMultichainAccount.mockImplementation(

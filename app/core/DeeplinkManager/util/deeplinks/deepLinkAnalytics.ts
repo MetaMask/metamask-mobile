@@ -801,7 +801,10 @@ export const createDeepLinkUsedEventBuilder = async (
       utm_campaign: context.urlParams.utm_campaign,
       utm_term: context.urlParams.utm_term,
       utm_content: context.urlParams.utm_content,
-      referral_code: parseMoneyReferralCode(context.urlParams.ref) ?? undefined,
+      referral_code:
+        route === DeepLinkRoute.DAPP
+          ? undefined
+          : (parseMoneyReferralCode(context.urlParams.ref) ?? undefined),
       target: route === DeepLinkRoute.INVALID ? url : undefined,
     })
     .addSensitiveProperties(sensitiveProperties);
