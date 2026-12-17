@@ -5,7 +5,7 @@
  * Run with: yarn test:view --testPathPattern="PerpsMarketDetailsView.view.test"
  */
 import '../../../../../../tests/component-view/mocks';
-import type { ComponentType } from 'react';
+import React, { type ComponentType } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
@@ -32,12 +32,16 @@ import {
   createFundedAccountForViews,
   createLongPositionForViews,
 } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
-import { renderPerpsMarketDetailsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
+  renderPerpsMarketDetailsView,
+  renderPerpsView,
+} from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import {
+  createRouteParamsProbe,
+  getRouteParamsProbeTestId,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
+import PerpsMarketDetailsView from './PerpsMarketDetailsView';
 import {
   createPerpsControllerStateHarness,
   getModifyActionLabels,
@@ -343,6 +347,43 @@ describe('PerpsMarketDetailsView', () => {
         expect(screen.queryByText('at trade[XYZ]')).toBeNull(),
       );
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
+    });
+
+    it('writes the picked exchange to the route so a Lite/Pro switch keeps it', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      const RouteParamsProbe = createRouteParamsProbe('PerpsMarketDetails');
+      const ViewWithRouteParams = () => (
+        <>
+          <PerpsMarketDetailsView />
+          <RouteParamsProbe />
+        </>
+      );
+      renderPerpsView(ViewWithRouteParams, 'PerpsMarketDetails', {
+        ...scenario,
+        initialParams: { market: hyperliquidMarket },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          positions: [],
+          marketData: [hyperliquidMarket, lighterMarket],
+        },
+      });
+      const probeId = getRouteParamsProbeTestId('PerpsMarketDetails');
+      expect(
+        JSON.parse(String((await screen.findByTestId(probeId)).props.children)),
+      ).not.toHaveProperty('providerId', 'lighter');
+
+      fireEvent.press(await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW));
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
+      );
+
+      await waitFor(() =>
+        expect(
+          JSON.parse(String(screen.getByTestId(probeId).props.children)),
+        ).toHaveProperty('providerId', 'lighter'),
+      );
     });
 
     it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {
@@ -1886,7 +1927,6 @@ describe('PerpsMarketDetailsView', () => {
                 enabled: true,
                 minimumVersion: '0.0.0',
               },
-              [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
               aiSocialLeaderboardEnabled: {
                 enabled: true,
                 minimumVersion: '0.0.0',
@@ -1950,19 +1990,23 @@ describe('PerpsMarketDetailsView', () => {
           expect.anything(),
         ),
       );
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-
-      fireEvent.press(
-        screen.getByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON),
+      // Retry the press until the modal route opens: the open-positions query
+      // is chained behind the leaderboard fetch and settles a few ticks later.
+      await waitFor(
+        () => {
+          fireEvent.press(
+            screen.getByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON),
+          );
+          expect(
+            screen.queryByTestId(getRouteProbeTestId(Routes.PERPS.MODALS.ROOT)),
+          ).toBeOnTheScreen();
+        },
+        {
+          // Async boundary: the chained open-positions query settles after the
+          // leaderboard fetch, so allow loaded runners extra time.
+          timeout: 5000,
+        },
       );
-
-      expect(
-        await screen.findByTestId(
-          getRouteProbeTestId(Routes.PERPS.MODALS.ROOT),
-        ),
-      ).toBeOnTheScreen();
     });
 
     it('hides Post to feed and opens the PnL hero card when the position is not indexed', async () => {
@@ -2539,10 +2583,6 @@ describe('PerpsMarketDetailsView', () => {
           PerpsController: { isEligible: true },
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
-              aiSocialLeaderboardEnabled: {
-                enabled: true,
-                minimumVersion: '0.0.0',
-              },
               aiSocialLeaderboardPerpsEnabled: {
                 enabled: true,
                 minimumVersion: '0.0.0',

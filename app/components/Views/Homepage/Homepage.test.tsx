@@ -293,12 +293,6 @@ jest.mock('../../../selectors/deFiPositionsV2SectionEnabled', () => ({
   selectDeFiPositionsV2SectionEnabled: jest.fn(() => false),
 }));
 
-const mockHasSocialV1Access = jest.fn(() => false);
-jest.mock('../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual('../../../selectors/featureFlagController/socialV1'),
-  selectHasSocialV1Access: () => mockHasSocialV1Access(),
-}));
-
 jest.mock('../../../selectors/featureFlagController/socialLeaderboard', () => ({
   selectSocialLeaderboardEnabled: jest.fn(() => false),
   selectSocialLeaderboardPerpsEnabled: jest.fn(() => true),
@@ -512,7 +506,6 @@ describe('Homepage', () => {
       .selectIsMusdConversionFlowEnabledFlag.mockReturnValue(false);
     mockUseMusdConversionEligibility.mockReturnValue({ isEligible: false });
     mockUseABTest.mockImplementation(defaultUseABTestImplementation);
-    mockHasSocialV1Access.mockReturnValue(false);
     mockUseSocialTopTradersEligible.mockReturnValue(false);
     mockHardwareTier = 'MID';
     mockNetworkTier = 'WIFI';
@@ -793,7 +786,6 @@ describe('Homepage', () => {
 
     it('moves Top Traders before the Tokens and Perps sections for eligible users', () => {
       mockUseSocialTopTradersEligible.mockReturnValue(true);
-      mockHasSocialV1Access.mockReturnValue(true);
 
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
@@ -808,7 +800,6 @@ describe('Homepage', () => {
       mockHardwareTier = 'MID';
       mockNetworkTier = null;
       mockUseSocialTopTradersEligible.mockReturnValue(true);
-      mockHasSocialV1Access.mockReturnValue(true);
 
       const rendered = renderWithProvider(<Homepage />, {
         state: stateWithPreferences,
@@ -824,7 +815,6 @@ describe('Homepage', () => {
     it('uses cached eligibility without profile hydration on low-end devices', () => {
       mockHardwareTier = 'LOW';
       mockUseSocialTopTradersEligible.mockReturnValue(true);
-      mockHasSocialV1Access.mockReturnValue(true);
 
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
@@ -834,7 +824,6 @@ describe('Homepage', () => {
     it('skips profile hydration on low-end devices while network capability is unknown', () => {
       mockHardwareTier = 'LOW';
       mockNetworkTier = null;
-      mockHasSocialV1Access.mockReturnValue(true);
 
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
@@ -844,16 +833,13 @@ describe('Homepage', () => {
     it('skips profile hydration on mid-tier devices while network capability is unresolved', () => {
       mockHardwareTier = 'MID';
       mockNetworkTier = null;
-      mockHasSocialV1Access.mockReturnValue(true);
 
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
       expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, false);
     });
 
-    it('keeps Top Traders below Tokens for ineligible Social V1 treatment users', () => {
-      mockHasSocialV1Access.mockReturnValue(true);
-
+    it('keeps Top Traders below Tokens for ineligible users', () => {
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
       expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
@@ -868,7 +854,6 @@ describe('Homepage', () => {
         ),
       );
       perpsHooksMock.useIsActivePerpsTrader.mockReturnValue(true);
-      mockHasSocialV1Access.mockReturnValue(true);
       mockUseABTest.mockImplementation((key: string) => {
         if (key === PERPS_SECTION_PRIORITY_AB_KEY) {
           return {
@@ -891,15 +876,16 @@ describe('Homepage', () => {
 
       perpsHooksMock.useIsActivePerpsTrader.mockReturnValue(false);
     });
+  });
 
-    it('keeps Top Traders in its default position for eligible control users', () => {
+  describe('section indices — Social kill switch off', () => {
+    it('keeps Top Traders off the homepage and Tokens first, even for eligible users', () => {
       mockUseSocialTopTradersEligible.mockReturnValue(true);
 
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
+      expect(callBySectionName('top_traders')).toBeUndefined();
       expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
-      expect(callBySectionName('perps')?.sectionIndex).toBe(1);
-      expect(callBySectionName('top_traders')?.sectionIndex).toBe(3);
       expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(
         false,
         false,

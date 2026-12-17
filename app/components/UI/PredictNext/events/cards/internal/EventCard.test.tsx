@@ -41,6 +41,18 @@ const event = (): PredictEvent => ({
 });
 
 describe('EventCard.Root', () => {
+  it('grows to fill the height its container gives it', () => {
+    render(
+      <EventCard.Root testID="card-root" className="gap-3 py-4">
+        <EventCard.Title>Election winner</EventCard.Title>
+      </EventCard.Root>,
+    );
+
+    expect(
+      StyleSheet.flatten(screen.getByTestId('card-root').props.style),
+    ).toMatchObject({ flexGrow: 1 });
+  });
+
   it('uses the elevated1 surface, 20pt radius, muted border, and default padding', () => {
     render(
       <EventCard.Root testID="card-root">
@@ -206,6 +218,31 @@ describe('EventCard primitives', () => {
     fireEvent.press(screen.getByTestId('volume-footer'));
 
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('pins the volume footer to the bottom of the card with an auto top margin', () => {
+    render(
+      <EventCard.Root testID="card-root">
+        <EventCard.VolumeFooter
+          volume="4200000"
+          onPress={jest.fn()}
+          testID="volume-footer"
+          volumeTestID="volume-text"
+        />
+      </EventCard.Root>,
+    );
+
+    // The touch target's wrapper carries the margin, so walk up to the first ancestor that has one.
+    let node = screen.getByTestId('volume-footer').parent;
+    while (
+      node &&
+      StyleSheet.flatten(node.props.style)?.marginTop === undefined
+    ) {
+      node = node.parent;
+    }
+    expect(StyleSheet.flatten(node?.props.style)).toMatchObject({
+      marginTop: 'auto',
+    });
   });
 
   it('renders no volume footer without a volume', () => {
