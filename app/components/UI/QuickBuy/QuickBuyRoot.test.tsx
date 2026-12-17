@@ -429,7 +429,7 @@ describe('QuickBuyRoot', () => {
     // onOpen, so the skeleton stays until a later animation settles the
     // sheet open.
     expect(screen.queryByTestId('mock-amount-section')).toBeNull();
-    expect(screen.queryByTestId('mock-skeleton')).not.toBeNull();
+    expect(screen.queryByTestId('mock-skeleton')).toBeOnTheScreen();
     expect(mockTrack).not.toHaveBeenCalled();
   });
 
