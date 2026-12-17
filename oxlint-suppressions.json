@@ -21485,9 +21485,6 @@
     },
     "typescript/prefer-readonly": {
       "count": 3
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/core/Snaps/location/npm.test.ts": {

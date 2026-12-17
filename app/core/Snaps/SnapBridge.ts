@@ -25,7 +25,6 @@ import {
 } from '@metamask/snaps-rpc-methods';
 import {
   PermissionMiddlewareActions,
-  RequestedPermissions,
   SubjectType,
   createPermissionMiddleware,
 } from '@metamask/permission-controller';
@@ -53,9 +52,8 @@ import {
   UNSUPPORTED_RPC_METHODS,
   createMultichainApiMethodMiddleware,
 } from '../RPCMethods/utils';
-import { wrapHandleNonEvmRequestForOrigin } from '../Analytics/dapp-transaction-failed-metrics';
+import { getMultichainApiMethodMiddlewareMessenger } from '../Engine/messengers/multichain-api-method-middleware-messenger';
 import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
-import { sortMultichainAccountsByLastSelected } from '../Permissions';
 import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
 
 /**
@@ -220,8 +218,8 @@ export default class SnapBridge {
   #setupProviderEngineCaip() {
     const origin = this.#snapId;
 
-    const { NetworkController, AccountsController, PermissionController } =
-      Engine.context;
+    const { NetworkController, PermissionController } = Engine.context;
+    const { controllerMessenger } = Engine;
 
     const engine = new JsonRpcEngine();
 
@@ -262,65 +260,12 @@ export default class SnapBridge {
     engine.push(multichainMethodCallValidatorMiddleware);
 
     engine.push(
-      createMultichainApiMethodMiddleware({
-        findNetworkClientIdByChainId:
-          NetworkController.findNetworkClientIdByChainId.bind(
-            NetworkController,
-          ),
-        listAccounts: AccountsController.listAccounts.bind(AccountsController),
-        requestPermissionsForOrigin: (
-          requestedPermissions: RequestedPermissions,
-          options = {},
-        ) =>
-          PermissionController.requestPermissions(
-            { origin },
-            requestedPermissions,
-            options,
-          ),
-        getCaveatForOrigin: PermissionController.getCaveat.bind(
-          PermissionController,
-          origin,
-        ),
-        updateCaveat: PermissionController.updateCaveat.bind(
-          PermissionController,
-          origin,
-        ),
-        getSelectedNetworkClientId: () =>
-          NetworkController.state.selectedNetworkClientId,
-        revokePermissionForOrigin: PermissionController.revokePermission.bind(
-          PermissionController,
-          origin,
-        ),
-        // @ts-expect-error Type mismatch due to binding.
-        getNonEvmSupportedMethods: Engine.controllerMessenger.call.bind(
-          Engine.controllerMessenger,
-          'MultichainRoutingService:getSupportedMethods',
-        ),
-        // @ts-expect-error Type mismatch due to binding.
-        isNonEvmScopeSupported: Engine.controllerMessenger.call.bind(
-          Engine.controllerMessenger,
-          'MultichainRoutingService:isSupportedScope',
-        ),
-        handleNonEvmRequestForOrigin: wrapHandleNonEvmRequestForOrigin({
-          origin: this.#snapId,
-          handleRequest: (params) =>
-            Engine.controllerMessenger.call(
-              'MultichainRoutingService:handleRequest',
-              {
-                ...params,
-                origin: this.#snapId,
-              },
-            ),
-        }),
-        // @ts-expect-error Type mismatch due to binding.
-        getNonEvmAccountAddresses: Engine.controllerMessenger.call.bind(
-          Engine.controllerMessenger,
-          'MultichainRoutingService:getSupportedAccounts',
-        ),
-        sortAccountIdsByLastSelected: sortMultichainAccountsByLastSelected,
-        trackSessionCreatedEvent: () => undefined,
-        getCapabilities: sessionCapabilities.getCapabilities,
-      }),
+      createMultichainApiMethodMiddleware(
+        getMultichainApiMethodMiddlewareMessenger(controllerMessenger),
+        {
+          getCapabilities: sessionCapabilities.getCapabilities,
+        },
+      ),
     );
 
     engine.push(
