@@ -47,7 +47,7 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
-import { DepositStatusLine } from '../../components/DepositStatusLine';
+import { DepositStatusLine } from '../PredictDeposit';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
 import { KalshiWalletActivationCard } from '../../walletActivation';
 import { useVenueActionGuard } from '../../venueRestrictions';

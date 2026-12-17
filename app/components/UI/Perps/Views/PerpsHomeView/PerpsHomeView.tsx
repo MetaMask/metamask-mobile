@@ -113,7 +113,6 @@ import { PERPS_CROSS_MARGIN_SURFACE } from '../../constants/perpsAnalytics';
 import PerpsCard from '../../components/PerpsCard';
 import PerpsWatchlistMarkets from '../../components/PerpsWatchlistMarkets/PerpsWatchlistMarkets';
 import PerpsMarketTypeSection from '../../components/PerpsMarketTypeSection';
-import PerpsRecentActivityList from '../../components/PerpsRecentActivityList/PerpsRecentActivityList';
 import PerpsHomeSection from '../../components/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
 import PerpsRowSkeleton from '../../components/PerpsRowSkeleton';
@@ -1122,47 +1121,6 @@ const PerpsHomeView = () => {
             markets={recentlyAddedMarkets}
             onMarketPress={handleRecentlyAddedMarketPress}
             onViewAllPress={handleRecentlyAddedHeaderPress}
-          />
-        ),
-      },
-      {
-        key: 'recent-activity',
-        visible:
-          Boolean(activityError) ||
-          isLoading.activity ||
-          recentActivity.length > 0,
-        onLayout: handleSectionLayout(
-          PERPS_EVENT_VALUE.SECTION_NAME.RECENT_ACTIVITY,
-        ),
-        content: (
-          <PerpsRecentActivityList
-            transactions={recentActivity}
-            isLoading={isLoading.activity}
-            errorContent={
-              activityError && (
-                <Box
-                  paddingHorizontal={4}
-                  paddingVertical={3}
-                  gap={2}
-                  testID={PerpsHomeViewSelectorsIDs.ACTIVITY_ERROR}
-                >
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    color={TextColor.ErrorDefault}
-                  >
-                    {strings('perps.home.activity_load_error')}
-                  </Text>
-                  <Button
-                    variant={ButtonVariant.Secondary}
-                    size={ButtonSize.Md}
-                    onPress={retryActivity}
-                    testID={PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY}
-                  >
-                    {strings('perps.errors.connectionFailed.retry')}
-                  </Button>
-                </Box>
-              )
-            }
           />
         ),
       },

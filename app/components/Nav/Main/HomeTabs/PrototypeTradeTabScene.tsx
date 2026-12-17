@@ -12,9 +12,9 @@ import {
   selectPredictAvailability,
 } from '../../../UI/PredictNext';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import { selectCollectiblesEnabled } from '../../../UI/Collectibles/selectors/featureFlags';
+import { selectCollectiblesEnabled } from '../../../../features/Collectibles/selectors/featureFlags';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import { CollectiblesLayout } from '../../../UI/Collectibles/routes/CollectiblesLayout';
+import { CollectiblesLayout } from '../../../../features/Collectibles/routes/CollectiblesLayout';
 import PrototypeTradePillNav, {
   type TradeSurfaceKey,
 } from './PrototypeTradePillNav';
