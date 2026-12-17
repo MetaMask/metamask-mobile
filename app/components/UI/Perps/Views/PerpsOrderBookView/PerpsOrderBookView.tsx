@@ -40,6 +40,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { useStyles } from '../../../../../component-library/hooks';
 import { TraceName } from '../../../../../util/trace';
+import Logger from '../../../../../util/Logger';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import PerpsBottomSheetTooltip from '../../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip';
 import type { PerpsTooltipContentKey } from '../../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
@@ -331,6 +332,15 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
 
     return rawOrderBook;
   }, [rawOrderBook]);
+
+  const bidCount = orderBook?.bids.length;
+  const askCount = orderBook?.asks.length;
+  useEffect(() => {
+    if (bidCount === undefined) return;
+    Logger.log(
+      `[TAT-5035] BUG_MARKER: lite order book provider=${market?.providerId ?? 'default'} fast=true requestedLevels=${FAST_ORDER_BOOK_LEVELS} bids=${bidCount} asks=${askCount}`,
+    );
+  }, [bidCount, askCount, market?.providerId]);
 
   // Performance measurement
   usePerpsMeasurement({
