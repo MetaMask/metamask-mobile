@@ -140,6 +140,55 @@ describe('MFAStep', () => {
     });
   });
 
+  it('stays on the fox after kyc-api moved on until the router shows the next page', async () => {
+    let resolveStep: (step: KycStepObject) => void = () => undefined;
+    flow.recordMfaCompleted.mockReturnValue(
+      new Promise((resolve) => {
+        resolveStep = resolve;
+      }),
+    );
+    const screen = render();
+    await waitFor(() => expect(flow.recordMfaCompleted).toHaveBeenCalled());
+    screen.rerender(
+      <MFAStep
+        mfaSession={screen.mfaSession}
+        mfaCompleted
+        onBack={screen.onBack}
+      />,
+    );
+
+    await act(async () => {
+      resolveStep({ id: 'terms' });
+    });
+
+    expect(
+      screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeNull();
+  });
+
+  it('stays on the fox after resuming the session until the router shows the next page', async () => {
+    let resolveSession: (step: KycStepObject) => void = () => undefined;
+    flow.recordMfaCompleted.mockResolvedValue({ id: 'mfa' });
+    flow.startSession.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+    const screen = render(true);
+    confirm(screen);
+    await waitFor(() => expect(flow.startSession).toHaveBeenCalled());
+
+    await act(async () => {
+      resolveSession({ id: 'kalshi_email_link' });
+    });
+
+    expect(
+      screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeNull();
+  });
+
   it('says MFA is done and retries the step without asking again', async () => {
     flow.recordMfaCompleted.mockResolvedValue({ id: 'mfa' });
     flow.startSession.mockResolvedValue({ id: 'mfa' });

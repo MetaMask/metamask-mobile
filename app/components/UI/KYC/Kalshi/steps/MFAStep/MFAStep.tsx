@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
@@ -25,6 +25,12 @@ interface MFAStepProps {
 const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
   const { verify } = useKalshiMfa(mfaSession);
   const { run, busy, error } = useKalshiAction();
+  /**
+   * kyc-api moved past MFA. Controller state reaches Redux in batches, so the
+   * router still shows this page for a moment after the action resolves. The
+   * loader stays until the next page replaces it.
+   */
+  const [movedOn, setMovedOn] = useState(false);
   /** Tracks the saved flag so a retry can see it even from an older render. */
   const mfaCompletedRef = useRef(mfaCompleted);
   mfaCompletedRef.current = mfaCompleted;
@@ -78,6 +84,7 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
         return;
       }
       if (next.id !== 'mfa') {
+        setMovedOn(true);
         return;
       }
       next = await VendorOnboardingController.startSession({
@@ -89,6 +96,7 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
       // The session already exists. The email page takes a held token to mean
       // its start creates the session and sends the code, which a resume does not.
       mfaSession.setToken(undefined);
+      setMovedOn(true);
     });
   }, [mfaSession, onBack, run, verify]);
 
@@ -111,7 +119,7 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
       )}
       error={error}
       busy={busy}
-      loading={(busy || !mfaCompleted) && !error}
+      loading={(busy || movedOn || !mfaCompleted) && !error}
       primary={{
         label: strings(
           mfaCompleted
