@@ -500,6 +500,7 @@ export interface VenueProfileResolverOptions {
   profileId: string;
   getPin: () => SigningProfilePin | undefined;
   refreshFlags?: (force: boolean) => Promise<void>;
+  isAuthorizationStale?: () => boolean;
   client?: Pick<RemoteVenueProfileClient, 'fetchProfile'>;
   store?: VenueProfileStore;
   log?: (message: string, reason: string) => void;
@@ -539,7 +540,11 @@ export class VenueProfileResolver {
   #pin(): SigningProfilePin | undefined {
     const pin = this.#options.getPin();
     if (!pin) {
-      return this.#refuse('authorization_unavailable');
+      return this.#refuse(
+        this.#options.isAuthorizationStale?.()
+          ? 'authorization_stale'
+          : 'authorization_unavailable',
+      );
     }
     if (pin.id !== this.#options.profileId) {
       return this.#refuse('profile_lane_mismatch');
@@ -652,7 +657,11 @@ export class VenueProfileResolver {
         return this.resolve();
       }, VENUE_PROFILE_ACQUISITION_TIMEOUT_MS);
     } catch {
-      return this.#refuse('profile_fetch_failed');
+      return this.#refuse(
+        this.#options.isAuthorizationStale?.()
+          ? 'authorization_stale'
+          : 'profile_fetch_failed',
+      );
     }
   }
 
@@ -729,6 +738,11 @@ const getDefaultResolver = (): VenueProfileResolver => {
         flags?.isBasicFunctionalityEnabled()
           ? selectSigningProfilePin(flags.getState())
           : undefined,
+      isAuthorizationStale: () => {
+        if (!flags?.isBasicFunctionalityEnabled()) return false;
+        const { cacheTimestamp } = flags.getState();
+        return cacheTimestamp > 0 && !isSigningFlagFresh(cacheTimestamp);
+      },
       refreshFlags: async (force) => {
         if (
           flags?.isBasicFunctionalityEnabled() &&

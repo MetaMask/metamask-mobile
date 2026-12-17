@@ -5,6 +5,13 @@ jest.mock('../config/predictClusterUrls', () => ({
   getPredictApiUrl: () => 'https://predict.example',
 }));
 jest.mock('./venueProfileStore');
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: () => false },
+}));
+jest.mock('../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { log: jest.fn() },
+}));
 
 const original = global.fetch;
 const override = process.env.MM_PREDICT_API_URL;
@@ -107,4 +114,29 @@ it('immediately rejects a captured snapshot when the controller changes the pin'
   const { resolver, snapshot, kalshi } = await setup();
   kalshi.signingProfile = { ...kalshi.signingProfile, version: 2 };
   expect(resolver.isVenueProfileSnapshotEligible(snapshot)).toBe(false);
+});
+
+it('reports stale authorization without logging flag contents or refresh errors', async () => {
+  const { resolver, refresh } = await setup();
+  const { default: Logger } = await import('../../../../util/Logger');
+  refresh.mockRejectedValueOnce(new Error('private transport details'));
+  jest.advanceTimersByTime(60 * 60 * 1000);
+
+  await expect(resolver.ensureVenueProfile()).resolves.toBeUndefined();
+
+  expect(jest.mocked(Logger.log).mock.calls).toEqual([
+    ['PredictNext: venue profile refused', 'authorization_stale'],
+  ]);
+});
+
+it('reports an invalid pin separately from an expired flag', async () => {
+  const { resolver, kalshi } = await setup();
+  const { default: Logger } = await import('../../../../util/Logger');
+  kalshi.signingProfile = { ...kalshi.signingProfile, sha256: 'a'.repeat(64) };
+
+  await expect(resolver.ensureVenueProfile()).resolves.toBeUndefined();
+
+  expect(jest.mocked(Logger.log).mock.calls).toEqual([
+    ['PredictNext: venue profile refused', 'authorization_unavailable'],
+  ]);
 });

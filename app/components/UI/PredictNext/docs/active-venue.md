@@ -48,11 +48,25 @@ Account Readiness, Venue Status (`useVenueStatus`), and Venue Capabilities (`use
 
 ## Kalshi request-signing profiles
 
-1. Deploy PRED-1794 first. For every supported ID and version, fetch `/v1/venues/kalshi/signing-profiles/{id}/versions/{version}` from **each replica**. Save the body without reformatting. Compare `openssl dgst -sha256 -binary profile.json | openssl base64 -A | tr '+/' '-_' | tr -d '='` with the reviewed API CI output. Stop on any mismatch.
-2. In one independently reviewed LaunchDarkly change, edit the existing **predictConfig** variation for each environment. Mobile resolves its `versions` map locally: the highest three-part SemVer key at or below the effective app version wins. The flags request does not send the app version. Each entry contains a complete config, not a patch. Copy the config that already applies at each new boundary. Change only `venues.kalshi.signingProfile`, using the CI object with exactly `id`, `version` (positive integer) and `sha256` (43 unpadded base64url characters). Use `kalshi-demo-signing` for dev/UAT and `kalshi-prod-signing` for prod. Preserve `allowedKeys`, `aud`, `authProfileId`, rollout controls and every unrelated setting.
+Before production, require LaunchDarkly approvals for changes to `predictConfig` with AppSec as an approver. Verify that Predict API, CI and deployment credentials cannot write to LaunchDarkly. Alert on changes to this flag in the LaunchDarkly audit log.
+
+Suggested text for the flag description:
+
+> For Kalshi signing, copy the supported `id`, `version` and `sha256` from Predict API's `yarn profiles:check` output. Use the **43-character unpadded base64url SHA-256** of the exact file bytes, not hex. A hex digest disables signing. Change only `venues.kalshi.signingProfile` in the intended release entries.
+
+### Cutover
+
+1. Deploy PRED-1794 first. For every supported ID and version, fetch `/v1/venues/kalshi/signing-profiles/{id}/versions/{version}` from **each replica**. Save the body without reformatting. Compare `openssl dgst -sha256 -binary profile.json | openssl base64 -A | tr '+/' '-_' | tr -d '='` with the reviewed API CI output. Stop on any mismatch. For rollback, publish a higher version as described below. Never lower the pin.
+2. In one independently reviewed LaunchDarkly change, edit the existing **predictConfig** variation for each environment. Mobile resolves its `versions` map locally: the highest three-part SemVer key at or below the effective app version wins. The flags request does not send the app version. Each entry contains a complete config, not a patch. Copy the config that already applies at each new boundary. Change only `venues.kalshi.signingProfile`, using the CI object with exactly `id`, `version` (positive integer) and `sha256` (43 unpadded base64url characters). Use `kalshi-demo-signing` for dev/UAT and `kalshi-prod-signing` for prod. Preserve `allowedKeys`, `aud`, `authProfileId`, rollout controls and every unrelated setting. For each affected release, compare the resolved JSON before and after with `venues.kalshi.signingProfile` removed. Stop if anything else changed.
 3. Keep the `0.0.0` default unpinned. For example, to authorize only 1.2.0 and 2.0.0, set v1 at `1.2.0` and v2 at `2.0.0`. Restore the corresponding configs without the pin at `1.2.1` and `2.0.1`. Without upper boundaries, later releases inherit the last pin. Check all intervening keys. Verify the resolved config on both builds and just outside each range after a successful flag fetch. A local override cannot authorize signing.
 4. On the same demo deployment, verify a signed portfolio read and an order on each release. Compare the envelope's profile fields to CI without recording credentials or signatures. Alter one response byte on a cold cache and confirm signing stops while browsing works. Retire v1 in the test API and verify it rejects even warm v1 requests while v2 still works.
 5. Builds that depend on the old discovery route must upgrade before they can sign after its removal. Coordinate that cutoff with the API owner. Keep every version needed by supported pin-aware builds until retirement. Obtain AppSec approval before production rollout.
+
+### Incident response
+
+- **Bad profile:** Do not point LaunchDarkly back to a lower version. Once the API accepts a signed mutation, the device refuses versions below that floor. Publish the last known good policy with a new, higher version, verify every replica and pin the new CI digest through the same approval process. Retire unsafe versions in the API.
+- **Flag delivery outage:** Signing stops when the last successful flag fetch is one hour old, even with verified bytes on disk. Market browsing and the wallet remain available. Restore client-config or LaunchDarkly delivery and reopen Predict or retry the signed action. A profile download cannot extend the deadline.
+- **Diagnosis:** In opted-in Sentry events, check the `PredictNext: venue profile refused` breadcrumb. `authorization_stale` means the cached timestamp expired or is in the future. Check flag delivery and device time. `authorization_unavailable` means no usable authorization: check Basic Functionality, rollout, release boundaries and pin format. For `hash_mismatch`, compare each replica's response bytes with the reviewed CI digest before changing the flag.
 
 [ADR-0007](./adr/0007-release-pinned-signing-profiles.md) covers cache expiry and the version floor.
 
