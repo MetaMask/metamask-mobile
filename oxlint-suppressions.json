@@ -14640,11 +14640,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/BatchSwapButton.tsx": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
   "app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/BuyButton.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -21078,7 +21073,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 8
+      "count": 7
     }
   },
   "app/core/RPCMethods/TrustSignalsMiddleware.ts": {

@@ -105,6 +105,15 @@ export interface MoneyAddMoneySheetParams {
   launchedFrom?: ConfirmationLaunchSource;
 }
 
+export type MoneyTooltipSheetVariant =
+  | 'platform'
+  | 'performance'
+  | 'incentives';
+
+export interface MoneyTooltipSheetParams {
+  variant: MoneyTooltipSheetVariant;
+}
+
 /**
  * Param list for screens inside the Money modal stack (`MoneyModalStack`).
  */
@@ -127,6 +136,7 @@ export type MoneyModalsNavigationParamList = {
   MoneyBalanceInfoSheet: undefined;
   MoneyLinkCardSheet: { entrypoint?: string } | undefined;
   MoneyEarnCryptoInfoSheet: { showMoneyHomeCta?: boolean } | undefined;
+  MoneyTooltipSheet: MoneyTooltipSheetParams;
   MoneyGeoBlockSheet: undefined;
   MoneyMfaPromptSheet: undefined;
   MoneyMfaEnabledSheet: undefined;

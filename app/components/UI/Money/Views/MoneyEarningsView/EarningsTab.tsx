@@ -52,7 +52,12 @@ const EarningsTab = ({
   useMountEffect(() => {
     trackComponentViewed();
   });
-  const { data, isLoading, isError, refresh } = useMoneyHistoricalEarnings();
+  const {
+    data,
+    isLoading,
+    isError,
+    refresh: refreshHistoricalEarnings,
+  } = useMoneyHistoricalEarnings();
   const [selectedRange, setSelectedRange] = useState<EarningsRange>('30D');
   const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -134,13 +139,18 @@ const EarningsTab = ({
   }, [trackSurfaceClicked]);
 
   const handleRetry = useCallback((): void => {
-    refresh().catch((error: unknown) => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+      label_key: 'money.earnings.retry',
+    });
+    refreshHistoricalEarnings().catch((error: unknown) => {
       Logger.error(
         error instanceof Error ? error : new Error(String(error)),
         '[EarningsTab] Failed to refetch historical earnings',
       );
     });
-  }, [refresh]);
+  }, [refreshHistoricalEarnings, trackButtonClicked]);
 
   const handleRangeChange = useCallback(
     (range: EarningsRange): void => {

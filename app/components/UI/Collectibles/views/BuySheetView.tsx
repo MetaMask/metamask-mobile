@@ -49,21 +49,24 @@ import { collectiblesRoutes } from '../routeNames';
 import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
 import { parseBaseUnits } from '../providers/pack-partner/utils/format';
 
-const quantityOptions = [1, 5, 10, 20];
+const quantityOptions = [1, 5, 10, 15, 20];
 
-function getButtonLabel(quantity: number, state: BuyFlowState['state']) {
+function getButtonLabel(
+  state: BuyFlowState['state'],
+  options?: Record<string, unknown>,
+) {
   switch (state) {
     case 'purchased':
-      return strings('collectibles.buy_sheet.view_card');
+      return strings('collectibles.buy_sheet.view_card', options);
     case 'awaitingPurchase':
-      return strings('collectibles.buy_sheet.check_purchase_status');
+      return strings('collectibles.buy_sheet.check_purchase_status', options);
     case 'needsFunds':
     case 'addingFunds':
-      return strings('collectibles.buy_sheet.add_funds');
+      return strings('collectibles.buy_sheet.add_funds', options);
     case 'insufficientFunds':
-      return strings('collectibles.buy_sheet.insufficient_funds');
+      return strings('collectibles.buy_sheet.insufficient_funds', options);
     default:
-      return strings('collectibles.buy_sheet.open_packs', { count: quantity });
+      return strings('collectibles.buy_sheet.open_packs', options);
   }
 }
 
@@ -243,7 +246,10 @@ export function BuySheetView({ pack, onDismiss }: Props) {
       isDisabled={!canSubmit}
       onPress={handlePress}
     >
-      {getButtonLabel(quantity, state)}
+      {getButtonLabel(state, {
+        count: quantity,
+        price: formatPackPrice(totalUsdc),
+      })}
     </Button>
   );
 
@@ -322,9 +328,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
                 }
                 accessibilityState={{ selected: quantity === option }}
               >
-                {strings('collectibles.buy_sheet.pack_count', {
-                  count: option,
-                })}
+                {formatNumber(option)}
               </FilterButton>
             ))}
           </FilterButtonGroup>
@@ -465,9 +469,13 @@ export function BuySheetView({ pack, onDismiss }: Props) {
                           </Text>
                         </View>
                       }
-                      value={strings(
-                        'collectibles.buy_sheet.price_details_bridge_fee_free',
-                      )}
+                      value={
+                        isUsdcSolana
+                          ? strings(
+                              'collectibles.buy_sheet.price_details_bridge_fee_free',
+                            )
+                          : ''
+                      }
                       keyWrapperProps={{ className: 'min-w-0 flex-1' }}
                       valueWrapperProps={{ className: 'flex-none' }}
                     />

@@ -50,7 +50,12 @@ import {
 } from './Membership.utils';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
 import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import { MUSD_BACK_RATE_LABEL } from '../../ProHub.constants';
+import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
 
+/** Shown when the premium vault rate is not in the cache yet. */
+const MISSING_PREMIUM_APY = '—';
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 interface SectionHeadingProps {
@@ -251,10 +256,17 @@ const Membership = () => {
     [plusPricing, subscription],
   );
   const { amount: membershipValue } = useProHubTotalEarnings();
+  // Pro Hub already observes this query. Reuse the cache and skip a second poll.
+  const { ratePercentFormatted } = useMoneyPremiumVaultRate({
+    refetchInterval: false,
+  });
+  const resumeSheetApy = ratePercentFormatted ?? MISSING_PREMIUM_APY;
   const {
     resumeMembership,
     isResuming,
     errorMessage: resumeErrorMessage,
+    isResumedSheetVisible,
+    dismissResumedSheet,
   } = useResumeMembership();
   const {
     openInvoices,
@@ -279,25 +291,6 @@ const Membership = () => {
   const handleCancelMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.CANCEL_MEMBERSHIP);
   }, [navigation]);
-
-  // Live regions miss users whose focus stays on the row. Announce the
-  // in-flight and failure states so VoiceOver and TalkBack hear them
-  // (WCAG 4.1.3 status messages, 3.3.1 error identification).
-  useEffect(() => {
-    if (!isResuming) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(
-      strings('pro_hub.membership.resume_in_progress'),
-    );
-  }, [isResuming]);
-
-  useEffect(() => {
-    if (!resumeErrorMessage) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(resumeErrorMessage);
-  }, [resumeErrorMessage]);
 
   useEffect(() => {
     if (!isOpeningInvoices) {
@@ -531,6 +524,13 @@ const Membership = () => {
           ) : null}
         </Box>
       </ScrollView>
+      {isResumedSheetVisible && (
+        <ResumeMembershipSheet
+          apy={resumeSheetApy}
+          rate={MUSD_BACK_RATE_LABEL}
+          onClose={dismissResumedSheet}
+        />
+      )}
     </View>
   );
 };

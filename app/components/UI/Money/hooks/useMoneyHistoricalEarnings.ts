@@ -1,11 +1,8 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import type { InterestHistoryResponse } from '@metamask/money-account-api-data-service';
-import {
-  useQuery,
-  useQueryClient,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+import { useQuery } from '@metamask/react-data-query';
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
@@ -17,8 +14,8 @@ export interface UseMoneyHistoricalEarningsOptions {
 
 /**
  * Query state without `refetch`, which callers must not use directly because it
- * bypasses only the UI cache and still serves stale service-side data. Use the
- * co-returned `refresh` instead.
+ * bypasses only the UI cache and still serves service-side cached data. Use
+ * the co-returned `refresh` instead.
  */
 export type UseMoneyHistoricalEarningsResult = Omit<
   UseQueryResult<InterestHistoryResponse>,
@@ -27,15 +24,13 @@ export type UseMoneyHistoricalEarningsResult = Omit<
   refresh: () => Promise<void>;
 };
 
-const FIFTEEN_MINUTES_IN_MS = 15 * 60 * 1000;
-
 /**
  * Fetches historical earnings for the primary Money account.
  *
  * @returns Query state (without `refetch`) plus a `refresh` function that
  * invalidates both the service-side and UI-side caches before refetching.
- * Use `refresh` for user-initiated retries so the service-side 30 s cache
- * is bypassed.
+ * Use `refresh` for user-initiated retries so the service-side cache is
+ * bypassed.
  */
 export const useMoneyHistoricalEarnings = ({
   enabled = true,
@@ -48,33 +43,34 @@ export const useMoneyHistoricalEarnings = ({
   const isEnabled =
     enabled && Boolean(normalizedAddress && chainId !== undefined);
 
-  const queryResult = useQuery({
+  const queryResult = useQuery<InterestHistoryResponse>({
     queryKey: [
       MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
       normalizedAddress as string,
       { chainId: chainId as number },
     ],
-    staleTime: FIFTEEN_MINUTES_IN_MS,
-    retry: false,
     enabled: isEnabled,
-  }) as UseQueryResult<InterestHistoryResponse>;
+  });
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (!normalizedAddress) {
+    if (!normalizedAddress || chainId === undefined) {
       return;
     }
 
-    await queryClient.invalidateQueries({
-      queryKey: [
-        MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
-        normalizedAddress,
-      ],
-      refetchType: 'all',
-    });
-  }, [normalizedAddress, queryClient]);
+    await queryClient.invalidateQueries(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+          normalizedAddress,
+          { chainId },
+        ],
+      },
+      { throwOnError: true },
+    );
+  }, [chainId, normalizedAddress, queryClient]);
 
-  // Strip `refetch` — it only bypasses the UI cache; the service-side
-  // 30 s stale window still serves cached data. Use `refresh` instead.
+  // Strip `refetch` — it only bypasses the UI cache; the service-side cache
+  // still serves cached data. Use `refresh` instead.
   const { refetch: _refetch, ...queryState } = queryResult;
 
   return { ...queryState, refresh };
