@@ -36,24 +36,26 @@ describe('app lifecycle capability', () => {
     unsubscribeSecond();
   });
 
-  it('handles iOS active -> inactive -> background -> active', () => {
+  it('emits intermediate inactive transitions when leaving and resuming on iOS', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);
 
     emitNative('inactive');
     emitNative('background');
+    emitNative('inactive');
     emitNative('active');
 
     expect(listener.mock.calls).toEqual([
       [{ previous: 'active', current: 'inactive' }],
       [{ previous: 'inactive', current: 'background' }],
-      [{ previous: 'background', current: 'active' }],
+      [{ previous: 'background', current: 'inactive' }],
+      [{ previous: 'inactive', current: 'active' }],
     ]);
     expect(getAppLifecycleState()).toBe('active');
     unsubscribe();
   });
 
-  it('handles Android active -> background -> active', () => {
+  it('emits Android active -> background -> active', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);
 

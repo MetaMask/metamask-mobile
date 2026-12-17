@@ -4,14 +4,14 @@ import {
   useOnAppBackground,
   useOnAppForeground,
 } from '.';
-import { subscribeAppLifecycle } from './lifecycle';
+import { subscribeAppResume } from './lifecycle';
 import { createFakeAppLifecycle } from './testUtils';
 
 jest.mock('./lifecycle', () => {
   const actual = jest.requireActual('./lifecycle');
   return {
     ...actual,
-    subscribeAppLifecycle: jest.fn(actual.subscribeAppLifecycle),
+    subscribeAppResume: jest.fn(actual.subscribeAppResume),
   };
 });
 
@@ -63,6 +63,26 @@ describe('app lifecycle hooks', () => {
       expect(handler).toHaveBeenCalledTimes(1);
     });
 
+    it.each(['background', 'inactive'] as const)(
+      'runs on resume through inactive when subscribed from %s',
+      (subscriptionState) => {
+        const handler = jest.fn();
+        lifecycle.background();
+        if (subscriptionState === 'inactive') {
+          lifecycle.inactive();
+        }
+        renderHook(() => useOnAppForeground(handler));
+        expect(handler).not.toHaveBeenCalled();
+
+        act(() => lifecycle.inactive());
+        expect(handler).not.toHaveBeenCalled();
+
+        act(() => lifecycle.foreground());
+
+        expect(handler).toHaveBeenCalledTimes(1);
+      },
+    );
+
     it('does not treat inactive -> active as a foreground event', () => {
       const handler = jest.fn();
       renderHook(() => useOnAppForeground(handler));
@@ -90,7 +110,7 @@ describe('app lifecycle hooks', () => {
         lifecycle.foreground();
       });
 
-      expect(subscribeAppLifecycle).toHaveBeenCalledTimes(1);
+      expect(subscribeAppResume).toHaveBeenCalledTimes(1);
       expect(first).not.toHaveBeenCalled();
       expect(second).toHaveBeenCalledTimes(1);
     });

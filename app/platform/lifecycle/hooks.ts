@@ -1,5 +1,9 @@
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
-import { getAppLifecycleState, subscribeAppLifecycle } from './lifecycle';
+import {
+  getAppLifecycleState,
+  subscribeAppLifecycle,
+  subscribeAppResume,
+} from './lifecycle';
 import type { AppLifecycleState } from './types';
 
 /**
@@ -14,21 +18,13 @@ export function useAppLifecycleState(): AppLifecycleState {
 }
 
 /**
- * Runs `handler` when the app resumes from background. `inactive -> active`
- * is not a foreground event.
+ * Runs `handler` when the app becomes active after being in background,
+ * even if it passes through inactive first.
  */
 export function useOnAppForeground(handler: () => void): void {
   const onLifecycleEvent = useEffectEvent(handler);
 
-  useEffect(
-    () =>
-      subscribeAppLifecycle(({ previous, current }) => {
-        if (previous === 'background' && current === 'active') {
-          onLifecycleEvent();
-        }
-      }),
-    [],
-  );
+  useEffect(() => subscribeAppResume(() => onLifecycleEvent()), []);
 }
 
 /**

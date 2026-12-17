@@ -26,7 +26,7 @@ Returns the current normalized state synchronously. Works in any JS context, inc
 
 ```ts
 const unsubscribe = subscribeAppLifecycle(({ previous, current }) => {
-  // previous !== current. background -> active is a resume.
+  // previous !== current. Intermediate inactive transitions are emitted as-is.
 });
 ```
 
@@ -47,7 +47,7 @@ useOnAppBackground(() => {
 ```
 
 - `useAppLifecycleState()` returns the normalized state and re-renders on change. The snapshot is always available from first render.
-- `useOnAppForeground(handler)` runs on resume (`background -> active`). `inactive -> active` is a state change only and does not call `handler`. It never runs on mount.
+- `useOnAppForeground(handler)` runs when the app becomes `active` after being in `background`, including through an intermediate `inactive`. It does not run on mount or after an interruption that never entered `background`.
 - `useOnAppBackground(handler)` runs when entering `background` from `active` or `inactive`. Repeated `background` reports are ignored.
 
 ## Normalized states
@@ -64,16 +64,17 @@ useOnAppBackground(() => {
 
 ## Transition table
 
-| Platform    | Event                         | Change                   | `useOnAppForeground` | `useOnAppBackground` |
-| ----------- | ----------------------------- | ------------------------ | -------------------- | -------------------- |
-| iOS         | Control Center / system alert | `active -> inactive`     | no                   | no                   |
-| iOS         | app leaves foreground         | `inactive -> background` | no                   | yes                  |
-| iOS         | app switcher bounce           | `inactive -> active`     | no                   | no                   |
-| iOS/Android | app returns from background   | `background -> active`   | yes                  | no                   |
-| Android     | app leaves foreground         | `active -> background`   | no                   | yes                  |
-| both        | duplicate state report        | no event                 | no                   | no                   |
+| Platform    | Event                                | Change                             | `useOnAppForeground` | `useOnAppBackground` |
+| ----------- | ------------------------------------ | ---------------------------------- | -------------------- | -------------------- |
+| iOS         | Control Center / system alert        | `active -> inactive`               | no                   | no                   |
+| iOS         | app leaves foreground                | `inactive -> background`           | no                   | yes                  |
+| iOS         | interruption ends without background | `inactive -> active`               | no                   | no                   |
+| iOS         | app returns via inactive             | `background -> inactive -> active` | once, on `active`    | no                   |
+| iOS/Android | app returns directly from background | `background -> active`             | yes                  | no                   |
+| Android     | app leaves foreground                | `active -> background`             | no                   | yes                  |
+| both        | duplicate state report               | no event                           | no                   | no                   |
 
-`inactive` is state only: it is neither a foreground nor a background signal. Do not treat `inactive -> active` as a resume (it fires for Control Center, system alerts, biometric sheets, and app switcher transitions). Entering `background` from either `active` or `inactive` is a background event.
+Entering `inactive` does not fire either hook. A subsequent `active` fires the foreground hook only if the app entered `background` since it was last `active`. Entering `background` from either `active` or `inactive` is a background event.
 
 ## Testing
 

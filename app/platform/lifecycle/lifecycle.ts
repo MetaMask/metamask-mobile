@@ -14,7 +14,9 @@ type NormalizableAppState =
   | null
   | undefined;
 
-const listeners = new Set<AppLifecycleListener>();
+type LifecycleEvent = 'transition' | 'resume';
+
+const listeners = new Map<AppLifecycleListener, LifecycleEvent>();
 
 function normalizeAppLifecycleState(
   rawState: NormalizableAppState,
@@ -33,10 +35,13 @@ let state: AppLifecycleState = normalizeAppLifecycleState(
   AppState.currentState,
 );
 
-function notifyListeners(change: AppLifecycleChange): void {
+let wasBackgrounded = state === 'background';
+
+function notifyListeners(change: AppLifecycleChange, isResume: boolean): void {
   // Snapshot: a listener added during this notification must not receive a change that predates it.
-  for (const listener of [...listeners]) {
-    if (!listeners.has(listener)) {
+  for (const listener of [...listeners.keys()]) {
+    const event = listeners.get(listener);
+    if (!event || (event === 'resume' && !isResume)) {
       continue;
     }
     try {
@@ -52,8 +57,23 @@ function applyState(nextState: AppLifecycleState): void {
   if (nextState === previous) {
     return;
   }
+  const isResume = nextState === 'active' && wasBackgrounded;
+  // On iOS, inactive can be an intermediate state on the way back to active.
+  if (nextState !== 'inactive') {
+    wasBackgrounded = nextState === 'background';
+  }
   state = nextState;
-  notifyListeners({ previous, current: nextState });
+  notifyListeners({ previous, current: nextState }, isResume);
+}
+
+function subscribe(
+  listener: AppLifecycleListener,
+  event: LifecycleEvent,
+): () => void {
+  listeners.set(listener, event);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 // Attached once for the process lifetime so state never depends on who is subscribed.
@@ -75,10 +95,14 @@ export function getAppLifecycleState(): AppLifecycleState {
 export function subscribeAppLifecycle(
   listener: AppLifecycleListener,
 ): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return subscribe(listener, 'transition');
+}
+
+/**
+ * Subscribes to active transitions after the app has been in background.
+ */
+export function subscribeAppResume(listener: () => void): () => void {
+  return subscribe(listener, 'resume');
 }
 
 /**
@@ -90,6 +114,7 @@ export function resetAppLifecycleForTests(
 ): void {
   listeners.clear();
   state = initialState;
+  wasBackgrounded = initialState === 'background';
 }
 
 /**
