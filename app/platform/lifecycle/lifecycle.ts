@@ -34,6 +34,7 @@ let state: AppLifecycleState = normalizeAppLifecycleState(
 );
 
 function notifyListeners(change: AppLifecycleChange): void {
+  // Snapshot: a listener added during this notification must not receive a change that predates it.
   for (const listener of [...listeners]) {
     if (!listeners.has(listener)) {
       continue;

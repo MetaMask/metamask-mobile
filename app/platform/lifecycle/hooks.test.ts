@@ -4,13 +4,26 @@ import {
   useOnAppBackground,
   useOnAppForeground,
 } from '.';
+import { subscribeAppLifecycle } from './lifecycle';
 import { createFakeAppLifecycle } from './testUtils';
+
+jest.mock('./lifecycle', () => {
+  const actual = jest.requireActual('./lifecycle');
+  return {
+    ...actual,
+    subscribeAppLifecycle: jest.fn(actual.subscribeAppLifecycle),
+  };
+});
 
 describe('app lifecycle hooks', () => {
   const lifecycle = createFakeAppLifecycle();
 
   beforeEach(() => {
     lifecycle.reset('active');
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
   });
 
   describe('useAppLifecycleState', () => {
@@ -77,6 +90,7 @@ describe('app lifecycle hooks', () => {
         lifecycle.foreground();
       });
 
+      expect(subscribeAppLifecycle).toHaveBeenCalledTimes(1);
       expect(first).not.toHaveBeenCalled();
       expect(second).toHaveBeenCalledTimes(1);
     });

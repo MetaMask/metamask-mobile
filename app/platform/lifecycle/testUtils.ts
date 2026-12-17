@@ -7,7 +7,7 @@ import type { AppLifecycleState } from './types';
 
 export interface FakeAppLifecycleDriver {
   /** Emits a raw React Native state through the lifecycle transition pipeline. */
-  emit: (state: AppLifecycleState | 'unknown' | null) => void;
+  emit: (state: AppLifecycleState | 'extension' | 'unknown' | null) => void;
   background: () => void;
   foreground: () => void;
   inactive: () => void;

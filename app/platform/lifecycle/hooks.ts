@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 import { getAppLifecycleState, subscribeAppLifecycle } from './lifecycle';
 import type { AppLifecycleState } from './types';
 
@@ -18,14 +18,13 @@ export function useAppLifecycleState(): AppLifecycleState {
  * is not a foreground event.
  */
 export function useOnAppForeground(handler: () => void): void {
-  const handlerRef = useRef(handler);
-  handlerRef.current = handler;
+  const onLifecycleEvent = useEffectEvent(handler);
 
   useEffect(
     () =>
       subscribeAppLifecycle(({ previous, current }) => {
         if (previous === 'background' && current === 'active') {
-          handlerRef.current();
+          onLifecycleEvent();
         }
       }),
     [],
@@ -36,14 +35,13 @@ export function useOnAppForeground(handler: () => void): void {
  * Runs `handler` when the app enters background from active or inactive.
  */
 export function useOnAppBackground(handler: () => void): void {
-  const handlerRef = useRef(handler);
-  handlerRef.current = handler;
+  const onLifecycleEvent = useEffectEvent(handler);
 
   useEffect(
     () =>
       subscribeAppLifecycle(({ previous, current }) => {
         if (previous !== 'background' && current === 'background') {
-          handlerRef.current();
+          onLifecycleEvent();
         }
       }),
     [],

@@ -116,6 +116,20 @@ describe('app lifecycle capability', () => {
     unsubscribeFirst();
   });
 
+  it('does not call a listener that subscribes during a notification', () => {
+    const late = jest.fn();
+    let unsubscribeLate: () => void = () => undefined;
+    const unsubscribeFirst = subscribeAppLifecycle(() => {
+      unsubscribeLate = subscribeAppLifecycle(late);
+    });
+
+    emitNative('background');
+
+    expect(late).not.toHaveBeenCalled();
+    unsubscribeFirst();
+    unsubscribeLate();
+  });
+
   it('isolates a throwing listener and still notifies the others', () => {
     const failure = new Error('listener failed');
     const throwing = jest.fn(() => {
