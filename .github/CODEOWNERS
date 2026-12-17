@@ -662,6 +662,9 @@ app/util/networks                                           @MetaMask/networks
 app/components/UI/NetworkMultiSelectorList                  @MetaMask/networks
 app/enablement/assets/                                      @MetaMask/networks
 
+# Collectibles
+**/Collectibles/** @MetaMask/collectibles @MetaMask/mobile-core-ux
+
 # Snapshots – no code owners assigned
 # This allows anyone with write access to approve changes to any *.snap files.
 # ⚠️ Note: Leaving this rule unassigned disables Code Owner review enforcement for snapshot files.
