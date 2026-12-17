@@ -90,6 +90,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@noble/.*',
   // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
   '@ethereumjs/util',
+  // keyring-sdk 5.x pulls @ethereumjs/common, which nests ESM-only @noble/*.
+  '@ethereumjs/common',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',
