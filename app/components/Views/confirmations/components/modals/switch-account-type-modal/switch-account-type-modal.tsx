@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Hex } from '@metamask/utils';
+import { isHexAddress } from '@metamask/utils';
 import { View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -52,8 +52,8 @@ const SwitchAccountTypeModal = () => {
     navigation.goBack();
   }, [navigation]);
 
-  // Handle case when no address is available
-  if (!address) {
+  // Handle case when no valid hex address is available
+  if (!address || !isHexAddress(address)) {
     return (
       <BottomSheet goBack={goBack}>
         <BottomSheetHeaderGlass
@@ -99,7 +99,7 @@ const SwitchAccountTypeModal = () => {
                 <AccountNetworkRow
                   key={networkConfiguration.chainId}
                   network={networkConfiguration}
-                  address={address as Hex}
+                  address={address}
                 />
               ))}
             </View>

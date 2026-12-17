@@ -698,6 +698,23 @@ describe('AccountActions', () => {
   });
 
   describe('switch account type', () => {
+    let isHardwareAccountSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      mockedUseRoute.mockImplementation(() => ({
+        key: 'mock-key',
+        name: 'mock-route',
+        params: {
+          selectedAccount: createMockInternalAccount('0x123', 'Test Account'),
+        },
+      }));
+      isHardwareAccountSpy = jest.spyOn(AddressUtils, 'isHardwareAccount');
+    });
+
+    afterEach(() => {
+      isHardwareAccountSpy.mockRestore();
+    });
+
     it('displayed option to switch account type', () => {
       const { getByText } = renderWithProvider(<AccountActions />, {
         state: initialState,
@@ -743,7 +760,7 @@ describe('AccountActions', () => {
         network7702List: [],
         networkSupporting7702Present: true,
       });
-      jest.spyOn(AddressUtils, 'isHardwareAccount').mockReturnValue(true);
+      isHardwareAccountSpy.mockReturnValue(true);
 
       const { queryByTestId } = renderWithProvider(<AccountActions />, {
         state: initialState,
