@@ -71,7 +71,7 @@ import {
 } from '../../../../component-library/components-temp/PullToRefresh';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { buildSocialProfileOgImageRequest } from '../navigation/socialOgImageCards';
 import {
   DEFAULT_PROFILE_AVATAR_BACKGROUND_ID,
@@ -418,7 +418,7 @@ const MyProfileView: React.FC = () => {
   const uncountedSectionRef = useRef<View>(null);
   const uncountedHeaderRef = useRef<View>(null);
   const postsFeedRef = useRef<SocialFeedRefreshHandle>(null);
-  const isSocialV1 = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1 = useSelector(selectSocialLeaderboardEnabled);
   const networkTier = useNetworkTier();
   // Read once per mount, as SocialV1View does. Only the SocialV1 poll uses it.
   const [hardwareTier] = useState(() => getHardwareTier());

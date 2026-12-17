@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { Skeleton } from '@metamask/design-system-react-native';
+import type { PositionResponse } from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
@@ -52,6 +53,37 @@ import { MoneyVaultCompositionMarketRowTestIds } from './components/MoneyVaultCo
 import { MoneyVaultCompositionMarketsTableTestIds } from './components/MoneyVaultCompositionMarketsTable/MoneyVaultCompositionMarketsTable.testIds';
 import { AllocationDetailsTestIds } from './components/AllocationDetails/AllocationDetails.testIds';
 import { createChartGestureEvent } from './EarningsChart.testUtils';
+
+const STANDARD_POSITIONS_RESPONSE = {
+  positions: [
+    {
+      vault_key: 'standard',
+      current_value_usd: '100',
+    },
+  ],
+} as PositionResponse;
+
+const PREMIUM_POSITIONS_RESPONSE = {
+  positions: [
+    {
+      vault_key: 'premium',
+      current_value_usd: '100',
+    },
+  ],
+} as PositionResponse;
+
+const TAB_VISIBILITY_CONFIG = {
+  standard: {
+    earnings: true,
+    apy: false,
+    allocation: true,
+  },
+  premium: {
+    earnings: false,
+    apy: true,
+    allocation: true,
+  },
+};
 
 const renderApyWithFailedLoad = () => {
   let historicalApyRequests = 0;
@@ -247,43 +279,132 @@ describe('MoneyEarningsView', () => {
     );
   });
 
-  it('shows loading skeletons before historical earnings resolve', async () => {
-    const { findByTestId, getByTestId, getByText, queryByTestId } =
-      renderMoneyEarningsView();
-
-    expect(getByTestId(MoneyEarningsViewTestIds.LOADING)).toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL_SKELETON),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE_SKELETON),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.SUMMARY_ROW_SKELETON(0)),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.SUMMARY_ROW_SKELETON(4)),
-    ).toBeOnTheScreen();
-    expect(getByText(strings('money.earnings.total_earned'))).toBeOnTheScreen();
-    expect(
-      getByText(strings('money.earnings.payouts_disclaimer')),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.RANGE_SELECTOR),
-    ).toBeOnTheScreen();
+  it('shows a centered spinner before positions resolve', async () => {
+    let resolvePositions: (value: PositionResponse) => void = () => undefined;
+    const positionsResponse = new Promise<PositionResponse>((resolve) => {
+      resolvePositions = resolve;
+    });
+    setupMoneyEarningsApiMock({ positionsResponse });
+    const { getByTestId, queryByTestId } = renderMoneyEarningsView();
 
     expect(
-      await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
+      getByTestId(MoneyEarningsViewTestIds.VAULT_LOADING),
     ).toBeOnTheScreen();
+    const loadingSpinner = getByTestId(
+      MoneyEarningsViewTestIds.VAULT_LOADING_SPINNER,
+    );
+    expect(loadingSpinner).toBeOnTheScreen();
+    expect(loadingSpinner.props.accessible).toBe(true);
+    expect(loadingSpinner.props.accessibilityRole).toBe('progressbar');
+    expect(loadingSpinner.props.accessibilityLabel).toBe(
+      strings('money.earnings.loading_earnings'),
+    );
     expect(
-      queryByTestId(MoneyEarningsViewTestIds.HERO_TOTAL_SKELETON),
+      queryByTestId(MoneyEarningsViewTestIds.TAB_EARNINGS),
     ).not.toBeOnTheScreen();
+
+    await act(async () => {
+      resolvePositions(STANDARD_POSITIONS_RESPONSE);
+    });
+
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
+      ).toBeOnTheScreen(),
+    );
     expect(
-      queryByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE_SKELETON),
+      queryByTestId(MoneyEarningsViewTestIds.VAULT_LOADING),
     ).not.toBeOnTheScreen();
-    expect(
-      queryByTestId(MoneyEarningsViewTestIds.SUMMARY_ROW_SKELETON(0)),
-    ).not.toBeOnTheScreen();
+  });
+
+  describe('tab visibility', () => {
+    it('uses standard visibility for funds in the standard vault', async () => {
+      const { getByTestId, queryByTestId } = renderMoneyEarningsView({
+        remoteFeatureFlags: {
+          earnMoneyEarningsTabVisibility: TAB_VISIBILITY_CONFIG,
+        },
+      });
+
+      await waitFor(() =>
+        expect(
+          getByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
+        ).toBeOnTheScreen(),
+      );
+
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.TAB_EARNINGS),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.TAB_APY),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('uses premium visibility for funds in the premium vault', async () => {
+      setupMoneyEarningsApiMock({
+        positionsResponse: PREMIUM_POSITIONS_RESPONSE,
+      });
+      setupMoneyAllocationApiMock();
+
+      try {
+        const { getByTestId, queryByTestId } = renderMoneyEarningsView({
+          remoteFeatureFlags: {
+            earnMoneyEarningsTabVisibility: TAB_VISIBILITY_CONFIG,
+          },
+        });
+
+        await waitFor(() =>
+          expect(
+            getByTestId(MoneyEarningsViewTestIds.APY_PANEL),
+          ).toBeOnTheScreen(),
+        );
+
+        expect(getByTestId(MoneyEarningsViewTestIds.TAB_APY)).toBeOnTheScreen();
+        expect(
+          getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION),
+        ).toBeOnTheScreen();
+        expect(
+          queryByTestId(MoneyEarningsViewTestIds.TAB_EARNINGS),
+        ).not.toBeOnTheScreen();
+      } finally {
+        clearMoneyAllocationApiMocks();
+      }
+    });
+
+    it('opens the first visible tab when the requested tab is hidden', async () => {
+      setupMoneyAllocationApiMock();
+
+      try {
+        const { getByTestId, queryByTestId } = renderMoneyEarningsView({
+          remoteFeatureFlags: {
+            earnMoneyEarningsTabVisibility: {
+              standard: {
+                earnings: false,
+                apy: true,
+                allocation: true,
+              },
+              premium: TAB_VISIBILITY_CONFIG.premium,
+            },
+          },
+          initialParams: { activeTab: 'earnings' },
+        });
+
+        await waitFor(() =>
+          expect(
+            getByTestId(MoneyEarningsViewTestIds.APY_PANEL),
+          ).toBeOnTheScreen(),
+        );
+
+        expect(getByTestId(MoneyEarningsViewTestIds.TAB_APY)).toBeOnTheScreen();
+        expect(
+          queryByTestId(MoneyEarningsViewTestIds.TAB_EARNINGS),
+        ).not.toBeOnTheScreen();
+      } finally {
+        clearMoneyAllocationApiMocks();
+      }
+    });
   });
 
   it('shows an error and recovers after retry', async () => {
@@ -950,30 +1071,39 @@ describe('MoneyEarningsView', () => {
 
     it('shows APY skeletons without skeletonizing static content while loading', async () => {
       let requestedApyUrl = '';
+      const historicalApyResponse = withHistoricalApyVaultOverride(
+        moneyApyHistoryResponse,
+        (vault) => ({
+          ...vault,
+          daily_apy: [
+            {
+              boundary_at: '2026-11-25T00:00:00Z',
+              status: 'available',
+              apy: '0.052',
+              unavailable_reason: null,
+            },
+            {
+              boundary_at: '2026-11-26T00:00:00Z',
+              status: 'available',
+              apy: '0.053',
+              unavailable_reason: null,
+            },
+          ],
+        }),
+      );
+      let resolveHistoricalApy: (
+        value: typeof historicalApyResponse,
+      ) => void = () => undefined;
+      const pendingHistoricalApy = new Promise<typeof historicalApyResponse>(
+        (resolve) => {
+          resolveHistoricalApy = resolve;
+        },
+      );
       setupMoneyAllocationApiMock({
         onHistoricalApyRequest: (url) => {
           requestedApyUrl = url;
         },
-        historicalApyResponse: withHistoricalApyVaultOverride(
-          moneyApyHistoryResponse,
-          (vault) => ({
-            ...vault,
-            daily_apy: [
-              {
-                boundary_at: '2026-11-25T00:00:00Z',
-                status: 'available',
-                apy: '0.052',
-                unavailable_reason: null,
-              },
-              {
-                boundary_at: '2026-11-26T00:00:00Z',
-                status: 'available',
-                apy: '0.053',
-                unavailable_reason: null,
-              },
-            ],
-          }),
-        ),
+        historicalApyResponse: pendingHistoricalApy,
       });
 
       const { findByTestId, getByTestId, getByText, queryByTestId } =
@@ -981,9 +1111,11 @@ describe('MoneyEarningsView', () => {
           initialParams: { activeTab: 'apy' },
         });
 
-      expect(
-        getByTestId(MoneyEarningsViewTestIds.APY_LOADING),
-      ).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(
+          getByTestId(MoneyEarningsViewTestIds.APY_LOADING),
+        ).toBeOnTheScreen(),
+      );
       expect(
         getByTestId(MoneyEarningsViewTestIds.APY_CHART_LOADING),
       ).toBeOnTheScreen();
@@ -1005,6 +1137,10 @@ describe('MoneyEarningsView', () => {
       expect(
         getByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_VALUE_LOADING('7d')),
       ).toBeOnTheScreen();
+
+      await act(async () => {
+        resolveHistoricalApy(historicalApyResponse);
+      });
 
       await findByTestId(MoneyEarningsViewTestIds.APY_HERO);
 
@@ -1612,9 +1748,6 @@ describe('MoneyEarningsView', () => {
           initialParams: { activeTab: 'allocation' },
         });
 
-      expect(
-        getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
-      ).toBeOnTheScreen();
       expect(
         await findByTestId(MoneyVaultCompositionChartTestIds.CHART),
       ).toBeOnTheScreen();

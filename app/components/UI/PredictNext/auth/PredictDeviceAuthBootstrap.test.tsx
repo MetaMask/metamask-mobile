@@ -242,7 +242,7 @@ describe('PredictDeviceAuthBootstrap', () => {
 
     await waitFor(() => {
       expect(refreshVenueProfile).toHaveBeenCalledTimes(1);
-      expect(refreshVenueProfile).toHaveBeenCalledWith(true);
+      expect(refreshVenueProfile).toHaveBeenCalledWith();
     });
     result.unmount();
   });
