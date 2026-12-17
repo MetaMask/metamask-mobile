@@ -50,9 +50,9 @@ import type {
 } from './PullToRefresh.types';
 import {
   getRefreshHoldDistance,
+  IOS_PULL_REFRESH_THRESHOLD,
   IOS_REFRESH_CONTROL_HEIGHT,
   PULL_REFRESH_OUTRO_SPRING,
-  PULL_REFRESH_THRESHOLD,
   REFRESH_OUTRO_DURATION_MS,
   REFRESH_OUTRO_LEAD_IN_DURATION_MS,
 } from './pullToRefreshConstants';
@@ -654,18 +654,12 @@ const PullToRefresh = ({
       pullingStateSent.value
     ) {
       pullingStateSent.value = false;
-      if (pullProgress.value >= 100) {
-        commitRefresh();
-      } else {
-        cancelPull();
-      }
+      cancelPull();
     }
   }, [
     cancelPull,
-    commitRefresh,
     isDragging,
     isIos,
-    pullProgress,
     pullingStateSent,
     refreshLock,
     refreshingShared,
@@ -701,7 +695,7 @@ const PullToRefresh = ({
       if (isDragging.value) {
         pullDistance.value = overscroll;
         const nextProgress = Math.min(
-          Math.max((overscroll / PULL_REFRESH_THRESHOLD) * 100, 0),
+          Math.max((overscroll / IOS_PULL_REFRESH_THRESHOLD) * 100, 0),
           100,
         );
         pullProgress.value = nextProgress;
@@ -724,7 +718,7 @@ const PullToRefresh = ({
         // Follow UIScrollView's native spring-back after a cancelled pull.
         pullDistance.value = overscroll;
         const nextProgress = Math.min(
-          Math.max((overscroll / PULL_REFRESH_THRESHOLD) * 100, 0),
+          Math.max((overscroll / IOS_PULL_REFRESH_THRESHOLD) * 100, 0),
           100,
         );
         pullProgress.value = nextProgress;

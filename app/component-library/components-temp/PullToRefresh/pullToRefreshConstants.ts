@@ -5,6 +5,8 @@ export const RIVE_IS_REFRESHING_PATH = 'isRefreshing';
 export const RIVE_PULL_PROGRESS_PATH = 'pullProgress';
 
 export const PULL_REFRESH_THRESHOLD = 80;
+/** Approximate overscroll distance where UIKit's `UIRefreshControl` triggers `onRefresh`. */
+export const IOS_PULL_REFRESH_THRESHOLD = 120;
 export const PULL_REFRESH_INDICATOR_HEIGHT = PULL_REFRESH_THRESHOLD;
 /** Intrinsic height UIKit's `UIRefreshControl` expands `contentInset.top` by while refreshing. */
 export const IOS_REFRESH_CONTROL_HEIGHT = 60;

@@ -37,6 +37,7 @@ jest.mock('./usePullToRefreshFoxKillSwitch', () => ({
 }));
 import {
   getResistedPullDistance,
+  IOS_PULL_REFRESH_THRESHOLD,
   IOS_REFRESH_CONTROL_HEIGHT,
   RIVE_HEIGHT,
   RIVE_WIDTH,
@@ -1743,14 +1744,14 @@ describe('PullToRefresh', () => {
 
       await act(async () => {
         fireEvent(scrollView, 'scrollBeginDrag');
-        scrollY.value = -60;
+        scrollY.value = -20 - IOS_PULL_REFRESH_THRESHOLD / 2;
         await Promise.resolve();
       });
       expect(__getRivePropertySetter('isPulling')).toHaveBeenCalledWith(true);
       expect(__getRivePropertySetter('pullProgress')).toHaveBeenCalledWith(50);
 
       await act(async () => {
-        scrollY.value = -20 - PULL_REFRESH_THRESHOLD;
+        scrollY.value = -20 - IOS_PULL_REFRESH_THRESHOLD;
         await Promise.resolve();
       });
       expect(fireImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefreshEngage);
@@ -1801,43 +1802,6 @@ describe('PullToRefresh', () => {
       expect(onRefresh).not.toHaveBeenCalled();
       expect(__getRivePropertySetter('isPulling')).toHaveBeenCalledWith(false);
       expect(__getRivePropertySetter('pullProgress')).toHaveBeenCalledWith(0);
-    });
-
-    it('commits refresh on iOS scrollEndDrag when pullProgress reaches 100% before RefreshControl fires', async () => {
-      const onRefresh = jest.fn().mockResolvedValue(undefined);
-      let scrollY!: SharedValue<number>;
-      const Harness = (): React.JSX.Element => {
-        const value = useSharedValue(0);
-        scrollY = value;
-        return (
-          <PullToRefreshScrollView
-            refreshing={false}
-            onRefresh={onRefresh}
-            scrollY={value}
-            scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
-          >
-            <View testID="pull-refresh-content" />
-          </PullToRefreshScrollView>
-        );
-      };
-      const { getByTestId } = render(<Harness />);
-      const scrollView = getByTestId('pull-refresh-scroll-view');
-
-      await act(async () => {
-        fireEvent(scrollView, 'scrollBeginDrag');
-        scrollY.value = -PULL_REFRESH_THRESHOLD;
-        await Promise.resolve();
-      });
-      expect(__getRivePropertySetter('pullProgress')).toHaveBeenCalledWith(100);
-
-      await act(async () => {
-        fireEvent(scrollView, 'scrollEndDrag');
-        await Promise.resolve();
-      });
-      expect(onRefresh).toHaveBeenCalledTimes(1);
-      expect(__getRivePropertySetter('isRefreshing')).toHaveBeenCalledWith(
-        true,
-      );
     });
   });
 });
