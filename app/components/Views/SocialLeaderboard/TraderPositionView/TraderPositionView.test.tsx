@@ -326,20 +326,18 @@ jest.mock('../../../../util/Logger', () => ({
   error: jest.fn(),
 }));
 
+const mockHasSocialV1Access = jest.fn(() => false);
 jest.mock(
   '../../../../selectors/featureFlagController/socialLeaderboard',
   () => ({
-    selectSocialLeaderboardEnabled: () => false,
+    ...jest.requireActual(
+      '../../../../selectors/featureFlagController/socialLeaderboard',
+    ),
+    selectSocialLeaderboardEnabled: () => mockHasSocialV1Access(),
     selectSocialLeaderboardPerpsEnabled: () =>
       mockSelectSocialLeaderboardPerpsEnabled(),
   }),
 );
-
-const mockHasSocialV1Access = jest.fn(() => false);
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual('../../../../selectors/featureFlagController/socialV1'),
-  selectHasSocialV1Access: () => mockHasSocialV1Access(),
-}));
 
 const mockEnsureSocialTermsAccepted = jest.fn(
   (_gate: unknown, _onAccepted?: () => void) => true,

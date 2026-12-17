@@ -1,5 +1,4 @@
 import {
-  type OrderBookData,
   type OrderBookLevel,
   type PerpsOrderBookPriceFormat,
 } from '@metamask/perps-controller';
@@ -13,12 +12,7 @@ import {
   PRO_ORDER_BOOK_SLOW_NETWORK_THROTTLE_MS,
   PRO_ORDER_BOOK_THROTTLE_MS,
 } from '../constants/perpsConfig';
-import {
-  formatPerpsFiat,
-  formatPositionSize,
-  formatLargeNumber,
-  PRICE_RANGES_UNIVERSAL,
-} from './formatUtils';
+import { formatPercentage, formatPerpsCompact } from './formatUtils';
 
 /**
  * Maximum API levels to request from Hyperliquid L2Book API.
@@ -37,10 +31,11 @@ export const MAX_ORDER_BOOK_LEVELS = 20;
 export const FAST_ORDER_BOOK_LEVELS = 5;
 
 /**
- * Levels requested from (and rendered for) the server-aggregated order-book
- * stream on the dedicated AggregatedOrderBookConnection. The connection always
- * runs Hyperliquid's fast mode (≤5 levels per side); this depth matches the
- * Extension ladder display budget.
+ * Levels requested from the server-aggregated order-book stream on the
+ * dedicated AggregatedOrderBookConnection. The connection always runs
+ * Hyperliquid's fast mode (≤5 levels per side); venues grouped client-side
+ * return this many raw levels, so grouping has enough depth to fill the
+ * Pro ladder, which the panel caps after grouping.
  */
 export const ORDER_BOOK_AGGREGATED_LEVELS = 20;
 
@@ -112,84 +107,15 @@ export type OrderBookListCurrency = 'base' | 'usd';
 /** Metric shown in the value column: per-level size or cumulative total. */
 export type OrderBookListMetric = 'size' | 'total';
 
-/**
- * Size/total values switch to compact K/M/B/T notation at or above this
- * amount. The value column is only 62px wide, so anything with more than four
- * digits has to be abbreviated — low-priced assets (PUMP, PEPE) otherwise
- * render 7-10 digit sizes that overflow or shrink the price column.
- */
-const COMPACT_NOTATION_THRESHOLD = 1_000;
-
-/**
- * Decimals kept on compacted values ("$2.1K", "604.9K", "$1.2M"). Fixed
- * rather than magnitude-dependent so the right-aligned column stays aligned.
- */
-const COMPACT_NOTATION_DECIMALS = 1;
-
 /** Decimal places kept when rendering the spread as a percentage. */
 const SPREAD_PERCENT_DECIMALS = 3;
-
-/** Shown when a value has not loaded / cannot be parsed. */
-const ORDER_BOOK_FALLBACK_DISPLAY = '—';
-
-/**
- * Parameters for Hyperliquid L2Book API aggregation.
- */
-export interface AggregationParams {
-  nSigFigs: 2 | 3 | 4 | 5;
-  mantissa?: 2 | 5;
-}
-
-/**
- * Calculate nSigFigs and mantissa based on grouping and price.
- * These parameters match Hyperliquid's L2Book API aggregation:
- * - nSigFigs: 5 (no mantissa) → finest granularity (~$1 for BTC)
- * - nSigFigs: 5, mantissa: 2 → ~$2 increments for BTC
- * - nSigFigs: 5, mantissa: 5 → ~$5 increments for BTC
- * - nSigFigs: 4 → ~$10 increments for BTC
- * - nSigFigs: 3 → ~$100 increments for BTC
- * - nSigFigs: 2 → ~$1000 increments for BTC (widest range)
- *
- * mantissa is only applicable when nSigFigs is 5.
- *
- * @param grouping - The price grouping increment
- * @param price - The current mid price
- * @returns Aggregation parameters for the API
- */
-export function calculateAggregationParams(
-  grouping: number,
-  price: number,
-): AggregationParams {
-  // Guard against invalid inputs that would cause Math.log10 to return -Infinity or NaN
-  if (price <= 0 || grouping <= 0) {
-    return { nSigFigs: 5 };
-  }
-
-  const magnitude = Math.floor(Math.log10(price));
-  const groupingMagnitude = Math.floor(Math.log10(grouping));
-  const baseNSigFigs = magnitude - groupingMagnitude + 1;
-
-  if (baseNSigFigs >= 5) {
-    const firstDigit = Math.floor(grouping / Math.pow(10, groupingMagnitude));
-    if (firstDigit <= 1) {
-      return { nSigFigs: 5 };
-    }
-    const mantissa = firstDigit <= 2 ? 2 : 5;
-    return { nSigFigs: 5, mantissa };
-  }
-
-  // Clamp nSigFigs between 2 and 5 (API only supports these values)
-  const clampedNSigFigs = Math.max(2, Math.min(5, baseNSigFigs)) as
-    | 2
-    | 3
-    | 4
-    | 5;
-  return { nSigFigs: clampedNSigFigs };
-}
 
 /**
  * Calculate dynamic grouping options based on asset's mid price.
  * Uses "1-2-5 per decade" scale anchored to price magnitude.
+ *
+ * Local because Core's ladder drops widths under six decimals, which moves a
+ * sub-cent market's default width ten times coarser.
  *
  * @param midPrice - The current mid price of the asset
  * @returns Array of grouping options suitable for the price magnitude
@@ -239,119 +165,6 @@ export function selectDefaultGrouping(options: number[]): number {
 }
 
 /**
- * Aggregate order book levels by price grouping.
- * Groups prices into buckets, sums sizes, and recalculates cumulative totals.
- *
- * @param levels - Raw order book levels from API
- * @param groupingSize - Price bucket size (e.g., 10 means group by $10 increments)
- * @param side - 'bid' rounds down to bucket, 'ask' rounds up to bucket
- */
-export function aggregateOrderBookLevels(
-  levels: OrderBookLevel[],
-  groupingSize: number,
-  side: 'bid' | 'ask',
-): OrderBookLevel[] {
-  if (!levels.length || groupingSize <= 0) {
-    return levels;
-  }
-
-  // Group levels by price bucket
-  const buckets = new Map<
-    number,
-    { size: number; notional: number; price: number }
-  >();
-
-  for (const level of levels) {
-    const price = parseFloat(level.price);
-    const size = parseFloat(level.size);
-    const notional = parseFloat(level.notional);
-
-    // Round price to bucket
-    // Bids: round down (floor) to include in lower bucket
-    // Asks: round up (ceil) to include in higher bucket
-    let bucketPrice: number;
-    if (side === 'bid') {
-      bucketPrice = Math.floor(price / groupingSize) * groupingSize;
-    } else {
-      bucketPrice = Math.ceil(price / groupingSize) * groupingSize;
-    }
-
-    const existing = buckets.get(bucketPrice);
-    if (existing) {
-      existing.size += size;
-      existing.notional += notional;
-    } else {
-      buckets.set(bucketPrice, { size, notional, price: bucketPrice });
-    }
-  }
-
-  // Convert buckets to array and sort
-  const sortedBuckets = Array.from(buckets.values()).sort((a, b) =>
-    side === 'bid' ? b.price - a.price : a.price - b.price,
-  );
-
-  // Calculate cumulative totals
-  let cumulativeSize = 0;
-  let cumulativeNotional = 0;
-
-  return sortedBuckets.map((bucket) => {
-    cumulativeSize += bucket.size;
-    cumulativeNotional += bucket.notional;
-
-    return {
-      price: bucket.price.toString(),
-      size: bucket.size.toString(),
-      total: cumulativeSize.toString(),
-      notional: bucket.notional.toFixed(2),
-      totalNotional: cumulativeNotional.toFixed(2),
-    };
-  });
-}
-
-/**
- * Apply price grouping to an order book, returning trimmed bid/ask ladders and
- * the two denominators used to scale the depth bars: `maxTotal` for the
- * cumulative ladder and `maxSize` for the per-level one.
- *
- * When `grouping` is null (e.g. the stream is already server-aggregated), levels
- * are only trimmed — no client-side re-bucketing.
- */
-export function groupOrderBook(
-  orderBook: OrderBookData,
-  grouping: number | null,
-  maxLevels: number = ORDER_BOOK_AGGREGATED_LEVELS,
-): {
-  bids: OrderBookLevel[];
-  asks: OrderBookLevel[];
-  maxTotal: number;
-  maxSize: number;
-} {
-  const bids = grouping
-    ? aggregateOrderBookLevels(orderBook.bids, grouping, 'bid')
-    : orderBook.bids;
-  const asks = grouping
-    ? aggregateOrderBookLevels(orderBook.asks, grouping, 'ask')
-    : orderBook.asks;
-
-  const trimmedBids = bids.slice(0, maxLevels);
-  const trimmedAsks = asks.slice(0, maxLevels);
-
-  const trimmed = [...trimmedBids, ...trimmedAsks];
-
-  const maxTotal = trimmed.reduce((max, level) => {
-    const total = Number.parseFloat(level.total);
-    return Number.isFinite(total) && total > max ? total : max;
-  }, 0);
-
-  const maxSize = trimmed.reduce((max, level) => {
-    const size = Number.parseFloat(level.size);
-    return Number.isFinite(size) && size > max ? size : max;
-  }, 0);
-
-  return { bids: trimmedBids, asks: trimmedAsks, maxTotal, maxSize };
-}
-
-/**
  * Depth-bar width (0-100) for a level, scaled against whichever quantity the
  * ladder is listing by.
  *
@@ -373,28 +186,6 @@ export function getDepthWidth(
     return 0;
   }
   return Math.min((value / max) * 100, 100);
-}
-
-function formatUsd(value: number): string {
-  if (!Number.isFinite(value)) {
-    return ORDER_BOOK_FALLBACK_DISPLAY;
-  }
-  if (Math.abs(value) >= COMPACT_NOTATION_THRESHOLD) {
-    return `$${formatLargeNumber(value, {
-      decimals: COMPACT_NOTATION_DECIMALS,
-    })}`;
-  }
-  return formatPerpsFiat(value, { ranges: PRICE_RANGES_UNIVERSAL });
-}
-
-function formatBase(value: number, szDecimals?: number): string {
-  if (!Number.isFinite(value)) {
-    return ORDER_BOOK_FALLBACK_DISPLAY;
-  }
-  if (Math.abs(value) >= COMPACT_NOTATION_THRESHOLD) {
-    return formatLargeNumber(value, { decimals: COMPACT_NOTATION_DECIMALS });
-  }
-  return formatPositionSize(value, szDecimals);
 }
 
 /**
@@ -441,11 +232,10 @@ export function getOrderBookPriceValue(
 }
 
 /**
- * Format the value shown in the metric column based on currency + metric.
- *
- * Anything at or above 1,000 is abbreviated to one decimal ("$2.1K", "1.2M")
- * in both denominations; below that, USD uses fiat rules and base sizes use
- * the asset's `szDecimals`.
+ * Format the value shown in the metric column based on currency + metric,
+ * with Core's compact order book formats: from 1,000 up abbreviated to one
+ * decimal ("$2.1K", "1.2M") in both denominations; below that, USD uses fiat
+ * rules and base sizes use the asset's `szDecimals`.
  */
 export function formatColumnValue(
   level: OrderBookLevel,
@@ -455,21 +245,21 @@ export function formatColumnValue(
 ): string {
   if (currency === 'usd') {
     const raw = metric === 'total' ? level.totalNotional : level.notional;
-    return formatUsd(Number.parseFloat(raw));
+    return formatPerpsCompact(raw, { field: 'orderBookUsd' });
   }
   const raw = metric === 'total' ? level.total : level.size;
-  return formatBase(Number.parseFloat(raw), szDecimals);
+  return formatPerpsCompact(raw, { field: 'orderBookSize', szDecimals });
 }
 
 /**
  * Format the bid/ask spread as a percentage string (e.g. "0.003%").
  */
 export function formatSpreadPercent(spreadPercentage: number): string {
-  if (!Number.isFinite(spreadPercentage)) {
-    return ORDER_BOOK_FALLBACK_DISPLAY;
-  }
-  const rounded = Number(spreadPercentage.toFixed(SPREAD_PERCENT_DECIMALS));
-  return `${rounded}%`;
+  return formatPercentage(spreadPercentage, {
+    decimals: SPREAD_PERCENT_DECIMALS,
+    stripTrailingZeros: true,
+    sign: 'never',
+  });
 }
 
 /**
