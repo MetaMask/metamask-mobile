@@ -1,5 +1,5 @@
-import { p256 } from '@noble/curves/nist';
-import { sha256 } from '@noble/hashes/sha2';
+import { p256 } from '@noble/curves/nist.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 
 import SecureKeychain from '../../../../core/SecureKeychain';
 import { buildPredictDeviceAuthIntegrationHarness } from '../../../../../tests/integration/harnesses/predict-next';
@@ -217,6 +217,7 @@ describe('PredictDeviceAuthService integration', () => {
         raw,
         sha256(new TextEncoder().encode(base)),
         Buffer.from(envelope.credential.deviceKey, 'base64url'),
+        { prehash: false, lowS: false },
       ),
     ).toBe(true);
     expect(
@@ -231,6 +232,7 @@ describe('PredictDeviceAuthService integration', () => {
           ),
         ),
         Buffer.from(envelope.credential.deviceKey, 'base64url'),
+        { prehash: false, lowS: false },
       ),
     ).toBe(false);
   });

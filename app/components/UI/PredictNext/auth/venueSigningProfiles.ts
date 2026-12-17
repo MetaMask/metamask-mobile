@@ -15,7 +15,7 @@
  */
 
 import { Platform } from 'react-native';
-import { sha256 } from '@noble/hashes/sha2';
+import { sha256 } from '@noble/hashes/sha2.js';
 
 import packageJSON from '../../../../../package.json';
 import Logger from '../../../../util/Logger';

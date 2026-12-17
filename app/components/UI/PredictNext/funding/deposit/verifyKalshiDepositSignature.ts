@@ -4,8 +4,8 @@ import {
   isPlainObject,
   stringToBytes,
 } from '@metamask/utils';
-import { p256 } from '@noble/curves/nist';
-import { sha256 } from '@noble/hashes/sha2';
+import { p256 } from '@noble/curves/nist.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import Logger from '../../../../../util/Logger';
 import type { KalshiDepositSigningKey } from '../../config/kalshiDepositSigningKeys';
 import {

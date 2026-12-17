@@ -316,7 +316,7 @@
     "@ethersproject/signing-key/elliptic": "^6.6.1",
     "@ethereumjs/tx": "patch:@ethereumjs/tx@npm%3A5.4.0#~/.yarn/patches/@ethereumjs-tx-npm-5.4.0-0c4a0f973e.patch",
     "@expo/fingerprint": "~0.20.13",
-    "@scure/bip32": "1.7.0",
+    "@scure/bip32": "2.5.0",
     "js-sha3": "0.9.3",
     "@metamask/snaps-sdk": "^13.0.1",
     "@ethereumjs/util@npm:^9.0.3": "patch:@ethereumjs/util@npm%3A9.1.0#~/.yarn/patches/@ethereumjs-util-npm-9.1.0-7e85509408.patch",
@@ -521,8 +521,8 @@
     "@metamask/watch-only-keyring": "^0.1.1",
     "@ngraveio/bc-ur": "^1.1.6",
     "@nktkas/hyperliquid": "^0.33.3",
-    "@noble/curves": "1.9.7",
-    "@noble/hashes": "1.8.0",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
     "@notifee/react-native": "^9.1.8",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-clipboard/clipboard": "^1.16.1",
@@ -1004,5 +1004,35 @@
       }
     },
     "version": "v1.10.1"
+  },
+  "previewBuilds": {
+    "@metamask/eth-sig-util": {
+      "type": "non-breaking",
+      "previewVersion": "11.0.0-preview-3041862"
+    },
+    "@metamask/key-tree": {
+      "type": "non-breaking",
+      "previewVersion": "11.0.0-preview-3041862"
+    },
+    "@metamask/kyc-controller": {
+      "type": "non-breaking",
+      "previewVersion": "6.0.1-preview-3041862"
+    },
+    "@metamask/mfa-recovery-controller": {
+      "type": "non-breaking",
+      "previewVersion": "0.3.0-preview-3041862"
+    },
+    "@metamask/phishing-controller": {
+      "type": "non-breaking",
+      "previewVersion": "18.3.2-preview-3041862"
+    },
+    "@metamask/profile-sync-controller": {
+      "type": "non-breaking",
+      "previewVersion": "36.3.1-preview-3041862"
+    },
+    "@metamask/utils": {
+      "type": "non-breaking",
+      "previewVersion": "12.1.0-preview-3041862"
+    }
   }
 }

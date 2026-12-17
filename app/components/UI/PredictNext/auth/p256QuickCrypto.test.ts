@@ -1,4 +1,4 @@
-import { p256 } from '@noble/curves/nist';
+import { p256 } from '@noble/curves/nist.js';
 import QuickCrypto, { type JWK } from 'react-native-quick-crypto';
 
 import { generateP256Key } from './p256QuickCrypto';

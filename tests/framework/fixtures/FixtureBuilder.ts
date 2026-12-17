@@ -54,7 +54,7 @@ import {
 } from './mmpay-token-holdings-registry.ts';
 import type { AssetsControllerState } from '@metamask/assets-controller';
 import { bytesToHex, type CaipAssetType } from '@metamask/utils';
-import { sha256 } from '@noble/hashes/sha2';
+import { sha256 } from '@noble/hashes/sha2.js';
 import type {
   Fixture,
   ProviderConfig,

@@ -1,5 +1,5 @@
 import { bytesToHex } from '@metamask/utils';
-import { sha256 } from '@noble/hashes/sha2';
+import { sha256 } from '@noble/hashes/sha2.js';
 import FixtureBuilder, { DEFAULT_FIXTURE_ACCOUNT } from './FixtureBuilder';
 import {
   REWARDS_MONEY_E2E_PROFILE_ID,

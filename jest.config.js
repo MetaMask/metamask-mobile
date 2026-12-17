@@ -88,6 +88,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo(nent)?',
   '@expo(nent)?/.*',
   '@noble/.*',
+  // key-tree 11 depends on ESM-only @scure/base 2.x.
+  '@scure/.*',
   // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
   '@ethereumjs/util',
   '@nktkas/hyperliquid',

@@ -101,7 +101,7 @@ describe('shimPerf native secp256k1 patch coverage', () => {
   it('computes the secp256k1 generator point for a private key of 1', () => {
     // Arrange: privkey 1 must yield the generator G, a published constant.
     /* eslint-disable-next-line import-x/no-extraneous-dependencies */
-    const { secp256k1 } = require('@noble/curves/secp256k1');
+    const { secp256k1 } = require('@noble/curves/secp256k1.js');
     const privateKey = new Uint8Array(32);
     privateKey[31] = 1;
     const generatorCompressed =

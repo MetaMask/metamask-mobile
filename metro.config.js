@@ -105,6 +105,15 @@ const localArtifactBlockList = [
 // @metamask/perps-controller. Normalizes separators first so this works on
 // Windows (`\`) too; the surrounding `/` deliberately require a file *inside*
 // the package, not just a package-name prefix.
+const nobleCurvesShim = path.resolve(
+  __dirname,
+  'app/shims/noble-curves-secp256k1.js',
+);
+const rootNobleCurvesDir = path.resolve(
+  __dirname,
+  'node_modules/@noble/curves/',
+);
+
 const isPerpsControllerOrigin = (context) =>
   (context.originModulePath ?? '')
     .replace(/\\/g, '/')
@@ -292,6 +301,27 @@ module.exports = function (baseConfig) {
                   '@nktkas/hyperliquid',
                   platform,
                 );
+              }
+              // @noble/curves v2 freezes secp256k1, so shimPerf.js cannot patch
+              // getPublicKey in place. Redirect the app's own copy (only) to a
+              // shim that re-exports it with the native getPublicKey.
+              if (
+                false && // EXPERIMENT: native patches disabled
+                /^@noble\/curves\/secp256k1(\.js)?$/.test(moduleName) &&
+                context.originModulePath !== nobleCurvesShim
+              ) {
+                const resolved = context.resolveRequest(
+                  context,
+                  moduleName,
+                  platform,
+                );
+                if (
+                  resolved.type === 'sourceFile' &&
+                  resolved.filePath.startsWith(rootNobleCurvesDir)
+                ) {
+                  return { type: 'sourceFile', filePath: nobleCurvesShim };
+                }
+                return resolved;
               }
               // @ledgerhq packages use exports field subpath mapping (e.g. ./signers/index -> ./lib/signers/index.js)
               // which doesn't work with unstable_enablePackageExports: false — manually replicate the lib/ mapping

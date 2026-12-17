@@ -2,8 +2,8 @@ import { mnemonicToSeed } from '@metamask/key-tree';
 import { personalSign, recoverPersonalSignature } from '@metamask/eth-sig-util';
 import type { KeyringControllerState } from '@metamask/keyring-controller';
 import { bytesToHex, hexToBytes, stringToBytes } from '@metamask/utils';
-import { secp256k1 } from '@noble/curves/secp256k1';
-import { keccak_256 as keccak256 } from '@noble/hashes/sha3';
+import { secp256k1 } from '@noble/curves/secp256k1.js';
+import { keccak_256 as keccak256 } from '@noble/hashes/sha3.js';
 // Not in the package `exports` map; imported by path to compare against the
 // key profile sign-in derives.
 import { getMessageSigningPublicKey } from '../../../../../../node_modules/@metamask/profile-sync-controller/dist/shared/utils/message-signing';
@@ -129,7 +129,7 @@ describe('createSrpSiweSigner', () => {
         await getMessageSigningPublicKey(testSeed),
       );
       const uncompressedPublicKey =
-        secp256k1.Point.fromHex(compressedPublicKey).toBytes(false);
+        secp256k1.Point.fromBytes(compressedPublicKey).toBytes(false);
       const { getSeed } = createSeedGetter();
       const signer = createSrpSiweSigner({ getSeed });
 

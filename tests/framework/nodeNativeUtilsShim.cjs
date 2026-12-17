@@ -8,11 +8,11 @@
  * CommonJS loader in the current process.
  */
 const Module = require('module');
-const { secp256k1 } = require('@noble/curves/secp256k1');
-const { ed25519 } = require('@noble/curves/ed25519');
-const { hmac } = require('@noble/hashes/hmac');
-const { sha512 } = require('@noble/hashes/sha2');
-const { keccak_256: keccak256 } = require('@noble/hashes/sha3');
+const { secp256k1 } = require('@noble/curves/secp256k1.js');
+const { ed25519 } = require('@noble/curves/ed25519.js');
+const { hmac } = require('@noble/hashes/hmac.js');
+const { sha512 } = require('@noble/hashes/sha2.js');
+const { keccak_256: keccak256 } = require('@noble/hashes/sha3.js');
 
 const registerKey = Symbol.for('metamask.playwright.nativeUtilsNodeShim');
 
@@ -26,9 +26,7 @@ const nativeUtilsMock = {
     let key = pubKey;
 
     if (sanitize && pubKey.length !== 64) {
-      key = secp256k1.ProjectivePoint.fromHex(pubKey)
-        .toRawBytes(false)
-        .slice(1);
+      key = secp256k1.Point.fromBytes(pubKey).toBytes(false).slice(1);
     }
 
     if (key.length !== 64) {

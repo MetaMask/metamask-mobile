@@ -7,11 +7,11 @@
  * In Jest tests, we use the original JavaScript implementations from @noble packages.
  */
 
-const { secp256k1 } = require('@noble/curves/secp256k1');
-const { ed25519 } = require('@noble/curves/ed25519');
-const { keccak_256 } = require('@noble/hashes/sha3');
-const { hmac } = require('@noble/hashes/hmac');
-const { sha512 } = require('@noble/hashes/sha2');
+const { secp256k1 } = require('@noble/curves/secp256k1.js');
+const { ed25519 } = require('@noble/curves/ed25519.js');
+const { keccak_256 } = require('@noble/hashes/sha3.js');
+const { hmac } = require('@noble/hashes/hmac.js');
+const { sha512 } = require('@noble/hashes/sha2.js');
 
 export const getPublicKey = secp256k1.getPublicKey;
 export const keccak256 = keccak_256;
@@ -33,7 +33,7 @@ export const multiply = (a, b) => a * b;
 export const pubToAddress = (pubKey, sanitize = false) => {
   let key = pubKey;
   if (sanitize && pubKey.length !== 64) {
-    key = secp256k1.ProjectivePoint.fromHex(pubKey).toRawBytes(false).slice(1);
+    key = secp256k1.Point.fromBytes(pubKey).toBytes(false).slice(1);
   }
   if (key.length !== 64) {
     throw new Error('Expected pubKey to be of length 64');
