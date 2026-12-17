@@ -1131,6 +1131,40 @@ export class CardController extends BaseController<
     );
   }
 
+  /**
+   * Login is not issuance. A wallet proof can still be collected, but the
+   * link is active only when the provider already has a card. A missing card
+   * stays onboarding. A failed lookup writes nothing, so a stored active
+   * link is not replaced.
+   */
+  #recordImmersveLoginFromCard(tokens: CardAuthTokens): void {
+    this.#immersveLoginLinkPhase(tokens)
+      .then((phase) => {
+        if (phase) {
+          this.#recordImmersveLoginWithProof(phase);
+        }
+      })
+      .catch((error) =>
+        Logger.error(error as Error, {
+          tags: { feature: 'card', provider: CardProviderIds.Immersve },
+          context: {
+            name: 'CardController',
+            data: { method: 'recordProviderLogin' },
+          },
+        }),
+      );
+  }
+
+  async #immersveLoginLinkPhase(
+    tokens: CardAuthTokens,
+  ): Promise<CardLinkWriteStatus | null> {
+    const provider = this.getActiveProvider();
+    const lookup = provider.getResumeCardInfo?.bind(provider);
+    if (!lookup) return null;
+    const card = await lookup(tokens);
+    return card ? 'active' : 'onboarding';
+  }
+
   #recordImmersveLoginWithProof(phase: CardLinkWriteStatus): void {
     this.#writeCardLink(
       CardProviderIds.Immersve,
@@ -2346,7 +2380,7 @@ export class CardController extends BaseController<
       if (pid === CardProviderIds.Baanx) {
         this.#recordProviderLoginWithLogging(pid, 'active');
       } else if (pid === CardProviderIds.Immersve) {
-        this.#recordImmersveLoginWithProof('active');
+        this.#recordImmersveLoginFromCard(tokenSet);
       }
 
       this.invalidateFetch();

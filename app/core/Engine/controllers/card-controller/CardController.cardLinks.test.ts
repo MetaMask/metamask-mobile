@@ -1200,8 +1200,14 @@ describe('CardController card links', () => {
         },
       });
       const signPersonalMessage = jest.fn().mockResolvedValue(signature);
+      const getResumeCardInfo = jest
+        .fn()
+        .mockResolvedValue({
+          cardProgramId: 'program',
+          fundingSourceIds: ['fs-1'],
+        });
       const { controller, cardService } = setup({
-        provider: { submitCredentials },
+        provider: { submitCredentials, getResumeCardInfo },
         getBearerToken: jest.fn().mockResolvedValue(bearer),
         signPersonalMessage,
         state: {
@@ -1237,6 +1243,95 @@ describe('CardController card links', () => {
       );
     });
 
+    it('keeps an Immersve login onboarding until a card exists', async () => {
+      const signature = `0x${'cd'.repeat(65)}`;
+      const profileId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+      const bearer = `e30.${Buffer.from(JSON.stringify({ sub: profileId })).toString('base64url')}.sig`;
+      const submitCredentials = jest.fn().mockResolvedValue({
+        done: true,
+        tokenSet: {
+          accessToken: 'at',
+          accessTokenExpiresAt: Date.now() + 60_000,
+          location: 'international',
+        },
+      });
+      const signPersonalMessage = jest.fn().mockResolvedValue(signature);
+      const getResumeCardInfo = jest.fn().mockResolvedValue(null);
+      const { controller, cardService } = setup({
+        provider: { submitCredentials, getResumeCardInfo },
+        getBearerToken: jest.fn().mockResolvedValue(bearer),
+        signPersonalMessage,
+        state: {
+          activeProviderId: 'immersve',
+          cardLinks: [],
+          cardLinksFetchedAt: Date.now(),
+        },
+      });
+      jest.spyOn(CardTokenStore, 'set').mockResolvedValue(true);
+      (controller as unknown as { currentSession: unknown }).currentSession = {
+        id: 's',
+        currentStep: { type: 'email_password' },
+        _metadata: {},
+      };
+
+      await controller.submitCredentials({
+        type: 'email_password',
+        email: 'e',
+        password: '',
+        otpCode: '123456',
+      });
+      await flush();
+
+      expect(signPersonalMessage).toHaveBeenCalled();
+      expect(cardService.putCardLink).toHaveBeenCalledWith(
+        'immersve',
+        expect.objectContaining({
+          status: 'onboarding',
+          linkedAccountRef: refFor(SELECTED_ADDRESS),
+          walletProof: expect.objectContaining({ signature }),
+        }),
+        bearer,
+      );
+    });
+
+    it('does not write an Immersve link when the card lookup fails', async () => {
+      const submitCredentials = jest.fn().mockResolvedValue({
+        done: true,
+        tokenSet: {
+          accessToken: 'at',
+          accessTokenExpiresAt: Date.now() + 60_000,
+          location: 'international',
+        },
+      });
+      const getResumeCardInfo = jest
+        .fn()
+        .mockRejectedValue(new Error('card lookup failed'));
+      const { controller, cardService } = setup({
+        provider: { submitCredentials, getResumeCardInfo },
+        state: {
+          activeProviderId: 'immersve',
+          cardLinks: [],
+          cardLinksFetchedAt: Date.now(),
+        },
+      });
+      jest.spyOn(CardTokenStore, 'set').mockResolvedValue(true);
+      (controller as unknown as { currentSession: unknown }).currentSession = {
+        id: 's',
+        currentStep: { type: 'email_password' },
+        _metadata: {},
+      };
+
+      await controller.submitCredentials({
+        type: 'email_password',
+        email: 'e',
+        password: '',
+        otpCode: '123456',
+      });
+      await flush();
+
+      expect(cardService.putCardLink).not.toHaveBeenCalled();
+    });
+
     it('asks again after an Immersve login that had no address to prove', async () => {
       const signature = `0x${'ef'.repeat(65)}`;
       const profileId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -1250,8 +1345,9 @@ describe('CardController card links', () => {
         },
       });
       const signPersonalMessage = jest.fn().mockResolvedValue(signature);
+      const getResumeCardInfo = jest.fn().mockResolvedValue(null);
       const { controller, cardService } = setup({
-        provider: { submitCredentials },
+        provider: { submitCredentials, getResumeCardInfo },
         getBearerToken: jest.fn().mockResolvedValue(bearer),
         signPersonalMessage,
         state: {
