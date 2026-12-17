@@ -6,7 +6,7 @@ import type Engine from '../../../app/core/Engine';
 import {
   CollectiblesLayout,
   collectiblesRoutes,
-} from '../../../app/components/UI/Collectibles';
+} from '../../../app/features/Collectibles';
 import Homepage from '../../../app/components/Views/Homepage/Homepage';
 import { createEngineStateHarness } from '../helpers/createEngineStateHarness';
 import { initialStateCollectibles } from '../presets/collectibles';
