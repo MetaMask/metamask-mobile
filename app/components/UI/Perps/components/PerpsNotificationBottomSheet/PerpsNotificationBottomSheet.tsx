@@ -8,13 +8,15 @@ import {
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../hooks/useStyles';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import { strings } from '../../../../../../locales/i18n';
 import createStyles from './PerpsNotificationBottomSheet.styles';
-import { useEnableNotifications } from '../../../../../util/notifications/hooks/useNotifications';
+import { useEnableFeatureNotifications } from '../../../../Views/Settings/NotificationsSettings/hooks/useEnableFeatureNotifications';
 
 interface PerpsNotificationBottomSheetProps {
   isVisible: boolean;
@@ -28,9 +30,8 @@ const PerpsNotificationBottomSheet: React.FC<
   const { styles } = useStyles(createStyles, {});
   const bottomSheetRef = useRef<BottomSheetRef>(null);
 
-  const { enableNotifications, loading } = useEnableNotifications({
-    nudgeEnablePush: true,
-  });
+  const { enableFeatureNotifications, isEnabling } =
+    useEnableFeatureNotifications('perps');
 
   const handleTurnOnNotifications = useCallback(async () => {
     DevLogger.log(
@@ -38,7 +39,7 @@ const PerpsNotificationBottomSheet: React.FC<
     );
 
     try {
-      await enableNotifications();
+      await enableFeatureNotifications();
       DevLogger.log(
         'PerpsNotificationBottomSheet: Successfully enabled perps notifications',
       );
@@ -48,8 +49,13 @@ const PerpsNotificationBottomSheet: React.FC<
         'PerpsNotificationBottomSheet: Error enabling perps notifications',
         error,
       );
+      toast({
+        severity: ToastSeverity.Danger,
+        title: strings('notifications.feature_gate.error'),
+        showCloseButton: false,
+      });
     }
-  }, [enableNotifications]);
+  }, [enableFeatureNotifications]);
 
   if (!isVisible) return null;
 
@@ -76,7 +82,8 @@ const PerpsNotificationBottomSheet: React.FC<
           onPress={handleTurnOnNotifications}
           testID={`${testID}-turn-on-button`}
           style={styles.turnOnButton}
-          isLoading={loading}
+          isLoading={isEnabling}
+          isDisabled={isEnabling}
         >
           {strings('perps.tooltips.notifications.turn_on_button')}
         </Button>

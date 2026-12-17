@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   useFocusEffect,
   useNavigation,
@@ -24,10 +24,8 @@ import {
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
-import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
-import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
+import { useEnableFeatureNotifications } from './hooks/useEnableFeatureNotifications';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
-import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
 import {
   FEATURE_NOTIFICATIONS_GATE_COPY,
   type FeatureNotificationsGateFeature,
@@ -72,23 +70,26 @@ export const FeatureNotificationsGateSheet = () => {
   const basicFunctionalityEnabled = useSelector(
     (state: RootState) => state.settings.basicFunctionalityEnabled,
   );
-  const promptOsPushPermission = usePromptOsPushPermission();
-  const { enableNotifications } = useEnableNotifications({
-    nudgeEnablePush: false,
-    throwOnError: true,
-  });
-  const { refetch, updatePreferencesSection } =
-    useNotificationStoragePreferences();
+  const { enableFeatureNotifications, isEnabling } =
+    useEnableFeatureNotifications(feature);
   const { isMasterEnabled, isPushEnabled, isInAppEnabled } =
     useFeatureNotificationsStatus(feature);
 
   const isGateSatisfied = isMasterEnabled && (isPushEnabled || isInAppEnabled);
 
   const sheetRef = useRef<BottomSheetRef>(null);
-  const [isEnabling, setIsEnabling] = useState(false);
+  const closeRequestedRef = useRef(false);
+  const ctaOwnsDismissal = useRef(false);
 
   useEffect(() => {
     sheetRef.current?.onOpenBottomSheet();
+  }, []);
+
+  const closeSheet = useCallback(() => {
+    if (sheetRef.current && !closeRequestedRef.current) {
+      closeRequestedRef.current = true;
+      sheetRef.current.onCloseBottomSheet();
+    }
   }, []);
 
   // Focus-gated on purpose: the gate can become satisfied while another sheet
@@ -98,15 +99,16 @@ export const FeatureNotificationsGateSheet = () => {
   // goBack in handleSheetClosed always pops this sheet.
   useFocusEffect(
     useCallback(() => {
-      if (autoDismiss && isGateSatisfied) {
-        sheetRef.current?.onCloseBottomSheet();
+      // Do not dismiss on an optimistic result or a master/feature state
+      // left partially enabled by a failed CTA. Re-arm when it rolls back.
+      if (!isEnabling && !isGateSatisfied) {
+        ctaOwnsDismissal.current = false;
       }
-    }, [autoDismiss, isGateSatisfied]),
+      if (autoDismiss && isGateSatisfied && !ctaOwnsDismissal.current) {
+        closeSheet();
+      }
+    }, [autoDismiss, closeSheet, isEnabling, isGateSatisfied]),
   );
-
-  const handleHeaderClose = () => {
-    sheetRef.current?.onCloseBottomSheet();
-  };
 
   const handleSheetClosed = () => {
     navigation.goBack();
@@ -131,35 +133,10 @@ export const FeatureNotificationsGateSheet = () => {
       return;
     }
 
-    setIsEnabling(true);
+    ctaOwnsDismissal.current = true;
     try {
-      await promptOsPushPermission();
-
-      if (!isMasterEnabled) {
-        await enableNotifications();
-      }
-
-      const { data: refreshedPreferences } = await refetch();
-      const refreshedFeaturePreferences = refreshedPreferences?.[feature];
-
-      if (!refreshedFeaturePreferences) {
-        throw new Error(
-          `No notification preferences found after enabling ${feature}`,
-        );
-      }
-
-      if (
-        !refreshedFeaturePreferences.pushNotificationsEnabled ||
-        !refreshedFeaturePreferences.inAppNotificationsEnabled
-      ) {
-        await updatePreferencesSection(feature, (section) => ({
-          ...section,
-          pushNotificationsEnabled: true,
-          inAppNotificationsEnabled: true,
-        }));
-      }
-
-      sheetRef.current?.onCloseBottomSheet();
+      await enableFeatureNotifications();
+      closeSheet();
     } catch (error) {
       Logger.error(error instanceof Error ? error : new Error(String(error)), {
         message:
@@ -167,19 +144,14 @@ export const FeatureNotificationsGateSheet = () => {
         feature,
       });
       showEnableErrorToast();
-    } finally {
-      setIsEnabling(false);
     }
   }, [
-    enableNotifications,
+    enableFeatureNotifications,
     basicFunctionalityEnabled,
+    closeSheet,
     feature,
-    promptOsPushPermission,
-    isMasterEnabled,
     navigation,
-    refetch,
     showEnableErrorToast,
-    updatePreferencesSection,
   ]);
 
   return (
@@ -193,7 +165,7 @@ export const FeatureNotificationsGateSheet = () => {
           <ButtonIcon
             iconName={IconName.Close}
             iconProps={{ color: IconColor.IconDefault }}
-            onPress={handleHeaderClose}
+            onPress={closeSheet}
             testID={
               NotificationSettingsViewSelectorsIDs.FEATURE_GATE_CLOSE_BUTTON
             }

@@ -8,7 +8,7 @@ import { getVersion } from 'react-native-device-info';
 import { Platform } from 'react-native';
 import I18n from '../../../../../locales/i18n';
 import Logger from '../../../../util/Logger';
-import { resolvePushNotificationStatus } from '../../../../util/notifications/utils/push-notification-status';
+import { isPushPermissionGranted } from '../../../../util/notifications/services/NotificationService';
 import { authEnv } from '../../../apiEnv';
 import {
   createRegToken,
@@ -70,12 +70,9 @@ export const createNotificationServicesPushController = (props: {
   // Push Notification Side Effect - ensure permissions have been set
   // We only need to switch push notifications off if it is enabled, but the system/device has it off
   if (notificationServicesPushController.state.isPushEnabled) {
-    resolvePushNotificationStatus({
-      controllerIsPushEnabled:
-        notificationServicesPushController.state.isPushEnabled,
-    })
-      .then(({ nativeOsPermissionEnabled }) => {
-        if (nativeOsPermissionEnabled === false) {
+    isPushPermissionGranted()
+      .then((granted) => {
+        if (!granted) {
           notificationServicesPushController
             .disablePushNotifications()
             .catch((error) => {

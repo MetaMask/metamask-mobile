@@ -1,4 +1,16 @@
-import { requestPushPermissionWithAnalytics } from './request-push-permission-with-analytics';
+import {
+  resolveOsPushPermissionAction,
+  runOsPushPermissionAction,
+} from './promptOsPushPermission';
+import {
+  promptOnboardingOsPushPermission,
+  requestPushPermissionWithAnalytics,
+} from './request-push-permission-with-analytics';
+
+jest.mock('./promptOsPushPermission', () => ({
+  resolveOsPushPermissionAction: jest.fn(),
+  runOsPushPermissionAction: jest.fn(),
+}));
 
 describe('requestPushPermissionWithAnalytics', () => {
   const setup = (requestResult: boolean | Error) => {
@@ -54,4 +66,89 @@ describe('requestPushPermissionWithAnalytics', () => {
     expect(deps.trackOsPromptShown).toHaveBeenCalledTimes(1);
     expect(deps.trackOsPromptResponse).not.toHaveBeenCalled();
   });
+});
+
+describe('promptOnboardingOsPushPermission', () => {
+  const trackOsPromptShown = jest.fn();
+  const trackOsPromptResponse = jest.fn();
+  const requestPushPermission = jest.fn();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(resolveOsPushPermissionAction).mockResolvedValue('dialog');
+    jest
+      .mocked(runOsPushPermissionAction)
+      .mockImplementation(async (action, request) =>
+        action === 'dialog' ? request() : action === 'granted',
+      );
+    requestPushPermission.mockResolvedValue(false);
+  });
+
+  it('returns granted without prompting when already granted', async () => {
+    const result = await promptOnboardingOsPushPermission({
+      nativeOsPermissionEnabled: true,
+      hasRequestedOsPrompt: false,
+      requestPushPermission,
+      trackOsPromptShown,
+      trackOsPromptResponse,
+    });
+
+    expect(result).toEqual({
+      permissionEnabled: true,
+      didRouteToSystemSettings: false,
+    });
+    expect(resolveOsPushPermissionAction).not.toHaveBeenCalled();
+    expect(requestPushPermission).not.toHaveBeenCalled();
+  });
+
+  it('shows the native dialog with analytics when dialog can be shown', async () => {
+    requestPushPermission.mockResolvedValue(true);
+
+    const result = await promptOnboardingOsPushPermission({
+      nativeOsPermissionEnabled: false,
+      hasRequestedOsPrompt: false,
+      requestPushPermission,
+      trackOsPromptShown,
+      trackOsPromptResponse,
+    });
+
+    expect(result).toEqual({
+      permissionEnabled: true,
+      didRouteToSystemSettings: false,
+    });
+    expect(resolveOsPushPermissionAction).toHaveBeenCalledWith(false);
+    expect(trackOsPromptShown).toHaveBeenCalledWith('push_permission');
+    expect(trackOsPromptResponse).toHaveBeenCalledWith(
+      'push_permission',
+      'allowed',
+    );
+  });
+
+  it.each([true, false])(
+    'reports the Settings result %s without recording native-dialog analytics',
+    async (granted) => {
+      jest.mocked(resolveOsPushPermissionAction).mockResolvedValue('settings');
+      jest.mocked(runOsPushPermissionAction).mockResolvedValue(granted);
+
+      const result = await promptOnboardingOsPushPermission({
+        nativeOsPermissionEnabled: false,
+        hasRequestedOsPrompt: true,
+        requestPushPermission,
+        trackOsPromptShown,
+        trackOsPromptResponse,
+      });
+
+      expect(result).toEqual({
+        permissionEnabled: granted,
+        didRouteToSystemSettings: true,
+      });
+      expect(resolveOsPushPermissionAction).toHaveBeenCalledWith(true);
+      expect(runOsPushPermissionAction).toHaveBeenCalledWith(
+        'settings',
+        expect.any(Function),
+      );
+      expect(requestPushPermission).not.toHaveBeenCalled();
+      expect(trackOsPromptShown).not.toHaveBeenCalled();
+    },
+  );
 });

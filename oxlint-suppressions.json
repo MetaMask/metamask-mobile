@@ -1078,7 +1078,7 @@
   },
   "app/components/UI/BasicFunctionality/BasicFunctionalityModal/BasicFunctionalityModal.tsx": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 1
@@ -3811,11 +3811,6 @@
   },
   "app/components/UI/CliLoginPushNudge/CliLoginPushNudgeListener.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/UI/CliLoginPushNudge/useCliLoginPushNudge.ts": {
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
@@ -12134,7 +12129,7 @@
   },
   "app/components/UI/Rewards/hooks/useRewardsNotificationsNudge.ts": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Rewards/hooks/useRewardsTabPerformance.test.tsx": {
@@ -23046,7 +23041,7 @@
   },
   "app/util/notifications/hooks/useStartupNotificationsEffect.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/util/notifications/hooks/useSwitchNotifications.ts": {

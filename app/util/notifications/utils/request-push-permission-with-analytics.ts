@@ -1,4 +1,8 @@
 import type { usePushPrePromptAnalytics } from '../hooks/usePushPrePromptAnalytics';
+import {
+  resolveOsPushPermissionAction,
+  runOsPushPermissionAction,
+} from './promptOsPushPermission';
 
 type PushPrePromptAnalytics = ReturnType<typeof usePushPrePromptAnalytics>;
 
@@ -23,4 +27,42 @@ export const requestPushPermissionWithAnalytics = async ({
   const granted = await requestPushPermission();
   trackOsPromptResponse('push_permission', granted ? 'allowed' : 'denied');
   return granted;
+};
+
+export interface PromptOnboardingOsPushPermissionParams
+  extends RequestPushPermissionWithAnalyticsParams {
+  nativeOsPermissionEnabled: boolean;
+  hasRequestedOsPrompt: boolean;
+}
+
+export interface PromptOnboardingOsPushPermissionResult {
+  permissionEnabled: boolean;
+  didRouteToSystemSettings: boolean;
+}
+
+/**
+ * Shared OS push permission step for both `OnboardingNotificationPermission`
+ * and Home's `PushNotificationOnboarding` sheet:
+ * - Already granted → returns immediately without prompting.
+ * - Dialog allowed (`canShowOsPushPermissionDialog`) → invokes native OS dialog with analytics.
+ * - Dialog unavailable → shows Settings alert, awaits return, and reads live OS permission.
+ */
+export const promptOnboardingOsPushPermission = async ({
+  nativeOsPermissionEnabled,
+  hasRequestedOsPrompt,
+  requestPushPermission,
+  trackOsPromptShown,
+  trackOsPromptResponse,
+}: PromptOnboardingOsPushPermissionParams): Promise<PromptOnboardingOsPushPermissionResult> => {
+  const action = nativeOsPermissionEnabled
+    ? 'granted'
+    : await resolveOsPushPermissionAction(hasRequestedOsPrompt);
+  const permissionEnabled = await runOsPushPermissionAction(action, async () =>
+    requestPushPermissionWithAnalytics({
+      requestPushPermission,
+      trackOsPromptShown,
+      trackOsPromptResponse,
+    }),
+  );
+  return { permissionEnabled, didRouteToSystemSettings: action === 'settings' };
 };

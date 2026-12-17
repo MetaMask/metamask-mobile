@@ -112,7 +112,7 @@ Pressing “Turn on notifications”:
 2. Otherwise, enables the global notifications toggle when needed.
 3. Enables both push and in-app channels for the selected feature. These are cross-device preferences: denying OS permission on this device must not switch either channel off.
 
-With `autoDismiss` enabled, the sheet closes once the global toggle and at least one feature channel are on. The CTA enables both channels, but accepting either channel as satisfied also handles an existing or concurrent preference change.
+After the CTA, the sheet closes once setup and any needed preference write succeed. A failed save keeps the sheet open for retry. With `autoDismiss` enabled, changes made outside the CTA still close the sheet once the global toggle and at least one feature channel are on.
 
 ### Closing the sheet
 

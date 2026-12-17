@@ -20,9 +20,9 @@ import { NotificationsViewSelectorsIDs } from './NotificationsView.testIds';
 import NotificationsView from './';
 
 /**
- * Component-view coverage for smoke `enable-notifications-after-onboarding`.
+ * Component-view coverage for the notification inbox.
  *
- * Smoke spec: tests/smoke-appium/notifications/enable-notifications-after-onboarding.spec.ts
+ * Smoke spec: tests/smoke-appium/notifications/notification-inbox.spec.ts
  *
  * Notifications are seeded into Redux via `buildNotificationsState` (controllers
  * + remote feature flag), mirroring what the smoke E2E gets via
@@ -94,12 +94,9 @@ describeForPlatforms('Notifications view (list + details flow)', () => {
     ).toBeOnTheScreen();
 
     const data = (flatList.props as { data?: typeof MOCK_NOTIFICATIONS }).data;
-    expect(data).toHaveLength(MOCK_NOTIFICATIONS.length);
-
-    const seededIds = new Set(MOCK_NOTIFICATIONS.map((n) => n.id));
-    data?.forEach((n) => {
-      expect(seededIds.has(n.id)).toBe(true);
-    });
+    expect(data?.map((notification) => notification.id).sort()).toEqual(
+      MOCK_NOTIFICATIONS.map((notification) => notification.id).sort(),
+    );
   });
 
   /**

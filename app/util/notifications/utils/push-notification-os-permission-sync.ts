@@ -65,9 +65,13 @@ const areNotificationsEnabled = (): boolean =>
       ?.isNotificationServicesEnabled,
   );
 
-const isPushRegistered = (): boolean => {
+const needsPushRegistration = (): boolean => {
   const pushState = Engine.context.NotificationServicesPushController?.state;
-  return Boolean(pushState?.isPushEnabled && pushState?.fcmToken);
+  // Activation can return before Core finishes registering the token.
+  if (pushState?.isUpdatingFCMToken) {
+    return false;
+  }
+  return !pushState?.isPushEnabled || !pushState.fcmToken;
 };
 
 const trackPushNotificationsDisabled = (): void => {
@@ -101,7 +105,11 @@ const runSync = async (): Promise<void> => {
     // Returning from system settings with OS permission granted leaves
     // NotificationServicesPushController disabled / without an FCM token until
     // the next app restart unless we re-register push here.
-    if (notificationsEnabled && osPermissionGranted && !isPushRegistered()) {
+    if (
+      notificationsEnabled &&
+      osPermissionGranted &&
+      needsPushRegistration()
+    ) {
       await enablePushNotifications();
     }
 

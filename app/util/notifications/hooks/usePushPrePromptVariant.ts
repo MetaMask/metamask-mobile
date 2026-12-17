@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { getIsNotificationEnabledByDefaultFeatureFlag } from '../../../selectors/notifications';
+import {
+  getIsNotificationEnabledByDefaultFeatureFlag,
+  selectIsMetamaskNotificationsEnabled,
+  selectIsMetamaskNotificationsFeatureSeen,
+} from '../../../selectors/notifications';
 import {
   selectCompletedOnboarding,
   selectPendingSocialLoginMarketingConsentBackfill,
@@ -17,7 +21,7 @@ import {
   setPushPrePromptAnswered,
 } from '../constants/notification-storage-keys';
 import { isNotificationsFeatureEnabled } from '../constants';
-import { resolveNativePushPermissionStatus } from '../utils/push-notification-status';
+import { isPushPermissionGranted } from '../services/NotificationService';
 import { useIsHomeUnobstructed } from './useIsHomeUnobstructed';
 
 export type PushPrePromptVariant =
@@ -29,6 +33,7 @@ interface PushPrePromptResolutionState {
   isResolving: boolean;
   key: string;
   nativeOsPermissionEnabled: boolean | null;
+  shouldAutoEnableNotifications: boolean;
   variant: PushPrePromptVariant;
 }
 
@@ -61,11 +66,13 @@ const getResolvingState = (key: string): PushPrePromptResolutionState => ({
   isResolving: true,
   key,
   nativeOsPermissionEnabled: null,
+  shouldAutoEnableNotifications: false,
   variant: null,
 });
 
 interface PushPrePromptResolutionResult {
   nativeOsPermissionEnabled: boolean | null;
+  shouldAutoEnableNotifications: boolean;
   variant: PushPrePromptVariant;
 }
 
@@ -75,6 +82,7 @@ const resolvePrePromptVariant = async (
   if (eligibility.hasPrePromptBeenAnswered) {
     return {
       nativeOsPermissionEnabled: null,
+      shouldAutoEnableNotifications: false,
       variant: null,
     };
   }
@@ -83,24 +91,18 @@ const resolvePrePromptVariant = async (
   if (!eligibility.canShowPrePrompt) {
     return {
       nativeOsPermissionEnabled: null,
+      shouldAutoEnableNotifications: false,
       variant: null,
     };
   }
 
-  const { nativeOsPermissionEnabled, nativeOsPermissionPromptable } =
-    await resolveNativePushPermissionStatus();
+  const nativeOsPermissionEnabled = await isPushPermissionGranted();
 
   if (!nativeOsPermissionEnabled) {
     return {
       nativeOsPermissionEnabled,
-      variant: nativeOsPermissionPromptable ? 'push_permission' : null,
-    };
-  }
-
-  if (eligibility.hasMarketingConsent) {
-    return {
-      nativeOsPermissionEnabled,
-      variant: null,
+      shouldAutoEnableNotifications: false,
+      variant: 'push_permission',
     };
   }
 
@@ -110,12 +112,22 @@ const resolvePrePromptVariant = async (
   ) {
     return {
       nativeOsPermissionEnabled,
+      shouldAutoEnableNotifications: false,
+      variant: null,
+    };
+  }
+
+  if (eligibility.hasMarketingConsent) {
+    return {
+      nativeOsPermissionEnabled,
+      shouldAutoEnableNotifications: true,
       variant: null,
     };
   }
 
   return {
     nativeOsPermissionEnabled,
+    shouldAutoEnableNotifications: false,
     variant: 'marketing_consent',
   };
 };
@@ -137,6 +149,7 @@ export function usePushPrePromptVariant(): {
   isResolving: boolean;
   isHomeUnobstructed: boolean;
   nativeOsPermissionEnabled: boolean | null;
+  shouldAutoEnableNotifications: boolean;
   variant: PushPrePromptVariant;
   markAnswered: () => Promise<void>;
   dismiss: () => void;
@@ -150,6 +163,12 @@ export function usePushPrePromptVariant(): {
   const isNotificationsByDefaultFlagOn = useSelector(
     getIsNotificationEnabledByDefaultFeatureFlag,
   );
+  // v29 sets featureSeen on activation and retains it when master is disabled.
+  // A previous opt-out must not look like a fresh wallet on the next launch.
+  const previouslyEnabled = useSelector(
+    selectIsMetamaskNotificationsFeatureSeen,
+  );
+  const masterEnabled = useSelector(selectIsMetamaskNotificationsEnabled);
   const completedOnboarding = useSelector(selectCompletedOnboarding);
   const isBasicFunctionalityEnabled = Boolean(
     useSelector(selectBasicFunctionalityEnabled),
@@ -199,6 +218,7 @@ export function usePushPrePromptVariant(): {
     Boolean(completedOnboarding) &&
     isNotificationsFeatureAvailable &&
     isNotificationsByDefaultFlagOn &&
+    !(previouslyEnabled && !masterEnabled) &&
     isBasicFunctionalityEnabled &&
     !isReferralLinkPending &&
     !hasPendingMoneyReferralCode &&
@@ -239,6 +259,7 @@ export function usePushPrePromptVariant(): {
       isResolving: true,
       key: resolutionKey,
       nativeOsPermissionEnabled: null,
+      shouldAutoEnableNotifications: false,
       variant: null,
     });
 
@@ -261,6 +282,7 @@ export function usePushPrePromptVariant(): {
           isResolving: false,
           key: resolutionKey,
           nativeOsPermissionEnabled: result.nativeOsPermissionEnabled,
+          shouldAutoEnableNotifications: result.shouldAutoEnableNotifications,
           variant: result.variant,
         });
       }
@@ -275,6 +297,7 @@ export function usePushPrePromptVariant(): {
         );
         applyResolvedVariant({
           nativeOsPermissionEnabled: null,
+          shouldAutoEnableNotifications: false,
           variant: null,
         });
       });
@@ -296,6 +319,7 @@ export function usePushPrePromptVariant(): {
             ...currentState,
             isResolving: false,
             nativeOsPermissionEnabled: null,
+            shouldAutoEnableNotifications: false,
             variant: null,
           }
         : currentState,
@@ -312,6 +336,9 @@ export function usePushPrePromptVariant(): {
     nativeOsPermissionEnabled: isCurrentResolution
       ? resolutionState.nativeOsPermissionEnabled
       : null,
+    shouldAutoEnableNotifications: isCurrentResolution
+      ? resolutionState.shouldAutoEnableNotifications
+      : false,
     variant: isCurrentResolution ? resolutionState.variant : null,
   };
 }

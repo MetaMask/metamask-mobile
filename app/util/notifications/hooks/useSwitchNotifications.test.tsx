@@ -36,8 +36,6 @@ describe('useSwitchNotifications - useNotificationsToggle', () => {
       .spyOn(UseNotificationsModule, 'useEnableNotifications')
       .mockReturnValue({
         data: true,
-        isEnablingNotifications: false,
-        isEnablingPushNotifications: false,
         loading: false,
         error: null,
         enableNotifications: mockEnableNotifications,
@@ -334,10 +332,6 @@ describe('useSwitchNotifications - useSwitchNotificationLoadingText()', () => {
       .spyOn(Selectors, 'selectIsMetaMaskPushNotificationsLoading')
       .mockReturnValue(false);
 
-    const mockSelectIsMetaMaskPushNotificationsEnabled = jest
-      .spyOn(Selectors, 'selectIsMetaMaskPushNotificationsEnabled')
-      .mockReturnValue(false);
-
     const mockSelectIsUpdatingMetamaskNotificationsAccount = jest
       .spyOn(Selectors, 'selectIsUpdatingMetamaskNotificationsAccount')
       .mockReturnValue([]);
@@ -346,7 +340,6 @@ describe('useSwitchNotifications - useSwitchNotificationLoadingText()', () => {
       mockSelectIsUpdatingMetamaskNotifications,
       mockSelectIsMetamaskNotificationsEnabled,
       mockSelectIsMetaMaskPushNotificationsLoading,
-      mockSelectIsMetaMaskPushNotificationsEnabled,
       mockSelectIsUpdatingMetamaskNotificationsAccount,
     };
   };
@@ -386,7 +379,6 @@ describe('useSwitchNotifications - useSwitchNotificationLoadingText()', () => {
 
   it('returns disabling notifications text when push notifications are being disabled', () => {
     const { hook } = arrangeAct((m) => {
-      m.mockSelectIsMetaMaskPushNotificationsEnabled.mockReturnValue(true);
       m.mockSelectIsMetaMaskPushNotificationsLoading.mockReturnValue(true);
     });
     expect(hook.result.current).toBe(
@@ -396,7 +388,6 @@ describe('useSwitchNotifications - useSwitchNotificationLoadingText()', () => {
 
   it('returns enabling notifications text when push notifications are being enabled', () => {
     const { hook } = arrangeAct((m) => {
-      m.mockSelectIsMetaMaskPushNotificationsEnabled.mockReturnValue(false);
       m.mockSelectIsMetaMaskPushNotificationsLoading.mockReturnValue(true);
     });
     expect(hook.result.current).toBe(

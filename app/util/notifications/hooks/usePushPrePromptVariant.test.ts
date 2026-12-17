@@ -21,12 +21,12 @@ import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../constants/storage';
 import storageWrapper from '../../../store/storage-wrapper';
 import { renderHookWithProvider } from '../../test/renderWithProvider';
 import { isNotificationsFeatureEnabled } from '../constants';
-import { resolveNativePushPermissionStatus } from '../utils/push-notification-status';
+import { isPushPermissionGranted } from '../services/NotificationService';
 import { usePushPrePromptVariant } from './usePushPrePromptVariant';
 import { useIsHomeUnobstructed } from './useIsHomeUnobstructed';
 
-jest.mock('../utils/push-notification-status', () => ({
-  resolveNativePushPermissionStatus: jest.fn(),
+jest.mock('../services/NotificationService', () => ({
+  isPushPermissionGranted: jest.fn(),
 }));
 
 jest.mock('../constants', () => ({
@@ -37,26 +37,11 @@ jest.mock('./useIsHomeUnobstructed', () => ({
   useIsHomeUnobstructed: jest.fn(),
 }));
 
-const mockResolveNativePushPermissionStatus = jest.mocked(
-  resolveNativePushPermissionStatus,
-);
+const mockIsPushPermissionGranted = jest.mocked(isPushPermissionGranted);
 const mockIsNotificationsFeatureEnabled = jest.mocked(
   isNotificationsFeatureEnabled,
 );
 const mockUseIsHomeUnobstructed = jest.mocked(useIsHomeUnobstructed);
-
-const mockNativePushPermissionStatus = ({
-  nativeOsPermissionEnabled = true,
-  nativeOsPermissionPromptable = false,
-}: {
-  nativeOsPermissionEnabled?: boolean;
-  nativeOsPermissionPromptable?: boolean;
-} = {}) => {
-  mockResolveNativePushPermissionStatus.mockResolvedValue({
-    nativeOsPermissionEnabled,
-    nativeOsPermissionPromptable,
-  });
-};
 
 const arrangeStorage = (
   values: Partial<Record<string, string | null>> = {},
@@ -102,18 +87,28 @@ const arrangeSelectors = ({
 const renderUsePushPrePromptVariant = ({
   completedOnboarding = true,
   hasMarketingConsent = false,
+  previouslyEnabled = false,
   pendingSocialLoginMarketingConsentBackfill = null,
   pendingReferralCode = null,
   isReferralLinkPending = false,
 }: {
   completedOnboarding?: boolean;
   hasMarketingConsent?: boolean;
+  previouslyEnabled?: boolean;
   pendingSocialLoginMarketingConsentBackfill?: string | null;
   pendingReferralCode?: string | null;
   isReferralLinkPending?: boolean;
 } = {}) =>
   renderHookWithProvider(() => usePushPrePromptVariant(), {
     state: {
+      engine: {
+        backgroundState: {
+          NotificationServicesController: {
+            isMetamaskNotificationsFeatureSeen: previouslyEnabled,
+            isNotificationServicesEnabled: false,
+          },
+        },
+      },
       onboarding: {
         completedOnboarding,
         pendingSocialLoginMarketingConsentBackfill,
@@ -136,42 +131,25 @@ describe('usePushPrePromptVariant', () => {
     arrangeStorage();
     mockIsNotificationsFeatureEnabled.mockReturnValue(true);
     mockUseIsHomeUnobstructed.mockReturnValue(true);
-    mockNativePushPermissionStatus();
+    mockIsPushPermissionGranted.mockResolvedValue(true);
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it('returns the push permission prompt when onboarding is complete and native push is disabled', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
-
-    const { result } = renderUsePushPrePromptVariant();
-
-    await waitFor(() => {
-      expect(result.current.variant).toBe('push_permission');
-    });
-    expect(result.current.nativeOsPermissionEnabled).toBe(false);
-    expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not return a prompt when native push permission was previously denied', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: false,
-    });
+  it('returns the push pre-prompt whenever OS permission is not granted', async () => {
+    mockIsPushPermissionGranted.mockResolvedValue(false);
 
     const { result } = renderUsePushPrePromptVariant();
 
     await waitFor(() => {
       expect(result.current.isResolving).toBe(false);
     });
-    expect(result.current.variant).toBeNull();
+    expect(result.current.variant).toBe('push_permission');
+    expect(result.current.shouldAutoEnableNotifications).toBe(false);
     expect(result.current.nativeOsPermissionEnabled).toBe(false);
-    expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
+    expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(1);
   });
 
   it('does not return a prompt before onboarding completes', async () => {
@@ -185,17 +163,13 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 
   it('stays resolving when onboarding completion changes the eligibility inputs', async () => {
     arrangeSelectors({ completedOnboarding: false });
-    let resolveNativePushPermission:
-      | ((
-          value: Awaited<ReturnType<typeof resolveNativePushPermissionStatus>>,
-        ) => void)
-      | undefined;
-    mockResolveNativePushPermissionStatus.mockReturnValue(
+    let resolveNativePushPermission: ((value: boolean) => void) | undefined;
+    mockIsPushPermissionGranted.mockReturnValue(
       new Promise((resolve) => {
         resolveNativePushPermission = resolve;
       }),
@@ -212,7 +186,7 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
 
     act(() => {
       store.dispatch(setCompletedOnboarding(true));
@@ -222,10 +196,7 @@ describe('usePushPrePromptVariant', () => {
     expect(result.current.isResolving).toBe(true);
 
     await act(async () => {
-      resolveNativePushPermission?.({
-        nativeOsPermissionEnabled: false,
-        nativeOsPermissionPromptable: true,
-      });
+      resolveNativePushPermission?.(false);
     });
 
     await waitFor(() => {
@@ -246,14 +217,11 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 
   it('does not return a prompt while a deeplink referral invite is pending', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
 
     const { result } = renderUsePushPrePromptVariant({
       pendingReferralCode: 'KOL1',
@@ -263,14 +231,11 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 
   it('returns the prompt once the deeplink referral invite is answered', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
     const { result, store } = renderUsePushPrePromptVariant({
       pendingReferralCode: 'KOL1',
     });
@@ -288,10 +253,7 @@ describe('usePushPrePromptVariant', () => {
   });
 
   it('does not return a prompt while a referral link is still being handled', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
 
     const { result } = renderUsePushPrePromptVariant({
       isReferralLinkPending: true,
@@ -301,14 +263,11 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 
   it('returns the prompt once the referral link is handled without a code', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
     const { result, store } = renderUsePushPrePromptVariant({
       isReferralLinkPending: true,
     });
@@ -334,7 +293,7 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 
   it('does not return a prompt when the notifications feature is disabled', async () => {
@@ -346,7 +305,7 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 
   it('does not return a prompt when local storage says it was shown', async () => {
@@ -359,7 +318,7 @@ describe('usePushPrePromptVariant', () => {
     });
     expect(result.current.variant).toBeNull();
 
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
     expect(storageWrapper.setItem).not.toHaveBeenCalled();
   });
 
@@ -378,7 +337,7 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
 
     storedPrePromptShown = null;
     rerender(undefined);
@@ -387,7 +346,7 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 
   it('returns the marketing consent prompt when OS push is enabled and Redux marketing consent is not enabled', async () => {
@@ -397,10 +356,22 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.variant).toBe('marketing_consent');
     });
     expect(result.current.nativeOsPermissionEnabled).toBe(true);
-    expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
+    expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(1);
   });
 
-  it('does not return a prompt when OS push and Redux marketing consent are enabled', async () => {
+  it('does not undo a previous master opt-out even when OS push and marketing consent are granted', async () => {
+    const { result } = renderUsePushPrePromptVariant({
+      hasMarketingConsent: true,
+      previouslyEnabled: true,
+    });
+
+    await waitFor(() => expect(result.current.isResolving).toBe(false));
+
+    expect(result.current.shouldAutoEnableNotifications).toBe(false);
+    expect(result.current.variant).toBeNull();
+  });
+
+  it('auto-enables notifications without a prompt when OS push and Redux marketing consent are enabled', async () => {
     const { result } = renderUsePushPrePromptVariant({
       hasMarketingConsent: true,
     });
@@ -409,6 +380,7 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
+    expect(result.current.shouldAutoEnableNotifications).toBe(true);
     expect(result.current.nativeOsPermissionEnabled).toBe(true);
   });
 
@@ -443,8 +415,9 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
+    expect(result.current.shouldAutoEnableNotifications).toBe(false);
     expect(result.current.nativeOsPermissionEnabled).toBe(true);
-    expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
+    expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(1);
   });
 
   it('returns the marketing consent prompt after social login marketing consent backfill clears without consent', async () => {
@@ -490,10 +463,7 @@ describe('usePushPrePromptVariant', () => {
   });
 
   it('does not defer the push permission prompt for social login marketing consent backfill', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
     const { result } = renderUsePushPrePromptVariant({
       pendingSocialLoginMarketingConsentBackfill: 'google',
     });
@@ -505,12 +475,8 @@ describe('usePushPrePromptVariant', () => {
   });
 
   it('waits for native push permission before showing marketing consent', async () => {
-    let resolveNativePushPermission:
-      | ((
-          value: Awaited<ReturnType<typeof resolveNativePushPermissionStatus>>,
-        ) => void)
-      | undefined;
-    mockResolveNativePushPermissionStatus.mockReturnValue(
+    let resolveNativePushPermission: ((value: boolean) => void) | undefined;
+    mockIsPushPermissionGranted.mockReturnValue(
       new Promise((resolve) => {
         resolveNativePushPermission = resolve;
       }),
@@ -522,10 +488,7 @@ describe('usePushPrePromptVariant', () => {
     expect(result.current.isResolving).toBe(true);
 
     await act(async () => {
-      resolveNativePushPermission?.({
-        nativeOsPermissionEnabled: true,
-        nativeOsPermissionPromptable: false,
-      });
+      resolveNativePushPermission?.(true);
     });
 
     await waitFor(() => {
@@ -534,7 +497,7 @@ describe('usePushPrePromptVariant', () => {
   });
 
   it('returns null when the native push permission check fails', async () => {
-    mockResolveNativePushPermissionStatus.mockRejectedValue(
+    mockIsPushPermissionGranted.mockRejectedValue(
       new Error('native permission failed'),
     );
 
@@ -562,10 +525,7 @@ describe('usePushPrePromptVariant', () => {
   it('still returns the push permission prompt when MetaMetrics is off', async () => {
     // MetaMetrics being off must not block the push-permission sheet.
     arrangeSelectors({ isMetaMetricsEnabled: false });
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
 
     const { result } = renderUsePushPrePromptVariant();
 
@@ -592,10 +552,7 @@ describe('usePushPrePromptVariant', () => {
   it('still returns the push permission prompt when MetaMetrics is off and marketing consent is on', async () => {
     // push=off gates before dc and mm — push_permission must still appear.
     arrangeSelectors({ isMetaMetricsEnabled: false });
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
     const { result } = renderUsePushPrePromptVariant({
       hasMarketingConsent: true,
     });
@@ -607,10 +564,7 @@ describe('usePushPrePromptVariant', () => {
   });
 
   it('persists an answer and suppresses further resolution', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
     const { result } = renderUsePushPrePromptVariant();
 
     await waitFor(() => {
@@ -635,10 +589,7 @@ describe('usePushPrePromptVariant', () => {
   });
 
   it('does not persist an impression across remounts', async () => {
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
     const { result, unmount } = renderUsePushPrePromptVariant();
 
     await waitFor(() => {
@@ -682,10 +633,7 @@ describe('usePushPrePromptVariant', () => {
 
   it('does not return a prompt while home is obstructed', async () => {
     mockUseIsHomeUnobstructed.mockReturnValue(false);
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
 
     const { result } = renderUsePushPrePromptVariant();
 
@@ -694,15 +642,12 @@ describe('usePushPrePromptVariant', () => {
     });
     expect(result.current.variant).toBeNull();
     expect(result.current.isHomeUnobstructed).toBe(false);
-    expect(mockResolveNativePushPermissionStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 
   it('returns the prompt once home is unobstructed again', async () => {
     mockUseIsHomeUnobstructed.mockReturnValue(false);
-    mockNativePushPermissionStatus({
-      nativeOsPermissionEnabled: false,
-      nativeOsPermissionPromptable: true,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
     const { result, rerender } = renderUsePushPrePromptVariant();
 
     await waitFor(() => {

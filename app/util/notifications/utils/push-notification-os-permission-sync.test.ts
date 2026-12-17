@@ -65,13 +65,12 @@ const setNotificationsEnabled = (value: boolean) => {
 const setPushRegistrationState = (state: {
   isPushEnabled: boolean;
   fcmToken: string;
+  isUpdatingFCMToken?: boolean;
 }) => {
-  const pushState = Engine.context.NotificationServicesPushController.state as {
-    isPushEnabled: boolean;
-    fcmToken: string;
-  };
-  pushState.isPushEnabled = state.isPushEnabled;
-  pushState.fcmToken = state.fcmToken;
+  Object.assign(Engine.context.NotificationServicesPushController.state, {
+    isUpdatingFCMToken: false,
+    ...state,
+  });
 };
 
 const STORED_STATE_KEY = STORAGE_IDS.PUSH_OS_PERMISSION_GRANTED_LAST_RESULT;
@@ -246,6 +245,22 @@ describe('syncPushNotificationOsPermission', () => {
     await syncPushNotificationOsPermission();
 
     expect(mockEnablePushNotifications).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips an in-flight token update and retries on the next sync if the token is still missing', async () => {
+    mockIsPushPermissionGranted.mockResolvedValue(true);
+    const unregistered = { isPushEnabled: true, fcmToken: '' };
+    setPushRegistrationState({ ...unregistered, isUpdatingFCMToken: true });
+
+    await syncPushNotificationOsPermission();
+
+    expect(mockEnablePushNotifications).not.toHaveBeenCalled();
+    expect(getStoredState()).toBe(true);
+
+    setPushRegistrationState(unregistered);
+    await syncPushNotificationOsPermission();
+
+    expect(mockEnablePushNotifications).toHaveBeenCalledTimes(1);
   });
 
   it('does not re-register push when already registered or notifications are off', async () => {

@@ -25,6 +25,13 @@ jest.mock('./PushNotificationPermissionFallback', () => ({
 }));
 
 let mockIsPrePromptEnabled = true;
+const mockEnableNotifications = jest.fn().mockResolvedValue(true);
+
+jest.mock('../../../../util/notifications/hooks/useNotifications', () => ({
+  useEnableNotifications: () => ({
+    enableNotifications: mockEnableNotifications,
+  }),
+}));
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -33,7 +40,7 @@ jest.mock('react-redux', () => ({
       '../../../../selectors/featureFlagController/engagement',
     );
     if (selector === selectPrePushPromptEnabled) return mockIsPrePromptEnabled;
-    return undefined;
+    return false;
   }),
 }));
 
@@ -53,6 +60,7 @@ const mockMarkAnswered = jest.fn();
 const mockPrePromptState = ({
   isHomeUnobstructed = true,
   nativeOsPermissionEnabled = null,
+  shouldAutoEnableNotifications = false,
   variant = null,
 }: Partial<ReturnType<typeof usePushPrePromptVariant>> = {}) => {
   mockUsePushPrePromptVariant.mockReturnValue({
@@ -61,6 +69,7 @@ const mockPrePromptState = ({
     isResolving: false,
     markAnswered: mockMarkAnswered,
     nativeOsPermissionEnabled,
+    shouldAutoEnableNotifications,
     variant,
   });
 };
@@ -209,6 +218,22 @@ describe('PushNotificationOnboardingRoot', () => {
       render(<PushNotificationOnboardingRoot />);
 
       expect(mockPushNotificationPermissionFallback).toHaveBeenCalled();
+      expect(mockPushNotificationOnboarding).not.toHaveBeenCalled();
+    });
+
+    it('auto-enables notifications once when shouldAutoEnableNotifications is true', () => {
+      mockIsPrePromptEnabled = true;
+      mockPrePromptState({
+        nativeOsPermissionEnabled: true,
+        shouldAutoEnableNotifications: true,
+        variant: null,
+      });
+
+      const { rerender } = render(<PushNotificationOnboardingRoot />);
+      rerender(<PushNotificationOnboardingRoot />);
+
+      expect(mockMarkAnswered).toHaveBeenCalledTimes(1);
+      expect(mockEnableNotifications).toHaveBeenCalledTimes(1);
       expect(mockPushNotificationOnboarding).not.toHaveBeenCalled();
     });
   });

@@ -40,10 +40,7 @@ export function usePushPermissionNotificationSetup({
       const enableNotifications = async () => {
         try {
           if (onboarding) {
-            if (
-              !nativePermissionEnabled ||
-              getNotificationSetupBlocker({ requireUnlocked: true })
-            ) {
+            if (getNotificationSetupBlocker({ requireUnlocked: true })) {
               return false;
             }
             // Auto-sign-in waits for completed onboarding. An explicit Enable
