@@ -23,6 +23,8 @@ import { CollectiblesCarouselSkeleton, TileGap } from './CollectiblesCarousel';
 import { LandingSection } from './LandingSection';
 import { packTileWidth } from './PackTile';
 
+const justOpenedCardsLimit = 10;
+
 /** Present the existing bounded queue; scrolling pauses insertion, never polling. */
 export const JustOpenedSection = ({
   isActive = true,
@@ -62,6 +64,7 @@ export const JustOpenedSection = ({
     {
       // All Collectibles tabs share a route, so focus alone cannot identify Popular.
       enabled: isActive && focused,
+      listLimit: justOpenedCardsLimit,
       pollIntervalMs: network === 'SLOW_CELLULAR' ? slowPollIntervalMs : 1_000,
       pauseInsertion: screenReaderEnabled,
     },
