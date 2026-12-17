@@ -45,7 +45,12 @@ it('uses the production API path and stops admitting cached bytes when the flag 
       .mockImplementation(async () => {
         flags = { ...flags, cacheTimestamp: Date.now() };
       });
-    configureVenueProfileFlags({ getState: () => flags, refresh });
+    const isBasicFunctionalityEnabled = jest.fn(() => true);
+    configureVenueProfileFlags({
+      getState: () => flags,
+      refresh,
+      isBasicFunctionalityEnabled,
+    });
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       headers: { get: () => null },
@@ -62,6 +67,13 @@ it('uses the production API path and stops admitting cached bytes when the flag 
       'https://predict.example/v1/venues/kalshi/signing-profiles/kalshi-prod-signing/versions/1',
       expect.any(Object),
     );
+    expect(isVenueProfileSnapshotEligible(snapshot)).toBe(true);
+    isBasicFunctionalityEnabled.mockReturnValue(false);
+    expect(isVenueProfileSnapshotEligible(snapshot)).toBe(false);
+    await expect(ensureVenueProfile()).resolves.toBeUndefined();
+    await refreshVenueProfile('refusal');
+    expect(refresh).not.toHaveBeenCalled();
+    isBasicFunctionalityEnabled.mockReturnValue(true);
     expect(isVenueProfileSnapshotEligible(snapshot)).toBe(true);
     jest.advanceTimersByTime(60 * 60 * 1000);
     expect(isVenueProfileSnapshotEligible(snapshot)).toBe(false);

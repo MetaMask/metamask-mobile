@@ -1,3 +1,4 @@
+import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { configureVenueProfileFlags } from '../../../components/UI/PredictNext/auth/venueSigningProfiles';
 import { getPredictDeviceAuthIssuerUrl } from '../../../components/UI/PredictNext/config/predictClusterUrls';
 import {
@@ -17,8 +18,10 @@ export const predictDeviceAuthServiceInit: MessengerClientInitFunction<
   PredictDeviceAuthService,
   PredictDeviceAuthServiceMessenger,
   PredictDeviceAuthServiceInitMessenger
-> = ({ controllerMessenger, initMessenger }) => {
+> = ({ controllerMessenger, initMessenger, getState }) => {
   configureVenueProfileFlags({
+    isBasicFunctionalityEnabled: () =>
+      selectBasicFunctionalityEnabled(getState()),
     getState: () => initMessenger.call('RemoteFeatureFlagController:getState'),
     refresh: async () =>
       initMessenger.call(

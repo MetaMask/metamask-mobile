@@ -702,6 +702,7 @@ export class VenueProfileResolver {
 /* ------------------------------------------------------------------ */
 
 interface VenueProfileFlags {
+  isBasicFunctionalityEnabled: () => boolean;
   getState: () => RemoteFeatureFlagControllerState;
   refresh: () => Promise<void>;
 }
@@ -724,10 +725,13 @@ const getDefaultResolver = (): VenueProfileResolver => {
       ? undefined
       : environment;
     defaultResolver = new VenueProfileResolver({
-      getPin: () => selectSigningProfilePin(flags?.getState()),
+      getPin: () =>
+        flags?.isBasicFunctionalityEnabled()
+          ? selectSigningProfilePin(flags.getState())
+          : undefined,
       refreshFlags: async (force) => {
         if (
-          flags &&
+          flags?.isBasicFunctionalityEnabled() &&
           (force || !isSigningFlagFresh(flags.getState().cacheTimestamp))
         ) {
           await flags.refresh();
