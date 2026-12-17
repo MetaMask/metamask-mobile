@@ -52,7 +52,7 @@ import { ARBITRUM_USDC } from '../../../Views/confirmations/constants/perps';
 import {
   LIGHTER_USDC_DECIMALS,
   getLighterUsdcDepositCalldataAmount,
-} from '../../../Views/confirmations/temp-lighter/lighter-usdc-deposit';
+} from './lighterUsdcDeposit';
 
 interface FillSeed {
   /** `${symbol}-${direction}` - the partition every grouping rule is scoped to. */

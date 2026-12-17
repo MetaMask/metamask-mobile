@@ -16,7 +16,7 @@ import {
 } from './transactionTransforms';
 import { getTokenTransferData } from '../../../Views/confirmations/utils/transaction-pay';
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
-import { buildLighterUsdcDepositTransaction } from '../../../Views/confirmations/temp-lighter/lighter-usdc-deposit';
+import { buildLighterUsdcDepositTransaction } from './lighterUsdcDeposit';
 import {
   OrderFill,
   type OrdinaryOrderType,

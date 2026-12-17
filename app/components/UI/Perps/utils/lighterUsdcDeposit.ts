@@ -25,6 +25,8 @@ const LIGHTER_DEPOSIT_ABI = parseAbi([
 /**
  * Builds a legacy approval and deposit fixture for Perps activity tests.
  *
+ * Confirmation flows use `PerpsController:getDepositDescriptor` instead.
+ *
  * @param userAddress - L1 address credited by the deposit.
  * @param amount - USDC amount in base units.
  * @returns The approval and deposit calls.
@@ -32,7 +34,10 @@ const LIGHTER_DEPOSIT_ABI = parseAbi([
 export function buildLighterUsdcDepositTransaction(
   userAddress: Hex,
   amount: bigint,
-) {
+): {
+  approve: { to: Hex; data: Hex; value: '0x0' };
+  deposit: { to: Hex; data: Hex; value: '0x0' };
+} {
   const { bridgeContract, usdcContract } = LIGHTER_BRIDGE_CONFIG.mainnet;
 
   const approveData = encodeFunctionData({
@@ -60,6 +65,9 @@ export function buildLighterUsdcDepositTransaction(
 /**
  * Extracts the USDC base-unit amount from a Lighter L1 `deposit(...)` call
  * in `nestedTransactions` or `txParams.data`, if present and decodable.
+ *
+ * Used by Perps activity history. Confirmation construction belongs to
+ * `PerpsController` deposit builders.
  *
  * @param transactionMeta - Transaction metadata to inspect.
  * @returns Base-unit USDC amount string (6 decimals), or undefined if absent.
