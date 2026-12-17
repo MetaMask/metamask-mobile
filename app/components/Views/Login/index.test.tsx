@@ -385,6 +385,10 @@ describe('Login', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .mocked(Engine.context.KeyringController.isUnlocked)
+      .mockReset()
+      .mockReturnValue(false);
     resetLoginAppStartTypeForTesting();
     Alert.alert = mockAlertAlert;
     mockNavigate.mockClear();
@@ -2419,7 +2423,10 @@ describe('Login', () => {
       );
     });
 
-    it('starts the unlock CUF traces on password submit', async () => {
+    it('starts the unlock CUF traces and keeps them open after a password unlock', async () => {
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
       const { getByTestId } = renderWithProvider(<Login />);
       const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
 
