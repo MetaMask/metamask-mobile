@@ -37,7 +37,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
-import type { SocialContentState } from '../../../../util/social/socialPerformance';
+import type { SocialContentState } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { usePendingPostsOverlay } from '../../../Views/SocialLeaderboard/pendingPosts/usePendingPostsOverlay';
 import { useSocialTabFirstContentTrace } from '../../../Views/SocialLeaderboard/SocialV1View/performance/useSocialTabFirstContentTrace';

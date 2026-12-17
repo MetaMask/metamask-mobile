@@ -5,48 +5,6 @@
 // Type-only imports below: this module must stay a leaf (no runtime imports)
 // so every socialMarkers module can depend on it without import cycles.
 import type { CandleAvatarMarkersResult } from './mapFollowingPositionsToCandleAvatarMarkers';
-import type {
-  FollowingPositionsPagination,
-  FollowingTokenPositionsResponse,
-} from './types';
-
-// ---------------------------------------------------------------------------
-// followed-by-me positions query
-// ---------------------------------------------------------------------------
-
-/**
- * Query-key namespace for the followed-traders token-positions query.
- *
- * Deliberately NOT a `SocialService:<action>` key: the hook supplies its own
- * `queryFn` (a direct fetch, see `fetchFollowingTokenPositions`), and a
- * `SocialService:`-prefixed key would make the `createUIQueryClient` wiring
- * subscribe to `SocialService:cacheUpdated:*` and route invalidation through a
- * SocialService action that does not exist for this route. Switch to
- * `'SocialService:<action>'` once `@metamask/social-controllers` ships one.
- */
-export const FOLLOWING_TOKEN_POSITIONS_QUERY_KEY_PREFIX =
-  'ChartSocialMarkers:followingTokenPositions';
-
-/** Positions only move when followed traders trade; avoid refetch churn. */
-export const FOLLOWING_TOKEN_POSITIONS_STALE_TIME_MS = 60_000;
-
-/**
- * Server cap on `?page` for `followed-by-me` (20 items/page → 500 positions).
- * The auto-pager never asks past it, even if the API still reports `hasMore`,
- * and it is also the device policy's default page cap.
- */
-export const MAX_FOLLOWING_POSITIONS_PAGES = 25;
-
-/** Pagination of a last (or only) page: nothing more to load. */
-export const NO_MORE_FOLLOWING_POSITIONS_PAGES: Readonly<FollowingPositionsPagination> =
-  Object.freeze({ hasMore: false });
-
-/** What an empty / unavailable response maps to: no positions, no more pages. */
-export const EMPTY_FOLLOWING_TOKEN_POSITIONS: FollowingTokenPositionsResponse =
-  {
-    items: [],
-    pagination: NO_MORE_FOLLOWING_POSITIONS_PAGES,
-  };
 
 // ---------------------------------------------------------------------------
 // Device policy (see socialMarkersDevicePolicy.ts)

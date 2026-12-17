@@ -1,25 +1,18 @@
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  useInfiniteQuery,
-  useQueryClient,
-  type InfiniteData,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { CaipAssetType } from '@metamask/utils';
-import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import {
-  formatSocialQueryErrorMessage,
-  useLogSocialQueryError,
-} from '../../../../../../util/social/socialServiceTelemetry';
+  getSocialScope,
+  isFeedUnavailable,
+  tokenHoldersOptions,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
+import { selectIsUnlocked } from '#app/selectors/keyringController';
+import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
 import type { TraderFeedRow } from '../../../../SocialFeed/types';
 import { mapFeedItem } from '../../../../SocialFeed/utils/mapFeedItem';
-import {
-  EMPTY_HOLDERS_PAGE,
-  buildTokenHoldersQueryKey,
-  fetchTokenHoldersPage,
-  getTokenHoldersNextPageParam,
-  type TokenHoldersPage,
-} from './tokenHoldersQueries';
 
 export interface UseTokenHoldersOptions {
   /** CAIP-19 id of the token whose holders are listed. Idle without one. */
@@ -57,8 +50,7 @@ const EMPTY_ROWS: TraderFeedRow[] = [];
  *
  * Modelled on `useSocialFeed` -- the holders routes return the same shape as a
  * feed response (a list of positions with the trader attached), so rows go
- * through the same `mapFeedItem`. Every holder, not a follow-scoped slice. Owns the whole data path: the unlock gate,
- * page-by-page loading, refresh to the first page and Sentry telemetry.
+ * through the same `mapFeedItem`. Every holder, not a follow-scoped slice.
  */
 export const useTokenHolders = ({
   assetId,
@@ -66,34 +58,16 @@ export const useTokenHolders = ({
 }: UseTokenHoldersOptions): TokenHoldersState => {
   const isUnlocked = useSelector(selectIsUnlocked);
   const queryClient = useQueryClient();
-
-  const queryKey = useMemo(() => buildTokenHoldersQueryKey(assetId), [assetId]);
-
-  const query = useInfiniteQuery({
-    queryKey,
-    queryFn: ({
-      pageParam,
-      signal,
-    }: {
-      pageParam: number;
-      signal: AbortSignal;
-    }) =>
-      // Guarded by `enabled` below: a token with no CAIP-19 id never runs this.
-      assetId
-        ? fetchTokenHoldersPage(assetId, { page: pageParam, signal })
-        : Promise.resolve(EMPTY_HOLDERS_PAGE),
-    getNextPageParam: getTokenHoldersNextPageParam,
-    initialPageParam: 1,
-    enabled: enabled && isUnlocked && Boolean(assetId),
-    // ReactQueryService marks TanStack focused on foreground before React
-    // commits enabled:false after auto-lock, so a focus or reconnect refetch
-    // could run queryFn while the wallet is locked.
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-  });
-
-  const pages = query.data?.pages;
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const active =
+    enabled && isUnlocked && Boolean(assetId) && (ready || scope[2] === null);
+  const options = useMemo(
+    () => tokenHoldersOptions(assetId ?? '', scope),
+    [assetId, scope],
+  );
+  const query = useInfiniteQuery({ ...options, enabled: active });
+  const pages = isFeedUnavailable(query.error) ? undefined : query.data?.pages;
 
   const rows = useMemo(() => {
     if (!pages || pages.length === 0) {
@@ -115,44 +89,39 @@ export const useTokenHolders = ({
     // reorder rows across page boundaries and produce a wrong list.
   }, [pages]);
 
-  const error = query.error ?? null;
-  // No `token_details` surface exists in the shared telemetry enums, and they
-  // live outside this module's ownership; `trader_feed` / `open_positions` are
-  // the closest existing pair for a list of positions.
-  useLogSocialQueryError(error, {
-    surface: 'trader_feed',
-    operation: 'fetch_token_holders',
-    extraMessage: 'Token holders fetch failed',
-    source: 'useTokenHolders',
-    endpoint: 'open_positions',
-    queryParams: { assetId: assetId ?? '' },
-  });
-
-  const { hasNextPage, isFetchingNextPage, fetchNextPage, isError, refetch } =
-    query;
+  const {
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    fetchNextPage,
+    isError,
+    refetch,
+  } = query;
 
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage && !isError) {
-      // Fire and forget: the query owns the result, and a failed page is
-      // already surfaced through `error`. The catch is for an unexpected
-      // rejection only -- without it this is a floating promise.
-      fetchNextPage().catch(() => undefined);
+    if (
+      active &&
+      hasNextPage &&
+      !isFetching &&
+      !isError &&
+      scope === getSocialScope()
+    ) {
+      fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
     }
-  }, [fetchNextPage, hasNextPage, isError, isFetchingNextPage]);
+  }, [active, fetchNextPage, hasNextPage, isError, isFetching, scope]);
 
   const refresh = useCallback(async () => {
-    // Refetch only the first page (the stale list stays visible meanwhile, so
-    // no skeleton flash), dropping any older pages loaded via pagination.
-    queryClient.setQueryData<InfiniteData<TokenHoldersPage>>(queryKey, (old) =>
-      old
-        ? {
-            pages: old.pages.slice(0, 1),
-            pageParams: old.pageParams.slice(0, 1),
-          }
-        : old,
-    );
+    if (!active || scope !== getSocialScope()) return;
+    // Empty pageParams restarts from initialPageParam after head eviction.
+    queryClient.setQueryData(options.queryKey, (old) => {
+      if (!old) return old;
+      const first = old.pageParams.indexOf(1);
+      return first < 0
+        ? { pages: [], pageParams: [] }
+        : { pages: [old.pages[first]], pageParams: [1] };
+    });
     await refetch();
-  }, [queryClient, queryKey, refetch]);
+  }, [active, options, queryClient, refetch, scope]);
 
   return {
     rows,
@@ -160,9 +129,9 @@ export const useTokenHolders = ({
     isFetching: query.isFetching,
     hasFetched: query.isFetched,
     isFetchingNextPage,
-    hasNextPage: hasNextPage === true && !isError,
+    hasNextPage: active && hasNextPage && !isError,
     loadMore,
-    error: formatSocialQueryErrorMessage(error),
+    error: formatSocialQueryErrorMessage(query.error),
     refresh,
   };
 };

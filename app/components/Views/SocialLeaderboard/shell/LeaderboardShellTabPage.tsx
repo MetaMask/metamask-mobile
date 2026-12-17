@@ -56,7 +56,7 @@ import {
   toLeaderboardTypeFilter,
   type SocialShellFilters,
 } from './filters';
-import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+import type { SocialPerformanceContext } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 const { Interaction, Screen, Tab } = SocialEvent;
 /** Keeps the refresh spinner up long enough to read as a refresh. */

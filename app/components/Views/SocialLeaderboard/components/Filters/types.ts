@@ -1,3 +1,5 @@
+import type { FetchLeaderboardOptions } from '#app/core/Social';
+
 /**
  * Position-type filter shared by the leaderboard (`TopTradersView`) and the
  * activity feed (`FeedView`): everything, spot tokens, or perps.
@@ -10,9 +12,5 @@ export type SocialTypeFilter = 'all' | 'tokens' | 'perps';
  */
 export type SocialTimeframe = '7d' | '30d';
 
-/**
- * Leaderboard ranking metric. Values are the `sort` query the social API
- * accepts, so they can be forwarded to `SocialService:fetchLeaderboard`
- * verbatim.
- */
-export type LeaderboardSort = 'pnl' | 'roi' | 'winRate';
+/** Ranking metric sent verbatim to the leaderboard. */
+export type LeaderboardSort = NonNullable<FetchLeaderboardOptions['sort']>;

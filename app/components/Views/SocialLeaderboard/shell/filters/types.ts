@@ -96,10 +96,8 @@ export interface SocialShellTabFilterState {
 }
 
 /**
- * API-ready params derived from a tab's `applied` filters. The fields are
- * shaped to drop into the existing `useTopTraders` / `useTraderFeed` hooks
- * once the V1 lists land. `chains` reuses the V0 chain sets; the range
- * fields are forwarded verbatim so the future endpoint can scale them.
+ * API-ready params derived from a tab's `applied` filters. `chains` reuses
+ * the V0 chain sets; range fields retain their original units.
  */
 export interface SocialFilterApiParams {
   chains: readonly string[];

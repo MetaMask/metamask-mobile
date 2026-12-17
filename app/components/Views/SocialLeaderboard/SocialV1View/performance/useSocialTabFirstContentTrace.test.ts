@@ -9,7 +9,7 @@ import type {
   SocialContentState,
   SocialPerformanceContext,
   SocialTraceTab,
-} from '../../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import { useSocialTabFirstContentTrace } from './useSocialTabFirstContentTrace';
 
 jest.mock('../../../../../util/trace', () => ({

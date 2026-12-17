@@ -26,4 +26,6 @@ export * from './session';
 export { cachePolicy } from './queries/cachePolicy';
 export * from './queries/positions';
 export * from './queries/profiles';
+export * from './queries/rankings';
+export * from './queries/holders';
 export * from './queries/feedConstants';
