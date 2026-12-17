@@ -1,11 +1,13 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { usePerpsMarkets } from './usePerpsMarkets';
+import { usePerpsMarkets, type PerpsMarketRow } from './usePerpsMarkets';
 import { usePerpsSearch } from './usePerpsSearch';
 import { usePerpsSorting } from './usePerpsSorting';
 import {
   MARKET_SORTING_CONFIG,
   MARKET_CATEGORIES,
+  resolveSavedPerpsMarkets,
+  selectIsWatchlistMarket,
   sortMarkets,
   type PerpsMarketData,
   type MarketTypeFilter,
@@ -15,6 +17,7 @@ import {
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import {
+  isCryptoMarket,
   isHip3Filter,
   isMemecoinMarket,
   filterMarketsByCategory,
@@ -25,10 +28,11 @@ import {
   selectPerpsWatchlistMarkets,
   selectPerpsRecentlyViewedMarkets,
   selectPerpsMarketFilterPreferences,
+  selectPerpsDefaultProvider,
+  selectPerpsControllerState,
 } from '../selectors/perpsController';
 import {
   selectAvailableProviderIds,
-  selectEffectivePerpsVenueFilter,
   selectPerpsMarketListPreferences,
 } from '../selectors/marketListPreferences';
 import { setPerpsMarketListPreferences } from '../../../../actions/settings';
@@ -198,16 +202,31 @@ export const usePerpsMarketListView = ({
   showZeroVolume = false,
   showZeroOpenInterest = showZeroVolume,
 }: UsePerpsMarketListViewParams = {}): UsePerpsMarketListViewReturn => {
+  // Venue filter local to this list (not persisted). The effective filter is
+  // the selection limited to available venues, falling back to all of them,
+  // so a venue that becomes unavailable can't empty the list.
+  const availableProviderIds = useSelector(selectAvailableProviderIds);
+  const [selectedVenueIds, setSelectedVenueIds] =
+    useState<PerpsProviderType[]>();
+  const effectiveVenueFilter = useMemo(() => {
+    const effective = (selectedVenueIds ?? []).filter((id) =>
+      availableProviderIds.includes(id),
+    );
+    return effective.length > 0 ? effective : availableProviderIds;
+  }, [selectedVenueIds, availableProviderIds]);
+
   // Fetch markets data
   // Market activity filtering is handled at the data layer in usePerpsMarkets
   const {
     markets: allMarkets,
+    catalog = [],
     isLoading: isLoadingMarkets,
     error,
   } = usePerpsMarkets({
     enablePolling,
     showZeroVolume,
     showZeroOpenInterest,
+    selectedProviderIds: effectiveVenueFilter,
   });
 
   // `usePerpsMarkets` is a cached REST snapshot with no continuous updates, so
@@ -220,18 +239,14 @@ export const usePerpsMarketListView = ({
   // Get Redux state
   const watchlistMarkets = useSelector(selectPerpsWatchlistMarkets);
   const recentlyViewedSymbols = useSelector(selectPerpsRecentlyViewedMarkets);
+  const defaultProvider =
+    useSelector(selectPerpsDefaultProvider) ?? 'hyperliquid';
+  const perpsControllerState = useSelector(selectPerpsControllerState);
   const savedSortPreference = useSelector(selectPerpsMarketFilterPreferences);
   const persistedListPreferences = useSelector(
     selectPerpsMarketListPreferences,
   );
   const dispatch = useDispatch();
-
-  // TAT-4407: venue filter state for the markets list. The effective filter is
-  // the saved selection ∩ available venues (never empty), and the trigger is
-  // only shown when more than one venue is available.
-  const effectiveVenueFilter = useSelector(selectEffectivePerpsVenueFilter);
-  const availableProviderIds = useSelector(selectAvailableProviderIds);
-  const isExchangeFilterVisible = availableProviderIds.length > 1;
 
   // The category and watchlist filters are mutually exclusive, so they live in
   // one state atom: callers change them through two separate setters within a
@@ -268,23 +283,6 @@ export const usePerpsMarketListView = ({
   // Mirrors `filters` so back-to-back setter calls in one handler read the
   // pending value rather than the one captured at render.
   const filtersRef = useRef(filters);
-
-  const handleExchangeFilterSave = useCallback(
-    (providerIds: PerpsProviderType[]) => {
-      if (providerIds.length === 0) {
-        // The reducer refuses an empty selection; never dispatch one.
-        return;
-      }
-      dispatch(
-        setPerpsMarketListPreferences({
-          marketTypeFilter: filtersRef.current.marketTypeFilter,
-          showFavoritesOnly: filtersRef.current.showFavoritesOnly,
-          selectedProviderIds: providerIds,
-        }),
-      );
-    },
-    [dispatch],
-  );
 
   const applyFilters = useCallback((next: MarketListFilters) => {
     filtersRef.current = next;
@@ -380,12 +378,8 @@ export const usePerpsMarketListView = ({
   // `filterMarketsByCategory`'s own 'new' bucket is the controller's concept
   // of uncategorised HIP-3 markets; mobile's "New" means markets listed
   // within the last 30 days instead (same criterion as the home "Recently
-  // added" rail and the "New" pill/badge gated by useHasNewMarkets — see
-  // `relatedMarkets.ts` for the same distinction). `listedAt` is only
-  // populated when the Terminal backend flag is on (see useHasNewMarkets); a
-  // caller that reaches this filter directly (e.g. a deep link or restored
-  // navigation state) while that flag is off will simply see an empty list
-  // rather than an error, since every market's `listedAt` will be undefined.
+  // added" rail and the "New" pill/badge from useHasNewMarkets — see
+  // `relatedMarkets.ts` for the same distinction).
   const marketTypeFilteredMarkets = useMemo(() => {
     if (marketTypeFilter === 'new') {
       return searchedMarkets.filter((market) =>
@@ -428,26 +422,57 @@ export const usePerpsMarketListView = ({
     [sortingHook],
   );
 
+  const isMarketWatchlisted = useCallback(
+    (market: PerpsMarketData) => {
+      if (!perpsControllerState) {
+        return false;
+      }
+      const row = market as PerpsMarketRow;
+      return selectIsWatchlistMarket(
+        perpsControllerState,
+        market.symbol,
+        market.marketKey,
+        row.venues,
+      );
+    },
+    [perpsControllerState],
+  );
+
   // Apply favorites filter if enabled
   const favoritesFilteredMarkets = useMemo(() => {
     if (!showFavoritesOnly) {
       return marketTypeFilteredMarkets;
     }
     return marketTypeFilteredMarkets.filter((market) =>
-      watchlistMarkets.includes(market.symbol),
+      isMarketWatchlisted(market),
     );
-  }, [marketTypeFilteredMarkets, showFavoritesOnly, watchlistMarkets]);
+  }, [marketTypeFilteredMarkets, showFavoritesOnly, isMarketWatchlisted]);
 
   // Full market objects for watchlisted symbols (unaffected by search/category filters)
+  // The raw venue catalog is the lookup source. Tests and any caller that
+  // only supplies grouped rows still resolve saved symbols against those rows.
+  const savedMarketCatalog = catalog.length > 0 ? catalog : allMarkets;
+
   const watchlistMarketObjects = useMemo(
-    () => allMarkets.filter((m) => watchlistMarkets.includes(m.symbol)),
-    [allMarkets, watchlistMarkets],
+    () =>
+      resolveSavedPerpsMarkets(
+        watchlistMarkets,
+        savedMarketCatalog,
+        defaultProvider,
+      ),
+    [defaultProvider, savedMarketCatalog, watchlistMarkets],
   );
 
   // Top suggested markets (excludes already-watchlisted) for the empty watchlist state
   const suggestedMarkets = useMemo(
-    () => getSuggestedWatchlistMarkets(allMarkets, watchlistMarkets),
-    [allMarkets, watchlistMarkets],
+    () =>
+      getSuggestedWatchlistMarkets(
+        allMarkets,
+        watchlistMarkets,
+        undefined,
+        isMarketWatchlisted,
+      ),
+    [allMarkets, watchlistMarkets, isMarketWatchlisted],
   );
 
   // Full market objects for recently viewed symbols, in newest-first order,
@@ -461,16 +486,10 @@ export const usePerpsMarketListView = ({
   // On the watchlist tab the rail is also intersected with the user's
   // watchlist so it only shows recently viewed markets that are favorited.
   const recentlyViewedMarketObjects = useMemo(() => {
-    const marketsBySymbol = new Map(allMarkets.map((m) => [m.symbol, m]));
-    const orderedMarkets = recentlyViewedSymbols.reduce<PerpsMarketData[]>(
-      (acc, symbol) => {
-        const market = marketsBySymbol.get(symbol);
-        if (market) {
-          acc.push(market);
-        }
-        return acc;
-      },
-      [],
+    const orderedMarkets = resolveSavedPerpsMarkets(
+      recentlyViewedSymbols,
+      savedMarketCatalog,
+      defaultProvider,
     );
     const categoryFiltered =
       marketTypeFilter === 'new'
@@ -482,16 +501,15 @@ export const usePerpsMarketListView = ({
     if (!showFavoritesOnly) {
       return categoryFiltered;
     }
-    return categoryFiltered.filter((market) =>
-      watchlistMarkets.includes(market.symbol),
-    );
+    return categoryFiltered.filter((market) => isMarketWatchlisted(market));
   }, [
-    allMarkets,
+    defaultProvider,
+    savedMarketCatalog,
     recentlyViewedSymbols,
     marketTypeFilter,
     now,
     showFavoritesOnly,
-    watchlistMarkets,
+    isMarketWatchlisted,
   ]);
 
   // Apply sorting to searched and favorites-filtered markets
@@ -519,7 +537,7 @@ export const usePerpsMarketListView = ({
       if (isRecentlyListed(market.listedAt, now)) {
         counts.new++;
       }
-      if (!market.isHip3) {
+      if (isCryptoMarket(market)) {
         counts.crypto++;
         // Memecoin overlaps with crypto — count independently so its pill
         // is not hidden when memecoin-tagged markets are present.
@@ -567,9 +585,9 @@ export const usePerpsMarketListView = ({
     isLoading: isLoadingMarkets,
     error,
     exchangeFilterState: {
-      isVisible: isExchangeFilterVisible,
+      isVisible: availableProviderIds.length > 1,
       selectedProviderIds: effectiveVenueFilter,
-      onSave: handleExchangeFilterSave,
+      onSave: setSelectedVenueIds,
       availableProviderIds,
     },
   };

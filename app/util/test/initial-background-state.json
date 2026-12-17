@@ -45,11 +45,6 @@
     "allNfts": {},
     "ignoredNfts": []
   },
-  "TokensController": {
-    "allTokens": {},
-    "allIgnoredTokens": {},
-    "allDetectedTokens": {}
-  },
   "DelegationController": {},
   "NetworkController": {
     "selectedNetworkClientId": "mainnet",
@@ -476,9 +471,11 @@
     "activeProvider": "hyperliquid",
     "defaultProvider": "hyperliquid",
     "effectiveProvider": null,
+    "exchangeAccountStatuses": {},
     "hasExplicitDefaultProviderSelection": false,
     "hasExplicitProviderSelection": false,
     "hasMigratedToMultiProvider": false,
+    "perpsAccess": null,
     "isTestnet": false,
     "initializationState": "uninitialized",
     "initializationError": null,
@@ -614,6 +611,7 @@
     "transactionData": {}
   },
   "ProfileMetricsController": {
+    "profileMetricsSyncStatus": "idle",
     "accountSourceBackfillEnqueued": false,
     "initialEnqueueCompleted": false,
     "proofBackfillEnqueued": false,
@@ -800,6 +798,9 @@
     "isUiOpen": false
   },
   "ComplianceController": {},
+  "VendorOnboardingController": {
+    "vendors": {}
+  },
   "KycController": {
     "email": null,
     "vendor": null,
@@ -954,7 +955,12 @@
     "selectedPaymentToken": null,
     "accountMeta": {}
   },
-  "CollectiblesController": {},
+  "CollectiblesController": {
+    "packPartner": {
+      "operations": {},
+      "sales": {}
+    }
+  },
   "QrSyncController": {
     "phase": "idle",
     "connectionStatus": "disconnected",
@@ -1033,6 +1039,10 @@
       }
     },
     "orders": []
+  },
+  "MfaRecoveryController": {
+    "lockId": null,
+    "pendingOperation": null
   },
   "MoneyAccountController": {
     "moneyAccounts": {},

@@ -1,11 +1,9 @@
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
 import { Share } from 'react-native';
-import { ToastContext } from '../../../../component-library/components/Toast';
-import { useTheme } from '../../../../util/theme';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import Engine from '../../../../core/Engine';
 import { PredictShareStatus } from '../constants/eventNames';
 import { strings } from '../../../../../locales/i18n';
-import { buildShareCopiedToastOptions } from './usePredictShare.utils';
 
 interface UsePredictShareParams {
   marketId?: string;
@@ -13,9 +11,6 @@ interface UsePredictShareParams {
 }
 
 const usePredictShare = ({ marketId, marketSlug }: UsePredictShareParams) => {
-  const { toastRef } = useContext(ToastContext);
-  const { colors } = useTheme();
-
   const handleSharePress = useCallback(async () => {
     Engine.context.PredictController.trackShareAction({
       status: PredictShareStatus.INITIATED,
@@ -43,12 +38,13 @@ const usePredictShare = ({ marketId, marketSlug }: UsePredictShareParams) => {
         if (
           result.activityType === 'com.apple.UIKit.activity.CopyToPasteboard'
         ) {
-          return toastRef?.current?.showToast(
-            buildShareCopiedToastOptions({
-              label: strings('predict.toasts.copied_to_clipboard'),
-              successColor: colors.success.default,
-            }),
-          );
+          toast({
+            title: strings('predict.toasts.copied_to_clipboard'),
+            severity: ToastSeverity.Success,
+            hasNoTimeout: false,
+            showCloseButton: false,
+          });
+          return;
         }
       } else {
         throw new Error('Failed to share');
@@ -60,7 +56,7 @@ const usePredictShare = ({ marketId, marketSlug }: UsePredictShareParams) => {
         marketSlug,
       });
     }
-  }, [colors.success.default, marketId, marketSlug, toastRef]);
+  }, [marketId, marketSlug]);
 
   return { handleSharePress };
 };

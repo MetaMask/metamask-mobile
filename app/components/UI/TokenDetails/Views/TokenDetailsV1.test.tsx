@@ -40,7 +40,7 @@ import { useSocialFeed } from '../../SocialFeed';
 import { mapFeedItem } from '../../SocialFeed/utils/mapFeedItem';
 import { TOKEN_HOLDERS_FIXTURE } from '../components/tabs/holders/tokenHolders.fixture';
 import type { SocialV1FeedPost } from '../../SocialFeed/types';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
@@ -90,7 +90,7 @@ const mockSelectors = ({
   };
 
   useSelector.mockImplementation((selector: unknown) => {
-    if (selector === selectIsSocialV1Enabled) {
+    if (selector === selectSocialLeaderboardEnabled) {
       return socialEnabled;
     }
     if (selector === selectMemecoinTdpV1TabConfigOrder) {
@@ -268,6 +268,12 @@ jest.mock('../hooks/useTokenPrice', () => ({
 // React Query, which the real hook needs a provider for.
 jest.mock('../hooks/useTokenMarketData', () => ({
   useTokenMarketData: () => ({ marketData: null, isLoading: false }),
+}));
+
+// The live quote reads the query cache. No case here asserts a streamed price.
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useMarketStats: () => [],
+  readLiveQuotes: () => [],
 }));
 
 const mockUseTokenAssetDetails = jest.fn(() => ({
@@ -1342,6 +1348,31 @@ describe('TokenDetailsV1', () => {
 
       expect(getByText('security:true')).toBeTruthy();
       expect(getByText('feed:false')).toBeTruthy();
+    });
+
+    it('keeps Feed and Holders on a stablecoin symbol', () => {
+      mockSelectors({
+        socialEnabled: true,
+        tabConfigOrder: ['feed', 'holders', 'overview', 'security'],
+      });
+      withHolders();
+
+      const { getAllByTestId, getByText } = render(
+        <TokenDetailsV1
+          token={{ ...baseToken, symbol: 'USDC' }}
+          variant={TokenDetailsVariant.Memecoin}
+        />,
+      );
+
+      expect(
+        getAllByTestId(TAB_BUTTON_TEST_IDS).map((tab) => tab.props.testID),
+      ).toStrictEqual([
+        'token-details-v1-tab-feed',
+        'token-details-v1-tab-holders',
+        'token-details-v1-tab-overview',
+        'token-details-v1-tab-security',
+      ]);
+      expect(getByText('feed:true')).toBeTruthy();
     });
 
     it('never renders a tab the config leaves out', () => {

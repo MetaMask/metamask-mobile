@@ -13,6 +13,8 @@ export interface PredictDepositNetwork {
   usdc: {
     address: PredictHex;
     symbol: 'USDC';
+    /** The token's name, as the wallet lists it. */
+    name: 'USD Coin';
     decimals: 6;
   };
 }
@@ -24,6 +26,7 @@ export const BASE_DEPOSIT_NETWORK: PredictDepositNetwork = {
   usdc: {
     address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
     symbol: 'USDC',
+    name: 'USD Coin',
     decimals: 6,
   },
 };
@@ -36,6 +39,7 @@ export const BASE_SEPOLIA_DEPOSIT_NETWORK: PredictDepositNetwork = {
   usdc: {
     address: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
     symbol: 'USDC',
+    name: 'USD Coin',
     decimals: 6,
   },
 };

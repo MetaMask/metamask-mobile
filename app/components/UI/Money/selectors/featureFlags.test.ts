@@ -1,6 +1,7 @@
 // eslint-disable-next-line import-x/no-namespace
 import * as remoteFeatureFlagModule from '../../../../util/remoteFeatureFlag';
 import {
+  DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG,
   selectMoneyAccountDebugEnabledFlag,
   selectMoneyAccountStatusPageEnabled,
   selectMoneyEnableActivityDetailsFlag,
@@ -24,6 +25,7 @@ import {
   selectMoneyCardFlipAnimationEnabledFlag,
   selectMoneyCardTiltAnimationEnabledFlag,
   selectMoneyParallaxAnimationEnabledFlag,
+  selectMoneyEarningsTabVisibilityConfig,
   selectMoneyVaultApyRemoteConfig,
   selectIsMoneyAssetOverviewBalanceCtaEnabledFlag,
   selectIsMoneyAssetOverviewFooterCtaEnabledFlag,
@@ -32,6 +34,7 @@ import {
   selectMoneyDepositCtaTokenAddresses,
 } from './featureFlags';
 import { DEFAULT_MONEY_CARD_ACTIVITY_CASHBACK_MULTISEND_CONTRACTS } from '../utils/accountsApi';
+import Logger from '../../../../util/Logger';
 
 jest.mock('../../../../core/Engine', () => ({
   context: {},
@@ -1405,6 +1408,100 @@ describe('selectMoneyParallaxAnimationEnabledFlag', () => {
   });
 });
 
+describe('selectMoneyEarningsTabVisibilityConfig', () => {
+  it('returns standard and premium tab visibility from remote config', () => {
+    const config = {
+      standard: {
+        earnings: true,
+        apy: false,
+        allocation: true,
+      },
+      premium: {
+        earnings: false,
+        apy: true,
+        allocation: false,
+      },
+    };
+    const state = createState({
+      earnMoneyEarningsTabVisibility: config,
+    });
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toEqual(config);
+  });
+
+  it('shows all tabs when remote config is absent', () => {
+    const state = createState();
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toBe(DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG);
+  });
+
+  it('falls back to all tabs when a vault config disables every tab', () => {
+    const loggerErrorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    const state = createState({
+      earnMoneyEarningsTabVisibility: {
+        standard: {
+          earnings: false,
+          apy: false,
+          allocation: false,
+        },
+        premium: {
+          earnings: true,
+          apy: true,
+          allocation: true,
+        },
+      },
+    });
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toBe(DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG);
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Invalid earnMoneyEarningsTabVisibility remote feature flag config',
+      }),
+    );
+    loggerErrorSpy.mockRestore();
+  });
+
+  it('reports malformed remote config and shows all tabs', () => {
+    const loggerErrorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    const state = createState({
+      earnMoneyEarningsTabVisibility: {
+        standard: {
+          earnings: true,
+          apy: 'false',
+          allocation: true,
+        },
+        premium: {
+          earnings: true,
+          apy: true,
+          allocation: true,
+        },
+      },
+    });
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toBe(DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG);
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Invalid earnMoneyEarningsTabVisibility remote feature flag config',
+      }),
+    );
+    loggerErrorSpy.mockRestore();
+  });
+});
+
 describe('selectMoneyVaultApyRemoteConfig', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -1599,6 +1696,21 @@ describe('selectMoneyVaultApyRemoteConfig', () => {
 
       expect(vaultApyOverride).toBeUndefined();
     });
+  });
+
+  it('parses the premium vault APY override and fallback', () => {
+    const state = createState({
+      earnMoneyVaultApyControl: {
+        premiumVaultApyOverride: 0.07,
+        premiumVaultApyFallback: '0.06',
+      },
+    });
+
+    const { premiumVaultApyOverride, premiumVaultApyFallback } =
+      selectMoneyVaultApyRemoteConfig(state as never);
+
+    expect(premiumVaultApyOverride).toBe(0.07);
+    expect(premiumVaultApyFallback).toBe(0.06);
   });
 });
 

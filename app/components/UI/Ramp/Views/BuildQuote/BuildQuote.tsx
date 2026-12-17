@@ -86,6 +86,7 @@ import { formatAmountWithLocaleSeparators } from '../../../Bridge/utils/formatAm
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import MicaDisclaimer from '../../components/MicaDisclaimer';
 const BAILED_ORDER_STATUSES = new Set<RampsOrderStatus>([
   RampsOrderStatus.Precreated,
   RampsOrderStatus.IdExpired,
@@ -421,7 +422,7 @@ function BuildQuote() {
   );
   const amountFontSize = getFontSizeForInputLength(amountDisplayString.length);
   const amountLineHeight = amountFontSize + 10;
-  const { styles } = useStyles(styleSheet, { amountFontSize });
+  const { styles } = useStyles(styleSheet, {});
 
   /*
    * Tracks RAMPS_SCREEN_VIEWED
@@ -899,7 +900,6 @@ function BuildQuote() {
                 containerStyle={styles.amountRow}
                 cursor={{
                   animated: amountAnimationEnabled,
-                  style: styles.cursor,
                   testID: BUILD_QUOTE_TEST_IDS.AMOUNT_CURSOR,
                 }}
                 fontFamily={FontFamily.Hero}
@@ -945,6 +945,11 @@ function BuildQuote() {
                 {embeddedCheckout.renderOverlay?.({
                   interactive: canContinue,
                 })}
+                {selectedQuote?.quote &&
+                'termsIds' in selectedQuote.quote &&
+                Array.isArray(selectedQuote.quote.termsIds) ? (
+                  <MicaDisclaimer termsIds={selectedQuote.quote.termsIds} />
+                ) : null}
                 {isEmbeddedCheckoutVisible ? null : (
                   <Button
                     variant={ButtonVariant.Primary}

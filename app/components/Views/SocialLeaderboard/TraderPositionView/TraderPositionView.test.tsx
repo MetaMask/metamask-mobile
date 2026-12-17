@@ -21,7 +21,6 @@ import { handleFetch } from '@metamask/controller-utils';
 import ClipboardManager from '../../../../core/ClipboardManager';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
-import { isSocialV1Treatment } from '../Onboarding/socialLeaderboardOnboardingNavigation';
 
 jest.mock('react-native-share', () => ({
   __esModule: true,
@@ -30,13 +29,6 @@ jest.mock('react-native-share', () => ({
   },
 }));
 jest.mock('../terms/socialTermsAcceptance');
-jest.mock('../Onboarding/socialLeaderboardOnboardingNavigation', () => ({
-  ...jest.requireActual('../Onboarding/socialLeaderboardOnboardingNavigation'),
-  isSocialV1Treatment: jest.fn(() => false),
-}));
-
-const mockIsSocialV1Treatment = jest.mocked(isSocialV1Treatment);
-
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockGetAssetImageUrl = jest.fn();
@@ -334,23 +326,21 @@ jest.mock('../../../../util/Logger', () => ({
   error: jest.fn(),
 }));
 
+const mockHasSocialV1Access = jest.fn(() => false);
 jest.mock(
   '../../../../selectors/featureFlagController/socialLeaderboard',
   () => ({
-    selectSocialLeaderboardEnabled: () => false,
+    ...jest.requireActual(
+      '../../../../selectors/featureFlagController/socialLeaderboard',
+    ),
+    selectSocialLeaderboardEnabled: () => mockHasSocialV1Access(),
     selectSocialLeaderboardPerpsEnabled: () =>
       mockSelectSocialLeaderboardPerpsEnabled(),
   }),
 );
 
-const mockHasSocialV1Access = jest.fn(() => false);
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual('../../../../selectors/featureFlagController/socialV1'),
-  selectHasSocialV1Access: () => mockHasSocialV1Access(),
-}));
-
 const mockEnsureSocialTermsAccepted = jest.fn(
-  (_onAccepted?: () => void) => true,
+  (_gate: unknown, _onAccepted?: () => void) => true,
 );
 jest.mock('../terms/useSocialTermsGate', () => ({
   useSocialTermsGate: () => ({
@@ -404,7 +394,6 @@ const makePerpAdapterBars = () =>
 describe('TraderPositionView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockIsSocialV1Treatment.mockReturnValue(false);
     mockHasSocialV1Access.mockReturnValue(false);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
@@ -721,23 +710,7 @@ describe('TraderPositionView', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('navigates to the trader profile when the trader name is pressed', () => {
-    renderWithProvider(<TraderPositionView />, { state: mockState });
-
-    fireEvent.press(
-      screen.getByTestId(TraderPositionViewSelectorsIDs.TRADER_NAME_LINK),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE, {
-      traderId: 'trader-1',
-      traderName: 'trader1',
-    });
-    expect(mockGoBack).not.toHaveBeenCalled();
-  });
-
-  it('navigates to the V1 profile when Social V1 treatment is on', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-
+  it('navigates to the V1 profile when the trader name is pressed', () => {
     renderWithProvider(<TraderPositionView />, { state: mockState });
 
     fireEvent.press(
@@ -1053,7 +1026,7 @@ describe('TraderPositionView', () => {
         Routes.PERPS.ROOT,
         expect.anything(),
       );
-      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][0]?.());
+      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][1]?.());
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
         screen: Routes.PERPS.MARKET_DETAILS,

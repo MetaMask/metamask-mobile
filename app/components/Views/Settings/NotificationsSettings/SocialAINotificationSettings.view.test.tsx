@@ -25,6 +25,7 @@ import {
   setupLeaderboardApiMock,
 } from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import { renderSocialAINotificationSettingsSection } from '../../../../../tests/component-view/renderers/socialLeaderboard';
+import { getSwitchValue } from '../../../../../tests/component-view/helpers/switch';
 import { describeForPlatforms } from '../../../../../tests/component-view/platform';
 // eslint-disable-next-line import-x/no-restricted-paths -- test ids live with the social preferences UI this settings section renders
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
@@ -57,13 +58,8 @@ const traderToggle = (traderId: string) =>
   NotificationPreferencesSelectorsIDs.TRADER_TOGGLE(traderId);
 
 /** iOS exposes `value`; Android exposes `on`. */
-const isSwitchOn = (testId: string): boolean => {
-  const props = screen.getByTestId(testId).props;
-  if (typeof props.on === 'boolean') {
-    return props.on;
-  }
-  return props.value === true;
-};
+const isSwitchOn = (testId: string): boolean =>
+  getSwitchValue(screen.getByTestId(testId));
 
 const isThresholdChecked = (amount: number): boolean =>
   screen.getByTestId(threshold(amount)).props.accessibilityState?.checked ===

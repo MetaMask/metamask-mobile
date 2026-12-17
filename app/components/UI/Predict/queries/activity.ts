@@ -2,6 +2,7 @@ import type { QueryFunctionContext } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import { PREDICT_ACTIVITY_PAGE_SIZE } from '../constants/transactions';
 import type { PredictActivityPage } from '../types';
+import { shouldRetryPredictQuery } from './retry';
 
 export const predictActivityKeys = {
   all: () => ['predict', 'activity'] as const,
@@ -33,4 +34,5 @@ export const predictActivityOptions = ({
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (lastPage: PredictActivityPage): string | undefined =>
     lastPage.nextCursor ?? undefined,
+  retry: shouldRetryPredictQuery,
 });

@@ -1,13 +1,12 @@
 # Canonical portfolio, Activity, and Venue catalog contract
 
-- **Status:** Proposed by PRED-1402. Rules marked _Proposed, needs product sign-off_ are recommended defaults, not agreements.
+- **Status:** Adopted in mobile (`types/`, `contracts/v1/portfolio.ts`, `PredictPortfolioService`, `portfolioQueries`, `usePortfolioSummary`, `contracts/v1/fixtures/portfolio-contract/`, and the Portfolio screen) and in the Kalshi Predict API. Rules marked _Proposed, needs product sign-off_ remain recommended defaults until product signs off.
 - **Scope:** Account-scoped Position, Portfolio Summary, and Activity reads, and the public Venue catalog.
-- **Venues:** Kalshi implements it in the Predict API now (PRED-1378, PRED-1380, PRED-1403). Polymarket implements the same contract in the Predict API under PRED-1356.
-- **Adoption:** PRED-1404 adopted it in mobile: `types/`, `contracts/v1/portfolio.ts`, `PredictPortfolioService` (including `getPortfolioSummary`), `portfolioQueries`, `usePortfolioSummary`, the fixtures in `contracts/v1/fixtures/portfolio-contract/`, and the Portfolio screen.
+- **Venues:** Kalshi implements this contract in the Predict API today. Polymarket implements the same contract in the Predict API under `PRED-1356`.
 
 ## Why
 
-The implemented portfolio types follow Kalshi's native model. `PredictFill` has no buy or sell direction. `PredictPosition` has `marketExposure` but no current value, cost basis, or unrealized PnL. Home position rows, the Home PnL row, BalanceBreakdown, the Portfolio screen, and Activity cannot reach parity with production Polymarket from those types.
+Prior to this contract, portfolio types followed Kalshi's native model with directionless fills and `marketExposure` instead of current value, cost basis, or unrealized PnL. Home position rows, the Home PnL row, BalanceBreakdown, the Portfolio screen, and Activity could not reach parity with production Polymarket from those types.
 
 This contract is shaped by those surfaces. Both Venues supply it from the Predict API. The backend absorbs each Venue's native model. Mobile never adopts a Venue's native semantics, and it never computes valuations or totals.
 
@@ -30,7 +29,7 @@ Legacy Polymarket is the parity target. PredictNext surfaces are listed where th
 | Home PnL row                           | `Predict/homeSection/PredictionsSection.tsx`, `utils/getPredictHomepageUnrealizedPnlRowState.ts`                                                                    | Unrealized PnL amount and percent over all open Positions                                                                                                    |
 | BalanceBreakdown slice                 | `Views/Homepage/BalanceBreakdown/hooks/slices/usePredictSlice.ts` via `UI/Predict/hooks/usePredictPortfolio.ts`                                                     | Portfolio value: available Balance + open Positions value + claimable value                                                                                  |
 | Legacy positions header and rows       | `UI/Predict/components/PredictPositionsViewHeader/`, `PredictPosition/`, `PredictPositionResolved/`, `PredictCryptoUpDownPositions/PredictCryptoUpDownPosition.tsx` | Available Balance, unrealized PnL amount and percent, open and resolved rows (current value, cost basis, PnL percent, won or lost), average price, Claim CTA |
-| PredictNext Portfolio screen           | `PredictNext/views/PredictPortfolio/internal/PortfolioSummaryCard.tsx`, `PortfolioPositionRow.tsx`, `PortfolioActivityRow.tsx`                                      | Balance, Position rows with Cash Out, Activity rows                                                                                                          |
+| PredictNext Portfolio screen           | `PredictNext/views/PredictPortfolio/internal/PortfolioSummaryCard.tsx`, `PortfolioPositionRow.tsx`, `PortfolioActivityRow.tsx`                                      | Available balance, Unrealized PnL, Position rows (tapping opens Event screen), Activity rows                                                                 |
 | Activity list rows                     | `PredictNext/activity/internal/legacy/usePredictActivityItems.ts`, `mapPredictActivity.ts`                                                                          | Shared kind, timestamp, USD amount and direction, Event title, image, stable identity                                                                        |
 | Activity details                       | `PredictNext/activity/internal/legacy/details/PredictProviderActivityDetails.tsx`                                                                                   | Title, outcome, image, amount, shares, price per share, net PnL on sells, payout and PnL on Settlements                                                      |
 | Rewards campaign rows                  | `UI/Rewards/components/Campaigns/PredictThePitchPositionRows.tsx`                                                                                                   | Data comes from the Rewards backend (`PredictThePitchPositionDto`). Only navigation to an Event couples to Predict.                                          |
@@ -115,9 +114,9 @@ interface PredictPosition {
 | `status`               | `open`: the Market's result is not determined. `claimable`: resolved, and the Venue requires a Claim to pay out. `settled`: resolved, and no user action is needed (payout is automatic or zero). Only advances: `open` → `claimable` or `settled`. | Never                                                     | Open and resolved sections, won or lost, Claim CTA    |
 | `shares`               | Decimal shares, exact, never rounded. Always greater than zero.                                                                                                                                                                                     | Never                                                     | Home rows, Portfolio rows, Cash Out                   |
 | `averagePrice`         | Fee-exclusive, average-cost execution price of the held shares.                                                                                                                                                                                     | The backend's Order ledger cannot account for the holding | Crypto up/down position row, Position detail          |
-| `costBasis`            | USD paid for the held shares, under the [fee](#open-decisions-for-product) and [PnL](#open-decisions-for-product) rules.                                                                                                                            | The backend's Order ledger cannot account for the holding | Home rows ("$X on Yes"), resolved rows (lost amount)  |
+| `costBasis`            | Fee-exclusive USD cost of the held shares: `averagePrice` × `shares`. Fees never enter PnL (see the [fee rule](#product-decisions)).                                                                                                                | The backend's Order ledger cannot account for the holding | Home rows ("$X on Yes"), resolved rows (lost amount)  |
 | `currentValue`         | USD. `open`: `shares` × best Bid of the held Outcome. Resolved: `shares` × the determined payout per share.                                                                                                                                         | No Bid, a stale Bid, or a disputed determination          | Home rows, Portfolio rows, resolved rows (won amount) |
-| `unrealizedPnl`        | `currentValue` − `costBasis`.                                                                                                                                                                                                                       | `currentValue` is absent                                  | Row PnL tone                                          |
+| `unrealizedPnl`        | `currentValue` − `costBasis`. Fees are excluded, so an unmoved price shows no loss.                                                                                                                                                                 | `currentValue` is absent                                  | Row PnL tone                                          |
 | `unrealizedPnlPercent` | `unrealizedPnl` / `costBasis` × 100.                                                                                                                                                                                                                | `currentValue` is absent, or `costBasis` is `0`           | Home rows, Portfolio rows, resolved rows              |
 | `context`              | [Shared catalog context](#shared-catalog-context).                                                                                                                                                                                                  | The Market is not in the canonical catalog                | Titles, images, navigation                            |
 
@@ -146,7 +145,7 @@ interface PredictPortfolioSummary {
 | `totalValue`           | `availableBalance` + `positionsValue` + `claimableValue`, summed after rounding so the identity holds exactly.                                                | Never                      | BalanceBreakdown, `usePredictPortfolioValue()` |
 | `unrealizedPnl`        | Σ (`currentValue` − `costBasis`) over `open` Positions that have a `currentValue`. `"0"` when there are none.                                                 | Never                      | Home PnL row, Portfolio header                 |
 | `unrealizedPnlPercent` | `unrealizedPnl` / Σ `costBasis` of the same Positions × 100.                                                                                                  | That cost-basis sum is `0` | Home PnL row, Portfolio header                 |
-| `asOf`                 | Backend time at which the Summary was computed. Every input was observed within the [freshness bound](#open-decisions-for-product) before it.                 | Never                      | Stale-data handling                            |
+| `asOf`                 | Backend time at which the Summary was computed. Every input was observed within the [freshness bound](#product-decisions) before it.                          | Never                      | Stale-data handling                            |
 | `complete`             | `true` only when every holding was traversed and every Position had a `currentValue`. When `false`, the sums cover only valued holdings and are lower bounds. | Never                      | Partial-value indicator                        |
 
 The Summary is computed server-side over all holdings, never from a loaded Positions page. Mobile never adds row values to build or check it.
@@ -186,20 +185,20 @@ interface PredictSettlementEntry extends PredictActivityEntryBase {
 type PredictActivityEntry = PredictTradeEntry | PredictSettlementEntry;
 ```
 
-| Field                      | Rule                                                                                                                                                                       | Optional when                                                     | Needed by                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------- |
-| `id`                       | Opaque and stable. Unique within `venueId` for the Predict User. `(venueId, id)` is the entry's identity. Mobile never parses it.                                          | Never                                                             | List keys, details lookup, shared item identity    |
-| `marketId`, `side`         | The traded or settled Outcome.                                                                                                                                             | Never                                                             | Outcome fallback copy                              |
-| `shares`                   | Trade: filled shares. Settlement: shares held at Settlement. Exact.                                                                                                        | Never                                                             | Details "shares bought/sold"                       |
-| `timestamp`                | Trade: time of the Order's last Fill. Settlement: Venue settlement time. Never defaulted to "now".                                                                         | Never                                                             | Row date, ordering                                 |
-| `action`                   | Authoritative Order Action from the backend's own Order records. Never inferred from a Venue Fill side.                                                                    | Never                                                             | Shared kind, row copy                              |
-| `price`                    | Fee-exclusive VWAP of the Order's Fills.                                                                                                                                   | Never                                                             | Details "price per share"                          |
-| `amount`                   | Balance movement. Buy: shares × price + fee (debit). Sell: shares × price − fee (credit). _Proposed, needs product sign-off._                                              | Never                                                             | Row amount, details amount                         |
-| `fee`                      | All fees charged for the Order's Fills. `"0"` when the Venue charged none.                                                                                                 | Never                                                             | Details                                            |
-| `realizedPnl` (trade)      | Sells only: `amount` − cost basis of the sold shares. Absent on buys. Kalshi always provides it on sells.                                                                  | Buys, or a sell whose cost basis the backend cannot establish     | Details "Net PnL" on sells                         |
-| `result`                   | The Market's result. `scalar` means a non-binary payout per share, such as a 50/50 resolution.                                                                             | Never                                                             | Won or lost copy                                   |
-| `proceeds`                 | USD credited by the Settlement. `"0"` for a losing Position.                                                                                                               | Never                                                             | Row amount, details hero                           |
-| `realizedPnl` (settlement) | `proceeds` − cost basis of the settled shares. Settlement fees are already accounted for in the cost basis, so they are never subtracted twice. Kalshi always provides it. | The backend cannot establish the cost basis of the settled shares | Details PnL. Details omit the PnL row when absent. |
+| Field                      | Rule                                                                                                                                                 | Optional when                                                     | Needed by                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------- |
+| `id`                       | Opaque and stable. Unique within `venueId` for the Predict User. `(venueId, id)` is the entry's identity. Mobile never parses it.                    | Never                                                             | List keys, details lookup, shared item identity    |
+| `marketId`, `side`         | The traded or settled Outcome.                                                                                                                       | Never                                                             | Outcome fallback copy                              |
+| `shares`                   | Trade: filled shares. Settlement: shares held at Settlement. Exact.                                                                                  | Never                                                             | Details "shares bought/sold"                       |
+| `timestamp`                | Trade: time of the Order's last Fill. Settlement: Venue settlement time. Never defaulted to "now".                                                   | Never                                                             | Row date, ordering                                 |
+| `action`                   | Authoritative Order Action from the backend's own Order records. Never inferred from a Venue Fill side.                                              | Never                                                             | Shared kind, row copy                              |
+| `price`                    | Fee-exclusive VWAP of the Order's Fills.                                                                                                             | Never                                                             | Details "price per share"                          |
+| `amount`                   | Balance movement. Buy: shares × price + fee (debit). Sell: shares × price − fee (credit). _Proposed, needs product sign-off._                        | Never                                                             | Row amount, details amount                         |
+| `fee`                      | All fees charged for the Order's Fills. `"0"` when the Venue charged none.                                                                           | Never                                                             | Details                                            |
+| `realizedPnl` (trade)      | Sells only: `amount` (net of the sell fee) − the fee-exclusive cost basis of the sold shares. Absent on buys. Kalshi always provides it on sells.    | Buys, or a sell whose cost basis the backend cannot establish     | Details "Net PnL" on sells                         |
+| `result`                   | The Market's result. `scalar` means a non-binary payout per share, such as a 50/50 resolution.                                                       | Never                                                             | Won or lost copy                                   |
+| `proceeds`                 | USD credited by the Settlement. `"0"` for a losing Position.                                                                                         | Never                                                             | Row amount, details hero                           |
+| `realizedPnl` (settlement) | `proceeds` − the fee-exclusive cost basis of the settled shares. Entry fees never enter it, so settling adds no fee step. Kalshi always provides it. | The backend cannot establish the cost basis of the settled shares | Details PnL. Details omit the PnL row when absent. |
 
 A Settlement is reported once per Market, for the side the Predict User **net** held: `|yes_count_fp − no_count_fp|` contracts. Those counts are lifetime acquisitions, not the quantity held at Settlement, so equal counts mean a flat Position and produce no entry. `market_result` names the winning side, which is often not the held one. Settlement entries carry no manual-Claim marker. PRED-1356 decides whether Polymarket needs one; it is not added speculatively.
 
@@ -233,13 +232,28 @@ interface PredictVenueCatalog {
   environment?: PredictVenueEnvironment;
   actions: readonly PredictVenueAction[];
   feeds: Readonly<Record<PredictFeedKey, PredictFeedId>>;
+  /** Optional on the wire; parsed to [] when absent. */
   categories: readonly PredictFeedKey[];
   searchSupported: boolean;
-  /** Optional on the wire (PRED-1525); parsed to [] when absent. */
+  /** Optional on the wire; parsed to [] when absent. */
   screens: readonly PredictVenueFeedScreen[];
-  /** Optional (PRED-1527); undefined when absent or unusable. */
+  /** Optional on the wire; undefined when absent or unusable. */
   home?: { sections: readonly PredictHomeSection[] };
+  /** Optional on the wire (PRED-1686); parsed to [] when absent. */
+  restrictions: readonly PredictVenueRestriction[];
 }
+
+/** `country` is ISO 3166-1 alpha-2 and `region` ISO 3166-2 (`US-UT`),
+ * upper case; a `region` starts with its `country`. `categories` are Event
+ * Category IDs, on deny rules only. */
+type PredictVenueRestriction =
+  | { effect: 'allow'; country: string }
+  | {
+      effect: 'deny';
+      country: string;
+      region?: string;
+      categories?: readonly string[];
+    };
 
 /** In display order; at most 8. `screen` names a Feed Screen in `screens`.
  * `title` and `limit` are optional (PRED-1606); `limit` is 1 to 10. */
@@ -278,14 +292,16 @@ type PredictHomeSection =
 | `categories`      | Home's Categories in display order, each a Feed key in `feeds`. A Category opens the Feed Screen whose `id` is its key.                                                                                   | Home's Category chips                                    |
 | `screens`         | The Feed Screens and their ordered tabs, each tab on a Feed key in `feeds`. Optional; absent means no Feed Screens.                                                                                       | Feed Screens, Category chips, Feed Screen deep links     |
 | `home`            | PredictNext Home's sections in display order, each reading Feed keys in `feeds`. Optional; absent means no Home sections.                                                                                 | PredictNext Home                                         |
+| `restrictions`    | Where the Venue can be traded, as allow and deny rules by country, optional region and, for deny rules, optional Event Categories. Optional; absent or empty means no location is blocked.                | Buy, Deposit and Account Setup guards, Home balance      |
 
-The catalog describes support only. It is distinct from rollout flags, Venue Status, eligibility, and Account Readiness. The backend still authorizes every write independently. Feed Screens carry server titles: mobile shows its localized copy for the screen and tab IDs it knows (`predict_next.feed_screens` in the locale files) and the server's `title` and `subtitle` for the rest, so a screen added on the server reads sensibly without a release.
+Apart from `restrictions`, the catalog describes support only. It is distinct from rollout flags, Venue Status, eligibility, and Account Readiness. `restrictions` is the one location input: `venueRestrictions/` applies it to the Predict User's `GeolocationController` location before Buy, Deposit and Account Setup (PRED-1687). The backend still authorizes every write independently. Feed Screens carry server titles: mobile shows its localized copy for the screen and tab IDs it knows (`predict_next.feed_screens` in the locale files) and the server's `title` and `subtitle` for the rest, so a screen added on the server reads sensibly without a release.
 
 PRED-1376 implements the client side:
 
 - **Vocabulary.** The Predict API owns the Feed-key vocabulary, as decided under PRED-1522. Since PRED-1526 mobile types `PredictFeedKey` as an open string and accepts any kebab-case key the API serves, so a Feed the API adds reaches mobile without a release. `PREDICT_VENUE_ACTIONS` stays a closed list: actions are not Feed keys.
 - **Mapping table.** `capabilities/surfaceFeedKeys.ts` maps Homepage slots and Explore tabs to keys. PredictNext Home is not in it: since PRED-1528 Home renders the parsed `home` sections in catalog order, each with its existing component, and each header opens the section's `screen` while `screens` has it. Feed Screens and their tabs are not in it: `navigation/feedScreens.ts` looks them up in the parsed `screens`, and a Feed Screen route or deep link names a screen ID the screen resolves against the catalog once it loads, showing its unavailable state when the catalog lacks it. A Rewards campaign's Venue is decided by `campaigns/campaignVenues.ts`, not by a Feed key.
-- **Parsing.** `parsePredictVenueCatalog` (`contracts/v1/venueCatalog.ts`) drops unknown actions and fields. A malformed `venueId`, `environment`, `actions`, `feeds` object or `searchSupported`, or another Venue's `venueId`, rejects the whole catalog; when `environment` is omitted on the wire, it remains `undefined` so browsing, trading, portfolio, and search stay available while deposits remain disabled until an explicit `environment` is served. Single entries never reject the catalog: each is dropped and logged (`Logger.log`) and the rest kept. That covers a `feeds` entry whose key is not kebab-case or that has no Feed ID; a Category that is not a string, not a Feed key in `feeds`, or a repeat (and a `categories` that is not an array); and a Feed Screen that is malformed, repeats an earlier ID, or has no usable tab, or a tab that is malformed, repeats an ID within its screen, or names a Feed key missing from `feeds` (and a `screens` that is not an array). Home is parsed the same way, because the API will add section kinds and fields after a build ships: a section that is malformed, of an unknown kind, reads a Feed key missing from `feeds`, repeats an earlier ID (or is a second Trending or Categories), comes after the eighth kept section, or would take Home past eight distinct Feed reads is dropped and logged; a Trending source missing from `feeds` or repeated is dropped and the section kept; a `screen` missing from `screens` is kept and the header opens nothing. An optional field that is unusable is dropped and logged, and its section or screen kept: a Trending `title`, or a Feed Screen `subtitle` or `icon`, that is not a non-empty string, or a Trending or preview `limit` that is not an integer. An integer `limit` outside 1 to 10 is clamped into that range. A `home` that is not an object with a `sections` array is dropped and logged, and Home then shows Balance, the Portfolio actions and its unavailable state.
+- **Parsing.** `parsePredictVenueCatalog` (`contracts/v1/venueCatalog.ts`) drops unknown actions and fields. A malformed `venueId`, `environment`, `actions`, `feeds` object or `searchSupported`, or another Venue's `venueId`, rejects the whole catalog; when `environment` is omitted on the wire, it remains `undefined` so browsing, trading, portfolio, and search stay available while deposits remain disabled until an explicit `environment` is served. Single entries never reject the catalog: each is dropped and logged (`Logger.log`) and the rest kept. That covers a `feeds` entry whose key is not kebab-case or that has no Feed ID; a Category that is not a string, not a Feed key in `feeds`, or a repeat (and a `categories` that is not an array); and a Feed Screen that is malformed, repeats an earlier ID, or has no usable tab, or a tab that is malformed, repeats an ID within its screen, or names a Feed key missing from `feeds` (and a `screens` that is not an array). Home is parsed the same way, because the API will add section kinds and fields after a build ships: a section that is malformed, of an unknown kind, reads a Feed key missing from `feeds`, repeats an earlier ID (or is a second Trending or Categories), comes after the eighth kept section, or would take Home past eight distinct Feed reads is dropped and logged; a Trending source missing from `feeds` or repeated is dropped and the section kept; a `screen` missing from `screens` is kept and the header opens nothing. An optional field that is unusable is dropped and logged, and its section or screen kept: a Trending `title`, or a Feed Screen `subtitle` or `icon`, that is not a non-empty string, or a Trending or preview `limit` that is not an integer. An integer `limit` outside 1 to 10 is clamped into that range. A `home` that is not an object with a `sections` array is dropped and logged, and Home then shows Balance, the Portfolio actions and its unavailable state. A restriction rule mobile can't read is dropped whole and logged and the other rules kept: an unknown `effect` or any field mobile doesn't know (every optional field narrows a deny rule, so a rule read without one would block more), a `country` or `region` that is not upper-case ISO, a `region` outside its `country`, a `region` or `categories` on an allow rule, or empty or non-string `categories` (and a `restrictions` that is not an array). When an allow rule is dropped, every allow rule is, because the others would shrink the allowed area; deny rules still apply. Dropping can only open the Venue wider; with no allow rule left, every location passes. The rules and these cases follow va-mmcx-predict-api `docs/VENUE_RESTRICTIONS.md`, and `venueRestrictionCases.test.ts` runs its shared `venue-restriction-cases.json` (copied to `contracts/v1/fixtures/`) through the parser and the evaluator.
+- **Location rules.** `evaluateVenueRestrictions` (`venueRestrictions/`) applies the rules to one location and one Event Category: with any allow rule, the location must match one or the whole Venue is blocked; a matching deny rule blocks the whole Venue, or only the Categories it lists; deny wins over allow. A rule matches when the countries are equal and, if it has a `region`, the regions are equal. The location comes from `GeolocationController`'s `country` and `region` (`UT` becomes `US-UT`), with its `location` code as a fallback. Like the legacy Polymarket eligibility check, it is fetched again, bypassing the cache, when the first rule reader mounts and whenever the app returns to the foreground, at most once a minute; the last known location stays while a fetch runs or fails. An unknown location, or a catalog that has not loaded, blocks nothing. The guards check the Venue being traded, not the one resolved by country. A whole-Venue block opens the unavailable sheet in place of Buy, Deposit and Account Setup, shows "Not available in your region" in place of Home's balance, and sends `Predict Blocked` once per attempt. A Category block opens the sheet in place of a Buy of an Event in that Category, naming the Category ("Crypto markets on Kalshi aren't available in your region"). Cash Out, Claim and Withdraw are never blocked.
 - **Sources.** Polymarket is static client config (`config/venueCatalogs.ts`) until PRED-1356. Kalshi is read through `PredictMarketDataService:getVenueCatalog`, whose adapter method calls `GET /v1/venues/{venueId}/catalog`; there is no bundled Kalshi catalog in production. The deployment's `actions` are authoritative, including `withdraw`, which the API advertises only while its withdrawals fence serves the route. `KALSHI_STATIC_VENUE_CATALOG` (`contracts/v1/fixtures/kalshiVenueCatalog.ts`) is a test fixture only.
 - **Failure.** `useVenueCapabilities` re-validates every catalog. A failed refresh keeps the last valid catalog. With no valid catalog, the result is `loading` or `unavailable` and enables no action, Feed, or search; there is no fallback to the bundled catalog or to another Venue. The Order flow refuses to open an action the Venue does not list.
 
@@ -393,7 +409,7 @@ Balance, Positions, Activity, Summary, and catalog fail independently on the bac
 
 ## OpenAPI diff
 
-Against the served dev contract (`https://predict-api.dev-api.cx.metamask.io/docs-json`, `v0.0.0`), which matches the backend source at `va-mmcx-predict-api@594bba7`. The patterns for `PredictAmount`, `PredictSignedAmount`, and `PredictDecimal` are unchanged. `PredictSignedPercent` reuses the signed-amount pattern.
+Summary of the OpenAPI changes relative to the pre-contract Predict API schema. `PredictAmount`, `PredictSignedAmount`, and `PredictDecimal` patterns are unchanged, and `PredictSignedPercent` reuses the signed-amount pattern.
 
 ```diff
  paths:
@@ -466,17 +482,17 @@ The backend's own records are the Venue Account's order ledger. A MetaMask ISV s
 
 ### Position (PRED-1378)
 
-| Field                                   | Derivation                                                                                                                                                                                                                                                                                                  |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `marketId`, `side`, `shares`            | `GET /portfolio/positions?count_filter=position`: `ticker`, the sign of `position_fp`, and its absolute value, as today. All pages are traversed.                                                                                                                                                           |
-| `status`                                | The catalog Market lifecycle: `initialized`, `active`, `inactive`, or `closed` → `open`. `determined`, `disputed`, `amended`, or `finalized` → `settled`. Never `claimable`.                                                                                                                                |
-| `averagePrice`, `costBasis`             | Average cost of the held contracts, replayed from `OrderOperation` rows (`filledContracts`, `averageFillPrice`, `fee`) in execution order: buys add cost including fees, and sells remove cost pro rata. Cross-check against `market_exposure_dollars` (_verify_ whether it is fee-exclusive average cost). |
-| `currentValue` (`open`)                 | `shares` × the held side's best Bid, read at request time for held tickers with one batched `GET /markets?tickers=…` (_verify_). The catalog quote may be used instead when its `quote_observed_at` is within the freshness bound. Never `market_exposure_dollars`.                                         |
-| `currentValue` (resolved)               | `shares` × the payout per share: 1 for the result side, 0 for the other, or `settlement_value` for `scalar`. Absent while `disputed`.                                                                                                                                                                       |
-| `unrealizedPnl`, `unrealizedPnlPercent` | Computed from the unrounded values above, then rounded.                                                                                                                                                                                                                                                     |
-| `openedAt` (internal keyset)            | Execution time of the first `OrderOperation` Fill since the held contracts were last zero, from the same ledger. Persisted with the ledger.                                                                                                                                                                 |
-| `sort=value`                            | Same traversal and valuation as the Summary, sorted, then cut to `limit`.                                                                                                                                                                                                                                   |
-| `context`                               | `PortfolioEnrichmentService`, extended to return the Market image with an Event image fallback.                                                                                                                                                                                                             |
+| Field                                   | Derivation                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marketId`, `side`, `shares`            | `GET /portfolio/positions?count_filter=position`: `ticker`, the sign of `position_fp`, and its absolute value, as today. All pages are traversed.                                                                                                                                                                                                                            |
+| `status`                                | The catalog Market lifecycle: `initialized`, `active`, `inactive`, or `closed` → `open`. `determined`, `disputed`, `amended`, or `finalized` → `settled`. Never `claimable`.                                                                                                                                                                                                 |
+| `averagePrice`, `costBasis`             | Average cost of the held contracts, replayed from `OrderOperation` rows (`filledContracts`, `averageFillPrice`) in execution order: buys add their fee-exclusive cost, `filledContracts` × `averageFillPrice`, and sells remove cost pro rata. Fees are never part of it. Cross-check against `market_exposure_dollars` (_verify_ whether it is fee-exclusive average cost). |
+| `currentValue` (`open`)                 | `shares` × the held side's best Bid, read at request time for held tickers with one batched `GET /markets?tickers=…` (_verify_). The catalog quote may be used instead when its `quote_observed_at` is within the freshness bound. Never `market_exposure_dollars`.                                                                                                          |
+| `currentValue` (resolved)               | `shares` × the payout per share: 1 for the result side, 0 for the other, or `settlement_value` for `scalar`. Absent while `disputed`.                                                                                                                                                                                                                                        |
+| `unrealizedPnl`, `unrealizedPnlPercent` | Computed from the unrounded values above, then rounded.                                                                                                                                                                                                                                                                                                                      |
+| `openedAt` (internal keyset)            | Execution time of the first `OrderOperation` Fill since the held contracts were last zero, from the same ledger. Persisted with the ledger.                                                                                                                                                                                                                                  |
+| `sort=value`                            | Same traversal and valuation as the Summary, sorted, then cut to `limit`.                                                                                                                                                                                                                                                                                                    |
+| `context`                               | `PortfolioEnrichmentService`, extended to return the Market image with an Event image fallback.                                                                                                                                                                                                                                                                              |
 
 ### Portfolio Summary (PRED-1378)
 
@@ -490,20 +506,20 @@ The backend's own records are the Venue Account's order ledger. A MetaMask ISV s
 
 ### Activity (PRED-1380)
 
-| Field                    | Derivation                                                                                                                                                                                                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Trade source             | `OrderOperation` rows for the Venue Account with `filledContracts` > 0 (`filled`, `partially_filled`). Kalshi Fills (`GET /portfolio/fills`) only reconcile: a Fill whose `order_id` matches no operation is excluded and alerted on.                            |
-| `id`                     | `OrderOperation.id`.                                                                                                                                                                                                                                             |
-| `action`, `side`         | `OrderOperation.action` and `.side`, bound at preview and commit. Never `outcome_side` or the deprecated Fill `action` and `side`.                                                                                                                               |
-| `shares`, `price`, `fee` | `filledContracts`, `averageFillPrice`, `fee`.                                                                                                                                                                                                                    |
-| `amount`                 | Buy: `actualSpend`. Sell: `netProceeds`.                                                                                                                                                                                                                         |
-| `realizedPnl` (sell)     | `netProceeds` − the average cost of the sold contracts from the same ledger as Positions. Always present, because the ledger covers every execution.                                                                                                             |
-| `timestamp`              | Time of the Order's last Fill. Needs a new persisted execution time, because `resolvedAt` is the backend's observation time.                                                                                                                                     |
-| Settlement source        | `GET /portfolio/settlements`. One entry per Market, for the net held side: `                                                                                                                                                                                     | yes_count_fp − no_count_fp | ` contracts, attributed to the side the counts favour. Both counts are lifetime acquisitions. Flat settlements are excluded. |
-| Settlement `id`          | Deterministic from `ticker`, side, and `settled_time`.                                                                                                                                                                                                           |
-| `result`, `proceeds`     | `market_result`. `revenue` in cents → dollars, attributed to the result side.                                                                                                                                                                                    |
-| Settlement `realizedPnl` | `proceeds` − the ledger cost basis of the settled contracts. `fee_cost` is the market's **trading** fees, already inside that cost basis, and is never subtracted again. Always present. `yes_total_cost_dollars` and `no_total_cost_dollars` are a cross-check. |
-| Pagination               | Merge trades (a database keyset) and Settlements (upstream, bounded by `max_ts` at the cursor timestamp, _verify_) per page. This removes the five-upstream-page bound and the "cursor aged out" early end in `kalshi-activity.service.ts`.                      |
+| Field                    | Derivation                                                                                                                                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trade source             | `OrderOperation` rows for the Venue Account with `filledContracts` > 0 (`filled`, `partially_filled`). Kalshi Fills (`GET /portfolio/fills`) only reconcile: a Fill whose `order_id` matches no operation is excluded and alerted on.                      |
+| `id`                     | `OrderOperation.id`.                                                                                                                                                                                                                                       |
+| `action`, `side`         | `OrderOperation.action` and `.side`, bound at preview and commit. Never `outcome_side` or the deprecated Fill `action` and `side`.                                                                                                                         |
+| `shares`, `price`, `fee` | `filledContracts`, `averageFillPrice`, `fee`.                                                                                                                                                                                                              |
+| `amount`                 | Buy: `actualSpend`. Sell: `netProceeds`.                                                                                                                                                                                                                   |
+| `realizedPnl` (sell)     | `netProceeds` − the fee-exclusive average cost of the sold contracts from the same ledger as Positions. Always present, because the ledger covers every execution.                                                                                         |
+| `timestamp`              | Time of the Order's last Fill. Needs a new persisted execution time, because `resolvedAt` is the backend's observation time.                                                                                                                               |
+| Settlement source        | `GET /portfolio/settlements`. One entry per Market, for the net held side: `abs(yes_count_fp - no_count_fp)` contracts, attributed to the side the counts favour. Both counts are lifetime acquisitions. Flat settlements are excluded.                    |
+| Settlement `id`          | Deterministic from `ticker`, side, and `settled_time`.                                                                                                                                                                                                     |
+| `result`, `proceeds`     | `market_result`. `revenue` in cents → dollars, attributed to the result side.                                                                                                                                                                              |
+| Settlement `realizedPnl` | `proceeds` − the ledger's fee-exclusive cost basis of the settled contracts. `fee_cost` is the market's **trading** fees; fees never enter PnL, so it is not read. Always present. `yes_total_cost_dollars` and `no_total_cost_dollars` are a cross-check. |
+| Pagination               | Merge trades (a database keyset) and Settlements (upstream, bounded by `max_ts` at the cursor timestamp, _verify_) per page. This removes the five-upstream-page bound and the "cursor aged out" early end in `kalshi-activity.service.ts`.                |
 
 ## Polymarket feasibility (PRED-1356)
 
@@ -514,7 +530,7 @@ The Polymarket backend adapter supplies every field from upstream records, not f
 | Position `marketId`, `side`                   | Gamma Market and condition ID, CLOB token ID                                                                                                             | Custom outcomes have no authoritative Yes/No mapping. Identifier meanings differ across mappers.                                                                                               |
 | `shares`                                      | Data API `/v2/positions` `current_size`                                                                                                                  | JSON numbers. Convert to exact decimal strings.                                                                                                                                                |
 | `averagePrice`                                | `/v2/positions` `avg_price`                                                                                                                              | Confirm it is fee-exclusive.                                                                                                                                                                   |
-| `costBasis`                                   | `entry_cost_usdc`, plus MetaMask fee-collection records for entry fees                                                                                   | MetaMask fees are separate transfers, not in the Data API. Needs a fee ledger keyed by Order.                                                                                                  |
+| `costBasis`                                   | `/v2/positions` `entry_cost_usdc`                                                                                                                        | Confirm it excludes the Polymarket market fee. MetaMask fees are separate transfers, so they are rightly not in it.                                                                            |
 | `currentValue` (`open`)                       | CLOB best Bid per token, batched                                                                                                                         | `current_price` is a Displayed Probability, not a Bid. The legacy mapper turns a missing price into `0`. Batch limits for large portfolios.                                                    |
 | `status`, resolved `currentValue`             | Market resolution and payout (UMA or CTF payout) joined with `/v2/positions` status (`OPEN`, `REDEEMABLE`, `REDEEMABLE_LOST`)                            | `redeemable` flips before `current_price` pins to the payout (see `getPredictPositionStatus`). Status must come from the resolution payout, not from PnL heuristics.                           |
 | Positions keyset `openedAt`                   | Earliest `TRADE` row for the token since its size was last zero, else the backend's persisted first-observed time                                        | Needs trade history or a persisted observation. Must never be recomputed from `/v2/positions` fields that change.                                                                              |
@@ -545,28 +561,29 @@ The Polymarket backend adapter supplies every field from upstream records, not f
 - `status` is `success`, because canonical Activity contains only executed Trades and completed Settlements.
 - `hash` carries the canonical `id`, not a transaction hash.
 - `predictionSettled` items also carry `outcomeLabel`, `marketQuestion`, `side`, `result`, `shares` and `realizedPnl` (when present) as plain decimal strings, so the details screen renders a Settlement without a lookup.
+- `predictionPlaced` and `predictionCashedOut` items from the canonical mapper also carry `outcomeLabel` and `marketQuestion` (absent when there is no catalog context), `side`, `price`, `shares`, and `realizedPnl` (sells, when present) as plain strings, so the Trade details template renders the item without its own Activity lookup. Because the Activity list passes only `chainId` and `txIdentifier` and the shared details resolver does not look at Predict rows, opening a Kalshi row still enables `useNextActivityEntry` and can trigger a refresh on the shared Activity query even with a warm cache. Legacy Polymarket rows omit those fields and keep their own details source. The fields are `PredictTradeExtras` in `app/util/activity-adapters/types.ts`.
 - Shared `ActivityItem` requires a CAIP-2 `chainId`. Kalshi has no chain, and a Polygon ID must not be fabricated. Kalshi items use the venue constant `KALSHI_VENUE_CHAIN_ID` (`kalshi:mainnet`) from `app/util/activity-adapters`, which only keys the details source. Rows hide the network badge for `prediction*` kinds, and only `eip155:` chains get a hex chain ID or a transaction fetch.
 - `predictionSettled` comes from `@metamask/client-utils` (added in `3.1.0`, MetaMask/core#11169) with the same item shape as the other prediction kinds. Mobile declared it locally from PRED-1405 until PRED-1420 bumped client-utils and deleted the local entry. The settlement fields above (`PredictSettlementExtras`) and `KALSHI_VENUE_CHAIN_ID` stay mobile-only in `app/util/activity-adapters/types.ts`.
 
-## Open decisions for product
+## Product decisions
 
-Each default is _Proposed, needs product sign-off_. Implementation proceeds on the default and changes only if product decides otherwise.
+Rows marked **Decided** are signed off by product. Every other default is _Proposed, needs product sign-off_; implementation proceeds on the default and changes only if product decides otherwise.
 
-| Decision                  | Proposed default                                                                                                                                                                                                                                                                           | Alternative and parity note                                                                                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fee inclusion             | `costBasis` includes entry fees. `averagePrice` excludes them. `currentValue` is gross of exit fees. Trade `amount` is the Balance movement, so it includes the fee. `realizedPnl` is net of all fees.                                                                                     | Legacy Home rows subtract an estimated exit fee from value when fee collection is on. Netting exit fees would make the value depend on fee schedules. Cash Out preview stays authoritative. |
-| Rounding                  | Money is returned with at most two decimal places, rounded half up from exact intermediate values. Percentages use 2 decimals. Prices keep Venue precision (at most 4 decimals). Shares are exact. Aggregates are computed before rounding. `totalValue` is the sum of rounded components. | Row values can differ from Summary sums by a few cents. Display thresholds, such as legacy hiding PnL under $0.01, stay presentation rules.                                                 |
-| Stale quotes              | A Bid used for valuation must have been observed within 60 seconds of `asOf`. Otherwise `currentValue` is absent and `complete` is `false`. Mobile does not revalue from streamed quotes.                                                                                                  | Legacy Home revalues from live prices. A longer bound means fewer upstream reads but older values.                                                                                          |
-| Missing liquidity         | Mark at the best Bid regardless of depth, with no book walk. No Bid means `currentValue` is absent, never zero.                                                                                                                                                                            | Depth-walked liquidation value is more honest for large Positions but costs a book read per Position. Legacy uses a Displayed Probability, which overstates illiquid Positions.             |
-| PnL definitions           | Average-cost method. Unrealized PnL = `currentValue` − `costBasis`, and the percent is relative to `costBasis`. The Summary's unrealized PnL covers `open` Positions only. Realized PnL is reported per sell and per Settlement. There is no lifetime realized-PnL total.                  | Legacy Home uses Polymarket's `/v2/user-pnl` series for the amount and Position sums for the percent. FIFO is the main alternative cost method.                                             |
-| Positions list order      | The Portfolio screen and legacy sections list Positions by status, then newest first. Only Home position rows read value order, as an unpaginated top N.                                                                                                                                   | Legacy lists sort by current value throughout. Paginated value order needs snapshot cursors (see [Read Positions](#read-positions)).                                                        |
-| Incomplete Summary        | Show `totalValue` with a partial indicator when `complete` is `false`. BalanceBreakdown includes it.                                                                                                                                                                                       | Hide the total. Legacy shows a silently truncated total.                                                                                                                                    |
-| Losing Settlements        | Show Settlements with zero `proceeds` when the Predict User held shares.                                                                                                                                                                                                                   | Legacy Polymarket excludes lost redemptions. Kalshi losses would then never appear in Activity.                                                                                             |
-| Values that may be absent | Only `currentValue`, `unrealizedPnl`, `unrealizedPnlPercent`, `realizedPnl` on sells and Settlements, and `context`, under the rules above.                                                                                                                                                | Anything else absent is a backend error, not a display state.                                                                                                                               |
+| Decision                  | Default                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Alternative and parity note                                                                                                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fee inclusion             | **Decided (PRED-1722, PRED-1723): fees never enter PnL, on any Venue.** `costBasis` and `averagePrice` exclude them, so unrealized PnL, a resolved Position's PnL and Settlement `realizedPnl` all measure against the fee-exclusive cost. Sell `realizedPnl` uses `amount`, the proceeds actually credited, so only the sell's own fee reduces it. `currentValue` is gross of exit fees. Trade `amount` is the Balance movement and includes the fee, which `fee` shows. | Rejected: netting entry fees into realized PnL steps PnL down by them at Settlement (about −40% at 3¢), and Polymarket has no per-Order record of MetaMask fees to match it. Matches Polymarket's own app. Cash Out preview stays authoritative. |
+| Rounding                  | Money is returned with at most two decimal places, rounded half up from exact intermediate values. Percentages use 2 decimals. Prices keep Venue precision (at most 4 decimals). Shares are exact. Aggregates are computed before rounding. `totalValue` is the sum of rounded components.                                                                                                                                                                                | Row values can differ from Summary sums by a few cents. Display thresholds, such as legacy hiding PnL under $0.01, stay presentation rules.                                                                                                      |
+| Stale quotes              | A Bid used for valuation must have been observed within 60 seconds of `asOf`. Otherwise `currentValue` is absent and `complete` is `false`. Mobile does not revalue from streamed quotes.                                                                                                                                                                                                                                                                                 | Legacy Home revalues from live prices. A longer bound means fewer upstream reads but older values.                                                                                                                                               |
+| Missing liquidity         | Mark at the best Bid regardless of depth, with no book walk. No Bid means `currentValue` is absent, never zero.                                                                                                                                                                                                                                                                                                                                                           | Depth-walked liquidation value is more honest for large Positions but costs a book read per Position. Legacy uses a Displayed Probability, which overstates illiquid Positions.                                                                  |
+| PnL definitions           | Average-cost method. Unrealized PnL = `currentValue` − `costBasis`, and the percent is relative to `costBasis`. The Summary's unrealized PnL covers `open` Positions only. Realized PnL is reported per sell and per Settlement. There is no lifetime realized-PnL total.                                                                                                                                                                                                 | Legacy Home uses Polymarket's `/v2/user-pnl` series for the amount and Position sums for the percent. FIFO is the main alternative cost method.                                                                                                  |
+| Positions list order      | The Portfolio screen and legacy sections list Positions by status, then newest first. Only Home position rows read value order, as an unpaginated top N.                                                                                                                                                                                                                                                                                                                  | Legacy lists sort by current value throughout. Paginated value order needs snapshot cursors (see [Read Positions](#read-positions)).                                                                                                             |
+| Incomplete Summary        | Show `totalValue` with a partial indicator when `complete` is `false`. BalanceBreakdown includes it.                                                                                                                                                                                                                                                                                                                                                                      | Hide the total. Legacy shows a silently truncated total.                                                                                                                                                                                         |
+| Losing Settlements        | Show Settlements with zero `proceeds` when the Predict User held shares.                                                                                                                                                                                                                                                                                                                                                                                                  | Legacy Polymarket excludes lost redemptions. Kalshi losses would then never appear in Activity.                                                                                                                                                  |
+| Values that may be absent | Only `currentValue`, `unrealizedPnl`, `unrealizedPnlPercent`, `realizedPnl` on sells and Settlements, and `context`, under the rules above.                                                                                                                                                                                                                                                                                                                               | Anything else absent is a backend error, not a display state.                                                                                                                                                                                    |
 
 ## Examples
 
-These payloads are synthetic. PRED-1404 turns them into contract fixtures. Mobile parsers must accept them, and backend tests must produce them.
+These payloads are synthetic. Contract tests verify them through the fixtures in `contracts/v1/fixtures/portfolio-contract/`, and backend tests must produce matching shapes.
 
 ### Multi-page holdings with a complete Summary
 
@@ -585,10 +602,10 @@ Both `open` Positions come first, newest first, then the `settled` one.
       "status": "open",
       "shares": "40",
       "averagePrice": "0.55",
-      "costBasis": "22.62",
+      "costBasis": "22.00",
       "currentValue": "24.40",
-      "unrealizedPnl": "1.78",
-      "unrealizedPnlPercent": "7.85",
+      "unrealizedPnl": "2.40",
+      "unrealizedPnlPercent": "10.91",
       "context": {
         "eventId": "KXNFLGAME-26OCT25KCBUF",
         "eventTitle": "Kansas City at Buffalo",
@@ -604,10 +621,10 @@ Both `open` Positions come first, newest first, then the `settled` one.
       "status": "open",
       "shares": "12",
       "averagePrice": "0.38",
-      "costBasis": "4.74",
+      "costBasis": "4.56",
       "currentValue": "3.60",
-      "unrealizedPnl": "-1.14",
-      "unrealizedPnlPercent": "-24.05",
+      "unrealizedPnl": "-0.96",
+      "unrealizedPnlPercent": "-21.05",
       "context": {
         "eventId": "KXNCAAFGAME-25OCT25PSUOSU",
         "eventTitle": "Penn State at Ohio State",
@@ -633,10 +650,10 @@ Both `open` Positions come first, newest first, then the `settled` one.
       "status": "settled",
       "shares": "5",
       "averagePrice": "0.62",
-      "costBasis": "3.22",
+      "costBasis": "3.10",
       "currentValue": "5.00",
-      "unrealizedPnl": "1.78",
-      "unrealizedPnlPercent": "55.28",
+      "unrealizedPnl": "1.90",
+      "unrealizedPnlPercent": "61.29",
       "context": {
         "eventId": "KXNFLGAME-19OCT25LVKC",
         "eventTitle": "Las Vegas at Kansas City",
@@ -663,10 +680,10 @@ Home reads the top open Positions by value in one unpaginated read. The response
       "status": "open",
       "shares": "40",
       "averagePrice": "0.55",
-      "costBasis": "22.62",
+      "costBasis": "22.00",
       "currentValue": "24.40",
-      "unrealizedPnl": "1.78",
-      "unrealizedPnlPercent": "7.85",
+      "unrealizedPnl": "2.40",
+      "unrealizedPnlPercent": "10.91",
       "context": {
         "eventId": "KXNFLGAME-26OCT25KCBUF",
         "eventTitle": "Kansas City at Buffalo",
@@ -682,10 +699,10 @@ Home reads the top open Positions by value in one unpaginated read. The response
       "status": "open",
       "shares": "12",
       "averagePrice": "0.38",
-      "costBasis": "4.74",
+      "costBasis": "4.56",
       "currentValue": "3.60",
-      "unrealizedPnl": "-1.14",
-      "unrealizedPnlPercent": "-24.05",
+      "unrealizedPnl": "-0.96",
+      "unrealizedPnlPercent": "-21.05",
       "context": {
         "eventId": "KXNCAAFGAME-25OCT25PSUOSU",
         "eventTitle": "Penn State at Ohio State",
@@ -697,7 +714,7 @@ Home reads the top open Positions by value in one unpaginated read. The response
 }
 ```
 
-`GET /v1/venues/kalshi/portfolio/summary` covers all three Positions. `unrealizedPnl` covers the two `open` Positions, from unrounded values (1.776 − 1.14). `positionsValue` includes the `settled` Position awaiting automatic payout. Its payout is not yet in `availableBalance`, so it is counted once.
+`GET /v1/venues/kalshi/portfolio/summary` covers all three Positions. `unrealizedPnl` covers the two `open` Positions (2.40 − 0.96). `positionsValue` includes the `settled` Position awaiting automatic payout. Its payout is not yet in `availableBalance`, so it is counted once.
 
 ```json
 {
@@ -707,8 +724,8 @@ Home reads the top open Positions by value in one unpaginated read. The response
   "positionsValue": "33.00",
   "claimableValue": "0",
   "totalValue": "153.50",
-  "unrealizedPnl": "0.64",
-  "unrealizedPnlPercent": "2.32",
+  "unrealizedPnl": "1.44",
+  "unrealizedPnlPercent": "5.42",
   "asOf": "2026-10-23T12:00:05.120Z",
   "complete": true
 }
@@ -729,10 +746,10 @@ The second Position's Market has no Bid. Its value and PnL are absent, and the S
       "status": "open",
       "shares": "40",
       "averagePrice": "0.55",
-      "costBasis": "22.62",
+      "costBasis": "22.00",
       "currentValue": "24.40",
-      "unrealizedPnl": "1.78",
-      "unrealizedPnlPercent": "7.85"
+      "unrealizedPnl": "2.40",
+      "unrealizedPnlPercent": "10.91"
     },
     {
       "venueId": "kalshi",
@@ -741,7 +758,7 @@ The second Position's Market has no Bid. Its value and PnL are absent, and the S
       "status": "open",
       "shares": "10",
       "averagePrice": "0.21",
-      "costBasis": "2.17"
+      "costBasis": "2.10"
     }
   ]
 }
@@ -755,8 +772,8 @@ The second Position's Market has no Bid. Its value and PnL are absent, and the S
   "positionsValue": "24.40",
   "claimableValue": "0",
   "totalValue": "74.40",
-  "unrealizedPnl": "1.78",
-  "unrealizedPnlPercent": "7.85",
+  "unrealizedPnl": "2.40",
+  "unrealizedPnlPercent": "10.91",
   "asOf": "2026-10-23T12:00:05.120Z",
   "complete": false
 }
@@ -764,7 +781,7 @@ The second Position's Market has no Bid. Its value and PnL are absent, and the S
 
 ### Sell trade, buy trade, and a metadata-poor Settlement
 
-The Predict User bought 50 contracts at 0.55 with a 0.78 fee, so the cost basis is 28.28 and the average cost is 0.5656 per contract. They then sold 10 at 0.61 with a 0.17 fee. The Settlement's Market is not in the catalog, so it has no `context`, but its financial fields are complete.
+The Predict User bought 50 contracts at 0.55 with a 0.78 fee, so the fee-exclusive cost basis is 27.50, 0.55 per contract. They then sold 10 at 0.61 with a 0.17 fee, for 5.93: the sell realizes 5.93 − 5.50 = 0.43. The entry fee never enters PnL; the sell fee is already out of the 5.93. The Settlement's Market is not in the catalog, so it has no `context`, but its financial fields are complete.
 
 ```json
 {
@@ -781,7 +798,7 @@ The Predict User bought 50 contracts at 0.55 with a 0.78 fee, so the cost basis 
       "price": "0.61",
       "amount": "5.93",
       "fee": "0.17",
-      "realizedPnl": "0.27",
+      "realizedPnl": "0.43",
       "timestamp": "2026-10-22T18:04:11.532Z",
       "context": {
         "eventId": "KXNFLGAME-26OCT25KCBUF",
@@ -800,7 +817,7 @@ The Predict User bought 50 contracts at 0.55 with a 0.78 fee, so the cost basis 
       "shares": "8",
       "result": "yes",
       "proceeds": "0",
-      "realizedPnl": "-3.36",
+      "realizedPnl": "-3.20",
       "timestamp": "2026-10-19T04:12:00.000Z"
     },
     {
@@ -835,6 +852,7 @@ The Kalshi V1 catalog is served by the Predict API (PRED-1403), including the Po
 ```json
 {
   "venueId": "kalshi",
+  "environment": "production",
   "actions": ["buy", "sell", "deposit"],
   "feeds": {
     "sports": "sports-football-nfl-games",
@@ -858,7 +876,7 @@ The Kalshi V1 catalog is served by the Predict API (PRED-1403), including the Po
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `marketExposure`, Position `realizedPnl`, `feesPaid`, `totalTraded`, `updatedAt` | Kalshi-native. No surface needs them once valuation fields exist. `marketExposure` is not a current value. |
 | Directionless `fill` entries and `outcomeSide`                                   | Replaced by `trade` with an authoritative `action`.                                                        |
-| Settlement `costBasis` and `fee`                                                 | Folded into `realizedPnl`.                                                                                 |
+| Settlement `costBasis` and `fee`                                                 | Folded into `realizedPnl`, which excludes fees.                                                            |
 | `context.outcomeId`                                                              | No surface uses it. Cash Out uses `marketId` + `side`.                                                     |
 | Position end date                                                                | Legacy resolved rows show it. The Event read supplies `closesAt` if Portfolio parity needs it.             |
 | Open and claimable counts                                                        | Only legacy Claim analytics use them. Claims are out of scope until PRED-1356.                             |

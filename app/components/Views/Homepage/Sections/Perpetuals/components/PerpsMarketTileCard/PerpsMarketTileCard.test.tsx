@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import PerpsMarketTileCard from './PerpsMarketTileCard';
+import { TabSelectionContext } from '../../../../../../../contexts/TabSelectionContext';
 import { useStyles } from '../../../../../../hooks/useStyles';
 import {
   type PerpsMarketData,
@@ -458,5 +459,47 @@ describe('PerpsMarketTileCard', () => {
     render(<PerpsMarketTileCard market={mockMarketData} showFavoriteTag />);
 
     expect(screen.getByTestId('favorite-badge-BTC')).toBeOnTheScreen();
+  });
+
+  it('pauses live price subscriptions while the screen is blurred', () => {
+    const { NavigationContext } = jest.requireActual(
+      '@react-navigation/native',
+    );
+    const blurredNavigation = {
+      isFocused: () => false,
+      addListener: () => () => undefined,
+    };
+
+    render(
+      <NavigationContext.Provider value={blurredNavigation}>
+        <PerpsMarketTileCard market={mockMarketData} />
+      </NavigationContext.Provider>,
+    );
+
+    expect(mockUsePerpsLivePrices).toHaveBeenCalledWith(
+      expect.objectContaining({ symbols: [] }),
+    );
+  });
+
+  it('retains live prices when the selected Home tab is covered by a route', () => {
+    const { NavigationContext } = jest.requireActual(
+      '@react-navigation/native',
+    );
+    const blurredNavigation = {
+      isFocused: () => false,
+      addListener: () => () => undefined,
+    };
+
+    render(
+      <NavigationContext.Provider value={blurredNavigation}>
+        <TabSelectionContext.Provider value>
+          <PerpsMarketTileCard market={mockMarketData} />
+        </TabSelectionContext.Provider>
+      </NavigationContext.Provider>,
+    );
+
+    expect(mockUsePerpsLivePrices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ symbols: [mockMarketData.symbol] }),
+    );
   });
 });

@@ -1,4 +1,3 @@
-import { TEST_HEX_COLORS as mockTestHexColors } from '../testUtils/mockColors';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { act, renderHook } from '@testing-library/react-hooks';
 
@@ -14,8 +13,12 @@ import {
 } from '../../Money/utils/moneyTransactionGuards';
 import { selectSingleTokenByAddressAndChainId } from '../../../../selectors/tokensController';
 import { selectTickerByChainId } from '../../../../selectors/networkController';
+import {
+  PREDICT_INFO_TOAST_ACCESSORY,
+  PREDICT_PENDING_TOAST_ACCESSORY,
+} from '../utils/predictToasts';
 
-const mockInvalidateQueries = jest.fn();
+const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }));
@@ -36,6 +39,7 @@ let mockWithdrawTransaction: { amount: number } | undefined = {
 const selectedAddress = '0x1234567890123456789012345678901234567890';
 
 jest.mock('../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
 }));
@@ -44,17 +48,6 @@ jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({
     navigate: mockNavigate,
-  }),
-}));
-
-jest.mock('../../../../util/theme', () => ({
-  useAppThemeFromContext: () => ({
-    colors: {
-      primary: { default: mockTestHexColors.CHART_PRIMARY },
-      success: { default: mockTestHexColors.SUCCESS_BRIGHT },
-      error: { default: mockTestHexColors.ERROR_BRIGHT },
-      accent04: { normal: mockTestHexColors.WHITE_BRIGHT },
-    },
   }),
 }));
 
@@ -130,18 +123,21 @@ jest.mock('../contexts/PredictPreviewSheetContext', () => ({
 }));
 
 describe('usePredictToastRegistrations', () => {
-  const showToast = jest.fn();
+  const mockToast = jest.mocked(toast);
 
   const getHandler = () => {
     const { result } = renderHook(() => usePredictToastRegistrations());
+    const { handler } = result.current[0];
 
-    return result.current[0].handler;
+    // Predict handlers call the design-system `toast()` directly.
+    return (payload: unknown) => handler(payload);
   };
 
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
 
+    mockInvalidateQueries.mockResolvedValue(undefined);
     mockBottomSheetEnabled = false;
     mockProviderMounted = false;
     mockWithdrawTransaction = { amount: 123.45 };
@@ -168,28 +164,22 @@ describe('usePredictToastRegistrations', () => {
     it('shows pending toast on approved status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'deposit',
-          status: 'approved',
-          transactionId: 'tx-1',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'deposit',
+        status: 'approved',
+        transactionId: 'tx-1',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Loading',
-          closeButtonOptions: expect.objectContaining({
-            onPress: expect.any(Function),
-          }),
-          startAccessory: expect.any(Object),
+          actionButtonOnPress: expect.any(Function),
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
 
-      const onTrack = showToast.mock.calls[0][0].closeButtonOptions.onPress;
-      onTrack();
+      const onTrack = mockToast.mock.calls[0][0].actionButtonOnPress;
+      onTrack?.({} as never);
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTIONS_VIEW, {
         screen: Routes.TRANSACTIONS_VIEW,
@@ -208,17 +198,14 @@ describe('usePredictToastRegistrations', () => {
         >);
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'deposit',
-          status: 'approved',
-          transactionId: 'tx-1',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'deposit',
+        status: 'approved',
+        transactionId: 'tx-1',
+        senderAddress: selectedAddress,
+      });
 
-      showToast.mock.calls[0][0].closeButtonOptions.onPress();
+      mockToast.mock.calls[0][0].actionButtonOnPress?.({} as never);
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
         chainId: 'eip155:137',
@@ -233,19 +220,16 @@ describe('usePredictToastRegistrations', () => {
     it('shows success toast on confirmed status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'deposit',
-          status: 'confirmed',
-          amount: 102,
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'deposit',
+        status: 'confirmed',
+        amount: 102,
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Confirmation',
+          severity: ToastSeverity.Success,
         }),
       );
       expect(mockInvalidateQueries).toHaveBeenCalledWith(
@@ -263,24 +247,17 @@ describe('usePredictToastRegistrations', () => {
     it('uses account ready fallback when deposit confirmed amount is missing', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'deposit',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'deposit',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining(
-                'predict.deposit.account_ready_description:{"amount":"predict.deposit.account_ready"}',
-              ),
-            }),
-          ]),
+          description: expect.stringContaining(
+            'predict.deposit.account_ready_description:{"amount":"predict.deposit.account_ready"}',
+          ),
         }),
       );
     });
@@ -288,17 +265,13 @@ describe('usePredictToastRegistrations', () => {
     it('shows error toast with retry on failed status', async () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'deposit',
-          status: 'failed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'deposit',
+        status: 'failed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).not.toHaveBeenCalled();
-      expect(toast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'predict.deposit.error_title',
           description: 'predict.deposit.error_description',
@@ -308,9 +281,9 @@ describe('usePredictToastRegistrations', () => {
         }),
       );
 
-      const onRetry = jest.mocked(toast).mock.calls[0][0].actionButtonOnPress;
+      const onRetry = mockToast.mock.calls[0][0].actionButtonOnPress;
       await act(async () => {
-        await onRetry?.({} as never);
+        onRetry?.({} as never);
       });
 
       expect(mockDeposit).toHaveBeenCalledTimes(1);
@@ -319,17 +292,13 @@ describe('usePredictToastRegistrations', () => {
     it('shows deposit error toast without retry when sender differs from selected account', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'deposit',
-          status: 'failed',
-          senderAddress: '0xabc0000000000000000000000000000000000000',
-        },
-        showToast,
-      );
+      handler({
+        type: 'deposit',
+        status: 'failed',
+        senderAddress: '0xabc0000000000000000000000000000000000000',
+      });
 
-      expect(showToast).not.toHaveBeenCalled();
-      expect(toast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.not.objectContaining({
           actionButtonLabel: expect.anything(),
           actionButtonOnPress: expect.anything(),
@@ -340,15 +309,12 @@ describe('usePredictToastRegistrations', () => {
     it('does not show toast on rejected status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'deposit',
-          status: 'rejected',
-        },
-        showToast,
-      );
+      handler({
+        type: 'deposit',
+        status: 'rejected',
+      });
 
-      expect(showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockInvalidateQueries).not.toHaveBeenCalled();
     });
 
@@ -364,18 +330,15 @@ describe('usePredictToastRegistrations', () => {
 
         const handler = getHandler();
 
-        handler(
-          {
-            type: 'deposit',
-            status,
-            transactionId: 'tx-money',
-            senderAddress: selectedAddress,
-            amount: 100,
-          },
-          showToast,
-        );
+        handler({
+          type: 'deposit',
+          status,
+          transactionId: 'tx-money',
+          senderAddress: selectedAddress,
+          amount: 100,
+        });
 
-        expect(showToast).not.toHaveBeenCalled();
+        expect(mockToast).not.toHaveBeenCalled();
       },
     );
 
@@ -389,19 +352,16 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'deposit',
-          status: 'approved',
-          transactionId: 'tx-normal',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'deposit',
+        status: 'approved',
+        transactionId: 'tx-normal',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Loading',
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
     });
@@ -411,25 +371,17 @@ describe('usePredictToastRegistrations', () => {
     it('shows pending toast on approved status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'claim',
-          status: 'approved',
-          amount: 55.12,
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'claim',
+        status: 'approved',
+        amount: 55.12,
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('$55.12'),
-            }),
-          ]),
-          iconName: 'Loading',
-          startAccessory: expect.any(Object),
+          title: expect.stringContaining('$55.12'),
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
     });
@@ -437,24 +389,17 @@ describe('usePredictToastRegistrations', () => {
     it('shows success toast on confirmed status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'claim',
-          status: 'confirmed',
-          amount: 45.5,
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'claim',
+        status: 'confirmed',
+        amount: 45.5,
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('$45.50'),
-            }),
-          ]),
-          iconName: 'Confirmation',
+          description: expect.stringContaining('$45.50'),
+          severity: ToastSeverity.Success,
         }),
       );
       expect(mockInvalidateQueries).toHaveBeenCalledWith(
@@ -472,36 +417,24 @@ describe('usePredictToastRegistrations', () => {
     it('shows redeemed toast on confirmed status when amount is zero', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'claim',
-          status: 'confirmed',
-          amount: 0,
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'claim',
+        status: 'confirmed',
+        amount: 0,
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Info',
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'predict.claim.toasts.redeemed.title',
-            }),
-            expect.objectContaining({
-              label: 'predict.claim.toasts.redeemed.description',
-            }),
-          ]),
+          startAccessory: PREDICT_INFO_TOAST_ACCESSORY,
+          title: 'predict.claim.toasts.redeemed.title',
+          description: 'predict.claim.toasts.redeemed.description',
         }),
       );
-      expect(showToast).not.toHaveBeenCalledWith(
+      expect(mockToast.mock.calls[0][0]).not.toHaveProperty('severity');
+      expect(mockToast).not.toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('$0.00'),
-            }),
-          ]),
+          description: expect.stringContaining('$0.00'),
         }),
       );
     });
@@ -509,27 +442,22 @@ describe('usePredictToastRegistrations', () => {
     it('shows error toast with retry on failed status', async () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'claim',
-          status: 'failed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'claim',
+        status: 'failed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Error',
-          linkButtonOptions: expect.objectContaining({
-            onPress: expect.any(Function),
-          }),
+          severity: ToastSeverity.Danger,
+          actionButtonOnPress: expect.any(Function),
         }),
       );
 
-      const onRetry = showToast.mock.calls[0][0].linkButtonOptions.onPress;
+      const onRetry = mockToast.mock.calls[0][0].actionButtonOnPress;
       await act(async () => {
-        await onRetry();
+        onRetry?.({} as never);
       });
 
       expect(mockClaim).toHaveBeenCalledTimes(1);
@@ -538,18 +466,15 @@ describe('usePredictToastRegistrations', () => {
     it('shows claim error toast without retry when sender differs from selected account', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'claim',
-          status: 'failed',
-          senderAddress: '0xabc0000000000000000000000000000000000000',
-        },
-        showToast,
-      );
+      handler({
+        type: 'claim',
+        status: 'failed',
+        senderAddress: '0xabc0000000000000000000000000000000000000',
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.not.objectContaining({
-          linkButtonOptions: expect.anything(),
+          actionButtonLabel: expect.anything(),
         }),
       );
     });
@@ -559,18 +484,14 @@ describe('usePredictToastRegistrations', () => {
     it('shows pending toast on approved status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'approved',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'approved',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Loading',
           startAccessory: expect.any(Object),
         }),
       );
@@ -579,18 +500,15 @@ describe('usePredictToastRegistrations', () => {
     it('shows success toast on confirmed status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Confirmation',
+          severity: ToastSeverity.Success,
         }),
       );
       expect(mockInvalidateQueries).toHaveBeenCalledWith(
@@ -609,23 +527,16 @@ describe('usePredictToastRegistrations', () => {
       mockWithdrawTransaction = undefined;
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          amount: 55.12,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        amount: 55.12,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('$55.12'),
-            }),
-          ]),
+          description: expect.stringContaining('$55.12'),
         }),
       );
     });
@@ -647,27 +558,17 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          transactionId: 'tx-withdraw-1',
-          amount: 10,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        transactionId: 'tx-withdraw-1',
+        amount: 10,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('$25.50'),
-            }),
-            expect.objectContaining({
-              label: expect.stringContaining('USDT'),
-            }),
-          ]),
+          description: expect.stringMatching(/\$25\.50.*USDT/),
         }),
       );
     });
@@ -679,24 +580,17 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          transactionId: 'tx-1',
-          amount: 50,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        transactionId: 'tx-1',
+        amount: 50,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('withdraw_completed_subtitle'),
-            }),
-          ]),
+          description: expect.stringContaining('withdraw_completed_subtitle'),
         }),
       );
     });
@@ -708,24 +602,17 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          transactionId: 'tx-1',
-          amount: 42,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        transactionId: 'tx-1',
+        amount: 42,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('withdraw_completed_subtitle'),
-            }),
-          ]),
+          description: expect.stringContaining('withdraw_completed_subtitle'),
         }),
       );
     });
@@ -746,27 +633,17 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          transactionId: 'tx-1',
-          amount: 77,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        transactionId: 'tx-1',
+        amount: 77,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('$77'),
-            }),
-            expect.objectContaining({
-              label: expect.stringContaining('BNB'),
-            }),
-          ]),
+          description: expect.stringMatching(/\$77.*BNB/),
         }),
       );
     });
@@ -789,24 +666,17 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          transactionId: 'tx-no-symbol',
-          amount: 10,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        transactionId: 'tx-no-symbol',
+        amount: 10,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('USDC'),
-            }),
-          ]),
+          description: expect.stringContaining('USDC'),
         }),
       );
     });
@@ -827,24 +697,17 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          transactionId: 'tx-zero',
-          amount: 30,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        transactionId: 'tx-zero',
+        amount: 30,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('$30'),
-            }),
-          ]),
+          description: expect.stringContaining('$30'),
         }),
       );
     });
@@ -852,27 +715,22 @@ describe('usePredictToastRegistrations', () => {
     it('shows error toast with retry on failed status', async () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'failed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'failed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Error',
-          linkButtonOptions: expect.objectContaining({
-            onPress: expect.any(Function),
-          }),
+          severity: ToastSeverity.Danger,
+          actionButtonOnPress: expect.any(Function),
         }),
       );
 
-      const onRetry = showToast.mock.calls[0][0].linkButtonOptions.onPress;
+      const onRetry = mockToast.mock.calls[0][0].actionButtonOnPress;
       await act(async () => {
-        await onRetry();
+        onRetry?.({} as never);
       });
 
       expect(mockWithdraw).toHaveBeenCalledTimes(1);
@@ -881,18 +739,15 @@ describe('usePredictToastRegistrations', () => {
     it('shows withdraw error toast without retry when sender differs from selected account', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'failed',
-          senderAddress: '0xabc0000000000000000000000000000000000000',
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'failed',
+        senderAddress: '0xabc0000000000000000000000000000000000000',
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.not.objectContaining({
-          linkButtonOptions: expect.anything(),
+          actionButtonLabel: expect.anything(),
         }),
       );
     });
@@ -900,15 +755,12 @@ describe('usePredictToastRegistrations', () => {
     it('does not show toast on rejected status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'rejected',
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'rejected',
+      });
 
-      expect(showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('suppresses the native success toast on confirmed when destination is the Money account', () => {
@@ -921,18 +773,15 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          transactionId: 'tx-money-withdraw',
-          amount: 50,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        transactionId: 'tx-money-withdraw',
+        amount: 50,
+      });
 
-      expect(showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('still shows the native success toast for a non-Money withdraw (other flows unchanged)', () => {
@@ -945,19 +794,16 @@ describe('usePredictToastRegistrations', () => {
 
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'withdraw',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-          transactionId: 'tx-normal-withdraw',
-          amount: 50,
-        },
-        showToast,
-      );
+      handler({
+        type: 'withdraw',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+        transactionId: 'tx-normal-withdraw',
+        amount: 50,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
-        expect.objectContaining({ iconName: 'Confirmation' }),
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: ToastSeverity.Success }),
       );
     });
   });
@@ -966,30 +812,18 @@ describe('usePredictToastRegistrations', () => {
     it('shows pending toast with spinner on depositing status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'depositing',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'depositing',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          iconName: 'Loading',
           hasNoTimeout: false,
           startAccessory: expect.any(Object),
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'predict.order.prediction_in_progress',
-              isBold: true,
-            }),
-            expect.objectContaining({
-              label: 'predict.order.prediction_in_progress_description',
-              isBold: false,
-            }),
-          ]),
+          title: 'predict.order.prediction_in_progress',
+          description: 'predict.order.prediction_in_progress_description',
         }),
       );
     });
@@ -997,14 +831,11 @@ describe('usePredictToastRegistrations', () => {
     it('invalidates positions queries on depositing status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'depositing',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'depositing',
+        senderAddress: selectedAddress,
+      });
 
       expect(mockInvalidateQueries).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1016,20 +847,22 @@ describe('usePredictToastRegistrations', () => {
     it('shows prediction placed toast on confirmed status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'confirmed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
-          iconName: 'Confirmation',
+          severity: ToastSeverity.Success,
           hasNoTimeout: false,
+        }),
+      );
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.not.objectContaining({
+          actionButtonLabel: expect.anything(),
         }),
       );
       expect(mockInvalidateQueries).toHaveBeenCalledWith(
@@ -1054,41 +887,18 @@ describe('usePredictToastRegistrations', () => {
       );
     });
 
-    it('shows prediction placed toast without View button when marketId is absent', () => {
-      const handler = getHandler();
-
-      handler(
-        {
-          type: 'order',
-          status: 'confirmed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
-
-      expect(showToast).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          linkButtonOptions: expect.anything(),
-        }),
-      );
-    });
-
     it('shows error toast on failed status', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'failed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'failed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
-          iconName: 'Error',
+          severity: ToastSeverity.Danger,
           hasNoTimeout: false,
         }),
       );
@@ -1099,35 +909,27 @@ describe('usePredictToastRegistrations', () => {
       mockProviderMounted = true;
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'failed',
-          senderAddress: selectedAddress,
-          amount: 25,
-          isPostDepositOrderFailure: true,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'failed',
+        senderAddress: selectedAddress,
+        amount: 25,
+        isPostDepositOrderFailure: true,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           hasNoTimeout: true,
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'predict.order.prediction_not_placed',
-            }),
-            expect.objectContaining({
-              label:
-                'predict.order.post_deposit_order_failed:{"amount":"$25.00"}',
-            }),
-          ]),
+          showCloseButton: false,
+          title: 'predict.order.prediction_not_placed',
+          description:
+            'predict.order.post_deposit_order_failed:{"amount":"$25.00"}',
+          severity: ToastSeverity.Danger,
         }),
       );
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.not.objectContaining({
-          closeButtonOptions: expect.anything(),
-          linkButtonOptions: expect.anything(),
+          actionButtonLabel: expect.anything(),
         }),
       );
     });
@@ -1135,42 +937,16 @@ describe('usePredictToastRegistrations', () => {
     it('shows the funds fallback when the deposited amount is unavailable', () => {
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'failed',
-          senderAddress: selectedAddress,
-          isPostDepositOrderFailure: true,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'failed',
+        senderAddress: selectedAddress,
+        isPostDepositOrderFailure: true,
+      });
 
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'predict.order.post_deposit_order_failed_fallback',
-            }),
-          ]),
-        }),
-      );
-    });
-
-    it('shows error toast without Try Again button when marketId is absent', () => {
-      const handler = getHandler();
-
-      handler(
-        {
-          type: 'order',
-          status: 'failed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
-
-      expect(showToast).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          linkButtonOptions: expect.anything(),
+          description: 'predict.order.post_deposit_order_failed_fallback',
         }),
       );
     });
@@ -1180,16 +956,13 @@ describe('usePredictToastRegistrations', () => {
       mockProviderMounted = true;
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'failed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'failed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('shows the plain failure toast when bottom sheet flag is ON but provider is not mounted (fallback)', () => {
@@ -1197,19 +970,16 @@ describe('usePredictToastRegistrations', () => {
       mockProviderMounted = false;
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'failed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'failed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledTimes(1);
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledWith(
         expect.not.objectContaining({
-          linkButtonOptions: expect.anything(),
+          actionButtonLabel: expect.anything(),
         }),
       );
     });
@@ -1218,19 +988,16 @@ describe('usePredictToastRegistrations', () => {
       mockBottomSheetEnabled = false;
       const handler = getHandler();
 
-      handler(
-        {
-          type: 'order',
-          status: 'failed',
-          senderAddress: selectedAddress,
-        },
-        showToast,
-      );
+      handler({
+        type: 'order',
+        status: 'failed',
+        senderAddress: selectedAddress,
+      });
 
-      expect(showToast).toHaveBeenCalledTimes(1);
-      expect(showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledWith(
         expect.not.objectContaining({
-          linkButtonOptions: expect.anything(),
+          actionButtonLabel: expect.anything(),
         }),
       );
     });

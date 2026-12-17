@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { TwapOrder } from '@metamask/perps-controller';
+import {
+  isTwapOrderActive,
+  mergeTwapOrders,
+  type TwapOrder,
+} from '@metamask/perps-controller';
 import { useSelector } from 'react-redux';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import Engine from '../../../../core/Engine';
@@ -15,7 +19,6 @@ import {
 import {
   getTwapOrderIdentityKey,
   getTwapOrderProviderId,
-  reconcileTwapOrderExecution,
 } from '../utils/twapOrderUtils';
 import { handlePerpsCufTwapOrdersDelivered } from '../utils/perpsCufTrace';
 import { usePerpsMarketContext } from './usePerpsMarketContext';
@@ -30,28 +33,18 @@ const mergeTwapOrder = (
   retainedOrder: TwapOrder | undefined,
   authoritativeOrder: TwapOrder,
 ): TwapOrder => {
-  const fillsByIdentity = new Map(
-    (retainedOrder?.fills ?? []).map((fill) => [fill.fillId, fill]),
-  );
-  for (const fill of authoritativeOrder.fills) {
-    fillsByIdentity.set(fill.fillId, fill);
-  }
-
-  // Schedule state is versioned by the venue, not by delivery order. Equal
-  // versions deliberately prefer the incoming row so authoritative snapshots
-  // can refresh fields that do not participate in the version comparison.
-  const scheduleOrder =
-    !retainedOrder ||
-    authoritativeOrder.lastUpdated >= retainedOrder.lastUpdated
-      ? authoritativeOrder
+  // Both rows share the same Mobile provider key, including legacy rows
+  // without a tag. Keep an explicit venue once either source supplies it.
+  const providerId = authoritativeOrder.providerId ?? retainedOrder?.providerId;
+  const previous =
+    retainedOrder && retainedOrder.providerId !== providerId
+      ? { ...retainedOrder, providerId }
       : retainedOrder;
-
-  // Every TWAP row reaching this hook's consumers passes through here, so this
-  // is where the venue's stale execution totals get restated from the fills.
-  return reconcileTwapOrderExecution({
-    ...scheduleOrder,
-    fills: [...fillsByIdentity.values()],
-  });
+  const incoming =
+    authoritativeOrder.providerId === providerId
+      ? authoritativeOrder
+      : { ...authoritativeOrder, providerId };
+  return mergeTwapOrders(previous ? [previous] : [], [incoming])[0];
 };
 
 const mergeTwapOrderSnapshot = (
@@ -123,7 +116,7 @@ const reconcileTwapOrderStream = (
     if (
       isSnapshot &&
       providerWasSnapshotted &&
-      previousOrder.status === 'active'
+      isTwapOrderActive(previousOrder)
     ) {
       continue;
     }
@@ -282,21 +275,28 @@ export const usePerpsTwapOrders = (
   currentIdentityKeyRef.current = identityKey;
   skipInitialFetchRef.current = skipInitialFetch;
 
+  const resetOrders = useCallback(
+    (isWaitingForData: boolean) => {
+      requestGenerationRef.current += 1;
+      inFlightFetchRef.current = null;
+      twapOrdersRef.current = [];
+      readFailureMessageRef.current = null;
+      unconfirmedProviderIdsRef.current = new Set();
+      streamRevisionRef.current = 0;
+      streamedOrderRevisionRef.current = new Map();
+      streamedProviderSnapshotRevisionRef.current = new Map();
+      setTwapOrders([]);
+      setResolvedIdentityKey(identityKey);
+      setIsLoading(isWaitingForData);
+      setIsRefreshing(false);
+      setError(null);
+    },
+    [identityKey],
+  );
+
   useEffect(() => {
     const lifecycleGeneration = ++lifecycleGenerationRef.current;
-    requestGenerationRef.current += 1;
-    inFlightFetchRef.current = null;
-    twapOrdersRef.current = [];
-    readFailureMessageRef.current = null;
-    unconfirmedProviderIdsRef.current = new Set();
-    streamRevisionRef.current = 0;
-    streamedOrderRevisionRef.current = new Map();
-    streamedProviderSnapshotRevisionRef.current = new Map();
-    setTwapOrders([]);
-    setResolvedIdentityKey(identityKey);
-    setIsLoading(!skipInitialFetchRef.current);
-    setIsRefreshing(false);
-    setError(null);
+    resetOrders(!skipInitialFetchRef.current);
 
     return () => {
       if (lifecycleGenerationRef.current === lifecycleGeneration) {
@@ -304,7 +304,7 @@ export const usePerpsTwapOrders = (
       }
       requestGenerationRef.current += 1;
     };
-  }, [identityKey]);
+  }, [resetOrders]);
 
   const fetchTwapOrders = useCallback(
     async (isRefresh = false): Promise<void> => {
@@ -392,7 +392,7 @@ export const usePerpsTwapOrders = (
             reconciliation.unconfirmedProviderIds.delete(providerId);
             for (const [identity, order] of mergedOrdersByIdentity) {
               if (
-                order.status === 'active' &&
+                isTwapOrderActive(order) &&
                 getTwapOrderProviderId(order) === providerId &&
                 !currentOrdersByIdentity.has(identity)
               ) {
@@ -454,7 +454,7 @@ export const usePerpsTwapOrders = (
 
   useEffect(() => {
     if (isContextReady && !skipInitialFetch) {
-      fetchTwapOrders();
+      void fetchTwapOrders();
     }
   }, [fetchTwapOrders, isContextReady, skipInitialFetch]);
 
@@ -466,6 +466,14 @@ export const usePerpsTwapOrders = (
     const lifecycleGeneration = lifecycleGenerationRef.current;
 
     const unsubscribe = Engine.context.PerpsController.subscribeToTwapOrders({
+      onReset: () => {
+        if (
+          currentIdentityKeyRef.current === identityKey &&
+          lifecycleGenerationRef.current === lifecycleGeneration
+        ) {
+          resetOrders(true);
+        }
+      },
       callback: (streamedOrders, isSnapshot = false) => {
         if (
           currentIdentityKeyRef.current !== identityKey ||
@@ -513,7 +521,7 @@ export const usePerpsTwapOrders = (
     });
 
     return unsubscribe;
-  }, [enableLiveUpdates, identityKey, isContextReady, provider]);
+  }, [enableLiveUpdates, identityKey, isContextReady, provider, resetOrders]);
 
   useEffect(() => {
     if (!enableLiveUpdates || !isContextReady || pauseLiveRestReconciliation) {
@@ -523,12 +531,12 @@ export const usePerpsTwapOrders = (
     // Refresh immediately when live reconciliation starts or resumes. The
     // subscription supplies schedule deltas, while this read supplies slice
     // fills and the aggregated provider view.
-    fetchTwapOrders(true);
+    void fetchTwapOrders(true);
 
     // The venue's TWAP schedule stream does not contain slice-fill updates, so
     // keep this bounded REST refresh while reconciliation is not paused.
     const intervalId = setInterval(() => {
-      fetchTwapOrders(true);
+      void fetchTwapOrders(true);
     }, pollingInterval);
 
     return () => {

@@ -12,18 +12,16 @@ import {
   VenueProfileResolver,
   venueProfileSha256,
 } from '../auth/venueSigningProfiles';
-import { VENUE_PROFILE_ID } from '../auth/venueProfileContract';
+import { VENUE_SIGNING_LANES } from '../auth/venueProfileContract';
 import { RemoteVenueProfileClient } from '../auth/RemoteVenueProfileClient';
 import { VenueProfileStore } from '../auth/venueProfileStore';
-import { VENUE_PROFILE_REGISTRY_URL } from '../auth/venueProfileRegistryUrl';
-import {
-  TEST_VENUE_REVOKED_RAW,
-  TEST_VENUE_PROFILE_RAW,
-} from '../../../../../tests/fixtures/predict/venueProfiles';
+import { TEST_VENUE_PROFILE_RAW } from '../../../../../tests/fixtures/predict/venueProfiles';
 import { installVenueProfileFixture } from '../../../../../tests/helpers/predict/venueProfile';
 import { kalshiDepositSigningInputs } from '../adapters/remote/kalshiDepositSigning';
 import type { PredictAmount } from '../types';
 import envelope from '../contracts/v1/fixtures/funding-contract/deposit-envelope.json';
+
+const DEMO_PROFILE_ID = VENUE_SIGNING_LANES.demo.v1ProfileId;
 
 /**
  * `funding.deposit` signed by the real Engine signer under the bundled
@@ -203,7 +201,7 @@ describe('funding.deposit signing', () => {
     });
   });
 
-  it('signs under a profile adopted from the registry', async () => {
+  it('signs under a profile adopted from Predict API', async () => {
     const remote = TEST_VENUE_PROFILE_RAW;
     const respond = (body: string): Response =>
       ({
@@ -212,19 +210,23 @@ describe('funding.deposit signing', () => {
         headers: { get: () => null },
         arrayBuffer: async () => new TextEncoder().encode(body).buffer,
       }) as unknown as Response;
-    const fetchMock = jest.fn(async (url: string) =>
-      respond(url.endsWith('/revoked') ? TEST_VENUE_REVOKED_RAW : remote),
-    );
+    const fetchMock = jest.fn(async () => respond(remote));
     const resolver = new VenueProfileResolver({
-      getSigningProfile: async () => ({ id: VENUE_PROFILE_ID, version: 1 }),
+      profileId: DEMO_PROFILE_ID,
+      getPin: () => ({
+        id: DEMO_PROFILE_ID,
+        version: 1,
+        sha256: venueProfileSha256(remote),
+      }),
       client: new RemoteVenueProfileClient({
-        baseUrl: VENUE_PROFILE_REGISTRY_URL,
+        baseUrl: 'https://predict.example',
         clientVersion: '7.60.0',
-        fetch: fetchMock as unknown as typeof fetch,
+        clientPlatform: 'ios',
+        fetch: fetchMock,
       }),
       store: new VenueProfileStore({
         environment: 'dev',
-        profileId: VENUE_PROFILE_ID,
+        profileId: DEMO_PROFILE_ID,
         storage: {
           getItem: async () => null,
           setItem: async () => undefined,
@@ -241,11 +243,11 @@ describe('funding.deposit signing', () => {
     });
 
     expect(decodeEnvelope(signed?.header.value ?? '').profile).toStrictEqual({
-      id: VENUE_PROFILE_ID,
+      id: DEMO_PROFILE_ID,
       version: 1,
       sha256: venueProfileSha256(remote),
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('produces a different signature for a changed amount', async () => {

@@ -1,10 +1,9 @@
-import { renderHook } from '@testing-library/react-native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@metamask/react-data-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
-import { MoneyQueryKeys } from '../queryKeys';
-import { fetchMoneyVaultComposition } from '../services/moneyVaultComposition';
-import type { VaultCompositionResponse } from '../types/moneyVaultComposition';
+import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { useMoneyVaultComposition } from './useMoneyVaultComposition';
 
 jest.mock('react-redux', () => ({
@@ -12,30 +11,27 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock('@tanstack/react-query', () => ({
+jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(),
+}));
+
+const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: jest.fn(),
 }));
 
 jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
   selectMoneyAccountVaultConfig: jest.fn(),
 }));
 
-jest.mock('../services/moneyVaultComposition', () => ({
-  fetchMoneyVaultComposition: jest.fn(),
-}));
-
 const mockUseSelector = jest.mocked(useSelector);
 const mockUseQuery = jest.mocked(useQuery);
-const mockFetchMoneyVaultComposition = jest.mocked(fetchMoneyVaultComposition);
+const mockUseQueryClient = jest.mocked(useQueryClient);
 
 const VAULT_CONFIG = {
   boringVault: '0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa',
   chainId: '0x8f',
 };
-const MOCK_RESPONSE = {
-  vault_key: 'standard',
-  snapshot_id: 'snapshot-1',
-} as unknown as VaultCompositionResponse;
 
 interface VaultConfig {
   boringVault?: string;
@@ -44,8 +40,6 @@ interface VaultConfig {
 
 interface QueryOptions {
   queryKey: readonly unknown[];
-  queryFn: () => Promise<VaultCompositionResponse>;
-  staleTime: number;
   enabled: boolean;
 }
 
@@ -68,6 +62,10 @@ describe('useMoneyVaultComposition', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     setSelector();
+    mockUseQuery.mockReturnValue({ refetch: jest.fn() } as never);
+    mockUseQueryClient.mockReturnValue({
+      invalidateQueries: mockInvalidateQueries,
+    } as never);
   });
 
   it('uses the configured vault address and chain ID', () => {
@@ -76,17 +74,19 @@ describe('useMoneyVaultComposition', () => {
     const queryOptions = getQueryOptions();
 
     expect(queryOptions.queryKey).toEqual([
-      MoneyQueryKeys.FETCH_VAULT_COMPOSITION,
+      MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
       VAULT_CONFIG.boringVault.toLowerCase(),
-      143,
+      { chainId: 143 },
     ]);
     expect(queryOptions.enabled).toBe(true);
   });
 
-  it('sets 15-minute query freshness', () => {
+  it('delegates freshness and retries to the data service', () => {
     renderHook(() => useMoneyVaultComposition());
 
-    expect(getQueryOptions().staleTime).toBe(15 * 60 * 1000);
+    expect(getQueryOptions()).not.toHaveProperty('queryFn');
+    expect(getQueryOptions()).not.toHaveProperty('staleTime');
+    expect(getQueryOptions()).not.toHaveProperty('retry');
   });
 
   it('combines valid configuration with caller enablement', () => {
@@ -111,34 +111,34 @@ describe('useMoneyVaultComposition', () => {
     expect(getQueryOptions().enabled).toBe(false);
   });
 
-  it('passes the configured address and parsed chain ID to the composition service', async () => {
-    mockFetchMoneyVaultComposition.mockResolvedValue(MOCK_RESPONSE);
-    renderHook(() => useMoneyVaultComposition());
+  it('invalidates matching service and UI caches when refresh is called', async () => {
+    const { result } = renderHook(() => useMoneyVaultComposition());
 
-    const queryOptions = getQueryOptions();
-    const result = await queryOptions.queryFn();
+    await act(async () => {
+      await result.current.refresh();
+    });
 
-    expect(result).toBe(MOCK_RESPONSE);
-    expect(mockFetchMoneyVaultComposition).toHaveBeenCalledWith(
-      VAULT_CONFIG.boringVault.toLowerCase(),
-      143,
+    expect(mockInvalidateQueries).toHaveBeenCalledWith(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
+          VAULT_CONFIG.boringVault.toLowerCase(),
+          { chainId: 143 },
+        ],
+      },
+      { throwOnError: true },
     );
+    expect(result.current).not.toHaveProperty('refetch');
   });
 
-  it('propagates composition service failures', async () => {
-    const error = new Error('composition unavailable');
-    mockFetchMoneyVaultComposition.mockRejectedValue(error);
-    renderHook(() => useMoneyVaultComposition());
-
-    await expect(getQueryOptions().queryFn()).rejects.toBe(error);
-  });
-
-  it('throws when the query function lacks required configuration', async () => {
+  it('does not invalidate caches when configuration is missing', async () => {
     setSelector({});
-    renderHook(() => useMoneyVaultComposition());
+    const { result } = renderHook(() => useMoneyVaultComposition());
 
-    await expect(getQueryOptions().queryFn()).rejects.toThrow(
-      'Cannot fetch Money vault composition without a vault address and valid chain ID',
-    );
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
   });
 });

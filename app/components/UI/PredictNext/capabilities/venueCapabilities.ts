@@ -8,6 +8,7 @@ import type {
   PredictVenueEnvironment,
   PredictVenueId,
 } from '../types';
+import { PREDICT_SURFACE_FEED_KEYS } from './surfaceFeedKeys';
 import type { PredictSurfaceFeed, PredictVenueCapabilities } from './types';
 
 /**
@@ -39,7 +40,7 @@ const VENUE_CAPABILITY_SOURCES: Record<
 };
 
 export const getVenueCapabilitySource = (
-  venueId: PredictVenueId,
+  venueId: PredictVenueId | PredictConfiguredVenue,
 ): VenueCapabilitySource | undefined =>
   Object.prototype.hasOwnProperty.call(VENUE_CAPABILITY_SOURCES, venueId)
     ? VENUE_CAPABILITY_SOURCES[venueId as PredictConfiguredVenue]
@@ -108,6 +109,23 @@ export const getVenueFeedId = (
 ): PredictFeedId | undefined =>
   capabilities.status === 'ready'
     ? capabilities.descriptor.feeds[feedKey]
+    : undefined;
+
+const LIVE_COMPANION_KEYS: Readonly<Record<string, PredictFeedKey>> =
+  PREDICT_SURFACE_FEED_KEYS.liveCompanions;
+
+/**
+ * The live Up/Down Feed that goes with the standard Feed `feedKey`, when the
+ * Venue serves its key (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`). Undefined
+ * when `feedKey` has no companion or the Venue lacks the companion's key, so a
+ * missing key never falls back to another Feed or Venue.
+ */
+export const getVenueLiveCompanionFeedId = (
+  capabilities: PredictVenueCapabilities,
+  feedKey: PredictFeedKey,
+): PredictFeedId | undefined =>
+  Object.hasOwn(LIVE_COMPANION_KEYS, feedKey)
+    ? getVenueFeedId(capabilities, LIVE_COMPANION_KEYS[feedKey])
     : undefined;
 
 export const getVenueEnvironment = (

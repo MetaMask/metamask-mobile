@@ -14,12 +14,14 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import {
   Text,
   TextVariant,
   TextColor,
 } from '@metamask/design-system-react-native';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 
 export interface PayTokenAmountProps {
   amountHuman: string;
@@ -77,13 +79,12 @@ export function PayTokenAmount({ amountHuman, disabled }: PayTokenAmountProps) {
   // Don't render token amount for perps, predict, and money-account deposit
   // transactions — they have custom amount entry UIs.
   const isCustomAmountDeposit = hasTransactionType(transaction, [
-    TransactionType.moneyAccountDeposit,
+    ...MONEY_ACCOUNT_DEPOSIT_TYPES,
     TransactionType.perpsDeposit,
     TransactionType.perpsLighterDeposit,
     TransactionType.perpsDepositAndOrder,
     TransactionType.perpsLighterDepositAndOrder,
-    TransactionType.predictDeposit,
-    TransactionType.predictDepositAndOrder,
+    ...PREDICT_DEPOSIT_TYPES,
   ]);
 
   if (isCustomAmountDeposit) {

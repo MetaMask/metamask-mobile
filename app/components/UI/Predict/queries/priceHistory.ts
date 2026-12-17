@@ -4,6 +4,7 @@ import {
   PredictPriceHistoryInterval,
   PredictPriceHistoryPoint,
 } from '../types';
+import { shouldRetryPredictQuery } from './retry';
 
 export const predictPriceHistoryKeys = {
   all: () => ['predict', 'priceHistory'] as const,
@@ -56,4 +57,5 @@ export const predictPriceHistoryOptions = ({
       return history ?? [];
     },
     staleTime: 5_000,
+    retry: shouldRetryPredictQuery,
   });

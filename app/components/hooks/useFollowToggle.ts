@@ -7,7 +7,7 @@ import { reportSocialServiceFailure } from '../../util/social/socialServiceTelem
 import { selectSelectedInternalAccountAddress } from '../../selectors/accountsController';
 import { selectIsUnlocked } from '../../selectors/keyringController';
 import { selectFollowingProfileIds } from '../../selectors/socialController';
-import { selectIsSocialV1Enabled } from '../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../selectors/featureFlagController/socialLeaderboard';
 import {
   SocialLeaderboardEventProperties,
   SocialLeaderboardEventValues,
@@ -23,6 +23,11 @@ import {
   recordOptimisticFollowerCount,
   rollbackOptimisticFollowerCount,
 } from './optimisticFollowerCount';
+import {
+  clearPopularTraderDismissals,
+  dismissPopularTrader,
+  restorePopularTrader,
+} from '../Views/SocialLeaderboard/SocialV1View/feed/hooks/popularTraderSessionDismiss';
 
 /**
  * Analytics context attached to a follow/unfollow action so the
@@ -119,6 +124,7 @@ const getFollowToggleSessionKey = (
 const clearFollowToggleSharedState = (): void => {
   inflightIds.clear();
   clearOptimisticFollowerCounts();
+  clearPopularTraderDismissals();
   if (Object.keys(optimisticFollowState).length === 0) {
     return;
   }
@@ -213,7 +219,7 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
   const isUnlocked = useSelector(selectIsUnlocked);
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const followingProfileIds = useSelector(selectFollowingProfileIds);
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const { track } = useSocialLeaderboardAnalytics();
   const sessionKey = getFollowToggleSessionKey(isUnlocked, selectedAddress);
 
@@ -267,6 +273,9 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
         ...prev,
         [addressOrId]: nextValue,
       }));
+      if (nextValue) {
+        dismissPopularTrader(addressOrId);
+      }
 
       try {
         const opts = { targets: [addressOrId] };
@@ -347,6 +356,9 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
             delete next[addressOrId];
             return next;
           });
+          if (nextValue) {
+            restorePopularTrader(addressOrId);
+          }
         }
         reportSocialServiceFailure(
           err,

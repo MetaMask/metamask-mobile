@@ -25,7 +25,7 @@ const NATIVE_HEADER_CONTENT_OFFSET = 56;
 
 interface NativeBarProps {
   config: NativeHeaderConfig;
-  twClassName?: string;
+  className?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -46,7 +46,7 @@ export interface HeaderStandardNativeProps extends NativeBarProps {
  */
 const NativeBar = ({
   config,
-  twClassName,
+  className,
   style,
   testID,
   onLayout,
@@ -120,7 +120,7 @@ const NativeBar = ({
 
   return (
     <Box
-      twClassName={twClassName}
+      className={className}
       style={[style, { height: inset }]}
       testID={testID}
       onLayout={onLayout}

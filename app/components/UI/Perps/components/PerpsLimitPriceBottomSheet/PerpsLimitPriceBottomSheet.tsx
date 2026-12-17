@@ -20,9 +20,9 @@ import {
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
 import {
-  type PerpsProviderType,
   getPerpsDisplaySymbol,
   PERPS_CONSTANTS,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { PerpsLimitPriceBottomSheetSelectorsIDs } from '../../Perps.testIds';
 import { LIMIT_PRICE_CONFIG } from '../../constants/perpsConfig';
@@ -53,6 +53,7 @@ interface PerpsLimitPriceBottomSheetProps {
   onClose: () => void;
   onConfirm: (limitPrice: string) => void;
   asset: string;
+  /** Venue whose deviation limit applies; omitted uses the active route. */
   providerId?: PerpsProviderType;
   limitPrice?: string;
   currentPrice?: number;
@@ -126,6 +127,7 @@ const PerpsLimitPriceBottomSheet: React.FC<PerpsLimitPriceBottomSheetProps> = ({
     isUnavailable: isAvailableToTradeStreamFailed,
   } = usePerpsLiveAvailableToTrade({
     symbol: asset,
+    providerId,
     enabled: isVisible && isOpenOrderPriceEdit,
   });
   // If the venue stream fails, fall back to the account spendable balance so
@@ -229,7 +231,7 @@ const PerpsLimitPriceBottomSheet: React.FC<PerpsLimitPriceBottomSheetProps> = ({
         {strings('perps.order.limit_price_modal.title')}
       </BottomSheetHeaderGlass>
 
-      <Box twClassName="gap-2 px-4">
+      <Box className="gap-2 px-4">
         <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
           {strings('perps.order.limit_price')}
         </Text>
@@ -265,14 +267,14 @@ const PerpsLimitPriceBottomSheet: React.FC<PerpsLimitPriceBottomSheetProps> = ({
           </Text>
         )}
 
-        <Box twClassName="mb-4 flex-row gap-2">
+        <Box className="mb-4 flex-row gap-2">
           {presets.map((preset) => (
             <Button
               key={preset.label}
               testID={preset.testID}
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}
-              twClassName="flex-1"
+              className="flex-1"
               onPress={preset.onPress}
             >
               {preset.label}
@@ -281,7 +283,7 @@ const PerpsLimitPriceBottomSheet: React.FC<PerpsLimitPriceBottomSheetProps> = ({
         </Box>
       </Box>
 
-      <Box twClassName="mb-4 px-4">
+      <Box className="mb-4 px-4">
         <Keypad
           value={limitPrice}
           // This is intentionaly not a real currecy

@@ -13,6 +13,7 @@ import {
   EncAccountDataType,
   SeedlessOnboardingMigrationVersion,
   InvalidPrimarySecretDataTypeError,
+  PasswordSyncInstruction,
 } from '@metamask/seedless-onboarding-controller';
 import {
   KeyringController,
@@ -34,10 +35,6 @@ import {
   setOsAuthEnabled,
 } from '../../actions/security';
 import { RootState } from '../../reducers';
-import {
-  SeedlessOnboardingControllerError,
-  SeedlessOnboardingControllerErrorType,
-} from '../Engine/controllers/seedless-onboarding-controller/error';
 import { TraceName, TraceOperation, type TraceContext } from '../../util/trace';
 import { analytics } from '../../util/analytics/analytics';
 import { MetaMetricsEvents } from '../Analytics';
@@ -52,7 +49,6 @@ import trackErrorAsAnalytics from '../../util/metrics/TrackError/trackErrorAsAna
 import { trackForcedReset } from '../../util/analytics/accountAccessTracking';
 import { UnlockWalletErrorType, ReauthenticateErrorType } from './types';
 import Routes from '../../constants/navigation/Routes';
-import { IconName } from '../../component-library/components/Icons/Icon';
 import { toMultichainAccountWalletId } from '@metamask/account-api';
 import { MultichainAccountService } from '@metamask/multichain-account-service';
 import { AuthenticationType, SecurityLevel } from 'expo-local-authentication';
@@ -60,11 +56,12 @@ import { createDataDeletionTask as createDataDeletionTaskMock } from '../../util
 import {
   Authentication,
   identifyIncident1745AffectedUser,
+  type SeedlessPasswordCheckTimings,
 } from './Authentication';
 import AUTHENTICATION_TYPE from '../../constants/userProperties';
 // eslint-disable-next-line import-x/no-namespace
 import * as Keychain from 'react-native-keychain';
-import SecureKeychain from '../SecureKeychain';
+import SecureKeychain, { type CredentialReadTimings } from '../SecureKeychain';
 import ReduxService, { ReduxStore } from '../redux';
 import AuthenticationError from './AuthenticationError';
 import {
@@ -88,6 +85,11 @@ const mockClearBrazeUser = jest.fn();
 
 jest.mock('../Braze', () => ({
   clearBrazeUser: () => mockClearBrazeUser(),
+}));
+
+const mockClearMoneyMfaDeviceState = jest.fn();
+jest.mock('../../lib/Money/mfa/clearMoneyMfaDeviceState', () => ({
+  clearMoneyMfaDeviceState: () => mockClearMoneyMfaDeviceState(),
 }));
 
 jest.mock('../Braze/resetInProgress', () => {
@@ -229,6 +231,14 @@ jest.mock('../Engine', () => ({
       clearState: jest.fn(),
     },
 
+    MfaRecoveryController: {
+      clearState: jest.fn(),
+    },
+
+    VendorOnboardingController: {
+      reset: jest.fn(),
+    },
+
     RampsController: {
       state: { autoramps: [] },
       removeAutoramp: jest.fn(),
@@ -285,9 +295,27 @@ const mockNavigation = {
 
 const mockNavigateToPostUnlockHome = jest.fn();
 const mockCancelDeeplinkNavigatedTrace = jest.fn();
+const mockCancelHomepageReadyTrace = jest.fn();
+const mockDiscardColdHomepageReadyTrace = jest.fn();
+const mockRecordColdHomepageReadyContext = jest.fn();
 const mockClearUnlockAppStartType = jest.fn();
 const mockGetUnlockAppStartType = jest.fn(() => 'warm');
 const mockResumeUnlockDeeplinkNavigatedAfterOptIn = jest.fn();
+const MOCK_UNLOCK_TOKEN = 11;
+const mockStartUnlockToHomepageReady = jest
+  .fn()
+  .mockReturnValue(MOCK_UNLOCK_TOKEN);
+const mockDropUnlockToHomepageReady = jest.fn();
+const mockMarkUnlockCompleted = jest.fn();
+const mockStopUnlockStages: Record<string, jest.Mock> = {};
+const mockStartUnlockStage = jest.fn((stage: string) => {
+  mockStopUnlockStages[stage] = jest.fn();
+  return mockStopUnlockStages[stage];
+});
+const mockRecordUnlockStage = jest.fn();
+const mockMarkUnlockNavigate = jest.fn();
+const mockNoteStartupCredentialRequest = jest.fn();
+const mockNoteStartupSeedlessPrecheck = jest.fn();
 
 jest.mock('../NavigationService', () => ({
   __esModule: true,
@@ -310,11 +338,38 @@ jest.mock('../Performance/DeeplinkPerformance', () => ({
     mockCancelDeeplinkNavigatedTrace(...args),
 }));
 
+jest.mock('../Performance/HomepageReady', () => ({
+  cancelHomepageReadyTrace: (...args: unknown[]) =>
+    mockCancelHomepageReadyTrace(...args),
+  discardColdHomepageReadyTrace: (...args: unknown[]) =>
+    mockDiscardColdHomepageReadyTrace(...args),
+  recordColdHomepageReadyContext: (...args: unknown[]) =>
+    mockRecordColdHomepageReadyContext(...args),
+}));
+
 jest.mock('../Performance/unlockTraces', () => ({
   clearUnlockAppStartType: () => mockClearUnlockAppStartType(),
   getUnlockAppStartType: () => mockGetUnlockAppStartType(),
   resumeUnlockDeeplinkNavigatedAfterOptIn: (...args: unknown[]) =>
     mockResumeUnlockDeeplinkNavigatedAfterOptIn(...args),
+}));
+
+jest.mock('../Performance/unlockToHomepageReady', () => ({
+  dropUnlockToHomepageReady: (...args: unknown[]) =>
+    mockDropUnlockToHomepageReady(...args),
+  markUnlockCompleted: () => mockMarkUnlockCompleted(),
+  markUnlockNavigate: () => mockMarkUnlockNavigate(),
+  recordUnlockStage: (...args: unknown[]) => mockRecordUnlockStage(...args),
+  startUnlockStage: (stage: string) => mockStartUnlockStage(stage),
+  startUnlockToHomepageReady: (...args: unknown[]) =>
+    mockStartUnlockToHomepageReady(...args),
+}));
+
+jest.mock('../Performance/startupStageSpans', () => ({
+  noteStartupCredentialRequest: (...args: unknown[]) =>
+    mockNoteStartupCredentialRequest(...args),
+  noteStartupSeedlessPrecheck: (...args: unknown[]) =>
+    mockNoteStartupSeedlessPrecheck(...args),
 }));
 
 jest.mock('../SecureKeychain', () => ({
@@ -2003,6 +2058,13 @@ describe('Authentication', () => {
   });
 
   describe('resetVault', () => {
+    beforeEach(() => {
+      // Call counts on the shared Engine mock leak in from earlier tests
+      jest
+        .requireMock('../Engine')
+        .context.MfaRecoveryController.clearState.mockClear();
+    });
+
     it('calls KeyringController.submitPassword and resetPassword', async () => {
       const Engine = jest.requireMock('../Engine');
       jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
@@ -2034,6 +2096,9 @@ describe('Authentication', () => {
       expect(
         Engine.context.SeedlessOnboardingController.clearState,
       ).toHaveBeenCalled();
+      expect(
+        Engine.context.MfaRecoveryController.clearState,
+      ).toHaveBeenCalledTimes(1);
       expect(resetGenericPasswordSpy).toHaveBeenCalled();
     });
   });
@@ -2197,13 +2262,17 @@ describe('Authentication', () => {
       jest.spyOn(analytics, 'isEnabled').mockReturnValue(true);
 
       Engine.context.SeedlessOnboardingController = {
-        fetchAllSecretData: jest.fn(),
+        restoreVaultWithPassword: jest.fn(),
         updateBackupMetadataState: jest.fn(),
         storeKeyringEncryptionKey: jest.fn(),
         loadKeyringEncryptionKey: jest.fn(),
-        submitGlobalPassword: jest.fn(),
+        reconcilePassword: jest.fn(),
+        markPasswordChangeKeySyncPending: jest.fn(),
+        completePasswordChange: jest.fn(),
         submitPassword: jest.fn().mockResolvedValue(undefined),
-        checkIsPasswordOutdated: jest.fn(),
+        resolvePasswordSyncState: jest
+          .fn()
+          .mockResolvedValue(PasswordSyncInstruction.InSync),
         setLocked: jest.fn().mockResolvedValue(undefined),
         state: { vault: 'seedless onboarding vault' },
       } as unknown as SeedlessOnboardingController<EncryptionKey>;
@@ -2245,7 +2314,7 @@ describe('Authentication', () => {
     it('rehydrate with a single seed phrase', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: mockSeedPhrase1,
@@ -2265,8 +2334,8 @@ describe('Authentication', () => {
       });
 
       expect(
-        Engine.context.SeedlessOnboardingController.fetchAllSecretData,
-      ).toHaveBeenCalledWith(mockPassword);
+        Engine.context.SeedlessOnboardingController.restoreVaultWithPassword,
+      ).toHaveBeenCalledWith({ password: mockPassword });
       expect(mockUint8ArrayToMnemonic).toHaveBeenCalledWith(
         mockSeedPhrase1,
         expect.any(Object),
@@ -2323,7 +2392,7 @@ describe('Authentication', () => {
       } as unknown as TraceContext;
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: mockSeedPhrase1,
@@ -2350,7 +2419,7 @@ describe('Authentication', () => {
     it('starts OnboardingFetchSrps without a parent context when called with one argument', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: mockSeedPhrase1,
@@ -2377,7 +2446,7 @@ describe('Authentication', () => {
     it('rehydrate with multiple seed phrases', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: mockSeedPhrase1,
@@ -2423,8 +2492,8 @@ describe('Authentication', () => {
       });
 
       expect(
-        Engine.context.SeedlessOnboardingController.fetchAllSecretData,
-      ).toHaveBeenCalledWith(mockPassword);
+        Engine.context.SeedlessOnboardingController.restoreVaultWithPassword,
+      ).toHaveBeenCalledWith({ password: mockPassword });
       expect(mockUint8ArrayToMnemonic).toHaveBeenCalledWith(
         mockSeedPhrase1,
         expect.any(Object),
@@ -2454,7 +2523,7 @@ describe('Authentication', () => {
     it('rehydrate with seed phrase and private key', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: mockSeedPhrase1,
@@ -2483,8 +2552,8 @@ describe('Authentication', () => {
       });
 
       expect(
-        Engine.context.SeedlessOnboardingController.fetchAllSecretData,
-      ).toHaveBeenCalledWith(mockPassword);
+        Engine.context.SeedlessOnboardingController.restoreVaultWithPassword,
+      ).toHaveBeenCalledWith({ password: mockPassword });
       expect(newWalletVaultAndRestoreSpy).toHaveBeenCalledWith(
         mockPassword,
         uint8ArrayToMnemonic(mockSeedPhrase1, []),
@@ -2504,7 +2573,7 @@ describe('Authentication', () => {
     it('handle unknown secret type and log error', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: mockSeedPhrase1,
@@ -2538,7 +2607,7 @@ describe('Authentication', () => {
     it('handle importAccountFromPrivateKey failure and continue', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: mockSeedPhrase1,
@@ -2581,7 +2650,7 @@ describe('Authentication', () => {
     it('throw an error if no seed phrases are found', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([]);
       await expect(
         Authentication.unlockWallet({
@@ -2594,10 +2663,10 @@ describe('Authentication', () => {
       expect(mockCaptureExceptionForced).not.toHaveBeenCalled();
     });
 
-    it('force-captures incident_1745 when fetchAllSecretData finds no secrets', async () => {
+    it('force-captures incident_1745 when restoreVaultWithPassword finds no secrets', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockRejectedValueOnce(
         new Error(SeedlessOnboardingControllerErrorMessage.NoSecretDataFound),
       );
@@ -2627,7 +2696,7 @@ describe('Authentication', () => {
     it('force-captures incident_1745 when primary secret data type is invalid', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockRejectedValueOnce(
         new InvalidPrimarySecretDataTypeError([
           EncAccountDataType.ImportedPrivateKey,
@@ -2659,7 +2728,7 @@ describe('Authentication', () => {
     it('does not force-capture incident_1745 for incorrect password', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockRejectedValueOnce(
         new Error(SeedlessOnboardingControllerErrorMessage.IncorrectPassword),
       );
@@ -2679,7 +2748,7 @@ describe('Authentication', () => {
       const error = new Error('Fetch failed');
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockRejectedValueOnce(error);
       await expect(
         Authentication.unlockWallet({
@@ -2692,7 +2761,7 @@ describe('Authentication', () => {
     it('handle errors when adding new keyrings and continue', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: mockSeedPhrase1,
@@ -2759,7 +2828,7 @@ describe('Authentication', () => {
     it('throws error when first seed phrase is falsy', async () => {
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         {
           data: null,
@@ -2783,14 +2852,14 @@ describe('Authentication', () => {
       ).rejects.toThrow('No seed phrase found');
     });
 
-    it('does not trace OnboardingFetchSrpsError when fetchAllSecretData throws wrapped incorrect password error', async () => {
+    it('does not trace OnboardingFetchSrpsError when restoreVaultWithPassword throws wrapped incorrect password error', async () => {
       // Arrange
       const incorrectPasswordError = new Error(
         `SeedlessOnboardingController- ${SeedlessOnboardingControllerErrorMessage.IncorrectPassword}`,
       );
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockRejectedValueOnce(incorrectPasswordError);
 
       // Act
@@ -2812,12 +2881,12 @@ describe('Authentication', () => {
       );
     });
 
-    it('traces OnboardingFetchSrpsError when fetchAllSecretData throws a non-password error', async () => {
+    it('traces OnboardingFetchSrpsError when restoreVaultWithPassword throws a non-password error', async () => {
       // Arrange
       const networkError = new Error('Network request failed');
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockRejectedValueOnce(networkError);
 
       // Act
@@ -2839,13 +2908,13 @@ describe('Authentication', () => {
       });
     });
 
-    it('wraps a non-Error string from fetchAllSecretData into a proper Error instance', async () => {
+    it('wraps a non-Error string from restoreVaultWithPassword into a proper Error instance', async () => {
       // Simulate an SDK rejecting with a plain string (not an Error instance).
       // null cannot be used here because containsErrorMessage calls .toString() on the value
       // before ensureError runs, which would itself throw for null.
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockRejectedValueOnce('sdk fetch failure');
 
       const thrown = await Authentication.unlockWallet({
@@ -2860,10 +2929,10 @@ describe('Authentication', () => {
     });
 
     it('wraps a non-Error thrown after fetchSRPs into a proper Error with Rehydrate seed phrase failed context', async () => {
-      // fetchAllSecretData resolves normally so fetchSRPs succeeds.
+      // restoreVaultWithPassword resolves normally so fetchSRPs succeeds.
       (
         Engine.context.SeedlessOnboardingController
-          .fetchAllSecretData as jest.Mock
+          .restoreVaultWithPassword as jest.Mock
       ).mockResolvedValueOnce([
         { data: mockSeedPhrase1, type: SecretType.Mnemonic },
       ]);
@@ -2888,703 +2957,126 @@ describe('Authentication', () => {
     });
   });
 
-  describe('submitLatestGlobalSeedlessPassword', () => {
-    const mockGlobalPassword = 'globalPassword123';
-    const mockAuthType = {
-      currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
-    };
-    const mockCurrentDevicePassword = 'devicePassword123';
-    const mockSelectedAddress = '0x1234567890abcdef';
-
-    let Engine: typeof import('../Engine').default;
-
-    let selectSelectedInternalAccountFormattedAddress: jest.MockedFunction<
-      typeof import('../../selectors/accountsController').selectSelectedInternalAccountFormattedAddress
-    >;
-
-    const mockState = {
-      user: { existingUser: true },
-      engine: {
-        backgroundState: {
-          AccountsController: {
-            internalAccounts: {
-              accounts: {
-                'account-id': {
-                  address: mockSelectedAddress,
-                  id: 'account-id',
-                  metadata: {
-                    name: 'Test Account',
-                    keyring: {
-                      type: 'HD Key Tree',
-                    },
-                  },
-                  options: {},
-                  methods: [],
-                  type: 'eip155:eoa',
-                },
-              },
-              selectedAccount: 'account-id',
-            },
-          },
-          SeedlessOnboardingController: {
-            vault: 'existing vault data' as string | undefined,
-            socialBackupsMetadata: [],
-          },
-        },
-      },
-    };
-
-    beforeEach(() => {
-      Engine = jest.requireMock('../Engine');
-
-      selectSelectedInternalAccountFormattedAddress = jest.requireMock(
-        '../../selectors/accountsController',
-      ).selectSelectedInternalAccountFormattedAddress;
-
-      // Setup the selector mock to return the expected address
-      selectSelectedInternalAccountFormattedAddress.mockReturnValue(
-        mockSelectedAddress,
-      );
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      jest.spyOn(analytics, 'isEnabled').mockReturnValue(true);
-
+  describe('seedlessPasswordSync delegation', () => {
+    it('delegates syncPasswordAndUnlockWallet with Authentication callbacks', async () => {
+      const Engine = jest.requireMock('../Engine');
+      const mockGlobalPassword = 'globalPassword123';
       Engine.context.SeedlessOnboardingController = {
         state: { vault: {} },
-        recoverCurrentDevicePassword: jest.fn(),
-        syncLatestGlobalPassword: jest.fn(),
-        checkIsPasswordOutdated: jest.fn().mockResolvedValue(true),
-        storeKeyringEncryptionKey: jest.fn(),
-        loadKeyringEncryptionKey: jest.fn(),
-        submitGlobalPassword: jest.fn(),
+        reconcilePassword: jest
+          .fn()
+          .mockResolvedValue(PasswordSyncInstruction.ReconcileKeyring),
+        markPasswordChangeKeySyncPending: jest
+          .fn()
+          .mockResolvedValue(undefined),
+        completePasswordChange: jest.fn().mockResolvedValue(undefined),
+        storeKeyringEncryptionKey: jest.fn().mockResolvedValue(undefined),
+        loadKeyringEncryptionKey: jest
+          .fn()
+          .mockResolvedValue('mock-keyring-encryption-key'),
+        resolvePasswordSyncState: jest
+          .fn()
+          .mockResolvedValue(PasswordSyncInstruction.InSync),
         submitPassword: jest.fn().mockResolvedValue(undefined),
-        fetchAllSecretData: jest.fn(),
-        revokeRefreshToken: jest.fn().mockResolvedValue(undefined),
-        setLocked: jest.fn().mockResolvedValue(undefined),
       } as unknown as SeedlessOnboardingController<EncryptionKey>;
-
-      jest.spyOn(Authentication, 'resetPassword');
-      jest.spyOn(Authentication, 'lockApp');
-    });
-
-    afterEach(() => {
-      jest.clearAllMocks();
-      selectSelectedInternalAccountFormattedAddress.mockReset();
-    });
-
-    it(`throw when old password is provided`, async () => {
-      Engine.context.SeedlessOnboardingController.submitGlobalPassword = jest
-        .fn()
-        .mockRejectedValue(
-          new Error(SeedlessOnboardingControllerErrorMessage.IncorrectPassword),
-        );
-
       Engine.context.KeyringController.verifyPassword = jest
         .fn()
-        .mockResolvedValueOnce('');
-      (
-        Engine.context.SeedlessOnboardingController
-          .checkIsPasswordOutdated as jest.Mock
-      ).mockResolvedValueOnce(true);
-
-      const mockStateLocal: RecursivePartial<RootState> = {
-        user: { existingUser: true },
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: true,
-                timestamp: Date.now(),
-              },
-            },
-          },
-        },
-      };
-      // mock redux
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockStateLocal),
-      } as unknown as ReduxStore);
-
-      const spySyncPasswordAndUnlockWallet = jest.spyOn(
-        Authentication,
-        'syncPasswordAndUnlockWallet',
-      );
-
-      await expect(
-        Authentication.unlockWallet({
-          password: mockGlobalPassword,
-          authPreference: mockAuthType,
-        }),
-      ).rejects.toThrow(
-        new SeedlessOnboardingControllerError(
-          SeedlessOnboardingControllerErrorType.PasswordRecentlyUpdated,
-        ),
-      );
-      expect(spySyncPasswordAndUnlockWallet).toHaveBeenCalled();
-    });
-
-    it(`throw when incorrect password is provided`, async () => {
-      Engine.context.SeedlessOnboardingController.submitGlobalPassword = jest
-        .fn()
-        .mockRejectedValue(
-          new Error(SeedlessOnboardingControllerErrorMessage.IncorrectPassword),
-        );
-
-      Engine.context.KeyringController.verifyPassword = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('incorrect password'));
-      (
-        Engine.context.SeedlessOnboardingController
-          .checkIsPasswordOutdated as jest.Mock
-      ).mockResolvedValueOnce(true);
-
-      const mockStateLocal: RecursivePartial<RootState> = {
-        user: { existingUser: true },
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: true,
-                timestamp: Date.now(),
-              },
-            },
-          },
-        },
-      };
-      // mock redux
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockStateLocal),
-      } as unknown as ReduxStore);
-
-      const spySyncPasswordAndUnlockWallet = jest.spyOn(
-        Authentication,
-        'syncPasswordAndUnlockWallet',
-      );
-
-      await expect(
-        Authentication.unlockWallet({
-          password: mockGlobalPassword,
-          authPreference: mockAuthType,
-        }),
-      ).rejects.toThrow(
-        new Error(SeedlessOnboardingControllerErrorMessage.IncorrectPassword),
-      );
-      expect(spySyncPasswordAndUnlockWallet).toHaveBeenCalled();
-    });
-
-    it(`throw when credentials are expired`, async () => {
-      Engine.context.SeedlessOnboardingController.submitGlobalPassword = jest
-        .fn()
-        .mockRejectedValue(
-          new Error(
-            SeedlessOnboardingControllerErrorMessage.ExpiredCredentials,
-          ),
-        );
-
-      Engine.context.KeyringController.verifyPassword = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('incorrect password'));
-      (
-        Engine.context.SeedlessOnboardingController
-          .checkIsPasswordOutdated as jest.Mock
-      ).mockResolvedValueOnce(true);
-
-      const mockStateLocal: RecursivePartial<RootState> = {
-        user: { existingUser: true },
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: true,
-                timestamp: Date.now(),
-              },
-            },
-          },
-        },
-      };
-      // mock redux
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockStateLocal),
-      } as unknown as ReduxStore);
-
-      const spySyncPasswordAndUnlockWallet = jest.spyOn(
-        Authentication,
-        'syncPasswordAndUnlockWallet',
-      );
-
-      await expect(
-        Authentication.unlockWallet({
-          password: mockGlobalPassword,
-          authPreference: mockAuthType,
-        }),
-      ).rejects.toThrow(
-        new Error(SeedlessOnboardingControllerErrorMessage.ExpiredCredentials),
-      );
-      expect(spySyncPasswordAndUnlockWallet).toHaveBeenCalled();
-    });
-
-    it('rehydrate when max key chain is exceeded', async () => {
-      Engine.context.SeedlessOnboardingController.submitGlobalPassword = jest
-        .fn()
-        .mockRejectedValue(
-          new Error(
-            SeedlessOnboardingControllerErrorMessage.MaxKeyChainLengthExceeded,
-          ),
-        );
-      Engine.context.SeedlessOnboardingController.refreshAuthTokens = jest
-        .fn()
-        .mockResolvedValueOnce(undefined);
-
-      Engine.context.KeyringController.verifyPassword = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('incorrect password'));
-      (
-        Engine.context.SeedlessOnboardingController
-          .checkIsPasswordOutdated as jest.Mock
-      ).mockResolvedValueOnce(true);
-
-      const mockStateLocal: RecursivePartial<RootState> = {
-        user: { existingUser: true },
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: true,
-                timestamp: Date.now(),
-              },
-            },
-          },
-        },
-      };
-      // mock redux
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockStateLocal),
-      } as unknown as ReduxStore);
-
-      const spySyncPasswordAndUnlockWallet = jest.spyOn(
-        Authentication,
-        'syncPasswordAndUnlockWallet',
-      );
-
-      const spyRehydrateSeedPhrase = jest
-        .spyOn(Authentication, 'rehydrateSeedPhrase')
-        .mockResolvedValueOnce(undefined);
-
-      await expect(
-        Authentication.unlockWallet({
-          password: mockGlobalPassword,
-          authPreference: mockAuthType,
-        }),
-      ).resolves.toBeUndefined();
-
-      expect(spySyncPasswordAndUnlockWallet).toHaveBeenCalled();
-      expect(spyRehydrateSeedPhrase).toHaveBeenCalled();
-    });
-
-    it('successfully syncs latest global seedless password', async () => {
-      (
-        Engine.context.SeedlessOnboardingController
-          .submitGlobalPassword as jest.Mock
-      ).mockResolvedValueOnce({ password: mockCurrentDevicePassword });
-      (
-        Engine.context.SeedlessOnboardingController
-          .syncLatestGlobalPassword as jest.Mock
-      ).mockResolvedValueOnce(undefined);
-      (
-        Engine.context.SeedlessOnboardingController
-          .checkIsPasswordOutdated as jest.Mock
-      ).mockResolvedValueOnce(true);
-
+        .mockRejectedValueOnce(new Error('Incorrect password'));
       Engine.context.KeyringController.submitEncryptionKey = jest.fn();
-      Engine.context.KeyringController.isUnlocked = jest.fn();
       Engine.context.KeyringController.changePassword = jest.fn();
-      Engine.context.KeyringController.exportEncryptionKey = jest.fn();
-
-      Engine.context.KeyringController.verifyPassword = jest
+      Engine.context.KeyringController.exportEncryptionKey = jest
         .fn()
-        .mockRejectedValueOnce(new Error('submit password failed'));
+        .mockResolvedValue('mock-keyring-encryption-key');
 
-      const mockStateLocal: RecursivePartial<RootState> = {
-        user: { existingUser: true },
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: true,
-                timestamp: Date.now(),
+      const storeSpy = jest
+        .spyOn(ReduxService, 'store', 'get')
+        .mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: {
+              backgroundState: {
+                SeedlessOnboardingController: {
+                  vault: 'encrypted-seedless-vault',
+                },
               },
             },
-          },
-        },
-      };
-      // mock redux
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockStateLocal),
-      } as unknown as ReduxStore);
+          }),
+          dispatch: jest.fn(),
+        } as unknown as ReduxStore);
+      jest
+        .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+        .mockResolvedValueOnce(true);
+      const resetPasswordSpy = jest
+        .spyOn(Authentication, 'resetPassword')
+        .mockResolvedValueOnce(undefined);
 
-      const spySyncPasswordAndUnlockWallet = jest.spyOn(
-        Authentication,
-        'syncPasswordAndUnlockWallet',
-      );
-      await Authentication.unlockWallet({
-        password: mockGlobalPassword,
-        authPreference: mockAuthType,
-      });
+      try {
+        await Authentication.unlockWallet({ password: mockGlobalPassword });
+      } finally {
+        storeSpy.mockRestore();
+      }
 
-      expect(spySyncPasswordAndUnlockWallet).toHaveBeenCalled();
       expect(
-        Engine.context.SeedlessOnboardingController.submitGlobalPassword,
+        Engine.context.SeedlessOnboardingController.reconcilePassword,
       ).toHaveBeenCalledWith({
         globalPassword: mockGlobalPassword,
         maxKeyChainLength: 20,
       });
-      expect(
-        Engine.context.SeedlessOnboardingController.syncLatestGlobalPassword,
-      ).toHaveBeenCalledWith({
-        globalPassword: mockGlobalPassword,
-      });
-      expect(Authentication.resetPassword).toHaveBeenCalled();
-      expect(Engine.context.CardController.logout).toHaveBeenCalledTimes(1);
-      expect(
-        (Engine.context.KeyringController.exportEncryptionKey as jest.Mock).mock
-          .invocationCallOrder[0],
-      ).toBeLessThan(
-        (Engine.context.CardController.logout as jest.Mock).mock
-          .invocationCallOrder[0],
-      );
+      expect(resetPasswordSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('finishes the password change when the Card sign-out never resolves', async () => {
-      (
-        Engine.context.SeedlessOnboardingController
-          .submitGlobalPassword as jest.Mock
-      ).mockResolvedValueOnce({ password: mockCurrentDevicePassword });
-      (
-        Engine.context.SeedlessOnboardingController
-          .syncLatestGlobalPassword as jest.Mock
-      ).mockResolvedValueOnce(undefined);
-      (
-        Engine.context.SeedlessOnboardingController
-          .checkIsPasswordOutdated as jest.Mock
-      ).mockResolvedValueOnce(true);
-
-      Engine.context.KeyringController.submitEncryptionKey = jest.fn();
-      Engine.context.KeyringController.isUnlocked = jest.fn();
-      Engine.context.KeyringController.changePassword = jest.fn();
-      Engine.context.KeyringController.exportEncryptionKey = jest.fn();
-      Engine.context.CardController.logout = jest.fn(
-        () => new Promise(() => undefined),
-      );
-
-      Engine.context.KeyringController.verifyPassword = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('submit password failed'));
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => ({
-          user: { existingUser: true },
-          engine: {
-            backgroundState: {
-              SeedlessOnboardingController: {
-                vault: 'existing vault data' as string,
-                socialBackupsMetadata: [],
-                passwordOutdatedCache: {
-                  isExpiredPwd: true,
-                  timestamp: Date.now(),
+    it.each([
+      ['succeeds', jest.fn().mockResolvedValue(false)],
+      ['fails', jest.fn().mockRejectedValue(new Error('controller failed'))],
+    ])(
+      'fills in the timings around the controller check when it %s',
+      async (_, checkIsPasswordOutdated) => {
+        const Engine = jest.requireMock('../Engine');
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          dispatch: jest.fn(),
+          getState: jest.fn(() => ({
+            engine: {
+              backgroundState: {
+                SeedlessOnboardingController: {
+                  vault: 'existing vault data',
+                  socialBackupsMetadata: [],
                 },
               },
             },
-          },
-        })),
-      } as unknown as ReduxStore);
+          })),
+        } as unknown as ReduxStore);
+        Engine.context.SeedlessOnboardingController = {
+          state: { vault: {} },
+          checkIsPasswordOutdated,
+        };
+        const timings: SeedlessPasswordCheckTimings = {};
 
-      await expect(
-        Authentication.syncPasswordAndUnlockWallet(mockGlobalPassword),
-      ).resolves.toBeUndefined();
+        await Authentication.checkIsSeedlessPasswordOutdated({ timings });
 
-      expect(Authentication.resetPassword).toHaveBeenCalled();
-      expect(Engine.context.CardController.logout).toHaveBeenCalledTimes(1);
-    });
+        expect(timings.startedAt).toEqual(expect.any(Number));
+        expect(timings.endedAt).toBeGreaterThanOrEqual(
+          timings.startedAt as number,
+        );
+      },
+    );
 
-    it('still syncs the password when signing out of Card fails', async () => {
-      (
-        Engine.context.SeedlessOnboardingController
-          .submitGlobalPassword as jest.Mock
-      ).mockResolvedValueOnce({ password: mockCurrentDevicePassword });
-      (
-        Engine.context.SeedlessOnboardingController
-          .syncLatestGlobalPassword as jest.Mock
-      ).mockResolvedValueOnce(undefined);
-      (
-        Engine.context.SeedlessOnboardingController
-          .checkIsPasswordOutdated as jest.Mock
-      ).mockResolvedValueOnce(true);
-
-      Engine.context.KeyringController.submitEncryptionKey = jest.fn();
-      Engine.context.KeyringController.isUnlocked = jest.fn();
-      Engine.context.KeyringController.changePassword = jest.fn();
-      Engine.context.KeyringController.exportEncryptionKey = jest.fn();
-      Engine.context.CardController.logout = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('logout failed'));
-
-      Engine.context.KeyringController.verifyPassword = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('submit password failed'));
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => ({
-          user: { existingUser: true },
-          engine: {
-            backgroundState: {
-              SeedlessOnboardingController: {
-                vault: 'existing vault data' as string,
-                socialBackupsMetadata: [],
-                passwordOutdatedCache: {
-                  isExpiredPwd: true,
-                  timestamp: Date.now(),
-                },
-              },
-            },
-          },
-        })),
-      } as unknown as ReduxStore);
-
-      await expect(
-        Authentication.syncPasswordAndUnlockWallet(mockGlobalPassword),
-      ).resolves.toBeUndefined();
-
-      expect(
-        Engine.context.KeyringController.changePassword,
-      ).toHaveBeenCalledWith(mockGlobalPassword);
-      expect(Authentication.resetPassword).toHaveBeenCalled();
-    });
-
-    it('throw error if vault recreation fails', async () => {
-      (
-        Engine.context.SeedlessOnboardingController
-          .submitGlobalPassword as jest.Mock
-      ).mockResolvedValueOnce({ password: mockCurrentDevicePassword });
-      (
-        Engine.context.SeedlessOnboardingController
-          .syncLatestGlobalPassword as jest.Mock
-      ).mockResolvedValueOnce(undefined);
-
-      Engine.context.KeyringController.verifyPassword = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('submit password failed'));
-
-      Engine.context.KeyringController.changePassword = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('change password failed'));
-
-      // mock redux
+    it('leaves the timings unset when the user is not seedless', async () => {
       jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
         dispatch: jest.fn(),
         getState: jest.fn(() => ({
           engine: {
             backgroundState: {
-              SeedlessOnboardingController: {
-                vault: 'existing vault data' as string,
-                socialBackupsMetadata: [],
-              },
+              SeedlessOnboardingController: { socialBackupsMetadata: [] },
             },
           },
         })),
       } as unknown as ReduxStore);
+      const timings: SeedlessPasswordCheckTimings = {};
 
-      await expect(
-        Authentication.syncPasswordAndUnlockWallet(mockGlobalPassword),
-      ).rejects.toThrow('change password failed');
-      expect(Engine.context.CardController.logout).not.toHaveBeenCalled();
-    });
-  });
+      await Authentication.checkIsSeedlessPasswordOutdated({ timings });
 
-  describe('checkIsSeedlessPasswordOutdated', () => {
-    let Engine: typeof import('../Engine').default;
-    let mockIsOutdated: boolean = false;
-
-    beforeEach(() => {
-      Engine = jest.requireMock('../Engine');
-      Engine.context.SeedlessOnboardingController = {
-        state: { vault: {} },
-        checkIsPasswordOutdated: jest.fn(() => mockIsOutdated),
-      } as unknown as SeedlessOnboardingController<EncryptionKey>;
-    });
-
-    afterEach(() => {
-      jest.clearAllMocks();
-    });
-
-    it('returns password outdated status when using seedless onboarding flow', async () => {
-      mockIsOutdated = true;
-      const mockState: RecursivePartial<RootState> = {
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: mockIsOutdated,
-                timestamp: Date.now(),
-              },
-            },
-          },
-        },
-      };
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      const result = await Authentication.checkIsSeedlessPasswordOutdated({
-        skipCache: true,
-        captureSentryError: false,
-      });
-
-      expect(result).toBe(mockIsOutdated);
-      expect(
-        Engine.context.SeedlessOnboardingController.checkIsPasswordOutdated,
-      ).toHaveBeenCalledWith({ skipCache: true });
-    });
-
-    it('uses default skipCache value when not provided', async () => {
-      mockIsOutdated = false;
-      const mockState: RecursivePartial<RootState> = {
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: mockIsOutdated,
-                timestamp: Date.now(),
-              },
-            },
-          },
-        },
-      };
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      Engine.context.SeedlessOnboardingController = {
-        state: { vault: {} },
-        checkIsPasswordOutdated: jest.fn().mockResolvedValue(mockIsOutdated),
-      } as unknown as SeedlessOnboardingController<EncryptionKey>;
-
-      const result = await Authentication.checkIsSeedlessPasswordOutdated();
-
-      expect(result).toBe(mockIsOutdated);
-      expect(
-        Engine.context.SeedlessOnboardingController.checkIsPasswordOutdated,
-      ).toHaveBeenCalledWith({ skipCache: true });
-    });
-
-    it('calls Logger.error when captureSentryError is true and the controller throws', async () => {
-      mockIsOutdated = true;
-      const mockState: RecursivePartial<RootState> = {
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: mockIsOutdated,
-                timestamp: Date.now(),
-              },
-            },
-          },
-        },
-      };
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      const err = new Error('controller failed');
-      Engine.context.SeedlessOnboardingController = {
-        state: { vault: {} },
-        checkIsPasswordOutdated: jest.fn().mockRejectedValue(err),
-      } as unknown as SeedlessOnboardingController<EncryptionKey>;
-
-      jest.clearAllMocks();
-
-      const result = await Authentication.checkIsSeedlessPasswordOutdated({
-        skipCache: true,
-        captureSentryError: true,
-      });
-
-      expect(result).toBe(false);
-      expect(Logger.error).toHaveBeenCalledWith(
-        err,
-        'Error in checkIsSeedlessPasswordOutdated',
-      );
-      expect(Logger.log).not.toHaveBeenCalled();
-    });
-
-    it('return false when seedless controller checkAuthenticationMethod throw error', async () => {
-      mockIsOutdated = true;
-      const mockState: RecursivePartial<RootState> = {
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-              socialBackupsMetadata: [],
-              passwordOutdatedCache: {
-                isExpiredPwd: mockIsOutdated,
-                timestamp: Date.now(),
-              },
-            },
-          },
-        },
-      };
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      Engine.context.SeedlessOnboardingController = {
-        state: { vault: {} },
-        checkIsPasswordOutdated: jest.fn().mockRejectedValue(mockIsOutdated),
-      } as unknown as SeedlessOnboardingController<EncryptionKey>;
-
-      jest.clearAllMocks();
-
-      const result = await Authentication.checkIsSeedlessPasswordOutdated();
-
-      expect(result).toBe(false);
-      expect(
-        Engine.context.SeedlessOnboardingController.checkIsPasswordOutdated,
-      ).toHaveBeenCalledWith({ skipCache: true });
-      expect(Logger.log).toHaveBeenCalled();
-      expect(Logger.error).not.toHaveBeenCalled();
+      expect(timings).toEqual({});
     });
   });
 
@@ -3594,7 +3086,9 @@ describe('Authentication', () => {
       Engine.context.SeedlessOnboardingController = {
         state: { vault: 'existing vault data' },
         submitPassword: jest.fn(),
-        checkIsPasswordOutdated: jest.fn(),
+        resolvePasswordSyncState: jest
+          .fn()
+          .mockResolvedValue(PasswordSyncInstruction.InSync),
         revokeRefreshToken: jest.fn().mockResolvedValue(undefined),
       } as unknown as SeedlessOnboardingController<EncryptionKey>;
       Engine.context.KeyringController = {
@@ -3862,6 +3356,31 @@ describe('Authentication', () => {
       expect(
         Engine.context.KeyringController.importAccountWithStrategy,
       ).not.toHaveBeenCalled();
+    });
+
+    it('skips outdated password check when shouldCreateSocialBackup is false', async () => {
+      // Arrange
+      const checkIsSeedlessPasswordOutdatedSpy = jest
+        .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+        .mockResolvedValue(true);
+
+      // Act
+      const result = await Authentication.importAccountFromPrivateKey(
+        mockPrivateKey,
+        {
+          shouldCreateSocialBackup: false,
+          shouldSelectAccount: false,
+        },
+      );
+
+      // Assert
+      expect(checkIsSeedlessPasswordOutdatedSpy).not.toHaveBeenCalled();
+      expect(result).toBe(true);
+      expect(
+        Engine.context.KeyringController.importAccountWithStrategy,
+      ).toHaveBeenCalledWith(AccountImportStrategy.privateKey, [
+        '1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+      ]);
     });
 
     it('import account from private key without seedless flow', async () => {
@@ -5091,6 +4610,12 @@ describe('Authentication', () => {
       EngineClass.disableAutomaticVaultBackup = false;
     });
 
+    it('clears the Money 2FA state saved on the device', async () => {
+      await Authentication.deleteWallet();
+
+      expect(mockClearMoneyMfaDeviceState).toHaveBeenCalledTimes(1);
+    });
+
     it('calls resetWalletState followed by deleteUser', async () => {
       // Arrange
       const resetWalletStateSpy = jest.spyOn(
@@ -5266,6 +4791,28 @@ describe('Authentication', () => {
 
       // Assert
       expect(Engine.context.KycController.clearState).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears MFA recovery state so a pending write from the previous profile cannot block the next wallet', async () => {
+      // Act
+      await (
+        Authentication as unknown as { resetWalletState: () => Promise<void> }
+      ).resetWalletState();
+
+      // Assert
+      expect(
+        Engine.context.MfaRecoveryController.clearState,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the step kyc-api decided for each vendor', async () => {
+      await (
+        Authentication as unknown as { resetWalletState: () => Promise<void> }
+      ).resetWalletState();
+
+      expect(
+        Engine.context.VendorOnboardingController.reset,
+      ).toHaveBeenCalledTimes(1);
     });
 
     it('removes VBA autoramp cursors so Money Activity cannot show a prior wallet deposit', async () => {
@@ -5908,177 +5455,25 @@ describe('Authentication', () => {
       expect(updateAuthMockDispatch).toHaveBeenCalledWith(passwordSet());
     });
   });
-  describe('checkAndShowSeedlessPasswordOutdatedModal', () => {
-    let Engine: typeof import('../Engine').default;
-    let mockIsOutdated: boolean = false;
-    let mockCheckIsSeedlessPasswordOutdated: jest.SpyInstance;
-    let mockLockApp: jest.SpyInstance;
 
-    beforeEach(() => {
-      Engine = jest.requireMock('../Engine');
-      Engine.context.SeedlessOnboardingController = {
-        state: { vault: {} },
-        checkIsPasswordOutdated: jest.fn(() => Promise.resolve(mockIsOutdated)),
-      } as unknown as SeedlessOnboardingController<EncryptionKey>;
-
-      mockCheckIsSeedlessPasswordOutdated = jest.spyOn(
-        Authentication,
-        'checkIsSeedlessPasswordOutdated',
-      );
-      mockLockApp = jest
+  describe('checkAndShowSeedlessPasswordOutdatedModal delegation', () => {
+    it('delegates modal confirmation to Authentication.lockApp', async () => {
+      const mockCheckOutdated = jest
+        .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+        .mockResolvedValueOnce(true);
+      const mockLockApp = jest
         .spyOn(Authentication, 'lockApp')
-        .mockResolvedValue(undefined);
-
+        .mockResolvedValueOnce(undefined);
       mockNavigate.mockClear();
-      mockReset.mockClear();
-    });
 
-    afterEach(() => {
-      jest.clearAllMocks();
-    });
-
-    it('returns early when isSeedlessPasswordOutdated is false', async () => {
-      // Arrange
-      const mockState: RecursivePartial<RootState> = {
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-            },
-          },
-        },
-      };
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      // Act
-      await Authentication.checkAndShowSeedlessPasswordOutdatedModal(false);
-
-      // Assert
-      expect(mockCheckIsSeedlessPasswordOutdated).not.toHaveBeenCalled();
-      expect(mockNavigate).not.toHaveBeenCalled();
-      expect(analytics.trackEvent).not.toHaveBeenCalled();
-    });
-
-    it('returns early when checkIsSeedlessPasswordOutdated returns false', async () => {
-      // Arrange
-      mockIsOutdated = false;
-      mockCheckIsSeedlessPasswordOutdated.mockResolvedValue(false);
-      const mockState: RecursivePartial<RootState> = {
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-            },
-          },
-        },
-      };
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      // Act
       await Authentication.checkAndShowSeedlessPasswordOutdatedModal(true);
 
-      // Assert
-      expect(mockCheckIsSeedlessPasswordOutdated).toHaveBeenCalledWith({
+      expect(mockCheckOutdated).toHaveBeenCalledWith({
         skipCache: false,
         captureSentryError: true,
       });
-      expect(mockNavigate).not.toHaveBeenCalled();
-      expect(analytics.trackEvent).not.toHaveBeenCalled();
-    });
-
-    it('navigates to modal when password is outdated', async () => {
-      // Arrange
-      mockIsOutdated = true;
-      mockCheckIsSeedlessPasswordOutdated.mockResolvedValue(true);
-      const mockState: RecursivePartial<RootState> = {
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-            },
-          },
-        },
-      };
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      // Act
-      await Authentication.checkAndShowSeedlessPasswordOutdatedModal(true);
-
-      // Assert
-      expect(mockCheckIsSeedlessPasswordOutdated).toHaveBeenCalledWith({
-        skipCache: false,
-        captureSentryError: true,
-      });
-      expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
-      expect(analytics.trackEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: 'Password Outdated Modal Viewed',
-          properties: expect.objectContaining({ category: 'App' }),
-        }),
-      );
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.MODAL.ROOT_MODAL_FLOW, {
-        screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-        params: {
-          title: strings('login.seedless_password_outdated_modal_title'),
-          description: strings(
-            'login.seedless_password_outdated_modal_content',
-          ),
-          primaryButtonLabel: strings(
-            'login.seedless_password_outdated_modal_confirm',
-          ),
-          type: 'error',
-          icon: IconName.Danger,
-          isInteractable: false,
-          onPrimaryButtonPress: expect.any(Function),
-          closeOnPrimaryButtonPress: true,
-        },
-      });
-    });
-
-    it('calls lockApp when primary button is pressed', async () => {
-      // Arrange
-      mockIsOutdated = true;
-      mockCheckIsSeedlessPasswordOutdated.mockResolvedValue(true);
-      const mockState: RecursivePartial<RootState> = {
-        engine: {
-          backgroundState: {
-            SeedlessOnboardingController: {
-              vault: 'existing vault data' as string,
-            },
-          },
-        },
-      };
-
-      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-        dispatch: jest.fn(),
-        getState: jest.fn(() => mockState),
-      } as unknown as ReduxStore);
-
-      // Act
-      await Authentication.checkAndShowSeedlessPasswordOutdatedModal(true);
-
-      // Assert
-      expect(mockNavigate).toHaveBeenCalled();
-      const navigateCall = mockNavigate.mock.calls[0];
-      const modalParams = navigateCall[1];
-      const onPrimaryButtonPress = modalParams.params.onPrimaryButtonPress;
-
-      // Call the button press handler
-      await onPrimaryButtonPress();
-
-      // Assert lockApp was called
+      const modalParams = mockNavigate.mock.calls[0][1];
+      await modalParams.params.onPrimaryButtonPress();
       expect(mockLockApp).toHaveBeenCalledWith({ locked: true });
     });
   });
@@ -6309,7 +5704,9 @@ describe('Authentication', () => {
 
       Engine.context.SeedlessOnboardingController = {
         submitPassword: jest.fn().mockResolvedValue(undefined),
-        checkIsPasswordOutdated: jest.fn().mockResolvedValue(false),
+        resolvePasswordSyncState: jest
+          .fn()
+          .mockResolvedValue(PasswordSyncInstruction.InSync),
         setLocked: jest.fn().mockResolvedValue(undefined),
         fetchAllSecretData: jest.fn().mockResolvedValue([
           {
@@ -6409,6 +5806,9 @@ describe('Authentication', () => {
         ],
       });
       expect(mockCancelDeeplinkNavigatedTrace).toHaveBeenCalledWith({
+        reason: 'metrics_opt_in',
+      });
+      expect(mockCancelHomepageReadyTrace).toHaveBeenCalledWith({
         reason: 'metrics_opt_in',
       });
       expect(mockClearUnlockAppStartType).toHaveBeenCalledTimes(1);
@@ -6609,6 +6009,27 @@ describe('Authentication', () => {
     });
 
     describe('when using seedless onboarding', () => {
+      const seedlessPasswordSync = jest.requireActual<
+        typeof import('./seedlessPasswordSync')
+      >('./seedlessPasswordSync');
+
+      beforeEach(() => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: {
+              backgroundState: {
+                SeedlessOnboardingController: {
+                  vault: 'encrypted-seedless-vault',
+                },
+              },
+            },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+      });
+
       afterEach(() => {
         jest.restoreAllMocks();
       });
@@ -6638,7 +6059,7 @@ describe('Authentication', () => {
       it('syncs password and unlocks wallet when seedless password is outdated', async () => {
         // Spy on syncPasswordAndUnlockWallet.
         const syncPasswordAndUnlockWalletSpy = jest
-          .spyOn(Authentication, 'syncPasswordAndUnlockWallet')
+          .spyOn(seedlessPasswordSync, 'syncPasswordAndUnlockWallet')
           .mockResolvedValueOnce();
 
         // Mock checkIsSeedlessPasswordOutdated to return true.
@@ -6654,6 +6075,42 @@ describe('Authentication', () => {
         // Verify that syncPasswordAndUnlockWallet is called.
         expect(syncPasswordAndUnlockWalletSpy).toHaveBeenCalledWith(
           passwordToUse,
+          expect.objectContaining({
+            rehydrateSeedPhrase: Authentication.rehydrateSeedPhrase,
+            lockApp: Authentication.lockApp,
+            resetPassword: Authentication.resetPassword,
+          }),
+        );
+      });
+
+      it('syncs password when checkIsSeedlessPasswordOutdated returns false but a seedless recovery checkpoint is pending', async () => {
+        const Engine = jest.requireMock('../Engine');
+        const originalState = Engine.context.SeedlessOnboardingController.state;
+        Engine.context.SeedlessOnboardingController.state = {
+          ...originalState,
+          seedlessOperationLifecycle: {
+            operation: 'PASSWORD_CHANGE',
+            checkpoint: 'KEY_SYNC_PENDING',
+          },
+        };
+        const syncPasswordAndUnlockWalletSpy = jest
+          .spyOn(seedlessPasswordSync, 'syncPasswordAndUnlockWallet')
+          .mockResolvedValueOnce();
+        jest
+          .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+          .mockResolvedValueOnce(false);
+
+        try {
+          await Authentication.unlockWallet({
+            password: passwordToUse,
+          });
+        } finally {
+          Engine.context.SeedlessOnboardingController.state = originalState;
+        }
+
+        expect(syncPasswordAndUnlockWalletSpy).toHaveBeenCalledWith(
+          passwordToUse,
+          expect.any(Object),
         );
       });
 
@@ -6678,7 +6135,7 @@ describe('Authentication', () => {
       it('throws error when syncing password and unlocking wallet fails', async () => {
         // Mock syncPasswordAndUnlockWallet to reject.
         jest
-          .spyOn(Authentication, 'syncPasswordAndUnlockWallet')
+          .spyOn(seedlessPasswordSync, 'syncPasswordAndUnlockWallet')
           .mockRejectedValueOnce(
             new Error('Failed to sync password and unlock wallet'),
           );
@@ -6729,7 +6186,7 @@ describe('Authentication', () => {
           .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
           .mockResolvedValueOnce(true);
         jest
-          .spyOn(Authentication, 'syncPasswordAndUnlockWallet')
+          .spyOn(seedlessPasswordSync, 'syncPasswordAndUnlockWallet')
           .mockResolvedValueOnce();
 
         const updateAuthPreferenceSpy = jest.spyOn(
@@ -6778,6 +6235,30 @@ describe('Authentication', () => {
           password: passwordToUse,
           fallbackToPassword: false,
         });
+      });
+
+      it('skips seedless password sync check when not in seedless onboarding flow', async () => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: { backgroundState: {} },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+        const checkOutdatedSpy = jest.spyOn(
+          Authentication,
+          'checkIsSeedlessPasswordOutdated',
+        );
+        const syncSpy = jest.spyOn(
+          seedlessPasswordSync,
+          'syncPasswordAndUnlockWallet',
+        );
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(checkOutdatedSpy).not.toHaveBeenCalled();
+        expect(syncSpy).not.toHaveBeenCalled();
       });
 
       describe('when biometric authentication fails due to changed biometrics', () => {
@@ -6903,6 +6384,402 @@ describe('Authentication', () => {
 
           alertSpy.mockRestore();
         });
+      });
+    });
+
+    describe('Unlock To Homepage Ready', () => {
+      const credentialReadTimings = {
+        requestedAt: 100,
+        returnedAt: 2_100,
+        empty: false,
+        decryptedAt: 2_400,
+      };
+
+      const rejectVaultUnlock = (error: Error) => {
+        const Engine = jest.requireMock('../Engine');
+        (
+          Engine.context.KeyringController.submitPassword as jest.Mock
+        ).mockRejectedValueOnce(error);
+      };
+
+      beforeEach(() => {
+        mockStartUnlockToHomepageReady.mockClear();
+        mockDropUnlockToHomepageReady.mockClear();
+        mockMarkUnlockCompleted.mockClear();
+      });
+
+      it('starts at the typed submit for an existing user', async () => {
+        await Authentication.unlockWallet({
+          password: passwordToUse,
+          handBackAt: 1_234,
+        });
+
+        expect(mockStartUnlockToHomepageReady).toHaveBeenCalledWith({
+          handBack: { source: 'typed', submittedAt: 1_234 },
+          unlockEnteredAt: expect.any(Number),
+          existingUser: true,
+          beforeNavigate: false,
+        });
+      });
+
+      it('starts at the keychain return when no password is given', async () => {
+        jest
+          .spyOn(SecureKeychain, 'getGenericPassword')
+          .mockImplementation(async (timings) => {
+            if (timings) {
+              Object.assign(timings, credentialReadTimings);
+            }
+            return {
+              password: passwordToUse,
+              username: 'test-username',
+              service: 'test-service',
+              storage: Keychain.STORAGE_TYPE.AES_GCM,
+            };
+          });
+
+        await Authentication.unlockWallet();
+
+        expect(mockStartUnlockToHomepageReady).toHaveBeenCalledWith({
+          handBack: { source: 'keychain', credentialReadTimings },
+          unlockEnteredAt: expect.any(Number),
+          existingUser: true,
+          beforeNavigate: false,
+        });
+      });
+
+      it('passes a new user for a social login rehydration', async () => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: false },
+            security: { allowLoginWithRememberMe: false },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+        jest
+          .spyOn(Authentication, 'rehydrateSeedPhrase')
+          .mockResolvedValueOnce();
+
+        await Authentication.unlockWallet({
+          password: passwordToUse,
+          handBackAt: 1_234,
+          authPreference: {
+            currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+            oauth2Login: true,
+          },
+        });
+
+        expect(mockStartUnlockToHomepageReady).toHaveBeenCalledWith(
+          expect.objectContaining({ existingUser: false }),
+        );
+      });
+
+      it('flags unlocks that run onBeforeNavigate', async () => {
+        await Authentication.unlockWallet({
+          password: passwordToUse,
+          onBeforeNavigate: jest.fn().mockResolvedValue(undefined),
+        });
+
+        expect(mockStartUnlockToHomepageReady).toHaveBeenCalledWith(
+          expect.objectContaining({ beforeNavigate: true }),
+        );
+      });
+
+      it('starts before unlocking the vault', async () => {
+        const Engine = jest.requireMock('../Engine');
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(
+          mockStartUnlockToHomepageReady.mock.invocationCallOrder[0],
+        ).toBeLessThan(
+          Engine.context.KeyringController.submitPassword.mock
+            .invocationCallOrder[0],
+        );
+      });
+
+      it('does not start when the keychain has no password', async () => {
+        jest
+          .spyOn(SecureKeychain, 'getGenericPassword')
+          .mockResolvedValueOnce(null);
+
+        await Authentication.unlockWallet();
+
+        expect(mockStartUnlockToHomepageReady).not.toHaveBeenCalled();
+        expect(mockReset).toHaveBeenCalledWith({
+          routes: [{ name: Routes.ONBOARDING.LOGIN }],
+        });
+      });
+
+      it('does not start, and has nothing to drop, when the keychain read fails', async () => {
+        jest
+          .spyOn(SecureKeychain, 'getGenericPassword')
+          .mockRejectedValueOnce(new Error('Keychain read failed'));
+
+        await expect(Authentication.unlockWallet()).rejects.toThrow(
+          'Keychain read failed',
+        );
+
+        expect(mockStartUnlockToHomepageReady).not.toHaveBeenCalled();
+        expect(mockDropUnlockToHomepageReady).toHaveBeenCalledWith(
+          'unlock_failed',
+          null,
+        );
+      });
+
+      it('drops the unlock when it diverts to metrics opt-in', async () => {
+        jest.spyOn(StorageWrapper, 'getItem').mockResolvedValue(null);
+        jest.spyOn(analytics, 'isEnabled').mockReturnValue(false);
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(mockDropUnlockToHomepageReady).toHaveBeenCalledWith(
+          'metrics_opt_in',
+          MOCK_UNLOCK_TOKEN,
+        );
+      });
+
+      it('keeps the unlock when it goes straight home', async () => {
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(mockDropUnlockToHomepageReady).not.toHaveBeenCalled();
+      });
+
+      it('marks the unlock completed after navigating home', async () => {
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(mockMarkUnlockCompleted).toHaveBeenCalledTimes(1);
+        expect(
+          mockNavigateToPostUnlockHome.mock.invocationCallOrder[0],
+        ).toBeLessThan(mockMarkUnlockCompleted.mock.invocationCallOrder[0]);
+      });
+
+      it('marks the unlock completed after routing to metrics opt-in', async () => {
+        jest.spyOn(StorageWrapper, 'getItem').mockResolvedValue(null);
+        jest.spyOn(analytics, 'isEnabled').mockReturnValue(false);
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(mockMarkUnlockCompleted).toHaveBeenCalledTimes(1);
+      });
+
+      it('drops the unlock and leaves it incomplete when the unlock fails', async () => {
+        rejectVaultUnlock(new Error('Incorrect password'));
+
+        await expect(
+          Authentication.unlockWallet({ password: passwordToUse }),
+        ).rejects.toThrow('Incorrect password');
+
+        expect(mockDropUnlockToHomepageReady).toHaveBeenCalledWith(
+          'unlock_failed',
+          MOCK_UNLOCK_TOKEN,
+        );
+        expect(mockMarkUnlockCompleted).not.toHaveBeenCalled();
+      });
+
+      it('drops the unlock before the biometric changed alert waits on the user', async () => {
+        rejectVaultUnlock(new Error('User not authenticated'));
+        const alertSpy = jest
+          .spyOn(Alert, 'alert')
+          .mockImplementation((_title, _message, buttons) => {
+            buttons?.[0]?.onPress?.();
+          });
+
+        await expect(
+          Authentication.unlockWallet({ password: passwordToUse }),
+        ).rejects.toThrow('User not authenticated');
+
+        expect(mockDropUnlockToHomepageReady).toHaveBeenCalledWith(
+          'unlock_failed',
+          MOCK_UNLOCK_TOKEN,
+        );
+        expect(
+          mockDropUnlockToHomepageReady.mock.invocationCallOrder[0],
+        ).toBeLessThan(alertSpy.mock.invocationCallOrder[0]);
+      });
+    });
+
+    describe('Unlock To Homepage Ready stages', () => {
+      // `syncSeedlessPasswordIfNeeded` only runs the password check for users
+      // in the seedless login flow.
+      const mockSeedlessLoginFlow = () => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: {
+              backgroundState: {
+                SeedlessOnboardingController: {
+                  vault: 'encrypted-seedless-vault',
+                },
+              },
+            },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+      };
+
+      beforeEach(() => {
+        mockStartUnlockStage.mockClear();
+        mockRecordUnlockStage.mockClear();
+        mockMarkUnlockNavigate.mockClear();
+        mockNavigateToPostUnlockHome.mockClear();
+      });
+
+      it('times the vault unlock and the unlock finalize, then marks the navigation home', async () => {
+        const Engine = jest.requireMock('../Engine');
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(mockStartUnlockStage.mock.calls).toEqual([
+          ['vault_unlock'],
+          ['unlock_finalize'],
+        ]);
+        expect(
+          Engine.context.KeyringController.submitPassword.mock
+            .invocationCallOrder[0],
+        ).toBeLessThan(
+          mockStopUnlockStages.vault_unlock.mock.invocationCallOrder[0],
+        );
+        expect(
+          mockStopUnlockStages.unlock_finalize.mock.invocationCallOrder[0],
+        ).toBeLessThan(mockMarkUnlockNavigate.mock.invocationCallOrder[0]);
+        expect(mockMarkUnlockNavigate.mock.invocationCallOrder[0]).toBeLessThan(
+          mockNavigateToPostUnlockHome.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('times onBeforeNavigate before marking the navigation home', async () => {
+        const onBeforeNavigate = jest.fn().mockResolvedValue(undefined);
+
+        await Authentication.unlockWallet({
+          password: passwordToUse,
+          onBeforeNavigate,
+        });
+
+        expect(mockStartUnlockStage).toHaveBeenCalledWith('before_navigate');
+        const stopBeforeNavigate = mockStopUnlockStages.before_navigate;
+        expect(onBeforeNavigate.mock.invocationCallOrder[0]).toBeLessThan(
+          stopBeforeNavigate.mock.invocationCallOrder[0],
+        );
+        expect(stopBeforeNavigate.mock.invocationCallOrder[0]).toBeLessThan(
+          mockMarkUnlockNavigate.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('times the seedless rehydrate of a social login', async () => {
+        const rehydrateSpy = jest
+          .spyOn(Authentication, 'rehydrateSeedPhrase')
+          .mockResolvedValueOnce();
+
+        await Authentication.unlockWallet({
+          password: passwordToUse,
+          authPreference: {
+            currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+            oauth2Login: true,
+          },
+        });
+
+        expect(mockStartUnlockStage).toHaveBeenCalledWith('seedless_rehydrate');
+        expect(rehydrateSpy.mock.invocationCallOrder[0]).toBeLessThan(
+          mockStopUnlockStages.seedless_rehydrate.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('records the seedless password check from the timings it filled in', async () => {
+        mockSeedlessLoginFlow();
+        jest
+          .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+          .mockImplementationOnce(async ({ timings } = {}) => {
+            if (timings) {
+              timings.startedAt = 10;
+              timings.endedAt = 30;
+            }
+            return false;
+          });
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(mockRecordUnlockStage).toHaveBeenCalledWith(
+          'seedless_password_check',
+          10,
+          30,
+        );
+      });
+
+      it('times the password sync of an outdated seedless password before the vault unlock', async () => {
+        mockSeedlessLoginFlow();
+        jest
+          .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+          .mockResolvedValueOnce(true);
+        const syncSpy = jest
+          .spyOn(
+            jest.requireActual<typeof import('./seedlessPasswordSync')>(
+              './seedlessPasswordSync',
+            ),
+            'syncPasswordAndUnlockWallet',
+          )
+          .mockResolvedValueOnce();
+        const authTypeSpy = jest.spyOn(
+          Authentication,
+          'componentAuthenticationType',
+        );
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(mockStartUnlockStage.mock.calls).toEqual([
+          ['seedless_password_sync'],
+          ['vault_unlock'],
+          ['unlock_finalize'],
+        ]);
+        const stopSync = mockStopUnlockStages.seedless_password_sync;
+        expect(mockStartUnlockStage.mock.invocationCallOrder[0]).toBeLessThan(
+          syncSpy.mock.invocationCallOrder[0],
+        );
+        expect(authTypeSpy.mock.invocationCallOrder[0]).toBeLessThan(
+          stopSync.mock.invocationCallOrder[0],
+        );
+        expect(stopSync.mock.invocationCallOrder[0]).toBeLessThan(
+          mockStartUnlockStage.mock.invocationCallOrder[1],
+        );
+      });
+    });
+
+    describe('startup credential request', () => {
+      beforeEach(() => {
+        mockNoteStartupCredentialRequest.mockClear();
+      });
+
+      it('gives the startup recorder the keychain read timings while the read is pending', async () => {
+        let readTimings: CredentialReadTimings | undefined;
+        let notedWhileReading = false;
+        jest
+          .spyOn(SecureKeychain, 'getGenericPassword')
+          .mockImplementationOnce(async (timings) => {
+            readTimings = timings;
+            await Promise.resolve();
+            notedWhileReading =
+              mockNoteStartupCredentialRequest.mock.calls.length === 1;
+            return {
+              password: passwordToUse,
+              username: 'test-username',
+              service: 'test-service',
+              storage: Keychain.STORAGE_TYPE.AES_GCM,
+            };
+          });
+
+        await Authentication.unlockWallet();
+
+        expect(mockNoteStartupCredentialRequest).toHaveBeenCalledTimes(1);
+        expect(mockNoteStartupCredentialRequest.mock.calls[0][0]).toBe(
+          readTimings,
+        );
+        expect(notedWhileReading).toBe(true);
+      });
+
+      it('does not note a typed password', async () => {
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(mockNoteStartupCredentialRequest).not.toHaveBeenCalled();
       });
     });
   });
@@ -7141,19 +7018,33 @@ describe('Authentication', () => {
   describe('tryBiometricUnlock', () => {
     let checkIsSeedlessPasswordOutdatedSpy: jest.SpyInstance;
     let unlockWalletSpy: jest.SpyInstance;
+    let storeSpy: jest.SpyInstance;
 
     beforeEach(() => {
+      mockDiscardColdHomepageReadyTrace.mockClear();
+      mockRecordColdHomepageReadyContext.mockClear();
       checkIsSeedlessPasswordOutdatedSpy = jest
         .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
         .mockResolvedValue(false);
       unlockWalletSpy = jest
         .spyOn(Authentication, 'unlockWallet')
         .mockResolvedValue(undefined);
+      storeSpy = jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+        getState: () => ({
+          security: { allowLoginWithRememberMe: false },
+          engine: {
+            backgroundState: {
+              SeedlessOnboardingController: { vault: null },
+            },
+          },
+        }),
+      } as unknown as ReduxStore);
     });
 
     afterEach(() => {
       checkIsSeedlessPasswordOutdatedSpy.mockRestore();
       unlockWalletSpy.mockRestore();
+      storeSpy.mockRestore();
     });
 
     it('checks seedless password status without cache and without Sentry capture', async () => {
@@ -7162,6 +7053,24 @@ describe('Authentication', () => {
       expect(checkIsSeedlessPasswordOutdatedSpy).toHaveBeenCalledWith({
         skipCache: true,
         captureSentryError: false,
+        timings: expect.any(Object),
+      });
+    });
+
+    it('gives the seedless check timings to the startup recorder', async () => {
+      checkIsSeedlessPasswordOutdatedSpy.mockImplementation(
+        async ({ timings }: { timings: SeedlessPasswordCheckTimings }) => {
+          timings.startedAt = 10;
+          timings.endedAt = 25;
+          return false;
+        },
+      );
+
+      await Authentication.tryBiometricUnlock();
+
+      expect(mockNoteStartupSeedlessPrecheck).toHaveBeenCalledWith({
+        startedAt: 10,
+        endedAt: 25,
       });
     });
 
@@ -7221,6 +7130,60 @@ describe('Authentication', () => {
       unlockWalletSpy.mockRejectedValue(error);
 
       await expect(Authentication.tryBiometricUnlock()).rejects.toBe(error);
+      expect(mockDiscardColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
+    });
+
+    it('records biometric auth context on cold start and skips it on resume', async () => {
+      await Authentication.tryBiometricUnlock();
+
+      expect(mockRecordColdHomepageReadyContext).toHaveBeenCalledWith({
+        authType: 'biometric',
+        seedlessPasswordCheck: false,
+      });
+
+      mockRecordColdHomepageReadyContext.mockClear();
+
+      await Authentication.tryBiometricUnlock({
+        navigationBehavior: 'preserve',
+      });
+
+      expect(mockRecordColdHomepageReadyContext).not.toHaveBeenCalled();
+    });
+
+    it('records remember_me and seedless password check context on cold start', async () => {
+      storeSpy.mockReturnValue({
+        getState: () => ({
+          security: { allowLoginWithRememberMe: true },
+          engine: {
+            backgroundState: {
+              SeedlessOnboardingController: { vault: 'encrypted-vault' },
+            },
+          },
+        }),
+      });
+
+      await Authentication.tryBiometricUnlock();
+
+      expect(mockRecordColdHomepageReadyContext).toHaveBeenCalledWith({
+        authType: 'remember_me',
+        seedlessPasswordCheck: true,
+      });
+    });
+
+    it('discards cold Homepage Ready when cold start redirects for outdated seedless password', async () => {
+      checkIsSeedlessPasswordOutdatedSpy.mockResolvedValue(true);
+
+      await Authentication.tryBiometricUnlock();
+
+      expect(mockDiscardColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
+
+      mockDiscardColdHomepageReadyTrace.mockClear();
+
+      await Authentication.tryBiometricUnlock({
+        navigationBehavior: 'preserve',
+      });
+
+      expect(mockDiscardColdHomepageReadyTrace).not.toHaveBeenCalled();
     });
   });
 });

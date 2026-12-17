@@ -19,6 +19,8 @@ import {
   Platform,
 } from 'react-native';
 import { useStyles } from '../../../../../component-library/hooks';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { strings } from '../../../../../../locales/i18n';
 import PerpsMarketBalanceActions from '../../components/PerpsMarketBalanceActions';
 import PerpsMarketSortFieldBottomSheet from '../../components/PerpsMarketSortFieldBottomSheet';
@@ -58,7 +60,6 @@ import {
   RouteProp,
   useNavigation,
   useFocusEffect,
-  CommonActions,
   StackActions,
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -74,7 +75,10 @@ import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { orderPerpsProviderLogoIds } from '../../hooks/usePerpsProviderLogoIds';
 import { PerpsNavigationParamList } from '../../types/navigation';
 import { normalizeFilterKey } from '../../utils/marketCategoryMapping';
-import { WATCHLIST_LIMIT } from '../../utils/marketUtils';
+import {
+  shouldSubscribeToMarketRowPrices,
+  WATCHLIST_LIMIT,
+} from '../../utils/marketUtils';
 import { preserveHomeDroppedFromHistory } from '../../utils/perpsModeSwitch';
 import { usePerpsDroppedHomeBack } from '../../hooks/usePerpsDroppedHomeBack';
 import {
@@ -166,6 +170,18 @@ const PerpsMarketListView = ({
   const marketCountLogoIds = exchangeFilterState?.isVisible
     ? orderPerpsProviderLogoIds(exchangeFilterState.selectedProviderIds)
     : undefined;
+  const hardwareTier = getHardwareTier();
+  const networkTier = useNetworkTier();
+  const enableRowLivePrices = shouldSubscribeToMarketRowPrices(
+    hardwareTier,
+    networkTier,
+  );
+  // Venue badge only when a single provider is selected; none for "all".
+  const venueBadgeProviderId =
+    exchangeFilterState?.isVisible &&
+    exchangeFilterState.selectedProviderIds.length === 1
+      ? exchangeFilterState.selectedProviderIds[0]
+      : undefined;
 
   const { searchQuery, setSearchQuery } = searchState;
 
@@ -364,30 +380,19 @@ const PerpsMarketListView = ({
         };
 
         if (replaceOnSelect) {
-          // Header slide-up picker: dismiss this list and replace the stale
-          // MARKET_DETAILS beneath it so Back does not return to the prior market.
-          navigation.dispatch((state) => {
-            const routes = state.routes.slice(0, -1);
-            if (
-              routes[routes.length - 1]?.name === Routes.PERPS.MARKET_DETAILS
-            ) {
-              routes.pop();
-            }
-            return CommonActions.reset({
-              ...state,
-              index: routes.length,
-              routes: [
-                ...routes,
-                {
-                  name: Routes.PERPS.MARKET_DETAILS,
-                  params: preserveHomeDroppedFromHistory(detailsParams, {
-                    index: state.index,
-                    routes: state.routes,
-                  }),
-                },
-              ],
-            });
-          });
+          // Header slide-up picker: pop back to the MARKET_DETAILS beneath this
+          // list and hand it the picked market. popTo keeps that entry's key, so
+          // the mounted screen is reused (no remount) and Back does not return
+          // to the prior market. With no details beneath, it replaces this list.
+          navigation.dispatch(
+            StackActions.popTo(
+              Routes.PERPS.MARKET_DETAILS,
+              preserveHomeDroppedFromHistory(
+                detailsParams,
+                navigation.getState(),
+              ),
+            ),
+          );
           return;
         }
 
@@ -986,6 +991,8 @@ const PerpsMarketListView = ({
           onMarketPress={handleMarketPress}
           sortBy={sortBy}
           showBadge={false}
+          venueBadgeProviderId={venueBadgeProviderId}
+          enableLivePrices={enableRowLivePrices}
           filterKey={marketTypeFilter}
           // Reset scroll to the top (revealing the rail) on category change and
           // when search toggles on/off — clearing search keeps the same

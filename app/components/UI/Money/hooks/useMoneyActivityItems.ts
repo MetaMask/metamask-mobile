@@ -26,6 +26,7 @@ import {
 } from '../selectors/featureFlags';
 import { useCardTransactionIndex } from '../../Card/hooks/useCardTransactionIndex';
 import { useCardCapabilities } from '../../Card/hooks/useCardCapabilities';
+import { selectIsImmersveCardHistoryInMoney } from '../../Card/hooks/useCardTransactionHistoryDestination';
 import { selectCardTransactionHistoryEnabled } from '../../../../selectors/featureFlagController/card';
 import { selectIsMoneyAccountGeoEligible } from '../selectors/eligibility';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
@@ -88,9 +89,11 @@ export interface UseMoneyActivityItemsOptions {
   /**
    * Keep fetching pages until `bucket` holds at least `count` safe
    * (above-watermark) rows, the activity is exhausted, or `maxPages`
-   * is spent. The home preview fills the "All" bucket to its preview size;
-   * the full activity view fills the active tab's bucket to a screenful so
-   * `onEndReached` pagination can take over.
+   * is spent. While the bucket is empty, `maxPages` is ignored and the budget
+   * falls back to {@link AUTO_FILL_MAX_PAGES}, so a first page that parses to
+   * no rows cannot strand the list. The home preview fills the "All" bucket to
+   * its preview size; the full activity view fills the active tab's bucket to
+   * a screenful so `onEndReached` pagination can take over.
    */
   fill?: {
     bucket: MoneyActivityFilter;
@@ -361,6 +364,10 @@ export function useMoneyActivityItems({
     isGeoEligible &&
     (capabilities?.supportsTransactionHistory ?? false) &&
     (capabilities?.supportsMoneyAccountLinking ?? false);
+  const isImmersveCardHistoryInMoney = useSelector(
+    selectIsImmersveCardHistoryInMoney,
+  );
+  const cardIndexEnabled = enrichmentEnabled || isImmersveCardHistoryInMoney;
 
   // While Accounts API still has pages, stop the Card index at the oldest
   // fetched API row — declines below the watermark would be withheld anyway.
@@ -385,10 +392,10 @@ export function useMoneyActivityItems({
     isError: isEnrichmentError,
   } = useCardTransactionIndex({
     oldestVisibleTime,
-    enabled: enrichmentEnabled,
+    enabled: cardIndexEnabled,
   });
 
-  const enrichmentReady = enrichmentEnabled && !isEnrichmentError;
+  const enrichmentReady = cardIndexEnabled && !isEnrichmentError;
 
   const declinedForFeed = useMemo(
     () => (enrichmentReady ? declined : []),
@@ -444,11 +451,15 @@ export function useMoneyActivityItems({
   // budget is spent. `loadMore` already guards against concurrent fetches and
   // errored queries.
   const fillCount = buckets[fill?.bucket ?? MoneyActivityFilter.All].length;
+  const pageBudget =
+    fillCount === 0
+      ? AUTO_FILL_MAX_PAGES
+      : (fill?.maxPages ?? AUTO_FILL_MAX_PAGES);
   const wantsMorePages =
     fill !== undefined &&
     hasMore &&
     fillCount < fill.count &&
-    pageCount < (fill.maxPages ?? AUTO_FILL_MAX_PAGES);
+    pageCount < pageBudget;
   useEffect(() => {
     if (wantsMorePages && !isLoadingMore) {
       loadMore();
@@ -462,7 +473,7 @@ export function useMoneyActivityItems({
   const isSettling =
     isLoading ||
     (fillCount === 0 &&
-      ((enrichmentEnabled && isEnrichmentSettling) ||
+      ((cardIndexEnabled && isEnrichmentSettling) ||
         ((completedActivityEnabled || pendingActivityEnabled) &&
           isVbaTransfersLoading) ||
         isMicrodepositsLoading ||

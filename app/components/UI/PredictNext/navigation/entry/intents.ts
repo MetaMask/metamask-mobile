@@ -1,5 +1,6 @@
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import type { PredictEntryPoint as LegacyPredictEntryPoint } from '../../../Predict/types/navigation';
+import type { PredictLinkAttribution } from '../../analytics';
 import type { PredictCampaign } from '../../campaigns/campaignVenues';
 import type { PredictEventRef } from './eventRef';
 
@@ -35,6 +36,8 @@ export type PredictIntent =
   | {
       type: 'home';
       entryPoint?: PredictEntryPoint;
+      /** Where a link came from. Only the link parser mints it. */
+      link?: PredictLinkAttribution;
       /** Active A/B test assignments to attribute downstream trades to. */
       transactionActiveAbTests?: TransactionActiveAbTestEntry[];
       /**
@@ -48,11 +51,15 @@ export type PredictIntent =
       type: 'feed';
       category: PredictFeedCategory;
       entryPoint?: PredictEntryPoint;
+      /** Where a link came from. Only the link parser mints it. */
+      link?: PredictLinkAttribution;
     }
   | {
       type: 'event';
       eventRef: PredictEventRef;
       entryPoint?: PredictEntryPoint;
+      /** Where a link came from. Only the link parser mints it. */
+      link?: PredictLinkAttribution;
       /** Title to show while the Event loads, where the screen supports it. */
       titleSnapshot?: string;
       /** Image to show while the Event loads, where the screen supports it. */
@@ -62,6 +69,8 @@ export type PredictIntent =
       type: 'portfolio';
       tab?: PredictPortfolioIntentTab;
       entryPoint?: PredictEntryPoint;
+      /** Where a link came from. Only the link parser mints it. */
+      link?: PredictLinkAttribution;
     }
   | {
       /**
@@ -75,6 +84,8 @@ export type PredictIntent =
       filter?: string;
       query?: string;
       entryPoint?: PredictEntryPoint;
+      /** Where a link came from. Only the link parser mints it. */
+      link?: PredictLinkAttribution;
     }
   | {
       /**
@@ -86,6 +97,8 @@ export type PredictIntent =
       feedScreenId: string;
       tabId?: string;
       entryPoint?: PredictEntryPoint;
+      /** Where a link came from. Only the link parser mints it. */
+      link?: PredictLinkAttribution;
     }
   | {
       /** Add funds to the Predict balance. */
@@ -93,5 +106,3 @@ export type PredictIntent =
       /** Start the deposit at once instead of explaining it first. */
       autoDeposit?: boolean;
     };
-
-export type PredictIntentType = PredictIntent['type'];

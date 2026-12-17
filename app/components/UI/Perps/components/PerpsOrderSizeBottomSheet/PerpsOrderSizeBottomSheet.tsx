@@ -18,6 +18,7 @@ import {
   DECIMAL_PRECISION_CONFIG,
   getPerpsDisplaySymbol,
   PERPS_CONSTANTS,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { PerpsOrderSizeBottomSheetSelectorsIDs } from '../../Perps.testIds';
 import { formatPerpsFiat } from '../../utils/formatUtils';
@@ -55,6 +56,8 @@ interface PerpsOrderSizeBottomSheetProps {
   isMarketDataReady?: boolean;
   /** Side of the resting order. Available to trade is reported per side. */
   direction: 'long' | 'short';
+  /** Venue the resting order belongs to. Omitted follows the default provider. */
+  providerId?: PerpsProviderType;
 }
 
 /**
@@ -94,6 +97,7 @@ const PerpsOrderSizeBottomSheet: React.FC<PerpsOrderSizeBottomSheetProps> = ({
   reduceOnly = false,
   isMarketDataReady = true,
   direction,
+  providerId,
 }) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const [orderSize, setOrderSize] = useState(initialOrderSize || '');
@@ -107,6 +111,7 @@ const PerpsOrderSizeBottomSheet: React.FC<PerpsOrderSizeBottomSheetProps> = ({
     isUnavailable: isAvailableToTradeStreamFailed,
   } = usePerpsLiveAvailableToTrade({
     symbol: asset,
+    providerId,
     enabled: isVisible,
   });
   // If the venue stream fails, fall back to the account spendable balance so
@@ -172,17 +177,16 @@ const PerpsOrderSizeBottomSheet: React.FC<PerpsOrderSizeBottomSheetProps> = ({
     if (
       !Number.isFinite(parsedSize) ||
       parsedSize <= 0 ||
+      minimumOrderAmount === undefined ||
       minimumOrderAmount <= 0
     ) {
       return '';
     }
 
     if (notionalUsd > 0 && notionalUsd < minimumOrderAmount) {
-      // `minimum_amount` already includes a literal "$" prefix, so the
-      // amount is passed as a plain number (matches other call sites of
-      // this string) rather than a pre-formatted fiat value.
+      // `minimum_amount` already includes the "$", so the amount has none.
       return strings('perps.order.validation.minimum_amount', {
-        amount: minimumOrderAmount.toString(),
+        amount: formatPerpsFiat(minimumOrderAmount, { symbol: false }),
       });
     }
 
@@ -250,7 +254,7 @@ const PerpsOrderSizeBottomSheet: React.FC<PerpsOrderSizeBottomSheetProps> = ({
         {strings('perps.order.size_modal.title')}
       </BottomSheetHeaderGlass>
 
-      <Box twClassName="gap-2 px-4">
+      <Box className="gap-2 px-4">
         <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
           {strings('perps.pro_positions_panel.order_card.size')}
         </Text>
@@ -296,7 +300,7 @@ const PerpsOrderSizeBottomSheet: React.FC<PerpsOrderSizeBottomSheetProps> = ({
         )}
       </Box>
 
-      <Box twClassName="mb-4 mt-4 px-4">
+      <Box className="my-4 px-4">
         {isInputReady ? (
           <Keypad
             value={orderSize}
@@ -338,6 +342,7 @@ export default memo(PerpsOrderSizeBottomSheet, (prevProps, nextProps) => {
     prevProps.leverage === nextProps.leverage &&
     prevProps.reduceOnly === nextProps.reduceOnly &&
     prevProps.direction === nextProps.direction &&
+    prevProps.providerId === nextProps.providerId &&
     prevProps.isMarketDataReady === nextProps.isMarketDataReady &&
     prevProps.onConfirm === nextProps.onConfirm &&
     prevProps.onClose === nextProps.onClose

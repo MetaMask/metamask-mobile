@@ -12,7 +12,6 @@ import {
 import type { BridgeControllerInitMessenger } from '../../messengers/bridge-controller-messenger';
 import { TransactionParams } from '@metamask/transaction-controller';
 import { buildAndTrackEvent } from '../../utils/analytics';
-import type { AnalyticsUnfilteredProperties } from '../../../../util/analytics/analytics.types';
 import { ChainId, handleFetch } from '@metamask/controller-utils';
 import { BRIDGE_API_BASE_URL } from '../../../../constants/bridge';
 import { trace } from '../../../../util/trace';
@@ -37,6 +36,7 @@ export const handleBridgeFetch = async (
 
   // Marks run on the JS thread, so on a busy device they include queueing delay.
   if (urlString.includes('/getQuoteStream')) {
+    swapQuoteFetchTrace.markStreamRequest();
     const traceId = swapQuoteFetchTrace.mark('stream_fetch_start_ms');
     if (!traceId) {
       return expoFetch(urlString, options);
@@ -80,6 +80,14 @@ export const handleBridgeFetch = async (
   return handleFetch(url, options);
 };
 
+// Quote streams use expo/fetch, whose connection pool is separate from React
+// Native fetch, so only a request through it warms the stream's connection.
+export const warmUpBridgeConnection = (): void => {
+  expoFetch(`${BRIDGE_API_BASE_URL}/health`)
+    .then(async (response) => response.text())
+    .catch(() => undefined);
+};
+
 export const bridgeControllerInit: MessengerClientInitFunction<
   BridgeController,
   BridgeControllerMessenger,
@@ -105,24 +113,15 @@ export const bridgeControllerInit: MessengerClientInitFunction<
         transactionController.getLayer1GasFee({
           transactionParams,
           chainId,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        }) as any,
+        }),
       fetchFn: handleBridgeFetch,
       config: {
         customBridgeApiBaseUrl: BRIDGE_API_BASE_URL,
       },
       trackMetaMetricsFn: (event, properties) => {
-        buildAndTrackEvent(
-          initMessenger,
-          event,
-          properties as AnalyticsUnfilteredProperties,
-        );
+        buildAndTrackEvent(initMessenger, event, properties);
       },
       traceFn: trace,
-      // AssetsController is now the sole source of truth for asset rates
-      // (the legacy TokenRatesController/CurrencyRateController have been
-      // removed).
-      getUseAssetsControllerForRates: () => true,
       getShouldFetchFirstQuoteImmediately: () =>
         selectFirstQuoteAbTestVariant(
           ReduxService.store.getState(),

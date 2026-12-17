@@ -1,9 +1,9 @@
 import { IconName } from '@metamask/design-system-react-native';
-import type { ReferralLocalizedText } from '../../../../../../core/Engine/controllers/rewards-money-controller/types';
 import type {
-  MoneyDashboardPersona,
-  RefereeMoneySections,
-} from '../../../../../../reducers/rewardsMoney/selectors';
+  ReferralLocalizedText,
+  ReferralRole,
+} from '../../../../../../core/Engine/controllers/rewards-money-controller/types';
+import { moneyEarnSections } from '../../../../../../reducers/rewardsMoney/selectors';
 
 export type EarnActionRowKey = 'referrals' | 'trading' | 'social';
 
@@ -16,26 +16,28 @@ export interface EarnActionRow<Key extends string = EarnActionRowKey> {
 }
 
 /**
- * The rows Next steps and Ways to earn share. Referrals and trading follow
- * the same persona and role rules as the Your earnings breakdown. Post trades
- * is not tied to a persona: every user sees it while Social V1 is on.
+ * The rows Next steps and Ways to earn share. Referrals follow `REFERRER` and
+ * trading follows the rebate roles, so a dual-role user gets both. Post trades
+ * is not tied to a role: every user sees it while Social V1 is on.
  */
 export function earnActionRows(
-  persona: MoneyDashboardPersona,
+  roles: readonly ReferralRole[],
   localizedText: ReferralLocalizedText,
-  sections: RefereeMoneySections,
   socialEnabled: boolean,
 ): EarnActionRow[] {
   const rows: EarnActionRow[] = [];
+  const sections = moneyEarnSections(roles);
 
-  if (persona === 'referrer') {
+  if (sections.referrals) {
     rows.push({
       key: 'referrals',
       iconName: IconName.UserCircleAdd,
       title: localizedText.referFriends,
       description: localizedText.earnEligibleFees,
     });
-  } else if (persona === 'referee' && sections.tradingRebates) {
+  }
+
+  if (sections.tradingRebates) {
     rows.push({
       key: 'trading',
       iconName: IconName.SwapVertical,

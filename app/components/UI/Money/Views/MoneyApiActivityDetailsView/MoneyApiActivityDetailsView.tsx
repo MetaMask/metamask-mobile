@@ -63,13 +63,13 @@ import { useMoneyAccountTransactions } from '../../hooks/useMoneyAccountTransact
 import MoneyIcon from '../../../../../images/money.png';
 import { getMerchantCategoryLabel } from '../../../Card/utils/merchantCategoryLabel';
 import {
-  cardTransactionDisplayInfo,
+  cardTransactionMoneyDetailsDisplayInfo,
   formatCardTransactionStatus,
   getCardTransactionStatusColor,
   isUnsuccessfulCardTransactionStatus,
 } from '../../../Card/utils/cardTransactionDisplayInfo';
 import { getCardDeclineReasonLabel } from '../../../Card/utils/moneyAccountCardTransaction';
-import { formatNetworkFeeLabel } from '../../../Card/utils/cardTransactionAmount';
+import { formatNetworkFeeUsd } from '../../../Card/utils/cardTransactionAmount';
 import CardTransactionDetailsContent from '../../../Card/components/CardTransactionDetailsContent/CardTransactionDetailsContent';
 import {
   CardTransactionStatus,
@@ -93,6 +93,8 @@ const HERO_COPY_KEY: Record<AccountsApiActivity['kind'], string> = {
   card: 'money.api_activity_details.you_spent',
   cashback: 'money.api_activity_details.you_earned',
   refund: 'money.api_activity_details.you_were_refunded',
+  subscription: 'money.api_activity_details.you_paid',
+  subscription_refund: 'money.api_activity_details.you_were_refunded',
   bank_transfer: 'money.api_activity_details.you_deposited',
 };
 
@@ -253,7 +255,7 @@ function BankTransferActivitySteps({
   ).length;
 
   return (
-    <Box twClassName="gap-3" testID="money-bank-transfer-steps">
+    <Box className="gap-3" testID="money-bank-transfer-steps">
       <Text color={TextColor.TextAlternative}>
         {strings('transaction_details.label.steps_completed', {
           count: completedCount,
@@ -430,7 +432,7 @@ function MoneyDeclinedCardDetailsContent({
   transaction,
 }: MoneyDeclinedCardDetailsContentProps): React.JSX.Element {
   const display = useMemo(
-    () => cardTransactionDisplayInfo(transaction),
+    () => cardTransactionMoneyDetailsDisplayInfo(transaction),
     [transaction],
   );
   const isFailed = transaction.status === CardTransactionStatus.Failed;
@@ -444,10 +446,7 @@ function MoneyDeclinedCardDetailsContent({
       merchant={transaction.merchant}
       declineSource={transaction}
       transactionId={transaction.reference ?? transaction.id}
-      networkFeeLabel={formatNetworkFeeLabel(
-        transaction.feeAmount,
-        MONEY_ACCOUNT_DISPLAY_SYMBOL,
-      )}
+      networkFeeLabel={formatNetworkFeeUsd(transaction.feeAmount)}
       statusLabel={formatCardTransactionStatus(transaction.status)}
       statusColor={isFailed ? TextColor.ErrorDefault : TextColor.SuccessDefault}
       amountColor={isFailed ? TextColor.ErrorDefault : TextColor.TextDefault}
@@ -487,10 +486,7 @@ function MoneySettledCardDetailsContent({
       merchant={enrichment?.merchant}
       declineSource={enrichment}
       transactionId={enrichment?.reference}
-      networkFeeLabel={formatNetworkFeeLabel(
-        enrichment?.feeAmount,
-        MONEY_ACCOUNT_DISPLAY_SYMBOL,
-      )}
+      networkFeeLabel={formatNetworkFeeUsd(enrichment?.feeAmount)}
       statusLabel={
         unsuccessfulStatus
           ? formatCardTransactionStatus(unsuccessfulStatus)
@@ -549,7 +545,7 @@ function MoneyApiActivityDetailsContent({
 
   return (
     <Box
-      twClassName="flex-1 bg-background-default"
+      className="flex-1 bg-background-default"
       testID={MoneyApiActivityDetailsViewTestIds.CONTAINER}
     >
       <HeaderStandardGlass
@@ -563,14 +559,14 @@ function MoneyApiActivityDetailsContent({
         includesTopInset
       />
       <ScrollView>
-        <Box twClassName="gap-3 px-4">
-          <Box twClassName="gap-1">
+        <Box className="gap-3 px-4">
+          <Box className="gap-1">
             {isBankTransfer ? null : (
               <Text color={TextColor.TextAlternative}>
                 {strings(HERO_COPY_KEY[activity.kind])}
               </Text>
             )}
-            <Box twClassName="flex-row items-center gap-3">
+            <Box className="flex-row items-center gap-3">
               <Image
                 source={MoneyIcon}
                 style={tw.style('w-8 h-8 rounded-full')}
@@ -617,7 +613,7 @@ function MoneyApiActivityDetailsContent({
             <TransactionDetailsRow
               label={strings('transaction_details.label.network')}
             >
-              <Box twClassName="flex-row items-center gap-1.5">
+              <Box className="flex-row items-center gap-1.5">
                 <AvatarNetwork
                   name={networkName}
                   src={networkImage}
@@ -630,11 +626,19 @@ function MoneyApiActivityDetailsContent({
 
           {isBankTransfer ? null : (
             <TransactionDetailsRow
-              label={strings('money.api_activity_details.received_from')}
+              label={strings(
+                activity.kind === 'subscription'
+                  ? 'money.api_activity_details.paid_to'
+                  : 'money.api_activity_details.received_from',
+              )}
             >
               <Name
                 type={NameType.EthereumAddress}
-                value={activity.receivedFrom}
+                value={
+                  activity.kind === 'subscription'
+                    ? activity.paidTo
+                    : activity.receivedFrom
+                }
                 variation={activity.chainId}
               />
             </TransactionDetailsRow>
@@ -740,7 +744,7 @@ function NeobankBankTransferDetailsContent({
 
   return (
     <Box
-      twClassName="flex-1 bg-background-default"
+      className="flex-1 bg-background-default"
       testID={MoneyApiActivityDetailsViewTestIds.CONTAINER}
     >
       <HeaderStandardGlass
@@ -754,14 +758,14 @@ function NeobankBankTransferDetailsContent({
         includesTopInset
       />
       <ScrollView>
-        <Box twClassName="gap-3 px-4">
-          <Box twClassName="gap-1">
+        <Box className="gap-3 px-4">
+          <Box className="gap-1">
             {failed ? null : (
               <Text color={TextColor.TextAlternative}>
                 {strings('money.transaction.depositing')}
               </Text>
             )}
-            <Box twClassName="flex-row items-center gap-3">
+            <Box className="flex-row items-center gap-3">
               <Image
                 source={MoneyIcon}
                 style={tw.style('w-8 h-8 rounded-full')}

@@ -7,19 +7,16 @@ import {
   type TokenHolding,
 } from '../../../framework/fixtures/mmpay-token-holdings-registry.js';
 import { SmokeConfirmations } from '../../../tags.js';
+import { loginToAppPlaywright } from '../../../flows/wallet.flow.js';
 import {
-  dismissToWalletHomePlaywright,
-  loginToAppPlaywright,
-  waitForWalletHomePlaywright,
-} from '../../../flows/wallet.flow.js';
-import { openPredictWithdrawPayConfirmation } from '../../../flows/predict.flow.js';
-import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
+  openPredictWithdrawPayConfirmation,
+  returnToWalletHomeFromPredictHome,
+} from '../../../flows/predict.flow.js';
 import { Assertions } from '../../../framework/index.js';
 import TransactionPayConfirmation from '../../../page-objects/Confirmation/TransactionPayConfirmation.js';
 import PayWithModal from '../../../page-objects/Confirmation/PayWithModal.js';
 import PayWithModalTokenPicker from '../../../page-objects/Confirmation/PayWithModalTokenPicker.js';
 import FooterActions from '../../../page-objects/Browser/Confirmations/FooterActions.js';
-import PredictHome from '../../../page-objects/Predict/PredictHome.js';
 import ActivitiesView from '../../../page-objects/Transactions/ActivitiesView.js';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
 import ActivityDetails from '../../../page-objects/Transactions/ActivityDetails.js';
@@ -93,14 +90,7 @@ appiumTest.describe(SmokeConfirmations('MM Pay - Predict withdraw'), () => {
           await TransactionPayConfirmation.verifyTransactionFeeVisible();
           await FooterActions.tapConfirmAndExpectConfirmationUnmount();
 
-          await PredictHome.tapBackButton();
-          if (currentDeviceDetails.platform === 'android') {
-            await dismissToWalletHomePlaywright(
-              resolveE2EWaitTimeoutMs(30_000),
-            );
-          } else {
-            await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
-          }
+          await returnToWalletHomeFromPredictHome();
           await TabBarComponent.tapActivity();
 
           await ActivitiesView.tapTypeFilterChip();

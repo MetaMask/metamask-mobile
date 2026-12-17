@@ -25,21 +25,16 @@ import {
   findWinnerMarketQuotes,
   getEventGame,
   getGameMoneylineMarkets,
+  isTennisEvent,
 } from '../../events/game';
 import { useEvent } from '../../hooks/useEvent';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
-import { getOutcomeName } from '../../utils/entryCopy';
-import { formatThresholdLine } from '../../events/shared/formatting';
+import { useEventWindow } from '../../events/window';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
-import type {
-  PredictEvent,
-  PredictMarket,
-  PredictOutcome,
-  PredictPosition,
-} from '../../types';
+import type { PredictEvent, PredictMarket, PredictPosition } from '../../types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
 import { TraceName } from '../../../../../util/trace';
 import {
@@ -54,14 +49,23 @@ import {
   GameEventHeader,
   StandardEventHeader,
 } from './internal/EventHeaders';
+import { TennisEventHeader } from './internal/TennisEventHeader';
 import RulesBottomSheet from './internal/RulesBottomSheet';
 import { EventMarketList } from './internal/EventMarketList';
+import { EventScreenChrome } from './internal/EventScreenChrome';
+import { UpDownEventContent } from './internal/upDown/UpDownEventContent';
 import {
   createMarketGroupProjection,
   refreshMarketGroupProjection,
   type MarketGroupProjection,
 } from './internal/createMarketGroupProjection';
+import { usePredictNextEventShare } from './internal/usePredictNextEventShare';
+import { markPredictEventViewed } from '../../analytics/predictSession';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
+import {
+  EventScreenAnalyticsProvider,
+  useEventScreenAnalytics,
+} from './internal/eventAnalytics';
 
 type RulesTarget =
   | { type: 'event' }
@@ -94,9 +98,10 @@ const getHistoryMarket = (
 
 /**
  * Market ids the header chart prices, following the same choice as
- * {@link EventLoadedHeader}: both winner lines of a Game, the top Markets of
- * a multi-Market Event, or the single history Market. Picking these Markets
- * reads only their identity, so the REST Event answers before live data does.
+ * {@link EventLoadedHeader}: the winner lines of a Game (and the draw of a
+ * 3-way result), the top Markets of a multi-Market Event, or the single
+ * history Market. Picking these Markets reads only their identity, so the
+ * REST Event answers before live data does.
  */
 const getChartMarketIds = (
   event: PredictEvent,
@@ -105,7 +110,11 @@ const getChartMarketIds = (
   const game = getEventGame(event);
   const winnerQuotes = game ? findWinnerMarketQuotes(event) : undefined;
   if (winnerQuotes) {
-    return [winnerQuotes.away.market.id, winnerQuotes.home.market.id];
+    return [
+      winnerQuotes.away.market.id,
+      winnerQuotes.home.market.id,
+      ...(winnerQuotes.draw ? [winnerQuotes.draw.market.id] : []),
+    ];
   }
   if (!game && event.markets.length > 1) {
     return topChartMarketIds;
@@ -116,19 +125,6 @@ const getChartMarketIds = (
   );
   return historyMarket ? [historyMarket.id] : NO_MARKET_IDS;
 };
-
-const EventScreenChrome = ({
-  children,
-  header,
-}: {
-  children: React.ReactNode;
-  header: React.ReactNode;
-}): React.ReactElement => (
-  <Box testID={PredictEventScreenTestIds.VIEW} twClassName="flex-1 bg-default">
-    {header}
-    {children}
-  </Box>
-);
 
 const EventScreenLayout = ({
   children,
@@ -146,11 +142,43 @@ const EventScreenLayout = ({
       header={<EventTitleHeader title={title} onBack={onBack} />}
     >
       <ScrollView contentContainerStyle={tw.style('flex-grow')}>
-        <Box twClassName="flex-1 px-4 pb-8">{children}</Box>
+        <Box className="flex-1 px-4 pb-8">{children}</Box>
       </ScrollView>
     </EventScreenChrome>
   );
 };
+
+interface EventLoadedHeaderProps {
+  event: PredictEvent;
+  winnerQuotes?: WinnerQuotes;
+  historyMarket?: PredictMarket;
+  topChartMarkets: readonly PredictMarket[];
+}
+
+// Live quote ticks produce a new event object even when the header's game
+// snapshot and charted markets did not change; compare only what the header reads.
+const areEventLoadedHeaderPropsEqual = (
+  previous: EventLoadedHeaderProps,
+  next: EventLoadedHeaderProps,
+): boolean =>
+  previous.winnerQuotes === next.winnerQuotes &&
+  previous.historyMarket === next.historyMarket &&
+  previous.topChartMarkets === next.topChartMarkets &&
+  previous.event.venueId === next.event.venueId &&
+  previous.event.startsAt === next.event.startsAt &&
+  previous.event.sports?.sport.id === next.event.sports?.sport.id &&
+  previous.event.sports?.competition?.label ===
+    next.event.sports?.competition?.label &&
+  getEventGame(previous.event) === getEventGame(next.event) &&
+  previous.event.markets.length > 1 === next.event.markets.length > 1;
+
+/** The Game header for the Event's sport: the tennis scoreboard or Teams. */
+const MatchHeader = ({ event }: { event: PredictEvent }): React.ReactElement =>
+  isTennisEvent(event) ? (
+    <TennisEventHeader event={event} />
+  ) : (
+    <GameEventHeader event={event} />
+  );
 
 const EventLoadedHeader = React.memo(
   ({
@@ -158,12 +186,7 @@ const EventLoadedHeader = React.memo(
     winnerQuotes,
     historyMarket,
     topChartMarkets,
-  }: {
-    event: PredictEvent;
-    winnerQuotes?: WinnerQuotes;
-    historyMarket?: PredictMarket;
-    topChartMarkets: readonly PredictMarket[];
-  }): React.ReactElement => {
+  }: EventLoadedHeaderProps): React.ReactElement => {
     const game = getEventGame(event);
 
     const renderMarketHistory = (): React.ReactNode => {
@@ -171,6 +194,7 @@ const EventLoadedHeader = React.memo(
         return (
           <PredictGameMarketHistory
             venueId={event.venueId}
+            game={game}
             home={{
               market: winnerQuotes.home.market,
               outcome: winnerQuotes.home.outcome,
@@ -181,6 +205,7 @@ const EventLoadedHeader = React.memo(
               outcome: winnerQuotes.away.outcome,
               team: game.awayTeam,
             }}
+            draw={winnerQuotes.draw}
           />
         );
       }
@@ -211,38 +236,31 @@ const EventLoadedHeader = React.memo(
 
     return (
       <Box>
-        {game ? <GameEventHeader event={event} /> : null}
+        {game ? <MatchHeader event={event} /> : null}
         {marketHistory ? (
-          <Box twClassName="mt-4 mb-6">{marketHistory}</Box>
+          <Box className="mb-6 mt-4">{marketHistory}</Box>
         ) : null}
       </Box>
     );
   },
+  areEventLoadedHeaderPropsEqual,
 );
 
-/**
- * The Outcome as the Order sheet names it. A threshold line's Outcome is just
- * "Yes" or "No", so it also names the line: "Yes · Josh Jacobs · 60+".
- */
-const orderOutcomeLabel = (
-  market: PredictMarket,
-  outcome: PredictOutcome,
-): string => {
-  const line = formatThresholdLine(market);
-  return line
-    ? strings('predict.market_groups.threshold_order_outcome', {
-        outcome: outcome.label,
-        line,
-      })
-    : outcome.label;
-};
+interface StandardEventContentProps {
+  /** The Event as read from the backend. */
+  event: PredictEvent;
+  onBack: () => void;
+}
 
-export const PredictEventScreen = (): React.ReactElement => {
-  const navigation =
-    useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
-  const { venueId, eventId, titleSnapshot } =
-    useRoute<RouteProp<PredictNextStackParamList, 'PredictNextEvent'>>().params;
-  const query = useEvent(venueId, eventId);
+/**
+ * The standard Event screen: the Game or Market header with its chart, the
+ * Market list, and the rules sheet. Live prices follow what is on screen.
+ */
+const StandardEventContent = ({
+  event: restEvent,
+  onBack,
+}: StandardEventContentProps): React.ReactElement => {
+  const { venueId } = restEvent;
   // The Markets the list renders in its current state (open sections, the
   // selected period and line). Reported by the list, which owns that state.
   const [listMarketIds, setListMarketIds] =
@@ -254,56 +272,79 @@ export const PredictEventScreen = (): React.ReactElement => {
     marketIds: readonly PredictMarket['id'][];
   }>();
   const topChartMarketIds =
-    topChart?.eventId === query.data?.id ? topChart?.marketIds : undefined;
+    topChart?.eventId === restEvent.id ? topChart?.marketIds : undefined;
   // Live prices follow what is on screen: the chart's Markets and the list's,
   // never the whole Event, so a full Game stays under the connection cap.
   const marketScope = useMemo<LiveMarketWatchScope>(
     () => ({
       type: 'visible',
       marketIds: [
-        ...(query.data
-          ? getChartMarketIds(query.data, topChartMarketIds ?? NO_MARKET_IDS)
-          : NO_MARKET_IDS),
+        ...getChartMarketIds(restEvent, topChartMarketIds ?? NO_MARKET_IDS),
         ...listMarketIds,
       ],
     }),
-    [listMarketIds, query.data, topChartMarketIds],
+    [listMarketIds, restEvent, topChartMarketIds],
   );
-  const liveEvent = useEventWithLiveData(venueId, query.data, { marketScope });
-  const { openOrderFlow } = usePredictOrderFlow();
-  const [hasBlockingError, setHasBlockingError] = useState(false);
+  const event =
+    useEventWithLiveData(venueId, restEvent, { marketScope }) ?? restEvent;
+  const liveEventRef = useRef(event);
+  liveEventRef.current = event;
+  const { openBuyOrder, openCashOut } = usePredictOrderFlow();
   const [rulesTarget, setRulesTarget] = useState<RulesTarget>(null);
-  if (liveEvent && topChart?.eventId !== liveEvent.id) {
+  if (topChart?.eventId !== event.id) {
     setTopChart({
-      eventId: liveEvent.id,
-      marketIds: selectTopChartMarkets(liveEvent.markets).map(
+      eventId: event.id,
+      marketIds: selectTopChartMarkets(event.markets).map(
         (market) => market.id,
       ),
     });
   }
-  const topChartMarkets = useMemo(
-    () =>
-      (topChart?.marketIds ?? []).flatMap((marketId) => {
-        const market = liveEvent?.markets.find(
-          (candidate) => candidate.id === marketId,
-        );
-        return market ? [market] : [];
-      }),
-    [liveEvent?.markets, topChart],
-  );
-  const winnerQuotes = useMemo(
-    () => (liveEvent ? findWinnerMarketQuotes(liveEvent) : undefined),
-    [liveEvent],
-  );
+  const prevTopChartMarketsRef = useRef<readonly PredictMarket[]>(NO_MARKETS);
+  const topChartMarkets = useMemo(() => {
+    const next = (topChart?.marketIds ?? []).flatMap((marketId) => {
+      const market = event.markets.find(
+        (candidate) => candidate.id === marketId,
+      );
+      return market ? [market] : [];
+    });
+    const previous = prevTopChartMarketsRef.current;
+    if (
+      previous.length === next.length &&
+      previous.every((market, index) => market === next[index])
+    ) {
+      return previous;
+    }
+    prevTopChartMarketsRef.current = next;
+    return next;
+  }, [event.markets, topChart]);
+  const prevWinnerQuotesRef = useRef<WinnerQuotes | undefined>(undefined);
+  const winnerQuotes = useMemo(() => {
+    const next = findWinnerMarketQuotes(event);
+    const previous = prevWinnerQuotesRef.current;
+    if (previous && next) {
+      const isSame =
+        previous.away.market === next.away.market &&
+        previous.away.outcome === next.away.outcome &&
+        previous.home.market === next.home.market &&
+        previous.home.outcome === next.home.outcome &&
+        previous.draw?.market === next.draw?.market &&
+        previous.draw?.outcome === next.draw?.outcome;
+      if (isSame) {
+        return previous;
+      }
+    }
+    prevWinnerQuotesRef.current = next;
+    return next;
+  }, [event]);
   const marketGroupCache = useRef<{
     markets: readonly PredictMarket[];
     projection: readonly MarketGroupProjection[];
   } | null>(null);
-  const liveMarkets = liveEvent?.markets;
+  const liveMarkets = event.markets;
   // The header only needs which Market to chart. Reuse the grouping across
   // quotes and swap in the quoted Market instead of regrouping the Event.
   const marketProjection = useMemo(() => {
-    const markets = liveMarkets ?? NO_MARKETS;
+    const markets = liveMarkets;
     const cached = marketGroupCache.current;
     const projection = cached
       ? refreshMarketGroupProjection(cached.markets, cached.projection, markets)
@@ -311,16 +352,132 @@ export const PredictEventScreen = (): React.ReactElement => {
     marketGroupCache.current = { markets, projection };
     return projection;
   }, [liveMarkets]);
+  useEffect(() => {
+    setRulesTarget(null);
+  }, [event.id]);
+  const { trackInteraction } = useEventScreenAnalytics();
+  const handleEventRulesPress = useCallback(() => {
+    trackInteraction('rules_opened', { rules_scope: 'event' });
+    setRulesTarget({ type: 'event' });
+  }, [trackInteraction]);
+  const handleMarketRulesPress = useCallback(
+    (market: PredictMarket) => {
+      trackInteraction('rules_opened', {
+        rules_scope: 'market',
+        market_id: market.id,
+      });
+      setRulesTarget({ type: 'market', marketId: market.id });
+    },
+    [trackInteraction],
+  );
+  const handleRulesClose = useCallback(() => {
+    setRulesTarget(null);
+  }, []);
+  const { handleSharePress } = usePredictNextEventShare({
+    venueId: event.venueId,
+    eventId: event.id,
+  });
+  const handlePositionCashOut = useCallback(
+    (position: PredictPosition) => {
+      openCashOut(position, liveEventRef.current, 'event_position_card');
+    },
+    [openCashOut],
+  );
+  const handleMarketOrder = useCallback(
+    (market: PredictMarket, outcome: (typeof market.outcomes)[number]) => {
+      openBuyOrder(liveEventRef.current, market, outcome, 'event_market_card');
+    },
+    [openBuyOrder],
+  );
+
+  const eventRules = event.rules?.trim();
+  const onEventRulesPress = eventRules ? handleEventRulesPress : undefined;
+  const isGameEvent = Boolean(getEventGame(event));
+  const historyMarket = getHistoryMarket(event, marketProjection);
+  const rulesMarket =
+    rulesTarget?.type === 'market'
+      ? event.markets.find((market) => market.id === rulesTarget.marketId)
+      : undefined;
+
+  return (
+    <>
+      <EventScreenChrome
+        header={
+          isGameEvent ? (
+            <EventTitleHeader
+              title={event.title}
+              onBack={onBack}
+              onRulesPress={onEventRulesPress}
+              onSharePress={handleSharePress}
+            />
+          ) : (
+            <StandardEventHeader
+              event={event}
+              onBack={onBack}
+              onRulesPress={onEventRulesPress}
+              onSharePress={handleSharePress}
+            />
+          )
+        }
+      >
+        <EventMarketList
+          event={event}
+          onOrder={handleMarketOrder}
+          onRulesPress={handleMarketRulesPress}
+          onCashOut={handlePositionCashOut}
+          onVisibleMarketIdsChange={setListMarketIds}
+        >
+          <EventLoadedHeader
+            event={event}
+            winnerQuotes={winnerQuotes}
+            historyMarket={historyMarket}
+            topChartMarkets={topChartMarkets}
+          />
+        </EventMarketList>
+      </EventScreenChrome>
+      <RulesBottomSheet
+        isVisible={rulesTarget !== null}
+        eventRules={eventRules}
+        market={rulesMarket}
+        settlementSources={event.settlementSources}
+        onClose={handleRulesClose}
+      />
+    </>
+  );
+};
+
+/**
+ * The Event route: reads the Event, handles loading, errors and Back, and
+ * shows the composition for the Event's kind. An Up/Down window (a Kalshi
+ * Event with a parsed `window`) gets the Up/Down page; everything else the
+ * standard Event screen.
+ */
+const PredictEventRoute = (): React.ReactElement => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
+  const { venueId, eventId, titleSnapshot } =
+    useRoute<RouteProp<PredictNextStackParamList, 'PredictNextEvent'>>().params;
+  // "Go to the next round" changes `eventId` on this screen: keep the round
+  // on screen until the next one arrives instead of the loading state.
+  const query = useEvent(venueId, eventId, { keepPreviousEvent: true });
+  const [hasBlockingError, setHasBlockingError] = useState(false);
+  const upDownWindow = useEventWindow(query.data);
   usePredictNextMeasurement({
     traceName: TraceName.PredictNextEventView,
     conditions: [!query.isLoading],
     debugContext: {
-      hasEvent: Boolean(liveEvent),
+      hasEvent: Boolean(query.data),
       error: query.isError,
-      marketCount: liveEvent?.markets.length ?? 0,
-      projectionCount: marketProjection.length,
+      marketCount: query.data?.markets.length ?? 0,
+      isUpDown: Boolean(upDownWindow),
     },
   });
+  const viewedEventId = query.data?.id;
+  useEffect(() => {
+    if (viewedEventId !== undefined) {
+      markPredictEventViewed(venueId, viewedEventId);
+    }
+  }, [venueId, viewedEventId]);
   useEffect(() => {
     if (query.isError) {
       setHasBlockingError(true);
@@ -328,9 +485,6 @@ export const PredictEventScreen = (): React.ReactElement => {
       setHasBlockingError(false);
     }
   }, [query.data, query.isError]);
-  useEffect(() => {
-    setRulesTarget(null);
-  }, [eventId]);
   const handleBack = useCallback(
     () =>
       navigation.canGoBack()
@@ -338,125 +492,55 @@ export const PredictEventScreen = (): React.ReactElement => {
         : navigation.navigate(PredictNextRoutes.HOME),
     [navigation],
   );
-  const handleEventRulesPress = useCallback(() => {
-    setRulesTarget({ type: 'event' });
-  }, []);
-  const handleMarketRulesPress = useCallback((market: PredictMarket) => {
-    setRulesTarget({ type: 'market', marketId: market.id });
-  }, []);
-  const handleRulesClose = useCallback(() => {
-    setRulesTarget(null);
-  }, []);
-  /** Opens the shared Order flow as a Cash Out: a sell bounded by the
-   * Position's whole-contract size. Canonical identity comes from the
-   * presented Event; display context falls back to the Position's catalog
-   * context only when the live Event cannot supply it. */
-  const handlePositionCashOut = useCallback(
-    (position: PredictPosition) => {
-      if (!liveEvent) {
-        return;
-      }
-      const market = liveEvent.markets.find(
-        (candidate) => candidate.id === position.marketId,
-      );
-      const outcome = market?.outcomes.find(
-        (candidate) => candidate.side === position.side,
-      );
-      openOrderFlow({
-        action: 'sell',
-        eventId,
-        venueId,
-        marketId: position.marketId,
-        side: position.side,
-        outcomeLabel:
-          (market && outcome && orderOutcomeLabel(market, outcome)) ??
-          getOutcomeName(position.side, position.context),
-        eventTitle: liveEvent.title,
-        eventImageUrl: liveEvent.imageUrl,
-        maxContracts: Math.floor(Number(position.shares)),
-      });
-    },
-    [eventId, liveEvent, openOrderFlow, venueId],
-  );
-  const handleMarketOrder = useCallback(
-    (market: PredictMarket, outcome: (typeof market.outcomes)[number]) => {
-      openOrderFlow({
-        action: 'buy',
-        eventId,
-        venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: orderOutcomeLabel(market, outcome),
-        eventTitle: liveEvent?.title ?? '',
-        eventImageUrl: liveEvent?.imageUrl,
-        askPrice: outcome.askPrice,
-      });
-    },
-    [eventId, liveEvent?.title, liveEvent?.imageUrl, openOrderFlow, venueId],
-  );
-  if (liveEvent) {
-    const event = liveEvent;
-    const eventRules = event.rules?.trim();
-    const onEventRulesPress = eventRules ? handleEventRulesPress : undefined;
-    const isGameEvent = Boolean(getEventGame(event));
-    const historyMarket = getHistoryMarket(event, marketProjection);
-    const rulesMarket =
-      rulesTarget?.type === 'market'
-        ? event.markets.find((market) => market.id === rulesTarget.marketId)
-        : undefined;
+  // The standard screen reports its view from the Market list, which owns
+  // the active tab. The error state and the Up/Down page, which has no tabs,
+  // report here.
+  const { reportView, reportAssetView, reportError } =
+    useEventScreenAnalytics();
+  const shownEvent = query.data;
+  const shownEventRef = useRef(shownEvent);
+  shownEventRef.current = shownEvent;
+  useEffect(() => {
+    if (shownEventRef.current) {
+      reportAssetView(shownEventRef.current);
+    }
+  }, [viewedEventId, reportAssetView]);
+  const isErrorShown = !shownEvent && (query.isError || hasBlockingError);
+  useEffect(() => {
+    if (isErrorShown) {
+      reportError(eventId);
+    }
+  }, [eventId, isErrorShown, reportError]);
+  const isUpDown = Boolean(upDownWindow);
+  useEffect(() => {
+    if (isUpDown && shownEventRef.current) {
+      reportView(shownEventRef.current, 'up_down');
+    }
+  }, [isUpDown, shownEvent?.id, reportView]);
 
-    return (
-      <>
-        <EventScreenChrome
-          header={
-            isGameEvent ? (
-              <EventTitleHeader
-                title={event.title}
-                onBack={handleBack}
-                onRulesPress={onEventRulesPress}
-              />
-            ) : (
-              <StandardEventHeader
-                event={event}
-                onBack={handleBack}
-                onRulesPress={onEventRulesPress}
-              />
-            )
-          }
-        >
-          <EventMarketList
-            event={event}
-            onOrder={handleMarketOrder}
-            onRulesPress={handleMarketRulesPress}
-            onCashOut={handlePositionCashOut}
-            onVisibleMarketIdsChange={setListMarketIds}
-          >
-            <EventLoadedHeader
-              event={event}
-              winnerQuotes={winnerQuotes}
-              historyMarket={historyMarket}
-              topChartMarkets={topChartMarkets}
-            />
-          </EventMarketList>
-        </EventScreenChrome>
-        <RulesBottomSheet
-          isVisible={rulesTarget !== null}
-          eventRules={eventRules}
-          market={rulesMarket}
-          settlementSources={event.settlementSources}
-          onClose={handleRulesClose}
-        />
-      </>
+  if (query.data) {
+    return upDownWindow ? (
+      <UpDownEventContent
+        event={query.data}
+        titleSnapshot={titleSnapshot}
+        onBack={handleBack}
+      />
+    ) : (
+      <StandardEventContent
+        key={query.data.id}
+        event={query.data}
+        onBack={handleBack}
+      />
     );
   }
 
   if (query.isError || hasBlockingError) {
     return (
       <EventScreenLayout title={titleSnapshot} onBack={handleBack}>
-        <Box twClassName="gap-6">
+        <Box className="gap-6">
           <Box
             testID={PredictEventScreenTestIds.ERROR}
-            twClassName="items-start gap-3 py-4"
+            className="items-start gap-3 py-4"
           >
             <Text
               testID={PredictEventScreenTestIds.ERROR_MESSAGE}
@@ -485,3 +569,9 @@ export const PredictEventScreen = (): React.ReactElement => {
     </EventScreenLayout>
   );
 };
+
+export const PredictEventScreen = (): React.ReactElement => (
+  <EventScreenAnalyticsProvider>
+    <PredictEventRoute />
+  </EventScreenAnalyticsProvider>
+);

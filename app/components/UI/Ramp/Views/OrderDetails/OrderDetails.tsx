@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { ScrollView } from 'react-native-gesture-handler';
 import {
   Box,
   Text,
@@ -30,7 +29,6 @@ import {
   useParams,
   resetWithRoutes,
 } from '../../../../../util/navigation/navUtils';
-import { useTheme } from '../../../../../util/theme';
 import Logger from '../../../../../util/Logger';
 import OrderContent from './OrderContent';
 import {
@@ -62,6 +60,7 @@ import {
 } from '../../constants/rampScreenPerformance';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export const createRampsOrderDetailsNavDetails =
@@ -120,8 +119,6 @@ const OrderDetails = () => {
 
   const [isLoading, setIsLoading] = useState(isPending || hasCallbackParams);
   const [error, setError] = useState<string | null>(null);
-  const theme = useTheme();
-  const { colors } = theme;
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
 
@@ -406,22 +403,22 @@ const OrderDetails = () => {
             }}
             includesTopInset
           />
-          <Box twClassName="flex-1 items-center justify-center px-16 py-16">
+          <Box className="flex-1 items-center justify-center p-16">
             <Icon
               name={IconName.Danger}
               size={IconSize.Xl}
-              twClassName="text-error-default mb-2"
+              className="mb-2 text-error-default"
             />
             <Text
               variant={TextVariant.HeadingSm}
               fontWeight={FontWeight.Bold}
-              twClassName="text-center mb-2"
+              className="mb-2 text-center"
             >
               {strings('ramps_order_details.error_title')}
             </Text>
             <Text
               variant={TextVariant.BodyMd}
-              twClassName="text-alternative text-center mb-8"
+              className="mb-8 text-center text-alternative"
             >
               {error}
             </Text>
@@ -471,16 +468,12 @@ const OrderDetails = () => {
           }}
           includesTopInset
         />
-        <ScrollView
-          contentContainerStyle={styles.scrollContentContainer}
-          refreshControl={
-            <RefreshControl
-              colors={[colors.primary.default]}
-              tintColor={colors.icon.default}
-              refreshing={isRefreshing}
-              onRefresh={handleOnRefresh}
-            />
-          }
+        <PullToRefreshScrollView
+          refreshing={isRefreshing}
+          onRefresh={handleOnRefresh}
+          scrollViewProps={{
+            contentContainerStyle: styles.scrollContentContainer,
+          }}
         >
           <ScreenLayout.Content style={styles.contentContainer}>
             <OrderContent
@@ -488,7 +481,7 @@ const OrderDetails = () => {
               showCloseButton={params.showCloseButton}
             />
           </ScreenLayout.Content>
-        </ScrollView>
+        </PullToRefreshScrollView>
       </ScreenLayout.Body>
     </ScreenLayout>
   );

@@ -17,6 +17,7 @@ import { MessengerClientInitRequest } from '../../types';
 import {
   bridgeControllerInit,
   handleBridgeFetch,
+  warmUpBridgeConnection,
 } from './bridge-controller-init';
 import { trace } from '../../../../util/trace';
 import { BRIDGE_API_BASE_URL } from '../../../../constants/bridge';
@@ -42,7 +43,7 @@ jest.mock('expo/fetch', () => ({
 }));
 jest.mock('../../../redux', () => ({ store: { getState: jest.fn() } }));
 jest.mock('../../../../components/UI/Bridge/utils/swapQuoteFetchTrace', () => ({
-  swapQuoteFetchTrace: { mark: jest.fn() },
+  swapQuoteFetchTrace: { mark: jest.fn(), markStreamRequest: jest.fn() },
 }));
 jest.mock(
   '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig',
@@ -126,7 +127,7 @@ describe('BridgeController Init', () => {
         get hasProperties(): boolean {
           return false;
         },
-      } as unknown as AnalyticsTrackingEvent),
+      }),
     });
   });
 
@@ -309,22 +310,6 @@ describe('BridgeController Init', () => {
       );
     });
 
-    describe('getUseAssetsControllerForRates', () => {
-      it('always returns true, since AssetsController is the sole rates source', () => {
-        // Arrange
-        const requestMock = buildInitRequestMock();
-
-        // Act
-        bridgeControllerInit(requestMock);
-
-        // Assert
-        const { getUseAssetsControllerForRates } =
-          bridgeControllerClassMock.mock.calls[0][0];
-        expect(getUseAssetsControllerForRates).toBeDefined();
-        expect(getUseAssetsControllerForRates?.()).toBe(true);
-      });
-    });
-
     it('reads first quote timing options from their A/B flags', () => {
       bridgeControllerInit(buildInitRequestMock());
 
@@ -383,13 +368,15 @@ describe('BridgeController Init', () => {
       const url = new URL('http://localhost:3000/getBatchQuoteStream');
       const options = { headers: { 'Content-Type': 'application/json' } };
 
-      handleBridgeFetch(url, options);
+      await handleBridgeFetch(url, options);
       expect(expoFetch).toHaveBeenCalledWith(url.toString(), options);
       expect(swapQuoteFetchTrace.mark).not.toHaveBeenCalled();
+      expect(swapQuoteFetchTrace.markStreamRequest).not.toHaveBeenCalled();
 
       jest.mocked(swapQuoteFetchTrace.mark).mockReturnValue(undefined);
       await handleBridgeFetch('http://localhost:3000/getQuoteStream', options);
       expect(swapQuoteFetchTrace.mark).toHaveBeenCalledTimes(1);
+      expect(swapQuoteFetchTrace.markStreamRequest).toHaveBeenCalledTimes(1);
     });
 
     it('marks the first quote chunk of getQuoteStream once and passes reads through', async () => {
@@ -427,8 +414,8 @@ describe('BridgeController Init', () => {
         'http://localhost:3000/getTokens',
         { headers: { 'Content-Type': 'application/json' } },
       ],
-    ])('should use handleFetch if the url is %s', (url, options) => {
-      handleBridgeFetch(url, options);
+    ])('should use handleFetch if the url is %s', async (url, options) => {
+      await handleBridgeFetch(url, options);
       expect(handleFetch).toHaveBeenCalledWith(url.toString(), options);
     });
 
@@ -454,6 +441,18 @@ describe('BridgeController Init', () => {
       expect(handleFetch).not.toHaveBeenCalled();
 
       fetchMock.mockRestore();
+    });
+  });
+
+  describe('warmUpBridgeConnection', () => {
+    it('requests the bridge API health endpoint through expoFetch', () => {
+      jest
+        .mocked(expoFetch)
+        .mockResolvedValue({ text: jest.fn().mockResolvedValue('') } as never);
+
+      warmUpBridgeConnection();
+
+      expect(expoFetch).toHaveBeenCalledWith(`${BRIDGE_API_BASE_URL}/health`);
     });
   });
 });

@@ -1,3 +1,8 @@
+import {
+  setPolymarketUnavailable,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +19,11 @@ jest.mock('../../../../core/Engine', () => ({
       getActivity: (...args: unknown[]) => mockGetActivity(...args),
     },
   },
+}));
+
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
 }));
 
 const mockGetEvmAccountFromSelectedAccountGroup = jest.fn<
@@ -92,6 +102,22 @@ describe('usePredictActivity', () => {
       address: MOCK_ADDRESS,
     });
   });
+
+  afterEach(resetPolymarketEdgeBlockedForTesting);
+
+  it.each(['outage', 'edge block'])(
+    'skips the request during an %s',
+    (reason) => {
+      if (reason === 'outage') {
+        setPolymarketUnavailable(true);
+      } else {
+        markPolymarketEdgeBlocked();
+      }
+      const { Wrapper } = createWrapper();
+      renderHook(() => usePredictActivity(), { wrapper: Wrapper });
+      expect(mockGetActivity).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not fetch activity when no EVM account is selected', () => {
     const { Wrapper } = createWrapper();

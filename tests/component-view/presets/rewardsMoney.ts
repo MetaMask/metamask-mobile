@@ -13,10 +13,6 @@ import type {
 import { initialState as pointsRewardsInitialState } from '../../../app/reducers/rewards';
 import { initialState as rewardsMoneyInitialState } from '../../../app/reducers/rewardsMoney';
 import type { MoneyDashboardPersona } from '../../../app/reducers/rewardsMoney/selectors';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 import {
   MONAD_MAINNET_CHAIN_ID,
@@ -464,6 +460,13 @@ export function earningRow(index: number): LedgerEarningEntryDto {
   };
 }
 
+export function referralEarningRow(index: number): LedgerEarningEntryDto {
+  return {
+    ...earningRow(index),
+    earning_origin_type: 'REFERRAL_REV_SHARE',
+  };
+}
+
 export const EARNINGS_HISTORY_ROW: LedgerEntryDto = earningRow(0);
 
 export const CASHBACK_LEDGER_FIXTURE: LedgerEarningEntryDto[] = Array.from(
@@ -649,11 +652,26 @@ export interface RewardsMoneyViewStateOptions {
   /** Remote `glassHeaders`: the header floats over the content on glass. */
   glassHeaders?: boolean;
   /**
+   * Remote `vipProgramEnabled`. With it on, the header shows the VIP icon for a
+   * subscription that has VIP (see `vipSubscription`).
+   */
+  vipProgramEnabled?: boolean;
+  /**
+   * The active subscription has VIP features. Needs `subscriptionId`. Without
+   * it the subscription is not VIP and the hidden title taps can unlock it.
+   */
+  vipSubscription?: boolean;
+  /**
    * Social V1 on: the leaderboard flag and the A/B treatment that gate trading
    * commissions on the hero cards, the Earnings breakdown and the Performance
    * tab. Defaults on, so the Money screens show commissions as they always did.
    */
   socialV1?: boolean;
+  /**
+   * Turns on the Money account flag so Earn rewards can render. When
+   * `geoLocation` is omitted, the location defaults to US.
+   */
+  showEarnRewards?: boolean;
   /**
    * A saved support preference, so Contact support opens the WebView without
    * the consent sheet.
@@ -674,6 +692,8 @@ export interface RewardsMoneyViewStateOptions {
    * is still running.
    */
   claimWaitUntil?: number;
+  /** Cached `GET /earnings/ledger` referral earnings first page. */
+  referralEarningsLedger?: LedgerEarningEntryDto[];
 }
 
 /**
@@ -689,16 +709,20 @@ export function rewardsMoneyViewState({
   referralMe: referralMeOverride,
   seedReferralMe = true,
   subscriptionId = null,
+  showEarnRewards = false,
   subscriptionLookupPending = false,
-  geoLocation = null,
+  geoLocation = showEarnRewards ? 'US' : null,
   geoStatus,
   moneyControllerEnabled = false,
   pendingReferralCode = null,
   answeredReferralCode = null,
   isReferralLinkPending = false,
   glassHeaders = false,
+  vipProgramEnabled = false,
+  vipSubscription = false,
   socialV1 = true,
   supportPreferenceSaved = false,
+  referralEarningsLedger,
 }: RewardsMoneyViewStateOptions = {}) {
   const profileId = REWARDS_MONEY_PROFILE_ID;
   const referralMe = seedReferralMe
@@ -729,12 +753,23 @@ export function rewardsMoneyViewState({
       minimumVersion: '1.0.0',
     };
   }
+  if (vipProgramEnabled) {
+    remoteFeatureFlags.vipProgramEnabled = {
+      enabled: true,
+      minimumVersion: '1.0.0',
+    };
+  }
+  if (showEarnRewards) {
+    remoteFeatureFlags.moneyEnableMoneyAccount = {
+      enabled: true,
+      minimumVersion: '0.0.0',
+    };
+  }
   if (socialV1) {
     remoteFeatureFlags.aiSocialLeaderboardEnabled = {
       enabled: true,
       minimumVersion: '1.0.0',
     };
-    remoteFeatureFlags[SOCIAL_V1_AB_KEY] = SocialV1Variant.Treatment;
   }
 
   return createStateFixture()
@@ -776,6 +811,13 @@ export function rewardsMoneyViewState({
         pendingReferralCode,
         answeredReferralCode,
         isReferralLinkPending,
+        ...(referralEarningsLedger === undefined
+          ? {}
+          : {
+              referralEarningsLedger: {
+                [profileId]: referralEarningsLedger,
+              },
+            }),
         ...(claimWaitUntil === undefined
           ? {}
           : {
@@ -812,6 +854,16 @@ export function rewardsMoneyViewState({
                     perpsFeeDiscount: null,
                     lastPerpsDiscountRateFetched: null,
                   },
+                  ...(vipSubscription
+                    ? {
+                        subscriptions: {
+                          [subscriptionId]: {
+                            id: subscriptionId,
+                            features: { vip: { enabled: true } },
+                          },
+                        },
+                      }
+                    : {}),
                 },
               }
             : {}),

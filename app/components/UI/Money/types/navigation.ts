@@ -17,6 +17,8 @@ export enum MoneyPostOnboardingRedirectType {
   DEPOSIT = 'deposit',
   /** Return to Card after the Money account exists. */
   CARD = 'card',
+  /** Return to the screen that opened the splash, such as the MM Pay confirmation. */
+  BACK = 'back',
 }
 
 /** Card screen to open after the Money splash when the redirect type is CARD. */
@@ -43,10 +45,14 @@ export type MoneyPostOnboardingRedirect =
       preferredPaymentToken?: MoneyPreferredPaymentToken;
       autoSelectFiatPayment?: boolean;
       intent?: MoneyAccountDepositIntent;
+      launchedFrom?: ConfirmationLaunchSource;
     }
   | {
       type: MoneyPostOnboardingRedirectType.CARD;
       cardScreen: MoneyCardReturnScreen;
+    }
+  | {
+      type: MoneyPostOnboardingRedirectType.BACK;
     };
 
 export interface MoneySplashParams extends NavigationAnalyticsRouteParams {
@@ -77,7 +83,6 @@ export interface MoneyHomeParams extends NavigationAnalyticsRouteParams {
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MoneyScreensStackParamList = {
   MoneyHome: MoneyHomeParams | undefined;
-  MoneyActivity: undefined;
   MoneyHowItWorks: undefined;
 };
 
@@ -98,6 +103,15 @@ export interface MoneyAddMoneySheetParams {
    * the Money tab. Unset for the sheet's usual entry points on Money home.
    */
   launchedFrom?: ConfirmationLaunchSource;
+}
+
+export type MoneyTooltipSheetVariant =
+  | 'platform'
+  | 'performance'
+  | 'incentives';
+
+export interface MoneyTooltipSheetParams {
+  variant: MoneyTooltipSheetVariant;
 }
 
 /**
@@ -122,7 +136,12 @@ export type MoneyModalsNavigationParamList = {
   MoneyBalanceInfoSheet: undefined;
   MoneyLinkCardSheet: { entrypoint?: string } | undefined;
   MoneyEarnCryptoInfoSheet: { showMoneyHomeCta?: boolean } | undefined;
+  MoneyTooltipSheet: MoneyTooltipSheetParams;
   MoneyGeoBlockSheet: undefined;
+  MoneyMfaPromptSheet: undefined;
+  MoneyMfaEnabledSheet: undefined;
+  MoneyMfaSettingUpSheet: undefined;
+  MoneyMfaTurnOffSheet: undefined;
 };
 
 interface MoneyPotentialEarningsParams {
@@ -151,10 +170,16 @@ export interface MoneyMusdRescueRecipientSelection {
 export type MoneyNavigationParamList = MoneyScreensStackParamList &
   MoneyModalsNavigationParamList &
   MoneyConfirmationsNavigationParamList & {
+    /**
+     * Registered on the root stack (outside HomeTabs) so it does not render the
+     * bottom floating navbar.
+     */
+    MoneyActivity: undefined;
     MoneySplash: MoneySplashParams | undefined;
     MoneyDepositDeeplink: MoneyDepositDeeplinkParams | undefined;
     MoneyFirstTimeDeposit: undefined;
     MoneyEarnings: MoneyEarningsParams | undefined;
+    MoneyMfaIntro: undefined;
     MoneyPotentialEarnings: MoneyPotentialEarningsParams | undefined;
     MoneyMusdRescueSend: MoneyMusdRescueRecipientSelection | undefined;
     MoneyMusdRescueRecipient: { selectedRecipientId?: string } | undefined;

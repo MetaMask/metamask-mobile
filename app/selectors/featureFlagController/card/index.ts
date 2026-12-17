@@ -2,11 +2,16 @@ import { createSelector } from 'reselect';
 import { Platform } from 'react-native';
 import { selectRemoteFeatureFlags } from '..';
 import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';
-import { CardProviderIds } from '../../../core/Engine/controllers/card-controller/provider-types';
+import {
+  CardProviderIds,
+  type CardProviderId,
+} from '../../../core/Engine/controllers/card-controller/provider-types';
 import {
   NO_PROVISIONING_WALLETS,
+  readCardApplePayUnavailableCountries,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
   findImmersveFundingChannelById,
   readCardProviderConfig,
   readCardProviderCountries,
@@ -38,6 +43,9 @@ export {
   isCardUkMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
+  CARD_ORANGE_ENABLED_FLAG_KEY,
+  readCardApplePayUnavailableCountries,
   findImmersveFundingChannelById,
   isMoneyAccountFundingChannel,
   readCardProviderChains,
@@ -67,6 +75,15 @@ export const selectCardFeatureFlag = createSelector(
     readCardFeatureFlag(remoteFeatureFlags as CardRemoteFeatureFlags),
 );
 
+/** ISO 3166-1 alpha-2 codes where Apple Pay is not available for Card. */
+export const selectCardApplePayUnavailableCountries = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): string[] =>
+    readCardApplePayUnavailableCountries(
+      remoteFeatureFlags as CardRemoteFeatureFlags,
+    ),
+);
+
 /** Used when `cardFeature.constants.applePayLearnMoreUrl` is missing or blank. */
 export const DEFAULT_APPLE_PAY_LEARN_MORE_URL = 'https://metamask.io/card';
 
@@ -86,6 +103,23 @@ const selectBasicFunctionalityForCardLink = (state: {
   if (!('settings' in state) || state.settings == null) return true;
   return Boolean(state.settings.basicFunctionalityEnabled);
 };
+
+export const selectCardOrangeEnabledByProvider = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): Record<CardProviderId, boolean> => {
+    const flags = remoteFeatureFlags as CardRemoteFeatureFlags;
+    return {
+      [CardProviderIds.Immersve]: readCardOrangeAdmission(
+        flags,
+        CardProviderIds.Immersve,
+      ),
+      [CardProviderIds.Baanx]: readCardOrangeAdmission(
+        flags,
+        CardProviderIds.Baanx,
+      ),
+    };
+  },
+);
 
 export const selectCardLinkApiEnabled = createSelector(
   selectRemoteFeatureFlags,
@@ -276,6 +310,18 @@ export const selectCardIntercomSupportEnabled = createSelector(
     const localFlag = process.env.MM_CARD_INTERCOM_SUPPORT_ENABLED === 'true';
     const remoteFlag =
       remoteFeatureFlags?.cardIntercomSupport as unknown as GateVersionedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
+/** Shows the MetaMask travel row on Card home. Off unless enabled. */
+export const selectCardTravelEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_CARD_TRAVEL_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.cardTravelEnabled as unknown as GateVersionedFeatureFlag;
 
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
   },

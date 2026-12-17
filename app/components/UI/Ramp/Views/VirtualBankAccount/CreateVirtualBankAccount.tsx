@@ -262,7 +262,7 @@ const CreateVirtualBankAccount = ({
           bottomLabel={strings(
             'virtual_bank_account.create_virtual_bank_account.description',
           )}
-          twClassName="px-4 pb-4"
+          className="px-4 pb-4"
         />
 
         <Box>
@@ -310,7 +310,7 @@ const CreateVirtualBankAccount = ({
         </Box>
       </ScrollView>
 
-      <Box twClassName="gap-4 px-4 pt-4 pb-2">
+      <Box className="gap-4 px-4 pb-2 pt-4">
         {disclaimersError ? (
           <Box
             alignItems={BoxAlignItems.Center}
@@ -335,7 +335,7 @@ const CreateVirtualBankAccount = ({
           <Text
             variant={TextVariant.BodyXs}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
             testID={
               isLoading
                 ? CreateVirtualBankAccountSelectorsIDs.DISCLAIMERS_LOADING
@@ -398,7 +398,7 @@ const CreateVirtualBankAccount = ({
           isLoading={isAccepting || isAdvancing}
           // The loading state toggles whether Fabric flattens this row. If that
           // lands in the same commit that removes the screen, Android crashes
-          // re-parenting the label ("The specified child already has a parent").
+          // re-parenting the label ("addViewAt: ... View already has a parent").
           contentWrapperProps={{ collapsable: false }}
           isDisabled={!canAgreeAndContinue}
           onPress={handleAgreeAndContinue}
@@ -412,7 +412,7 @@ const CreateVirtualBankAccount = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="h-10 justify-center gap-1 opacity-40"
+          className="h-10 justify-center gap-1 opacity-40"
         >
           <Text
             variant={TextVariant.BodyXs}

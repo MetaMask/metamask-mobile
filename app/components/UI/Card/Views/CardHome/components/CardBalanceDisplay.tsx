@@ -22,6 +22,7 @@ import {
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import { formatWithThreshold } from '../../../../../../util/assets';
 import type { MoneyBalanceDisplayState } from '../../../../Money/types';
+import { formatCardTokenBalance } from '../../../util/formatCardTokenBalance';
 
 /**
  * True when the amount would render as a bare "0": missing, empty, or a
@@ -38,7 +39,8 @@ export const isBareZeroBalanceAmount = (
   if (trimmed === '') {
     return true;
   }
-  return /^0(?:\.0+)?$/.test(trimmed);
+  // A symbol-less token balance uses the app language's decimal mark.
+  return /^0(?:\.0+)?$/.test(trimmed) || trimmed === formatCardTokenBalance(0);
 };
 
 /**
@@ -98,15 +100,15 @@ const CardBalanceDisplay = ({
     // "Available balance" arrives (same block as CardHomeLoadingSkeleton).
     return (
       <>
-        <Box twClassName="px-4 pt-1" testID={CardHomeSelectors.BALANCE_HEADER}>
+        <Box className="px-4 pt-1" testID={CardHomeSelectors.BALANCE_HEADER}>
           <Skeleton
-            twClassName="h-14 w-40 rounded-xl"
+            className="h-14 w-40 rounded-xl"
             testID={CardHomeSelectors.BALANCE_SKELETON}
           />
         </Box>
-        <Box twClassName="px-4 mt-1 h-6 justify-center">
+        <Box className="mt-1 h-6 justify-center px-4">
           <Skeleton
-            twClassName="h-5 w-36 rounded-md"
+            className="h-5 w-36 rounded-md"
             testID={CardHomeSelectors.BALANCE_SUBTITLE_SKELETON}
           />
         </Box>
@@ -134,7 +136,7 @@ const CardBalanceDisplay = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="px-4 mt-1 gap-1"
+        className="mt-1 gap-1 px-4"
       >
         <Text
           variant={TextVariant.BodyMd}

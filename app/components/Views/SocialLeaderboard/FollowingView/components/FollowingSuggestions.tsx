@@ -15,6 +15,7 @@ import React, { useCallback } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import type { RootStackParamList } from '../../../../../core/NavigationService/types';
 import { formatFollowerCountLabel } from '../../../../UI/SocialFeed/utils/formatters';
+import { SocialEvent } from '../../analytics';
 import ConnectionRow from '../../FollowConnectionsView/components/ConnectionRow';
 import { useFollowWithNotificationSetup } from '../../hooks/useFollowWithNotificationSetup';
 import { navigateToSocialV1Profile } from '../../navigation/navigateToSocialV1Profile';
@@ -33,6 +34,7 @@ export const FOLLOWING_SUGGESTIONS_TEST_ID = 'social-v1-following-suggestions';
 const FollowingSuggestions: React.FC = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { followWithSetup } = useFollowWithNotificationSetup({
+    screenName: SocialEvent.Screen.FOLLOWING,
     requireSocialTerms: true,
     requireSocialProfile: true,
   });
@@ -65,14 +67,17 @@ const FollowingSuggestions: React.FC = () => {
 
   const handleFollowPress = useCallback(
     async (trader: TopTrader) => {
-      await followWithSetup(trader.isFollowing, () =>
-        toggleFollow(trader.id, {
-          source: 'profiles_to_follow',
-          traderAddress: trader.address,
-          traderUsername: trader.username,
-          traderRank: trader.rank,
-          traderAvatarUri: trader.avatarUri,
-        }),
+      await followWithSetup(
+        trader.isFollowing,
+        () =>
+          toggleFollow(trader.id, {
+            source: 'profiles_to_follow',
+            traderAddress: trader.address,
+            traderUsername: trader.username,
+            traderRank: trader.rank,
+            traderAvatarUri: trader.avatarUri,
+          }),
+        trader.username,
       );
     },
     [followWithSetup, toggleFollow],
@@ -81,7 +86,7 @@ const FollowingSuggestions: React.FC = () => {
   const list = (() => {
     if (showLoading) {
       return (
-        <Box alignItems={BoxAlignItems.Center} twClassName="py-6">
+        <Box alignItems={BoxAlignItems.Center} className="py-6">
           <Spinner />
         </Box>
       );
@@ -90,7 +95,7 @@ const FollowingSuggestions: React.FC = () => {
       return (
         <Box
           alignItems={BoxAlignItems.Center}
-          twClassName="px-4 py-6 gap-4"
+          className="gap-4 px-4 py-6"
           testID={ProfilesToFollowViewSelectorsIDs.ERROR}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -133,7 +138,7 @@ const FollowingSuggestions: React.FC = () => {
         title={strings(
           'social_leaderboard.feed.v1_empty.following_suggestions.title',
         )}
-        twClassName="pt-4"
+        className="pt-4"
       >
         <Text
           variant={TextVariant.BodySm}

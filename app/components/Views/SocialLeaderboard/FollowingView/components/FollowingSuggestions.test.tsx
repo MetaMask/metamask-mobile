@@ -70,11 +70,13 @@ describe('FollowingSuggestions', () => {
     jest.clearAllMocks();
     mockUsePopularTraders.mockReturnValue({
       traders: [mockTrader],
+      carouselTraders: [mockTrader],
       isLoading: false,
       isFetching: false,
       hasFetched: true,
       cacheState: 'warm',
       error: null,
+      leaderboardFetchedAt: 1,
       refresh: jest.fn().mockResolvedValue(undefined),
       toggleFollow: mockToggleFollow,
     });

@@ -6,8 +6,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Order, OrderStatusEnum } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import {
+  Order,
+  OrderStatusEnum,
+  OrderOrderTypeEnum,
+} from '@metamask/money-mvmt-sdk';
 import Feather from 'react-native-vector-icons/Feather';
 import Box from './Box';
 import { toDateFormat } from '../../../../../util/date';
@@ -42,6 +45,7 @@ import Text, {
   TextVariant,
 } from '../../../../../component-library/components/Texts/Text';
 import ListItemColumnEnd from './ListItemColumnEnd';
+import { AggregatorOrderDetailsSelectorsIDs } from '../Views/OrderDetails/OrderDetails.testIds';
 
 /* eslint-disable-next-line import-x/no-commonjs, @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports */
 const failedIcon = require('./images/TransactionIcon_Failed.png');
@@ -112,6 +116,39 @@ const Stage: React.FC<PropsStage> = ({ order, isTransacted }: PropsStage) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const orderData = order.data as Order;
+
+  if (
+    order.providerRemoved &&
+    (order.state === FIAT_ORDER_STATES.CREATED ||
+      order.state === FIAT_ORDER_STATES.PENDING)
+  ) {
+    return (
+      <View style={styles.stage}>
+        <Feather name="alert-circle" size={32} color={colors.warning.default} />
+        <Group>
+          <Text
+            variant={TextVariant.BodyLGMedium}
+            style={styles.textCenter}
+            testID={AggregatorOrderDetailsSelectorsIDs.PROVIDER_REMOVED_TITLE}
+          >
+            {strings('fiat_on_ramp_aggregator.order_details.provider_removed')}
+          </Text>
+          {order.statusDescription ? (
+            <Text
+              variant={TextVariant.BodySM}
+              color={TextColor.Alternative}
+              style={styles.textCenter}
+              testID={
+                AggregatorOrderDetailsSelectorsIDs.PROVIDER_REMOVED_DESCRIPTION
+              }
+            >
+              {order.statusDescription}
+            </Text>
+          ) : null}
+        </Group>
+      </View>
+    );
+  }
 
   switch (order.state) {
     case FIAT_ORDER_STATES.COMPLETED: {
@@ -263,8 +300,10 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
     Number(amountOut) / Number(cryptoAmount);
   const providerName = getProviderName(order.provider, data);
   const { formatCurrency, formatCurrencyWithMinThreshold } = useFormatters();
+  // An empty string would become 0 through Number(), so treat it as missing.
   const formatFiat = (value: number | string | undefined) =>
-    (currency && formatCurrency(Number(value), currency)) || '...';
+    (currency && value !== '' && formatCurrency(Number(value), currency)) ||
+    '...';
   const formatRate = (value: number) =>
     (currency && formatCurrencyWithMinThreshold(value, currency)) || '...';
 
@@ -279,6 +318,7 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
           url,
         },
       );
+      // eslint-disable-next-line no-void -- URL open stays fire-and-forget.
       void Linking.openURL(url);
       trackEvent('ONRAMP_EXTERNAL_LINK_CLICKED', {
         location: 'Order Details Screen',
@@ -291,6 +331,7 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
 
   const handleProviderLinkPress = useCallback(
     (url: string) => {
+      // eslint-disable-next-line no-void -- URL open stays fire-and-forget.
       void Linking.openURL(url);
       trackEvent('ONRAMP_EXTERNAL_LINK_CLICKED', {
         location: 'Order Details Screen',
@@ -520,17 +561,14 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
                 </Text>
               </ListItemColumn>
               <ListItemColumn>
-                {cryptoFee ? (
-                  <Text variant={TextVariant.BodySMBold}>
-                    {formatFiat(
-                      order.orderType === OrderOrderTypeEnum.Buy
-                        ? cryptoFee
-                        : orderData?.totalFeesFiat,
-                    )}
-                  </Text>
-                ) : (
-                  <Text variant={TextVariant.BodySMBold}>...</Text>
-                )}
+                {/* No truthy check: a 0 fee is real, and formatFiat shows "..." when the fee is missing. */}
+                <Text variant={TextVariant.BodySMBold}>
+                  {formatFiat(
+                    order.orderType === OrderOrderTypeEnum.Buy
+                      ? cryptoFee
+                      : orderData?.totalFeesFiat,
+                  )}
+                </Text>
               </ListItemColumn>
             </ListItem>
           </Row>

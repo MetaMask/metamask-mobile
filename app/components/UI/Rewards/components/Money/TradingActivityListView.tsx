@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl } from 'react-native';
+import { ActivityIndicator, FlatList } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import {
   AvatarIcon,
   AvatarIconSeverity,
@@ -109,7 +110,7 @@ function TradingActivityListView<T extends { id: string }>({
   const renderListItem = useCallback(
     ({ item }: { item: T }) => {
       const row = renderItem(item);
-      return row ? <Box twClassName="px-4 pb-4">{row}</Box> : null;
+      return row ? <Box className="px-4 pb-4">{row}</Box> : null;
     },
     [renderItem],
   );
@@ -119,7 +120,7 @@ function TradingActivityListView<T extends { id: string }>({
       return null;
     }
     return (
-      <Box twClassName="items-center py-4">
+      <Box className="items-center py-4">
         <ActivityIndicator />
       </Box>
     );
@@ -132,7 +133,7 @@ function TradingActivityListView<T extends { id: string }>({
       return null;
     }
     return (
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <RewardsErrorBanner
           title={strings('rewards.trading_activity_error.error_fetching_title')}
           description={strings(
@@ -150,7 +151,7 @@ function TradingActivityListView<T extends { id: string }>({
   const renderEmpty = useCallback(() => {
     if (isInitialLoadPending && !error) {
       return (
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <TradingActivityListSkeleton rows={SKELETON_ROWS} />
         </Box>
       );
@@ -162,7 +163,7 @@ function TradingActivityListView<T extends { id: string }>({
       return null;
     }
     return (
-      <Box twClassName="items-center px-4 py-4">
+      <Box className="items-center p-4">
         <TabEmptyState
           icon={
             <AvatarIcon
@@ -183,7 +184,7 @@ function TradingActivityListView<T extends { id: string }>({
                 actionButtonProps: {
                   variant: ButtonVariant.Primary,
                   size: ButtonSize.Lg,
-                  twClassName: 'mt-3 self-stretch',
+                  className: 'mt-3 self-stretch',
                   testID: `${TRADING_ACTIVITY_LIST_EMPTY_TEST_ID}-action`,
                 },
                 onAction: emptyOnAction,
@@ -204,22 +205,26 @@ function TradingActivityListView<T extends { id: string }>({
   ]);
 
   return (
-    <FlatList
-      style={tw.style('flex-1')}
-      data={isInitialLoadPending ? [] : (items ?? [])}
-      keyExtractor={keyExtractor}
-      renderItem={renderListItem}
-      onEndReached={onEndReached}
-      onEndReachedThreshold={0.4}
-      ListHeaderComponent={header ?? null}
-      ListFooterComponent={renderFooter}
-      ListEmptyComponent={renderEmpty}
-      contentContainerStyle={tw.style('pb-8')}
-      testID={testIDs.LIST}
-      refreshControl={
-        <RefreshControl refreshing={isRefreshing} onRefresh={refresh} />
-      }
-    />
+    <PullToRefresh refreshing={isRefreshing} onRefresh={refresh}>
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <FlatList
+          style={tw.style('flex-1')}
+          data={isInitialLoadPending ? [] : (items ?? [])}
+          keyExtractor={keyExtractor}
+          renderItem={renderListItem}
+          onEndReached={onEndReached}
+          onEndReachedThreshold={0.4}
+          ListHeaderComponent={header ?? null}
+          ListFooterComponent={renderFooter}
+          ListEmptyComponent={renderEmpty}
+          contentContainerStyle={tw.style('pb-8')}
+          testID={testIDs.LIST}
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          refreshControl={refreshControl}
+        />
+      )}
+    </PullToRefresh>
   );
 }
 

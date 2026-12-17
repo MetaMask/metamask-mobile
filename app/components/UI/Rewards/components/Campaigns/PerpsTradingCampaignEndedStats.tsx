@@ -5,7 +5,11 @@ import type {
   PerpsTradingCampaignPrizePoolDto,
 } from '../../../../../core/Engine/controllers/rewards-controller/types';
 import { strings } from '../../../../../../locales/i18n';
-import { formatCompactUsd, formatSignedUsd } from '../../utils/formatUtils';
+import {
+  formatCompactUsd,
+  formatNumber,
+  formatSignedUsd,
+} from '../../utils/formatUtils';
 import { PERPS_TRADING_MAX_WINNERS } from '../../utils/perpsCampaignConstants';
 import CampaignEndedStats from './CampaignEndedStats';
 
@@ -67,7 +71,7 @@ const PerpsTradingCampaignEndedStats: React.FC<
     <CampaignEndedStats
       totalParticipants={{
         label: strings('rewards.campaign_ended_stats.total_participants'),
-        value: stats ? stats.totalParticipants.toLocaleString() : '-',
+        value: stats ? formatNumber(stats.totalParticipants) : '-',
         isLoading: isStatsLoading,
       }}
       totalVolume={{
@@ -86,7 +90,9 @@ const PerpsTradingCampaignEndedStats: React.FC<
       }}
       totalWinners={{
         label: strings('rewards.campaign_ended_stats.total_winners'),
-        value: stats?.hasFullLeaderboard ? String(stats.numberOfWinners) : '-',
+        value: stats?.hasFullLeaderboard
+          ? formatNumber(stats.numberOfWinners)
+          : '-',
         isLoading: isStatsLoading,
       }}
       hasError={hasError}

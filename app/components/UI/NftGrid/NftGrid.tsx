@@ -7,8 +7,8 @@ import React, {
   forwardRef,
   useImperativeHandle,
 } from 'react';
-import { RefreshControl } from 'react-native';
 import type { TabRefreshHandle } from '../../Views/Wallet/types';
+import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import { useNftRefresh } from './useNftRefresh';
 import { FlashList } from '@shopify/flash-list';
 import { useSelector } from 'react-redux';
@@ -48,7 +48,6 @@ import ButtonIcon, {
 } from '../../../component-library/components/Buttons/ButtonIcon';
 import { IconName } from '../../../component-library/components/Icons/Icon';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useTheme } from '../../../util/theme';
 import { useNftDetection } from '../../hooks/useNftDetection';
 
 interface NftGridProps {
@@ -91,7 +90,7 @@ const NftGridContent = ({
         testID: WalletViewSelectorsIDs.IMPORT_NFT_BUTTON,
         isDisabled: !isAddNFTEnabled,
       }}
-      twClassName="mx-auto mt-4"
+      className="mx-auto mt-4"
       testID="collectibles-empty-state"
     />
   );
@@ -105,7 +104,6 @@ const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
     const [longPressedCollectible, setLongPressedCollectible] =
       useState<Nft | null>(null);
     const tw = useTailwind();
-    const { colors } = useTheme();
     const { refreshing, onRefresh } = useNftRefresh();
 
     useImperativeHandle(ref, () => ({
@@ -217,14 +215,14 @@ const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
         return;
       }
 
-      detectNfts();
+      void detectNfts();
     }, [chainIdsToDetectNftsFor, detectNfts]);
 
     // Trigger NFT detection when the full view is focused
     useFocusEffect(
       useCallback(() => {
         if (isFullView) {
-          detectNfts(false); // Fetch all pages for full view
+          void detectNfts(false); // Fetch all pages for full view
         }
 
         // Cleanup: abort detection when screen loses focus or unmounts
@@ -274,21 +272,23 @@ const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
       return [...collectiblesToRender, ...skeletonItems];
     }, [collectiblesToRender, isNftFetchingProgress]);
 
-    const nftRowList = useMemo(
-      () => (
+    const nftRowList = useMemo(() => {
+      const renderFlashList = (
+        scrollProps?: Partial<React.ComponentProps<typeof FlashList<GridItem>>>,
+      ) => (
         <FlashList
           data={gridData}
           renderItem={({ item, index }: { item: GridItem; index: number }) => {
             const padding = ['pr-2', 'px-1', 'pl-2'][index % 3];
             if ('skeleton' in item) {
               return (
-                <Box twClassName={padding}>
+                <Box className={padding}>
                   <NftSkeletonCell />
                 </Box>
               );
             }
             return (
-              <Box twClassName={padding}>
+              <Box className={padding}>
                 <NftGridItem
                   item={item}
                   onLongPress={handleLongPress}
@@ -303,30 +303,37 @@ const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
               : `${item.chainId}-${item.address}-${item.tokenId}`
           }
           testID={RefreshTestId}
-          refreshControl={
-            <RefreshControl
-              colors={[colors.primary.default]}
-              tintColor={colors.icon.default}
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-            />
-          }
           contentContainerStyle={!isFullView ? undefined : tw`px-4`}
           scrollEnabled={isFullView}
           numColumns={3}
+          {...scrollProps}
         />
-      ),
-      [
-        gridData,
-        isFullView,
-        handleLongPress,
-        nftSource,
-        tw,
-        colors,
-        refreshing,
-        onRefresh,
-      ],
-    );
+      );
+
+      if (!isFullView) {
+        return renderFlashList();
+      }
+
+      return (
+        <PullToRefresh refreshing={refreshing} onRefresh={onRefresh}>
+          {({ scrollProps, refreshControl, renderScrollComponent }) =>
+            renderFlashList({
+              ...scrollProps,
+              renderScrollComponent,
+              refreshControl,
+            })
+          }
+        </PullToRefresh>
+      );
+    }, [
+      gridData,
+      isFullView,
+      handleLongPress,
+      nftSource,
+      tw,
+      refreshing,
+      onRefresh,
+    ]);
 
     // NFT media, metadata, and detection all come from external services, so
     // the whole surface is unavailable rather than partially usable.
@@ -368,7 +375,7 @@ const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
 
         {/* View all NFTs button - shown when there are more items than maxItems */}
         {maxItems && allFilteredCollectibles.length > maxItems && (
-          <Box twClassName="pt-3 pb-9">
+          <Box className="pb-9 pt-3">
             <Button
               variant={ButtonVariant.Secondary}
               onPress={handleViewAllNfts}

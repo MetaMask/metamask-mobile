@@ -22,6 +22,7 @@ import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsLivePrices } from '../../hooks/stream';
 import { formatPercentage } from '../../utils/formatUtils';
 import { PerpsRecentlyViewedRailSelectorsIDs } from '../../Perps.testIds';
+import { buildVenueSymbolKey } from '../../providers/venueKeys';
 
 /** `source_section` value for market-details navigation and analytics originating from this rail. */
 export const RECENTLY_VIEWED_SOURCE_SECTION = 'recently_viewed';
@@ -120,10 +121,10 @@ const PerpsRecentlyViewedRail: React.FC<PerpsRecentlyViewedRailProps> = ({
   const visibleMarkets = markets.slice(0, MAX_TILES);
 
   return (
-    <Box testID={PerpsRecentlyViewedRailSelectorsIDs.RAIL} twClassName="pb-1">
+    <Box testID={PerpsRecentlyViewedRailSelectorsIDs.RAIL} className="pb-1">
       <SectionHeader
         title={strings('perps.recently_viewed')}
-        twClassName="pt-1"
+        className="pt-1"
         titleProps={{
           variant: TextVariant.BodyMd,
           color: TextColor.TextAlternative,
@@ -136,14 +137,10 @@ const PerpsRecentlyViewedRail: React.FC<PerpsRecentlyViewedRailProps> = ({
         showsHorizontalScrollIndicator={false}
         testID={PerpsRecentlyViewedRailSelectorsIDs.PILL_GRID}
       >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          gap={3}
-          twClassName="px-4 pb-1"
-        >
+        <Box flexDirection={BoxFlexDirection.Row} gap={3} className="px-4 pb-1">
           {visibleMarkets.map((market, index) => (
             <PerpsRecentlyViewedPill
-              key={market.symbol}
+              key={buildVenueSymbolKey(market.symbol, market.providerId)}
               market={market}
               index={index}
               onPress={handlePress}

@@ -296,7 +296,7 @@ export const useSourceAmountInput = ({
       }
 
       if (sourceToken.isMoneyToken) {
-        return strings('bridge.money_name');
+        return null;
       }
 
       if (sourceAmount && Number(sourceAmount) > 0) {

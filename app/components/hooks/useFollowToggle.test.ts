@@ -6,7 +6,7 @@ import Logger from '../../util/Logger';
 import { selectSelectedInternalAccountAddress } from '../../selectors/accountsController';
 import { selectIsUnlocked } from '../../selectors/keyringController';
 import { selectFollowingProfileIds } from '../../selectors/socialController';
-import { selectIsSocialV1Enabled } from '../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../selectors/featureFlagController/socialLeaderboard';
 import { MetaMetricsEvents } from '../../core/Analytics';
 import {
   resetFollowingSyncForTests,
@@ -17,6 +17,10 @@ import {
   useFollowToggle,
   useFollowToggleMany,
 } from './useFollowToggle';
+import {
+  dismissPopularTrader,
+  getPopularTraderDismissals,
+} from '../Views/SocialLeaderboard/SocialV1View/feed/hooks/popularTraderSessionDismiss';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn().mockReturnValue([]),
@@ -89,7 +93,7 @@ const mockFollowToggleSelectors = (): void => {
     if (selector === selectFollowingProfileIds) {
       return selectorState.followingProfileIds;
     }
-    if (selector === selectIsSocialV1Enabled) {
+    if (selector === selectSocialLeaderboardEnabled) {
       return selectorState.isSocialV1Enabled;
     }
     if (selector === selectIsUnlocked) {
@@ -148,10 +152,12 @@ describe('useFollowToggle', () => {
         'SocialController:followTrader',
         { targets: ['trader-1'] },
       );
+      expect(getPopularTraderDismissals().has('trader-1')).toBe(true);
     });
 
     it('calls unfollowTrader when the trader is currently followed', async () => {
       selectorState.followingProfileIds = ['trader-1'];
+      dismissPopularTrader('trader-1');
 
       const { result } = renderHook(() => useFollowToggle('trader-1'));
 
@@ -163,6 +169,7 @@ describe('useFollowToggle', () => {
         'SocialController:unfollowTrader',
         { targets: ['trader-1'] },
       );
+      expect(getPopularTraderDismissals().has('trader-1')).toBe(true);
     });
 
     it('invalidates following and followers queries after a successful follow', async () => {
@@ -294,6 +301,7 @@ describe('useFollowToggle', () => {
       });
 
       expect(result.current.isFollowing).toBe(false);
+      expect(getPopularTraderDismissals().has('trader-1')).toBe(false);
       expect(Logger.error).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({

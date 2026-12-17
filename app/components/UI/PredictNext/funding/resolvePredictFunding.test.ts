@@ -22,6 +22,7 @@ const descriptor = (
     categories: [],
     searchSupported: false,
     screens: [],
+    restrictions: [],
     displayName: venueId,
   },
 });

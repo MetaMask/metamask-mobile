@@ -351,6 +351,17 @@ describe('deriveMoneyMetaMaskCardMode', () => {
     ).toBe('setup');
   });
 
+  it('returns setup ahead of manage when a cardholder must verify again', () => {
+    expect(
+      deriveMoneyMetaMaskCardMode({
+        ...baseInput,
+        isCardAuthenticated: true,
+        isCardLinkedToMoneyAccount: true,
+        cardSetupView: { kind: 'kyc_reverify' },
+      }),
+    ).toBe('setup');
+  });
+
   it('returns setup ahead of the upsell for an authenticated user', () => {
     expect(
       deriveMoneyMetaMaskCardMode({
@@ -399,6 +410,17 @@ describe('deriveMoneyMetaMaskCardMode', () => {
 });
 
 describe('deriveMoneyCardSetupView', () => {
+  it('returns kyc_reverify when a cardholder with a card must verify again', () => {
+    expect(
+      deriveMoneyCardSetupView({
+        hasProvisioningAlert: false,
+        provisioningView: 'hidden',
+        setupStep: null,
+        needsKycReverify: true,
+      }),
+    ).toEqual({ kind: 'kyc_reverify' });
+  });
+
   it('returns null when there is no provisioning alert', () => {
     expect(
       deriveMoneyCardSetupView({

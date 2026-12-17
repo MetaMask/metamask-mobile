@@ -6,6 +6,7 @@ import { EthAccountType, SolAccountType } from '@metamask/keyring-api';
 import type { InternalAccount } from '@metamask/keyring-internal-api';
 
 import Engine from '../../../../Engine';
+import { getMoneyAccountDepositAtomic } from '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic';
 import { replaceAccountInNestedTransactions } from '../../../../../components/Views/confirmations/utils/transaction-pay';
 import { loadAssetsForAddresses } from '../../../../Assets/accountGroupAssetLoader';
 import { handleUnapprovedTransactionAddedForMoneyAccount } from './money-account-override';
@@ -45,7 +46,6 @@ jest.mock('../../../../Engine', () => ({
   },
 }));
 
-let mockPrimaryMoneyAccount: { address: string } | undefined;
 jest.mock('../../../../redux', () => ({
   __esModule: true,
   default: {
@@ -56,14 +56,18 @@ jest.mock('../../../../redux', () => ({
     },
   },
 }));
-jest.mock('../../../../../selectors/moneyAccountController', () => ({
-  selectPrimaryMoneyAccount: () => mockPrimaryMoneyAccount,
-}));
 
 jest.mock(
   '../../../../../components/Views/confirmations/utils/transaction-pay',
   () => ({
     replaceAccountInNestedTransactions: jest.fn(),
+  }),
+);
+
+jest.mock(
+  '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic',
+  () => ({
+    getMoneyAccountDepositAtomic: jest.fn(),
   }),
 );
 
@@ -107,9 +111,6 @@ const replaceAccountInNestedTransactionsMock = jest.mocked(
 );
 const loadAssetsForAddressesMock = jest.mocked(loadAssetsForAddresses);
 
-const PRIMARY_MONEY_ACCOUNT_ADDRESS =
-  '0xabc1111111111111111111111111111111111111';
-
 describe('money-account-override', () => {
   const MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE =
     TransactionType.membershipSubscription;
@@ -125,10 +126,28 @@ describe('money-account-override', () => {
     } as never;
     getSelectedAccountMock.mockReturnValue(evmAccountMock);
     loadAssetsForAddressesMock.mockResolvedValue(undefined);
-    mockPrimaryMoneyAccount = undefined;
   });
 
   describe('handleUnapprovedTransactionAddedForMoneyAccount', () => {
+    it('sets non-atomic funding for a premium membership top-up', () => {
+      jest.mocked(getMoneyAccountDepositAtomic).mockReturnValueOnce(false);
+      const transaction = buildTransactionMeta({
+        chainId: '0x8f',
+        type: TransactionType.membershipSubscription,
+      });
+      const config: { atomic?: boolean } = {};
+
+      handleUnapprovedTransactionAddedForMoneyAccount(transaction);
+      setTransactionConfigMock.mock.calls[0][1](config);
+
+      expect(getMoneyAccountDepositAtomic).toHaveBeenCalledWith({
+        state: { engine: { backgroundState: {} } },
+        transaction,
+        isMaxAmount: false,
+      });
+      expect(config.atomic).toBe(false);
+    });
+
     it.each([
       TransactionType.moneyAccountDeposit,
       MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE,
@@ -412,103 +431,19 @@ describe('money-account-override', () => {
       });
     });
 
-    describe('card-link approve matcher (MMM_CARD origin)', () => {
-      it('sets accountOverride when origin is MMM_CARD and from matches the primary money account', () => {
-        mockPrimaryMoneyAccount = { address: PRIMARY_MONEY_ACCOUNT_ADDRESS };
-
+    describe('card-link approve (MMM_CARD origin)', () => {
+      it('does nothing for a card-link approve sent from the primary money account', () => {
         handleUnapprovedTransactionAddedForMoneyAccount(
           buildTransactionMeta({
             type: TransactionType.tokenMethodApprove,
             origin: 'MetaMask Mobile Card',
-            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS },
+            txParams: { from: EVM_ADDRESS_MOCK },
           }),
         );
 
-        expect(setTransactionConfigMock).toHaveBeenCalledWith(
-          TRANSACTION_ID_MOCK,
-          expect.any(Function),
-        );
-
-        const callback = setTransactionConfigMock.mock.calls[0][1];
-        const config: { accountOverride?: string; isQuoteRequired?: boolean } =
-          {};
-        callback(config);
-        expect(config.accountOverride).toBe(EVM_ACCOUNT_ID_MOCK);
-        expect(config.isQuoteRequired).toBe(true);
-      });
-
-      it('does NOT call replaceAccountInNestedTransactions for the card-link approve (single tx, no nested)', () => {
-        mockPrimaryMoneyAccount = { address: PRIMARY_MONEY_ACCOUNT_ADDRESS };
-
-        handleUnapprovedTransactionAddedForMoneyAccount(
-          buildTransactionMeta({
-            type: TransactionType.tokenMethodApprove,
-            origin: 'MetaMask Mobile Card',
-            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS },
-          }),
-        );
-
+        expect(setTransactionConfigMock).not.toHaveBeenCalled();
+        expect(loadAssetsForAddressesMock).not.toHaveBeenCalled();
         expect(replaceAccountInNestedTransactionsMock).not.toHaveBeenCalled();
-      });
-
-      it('does nothing when origin is MMM_CARD but from differs from the primary money account', () => {
-        mockPrimaryMoneyAccount = { address: PRIMARY_MONEY_ACCOUNT_ADDRESS };
-
-        handleUnapprovedTransactionAddedForMoneyAccount(
-          buildTransactionMeta({
-            type: TransactionType.tokenMethodApprove,
-            origin: 'MetaMask Mobile Card',
-            txParams: { from: '0xdeadbeef' },
-          }),
-        );
-
-        expect(setTransactionConfigMock).not.toHaveBeenCalled();
-      });
-
-      it('does nothing when from matches the primary money account but origin is not MMM_CARD (regression guard)', () => {
-        mockPrimaryMoneyAccount = { address: PRIMARY_MONEY_ACCOUNT_ADDRESS };
-
-        handleUnapprovedTransactionAddedForMoneyAccount(
-          buildTransactionMeta({
-            type: TransactionType.tokenMethodApprove,
-            origin: 'some-other-dapp',
-            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS },
-          }),
-        );
-
-        expect(setTransactionConfigMock).not.toHaveBeenCalled();
-      });
-
-      it('matches case-insensitively against the primary money account address', () => {
-        mockPrimaryMoneyAccount = {
-          address: PRIMARY_MONEY_ACCOUNT_ADDRESS.toUpperCase(),
-        };
-
-        handleUnapprovedTransactionAddedForMoneyAccount(
-          buildTransactionMeta({
-            type: TransactionType.tokenMethodApprove,
-            origin: 'MetaMask Mobile Card',
-            txParams: {
-              from: PRIMARY_MONEY_ACCOUNT_ADDRESS.toLowerCase(),
-            },
-          }),
-        );
-
-        expect(setTransactionConfigMock).toHaveBeenCalled();
-      });
-
-      it('does nothing when there is no primary money account at all', () => {
-        mockPrimaryMoneyAccount = undefined;
-
-        handleUnapprovedTransactionAddedForMoneyAccount(
-          buildTransactionMeta({
-            type: TransactionType.tokenMethodApprove,
-            origin: 'MetaMask Mobile Card',
-            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS },
-          }),
-        );
-
-        expect(setTransactionConfigMock).not.toHaveBeenCalled();
       });
     });
   });

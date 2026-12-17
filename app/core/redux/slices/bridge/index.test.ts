@@ -15,6 +15,7 @@ import reducer, {
   selectLimitOrderCostTolerance,
   setLimitOrderExpirationMinutes,
   selectLimitOrderExpirationMinutes,
+  setLimitOrderMarketComparison,
   setBridgeViewMode,
   selectBridgeViewMode,
   setSourceToken,
@@ -360,6 +361,65 @@ describe('bridge slice', () => {
     });
   });
 
+  describe('setLimitOrderMarketComparison', () => {
+    it('keeps the stored comparison when the next object has the same values', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(
+        first,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+
+      expect(second).toBe(first);
+      expect(second.limitOrderMarketComparison).toBe(
+        first.limitOrderMarketComparison,
+      );
+    });
+
+    it('replaces the stored comparison when the displayed label changes', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(
+        first,
+        setLimitOrderMarketComparison({
+          label: '(+2.00% from market)',
+          isNegative: false,
+        }),
+      );
+
+      expect(second.limitOrderMarketComparison).toEqual({
+        label: '(+2.00% from market)',
+        isNegative: false,
+      });
+    });
+
+    it('clears the stored comparison when undefined is set', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(first, setLimitOrderMarketComparison(undefined));
+
+      expect(second.limitOrderMarketComparison).toBeUndefined();
+    });
+  });
+
   describe('setDestAmount', () => {
     it('should set the destination amount', () => {
       const amount = '100';
@@ -463,6 +523,29 @@ describe('bridge slice', () => {
           ...mockToken,
           chainId: '0x89',
         }),
+      );
+
+      expect(state.slippage).toBeUndefined();
+      expect(state.isSlippageUserOverride).toBe(false);
+    });
+
+    it('clears slippage when switching dest from wallet mUSD to Money account', () => {
+      const walletMusd: BridgeToken = {
+        ...mockToken,
+        symbol: 'MUSD',
+      };
+      const moneyMusd: BridgeToken = {
+        ...walletMusd,
+        isMoneyToken: true,
+      };
+      const state = reducer(
+        {
+          ...initialState,
+          destToken: walletMusd,
+          slippage: '2',
+          isSlippageUserOverride: true,
+        },
+        setDestToken(moneyMusd),
       );
 
       expect(state.slippage).toBeUndefined();

@@ -1,11 +1,32 @@
 import React from 'react';
 import { PanResponder, StyleSheet } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
+import { withTiming } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import type { EarningsPoint } from './earningsHistory';
 import EarningsChartPlot from './EarningsChartPlot';
 import { createEarningsPoint } from './EarningsChart.testUtils';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
+
+jest.mock('react-native-reanimated', () => {
+  const { createReanimatedChartMock } = jest.requireActual<
+    typeof import('./EarningsChart.testUtils')
+  >('./EarningsChart.testUtils');
+
+  return {
+    ...createReanimatedChartMock(),
+    interpolate: jest.fn(
+      (
+        value: number,
+        inputRange: readonly number[],
+        outputRange: readonly number[],
+      ) =>
+        value <= inputRange[0]
+          ? outputRange[0]
+          : outputRange[outputRange.length - 1],
+    ),
+  };
+});
 
 const createPanResponder = (): ReturnType<typeof PanResponder.create> =>
   PanResponder.create({});
@@ -33,6 +54,9 @@ const renderPlot = ({
   setScrollEnabled = jest.fn(),
   xAxisLabels = ['Nov 9', 'Nov 10', 'Nov 11'],
   yAxisValuesUsd = [2, 1],
+  isScreenTransitionComplete = true,
+  shouldAnimateRange = true,
+  animationsEnabled = true,
 }: {
   points?: EarningsPoint[];
   activeIndex?: number | null;
@@ -42,26 +66,43 @@ const renderPlot = ({
   setScrollEnabled?: (enabled: boolean) => void;
   xAxisLabels?: string[];
   yAxisValuesUsd?: number[];
-} = {}) =>
-  renderWithProvider(
-    <EarningsChartPlot
-      points={points}
-      chartAmountsUsd={points.map(({ amountUsd }) => amountUsd)}
-      xAxisLabels={xAxisLabels}
-      yAxisValuesUsd={yAxisValuesUsd}
-      chartMaximumUsd={2}
-      activeIndex={activeIndex}
-      locale="en-US"
-      panResponder={createPanResponder()}
-      onPointPressIn={onPointPressIn}
-      onPointPressOut={onPointPressOut}
-      onPlotLayout={onPlotLayout}
-      setScrollEnabled={setScrollEnabled}
-    />,
+  isScreenTransitionComplete?: boolean;
+  shouldAnimateRange?: boolean;
+  animationsEnabled?: boolean;
+} = {}) => {
+  const plotProps = {
+    points,
+    chartAmountsUsd: points.map(({ amountUsd }) => amountUsd),
+    xAxisLabels,
+    yAxisValuesUsd,
+    chartMaximumUsd: 2,
+    activeIndex,
+    locale: 'en-US',
+    panResponder: createPanResponder(),
+    onPointPressIn,
+    onPointPressOut,
+    onPlotLayout,
+    setScrollEnabled,
+    isScreenTransitionComplete,
+    shouldAnimateRange,
+    animationsEnabled,
+  };
+  const renderResult = renderWithProvider(
+    <EarningsChartPlot {...plotProps} />,
     { state: { engine: { backgroundState: {} } } },
   );
+  return renderResult;
+};
 
 describe('EarningsChartPlot', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('renders bars, axis labels, gridlines, and unavailable slots', () => {
     const { getByTestId, queryByTestId } = renderPlot();
 
@@ -85,14 +126,54 @@ describe('EarningsChartPlot', () => {
     expect(queryByTestId(MoneyEarningsViewTestIds.CHART_FILL(2))).toBeNull();
   });
 
-  it('keeps an available zero-value bar visible at minimum height', () => {
+  it('keeps bars hidden until the animation starts', () => {
     const { getByTestId } = renderPlot();
 
     expect(
       StyleSheet.flatten(
-        getByTestId(MoneyEarningsViewTestIds.CHART_FILL(1)).props.style,
+        getByTestId(MoneyEarningsViewTestIds.CHART_FILL(0)).props.style,
       ),
-    ).toEqual(expect.objectContaining({ height: 2 }));
+    ).toEqual(expect.objectContaining({ height: 0 }));
+  });
+
+  it('renders final bar heights without starting animation when disabled', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { getByTestId } = renderPlot({ animationsEnabled: false });
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+    expect(
+      StyleSheet.flatten(
+        getByTestId(MoneyEarningsViewTestIds.CHART_FILL(0)).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ height: 160 }));
+  });
+
+  it('starts one staggered animation for the chart bars', () => {
+    const withTimingMock = jest.mocked(withTiming);
+
+    renderPlot();
+
+    expect(withTimingMock).toHaveBeenCalledTimes(1);
+    expect(withTimingMock).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ duration: expect.any(Number) }),
+    );
+  });
+
+  it('waits for the screen transition before starting the bar animation', () => {
+    const withTimingMock = jest.mocked(withTiming);
+
+    renderPlot({ isScreenTransitionComplete: false });
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+  });
+
+  it('does not animate a range that has already played', () => {
+    const withTimingMock = jest.mocked(withTiming);
+
+    renderPlot({ shouldAnimateRange: false });
+
+    expect(withTimingMock).not.toHaveBeenCalled();
   });
 
   it('avoids duplicate key warnings when axis values repeat', () => {

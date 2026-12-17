@@ -11,12 +11,15 @@ import path from 'node:path';
 export interface JestStubCall {
   seed: string;
   files: string[];
+  testNamePattern?: string;
 }
 
 export interface JestStubOptions {
   failSubstring?: string;
   sleepMs?: number;
   hangAfterReport?: boolean;
+  /** Report every test as pending (pattern matched nothing runnable). */
+  allPending?: boolean;
 }
 
 const createdDirs: string[] = [];
@@ -57,11 +60,12 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i !== -1 ? args[i + 1] : ''; };
 const outputFile = option('--outputFile');
-const files = args.filter((arg, i) => /\.view\.test\.tsx?$/.test(arg) && !['--outputFile', '--seed'].includes(args[i - 1]));
-fs.appendFileSync(process.env.STUB_CALLS_PATH, JSON.stringify({ seed: option('--seed'), files }) + '\\n');
+const files = args.filter((arg, i) => /\.view\.test\.tsx?$/.test(arg) && !['--outputFile', '--seed', '--testNamePattern'].includes(args[i - 1]));
+fs.appendFileSync(process.env.STUB_CALLS_PATH, JSON.stringify({ seed: option('--seed'), files, testNamePattern: option('--testNamePattern') }) + '\\n');
 const failSubstring = ${JSON.stringify(options.failSubstring ?? '')};
 const sleepMs = ${JSON.stringify(options.sleepMs ?? 0)};
 const hangAfterReport = ${JSON.stringify(options.hangAfterReport ?? false)};
+const allPending = ${JSON.stringify(options.allPending ?? false)};
 const forcedExit = Number(process.env.STUB_EXIT_CODE || '');
 const stubReport = process.env.STUB_REPORT || '';
 const writeReport = () => {
@@ -77,7 +81,7 @@ const writeReport = () => {
       status: failed ? 'failed' : 'passed',
       assertionResults: [{
         fullName: failed ? 'Stub failing test name' : 'Stub passing test name',
-        status: failed ? 'failed' : 'passed',
+        status: failed ? 'failed' : (allPending ? 'pending' : 'passed'),
         failureMessages: failed ? ['Stub failure message'] : [],
       }],
     };
