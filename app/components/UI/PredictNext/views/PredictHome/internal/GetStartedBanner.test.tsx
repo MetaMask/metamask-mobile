@@ -628,6 +628,30 @@ describe('GetStartedBanner', () => {
       expect(mockTrackEvent).not.toHaveBeenCalled();
     });
 
+    it('keeps the placeholder past the timeout when the read saved its answer before the deadline', async () => {
+      jest.useFakeTimers();
+      const answer = pendingRead();
+      const screen = render();
+
+      controller.state = {
+        vendors: {
+          kalshi: { step: { id: 'decision' }, status: 'approved', reasons: [] },
+        },
+      };
+      await act(async () => answer({ id: 'decision' }));
+      act(() => {
+        jest.advanceTimersByTime(KALSHI_BANNER_FIRST_READ_TIMEOUT_MS + 1);
+      });
+
+      expect(
+        screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_LOADING),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+      ).toBeNull();
+      expect(mockTrackEvent).not.toHaveBeenCalled();
+    });
+
     it('reports only the answered card once Redux holds the answer', async () => {
       const answer = pendingRead();
       const screen = render();

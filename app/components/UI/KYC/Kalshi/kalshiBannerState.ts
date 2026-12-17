@@ -207,15 +207,18 @@ export const useKalshiBannerState = (): KalshiBannerStateResult => {
       }).then(
         () => {
           // A saved answer reaches Redux up to a batch later, and the
-          // selector ends the wait then; stopping here would flash the entry
-          // banner first. A read that saved nothing (a later read or a reset
-          // took over) ends it now.
+          // selector ends the wait then; stopping here, or letting the
+          // timeout fire first, would flash the entry banner before it. A read
+          // that saved nothing (a later read or a reset took over) ends it
+          // now.
           const saved =
             Engine.context.VendorOnboardingController.state?.vendors?.[
               KALSHI_KYC_VENDOR.id
             ]?.status;
           if (saved == null) {
             stopWaiting();
+          } else {
+            clearTimeout(timeout);
           }
         },
         (error: unknown) => {
