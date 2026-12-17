@@ -345,7 +345,8 @@ export interface PayWithTokenQuoteAmountInput {
 /**
  * Deposit amount to quote for a pay-with-token market order. Keeps the quoted
  * amount while it covers the required deposit, so mark-price ticks and drops
- * do not re-quote; the caller drops it when an order input changes.
+ * do not re-quote; the caller drops it when an order input changes or Pay
+ * rejects it as unfunded.
  * Otherwise quotes the required deposit plus that headroom (none when
  * `isExact`), capped at the pay token balance but never below the required
  * deposit.

@@ -1085,10 +1085,11 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // the mark price, and every new amount re-quotes and drops the current
   // quote, so the quote never settles. Keep the quoted amount while it covers
   // the order; a new size, leverage, order type or pay token quotes again.
-  // Once Pay reports the headroom as unfunded on a result that arrived after
-  // this request, quote the exact deposit for these inputs. `payTotals` at
-  // request time tells an earlier request's alert apart. Limit and trigger
-  // orders keep the exact required deposit.
+  // Once Pay reports the headroom as unfunded on settled totals newer than the
+  // ones seen when this amount was written, quote the exact deposit for these
+  // inputs, and drop a rejected quote so a lower deposit can be retried. This
+  // compares totals objects; it does not match a result to a request ID.
+  // Limit and trigger orders keep the exact required deposit.
   const payQuoteInputsKey = [
     orderForm.amount,
     orderForm.leverage,
@@ -1102,21 +1103,21 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     payTotalsAtRequest: payTotals,
   });
   const isSamePayQuoteInputs = payQuote.inputsKey === payQuoteInputsKey;
-  const isPayResultForRequest =
+  const hasNewSettledPayTotals =
     Boolean(payTotals) &&
     payTotals !== payQuote.payTotalsAtRequest &&
     !isPayTotalsLoading;
-  const isPayQuoteExact =
+  const isPayQuoteRejected =
     isSamePayQuoteInputs &&
-    (payQuote.isExact ||
-      (isPayResultForRequest && insufficientPayAlerts.length > 0));
+    hasNewSettledPayTotals &&
+    insufficientPayAlerts.length > 0;
+  const isPayQuoteExact =
+    isSamePayQuoteInputs && (payQuote.isExact || isPayQuoteRejected);
   const quotedDepositAmount = isMarketOrder
     ? getPayWithTokenQuoteAmount({
         requiredAmount: depositAmount,
         quotedAmount:
-          isSamePayQuoteInputs && payQuote.isExact === isPayQuoteExact
-            ? payQuote.amount
-            : '',
+          isSamePayQuoteInputs && !isPayQuoteRejected ? payQuote.amount : '',
         balanceUsd: payTokenBalanceUsd,
         isExact: isPayQuoteExact,
       })

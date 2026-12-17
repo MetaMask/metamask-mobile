@@ -2445,6 +2445,25 @@ describe('PerpsOrderView', () => {
       );
     };
 
+    const commitSixtyDollarSize = async () => {
+      fireEvent.press(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
+      );
+      await screen.findByTestId(
+        PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+      );
+      for (let index = 0; index < 3; index += 1) {
+        fireEvent.press(screen.getByTestId(KeypadTestIds.DELETE_BUTTON));
+      }
+      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_6));
+      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_0));
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+        ),
+      );
+    };
+
     it('keeps the Pay amount through in-band mark ticks and writes a new one on a real change', async () => {
       // Arrange
       const { payAmountWrites, writtenUsd, emitTick } =
@@ -2488,22 +2507,7 @@ describe('PerpsOrderView', () => {
           ),
         ).toBeNull();
       });
-      fireEvent.press(
-        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
-      );
-      await screen.findByTestId(
-        PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
-      );
-      for (let index = 0; index < 3; index += 1) {
-        fireEvent.press(screen.getByTestId(KeypadTestIds.DELETE_BUTTON));
-      }
-      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_6));
-      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_0));
-      fireEvent.press(
-        screen.getByTestId(
-          PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
-        ),
-      );
+      await commitSixtyDollarSize();
 
       // Assert: the smaller size writes a smaller Pay amount
       await waitFor(() => {
@@ -2535,24 +2539,38 @@ describe('PerpsOrderView', () => {
       await waitForEnabledPlaceOrderButton();
     });
 
-    const commitSixtyDollarSize = async () => {
-      fireEvent.press(
-        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
-      );
-      await screen.findByTestId(
-        PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
-      );
-      for (let index = 0; index < 3; index += 1) {
-        fireEvent.press(screen.getByTestId(KeypadTestIds.DELETE_BUTTON));
-      }
-      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_6));
-      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_0));
-      fireEvent.press(
-        screen.getByTestId(
-          PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
-        ),
-      );
-    };
+    it('retries a lower exact Pay amount after a mark drop when the exact quote is unfunded', async () => {
+      // Arrange: $33.00 funds neither the buffered nor the exact ~$32.25
+      // deposit plus $0.85 gas
+      moneyBalance = '33000000';
+      const { writtenUsd, emitTick } = await renderPayAmountOrder();
+      publishPayQuote(writtenUsd().at(-1) ?? 0, 0.85);
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeLessThan(32.4);
+      });
+      const exactUsd = writtenUsd().at(-1) ?? 0;
+      expect(exactUsd + 0.85).toBeGreaterThan(33);
+      publishPayQuote(exactUsd, 0.85);
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
+      ).toBeDisabled();
+
+      // Act: the mark drops the required deposit
+      await emitTick('2470');
+
+      // Assert: a smaller exact amount replaces the rejected quote
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeLessThan(exactUsd);
+      });
+      const lowerUsd = writtenUsd().at(-1) ?? 0;
+      expect(lowerUsd + 0.85).toBeLessThanOrEqual(33);
+
+      // Act: Pay returns the replacement quote
+      publishPayQuote(lowerUsd, 0.85);
+
+      // Assert: the order can be placed
+      await waitForEnabledPlaceOrderButton();
+    });
 
     it('keeps headroom for a new size while the earlier quote still shows insufficient funds', async () => {
       // Arrange: the $60 request with no Pay result yet
