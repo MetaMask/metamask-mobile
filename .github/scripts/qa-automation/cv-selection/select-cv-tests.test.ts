@@ -13,7 +13,6 @@ import {
   parseNameStatusOutput,
   selectComponentViewTests,
   writeGitHubOutputs,
-  writeStepSummary,
 } from './select-cv-tests.mjs';
 
 const REPO_ROOT = process.cwd();
@@ -100,6 +99,24 @@ describe('findFullRunFallbackMatch', () => {
         'app/components/UI/Ramp/Views/OrderDetails.test.tsx',
       ]),
     ).toBeNull();
+  });
+});
+
+describe('testSetupView.js dependencies', () => {
+  it('routes every relative module loaded by testSetupView.js to a full-run rule', () => {
+    const setupPath = path.join(REPO_ROOT, 'app/util/test/testSetupView.js');
+    const specifiers = [
+      ...readFileSync(setupPath, 'utf8').matchAll(/require\(\s*'(\.\.?\/[^']+)'\s*\)/g),
+    ].map((match) => match[1]);
+
+    expect(specifiers.length).toBeGreaterThan(0);
+    for (const specifier of specifiers) {
+      const resolved = path
+        .relative(REPO_ROOT, path.resolve(path.dirname(setupPath), specifier))
+        .split(path.sep)
+        .join('/');
+      expect(findFullRunFallbackMatch([resolved])).not.toBeNull();
+    }
   });
 });
 
@@ -323,23 +340,22 @@ describe('computeChangedFiles', () => {
   });
 });
 
-describe('GitHub output and step summary writers', () => {
-  it('writes GITHUB_OUTPUT keys and a Markdown summary', () => {
+describe('GitHub output writer', () => {
+  it('writes GITHUB_OUTPUT keys including the active shard array', () => {
     const dir = createTempDir();
     const outFile = path.join(dir, 'out.txt');
-    const sumFile = path.join(dir, 'sum.md');
-    const result = {
-      mode: 'selective',
-      reason: 'Selected 1 CV test file(s) across 1/10 shard(s)',
-      changedFilesCount: 2,
-      selectedFiles: ['app/features/Alpha.view.test.tsx'],
-      shards: { '1': ['app/features/Alpha.view.test.tsx'], '2': [] },
-      activeShardsJson: '[1]',
-      fallbackMatch: null,
-    };
-    writeGitHubOutputs(result, outFile);
-    writeStepSummary(result, sumFile);
+    writeGitHubOutputs(
+      {
+        mode: 'selective',
+        reason: 'Selected 1 CV test file(s) across 1/10 shard(s)',
+        changedFilesCount: 2,
+        selectedFiles: ['app/features/Alpha.view.test.tsx'],
+        shards: { '1': ['app/features/Alpha.view.test.tsx'], '2': [] },
+        activeShardsJson: '[1]',
+        fallbackMatch: null,
+      },
+      outFile,
+    );
     expect(readFileSync(outFile, 'utf8')).toContain('active_shards_json=[1]');
-    expect(readFileSync(sumFile, 'utf8')).toContain('`selective`');
   });
 });

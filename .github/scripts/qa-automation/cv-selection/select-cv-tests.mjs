@@ -458,24 +458,6 @@ export function writeGitHubOutputs(result, githubOutputPath) {
   );
 }
 
-/** Appends a Markdown summary to `GITHUB_STEP_SUMMARY`. */
-export function writeStepSummary(result, summaryPath) {
-  if (!summaryPath) {
-    return;
-  }
-  const lines = [
-    '### Component View Test Selection',
-    '',
-    `- **Mode:** \`${result.mode}\``,
-    `- **Reason:** ${result.reason}`,
-    `- **Changed files inspected:** ${result.changedFilesCount}`,
-  ];
-  if (result.mode === 'selective') {
-    lines.push(`- **Selected CV test files:** ${result.selectedFiles.length}`);
-  }
-  fs.appendFileSync(summaryPath, `${lines.join('\n')}\n`, 'utf8');
-}
-
 function main() {
   const result = selectComponentViewTests({
     eventName: process.env.EVENT_NAME || 'pull_request',
@@ -486,7 +468,6 @@ function main() {
     nodePath: process.env.JEST_NODE_PATH || process.execPath,
   });
   writeGitHubOutputs(result, process.env.GITHUB_OUTPUT || '');
-  writeStepSummary(result, process.env.GITHUB_STEP_SUMMARY || '');
   process.stdout.write(
     `[cv-selection] mode=${result.mode} selected=${result.selectedFiles.length} reason=${result.reason}\n`,
   );

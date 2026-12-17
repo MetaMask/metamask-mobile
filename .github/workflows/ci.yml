@@ -1510,9 +1510,7 @@ jobs:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
         # Peak memory is bounded by workerIdleMemoryLimit in jest.config.view.js.
-        # In selective mode with >0 files, only active shards are scheduled so
-        # empty shards never start a runner. Full mode, push, merge_group, and
-        # planner fallbacks expand to all 10 shards.
+        # Selective mode schedules only active shards; full mode runs all 10.
         shard: ${{ fromJSON((needs.select-component-view-tests.result == 'success' && needs.select-component-view-tests.outputs.mode == 'selective' && needs.select-component-view-tests.outputs.selected_count != '0') && needs.select-component-view-tests.outputs.active_shards_json || '[1,2,3,4,5,6,7,8,9,10]') }}
     steps:
       - name: Skip on docs-only changes
@@ -1545,10 +1543,15 @@ jobs:
         shell: bash
         run: |
           if [ "$CV_SELECTION_MODE" = "selective" ]; then
-            mapfile -t SHARD_FILES < <(jq -r --arg s "$SHARD" '.[$s][]? // empty' <<< "$CV_SHARDS_JSON")
+            shard_files_json="$(jq -c --arg s "$SHARD" '.[$s]' <<< "$CV_SHARDS_JSON")" || { echo "::error::Could not read the CV shard assignment for shard ${SHARD}."; exit 1; }
+            jq -e 'type == "array"' <<< "$shard_files_json" > /dev/null || { echo "::error::No test file list for selective CV shard ${SHARD}."; exit 1; }
+            mapfile -t SHARD_FILES < <(jq -r '.[]' <<< "$shard_files_json")
+            if [ "${#SHARD_FILES[@]}" -eq 0 ]; then
+              echo "::error::Selective CV shard ${SHARD} has no test files; the planner should not schedule it."
+              exit 1
+            fi
             echo "Selective CV shard ${SHARD}: running ${#SHARD_FILES[@]} test file(s)"
             yarn test:view:ci \
-              --passWithNoTests \
               --runTestsByPath \
               ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
               --json \
