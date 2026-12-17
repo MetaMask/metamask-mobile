@@ -158,7 +158,7 @@ export function FundsDetails({
       }
       footer={
         <>
-          {transaction.providerId ? (
+          {transactionTarget || transaction.providerId ? (
             <ActivityDetailsPerpsExplorerButton
               providerId={transaction.providerId}
               transactionTarget={transactionTarget}

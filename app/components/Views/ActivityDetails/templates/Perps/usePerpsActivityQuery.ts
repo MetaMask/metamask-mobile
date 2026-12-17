@@ -8,6 +8,8 @@ import {
 import type { CaipAccountId, CaipChainId } from '@metamask/utils';
 import {
   HistoryDiscoveryError,
+  PERPS_ERROR_CODES,
+  type Funding,
   type OrderFill,
 } from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
@@ -82,10 +84,18 @@ async function recoverPartialHistory<Row>(
       if (rows !== undefined) {
         return {
           rows: [...rows] as Row[],
-          failures: error.failures.map(({ providerId }) => ({
-            source,
-            providerId,
-          })),
+          failures: error.failures
+            .filter(
+              ({ errorCode }) =>
+                !(
+                  method === 'getFunding' &&
+                  errorCode === PERPS_ERROR_CODES.HISTORY_TRUNCATED
+                ),
+            )
+            .map(({ providerId }) => ({
+              source,
+              providerId,
+            })),
         };
       }
     }
@@ -93,19 +103,20 @@ async function recoverPartialHistory<Row>(
   }
 }
 
-/** Wraps a plain read so every leg exposes the same rows/failures shape. */
-async function readHistoryLeg<Row>(
-  read: Promise<Row[]>,
-): Promise<HistoryLeg<Row>> {
-  return { rows: await read, failures: [] };
-}
-
-/**
- * A leg that rejected settles to `[]`; normalise it back to an empty leg so
- * callers can read `rows` and `failures` uniformly.
- */
-function toHistoryLeg<Row>(leg: HistoryLeg<Row>): HistoryLeg<Row> {
-  return Array.isArray(leg) ? { rows: [], failures: [] } : leg;
+/** Inclusive windows recover other payments at the cutoff; flattenPages deduplicates the overlap. */
+function nextFundingCursor(
+  rows: Funding[],
+  endTime: number,
+  maxStartTime: number,
+): number | undefined {
+  const cursor = rows.reduce(
+    (boundary, row) =>
+      row.historyTruncated
+        ? Math.max(boundary, Math.min(row.timestamp, endTime - 1))
+        : boundary,
+    endTime - PAGE_WINDOW_MS,
+  );
+  return cursor > maxStartTime ? cursor : undefined;
 }
 
 interface PerpsActivityPage {
@@ -169,13 +180,12 @@ async function fetchPerpsActivityPage({
       'funding',
       'getFunding',
     );
-    const nextCursor = cursor - PAGE_WINDOW_MS;
 
     return {
       transactions: transformFundingToTransactions(olderFunding.rows),
       fills: [],
       historyFailures: olderFunding.failures,
-      nextCursor: nextCursor > maxStartTime ? nextCursor : undefined,
+      nextCursor: nextFundingCursor(olderFunding.rows, cursor, maxStartTime),
     };
   }
 
@@ -191,9 +201,7 @@ async function fetchPerpsActivityPage({
         'fills',
         'getOrderFills',
       ),
-      orders: readHistoryLeg(
-        controller.getOrders({ accountId }, { forceRefresh: true }),
-      ),
+      orders: controller.getOrders({ accountId }, { forceRefresh: true }),
       funding: recoverPartialHistory(
         controller.getFunding(
           { accountId, ...strictOptions },
@@ -211,10 +219,13 @@ async function fetchPerpsActivityPage({
     'Perps activity',
     (source) => historyFailures.push({ source }),
   );
-  const fills = toHistoryLeg(settled.fills);
-  const orders = toHistoryLeg(settled.orders);
-  const funding = toHistoryLeg(settled.funding);
-  const userHistory = toHistoryLeg(settled.userHistory);
+  const emptyLeg = { rows: [], failures: [] };
+  const {
+    fills = emptyLeg,
+    orders = [],
+    funding = emptyLeg,
+    userHistory = emptyLeg,
+  } = settled;
   historyFailures.push(
     ...fills.failures,
     ...funding.failures,
@@ -224,7 +235,7 @@ async function fetchPerpsActivityPage({
   // Keyed by providerId + orderId: venue-local order ids can collide in
   // aggregated mode.
   const orderMap = new Map(
-    orders.rows.map((order) => [getProviderOrderKey(order), order]),
+    orders.map((order) => [getProviderOrderKey(order), order]),
   );
   const fillSizeByOrderKey = buildFillSizeByOrderKey(fills.rows);
 
@@ -236,17 +247,16 @@ async function fetchPerpsActivityPage({
   }));
 
   const transactions = dedupeById([
-    ...transformOrdersToTransactions(orders.rows, fillSizeByOrderKey),
+    ...transformOrdersToTransactions(orders, fillSizeByOrderKey),
     ...transformFundingToTransactions(funding.rows),
     ...transformUserHistoryToTransactions(userHistory.rows),
   ]);
 
-  const nextCursor = now - PAGE_WINDOW_MS;
   return {
     transactions,
     fills: enrichedFills,
     historyFailures,
-    nextCursor: nextCursor > maxStartTime ? nextCursor : undefined,
+    nextCursor: nextFundingCursor(funding.rows, now, maxStartTime),
   };
 }
 

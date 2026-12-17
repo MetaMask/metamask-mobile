@@ -26,7 +26,7 @@ export function ActivityDetailsPerpsExplorerButton({
   );
   const explorerUrl =
     directLink?.url ??
-    (selectedAccount?.address
+    (selectedAccount?.address && (!transactionTarget || providerId)
       ? (getExplorerUrl(selectedAccount.address, providerId) ?? undefined)
       : undefined);
 

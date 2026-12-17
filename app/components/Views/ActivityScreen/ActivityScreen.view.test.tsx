@@ -6,7 +6,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   HistoryDiscoveryError,
   PERPS_ERROR_CODES,
+  PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller';
+import { TransactionType } from '@metamask/transaction-controller';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../__mocks__/@react-native-community/netinfo';
 
@@ -1956,12 +1958,12 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
   });
 
   const renderWithDepositDetails = (
-    walletHash?: string,
+    walletDeposit?: ReturnType<typeof buildActivityCvPerpsPayTransaction>,
     DetailsComponent: React.ComponentType<object> = ActivityDetailsWithProviders,
   ) =>
     renderActivityScreenViewWithRoutes({
       state: initialStateActivityWithPerpsDetails(
-        walletHash ? [buildActivityCvPerpsPayTransaction(walletHash)] : [],
+        walletDeposit ? [walletDeposit] : [],
       )
         .withOverrides({
           engine: {
@@ -2026,18 +2028,22 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
 
   it('renders a matched ledger deposit from the wallet row when a refetch drops the venue history', async () => {
     const { provider, seed } = overview;
-    const hash = ACTIVITY_CV_PERPS_DEPOSIT_HASH;
+    const hash = `0x${'b'.repeat(64)}`;
     provider.getUserHistory.mockResolvedValue([
-      { ...seed.userHistory[0], txHash: hash, providerId: 'hyperliquid' },
+      { ...seed.userHistory[0], txHash: hash, providerId: 'lighter' },
     ]);
     activityDetailsQueryClient = undefined;
-    const { findByTestId, getByText, queryByText } = renderWithDepositDetails(
-      hash,
-      ActivityDetailsWithQueryClientProbe,
-    );
+    const { findByTestId, getByText, getByTestId, queryByText } =
+      renderWithDepositDetails(
+        {
+          ...buildActivityCvPerpsPayTransaction(hash),
+          type: TransactionType.perpsLighterDeposit,
+        },
+        ActivityDetailsWithQueryClientProbe,
+      );
 
     fireEvent.press(await findByTestId(activityListRowTitleTestId(hash)));
-    await waitFor(() => expect(getByText('HyperLiquid')).toBeOnTheScreen());
+    await waitFor(() => expect(getByText('Lighter')).toBeOnTheScreen());
 
     provider.getUserHistory.mockRejectedValue(new Error('history unavailable'));
     await act(async () => {
@@ -2047,34 +2053,48 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
     });
 
     await waitFor(() => {
+      // Only the wallet copy links the timeline steps.
+      expect(getByTestId('activity-details-step-0-icon')).toBeOnTheScreen();
       expect(queryByText(strings('activity_details.not_found'))).toBeNull();
+      expect(getByText('Lighter')).toBeOnTheScreen();
       expect(getByText(strings('activity_details.status'))).toBeOnTheScreen();
     });
-  });
-
-  it('prefers the on-chain explorer link for a ledger deposit that matches a wallet transaction', async () => {
-    const { provider, seed } = overview;
-    const hash = `0x${'a'.repeat(64)}`;
-    const deposit = {
-      ...seed.userHistory[0],
-      txHash: hash,
-      providerId: 'lighter',
-    };
-    provider.getUserHistory.mockResolvedValue([deposit]);
-    const { findByTestId, findByText, getByTestId } =
-      renderWithDepositDetails(hash);
-    fireEvent.press(await findByTestId(activityListRowTitleTestId(hash)));
-
     fireEvent.press(
-      await findByText(strings('activity_details.view_on_block_explorer')),
+      getByText(strings('activity_details.view_on_block_explorer')),
     );
-
-    await waitFor(() => {
+    await waitFor(() =>
       expect(
         getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
-      ).toHaveTextContent(`https://arbiscan.io/tx/${hash}`, { exact: false });
-    });
+      ).toHaveTextContent(`https://arbiscan.io/tx/${hash}`, { exact: false }),
+    );
   });
+
+  it.each(['lighter', undefined] as const)(
+    'opens the verified transaction for a matched ledger deposit (venue: %s)',
+    async (providerId) => {
+      const { provider, seed } = overview;
+      const hash = `0x${'a'.repeat(64)}`;
+      const deposit = {
+        ...seed.userHistory[0],
+        txHash: hash,
+        providerId,
+      };
+      provider.getUserHistory.mockResolvedValue([deposit]);
+      const { findByTestId, findByText, getByTestId } =
+        renderWithDepositDetails(buildActivityCvPerpsPayTransaction(hash));
+      fireEvent.press(await findByTestId(activityListRowTitleTestId(hash)));
+
+      fireEvent.press(
+        await findByText(strings('activity_details.view_on_block_explorer')),
+      );
+
+      await waitFor(() => {
+        expect(
+          getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
+        ).toHaveTextContent(`https://arbiscan.io/tx/${hash}`, { exact: false });
+      });
+    },
+  );
 
   it('shows Account funded and Perps withdrawal under Perps Deposits after load, and hides a Perps trade', async () => {
     const { findByTestId, getAllByText, queryByTestId } = renderPerpsOverview(
@@ -2519,6 +2539,64 @@ describeForPlatforms('ActivityScreen — perps orders', () => {
   afterEach(() => {
     restorePerpsOverviewEngine(perpsController);
     clearAccountsTransactionsApiMocks();
+  });
+
+  it('routes Try again on a canceled Lighter order to the Lighter market even when both venues list the symbol', async () => {
+    const {
+      orders: [order],
+    } = buildActivityCvPerpsOverviewEngineSeed();
+    perpsController.getOrders.mockResolvedValue([
+      { ...order, orderId: 'other-venue-order', providerId: 'hyperliquid' },
+      { ...order, providerId: 'lighter' },
+    ]);
+    const { findByTestId, findByText } = renderActivityScreenViewWithRoutes({
+      state: initialStateActivityWithPerpsDetails()
+        .withRemoteFeatureFlags(activityPerpsTradingEnabledFlag)
+        .withOverrides({
+          engine: {
+            backgroundState: {
+              PerpsController: { activeProvider: 'aggregated' },
+            },
+          },
+        })
+        .build(),
+      params: {
+        initialTypeFilter: ActivityTypeFilter.Perps,
+        initialPerpsFilter: PerpsActivityFilter.Orders,
+      },
+      extraRoutes: [
+        {
+          name: Routes.ACTIVITY_DETAILS,
+          Component: ActivityDetailsWithProviders,
+        },
+        {
+          name: Routes.PERPS.ROOT,
+          Component: createRouteParamsProbe(Routes.PERPS.ROOT),
+        },
+      ],
+    });
+    fireEvent.press(
+      await findByTestId(
+        activityListRowTitleTestId(activityCvPerpsCanceledTakeProfitRowHash()),
+      ),
+    );
+    fireEvent.press(await findByText(strings('perps.transactions.try_again')));
+    const route = await findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.ROOT),
+    );
+    expect(route).toHaveTextContent(
+      JSON.stringify({
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: {
+          market: {
+            symbol: order.symbol,
+            name: order.symbol,
+            providerId: 'lighter',
+          },
+          source: PERPS_EVENT_VALUE.SOURCE.TRADE_DETAILS,
+        },
+      }),
+    );
   });
 
   it('shows canceled take-profit close short under Perps Orders after load, and hides a Perps trade', async () => {
