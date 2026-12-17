@@ -70,6 +70,13 @@ describe('CancelPostCancelSheet', () => {
     });
 
     expect(
+      getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_TITLE),
+    ).toHaveTextContent(
+      strings('pro_hub.cancel_membership.post_cancel_sheet.period_end_title', {
+        date: 'Jul 20, 2027',
+      }),
+    );
+    expect(
       getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_DESCRIPTION),
     ).toHaveTextContent(
       strings(
@@ -77,6 +84,45 @@ describe('CancelPostCancelSheet', () => {
         { date: 'Jul 20, 2027', apy: PREMIUM_APY, rate: CASHBACK_RATE },
       ),
     );
+  });
+
+  it('calls onResume when Resume membership is pressed on a period-end cancel', () => {
+    const onResume = jest.fn();
+    const { getByTestId } = render(
+      <CancelPostCancelSheet
+        timing={CANCELLATION_TIMINGS.PERIOD_END}
+        periodEndDate="Jul 20, 2027"
+        apy={PREMIUM_APY}
+        rate={CASHBACK_RATE}
+        onConfirm={jest.fn()}
+        onResume={onResume}
+      />,
+    );
+
+    fireEvent.press(
+      getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_RESUME_BUTTON),
+    );
+
+    expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the resume error message when provided', () => {
+    const errorMessage = strings('pro_hub.membership.resume_failed');
+    const { getByTestId } = render(
+      <CancelPostCancelSheet
+        timing={CANCELLATION_TIMINGS.PERIOD_END}
+        periodEndDate="Jul 20, 2027"
+        apy={PREMIUM_APY}
+        rate={CASHBACK_RATE}
+        onConfirm={jest.fn()}
+        onResume={jest.fn()}
+        resumeErrorMessage={errorMessage}
+      />,
+    );
+
+    expect(
+      getByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET_RESUME_ERROR),
+    ).toHaveTextContent(errorMessage);
   });
 
   it('shows the immediate copy for an immediate cancellation', () => {

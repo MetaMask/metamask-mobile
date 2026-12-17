@@ -915,6 +915,7 @@ const EventMarketListContent = ({
         onSelectMarket: onSelectMarketInGroup(projection.key),
         onOrder,
         onRulesPress,
+        onOutcomeRulesPress: game ? onRulesPress : undefined,
       };
 
       return projection.marketType === PREDICT_MARKET_TYPES.TOTAL ? (
