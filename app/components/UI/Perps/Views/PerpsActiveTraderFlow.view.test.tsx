@@ -355,19 +355,23 @@ describe('Active Trader Flow', () => {
     expect(await screen.findByText(CLOSE_ALL_TITLE)).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.close_all_modal.description', {
+        strings('perps.close_all_modal.description_exchange', {
           count: multiplePositions.length,
+          exchange: 'Hyperliquid',
         }),
       ),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByText(strings('perps.close_position.margin')),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.getByText(strings('perps.close_position.total_receive')),
+      screen.getByText(strings('perps.close_all_modal.margin')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(strings('perps.close_position.included_pnl')),
+      screen.getByText(strings('perps.close_all_modal.you_will_receive')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(strings('perps.close_all_modal.fees')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(strings('perps.close_all_modal.includes_pnl_label')),
     ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('perps.close_all_modal.keep_positions')),
@@ -399,8 +403,9 @@ describe('Active Trader Flow', () => {
     expect(await screen.findByText(CANCEL_ALL_TITLE)).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', {
+        strings('perps.cancel_all_modal.description_exchange', {
           count: multipleOrders.length,
+          exchange: 'Hyperliquid',
         }),
       ),
     ).toBeOnTheScreen();

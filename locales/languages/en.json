@@ -3961,8 +3961,14 @@
         "one": "We'll close your open position at current market price.",
         "other": "We'll close your {{count}} open positions at current market price."
       },
+      "description_exchange": {
+        "one": "We'll close your open position on {{exchange}} at current market price.",
+        "other": "We'll close your {{count}} open positions on {{exchange}} at current market price."
+      },
+      "description_all_exchanges": "Select an exchange to close positions there. These will be closed at current market price.",
       "margin": "Margin",
       "includes_pnl": "includes {{pnlAmount}}",
+      "includes_pnl_label": "includes P&L",
       "fees": "Fees",
       "you_will_receive": "You'll receive",
       "keep_positions": "Keep positions",
@@ -3980,6 +3986,11 @@
         "one": "We'll cancel {{count}} pending order. Any unfilled orders will be removed immediately.",
         "other": "We'll cancel {{count}} pending orders. Any unfilled orders will be removed immediately."
       },
+      "description_exchange": {
+        "one": "We'll cancel {{count}} pending order on {{exchange}}. Any unfilled orders will be removed immediately.",
+        "other": "We'll cancel {{count}} pending orders on {{exchange}}. Any unfilled orders will be removed immediately."
+      },
+      "description_all_exchanges": "Select an exchange to cancel orders there.",
       "keep_orders": "Keep orders",
       "confirm": "Cancel all",
       "canceling": "Canceling...",

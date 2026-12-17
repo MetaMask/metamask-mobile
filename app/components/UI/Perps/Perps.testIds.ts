@@ -379,9 +379,11 @@ export const PerpsCloseAllPositionsViewSelectorsIDs = {
   KEEP_BUTTON: 'perps-close-all-positions-keep-button',
   CLOSE_ALL_BUTTON: 'perps-close-all-positions-close-all-button',
   MARGIN_VALUE: 'perps-close-all-positions-margin-value',
+  FEES_VALUE: 'perps-close-all-positions-fees-value',
   RECEIVE_VALUE: 'perps-close-all-positions-receive-value',
   PNL_VALUE: 'perps-close-all-positions-pnl-value',
   PNL_ROW: 'perps-close-all-positions-pnl-row',
+  EXCHANGE_SELECTOR: 'perps-close-all-positions-exchange-selector',
 } as const;
 
 export const PerpsCancelAllOrdersViewSelectorsIDs = {
@@ -390,6 +392,7 @@ export const PerpsCancelAllOrdersViewSelectorsIDs = {
   DESCRIPTION: 'perps-cancel-all-orders-description',
   KEEP_BUTTON: 'perps-cancel-all-orders-keep-button',
   CANCEL_ALL_BUTTON: 'perps-cancel-all-orders-cancel-all-button',
+  EXCHANGE_SELECTOR: 'perps-cancel-all-orders-exchange-selector',
 } as const;
 
 export const PerpsPositionDetailsViewSelectorsIDs = {

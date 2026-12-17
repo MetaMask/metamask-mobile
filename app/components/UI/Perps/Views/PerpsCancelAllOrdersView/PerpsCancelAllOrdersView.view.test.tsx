@@ -23,6 +23,8 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { PerpsCancelAllOrdersViewSelectorsIDs } from '../../Perps.testIds';
 import PerpsCancelAllOrdersView from './PerpsCancelAllOrdersView';
+import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
+import { withLighterBuildEnabled } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 
 const orders: Order[] = [
   defaultOrderForViews,
@@ -66,7 +68,10 @@ describe('PerpsCancelAllOrdersView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
 
@@ -142,7 +147,10 @@ describe('PerpsCancelAllOrdersView', () => {
 
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
     expect(
@@ -393,12 +401,18 @@ describe('PerpsCancelAllOrdersView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 1 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 1,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
     expect(
       screen.queryByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).not.toBeOnTheScreen();
   });
@@ -510,7 +524,10 @@ describe('PerpsCancelAllOrdersView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
   });
@@ -538,7 +555,10 @@ describe('PerpsCancelAllOrdersView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
     expect(
@@ -567,6 +587,64 @@ describe('PerpsCancelAllOrdersView', () => {
       expect(
         Engine.context.PerpsController.cancelOrders,
       ).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('PerpsCancelAllOrdersView with two exchanges', () => {
+  withLighterBuildEnabled();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (Engine.context.PerpsController.cancelOrders as jest.Mock)
+      .mockReset()
+      .mockResolvedValue({ success: true, successCount: 1, failureCount: 0 });
+  });
+
+  it('offers each exchange and cancels only the selected one', async () => {
+    const cancelOrders = Engine.context.PerpsController
+      .cancelOrders as jest.Mock;
+    const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
+    const twoVenueOrders: Order[] = [
+      { ...defaultOrderForViews, providerId: 'hyperliquid' },
+      {
+        ...defaultOrderForViews,
+        orderId: 'order_lighter_view',
+        symbol: 'BTC',
+        side: 'sell',
+        size: '0.2',
+        originalSize: '0.2',
+        price: '52000',
+        providerId: 'lighter',
+      },
+    ];
+
+    renderPerpsCancelAllOrdersView({
+      ...twoVenue,
+      streamOverrides: {
+        ...twoVenue.streamOverrides,
+        orders: twoVenueOrders,
+      },
+    });
+
+    expect(await screen.findByText('Hyperliquid (1)')).toBeOnTheScreen();
+    expect(screen.getByText('Lighter (1)')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        strings('perps.cancel_all_modal.description_all_exchanges'),
+      ),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByText('Lighter (1)'));
+    fireEvent.press(
+      screen.getByText(strings('perps.cancel_all_modal.confirm')),
+    );
+
+    await waitFor(() => {
+      expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'lighter',
+        cancelAll: true,
+      });
     });
   });
 });

@@ -2,15 +2,21 @@ import { buildVenueSymbolKey } from '../../providers/venueKeys';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import {
   BottomSheet,
   BottomSheetFooter,
   BottomSheetRef,
   Box,
+  BoxAlignItems,
+  BoxFlexDirection,
+  BoxJustifyContent,
   ButtonSize,
   ButtonsAlignment,
+  KeyValueRow,
+  KeyValueRowVariant,
+  SectionDivider,
   Text,
   TextColor,
   TextVariant,
@@ -31,8 +37,18 @@ import { usePerpsLivePrices } from '../../hooks/stream';
 import usePerpsToasts, {
   type PerpsToastOptions,
 } from '../../hooks/usePerpsToasts';
-import PerpsCloseTotals from '../PerpsClosePositionBottomSheet/components/PerpsCloseTotals';
 import PerpsRebateBanner from '../../components/PerpsRebateBanner';
+import PerpsExchangeSelector from '../../components/PerpsExchangeSelector';
+import {
+  PERPS_EXCHANGE_LABELS,
+  groupRowsByExchange,
+} from '../../utils/perpsExchangeGroups';
+import {
+  formatCloseSummaryFiat,
+  formatSignedCloseSummaryFiat,
+  getCloseSummaryPnlColor,
+} from '../../components/PerpsCloseSummary/closeSummaryFormat';
+import { selectPerpsProvider } from '../../selectors/perpsController';
 import { createStyles } from './PerpsCloseAllPositionsView.styles';
 import { useTheme } from '../../../../../util/theme';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
@@ -43,6 +59,7 @@ import {
   getBatchOperationStatus,
   type ClosePositionsResult,
   type WithBatchOperationStatus,
+  type PerpsProviderType,
   type Position,
 } from '@metamask/perps-controller';
 import { PerpsCloseAllPositionsViewSelectorsIDs } from '../../Perps.testIds';
@@ -76,20 +93,42 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   const { showToast } = usePerpsToasts();
   const { playImpact } = useHaptics();
 
-  // Fetch positions from live stream (used only when no positions prop is passed)
+  const [selectedExchange, setSelectedExchange] = useState<
+    PerpsProviderType | undefined
+  >(undefined);
+  const activeProvider = useSelector(selectPerpsProvider);
+  const fallbackProviderId: PerpsProviderType =
+    activeProvider === 'lighter' ? 'lighter' : 'hyperliquid';
+
   const liveResult = usePerpsLivePositions({
     throttleMs: 1000,
   });
   const positions = propPositions ?? liveResult.positions;
   const isInitialLoading = propPositions ? false : liveResult.isInitialLoading;
 
+  // One exchange per row: the sheet confirms the venue it acts on, so the
+  // positions it prices are only the selected exchange's.
+  const exchangeGroups = useMemo(
+    () => groupRowsByExchange(positions || [], fallbackProviderId),
+    [positions, fallbackProviderId],
+  );
+  const selectedProviderId =
+    exchangeGroups.find((group) => group.providerId === selectedExchange)
+      ?.providerId ?? exchangeGroups[0]?.providerId;
+  const scopedPositions = useMemo(
+    () =>
+      exchangeGroups.find((group) => group.providerId === selectedProviderId)
+        ?.items ?? [],
+    [exchangeGroups, selectedProviderId],
+  );
+
   // Fetch current prices for fee calculations (throttled to avoid excessive updates)
   const symbols = useMemo(
     () =>
-      (positions || []).map((pos) =>
+      scopedPositions.map((pos) =>
         buildVenueSymbolKey(pos.symbol, pos.providerId),
       ),
-    [positions],
+    [scopedPositions],
   );
   const priceData = usePerpsLivePrices({
     symbols,
@@ -98,7 +137,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
 
   // Use hook for accurate fee and rewards calculations
   const calculations = usePerpsCloseAllCalculations({
-    positions: positions || [],
+    positions: scopedPositions,
     priceData,
   });
 
@@ -194,7 +233,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
 
   // Use close all positions hook for business logic
   const { isClosing, handleCloseAll, handleKeepPositions } =
-    usePerpsCloseAllPositions(positions, {
+    usePerpsCloseAllPositions(scopedPositions, {
       onSuccess: handleSuccess,
       onError: handleError,
       navigateBackOnSuccess: !externalSheetRef, // Don't navigate if using external ref
@@ -248,7 +287,8 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
     [handleKeepButtonPress, isClosing],
   );
 
-  const closeCount = positions?.length ?? 0;
+  const closeCount = scopedPositions.length;
+  const isCalculating = calculations.isLoading;
 
   const primaryButtonProps = useMemo(
     () => ({
@@ -257,19 +297,34 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
         : strings('perps.close_all_modal.close_count', { count: closeCount }),
       onPress: handleCloseAllPress,
       size: ButtonSize.Lg,
-      isDisabled: isClosing,
+      isDisabled: isClosing || isCalculating,
+      isLoading: isCalculating && !isClosing,
       isDanger: true,
       testID: PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
     }),
-    [closeCount, handleCloseAllPress, isClosing],
+    [closeCount, handleCloseAllPress, isClosing, isCalculating],
   );
 
   const title = isFiltered
     ? strings('perps.close_all_modal.title_filtered')
     : strings('perps.close_all_modal.title');
-  const description = strings('perps.close_all_modal.description', {
-    count: closeCount,
-  });
+  const hasSeveralExchanges = exchangeGroups.length > 1;
+  const selectedExchangeLabel = selectedProviderId
+    ? PERPS_EXCHANGE_LABELS[selectedProviderId]
+    : undefined;
+  const description = hasSeveralExchanges
+    ? strings('perps.close_all_modal.description_all_exchanges')
+    : selectedExchangeLabel
+      ? strings('perps.close_all_modal.description_exchange', {
+          count: closeCount,
+          exchange: selectedExchangeLabel,
+        })
+      : strings('perps.close_all_modal.description', { count: closeCount });
+
+  const exchangeOptions = exchangeGroups.map((group) => ({
+    providerId: group.providerId,
+    count: group.items.length,
+  }));
 
   const goBack = externalSheetRef ? undefined : navigation.goBack;
   const onClose = externalSheetRef ? onExternalClose : undefined;
@@ -360,6 +415,17 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
           </Text>
         </Box>
 
+        {hasSeveralExchanges && selectedProviderId ? (
+          <Box paddingHorizontal={4} className="mt-4">
+            <PerpsExchangeSelector
+              options={exchangeOptions}
+              value={selectedProviderId}
+              onChange={setSelectedExchange}
+              testID={PerpsCloseAllPositionsViewSelectorsIDs.EXCHANGE_SELECTOR}
+            />
+          </Box>
+        ) : null}
+
         {isClosing ? (
           <Box paddingHorizontal={4}>
             <View
@@ -381,21 +447,54 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
           </Box>
         ) : (
           <>
-            <PerpsCloseTotals
-              pnl={calculations.totalPnl}
-              receiveAmount={calculations.receiveAmount}
-              margin={calculations.totalMargin}
-              marginMode={calculations.summaryMarginMode}
-              showMargin
-              testIDs={{
-                marginValue:
-                  PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE,
-                receiveValue:
-                  PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
-                pnlValue: PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE,
-                pnlRow: PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW,
-              }}
-            />
+            <Box paddingHorizontal={4} className="mt-4 gap-2">
+              <KeyValueRow
+                variant={KeyValueRowVariant.Summary}
+                keyLabel={strings('perps.close_all_modal.margin')}
+                value={formatCloseSummaryFiat(calculations.totalMargin)}
+                valueTextProps={{
+                  testID: PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE,
+                }}
+              />
+              <Box
+                flexDirection={BoxFlexDirection.Row}
+                alignItems={BoxAlignItems.Center}
+                justifyContent={BoxJustifyContent.End}
+                gap={1}
+                testID={PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW}
+              >
+                <Text
+                  variant={TextVariant.BodySm}
+                  color={TextColor.TextAlternative}
+                >
+                  {strings('perps.close_all_modal.includes_pnl_label')}
+                </Text>
+                <Text
+                  variant={TextVariant.BodySm}
+                  color={getCloseSummaryPnlColor(calculations.totalPnl)}
+                  testID={PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE}
+                >
+                  {formatSignedCloseSummaryFiat(calculations.totalPnl)}
+                </Text>
+              </Box>
+              <KeyValueRow
+                variant={KeyValueRowVariant.Summary}
+                keyLabel={strings('perps.close_all_modal.fees')}
+                value={formatCloseSummaryFiat(calculations.totalFees)}
+                valueTextProps={{
+                  testID: PerpsCloseAllPositionsViewSelectorsIDs.FEES_VALUE,
+                }}
+              />
+              <SectionDivider />
+              <KeyValueRow
+                variant={KeyValueRowVariant.Summary}
+                keyLabel={strings('perps.close_all_modal.you_will_receive')}
+                value={formatCloseSummaryFiat(calculations.receiveAmount)}
+                valueTextProps={{
+                  testID: PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
+                }}
+              />
+            </Box>
             <PerpsRebateBanner containerClassName="px-4 mb-3" />
           </>
         )}

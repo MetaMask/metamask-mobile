@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import {
   BottomSheet,
@@ -23,6 +23,7 @@ import {
   PERPS_EVENT_VALUE,
   type CancelOrdersResult,
   type Order,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { PerpsCancelAllOrdersViewSelectorsIDs } from '../../Perps.testIds';
 import {
@@ -32,6 +33,12 @@ import {
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import PerpsExchangeSelector from '../../components/PerpsExchangeSelector';
+import {
+  PERPS_EXCHANGE_LABELS,
+  groupRowsByExchange,
+} from '../../utils/perpsExchangeGroups';
+import { selectPerpsProvider } from '../../selectors/perpsController';
 
 interface PerpsCancelAllOrdersViewProps {
   sheetRef?: React.RefObject<BottomSheetRef | null>;
@@ -62,8 +69,37 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
   });
   const orders = propOrders ?? liveOrders;
 
-  const orderCount = orders?.length ?? 0;
+  const [selectedExchange, setSelectedExchange] = useState<
+    PerpsProviderType | undefined
+  >(undefined);
+  const activeProvider = useSelector(selectPerpsProvider);
+  const fallbackProviderId: PerpsProviderType =
+    activeProvider === 'lighter' ? 'lighter' : 'hyperliquid';
+
+  const exchangeGroups = useMemo(
+    () => groupRowsByExchange(orders || [], fallbackProviderId),
+    [orders, fallbackProviderId],
+  );
+  const selectedProviderId =
+    exchangeGroups.find((group) => group.providerId === selectedExchange)
+      ?.providerId ?? exchangeGroups[0]?.providerId;
+  const scopedOrders = useMemo(
+    () =>
+      exchangeGroups.find((group) => group.providerId === selectedProviderId)
+        ?.items ?? [],
+    [exchangeGroups, selectedProviderId],
+  );
+  const hasSeveralExchanges = exchangeGroups.length > 1;
+  const selectedExchangeLabel = selectedProviderId
+    ? PERPS_EXCHANGE_LABELS[selectedProviderId]
+    : undefined;
+
+  const orderCount = scopedOrders.length;
   const hasOrders = orderCount > 0;
+  const exchangeOptions = exchangeGroups.map((group) => ({
+    providerId: group.providerId,
+    count: group.items.length,
+  }));
 
   usePerpsEventTracking({
     eventName: MetaMetricsEvents.PERPS_SCREEN_VIEWED,
@@ -127,7 +163,7 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
   // triggers). Scope by orderId whenever we were given one, so confirming
   // cancels what was listed instead of silently matching nothing.
   const { isCanceling, handleCancelAll, handleKeepOrders } =
-    usePerpsCancelAllOrders(orders, {
+    usePerpsCancelAllOrders(scopedOrders, {
       onSuccess: handleSuccess,
       onError: handleError,
       navigateBackOnSuccess: !externalSheetRef,
@@ -174,11 +210,18 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
   );
 
   // One title and one count-based body in both states: the count already names
-  // the scope, so the copy does not branch on the filter.
+  // the scope; with two exchanges the selector names the one being cancelled.
   const title = strings('perps.cancel_all_modal.title');
-  const description = strings('perps.cancel_all_modal.description', {
-    count: orderCount,
-  });
+  const description = hasSeveralExchanges
+    ? strings('perps.cancel_all_modal.description_all_exchanges')
+    : selectedExchangeLabel
+      ? strings('perps.cancel_all_modal.description_exchange', {
+          count: orderCount,
+          exchange: selectedExchangeLabel,
+        })
+      : strings('perps.cancel_all_modal.description', {
+          count: orderCount,
+        });
 
   return (
     <BottomSheet
@@ -205,6 +248,17 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
           {hasOrders ? description : strings('perps.order.no_orders')}
         </Text>
       </Box>
+
+      {hasOrders && hasSeveralExchanges && selectedProviderId ? (
+        <Box paddingHorizontal={4} className="mt-4">
+          <PerpsExchangeSelector
+            options={exchangeOptions}
+            value={selectedProviderId}
+            onChange={setSelectedExchange}
+            testID={PerpsCancelAllOrdersViewSelectorsIDs.EXCHANGE_SELECTOR}
+          />
+        </Box>
+      ) : null}
 
       {hasOrders ? (
         <BottomSheetFooter

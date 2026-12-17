@@ -18,6 +18,8 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { PerpsCloseAllPositionsViewSelectorsIDs } from '../../Perps.testIds';
 import PerpsCloseAllPositionsView from './PerpsCloseAllPositionsView';
+import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
+import { withLighterBuildEnabled } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 
 const positions: Position[] = [
   defaultPositionForViews,
@@ -74,14 +76,14 @@ describe('PerpsCloseAllPositionsView', () => {
     // the component makes would pass even if pluralization resolved to nothing.
     expect(
       screen.getByText(
-        "We'll close your 2 open positions at current market price.",
+        "We'll close your 2 open positions on Hyperliquid at current market price.",
       ),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(strings('perps.close_position.total_receive')),
+      screen.getByText(strings('perps.close_all_modal.you_will_receive')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(strings('perps.close_position.included_pnl')),
+      screen.getByText(strings('perps.close_all_modal.includes_pnl_label')),
     ).toBeOnTheScreen();
 
     fireEvent.press(
@@ -183,13 +185,9 @@ describe('PerpsCloseAllPositionsView', () => {
       screen.getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE),
     ).toHaveTextContent('$1,633.33');
     expect(screen.getByText('+$250')).toBeOnTheScreen();
-    // Cross margin never holds P&L, so the P&L row uses the cross label
     expect(
-      screen.getByText(strings('perps.close_position.pnl')),
+      screen.getByText(strings('perps.close_all_modal.includes_pnl_label')),
     ).toBeOnTheScreen();
-    expect(
-      screen.queryByText(strings('perps.close_position.included_pnl')),
-    ).not.toBeOnTheScreen();
   });
 
   it('shows the receive amount as unavailable until the close fee is quoted', async () => {
@@ -258,7 +256,7 @@ describe('PerpsCloseAllPositionsView', () => {
 
     expect(
       await screen.findByText(
-        "We'll close your open position at current market price.",
+        "We'll close your open position on Hyperliquid at current market price.",
       ),
     ).toBeOnTheScreen();
     expect(screen.getByText('Close (1)')).toBeOnTheScreen();
@@ -323,7 +321,10 @@ describe('PerpsCloseAllPositionsView', () => {
 
     expect(
       await screen.findByText(
-        strings('perps.close_all_modal.description', { count: 1 }),
+        strings('perps.close_all_modal.description_exchange', {
+          count: 1,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
     expect(
@@ -331,5 +332,57 @@ describe('PerpsCloseAllPositionsView', () => {
         strings('perps.close_all_modal.close_count', { count: 1 }),
       ),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('PerpsCloseAllPositionsView with two exchanges', () => {
+  withLighterBuildEnabled();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (Engine.context.PerpsController.calculateFees as jest.Mock)
+      .mockReset()
+      .mockResolvedValue({});
+  });
+
+  it('offers each exchange and closes only the selected one', async () => {
+    const closePositions = Engine.context.PerpsController
+      .closePositions as jest.Mock;
+    const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
+    const hyperliquidPosition: Position = {
+      ...positions[0],
+      providerId: 'hyperliquid',
+    };
+    const lighterPosition: Position = {
+      ...positions[1],
+      providerId: 'lighter',
+    };
+
+    renderPerpsCloseAllPositionsView({
+      ...twoVenue,
+      streamOverrides: {
+        ...twoVenue.streamOverrides,
+        positions: [hyperliquidPosition, lighterPosition],
+      },
+    });
+
+    expect(await screen.findByText('Hyperliquid (1)')).toBeOnTheScreen();
+    expect(screen.getByText('Lighter (1)')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        strings('perps.close_all_modal.description_all_exchanges'),
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Close (1)')).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByText('Lighter (1)'));
+    fireEvent.press(await screen.findByText('Close (1)'));
+
+    await waitFor(() => {
+      expect(closePositions).toHaveBeenCalledWith({
+        providerId: 'lighter',
+        symbols: ['BTC'],
+      });
+    });
   });
 });
