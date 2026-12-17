@@ -23013,11 +23013,6 @@
       "count": 2
     }
   },
-  "app/util/social/clearSocialIdentityState.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
   "app/util/support/index.ts": {
     "typescript/promise-function-async": {
       "count": 2

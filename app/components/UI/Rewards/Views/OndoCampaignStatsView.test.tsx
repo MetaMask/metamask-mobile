@@ -165,7 +165,6 @@ jest.mock('../utils/formatUtils', () => ({
     pnl && parseFloat(pnl) < 0 ? 'errorDefault' : 'textDefault',
 }));
 
-// Mock Engine to prevent @metamask/social-controllers resolution chain
 jest.mock('../../../../core/Engine/Engine', () => ({
   __esModule: true,
   default: {

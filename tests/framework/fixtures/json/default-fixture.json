@@ -730,11 +730,6 @@
           "orderedTransactionHistory": []
         },
         "SnapController": {},
-        "SocialController": {
-          "followingAddresses": [],
-          "followingProfileIds": [],
-          "leaderboardEntries": []
-        },
         "SubscriptionController": {
           "subscriptions": [],
           "trialedProducts": []

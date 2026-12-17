@@ -32,10 +32,8 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'ComplianceService',
   'KycService',
   'QrSyncProvisioningService',
-  'SocialService',
   'CollectiblesApiDataService',
   'CollectiblesSocialApiDataService',
-  'SocialRealtimeService',
   'AuthenticatedUserStorageService',
   'MoneyAccountBalanceService',
   'MoneyAccountApiDataService',
@@ -124,7 +122,6 @@ export const BACKGROUND_STATE_CHANGE_EVENT_NAMES = [
   'ComplianceController:stateChange',
   'KycController:stateChange',
   'VendorOnboardingController:stateChange',
-  'SocialController:stateChange',
   'ProfileController:stateChanged',
   'QrSyncController:stateChange',
 ] as const;
