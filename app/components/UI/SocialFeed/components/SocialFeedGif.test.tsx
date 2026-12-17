@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import SocialFeedGif, { clampGifAspectRatio } from './SocialFeedGif';
 
-const getAspectRatio = (testID: string) =>
+const getAspectRatio = (testID: string): number | undefined =>
   StyleSheet.flatten(screen.getByTestId(testID).props.style).aspectRatio;
 
 describe('clampGifAspectRatio', () => {
