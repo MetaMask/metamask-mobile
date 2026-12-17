@@ -614,7 +614,8 @@ export type PredictOrderReceiptStatus =
   | 'reconciliation_required'
   | 'needs_manual_review';
 
-/** Why the venue refused a `rejected` Order; absent on every other status. */
+/** Why the venue refused the Order. Usually sent with `rejected`, but the
+ * backend may attach it to other statuses (e.g. `needs_manual_review`). */
 export type PredictOrderRejectionCode =
   | 'insufficient_balance'
   | 'insufficient_position'
@@ -634,7 +635,8 @@ interface PredictOrderReceiptBase {
   marketId: PredictEntityId;
   side: PredictOutcomeSide;
   status: PredictOrderReceiptStatus;
-  /** Present only on a `rejected` receipt: the venue's reason. */
+  /** The venue's reason. Usually set on `rejected`; other statuses may carry
+   * it too, so analytics reads it only on `rejected` receipts. */
   rejectionCode?: PredictOrderRejectionCode;
   /** Contracts the committed Order Preview quoted; never zero, with at most
    * two decimals. */

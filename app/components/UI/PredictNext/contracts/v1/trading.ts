@@ -109,7 +109,9 @@ const receiptStatus = enums([
   'needs_manual_review',
 ] as const);
 
-/** Why the venue refused a `rejected` Order. The backend sends it only then. */
+/** Why the venue refused the Order. Usually sent with `rejected`, but the
+ * backend may attach it to other statuses (e.g. `needs_manual_review`), so
+ * it is not checked against `status`. */
 const orderRejectionCode = enums([
   'insufficient_balance',
   'insufficient_position',
