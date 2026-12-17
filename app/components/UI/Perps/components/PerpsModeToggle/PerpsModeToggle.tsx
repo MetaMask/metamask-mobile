@@ -16,7 +16,6 @@ import { PerpsModeToggleSelectorsIDs } from '../../Perps.testIds';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { PERPS_MODE_ANALYTICS_PROPERTY } from '../../utils/perpsModeAnalytics';
 import { type PerpsModeToggleProps } from './PerpsModeToggle.types';
-import PerpsProGradientLabel from './PerpsProGradientLabel';
 import PerpsModeSwitchPill from './PerpsModeSwitchPill';
 
 /**
@@ -82,9 +81,6 @@ const PerpsModeToggle: React.FC<PerpsModeToggleProps> = ({
 
   const liteLabel = strings('perps.mode.lite');
   const proLabel = strings('perps.mode.pro');
-  const proGradientLabel = (
-    <PerpsProGradientLabel>{proLabel}</PerpsProGradientLabel>
-  );
 
   // Market header: single pill showing the active mode; tapping opens a popover
   // menu to switch between Lite and Pro.
@@ -142,7 +138,7 @@ const PerpsModeToggle: React.FC<PerpsModeToggleProps> = ({
             : undefined
         }
       >
-        {proGradientLabel}
+        {proLabel}
       </FilterButton>
     </SegmentedControl>
   );
