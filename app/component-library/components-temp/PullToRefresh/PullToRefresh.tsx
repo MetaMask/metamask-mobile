@@ -654,12 +654,18 @@ const PullToRefresh = ({
       pullingStateSent.value
     ) {
       pullingStateSent.value = false;
-      cancelPull();
+      if (pullProgress.value >= 100) {
+        commitRefresh();
+      } else {
+        cancelPull();
+      }
     }
   }, [
     cancelPull,
+    commitRefresh,
     isDragging,
     isIos,
+    pullProgress,
     pullingStateSent,
     refreshLock,
     refreshingShared,
