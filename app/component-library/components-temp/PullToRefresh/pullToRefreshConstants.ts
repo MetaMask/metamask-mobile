@@ -33,13 +33,6 @@ export const PULL_REFRESH_OUTRO_SPRING = {
 } as const;
 export const RIVE_WIDTH = 120;
 export const RIVE_HEIGHT = PULL_REFRESH_INDICATOR_HEIGHT * 0.75;
-/**
- * Scaled iOS Fox dimensions so the indicator keeps symmetric vertical breathing
- * room inside UIKit's `60pt` `UIRefreshControl` band (`8px` top/bottom even
- * when `indicatorBottomInset` is `0`, `16px` on Social with `16`).
- */
-export const IOS_RIVE_HEIGHT = 44;
-export const IOS_RIVE_WIDTH = (RIVE_WIDTH * IOS_RIVE_HEIGHT) / RIVE_HEIGHT;
 
 export const getResistedPullDistance = (translationY: number): number => {
   'worklet';

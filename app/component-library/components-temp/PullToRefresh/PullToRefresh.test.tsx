@@ -38,8 +38,6 @@ jest.mock('./usePullToRefreshFoxKillSwitch', () => ({
 import {
   getResistedPullDistance,
   IOS_REFRESH_CONTROL_HEIGHT,
-  IOS_RIVE_HEIGHT,
-  IOS_RIVE_WIDTH,
   RIVE_HEIGHT,
   RIVE_WIDTH,
 } from './pullToRefreshConstants';
@@ -1699,14 +1697,6 @@ describe('PullToRefresh', () => {
         expect.objectContaining({
           top: 72,
           height: IOS_REFRESH_CONTROL_HEIGHT + 16,
-        }),
-      );
-      expect(
-        StyleSheet.flatten(getByTestId(PullToRefreshTestIds.RIVE).props.style),
-      ).toEqual(
-        expect.objectContaining({
-          height: IOS_RIVE_HEIGHT,
-          width: IOS_RIVE_WIDTH,
         }),
       );
     });

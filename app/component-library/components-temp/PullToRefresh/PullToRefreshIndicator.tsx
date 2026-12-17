@@ -9,8 +9,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   getRefreshHoldDistance,
   IOS_REFRESH_CONTROL_HEIGHT,
-  IOS_RIVE_HEIGHT,
-  IOS_RIVE_WIDTH,
   RIVE_ARTBOARD_NAME,
   RIVE_HEIGHT,
   RIVE_STATE_MACHINE_NAME,
@@ -53,8 +51,6 @@ const PullToRefreshIndicator = ({
     ? IOS_REFRESH_CONTROL_HEIGHT
     : getRefreshHoldDistance(indicatorBottomInset);
   const indicatorSlotHeight = refreshHoldDistance + indicatorBottomInset;
-  const riveHeight = isIos ? IOS_RIVE_HEIGHT : RIVE_HEIGHT;
-  const riveWidth = isIos ? IOS_RIVE_WIDTH : RIVE_WIDTH;
   const riveStyle = tw.style('flex-grow-0 flex-shrink-0');
   const indicatorAnimatedStyle = useAnimatedStyle(() => {
     const clampedPull = Math.min(
@@ -116,8 +112,8 @@ const PullToRefreshIndicator = ({
           style={[
             riveStyle,
             {
-              height: riveHeight,
-              width: riveWidth,
+              height: RIVE_HEIGHT,
+              width: RIVE_WIDTH,
             },
           ]}
           onError={onError}
