@@ -48,7 +48,7 @@ interface FeesTooltipData {
   bridgeFee?: number;
 }
 
-interface FeesTooltipContentProps extends TooltipContentProps {
+interface FeesTooltipContentProps extends Omit<TooltipContentProps, 'data'> {
   data?: FeesTooltipData;
 }
 
