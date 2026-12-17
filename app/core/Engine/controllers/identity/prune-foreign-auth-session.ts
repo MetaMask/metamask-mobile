@@ -9,14 +9,27 @@ function normalizeIssuer(value: string): string | undefined {
   }
 }
 
-function tokenIssuer(token: string): string | undefined {
-  const segment = token.split('.')[1];
-  if (!segment) {
+const BASE64URL_SEGMENT = /^[A-Za-z0-9_-]+={0,2}$/u;
+
+function tokenIssuer(token: unknown): string | undefined {
+  if (typeof token !== 'string') {
+    return undefined;
+  }
+  const segments = token.split('.');
+  if (
+    segments.length !== 3 ||
+    !segments.every((segment) => BASE64URL_SEGMENT.test(segment))
+  ) {
     return undefined;
   }
   try {
+    // Normalize base64url manually: `buffer@6.x` throws on the `base64url`
+    // encoding, which some polyfill resolution paths can still hit.
     const payload = JSON.parse(
-      Buffer.from(segment, 'base64url').toString('utf8'),
+      Buffer.from(
+        segments[1].replace(/-/gu, '+').replace(/_/gu, '/'),
+        'base64',
+      ).toString('utf8'),
     ) as { iss?: unknown };
     return typeof payload.iss === 'string' ? payload.iss : undefined;
   } catch {
@@ -73,5 +86,9 @@ export function pruneForeignAuthSession(
   return {
     ...state,
     srpSessionData: Object.fromEntries(matchingEntries),
+    // Only part of the cache was pruned: a remaining secondary session can
+    // keep `isSignedIn` true while the primary profile is gone, which would
+    // stop `useAutoSignIn` from restoring it unless pairing is requested.
+    needsProfilePairing: true,
   };
 }

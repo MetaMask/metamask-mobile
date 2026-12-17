@@ -13,13 +13,13 @@ function token(issuer: string): string {
   return `${header}.${payload}.sig`;
 }
 
-function stateWithToken(issuer: string) {
+function stateWithAccessToken(accessToken: string) {
   return {
     isSignedIn: true,
     srpSessionData: {
       'entropy-source-id': {
         token: {
-          accessToken: token(issuer),
+          accessToken,
           expiresIn: 3600,
           obtainedAt: Date.now(),
         },
@@ -34,11 +34,17 @@ function stateWithToken(issuer: string) {
   } as unknown as Partial<AuthenticationControllerState>;
 }
 
+function stateWithToken(issuer: string) {
+  return stateWithAccessToken(token(issuer));
+}
+
 describe('pruneForeignAuthSession', () => {
   it('keeps a session issued by the configured environment OIDC issuer', () => {
     const state = stateWithToken('https://oidc.api.cx.metamask.io');
 
-    expect(pruneForeignAuthSession(state, Env.PRD)).toBe(state);
+    const result = pruneForeignAuthSession(state, Env.PRD);
+
+    expect(result).toBe(state);
   });
 
   it.each([
@@ -46,15 +52,84 @@ describe('pruneForeignAuthSession', () => {
     ['dev token in UAT', Env.UAT, 'https://oidc.dev-api.cx.metamask.io'],
     ['prod token in dev', Env.DEV, 'https://oidc.api.cx.metamask.io'],
   ])('drops state on %s', (_label, env, issuer) => {
-    expect(
-      pruneForeignAuthSession(stateWithToken(issuer), env),
-    ).toBeUndefined();
+    const state = stateWithToken(issuer);
+
+    const result = pruneForeignAuthSession(state, env);
+
+    expect(result).toBeUndefined();
   });
 
-  it('drops state when the token issuer cannot be read', () => {
-    expect(
-      pruneForeignAuthSession(stateWithToken('not-a-jwt'), Env.PRD),
-    ).toBeUndefined();
+  it.each([
+    ['is not a JWT', 'not-a-jwt'],
+    [
+      'has no payload segment',
+      `${token('https://oidc.api.cx.metamask.io').split('.')[0]}..sig`,
+    ],
+    ['has a non-base64 payload', 'eyJhbGciOiJSUzI1NiJ9.%%%.sig'],
+    [
+      'has a payload that is not JSON',
+      `eyJhbGciOiJSUzI1NiJ9.${Buffer.from('not-json').toString(
+        'base64url',
+      )}.sig`,
+    ],
+    [
+      'is truncated after the payload',
+      token('https://oidc.api.cx.metamask.io').split('.').slice(0, 2).join('.'),
+    ],
+    [
+      'has an empty signature segment',
+      `${token('https://oidc.api.cx.metamask.io').split('.').slice(0, 2).join('.')}.`,
+    ],
+    ['has extra segments', `${token('https://oidc.api.cx.metamask.io')}.extra`],
+    [
+      'has an empty header segment',
+      `.${token('https://oidc.api.cx.metamask.io').split('.').slice(1).join('.')}`,
+    ],
+  ])('drops state when the access token %s', (_label, accessToken) => {
+    const state = stateWithAccessToken(accessToken);
+
+    const result = pruneForeignAuthSession(state, Env.PRD);
+
+    expect(result).toBeUndefined();
+  });
+
+  it.each([
+    ['a number', 123],
+    ['an object', { iss: 'https://oidc.api.cx.metamask.io' }],
+    ['an array', ['https://oidc.api.cx.metamask.io']],
+  ])('drops state when the access token is %s', (_label, accessToken) => {
+    const state = stateWithAccessToken(accessToken as unknown as string);
+
+    const result = pruneForeignAuthSession(state, Env.PRD);
+
+    expect(result).toBeUndefined();
+  });
+
+  it('decodes base64url payloads containing - and _', () => {
+    // base64url payload for {"iss":"https://oidc.api.cx.metamask.io","x":">>>???"}
+    const state = stateWithAccessToken(
+      'eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwczovL29pZGMuYXBpLmN4Lm1ldGFtYXNrLmlvIiwieCI6Ij4-Pj8_PyJ9.sig',
+    );
+
+    const result = pruneForeignAuthSession(state, Env.PRD);
+
+    expect(result).toBe(state);
+  });
+
+  it('returns undefined state unchanged', () => {
+    const result = pruneForeignAuthSession(undefined, Env.PRD);
+
+    expect(result).toBeUndefined();
+  });
+
+  it('keeps state without srpSessionData unchanged', () => {
+    const state = {
+      isSignedIn: false,
+    } as unknown as Partial<AuthenticationControllerState>;
+
+    const result = pruneForeignAuthSession(state, Env.PRD);
+
+    expect(result).toBe(state);
   });
 
   it('keeps sessions without a cached access token', () => {
@@ -67,12 +142,15 @@ describe('pruneForeignAuthSession', () => {
       },
     } as unknown as Partial<AuthenticationControllerState>;
 
-    expect(pruneForeignAuthSession(state, Env.PRD)).toBe(state);
+    const result = pruneForeignAuthSession(state, Env.PRD);
+
+    expect(result).toBe(state);
   });
 
   it('keeps matching sessions and drops foreign siblings', () => {
     const state = {
       isSignedIn: true,
+      needsProfilePairing: false,
       srpSessionData: {
         matching: stateWithToken('https://oidc.api.cx.metamask.io')
           .srpSessionData?.['entropy-source-id'],
@@ -83,8 +161,12 @@ describe('pruneForeignAuthSession', () => {
 
     const pruned = pruneForeignAuthSession(state, Env.PRD);
 
-    expect(pruned?.srpSessionData).toEqual({
-      matching: state.srpSessionData?.matching,
+    expect(pruned).toEqual({
+      isSignedIn: true,
+      needsProfilePairing: true,
+      srpSessionData: {
+        matching: state.srpSessionData?.matching,
+      },
     });
   });
 });
