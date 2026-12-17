@@ -76,7 +76,7 @@ export const InsufficientNativeReserveBanner = () => {
       }
       actionButtonProps={{
         size: ButtonSize.Sm,
-        twClassName: 'mt-1.5',
+        className: 'mt-1.5',
       }}
     />
   );

@@ -236,7 +236,7 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
                 name={quoteUnitTokenSymbol}
                 src={quoteUnitImageSource}
                 size={AvatarTokenSize.Xs}
-                twClassName="mr-0.5 h-3 w-3"
+                className="mr-0.5 size-3"
                 testID={
                   LimitOrderPriceAdjustInputSectionSelectorsIDs.QUOTE_UNIT_AVATAR
                 }
@@ -310,7 +310,7 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
                 onPressIn={onInputPress}
                 onFocus={onInputPress}
                 style={amountTextStyle}
-                twClassName="min-w-0 flex-1 border-0 bg-transparent p-0"
+                className="min-w-0 flex-1 border-0 bg-transparent p-0"
               />
             </Box>
           )}

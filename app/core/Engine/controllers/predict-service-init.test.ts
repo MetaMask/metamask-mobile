@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   Messenger,
   MOCK_ANY_NAMESPACE,
@@ -35,6 +35,7 @@ import {
   type PredictTimestamp,
 } from '../../../components/UI/PredictNext/types';
 import { KALSHI_VENUE_ID } from '../../../components/UI/PredictNext/adapters/remote/KalshiRemoteAdapter';
+import { PredictApiReadClient } from '../../../components/UI/PredictNext/adapters/remote/PredictApiReadClient';
 import { PredictLiveDataClient } from '../../../components/UI/PredictNext/adapters/remote/PredictLiveDataClient';
 import { ExtendedMessenger } from '../../ExtendedMessenger';
 import {
@@ -48,6 +49,7 @@ import type {
 import { buildMessengerClientInitRequestMock } from '../utils/test-utils';
 import { getPredictApiUrl } from '../../../components/UI/PredictNext/config/predictClusterUrls';
 import { store } from '../../../store';
+import { analytics } from '../../../util/analytics/analytics';
 import {
   predictFundingServiceInit,
   predictLiveDataServiceInit,
@@ -81,11 +83,33 @@ jest.mock(
   },
 );
 
+jest.mock(
+  '../../../components/UI/PredictNext/adapters/remote/PredictApiReadClient',
+  () => {
+    const actual = jest.requireActual(
+      '../../../components/UI/PredictNext/adapters/remote/PredictApiReadClient',
+    );
+    return {
+      ...actual,
+      PredictApiReadClient: jest.fn(
+        (options: unknown) => new actual.PredictApiReadClient(options),
+      ),
+    };
+  },
+);
+
 jest.mock('../../../store', () => ({
   store: { subscribe: jest.fn() },
 }));
+
+jest.mock('../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn() },
+}));
 beforeEach(() => {
   jest.mocked(store.subscribe).mockReturnValue(jest.fn());
+  // Service registration tests use a blank Predict API URL so calls fail as
+  // unavailable before network I/O. The cluster URL has its own unit tests.
+  jest.mocked(getPredictApiUrl).mockReturnValue('');
 });
 
 /** The Redux state an Active Venue resolves from. */
@@ -223,6 +247,67 @@ describe('Predict service initialization', () => {
     controller.destroy();
   });
 
+  it('keeps Order recovery suspended until flags load when it initializes before Redux holds controller state', async () => {
+    const rootMessenger = new Messenger<
+      MockAnyNamespace,
+      PredictOrderServiceActions,
+      PredictOrderServiceEvents
+    >({ namespace: MOCK_ANY_NAMESPACE });
+    const controllerMessenger: PredictOrderServiceMessenger = new Messenger({
+      namespace: 'PredictOrderService',
+      parent: rootMessenger,
+    });
+    const sessionProfile = { canonicalProfileId: 'canonical-user' };
+    const call = jest.fn((action: string): unknown => {
+      if (action === 'KeyringController:getState') return { isUnlocked: true };
+      if (action === 'AuthenticationController:getState')
+        return { isSignedIn: true };
+      if (action === 'AuthenticationController:getSessionProfile')
+        return Promise.resolve(sessionProfile);
+      return undefined;
+    });
+    const subscribe = jest.fn();
+    const getState = jest.fn((): unknown => ({
+      settings: { basicFunctionalityEnabled: true },
+      engine: { backgroundState: {} },
+    }));
+    const request = {
+      ...buildMessengerClientInitRequestMock(
+        rootMessenger as unknown as RootExtendedMessenger,
+      ),
+      controllerMessenger,
+      initMessenger: {
+        call,
+        subscribe,
+        unsubscribe: jest.fn(),
+      } as never,
+      getState: getState as never,
+    };
+
+    const { controller } = predictOrderServiceInit(request);
+    const resumeRecovery = jest
+      .spyOn(controller, 'resumeRecovery')
+      .mockResolvedValue(undefined);
+    const onAppStateChange = jest
+      .mocked(AppState.addEventListener)
+      .mock.calls.at(-1)?.[1];
+    const onFlagsChange = subscribe.mock.calls.find(
+      ([event]) => event === 'RemoteFeatureFlagController:stateChange',
+    )?.[1];
+
+    expect(onAppStateChange).toBeDefined();
+    expect(() => onAppStateChange?.('active')).not.toThrow();
+    await new Promise(process.nextTick);
+    expect(resumeRecovery).not.toHaveBeenCalled();
+
+    getState.mockReturnValue(activeVenueState('kalshi'));
+    onFlagsChange?.();
+    await new Promise(process.nextTick);
+
+    expect(resumeRecovery).toHaveBeenCalledWith('canonical-user');
+    controller.destroy();
+  });
+
   it('registers the deposit actions on the Engine root messenger', async () => {
     const rootMessenger = new Messenger<
       MockAnyNamespace,
@@ -253,7 +338,7 @@ describe('Predict service initialization', () => {
       'kalshi' as never,
     );
 
-    // No Predict API URL in tests: the call fails as unavailable.
+    // With a blank Predict API URL, the call fails as unavailable before I/O.
     await expect(result).rejects.toMatchObject({ code: 'VENUE_UNAVAILABLE' });
     expect(call).toHaveBeenCalledWith(
       'AuthenticationController:getBearerToken',
@@ -604,6 +689,22 @@ describe('Predict service initialization', () => {
       ...update,
       observedAtByField: { status: update.observedAt },
     });
+
+    const cardEventId = 'KXNFLGAME-26SEP08DALPHI' as PredictEntityId;
+    messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [cardEventId],
+      { marketScope: 'card' },
+    );
+    await Promise.resolve();
+
+    expect(initCall).toHaveBeenCalledWith(
+      'PredictMarketDataService:getEvent',
+      KALSHI_VENUE_ID,
+      cardEventId,
+      { allowListSnapshot: true },
+    );
     controller.destroy();
   });
 
@@ -670,5 +771,111 @@ describe('Predict service initialization', () => {
       'PredictLiveDataService:indexReleased',
     ]);
     controller.destroy();
+  });
+
+  describe('client context for the Predict API', () => {
+    // Jest defaults to iOS: run as Android so a hard-coded 'ios' fails.
+    const jestPlatform = Platform.OS;
+    beforeAll(() => {
+      Platform.OS = 'android';
+    });
+    afterAll(() => {
+      Platform.OS = jestPlatform;
+    });
+    const buildRequest = (namespace: string, initMessenger: unknown) => {
+      const rootMessenger = new Messenger<MockAnyNamespace, never, never>({
+        namespace: MOCK_ANY_NAMESPACE,
+      });
+      return {
+        ...buildMessengerClientInitRequestMock(
+          rootMessenger as unknown as RootExtendedMessenger,
+        ),
+        controllerMessenger: new Messenger({
+          namespace,
+          parent: rootMessenger,
+        }),
+        initMessenger,
+        getState: jest.fn(() => activeVenueState('kalshi')),
+      } as unknown;
+    };
+    // Every client the init built, not only the last one.
+    const allOptions = () =>
+      jest.mocked(PredictApiReadClient).mock.calls.map(([options]) => options);
+    const lifecycleMessenger = () => ({
+      // Answers both sync getters and the async bearer token.
+      call: jest.fn((action: string): unknown => {
+        if (action === 'KeyringController:getState') {
+          return { isUnlocked: false };
+        }
+        if (action === 'AuthenticationController:getState') {
+          return { isSignedIn: false };
+        }
+        return Promise.resolve('test-bearer-token');
+      }),
+      subscribe: jest.fn(),
+      unsubscribe: jest.fn(),
+    });
+
+    it.each([
+      ['market data', predictMarketDataServiceInit, 'PredictMarketDataService'],
+      ['portfolio', predictPortfolioServiceInit, 'PredictPortfolioService'],
+      ['funding', predictFundingServiceInit, 'PredictFundingService'],
+      ['order', predictOrderServiceInit, 'PredictOrderService'],
+    ] as const)(
+      'passes the platform to the %s client',
+      (_name, init, namespace) => {
+        jest.mocked(PredictApiReadClient).mockClear();
+
+        const { controller } = (
+          init as unknown as (request: unknown) => {
+            controller: { destroy: () => void };
+          }
+        )(buildRequest(namespace, lifecycleMessenger()));
+
+        expect(allOptions()).not.toHaveLength(0);
+        expect(
+          allOptions().every(
+            ({ clientPlatform }) => clientPlatform === 'android',
+          ),
+        ).toBe(true);
+        controller.destroy();
+      },
+    );
+
+    it.each([
+      ['market data', predictMarketDataServiceInit, 'PredictMarketDataService'],
+      ['portfolio', predictPortfolioServiceInit, 'PredictPortfolioService'],
+      ['funding', predictFundingServiceInit, 'PredictFundingService'],
+      ['order', predictOrderServiceInit, 'PredictOrderService'],
+    ] as const)(
+      'passes a request-time analytics getter to the %s client',
+      (_name, init, namespace) => {
+        jest.mocked(PredictApiReadClient).mockClear();
+        jest.mocked(analytics.isEnabled).mockClear();
+        jest.mocked(analytics.isEnabled).mockReturnValue(false);
+
+        const { controller } = (
+          init as unknown as (request: unknown) => {
+            controller: { destroy: () => void };
+          }
+        )(buildRequest(namespace, lifecycleMessenger()));
+
+        const options = allOptions();
+        expect(options).not.toHaveLength(0);
+        expect(
+          options.every(
+            ({ getAnalyticsEnabled }) =>
+              typeof getAnalyticsEnabled === 'function',
+          ),
+        ).toBe(true);
+        expect(analytics.isEnabled).not.toHaveBeenCalled();
+        jest.mocked(analytics.isEnabled).mockReturnValue(true);
+        expect(
+          options.every(({ getAnalyticsEnabled }) => getAnalyticsEnabled()),
+        ).toBe(true);
+        expect(analytics.isEnabled).toHaveBeenCalledTimes(options.length);
+        controller.destroy();
+      },
+    );
   });
 });

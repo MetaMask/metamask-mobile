@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import FilterBar, { FilterButton } from './FilterBar';
@@ -59,9 +60,9 @@ describe('FilterButton', () => {
     expect(text.props.ellipsizeMode).toBe('tail');
   });
 
-  it('applies twClassName for layout overrides', () => {
+  it('applies className for layout overrides', () => {
     const { getByTestId } = renderWithProvider(
-      <FilterButton {...defaultProps} twClassName="px-2" />,
+      <FilterButton {...defaultProps} className="px-2" />,
     );
     expect(getByTestId('filter-btn')).toBeOnTheScreen();
   });
@@ -150,5 +151,19 @@ describe('FilterBar', () => {
       <FilterBar {...defaultProps} />,
     );
     expect(queryByTestId('extra-filter')).toBeNull();
+  });
+});
+
+describe('FilterButton className', () => {
+  const props = { testID: 'filter-btn', label: 'Label', onPress: jest.fn() };
+
+  it('applies className alongside the base shrink-0 class', () => {
+    const { getByTestId } = renderWithProvider(
+      <FilterButton {...props} className="mb-3" />,
+    );
+
+    expect(StyleSheet.flatten(getByTestId('filter-btn').props.style)).toEqual(
+      expect.objectContaining({ flexShrink: 0, marginBottom: 12 }),
+    );
   });
 });

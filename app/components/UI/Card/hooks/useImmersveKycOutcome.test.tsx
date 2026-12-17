@@ -1,9 +1,5 @@
-import React from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { CardActions } from '../util/metrics';
 import { useImmersveKycOutcome } from './useImmersveKycOutcome';
 
@@ -11,7 +7,15 @@ const mockLogout = jest.fn();
 const mockRemoveQueries = jest.fn();
 const mockDispatch = jest.fn();
 const mockTrackEvent = jest.fn();
-const mockShowToast = jest.fn();
+const mockToast = jest.mocked(toast);
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ removeQueries: mockRemoveQueries }),
@@ -62,16 +66,7 @@ const rejected = {
   reasons: ['INELIGIBLE'],
 };
 
-const renderOutcome = () =>
-  renderHook(() => useImmersveKycOutcome(), {
-    wrapper: ({ children }: { children: React.ReactNode }) => (
-      <ToastContext.Provider
-        value={{ toastRef: { current: { showToast: mockShowToast } } } as never}
-      >
-        {children}
-      </ToastContext.Provider>
-    ),
-  });
+const renderOutcome = () => renderHook(() => useImmersveKycOutcome());
 
 describe('useImmersveKycOutcome', () => {
   beforeEach(() => {
@@ -98,7 +93,7 @@ describe('useImmersveKycOutcome', () => {
         provider: 'immersve',
       }),
     );
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
     expect(mockLogout).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -115,15 +110,11 @@ describe('useImmersveKycOutcome', () => {
       await result.current.notifyKycRejected(rejected, { source: 'reconcile' });
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        variant: ToastVariants.Plain,
-        labelOptions: [
-          { label: 'card.card_onboarding.kyc_failed.ineligible_title' },
-        ],
-        descriptionOptions: {
-          description: 'card.card_onboarding.kyc_failed.ineligible_description',
-        },
+        severity: ToastSeverity.Danger,
+        title: 'card.card_onboarding.kyc_failed.ineligible_title',
+        description: 'card.card_onboarding.kyc_failed.ineligible_description',
       }),
     );
     expect(mockLogout).toHaveBeenCalledTimes(1);
@@ -147,7 +138,7 @@ describe('useImmersveKycOutcome', () => {
       });
     });
 
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
     expect(mockLogout).toHaveBeenCalledTimes(1);
   });
 
@@ -172,7 +163,7 @@ describe('useImmersveKycOutcome', () => {
       });
     });
 
-    expect(mockShowToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledTimes(1);
     expect(mockLogout).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -188,13 +179,11 @@ describe('useImmersveKycOutcome', () => {
       result.current.notifyKycInReview();
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        variant: ToastVariants.Plain,
-        labelOptions: [{ label: 'money.metamask_card.setup.reviewing_title' }],
-        descriptionOptions: {
-          description: 'money.metamask_card.setup.reviewing_description',
-        },
+        title: 'money.metamask_card.setup.reviewing_title',
+        description: 'money.metamask_card.setup.reviewing_description',
+        startAccessory: expect.anything(),
       }),
     );
     expect(mockLogout).not.toHaveBeenCalled();

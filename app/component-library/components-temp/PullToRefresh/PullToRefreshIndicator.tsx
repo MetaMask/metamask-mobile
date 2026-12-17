@@ -6,8 +6,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
-  PULL_REFRESH_INDICATOR_HEIGHT,
-  PULL_REFRESH_THRESHOLD,
+  getRefreshHoldDistance,
   RIVE_ARTBOARD_NAME,
   RIVE_HEIGHT,
   RIVE_STATE_MACHINE_NAME,
@@ -45,8 +44,8 @@ const PullToRefreshIndicator = ({
   indicatorBottomInset,
 }: PullToRefreshIndicatorProps): React.JSX.Element => {
   const tw = useTailwind();
-  const indicatorSlotHeight =
-    PULL_REFRESH_INDICATOR_HEIGHT + indicatorBottomInset;
+  const refreshHoldDistance = getRefreshHoldDistance(indicatorBottomInset);
+  const indicatorSlotHeight = refreshHoldDistance + indicatorBottomInset;
   const riveStyle = tw.style('flex-grow-0 flex-shrink-0');
   const indicatorAnimatedStyle = useAnimatedStyle(() => ({
     opacity: indicatorOutroActive.value
@@ -57,8 +56,8 @@ const PullToRefreshIndicator = ({
     transform: [
       {
         translateY:
-          Math.min(Math.max(pullDistance.value, 0), PULL_REFRESH_THRESHOLD) -
-          PULL_REFRESH_THRESHOLD,
+          Math.min(Math.max(pullDistance.value, 0), refreshHoldDistance) -
+          refreshHoldDistance,
       },
     ],
   }));

@@ -15,18 +15,13 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import DottedUnderline from '../../../../DottedUnderline';
-import type { TokenDetailsVariant } from '../../../constants/constants';
 import {
   STAT_EMPTY_VALUE,
   type TokenStatKey,
   type TokenStatValue,
   type TokenStatValues,
 } from '../../../constants/tokenStats';
-import {
-  STAT_KEYS_BY_VARIANT,
-  STAT_LABEL_KEYS,
-  type BarStatKey,
-} from './StatBar.constants';
+import { STAT_LABEL_KEYS, type BarStatKey } from './StatBar.constants';
 import { StatBarSelectors } from './StatBar.testIds';
 
 /**
@@ -47,7 +42,7 @@ const transparentBackground = (color: string) =>
   color.startsWith('#') && color.length === 7 ? `${color}00` : 'transparent';
 
 interface StatBarItemProps {
-  /** Narrower than `TokenStatKey`: only a stat some variant lists has a label. */
+  /** Narrower than `TokenStatKey`: only a stat the bar can list has a label. */
   statKey: BarStatKey;
   stat?: TokenStatValue;
   /** Drops the leading padding so the first value aligns with the page gutter. */
@@ -82,7 +77,7 @@ const StatBarItem: React.FC<StatBarItemProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Column}
       alignItems={BoxAlignItems.Start}
-      twClassName={`shrink-0 px-5 ${isFirst ? 'pl-0' : 'min-w-24'} ${
+      className={`shrink-0 px-5 ${isFirst ? 'pl-0' : 'min-w-24'} ${
         isLast ? '' : 'border-r border-muted'
       }`}
       testID={StatBarSelectors.cell(statKey)}
@@ -138,17 +133,25 @@ const StatBarItem: React.FC<StatBarItemProps> = ({
 };
 
 export interface StatBarProps {
-  /** Decides which stats appear and in what order. */
-  variant: TokenDetailsVariant;
-  /** Formatted values. A key with no entry renders the gray dash. */
+  /**
+   * Which stats appear and in what order. The bar renders exactly this list,
+   * so each page decides its own: Token Details V1 resolves it per variant via
+   * `STAT_KEYS_BY_VARIANT`, other pages can pass a preset such as
+   * `MEMECOIN_STAT_KEYS` or a list of their own.
+   */
+  statKeys: readonly BarStatKey[];
+  /** Formatted values, typically from `useTokenStats`. A key with no entry renders the gray dash. */
   stats: TokenStatValues;
-  /** Opens the explainer for a stat. */
+  /** Opens the explainer for a stat. Copy lives in `STAT_EXPLAINER_KEYS`. */
   onStatPress?: (statKey: TokenStatKey) => void;
 }
 
 /**
- * Horizontal bar of token statistics, sitting between two full-width rules
- * below the Token Details V1 security and social row.
+ * Horizontal bar of token statistics, sitting between two full-width rules.
+ *
+ * Page-agnostic: it holds no data, fetching or page state of its own. A page
+ * mounts it with a stat list, the values from `useTokenStats`, and a handler
+ * that opens the shared `TokenExplainerSheet`.
  *
  * Always open and never reorderable: ASSETS-4019 dropped the collapse and the
  * saved per-user order. About four stats fit on screen and the rest scroll
@@ -159,13 +162,12 @@ export interface StatBarProps {
  * with the sections above.
  */
 export const StatBar: React.FC<StatBarProps> = ({
-  variant,
+  statKeys,
   stats,
   onStatPress,
 }) => {
   const tw = useTailwind();
   const { colors } = useTheme();
-  const statKeys = STAT_KEYS_BY_VARIANT[variant];
   const [viewportWidth, setViewportWidth] = useState(0);
   const [contentWidth, setContentWidth] = useState(0);
   const [scrollX, setScrollX] = useState(0);

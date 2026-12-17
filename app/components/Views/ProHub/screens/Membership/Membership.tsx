@@ -18,6 +18,7 @@ import {
   IconColor,
   IconName,
   IconSize,
+  SectionDivider,
   Text,
   TextColor,
   TextVariant,
@@ -27,37 +28,61 @@ import { PAYMENT_TYPES } from '@metamask/subscription-controller';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import {
-  selectMoneyAccountPlusPricing,
-  selectMoneyAccountPlusSubscription,
-} from '../../../../../selectors/subscriptionController';
+import { selectMoneyAccountPlusSubscription } from '../../../../../selectors/subscriptionController';
 import { useOpenMembershipInvoices } from '../../hooks/useOpenMembershipInvoices';
 import { useResumeMembership } from '../../hooks/useResumeMembership';
 import {
   getMembershipManageAction,
+  hasPositiveEarnings,
   MembershipManageAction,
 } from '../../ProHub.utils';
+import { useProHubTotalEarnings } from '../../hooks/useProHubTotalEarnings';
+import MoneyLogo from '../../../../../images/money-logo.svg';
 import { MembershipTestIds } from './Membership.testIds';
 import {
   getMembershipDetails,
   getRenewalRowLabelKey,
 } from './Membership.utils';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
-import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import { MUSD_BACK_RATE_LABEL } from '../../ProHub.constants';
+import ResumeMembershipSheet from '../../components/ResumeMembershipSheet';
 
+/** Shown when the premium vault rate is not in the cache yet. */
+const MISSING_PREMIUM_APY = '—';
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-const SectionDivider = () => (
-  <Box className="my-5 border-b border-border-muted" />
+interface SectionHeadingProps {
+  children: string;
+  testID?: string;
+}
+
+const SectionHeading = ({ children, testID }: SectionHeadingProps) => (
+  <Text
+    variant={TextVariant.HeadingMd}
+    color={TextColor.TextDefault}
+    accessibilityRole="header"
+    testID={testID}
+    className="mb-3"
+  >
+    {children}
+  </Text>
 );
 
 interface InfoRowProps {
   label: string;
   value: string;
+  valueColor?: TextColor;
   testID?: string;
 }
 
-const InfoRow = ({ label, value, testID }: InfoRowProps) => (
+const InfoRow = ({
+  label,
+  value,
+  valueColor = TextColor.TextDefault,
+  testID,
+}: InfoRowProps) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
@@ -75,7 +100,7 @@ const InfoRow = ({ label, value, testID }: InfoRowProps) => (
     <Text
       variant={TextVariant.BodyMd}
       fontWeight={FontWeight.Medium}
-      color={TextColor.TextDefault}
+      color={valueColor}
     >
       {value}
     </Text>
@@ -126,7 +151,7 @@ const ManageRow = ({
         <Box className="flex-1 gap-1">
           <Text
             variant={TextVariant.BodyMd}
-            color={isInactive ? TextColor.TextMuted : TextColor.TextAlternative}
+            color={isInactive ? TextColor.TextMuted : TextColor.TextDefault}
             fontWeight={FontWeight.Medium}
           >
             {label}
@@ -143,8 +168,8 @@ const ManageRow = ({
         </Box>
         <Icon
           name={showsLock ? IconName.Lock : IconName.ArrowRight}
-          size={IconSize.Sm}
-          color={isInactive ? IconColor.IconMuted : IconColor.IconAlternative}
+          size={IconSize.Md}
+          color={isInactive ? IconColor.IconMuted : IconColor.IconDefault}
         />
       </Box>
     </TouchableOpacity>
@@ -208,18 +233,25 @@ const MembershipActionRow = ({
 const Membership = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { isGlassHeader } = useProHubDeviceProfile();
   const { top } = useSafeAreaInsets();
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
-  const plusPricing = useSelector(selectMoneyAccountPlusPricing);
   const membershipDetails = useMemo(
-    () => getMembershipDetails(subscription, plusPricing),
-    [plusPricing, subscription],
+    () => getMembershipDetails(subscription),
+    [subscription],
   );
+  const { amount: membershipValue } = useProHubTotalEarnings();
+  // Pro Hub already observes this query. Reuse the cache and skip a second poll.
+  const { ratePercentFormatted } = useMoneyPremiumVaultRate({
+    refetchInterval: false,
+  });
+  const resumeSheetApy = ratePercentFormatted ?? MISSING_PREMIUM_APY;
   const {
     resumeMembership,
     isResuming,
     errorMessage: resumeErrorMessage,
+    isResumedSheetVisible,
+    dismissResumedSheet,
   } = useResumeMembership();
   const {
     openInvoices,
@@ -241,28 +273,13 @@ const Membership = () => {
     void openInvoices();
   }, [openInvoices]);
 
+  const handleWithdrawFromContract = useCallback(() => {
+    // Withdrawal flow is not implemented yet.
+  }, []);
+
   const handleCancelMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.CANCEL_MEMBERSHIP);
   }, [navigation]);
-
-  // Live regions miss users whose focus stays on the row. Announce the
-  // in-flight and failure states so VoiceOver and TalkBack hear them
-  // (WCAG 4.1.3 status messages, 3.3.1 error identification).
-  useEffect(() => {
-    if (!isResuming) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(
-      strings('pro_hub.membership.resume_in_progress'),
-    );
-  }, [isResuming]);
-
-  useEffect(() => {
-    if (!resumeErrorMessage) {
-      return;
-    }
-    AccessibilityInfo.announceForAccessibility(resumeErrorMessage);
-  }, [resumeErrorMessage]);
 
   useEffect(() => {
     if (!isOpeningInvoices) {
@@ -288,170 +305,120 @@ const Membership = () => {
       <HeaderBaseGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        twClassName="px-4"
+        className="px-4"
         startButtonIconProps={{
           iconName: IconName.ArrowLeft,
           onPress: handleBack,
           accessibilityLabel: strings('navigation.back'),
           testID: MembershipTestIds.BACK_BUTTON,
         }}
-      />
+        textProps={{ testID: MembershipTestIds.HEADER_TITLE }}
+      >
+        {strings('pro_hub.membership.header_title')}
+      </HeaderBaseGlass>
 
       <ScrollView
-        contentContainerStyle={tw.style('px-4 pt-2 pb-10')}
+        contentContainerStyle={tw.style('px-4 pt-6 pb-10')}
         showsVerticalScrollIndicator={false}
       >
-        {/* Title */}
-        <Text
-          variant={TextVariant.HeadingMd}
-          fontWeight={FontWeight.Bold}
-          color={TextColor.TextDefault}
-          testID={MembershipTestIds.TITLE}
-          className="mb-2"
-        >
-          {strings('pro_hub.membership.title')}
-        </Text>
-
-        {/* ── Stats ─────────────────────────────────────────────────────── */}
+        {/* ── Your plan ─────────────────────────────────────────────────── */}
         <Box testID={MembershipTestIds.STATS_SECTION}>
+          <SectionHeading testID={MembershipTestIds.TITLE}>
+            {strings('pro_hub.membership.title')}
+          </SectionHeading>
+          <InfoRow
+            label={strings('pro_hub.membership.status')}
+            value={membershipDetails.status}
+            testID={MembershipTestIds.STATUS_ROW}
+          />
           <InfoRow
             label={strings('pro_hub.membership.plan')}
             value={membershipDetails.plan}
             testID={MembershipTestIds.PLAN_ROW}
           />
           <InfoRow
-            label={strings('pro_hub.membership.lifetime_earnings')}
-            value={membershipDetails.lifetimeEarnings}
+            label={strings('pro_hub.membership.membership_value')}
+            value={membershipValue}
+            valueColor={
+              hasPositiveEarnings(membershipValue)
+                ? TextColor.SuccessDefault
+                : TextColor.TextDefault
+            }
             testID={MembershipTestIds.LIFETIME_EARNINGS_ROW}
           />
         </Box>
 
-        <SectionDivider />
+        <SectionDivider className="-mx-4" />
 
         {/* ── Payment details ───────────────────────────────────────────── */}
         <Box testID={MembershipTestIds.PAYMENT_SECTION}>
-          <Text
-            variant={TextVariant.HeadingMd}
-            fontWeight={FontWeight.Bold}
-            color={TextColor.TextDefault}
-            className="mb-2"
-          >
+          <SectionHeading>
             {strings('pro_hub.membership.payment_details')}
-          </Text>
+          </SectionHeading>
 
-          <Box>
-            {/* Total row — strikethrough original + discounted price */}
+          <InfoRow
+            label={strings('pro_hub.membership.total')}
+            value={membershipDetails.total}
+            testID={MembershipTestIds.TOTAL_ROW}
+          />
+
+          {/* Paying with */}
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            justifyContent={BoxJustifyContent.Between}
+            testID={MembershipTestIds.PAYING_WITH_ROW}
+            className="py-4"
+          >
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.TextAlternative}
+              fontWeight={FontWeight.Medium}
+            >
+              {strings('pro_hub.membership.paying_with')}
+            </Text>
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.Between}
-              testID={MembershipTestIds.TOTAL_ROW}
-              className="py-4"
+              className="gap-x-2"
             >
+              {showMoneyAccountIcon ? (
+                <MoneyLogo
+                  width={24}
+                  height={24}
+                  name="MoneyLogo"
+                  testID={MembershipTestIds.PAYING_WITH_MONEY_ICON}
+                />
+              ) : null}
               <Text
                 variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={TextColor.TextAlternative}
+                fontWeight={
+                  showMoneyAccountIcon ? FontWeight.Regular : FontWeight.Medium
+                }
+                color={TextColor.TextDefault}
               >
-                {strings('pro_hub.membership.total')}
+                {membershipDetails.payingWith}
               </Text>
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Center}
-                className="flex-wrap gap-x-1"
-              >
-                {membershipDetails.totalOriginal ? (
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    color={TextColor.TextAlternative}
-                    className="line-through"
-                  >
-                    {membershipDetails.totalOriginal}
-                  </Text>
-                ) : null}
-                <Text
-                  variant={TextVariant.BodyMd}
-                  fontWeight={FontWeight.Medium}
-                  color={TextColor.TextDefault}
-                >
-                  {membershipDetails.total}
-                </Text>
-                {membershipDetails.savingsNote ? (
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    color={TextColor.TextAlternative}
-                  >
-                    {`(${membershipDetails.savingsNote})`}
-                  </Text>
-                ) : null}
-              </Box>
             </Box>
-
-            {/* Paying with */}
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.Between}
-              testID={MembershipTestIds.PAYING_WITH_ROW}
-              className="py-4"
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-                fontWeight={FontWeight.Medium}
-              >
-                {strings('pro_hub.membership.paying_with')}
-              </Text>
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Center}
-                className="gap-x-2"
-              >
-                {showMoneyAccountIcon ? (
-                  <Box
-                    testID={MembershipTestIds.PAYING_WITH_MONEY_ICON}
-                    className="flex size-5 items-center justify-center rounded-lg bg-accent04-light"
-                  >
-                    <Icon
-                      name={IconName.AttachMoney}
-                      size={IconSize.Sm}
-                      twClassName="text-accent04-dark font-bold"
-                    />
-                  </Box>
-                ) : null}
-                <Text
-                  variant={TextVariant.BodyMd}
-                  fontWeight={FontWeight.Medium}
-                  color={TextColor.TextDefault}
-                >
-                  {membershipDetails.payingWith}
-                </Text>
-              </Box>
-            </Box>
-
-            <InfoRow
-              label={strings(getRenewalRowLabelKey(subscription))}
-              value={membershipDetails.renewsOn}
-              testID={MembershipTestIds.RENEWS_ON_ROW}
-            />
           </Box>
+
+          <InfoRow
+            label={strings(getRenewalRowLabelKey(subscription))}
+            value={membershipDetails.renewsOn}
+            testID={MembershipTestIds.RENEWS_ON_ROW}
+          />
         </Box>
 
-        <SectionDivider />
+        <SectionDivider className="-mx-4" />
 
         {/* ── Manage ───────────────────────────────────────────────────────── */}
         <Box
           testID={MembershipTestIds.MANAGE_SECTION}
           className="flex flex-col"
         >
-          <Text
-            variant={TextVariant.HeadingMd}
-            fontWeight={FontWeight.Bold}
-            color={TextColor.TextDefault}
-            className="mb-2"
-          >
+          <SectionHeading>
             {strings('pro_hub.membership.manage')}
-          </Text>
+          </SectionHeading>
           <ManageRow
             label={strings('pro_hub.membership.invoices')}
             onPress={handleInvoices}
@@ -470,6 +437,14 @@ const Membership = () => {
               {invoicesErrorMessage}
             </Text>
           ) : null}
+          <ManageRow
+            label={strings('pro_hub.membership.withdraw_from_contract')}
+            description={strings(
+              'pro_hub.membership.withdraw_from_contract_description',
+            )}
+            onPress={handleWithdrawFromContract}
+            testID={MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW}
+          />
           <MembershipActionRow
             action={manageAction}
             isResuming={isResuming}
@@ -489,6 +464,13 @@ const Membership = () => {
           ) : null}
         </Box>
       </ScrollView>
+      {isResumedSheetVisible && (
+        <ResumeMembershipSheet
+          apy={resumeSheetApy}
+          rate={MUSD_BACK_RATE_LABEL}
+          onClose={dismissResumedSheet}
+        />
+      )}
     </View>
   );
 };

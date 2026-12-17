@@ -359,6 +359,57 @@ describe('QuickBuyRoot', () => {
     expect(storedKeyboardAvoidingViewEnabled).toBe(false);
   });
 
+  it.each([true, false])(
+    'replaces the skeleton once when the opening animation reports finished=%s',
+    async (finished) => {
+      const designSystem = jest.requireMock<
+        typeof import('@metamask/design-system-react-native')
+      >('@metamask/design-system-react-native');
+      const { BottomSheet } = jest.requireActual<typeof designSystem>(
+        '@metamask/design-system-react-native',
+      );
+      const reanimated = jest.requireMock<
+        typeof import('react-native-reanimated')
+      >('react-native-reanimated');
+      const sheet = jest.replaceProperty(
+        designSystem,
+        'BottomSheet',
+        BottomSheet,
+      );
+      const timing = jest.spyOn(reanimated, 'withTiming');
+      try {
+        renderWithProvider(
+          <QuickBuyRoot
+            isVisible
+            target={{
+              chain: 'eip155:1',
+              tokenAddress: '0x0000000000000000000000000000000000000000',
+              tokenSymbol: 'ETH',
+              tokenName: 'Ether',
+            }}
+            onClose={jest.fn()}
+            analyticsContext={sheetAnalyticsContext}
+          />,
+        );
+        // A drag can cancel the first timing animation and still settle the sheet open.
+        timing.mockImplementationOnce((value, _config, complete) => {
+          complete?.(finished);
+          return value;
+        });
+        fireEvent(screen.getByTestId('mock-skeleton'), 'layout', {
+          nativeEvent: { layout: { height: 600 } },
+        });
+
+        await screen.findByTestId('mock-amount-section');
+        expect(screen.queryByTestId('mock-skeleton')).toBeNull();
+        expect(mockTrack).toHaveBeenCalledTimes(1);
+      } finally {
+        timing.mockRestore();
+        sheet.restore();
+      }
+    },
+  );
+
   it('renders default AmountScreen content when no children are passed', () => {
     renderWithProvider(
       <QuickBuyRoot

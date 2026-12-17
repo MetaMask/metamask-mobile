@@ -29,7 +29,7 @@ export function StepDot({
   return (
     <Box
       testID={testID}
-      twClassName={`w-2 h-2 rounded-full ${DOT_CLASS_BY_STATUS[status]}`}
+      className={`size-2 rounded-full ${DOT_CLASS_BY_STATUS[status]}`}
     />
   );
 }

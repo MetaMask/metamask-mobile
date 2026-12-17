@@ -60,6 +60,7 @@ describe('PerpsPostToFeedButton', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       position: socialPosition,
       entryPoint: 'perps',
+      postTrigger: 'position_card_post_button',
     });
     expect(mockTrack).toHaveBeenCalledWith(
       MetaMetricsEvents.PERPS_UI_INTERACTION,
@@ -68,6 +69,7 @@ describe('PerpsPostToFeedButton', () => {
           PERPS_SHARE_POSITION_INTERACTION_TYPE.POST_TO_METAMASK,
         [PERPS_EVENT_PROPERTY.ASSET]: 'BTC',
         [PERPS_EVENT_PROPERTY.DIRECTION]: PERPS_EVENT_VALUE.DIRECTION.SHORT,
+        [PERPS_EVENT_PROPERTY.SOURCE]: 'position_card_post_button',
       },
     );
   });

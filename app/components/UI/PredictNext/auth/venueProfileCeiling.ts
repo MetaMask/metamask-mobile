@@ -5,12 +5,17 @@ import type {
 } from './signing/profileSchema';
 import {
   SUPPORTED_DSL,
-  VENUE_PROFILE_ID,
+  VENUE_SIGNING_LANES,
   type VenueIntentName,
 } from './venueProfileContract';
 
 const VENUE_ID = 'kalshi';
 const API_PREFIX = '/trade-api/';
+const V1_AUTHORITY_BY_PROFILE_ID: Readonly<Record<string, string>> = {
+  [VENUE_SIGNING_LANES.demo.v1ProfileId]: VENUE_SIGNING_LANES.demo.v1Authority,
+  [VENUE_SIGNING_LANES.production.v1ProfileId]:
+    VENUE_SIGNING_LANES.production.v1Authority,
+};
 const ORDER_INVARIANT = 'binary-limit-order-v1';
 const KNOWN_INTENTS: readonly VenueIntentName[] = [
   'order.place',
@@ -23,6 +28,23 @@ const INTENT_PATHS: Readonly<Record<VenueIntentName, string>> = {
   'account.activate': '/trade-api/v2/isv/wallet/register',
   'funding.deposit': '/trade-api/v2/isv/deposit/crypto-addresses',
 };
+
+/** The `create_order.count` minimums this build renders and confirms: one
+ * contract and 0.01 contracts. Both allow hundredths. Only the lower
+ * minimum lets a fractional Position below one contract be sold. The
+ * production v1 profile pins the venue's 0.01 granularity; demo keeps both
+ * minimums so the proposed v2 profile (PRED-1664) remains admissible. */
+const ORDER_COUNT_MINIMUMS_BY_PROFILE_ID: Readonly<
+  Record<string, readonly string[]>
+> = {
+  [VENUE_SIGNING_LANES.demo.v1ProfileId]: ['1', '0.01'],
+  [VENUE_SIGNING_LANES.production.v1ProfileId]: ['0.01'],
+};
+
+const orderCountSource = (min: string): Source => ({
+  value: 'count',
+  shape: { kind: 'decimal', scale: 2, min },
+});
 
 /** Exact body sources this build confirms and renders for each intent. A
  * profile may not redirect a confirmed figure to another input or value. */
@@ -48,10 +70,8 @@ const BODY_SOURCES: Readonly<Record<string, Readonly<Record<string, Source>>>> =
           },
         },
       },
-      count: {
-        value: 'count',
-        shape: { kind: 'decimal', scale: 2, min: '1' },
-      },
+      // Any minimum in ORDER_COUNT_MINIMUMS; see `matchesBodySource`.
+      count: orderCountSource('1'),
       price: {
         value: 'price',
         shape: { kind: 'decimal', scale: 4, min: '0.01', max: '0.99' },
@@ -196,9 +216,23 @@ const matchesValue = (actual: unknown, expected: unknown): boolean => {
   return actual === expected;
 };
 
+const matchesBodySource = (
+  intent: string,
+  key: string,
+  actual: unknown,
+  expected: Source,
+  profileId: string,
+): boolean =>
+  intent === 'order.place' && key === 'count'
+    ? (ORDER_COUNT_MINIMUMS_BY_PROFILE_ID[profileId] ?? []).some((min) =>
+        matchesValue(actual, orderCountSource(min)),
+      )
+    : matchesValue(actual, expected);
+
 const hasCanonicalBody = (
   payload: HttpRfc9421Payload,
   intent: string,
+  profileId: string,
 ): boolean => {
   const expected = BODY_SOURCES[intent];
   const fields = payload.body?.json;
@@ -211,7 +245,13 @@ const hasCanonicalBody = (
     fields.every(
       (field) =>
         Object.hasOwn(expected, field.key) &&
-        matchesValue(field.value, expected[field.key]),
+        matchesBodySource(
+          intent,
+          field.key,
+          field.value,
+          expected[field.key],
+          profileId,
+        ),
     ) &&
     // With equal counts and only known keys, this rejects duplicates too.
     keys.every((key) => fields.some((field) => field.key === key))
@@ -220,7 +260,11 @@ const hasCanonicalBody = (
 
 const hasCanonicalImplementation = (profile: SigningProfile): boolean => {
   const { id, params } = profile.implementation;
+  const authority = Object.hasOwn(V1_AUTHORITY_BY_PROFILE_ID, profile.id)
+    ? V1_AUTHORITY_BY_PROFILE_ID[profile.id]
+    : undefined;
   return (
+    authority !== undefined &&
     id === 'device-p256-rfc9421-v1' &&
     hasExactKeys(params, [
       'authority',
@@ -231,7 +275,7 @@ const hasCanonicalImplementation = (profile: SigningProfile): boolean => {
       'headers',
       'maxSignatures',
     ]) &&
-    params.authority === 'demo-api.kalshi.co' &&
+    params.authority === authority &&
     params.label === 'kalshi' &&
     params.tag === 'kalshi-device-request-v1' &&
     params.tokenScheme === 'Kalshi-A2T' &&
@@ -252,7 +296,7 @@ const hasCanonicalImplementation = (profile: SigningProfile): boolean => {
 export const applyVenueProfileCeiling = (
   profile: SigningProfile,
 ): VenueProfileCeilingResult => {
-  if (profile.id !== VENUE_PROFILE_ID) {
+  if (!Object.hasOwn(V1_AUTHORITY_BY_PROFILE_ID, profile.id)) {
     return { ok: false, reason: 'wrong_id' };
   }
   if (profile.venue !== VENUE_ID) {
@@ -293,7 +337,7 @@ export const applyVenueProfileCeiling = (
       return { ok: false, reason: 'invalid_sign_limit' };
     }
     if (
-      !hasCanonicalBody(payload, intent.id) ||
+      !hasCanonicalBody(payload, intent.id, profile.id) ||
       payload.body?.maxBytes !== contract.maxBytes
     ) {
       return { ok: false, reason: 'invalid_body_contract' };

@@ -16,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import {
   PERPS_CONSTANTS,
+  PERPS_DISPLAY_PRECISION,
   getPerpsDisplaySymbol,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
@@ -38,6 +39,54 @@ import { selectPerpsShowFullAssetNamesFlag } from '../../selectors/featureFlags'
 
 const titleStyle = { flexShrink: 1 };
 
+const PerpsMarketTitleEndAccessory = ({
+  showTypeTag,
+  maxLeverage,
+}: {
+  showTypeTag: boolean;
+  maxLeverage: string;
+}): React.JSX.Element =>
+  showTypeTag ? (
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      className="gap-1"
+    >
+      <Tag severity={TagSeverity.Neutral} className="self-center">
+        {strings('token_watchlist.perp_tag')}
+      </Tag>
+      <PerpsLeverage maxLeverage={maxLeverage} />
+    </Box>
+  ) : (
+    <PerpsLeverage maxLeverage={maxLeverage} />
+  );
+
+const PerpsMarketWatchlistButton = ({
+  market,
+  isWatchlisted,
+  onPress,
+}: {
+  market: PerpsMarketData;
+  isWatchlisted: boolean;
+  onPress: (market: PerpsMarketData) => void;
+}): React.JSX.Element => (
+  <ButtonIcon
+    iconName={isWatchlisted ? IconName.StarFilled : IconName.Star}
+    size={ButtonIconSize.Md}
+    onPress={() => onPress(market)}
+    accessibilityLabel={
+      isWatchlisted
+        ? strings('token_watchlist.remove_from_watchlist')
+        : strings('perps.market_details.add_to_watchlist')
+    }
+    testID={
+      isWatchlisted
+        ? getPerpsMarketRowItemSelector.removeButton(market.symbol)
+        : getPerpsMarketRowItemSelector.addButton(market.symbol)
+    }
+  />
+);
+
 const PerpsMarketRowItem = ({
   market,
   onPress,
@@ -52,7 +101,7 @@ const PerpsMarketRowItem = ({
   onAddPress,
   onWatchlistPress,
   isWatchlisted = false,
-  twClassName,
+  className,
   accessibilityActions,
   onAccessibilityAction,
 }: PerpsMarketRowItemProps): React.JSX.Element => {
@@ -98,6 +147,10 @@ const PerpsMarketRowItem = ({
     if (livePrice.percentChange24h) {
       const changePercent = parseFloat(livePrice.percentChange24h);
       updatedMarket.change24hPercent = formatPercentage(changePercent);
+      updatedMarket.numericValues = {
+        ...market.numericValues,
+        change24hPercent: changePercent,
+      };
 
       // If current price is P and change is x%, price 24h ago = P / (1 + x/100)
       const divisor = 1 + changePercent / 100;
@@ -165,7 +218,15 @@ const PerpsMarketRowItem = ({
     ? `${getDisplayValue} ${getMetricLabel}`
     : getDisplayValue;
 
-  const isPositiveChange = !displayMarket.change24h.startsWith('-');
+  // Colour follows the shown percent, from its numeric value: the formatted
+  // dollar change rounds a sub-cent loss to "+$0.00".
+  const change24hPercentValue = displayMarket.numericValues?.change24hPercent;
+  const isPositiveChange =
+    change24hPercentValue === undefined
+      ? !displayMarket.change24h.startsWith('-')
+      : Number(
+          change24hPercentValue.toFixed(PERPS_DISPLAY_PRECISION.Percentage),
+        ) >= 0;
 
   const badgeType = getMarketBadgeType(displayMarket);
 
@@ -182,6 +243,7 @@ const PerpsMarketRowItem = ({
   const ticker = getPerpsDisplaySymbol(displayMarket.symbol);
 
   const description = displayText ? `${ticker} \u00B7 ${displayText}` : ticker;
+  const watchlistPressHandler = onWatchlistPress ?? onAddPress;
 
   return (
     <ListItem
@@ -211,20 +273,10 @@ const PerpsMarketRowItem = ({
         style: titleStyle,
       }}
       titleEndAccessory={
-        showTypeTag ? (
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            twClassName="gap-1"
-          >
-            <Tag severity={TagSeverity.Neutral} twClassName="self-center">
-              {strings('token_watchlist.perp_tag')}
-            </Tag>
-            <PerpsLeverage maxLeverage={displayMarket.maxLeverage} />
-          </Box>
-        ) : (
-          <PerpsLeverage maxLeverage={displayMarket.maxLeverage} />
-        )
+        <PerpsMarketTitleEndAccessory
+          showTypeTag={showTypeTag}
+          maxLeverage={displayMarket.maxLeverage}
+        />
       }
       description={description}
       descriptionProps={{
@@ -247,25 +299,17 @@ const PerpsMarketRowItem = ({
           : TextColor.ErrorDefault,
       }}
       endAccessory={
-        onWatchlistPress || onAddPress ? (
-          <ButtonIcon
-            iconName={isWatchlisted ? IconName.StarFilled : IconName.Star}
-            size={ButtonIconSize.Md}
-            onPress={() => (onWatchlistPress ?? onAddPress)?.(displayMarket)}
-            accessibilityLabel={
-              isWatchlisted
-                ? strings('token_watchlist.remove_from_watchlist')
-                : strings('perps.market_details.add_to_watchlist')
-            }
-            testID={getPerpsMarketRowItemSelector.addButton(
-              displayMarket.symbol,
-            )}
+        watchlistPressHandler ? (
+          <PerpsMarketWatchlistButton
+            market={displayMarket}
+            isWatchlisted={isWatchlisted}
+            onPress={watchlistPressHandler}
           />
         ) : undefined
       }
-      accessoryGap={onWatchlistPress || onAddPress ? 3 : undefined}
-      twClassName={
-        [compact ? 'py-2 min-h-0' : undefined, twClassName]
+      accessoryGap={watchlistPressHandler ? 3 : undefined}
+      className={
+        [compact ? 'py-2 min-h-0' : undefined, className]
           .filter(Boolean)
           .join(' ') || undefined
       }

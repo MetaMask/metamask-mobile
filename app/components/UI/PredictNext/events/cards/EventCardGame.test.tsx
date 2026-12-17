@@ -22,6 +22,8 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
+import kalshiTennisMatch from '../../contracts/v1/fixtures/kalshi-tennis-match.json';
+import { parsePredictEvent } from '../../contracts/v1/marketData';
 import { EventCardGame } from './EventCardGame';
 
 const createOutcome = (
@@ -241,6 +243,47 @@ describe('EventCardGame', () => {
       ).not.toBeOnTheScreen();
     });
 
+    it('keeps a long period whole and the scores wide enough for three digits', () => {
+      const event = createEvent();
+      const game = getGame(event);
+      game.period = 'End of 4th Quarter';
+      game.clock = '0:00';
+      game.score = { away: '112', home: '98' };
+
+      renderCard(event, { ...variantProps, onOrder: jest.fn() });
+
+      // One Text for period and clock: the reader gets the whole period, never
+      // a truncated "End of 4th…".
+      const period = screen.getByText('End of 4th Quarter 0:00');
+      expect(period).toBeOnTheScreen();
+      expect(period.props.numberOfLines).toBe(1);
+      expect(period).toHaveStyle({
+        color: lightTheme.colors.error.default,
+        fontSize: 12,
+        lineHeight: 20,
+      });
+
+      // A 32px floor with tabular digits holds a three-digit score, so two- and
+      // three-digit scores share one column and never reach the label or pill.
+      const awayScore = screen.getByTestId(
+        'predict-next-game-score-game-event-away',
+      );
+      expect(awayScore).toHaveTextContent('112');
+      expect(awayScore).toHaveStyle({
+        minWidth: 32,
+        textAlign: 'right',
+        fontVariant: ['tabular-nums'],
+      });
+      const homeScore = screen.getByTestId(
+        'predict-next-game-score-game-event-home',
+      );
+      expect(homeScore).toHaveTextContent('98');
+      expect(homeScore).toHaveStyle({
+        minWidth: 32,
+        fontVariant: ['tabular-nums'],
+      });
+    });
+
     it('renders competition without a leading bullet when a live game has no period or clock', () => {
       const event = createEvent();
       const game = getGame(event);
@@ -391,7 +434,7 @@ describe('EventCardGame', () => {
       expect(awayScore).toHaveStyle({
         fontSize: 16,
         lineHeight: 24,
-        minWidth: 24,
+        minWidth: 32,
         color: lightTheme.colors.text.default,
       });
 
@@ -458,7 +501,7 @@ describe('EventCardGame', () => {
           'predict-next-game-score-spacer-game-event-draw',
           HIDDEN,
         ),
-      ).toHaveStyle({ minWidth: 24 });
+      ).toHaveStyle({ minWidth: 32 });
       expect(
         screen.getByTestId('predict-next-game-bar-game-event-draw'),
       ).toHaveStyle({ width: '25%', height: 2, borderRadius: 9999 });
@@ -577,6 +620,27 @@ describe('EventCardGame', () => {
       ).not.toBeOnTheScreen();
       fireEvent.press(awayPill);
       expect(onOrder).not.toHaveBeenCalled();
+    });
+
+    it('shows read-only pill with green tone on inactive market', () => {
+      const event = createEvent({
+        markets: [
+          createMarket('away', 'away', '0.47', 'inactive'),
+          createMarket('home', 'home', '0.53'),
+        ],
+      });
+
+      renderCard(event, { ...variantProps, onOrder: jest.fn() });
+
+      const awayPill = screen.getByTestId(
+        'predict-next-game-quote-game-event-away',
+      );
+      expect(awayPill).toHaveStyle({
+        borderColor: lightTheme.colors.success.muted,
+      });
+      expect(within(awayPill).getByText('47%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
     });
 
     it('shows non-interactive percentage pills when no order handler is provided', () => {
@@ -1014,6 +1078,104 @@ describe('EventCardGame', () => {
       fireEvent.press(away);
 
       expect(onOrder).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tennis match', () => {
+    const tennisMatch = parsePredictEvent(kalshiTennisMatch);
+    const flagStyle = (selection: 'home' | 'away') =>
+      screen.getByTestId(
+        `predict-next-game-logo-${tennisMatch.id}-${selection}`,
+        HIDDEN,
+      );
+
+    it.each(['compact', 'featured'] as const)(
+      'lists each Player by full name with a round flag (%s)',
+      (variant) => {
+        renderCard(tennisMatch, { variant });
+
+        const away = screen.getByTestId(
+          `predict-next-game-team-label-${tennisMatch.id}-away`,
+        );
+        expect(away).toHaveTextContent('Maximilian Jones-Fernández');
+        expect(
+          screen.getByTestId(
+            `predict-next-game-team-label-${tennisMatch.id}-home`,
+          ),
+        ).toHaveTextContent('Alexander Smith');
+        expect(flagStyle('home').props.contentFit).toBe('cover');
+        expect(flagStyle('away').props.contentFit).toBe('cover');
+      },
+    );
+
+    it('lists the first Player first', () => {
+      renderCard(tennisMatch);
+
+      expect(
+        renderedSelections(`predict-next-game-team-${tennisMatch.id}`),
+      ).toEqual(['home', 'away']);
+    });
+
+    it('shows the games of each set, not sets won, while live', () => {
+      renderCard(tennisMatch);
+
+      const setText = (selection: 'home' | 'away', index: number) =>
+        screen.getByTestId(
+          `predict-next-game-score-${tennisMatch.id}-${selection}-set-${index}`,
+        );
+      expect(setText('home', 0)).toHaveTextContent('7');
+      expect(setText('home', 1)).toHaveTextContent('3');
+      expect(setText('home', 2)).toHaveTextContent('2');
+      expect(setText('away', 1)).toHaveTextContent('6');
+      expect(
+        screen.getByTestId(`predict-next-game-score-${tennisMatch.id}-home`),
+      ).not.toHaveTextContent(/^1$/u);
+    });
+
+    it('marks a won set and mutes a lost or running one', () => {
+      renderCard(tennisMatch);
+
+      const setText = (index: number) =>
+        screen.getByTestId(
+          `predict-next-game-score-${tennisMatch.id}-home-set-${index}`,
+        );
+      expect(setText(0)).toHaveStyle({
+        color: lightTheme.colors.text.default,
+      });
+      expect(setText(1)).toHaveStyle({
+        color: lightTheme.colors.text.alternative,
+      });
+    });
+
+    it('shows no score before the first set', () => {
+      const scheduled = parsePredictEvent({
+        ...kalshiTennisMatch,
+        sports: {
+          ...kalshiTennisMatch.sports,
+          game: {
+            ...kalshiTennisMatch.sports.game,
+            status: 'scheduled',
+            score: undefined,
+            tennis: { sets: [] },
+          },
+        },
+      });
+      renderCard(scheduled);
+
+      expect(
+        screen.queryByTestId(`predict-next-game-score-${scheduled.id}-home`),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows each Player with a flag and abbreviation on the small card', () => {
+      renderCard(tennisMatch, { variant: 'small' });
+
+      expect(
+        screen.getByTestId(
+          `predict-next-game-team-label-${tennisMatch.id}-home`,
+        ),
+      ).toHaveTextContent('SMI');
+      expect(flagStyle('home').props.contentFit).toBe('cover');
     });
   });
 });

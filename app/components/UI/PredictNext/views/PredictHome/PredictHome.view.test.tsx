@@ -1,5 +1,9 @@
 import '../../../../../../tests/component-view/mocks';
-import { renderPredictNext } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  renderPredictNext,
+  mockPayDepositLaunch,
+  waitForDepositSheetClosed,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import {
   createComponentViewQueryClient,
   getRouteProbeTestId,
@@ -16,10 +20,10 @@ import { lightTheme } from '@metamask/design-tokens';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import Engine from '../../../../../core/Engine';
+import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import Routes from '../../../../../constants/navigation/Routes';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { formatGameStartShort } from '../../events/game';
-import { KalshiDebugTestIds } from '../../onboarding/KalshiDebugPanel';
 import { PredictVenueSelectorTestIds } from '../../venueSelection';
 import { PredictHomeTestIds } from './PredictHome.testIds';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
@@ -36,7 +40,17 @@ import cancelledDeposit from '../../contracts/v1/fixtures/funding-contract/cance
 import creditedDeposit from '../../contracts/v1/fixtures/funding-contract/credited.json';
 import needsReviewDeposit from '../../contracts/v1/fixtures/funding-contract/needs-review.json';
 import transferReportedDeposit from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
-import { makeFailedDeposit } from '../../funding/deposit/testUtils';
+import {
+  DEFAULT_DEPOSIT_TX_HASH,
+  makeDepositTransferTx,
+  makeFailedDeposit,
+} from '../../funding/deposit/testUtils';
+import {
+  DEPOSIT_TEST_SUBJECT,
+  depositTestFeatureFlags,
+  signTestDeposit,
+} from '../../funding/deposit/depositSignature.testUtils';
+import { parsePredictDepositOperation } from '../../contracts/v1/funding';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
 import {
   clearAllSessionDepositTransfers,
@@ -48,6 +62,7 @@ import { POLYMARKET_STATIC_VENUE_CATALOG } from '../../config/venueCatalogs';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import type {
   PredictAmount,
+  PredictDecimal,
   PredictEntityId,
   PredictEvent,
   PredictFeedId,
@@ -55,6 +70,14 @@ import type {
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
+// eslint-disable-next-line import-x/no-namespace -- spy on named Home shell and card exports
+import * as PredictEventCardModule from '../../events/cards/PredictEventCard';
+// eslint-disable-next-line import-x/no-namespace -- spy on named game card projection export
+import * as GameCardProjectionModule from '../../events/cards/internal/createGameCardProjection';
+// eslint-disable-next-line import-x/no-namespace -- spy on named BalanceSummary export
+import * as BalanceSummaryModule from './internal/BalanceSummary';
+// eslint-disable-next-line import-x/no-namespace -- spy on named PortfolioActions export
+import * as PortfolioActionsModule from './internal/PortfolioActions';
 import {
   NCAA_FEED_SCREEN_ID,
   NFL_FEED_SCREEN_ID,
@@ -70,6 +93,7 @@ import {
   feedScreenTabLabels,
   makePredictNextEvent,
   makePredictNextGameEvent,
+  makePredictNextPosition,
   makePredictNextSummary,
   makePredictNextTrade,
   messengerCall,
@@ -80,6 +104,7 @@ import {
   PREDICT_NEXT_FEED_IDS,
   publishPredictNextDepositStatus,
   publishPredictNextGameLiveUpdate,
+  publishPredictNextQuoteUpdate,
   resetPredictNextCatalog,
   routePredictPortfolioServicesTo,
   waitForPredictFeedQueries,
@@ -92,6 +117,115 @@ const {
 } = PREDICT_NEXT_FEED_IDS;
 
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
+
+/** The zero-delay flush that yields the event loop between reads, so the real
+ * timer behind an awaited event can fire within one of them and React's act
+ * queue drains at each yield; a stalled worker slows the yield and delays the
+ * deadline's check, never firing the timer early. */
+const flushEventLoop = async (): Promise<void> => {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+};
+
+/** React reads this global to decide whether updates must run inside `act`;
+ * with it on, a timer's update is queued for the act scope instead of
+ * rendering. RTL's own waitFor and findBy suspend it for the duration of the
+ * wait (wrapAsync), so the helpers below do the same around their flush
+ * loops. */
+const reactActEnvironment = globalThis as unknown as Record<
+  string,
+  boolean | undefined
+>;
+
+const getReactActEnvironment = (): boolean =>
+  reactActEnvironment.IS_REACT_ACT_ENVIRONMENT === true;
+
+const setReactActEnvironment = (enabled: boolean): void => {
+  reactActEnvironment.IS_REACT_ACT_ENVIRONMENT = enabled;
+};
+
+/**
+ * Waits until `count()` passes the value captured at arming. The act
+ * environment is suspended for the wait (as RTL's own waitFor does), so the
+ * real timer behind the event can render and dispatch normally, and the event
+ * loop is flushed between reads so that timer can fire. `timeoutMs` is a hang
+ * alarm, not a budget: the flush loop, not the clock, drives the wait.
+ */
+const waitForPredictEvent = async (
+  count: () => number,
+  event: string,
+  timeoutMs = 15000,
+): Promise<void> => {
+  const baseline = count();
+  const previousActEnvironment = getReactActEnvironment();
+  setReactActEnvironment(false);
+  try {
+    const deadline = Date.now() + timeoutMs;
+    while (count() <= baseline && Date.now() < deadline) {
+      await flushEventLoop();
+    }
+  } finally {
+    setReactActEnvironment(previousActEnvironment);
+  }
+  if (count() <= baseline) {
+    throw new Error(
+      `Timed out after ${timeoutMs}ms waiting for a ${event}. Check that the action before this wait triggers it and that no await lands between it and this wait.`,
+    );
+  }
+  // The event fired outside act, so one act-wrapped flush commits the state
+  // change and its passive effects before the reads that follow.
+  await act(async () => {
+    await flushEventLoop();
+  });
+};
+
+/**
+ * Waits until the query matching `queryKey` (prefix match, as
+ * `QueryCache#findAll` does) has settled in `queryClient` — `status` is no
+ * longer `pending` and `fetchStatus` is `idle`. The act environment is
+ * suspended for the wait (as RTL's own waitFor does), so updates that start
+ * or settle the query render normally, and the event loop is flushed between
+ * reads. A settled query means its data reached the mounted observers; the
+ * final act flush commits the render that data drives before the test asserts
+ * synchronously, instead of racing a `findBy*` wall-clock budget against a
+ * cold or loaded Jest worker. `timeoutMs` is a hang alarm, not a budget.
+ */
+const waitForPredictQuerySettled = async (
+  queryClient: ReturnType<typeof createComponentViewQueryClient>,
+  queryKey: readonly unknown[],
+  timeoutMs = 15000,
+): Promise<void> => {
+  const queryCache = queryClient.getQueryCache();
+  const hasSettled = (): boolean =>
+    queryCache
+      .findAll({ queryKey })
+      .some(
+        ({ state }) =>
+          state.status !== 'pending' && state.fetchStatus === 'idle',
+      );
+
+  const previousActEnvironment = getReactActEnvironment();
+  setReactActEnvironment(false);
+  try {
+    const deadline = Date.now() + timeoutMs;
+    while (!hasSettled() && Date.now() < deadline) {
+      await flushEventLoop();
+    }
+  } finally {
+    setReactActEnvironment(previousActEnvironment);
+  }
+  if (!hasSettled()) {
+    throw new Error(
+      `Timed out after ${timeoutMs}ms waiting for the query ${queryKey.join(':')} to settle. Check that the action before this wait triggers it and that no await lands between it and this wait.`,
+    );
+  }
+  // One act-wrapped flush commits the render the settled data drives before
+  // the synchronous reads that follow.
+  await act(async () => {
+    await flushEventLoop();
+  });
+};
 
 /** The pagination dots are hidden from screen readers. */
 const HIDDEN = { includeHiddenElements: true };
@@ -176,13 +310,25 @@ describe('PredictHome', () => {
     onlineManager.setOnline(true);
   });
 
-  it('loads and rounds the available Balance without blocking Feeds', async () => {
+  it('loads the portfolio value, with no PnL line without open Positions, without blocking Feeds', async () => {
     const view = renderPredictNext();
 
     expect(
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-    ).toHaveTextContent('$123.13');
-    expect(view.getByText('Available balance')).toBeOnTheScreen();
+    ).toHaveTextContent('$168.13');
+    expect(
+      view.getByLabelText(
+        strings('predict_next.portfolio.value_accessibility', {
+          value: '$168.13',
+        }),
+      ),
+    ).toBe(view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT));
+    expect(
+      view.queryByTestId(PredictHomeTestIds.BALANCE_PNL),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.queryByText(strings('predict_next.available_balance')),
+    ).not.toBeOnTheScreen();
     expect(
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
     ).toBeOnTheScreen();
@@ -194,7 +340,7 @@ describe('PredictHome', () => {
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
     fireEvent(view.getByTestId(PredictHomeTestIds.TITLE_SECTION), 'layout', {
-      nativeEvent: { layout: { height: 48 } },
+      nativeEvent: { layout: { height: 68 } },
     });
 
     expect(view.getByTestId(PredictHomeTestIds.HEADER_TITLE)).toBeOnTheScreen();
@@ -204,45 +350,15 @@ describe('PredictHome', () => {
     expect(view.getAllByText('Predictions').length).toBeGreaterThan(1);
   });
 
-  it('shows the user debug control on a development build with Kalshi on', async () => {
+  it('hides the vertical scroll indicator on the Home scroll', async () => {
     const view = renderPredictNext();
 
-    expect(await view.findByTestId(KalshiDebugTestIds.OPEN)).toBeOnTheScreen();
-  });
+    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
-  it('hides the user debug control when Kalshi authentication is off', async () => {
-    const view = renderPredictNext(false, {
-      remoteFeatureFlags: {
-        predictConfig: {
-          enabled: true,
-          venues: {
-            polymarket: { enabled: false },
-            kalshi: { enabled: false },
-          },
-          venueSelection: { enabled: false },
-        },
-      },
-    });
-
-    await view.findByTestId(PredictHomeTestIds.HOME);
-
-    expect(view.queryByTestId(KalshiDebugTestIds.OPEN)).not.toBeOnTheScreen();
-  });
-
-  it('hides the user debug control on a release build', async () => {
-    const devGlobal = globalThis as { __DEV__?: boolean };
-    const originalDev = devGlobal.__DEV__;
-    devGlobal.__DEV__ = false;
-
-    try {
-      const view = renderPredictNext();
-
-      await view.findByTestId(PredictHomeTestIds.HOME);
-
-      expect(view.queryByTestId(KalshiDebugTestIds.OPEN)).not.toBeOnTheScreen();
-    } finally {
-      devGlobal.__DEV__ = originalDev;
-    }
+    expect(
+      view.getByTestId(PredictHomeTestIds.SCROLL).props
+        .showsVerticalScrollIndicator,
+    ).toBe(false);
   });
 
   describe('glass header', () => {
@@ -270,6 +386,28 @@ describe('PredictHome', () => {
       netInfoMock.__resetMockNetInfo();
     });
 
+    it.each([
+      { enabled: true, offline: false, variant: 'glass' },
+      { enabled: false, offline: false, variant: 'standard' },
+      { enabled: true, offline: true, variant: 'standard' },
+    ])(
+      'keeps portfolio tiles $variant with brand refresh enabled=$enabled and offline=$offline',
+      async ({ enabled, offline, variant }) => {
+        if (offline) {
+          netInfoMock.__resetMockNetInfo();
+        }
+        const actions = jest.spyOn(PortfolioActionsModule, 'PortfolioActions');
+        const view = renderPredictNext(false, {
+          remoteFeatureFlags: {
+            predictBrandRefresh: { enabled, minimumVersion: '0.0.0' },
+          },
+        });
+        await view.findByTestId(PredictHomeTestIds.POSITIONS);
+
+        expect(actions.mock.calls.at(-1)?.[0].variant).toBe(variant);
+      },
+    );
+
     it('floats the header over the content when the Predict brand refresh is on', async () => {
       const view = renderPredictNext(false, {
         remoteFeatureFlags: BRAND_REFRESH,
@@ -282,7 +420,8 @@ describe('PredictHome', () => {
           .paddingTop,
       ).toBeGreaterThan(0);
 
-      fireEvent.press(view.getByTestId(PredictHomeTestIds.SEARCH));
+      // Search is gated on the Venue catalog read; press it once it renders.
+      fireEvent.press(await view.findByTestId(PredictHomeTestIds.SEARCH));
 
       expect(
         await view.findByTestId(PredictSearchScreenTestIds.VIEW),
@@ -294,6 +433,8 @@ describe('PredictHome', () => {
         remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
       });
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+      // Search is gated on the Venue catalog read.
+      await view.findByTestId(PredictHomeTestIds.SEARCH);
 
       expect(
         headerActions(view)
@@ -303,6 +444,9 @@ describe('PredictHome', () => {
         PredictVenueSelectorTestIds.BUTTON,
         PredictHomeTestIds.SEARCH,
       ]);
+      for (const button of headerActions(view).getAllByRole('button')) {
+        expect(button).toHaveProp('hitSlop', { top: 4, bottom: 4 });
+      }
       expect(
         headerActions(view).getByLabelText(
           strings('predict_next.venue_selector.button_label'),
@@ -340,8 +484,9 @@ describe('PredictHome', () => {
           view.queryByTestId(PredictVenueSelectorTestIds.SHEET),
         ).not.toBeOnTheScreen(),
       );
+      // Search is gated on the Venue catalog read; await it before pressing.
       fireEvent.press(
-        headerActions(view).getByTestId(PredictHomeTestIds.SEARCH),
+        await headerActions(view).findByTestId(PredictHomeTestIds.SEARCH),
       );
 
       expect(
@@ -364,6 +509,13 @@ describe('PredictHome', () => {
           .getAllByRole('button')
           .map((button) => button.props.testID),
       ).toEqual([PredictVenueSelectorTestIds.BUTTON]);
+      await waitFor(() => {
+        const capsule = view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS);
+        expect(capsule).toHaveStyle({ width: 40, height: 40 });
+        expect(
+          within(capsule).getByTestId(PredictVenueSelectorTestIds.BUTTON),
+        ).toHaveProp('hitSlop', 4);
+      });
       expect(
         view.queryByTestId(PredictHomeTestIds.SEARCH),
       ).not.toBeOnTheScreen();
@@ -382,23 +534,6 @@ describe('PredictHome', () => {
       expect(
         view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
       ).not.toBeOnTheScreen();
-    });
-
-    it('keeps the debug control out of the header on a development build', async () => {
-      const view = renderPredictNext(false, {
-        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
-      });
-
-      const debugControl = await view.findByTestId(KalshiDebugTestIds.OPEN);
-
-      expect(
-        headerActions(view).queryByTestId(KalshiDebugTestIds.OPEN),
-      ).not.toBeOnTheScreen();
-      expect(
-        within(view.getByTestId(PredictHomeTestIds.SCROLL)).getByTestId(
-          KalshiDebugTestIds.OPEN,
-        ),
-      ).toBe(debugControl);
     });
 
     it('keeps the plain header while the device is offline', async () => {
@@ -426,31 +561,31 @@ describe('PredictHome', () => {
         remoteFeatureFlags: BRAND_REFRESH,
       });
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+      await view.findByTestId(PredictHomeTestIds.SEARCH);
 
       expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
-      expect(
-        view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS),
-      ).toBeOnTheScreen();
+      await waitFor(() => {
+        const capsule = view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS);
+        expect(capsule).toHaveStyle({ width: 40, height: 40 });
+        expect(
+          within(capsule).getByTestId(PredictHomeTestIds.SEARCH),
+        ).toHaveProp('hitSlop', 4);
+      });
     });
 
-    it('keeps the solid header with plain icons when the Predict brand refresh is off', async () => {
+    it('groups both actions in glass without the Predict brand refresh', async () => {
       const view = renderPredictNext(false, {
         remoteFeatureFlags: BOTH_VENUES,
       });
-      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+      await view.findByTestId(PredictHomeTestIds.SEARCH);
 
-      expect(view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeNull();
+      expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
       expect(
-        view.getByTestId(PredictHomeTestIds.SCROLL).props.contentContainerStyle
-          .paddingTop,
-      ).toBe(0);
-      expect(
-        view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
-      ).not.toBeOnTheScreen();
-      expect(
-        view.getByTestId(PredictVenueSelectorTestIds.BUTTON),
+        headerActions(view).getByTestId(PredictVenueSelectorTestIds.BUTTON),
       ).toBeOnTheScreen();
-      expect(view.getByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
+      expect(
+        headerActions(view).getByTestId(PredictHomeTestIds.SEARCH),
+      ).toBeOnTheScreen();
     });
   });
 
@@ -488,10 +623,16 @@ describe('PredictHome', () => {
   it('offers Add funds and Withdraw where the Venue lists them', async () => {
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+    // Add funds and Withdraw are gated on the Venue catalog read; await both
+    // before the order assert.
+    expect(
+      await view.findByTestId(PredictHomeTestIds.ADD_FUNDS),
+    ).toBeOnTheScreen();
+    expect(
+      await view.findByTestId(PredictHomeTestIds.WITHDRAW),
+    ).toBeOnTheScreen();
 
     expect(view.getByTestId(PredictHomeTestIds.POSITIONS)).toBeOnTheScreen();
-    expect(view.getByTestId(PredictHomeTestIds.ADD_FUNDS)).toBeOnTheScreen();
-    expect(view.getByTestId(PredictHomeTestIds.WITHDRAW)).toBeOnTheScreen();
     expect(portfolioActionOrder(view)).toEqual([
       PredictHomeTestIds.POSITIONS,
       PredictHomeTestIds.ADD_FUNDS,
@@ -523,11 +664,15 @@ describe('PredictHome', () => {
     });
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+    // Withdraw is gated on the Venue catalog read; await it before the
+    // action-order asserts.
+    expect(
+      await view.findByTestId(PredictHomeTestIds.WITHDRAW),
+    ).toBeOnTheScreen();
 
     expect(
       view.queryByTestId(PredictHomeTestIds.ADD_FUNDS),
     ).not.toBeOnTheScreen();
-    expect(view.getByTestId(PredictHomeTestIds.WITHDRAW)).toBeOnTheScreen();
     expect(portfolioActionOrder(view)).toEqual([
       PredictHomeTestIds.POSITIONS,
       PredictHomeTestIds.WITHDRAW,
@@ -547,7 +692,11 @@ describe('PredictHome', () => {
       ),
     ).toBeOnTheScreen();
     expect(view.getByTestId(PredictHomeTestIds.POSITIONS)).toBeOnTheScreen();
-    expect(view.getByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
+    // Search is gated on the Venue catalog read; await it before the
+    // presence and absence asserts.
+    expect(
+      await view.findByTestId(PredictHomeTestIds.SEARCH),
+    ).toBeOnTheScreen();
     expect(
       view.queryByTestId(PredictHomeTestIds.ADD_FUNDS),
     ).not.toBeOnTheScreen();
@@ -558,20 +707,25 @@ describe('PredictHome', () => {
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
-    fireEvent.press(view.getByTestId(PredictHomeTestIds.WITHDRAW));
+    fireEvent.press(await view.findByTestId(PredictHomeTestIds.WITHDRAW));
 
     expect(
       await view.findByTestId(PredictWithdrawFlowTestIds.SCREEN),
     ).toBeOnTheScreen();
   });
 
-  it('opens the Kalshi deposit from Add funds when the Kalshi catalog includes deposit', async () => {
+  it('opens the deposit screen from Add funds when the wallet has no network for the deposit chain', async () => {
     configurePredictNextCatalog({
       ...KALSHI_STATIC_VENUE_CATALOG,
+      environment: 'production',
       actions: ['buy', 'sell', 'deposit'],
     });
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+    // Add funds is gated on the Venue catalog read.
+    expect(
+      await view.findByTestId(PredictHomeTestIds.ADD_FUNDS),
+    ).toBeOnTheScreen();
     expect(portfolioActionOrder(view)).toEqual([
       PredictHomeTestIds.POSITIONS,
       PredictHomeTestIds.ADD_FUNDS,
@@ -583,27 +737,127 @@ describe('PredictHome', () => {
       await view.findByTestId('route-PredictNextDeposit'),
     ).toBeOnTheScreen();
     expect(view.queryByText('Withdraw')).not.toBeOnTheScreen();
+    expect(
+      Engine.context.TransactionController.addTransaction,
+    ).not.toHaveBeenCalled();
   });
 
-  it('masks Balance when privacy mode is enabled', async () => {
+  describe('Add funds with MetaMask Pay', () => {
+    const FUNDING_WALLET = '0x0000000000000000000000000000000000000001';
+    let launchFixture: ReturnType<typeof mockPayDepositLaunch>;
+
+    beforeEach(() => {
+      launchFixture = mockPayDepositLaunch('tx-home-deposit');
+      jest
+        .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+        .mockReset();
+    });
+
+    afterEach(() => {
+      launchFixture.restore();
+      jest
+        .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+        .mockReset();
+    });
+
+    it('opens the MetaMask Pay deposit screen with a placeholder transfer of nothing and an exact output for a production catalog', async () => {
+      const config: { isTrueExactOutput?: boolean } = {};
+      jest
+        .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+        .mockImplementation((_id, callback) => {
+          callback(config);
+        });
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'production',
+        actions: ['buy', 'sell', 'deposit'],
+      });
+      const view = renderPredictNext();
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      fireEvent.press(await view.findByTestId(PredictHomeTestIds.ADD_FUNDS));
+
+      expect(
+        await view.findByTestId(
+          getRouteProbeTestId(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS),
+        ),
+      ).toBeOnTheScreen();
+      await waitFor(() => {
+        expect(
+          Engine.context.TransactionController.addTransaction,
+        ).toHaveBeenCalledWith(
+          {
+            from: FUNDING_WALLET,
+            to: BASE_DEPOSIT_NETWORK.usdc.address,
+            data: encodeUsdcTransfer(FUNDING_WALLET, '0.00' as PredictAmount),
+            value: '0x0',
+          },
+          expect.objectContaining({
+            networkClientId: 'base-mainnet',
+            isInternal: true,
+            type: 'predictKalshiDeposit',
+          }),
+        );
+      });
+      await waitFor(() => {
+        expect(config.isTrueExactOutput).toBe(true);
+        launchFixture.expectSingleLaunch();
+      });
+      expect(
+        view.queryByTestId('route-PredictNextDeposit'),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the deposit screen for a sandbox catalog, where MetaMask Pay has no tokens', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+        actions: ['buy', 'sell', 'deposit'],
+      });
+      const view = renderPredictNext();
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      fireEvent.press(await view.findByTestId(PredictHomeTestIds.ADD_FUNDS));
+
+      expect(
+        await view.findByTestId('route-PredictNextDeposit'),
+      ).toBeOnTheScreen();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  it('masks the portfolio value and the PnL line when privacy mode is enabled', async () => {
+    configurePredictNextFeeds({ positions: [makePredictNextPosition()] });
     const view = renderPredictNext(true);
 
-    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-    expect(view.queryByText('$123.13')).not.toBeOnTheScreen();
-    expect(view.getByText('Available balance')).toBeOnTheScreen();
+    const pnlLine = await view.findByTestId(PredictHomeTestIds.BALANCE_PNL);
+    expect(view.queryByText('$168.13')).not.toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
+    ).toHaveAccessibleName(
+      strings('predict_next.portfolio.value_hidden_accessibility'),
+    );
+    expect(within(pnlLine).queryByText(/\$3\.75/)).not.toBeOnTheScreen();
+    expect(
+      within(pnlLine).queryByText(/\$123\.13 available/),
+    ).not.toBeOnTheScreen();
   });
 
-  it('keeps Balance failure isolated and retries it', async () => {
-    let balanceFails = true;
+  it('keeps a Summary failure isolated and retries it', async () => {
+    let summaryFails = true;
     mockPredictNextMessenger((action: string, _venueId: string, id: string) => {
-      if (action === 'PredictPortfolioService:getBalance') {
-        return balanceFails
-          ? Promise.reject(new Error('Balance failed'))
-          : Promise.resolve({
-              venueId: 'kalshi',
-              currency: 'USD',
-              available: '5',
-            });
+      if (action === 'PredictPortfolioService:getPortfolioSummary') {
+        return summaryFails
+          ? Promise.reject(new Error('Summary failed'))
+          : Promise.resolve(
+              makePredictNextSummary({
+                availableBalance: '5',
+                positionsValue: '0',
+                totalValue: '5',
+              }),
+            );
       }
       if (action === 'PredictMarketDataService:getFeed') {
         return Promise.resolve({
@@ -626,17 +880,17 @@ describe('PredictHome', () => {
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
     ).toBeOnTheScreen();
 
-    balanceFails = false;
+    summaryFails = false;
     fireEvent.press(view.getByTestId(PredictHomeTestIds.BALANCE_RETRY));
     expect(
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
     ).toHaveTextContent('$5.00');
   });
 
-  it('shows region copy without a retry when Balance is geo-blocked', async () => {
+  it('shows region copy without a retry when the Summary is geo-blocked', async () => {
     const callFixture = messengerCall.getMockImplementation();
     mockPredictNextMessenger((action: string, ...params: unknown[]) =>
-      action === 'PredictPortfolioService:getBalance'
+      action === 'PredictPortfolioService:getPortfolioSummary'
         ? Promise.reject(PredictError.from(PredictErrorCode.GEO_BLOCKED))
         : callFixture?.(action, ...params),
     );
@@ -651,25 +905,25 @@ describe('PredictHome', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('uses the 60-second Balance focus revalidation window', async () => {
+  it('uses the 30-second Summary focus revalidation window', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
     messengerCall.mockClear();
 
-    now.mockReturnValue(60_999);
+    now.mockReturnValue(30_999);
     await act(async () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
     expect(messengerCall).not.toHaveBeenCalledWith(
-      'PredictPortfolioService:getBalance',
+      'PredictPortfolioService:getPortfolioSummary',
       'kalshi',
     );
 
     mockPredictNextMessenger((action: string, _venueId: string, id: string) => {
-      if (action === 'PredictPortfolioService:getBalance') {
-        return Promise.reject(new Error('Balance refetch failed'));
+      if (action === 'PredictPortfolioService:getPortfolioSummary') {
+        return Promise.reject(new Error('Summary refetch failed'));
       }
       if (action === 'PredictMarketDataService:getFeed') {
         return Promise.resolve({
@@ -681,7 +935,7 @@ describe('PredictHome', () => {
       }
       return Promise.resolve(undefined);
     });
-    now.mockReturnValue(61_001);
+    now.mockReturnValue(31_001);
     await act(async () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
@@ -689,7 +943,7 @@ describe('PredictHome', () => {
 
     await waitFor(() =>
       expect(messengerCall).toHaveBeenCalledWith(
-        'PredictPortfolioService:getBalance',
+        'PredictPortfolioService:getPortfolioSummary',
         'kalshi',
       ),
     );
@@ -1161,9 +1415,12 @@ describe('PredictHome', () => {
 
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'politics-1'));
 
-      expect(
-        view.queryByTestId(PredictHomeTestIds.HOME_TRENDING),
-      ).not.toBeOnTheScreen();
+      // The rows keep their skeletons until their own reads settle.
+      await waitFor(() =>
+        expect(
+          view.queryByTestId(PredictHomeTestIds.HOME_TRENDING),
+        ).not.toBeOnTheScreen(),
+      );
       expect(
         view.queryByTestId(PredictHomeTestIds.HOME_SPORTS),
       ).not.toBeOnTheScreen();
@@ -1197,6 +1454,144 @@ describe('PredictHome', () => {
     expect(within(card).getByText('28')).toBeOnTheScreen();
     expect(within(card).getByText('24')).toBeOnTheScreen();
     expect(within(card).getByText('Q4 01:12')).toBeOnTheScreen();
+  });
+
+  it('re-renders only the updated card and skips the Home shell and untouched sections on a live tick', async () => {
+    configureFullHomeFeeds();
+    const balanceSpy = jest.spyOn(BalanceSummaryModule, 'BalanceSummary');
+    const actionsSpy = jest.spyOn(PortfolioActionsModule, 'PortfolioActions');
+    const cardSpy = jest.spyOn(PredictEventCardModule, 'PredictEventCard');
+    const projectionSpy = jest.spyOn(
+      GameCardProjectionModule,
+      'createGameCardProjection',
+    );
+    const queryClient = createComponentViewQueryClient();
+
+    try {
+      const view = renderPredictNext(false, { queryClient });
+
+      await act(async () => {
+        await waitForPredictFeedQueries(queryClient, [
+          NFL_GAMES_FEED_ID,
+          NCAA_GAMES_FEED_ID,
+          POLITICS_TRUMP_FEED_ID,
+        ]);
+      });
+
+      const trendingCard = view.getByTestId(
+        PredictHomeTestIds.event('kalshi', 'nfl-1'),
+      );
+      expect(
+        view.getByTestId(PredictHomeTestIds.event('kalshi', 'nfl-4')),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByTestId(
+          PredictHomeTestIds.event('kalshi', politicsEvents[0].id),
+        ),
+      ).toBeOnTheScreen();
+      await view.findByTestId(PredictHomeTestIds.BALANCE);
+
+      const carouselBefore = view.getByTestId(
+        PredictHomeTestIds.HOME_TRENDING_CAROUSEL,
+      );
+      const renderItemBefore = carouselBefore.props.renderItem;
+      const keyExtractorBefore = carouselBefore.props.keyExtractor;
+
+      balanceSpy.mockClear();
+      actionsSpy.mockClear();
+      cardSpy.mockClear();
+      projectionSpy.mockClear();
+
+      act(() => {
+        publishPredictNextGameLiveUpdate({
+          venueId: 'kalshi' as PredictVenueId,
+          eventId: 'nfl-1' as PredictEntityId,
+          type: 'football_game',
+          status: 'in_progress',
+          score: { away: '28', home: '24' },
+          period: 'Q4',
+          clock: '01:12',
+          observedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+        });
+      });
+
+      await waitFor(() =>
+        expect(within(trendingCard).getByText('Q4 01:12')).toBeOnTheScreen(),
+      );
+
+      expect({
+        balanceRenders: balanceSpy.mock.calls.length,
+        actionsRenders: actionsSpy.mock.calls.length,
+        cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
+        projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
+      }).toEqual({
+        balanceRenders: 0,
+        actionsRenders: 0,
+        cardIds: ['nfl-1'],
+        projectionIds: ['nfl-1'],
+      });
+      const carouselAfter = view.getByTestId(
+        PredictHomeTestIds.HOME_TRENDING_CAROUSEL,
+      );
+      expect(carouselAfter.props.renderItem).toBe(renderItemBefore);
+      expect(carouselAfter.props.keyExtractor).toBe(keyExtractorBefore);
+
+      balanceSpy.mockClear();
+      actionsSpy.mockClear();
+      cardSpy.mockClear();
+      projectionSpy.mockClear();
+
+      const sportsGame = MORE_NFL_EVENTS.find((event) => event.id === 'nfl-4');
+      if (!sportsGame) {
+        throw new Error('Expected nfl-4 in MORE_NFL_EVENTS');
+      }
+      const [awayMarket] = sportsGame.markets;
+      const [yes, no] = awayMarket.outcomes;
+
+      act(() => {
+        publishPredictNextQuoteUpdate({
+          venueId: 'kalshi' as PredictVenueId,
+          marketId: awayMarket.id,
+          outcomes: [
+            {
+              id: yes.id,
+              side: yes.side,
+              askPrice: '0.61' as PredictDecimal,
+            },
+            {
+              id: no.id,
+              side: no.side,
+              askPrice: '0.39' as PredictDecimal,
+            },
+          ],
+          updatedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictHomeTestIds.gameQuote('nfl-4', 'away')),
+        ).toHaveTextContent('61¢'),
+      );
+
+      expect({
+        balanceRenders: balanceSpy.mock.calls.length,
+        actionsRenders: actionsSpy.mock.calls.length,
+        cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
+        projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
+      }).toEqual({
+        balanceRenders: 0,
+        actionsRenders: 0,
+        cardIds: ['nfl-4'],
+        projectionIds: ['nfl-4'],
+      });
+    } finally {
+      balanceSpy.mockRestore();
+      actionsSpy.mockRestore();
+      cardSpy.mockRestore();
+      projectionSpy.mockRestore();
+      queryClient.clear();
+    }
   });
 
   describe('live-data subscriptions', () => {
@@ -1587,9 +1982,12 @@ describe('PredictHome', () => {
       expect(
         view.getAllByTestId(PredictHomeTestIds.HOME_GAMES_RETRY),
       ).toHaveLength(1);
-      expect(
-        view.queryByTestId(PredictHomeTestIds.HOME_TRENDING),
-      ).not.toBeOnTheScreen();
+      // The failed reads leave their skeletons one render after the error row.
+      await waitFor(() =>
+        expect(
+          view.queryByTestId(PredictHomeTestIds.HOME_TRENDING),
+        ).not.toBeOnTheScreen(),
+      );
       expect(
         view.queryByTestId(PredictHomeTestIds.HOME_SPORTS),
       ).not.toBeOnTheScreen();
@@ -2256,18 +2654,33 @@ describe('PredictHome', () => {
     });
 
     it('opens the Politics Feed Screen on the Trump tab from the Politics chip', async () => {
-      const view = renderPredictNext();
+      const queryClient = createComponentViewQueryClient();
+      try {
+        const view = renderPredictNext(false, { queryClient });
 
-      fireEvent.press(
-        await view.findByTestId(PredictHomeTestIds.categoryChip('politics')),
-      );
+        // The Categories chips mount only once the Venue catalog read settles;
+        // await that query's settlement instead of racing findBy's 5 s wall
+        // clock against GC/coverage on a loaded shard.
+        await waitForPredictQuerySettled(queryClient, [
+          'PredictMarketDataService:getVenueCatalog',
+          KALSHI_VENUE_ID,
+        ]);
 
-      const feedScreen = await view.findByTestId(PredictFeedScreenTestIds.VIEW);
-      expect(within(feedScreen).getByText('Politics')).toBeOnTheScreen();
-      expect(
-        within(feedScreen).getByTestId(PredictFeedScreenTestIds.tab('trump'))
-          .props.accessibilityState,
-      ).toEqual({ selected: true });
+        fireEvent.press(
+          view.getByTestId(PredictHomeTestIds.categoryChip('politics')),
+        );
+
+        const feedScreen = await view.findByTestId(
+          PredictFeedScreenTestIds.VIEW,
+        );
+        expect(within(feedScreen).getByText('Politics')).toBeOnTheScreen();
+        expect(
+          within(feedScreen).getByTestId(PredictFeedScreenTestIds.tab('trump'))
+            .props.accessibilityState,
+        ).toEqual({ selected: true });
+      } finally {
+        queryClient.clear();
+      }
     });
 
     it('opens the Sports Feed Screen with NFL and NCAAF tabs, NFL first, from the Sports chip', async () => {
@@ -2313,7 +2726,7 @@ describe('PredictHome', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows only the NFL tab when the Venue has no college Games Feed', async () => {
+    it('shows NFL games without a tab bar when the Venue has no college Games Feed', async () => {
       const { 'college-football-games': _collegeGames, ...feeds } =
         KALSHI_STATIC_VENUE_CATALOG.feeds;
       configurePredictNextCatalog({ ...KALSHI_STATIC_VENUE_CATALOG, feeds });
@@ -2323,12 +2736,12 @@ describe('PredictHome', () => {
         await view.findByTestId(PredictHomeTestIds.categoryChip('sports')),
       );
 
-      const feedScreen = await view.findByTestId(PredictFeedScreenTestIds.VIEW);
+      const list = await view.findByTestId(PredictFeedScreenTestIds.LIST);
+      await within(list).findByTestId(
+        PredictHomeTestIds.event('kalshi', 'nfl-1'),
+      );
       expect(
-        within(feedScreen).getByTestId(PredictFeedScreenTestIds.tab('nfl')),
-      ).toBeOnTheScreen();
-      expect(
-        within(feedScreen).queryByTestId(PredictFeedScreenTestIds.tab('ncaaf')),
+        view.queryByTestId(PredictFeedScreenTestIds.TABS),
       ).not.toBeOnTheScreen();
     });
 
@@ -2419,8 +2832,11 @@ describe('PredictHome', () => {
         view.getByTestId(PredictHomeTestIds.categoryChip('economics')),
       );
 
-      const feedScreen = await view.findByTestId(PredictFeedScreenTestIds.VIEW);
-      expect(feedScreenTabLabels(feedScreen)).toEqual(['Fed']);
+      const header = await view.findByTestId(PredictFeedScreenTestIds.HEADER);
+      expect(within(header).getByText('Economics')).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(PredictFeedScreenTestIds.TABS),
+      ).not.toBeOnTheScreen();
     });
 
     it('drops the chip of a Category whose screen the server removed', async () => {
@@ -2523,12 +2939,15 @@ describe('PredictHome', () => {
 
       beforeEach(() => {
         mockPredictNextMessenger((action: string, requestedVenueId: string) => {
-          if (action === 'PredictPortfolioService:getBalance') {
-            return Promise.resolve({
-              venueId: requestedVenueId,
-              currency: 'USD',
-              available: '42',
-            });
+          if (action === 'PredictPortfolioService:getPortfolioSummary') {
+            return Promise.resolve(
+              makePredictNextSummary({
+                venueId: requestedVenueId,
+                availableBalance: '42',
+                positionsValue: '0',
+                totalValue: '42',
+              }),
+            );
           }
           if (action === 'PredictPortfolioService:getPositions') {
             return Promise.resolve({
@@ -2559,13 +2978,22 @@ describe('PredictHome', () => {
           await view.findByTestId(PredictHomeTestIds.SECTIONS_UNAVAILABLE),
         ).toBeOnTheScreen();
         expect(view.getByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
-        expect(callsTo('PredictPortfolioService:getBalance')).toEqual([
-          ['PredictPortfolioService:getBalance', venueId],
+        expect(callsTo('PredictPortfolioService:getPortfolioSummary')).toEqual([
+          ['PredictPortfolioService:getPortfolioSummary', venueId],
         ]);
         expect(callsTo('PredictMarketDataService:getFeed')).toHaveLength(0);
         expect(
           messengerCall.mock.calls.filter(([, id]) => id === 'kalshi'),
         ).toEqual([]);
+      });
+
+      it('shows no Kalshi onboarding banner', async () => {
+        const view = renderPredictNext(false, { venueId });
+        await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+        expect(
+          view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+        ).not.toBeOnTheScreen();
       });
 
       it('opens Portfolio for the Active Venue', async () => {
@@ -2585,6 +3013,16 @@ describe('PredictHome', () => {
       });
 
       it('opens search for the Active Venue', async () => {
+        // The search screen debounces input (SEARCH_DEBOUNCE_MS, a real timer)
+        // before the search query can dispatch, so count the debounced
+        // dispatches at the messenger and wait for the count to move by
+        // flushing the event loop while React's act environment is suspended,
+        // instead of racing waitFor's 5 s wall clock against a loaded shard.
+        const searchDispatches = (): number =>
+          messengerCall.mock.calls.filter(
+            ([action]) => action === 'PredictMarketDataService:searchEvents',
+          ).length;
+
         const view = renderPredictNext(false, { venueId });
 
         fireEvent.press(await view.findByTestId(PredictHomeTestIds.SEARCH));
@@ -2593,12 +3031,15 @@ describe('PredictHome', () => {
           'chiefs',
         );
 
-        await waitFor(() =>
-          expect(messengerCall).toHaveBeenCalledWith(
-            'PredictMarketDataService:searchEvents',
-            venueId,
-            expect.objectContaining({ q: 'chiefs' }),
-          ),
+        await waitForPredictEvent(
+          searchDispatches,
+          'search dispatch: the search screen debounces input (SEARCH_DEBOUNCE_MS) before the query can dispatch',
+        );
+
+        expect(messengerCall).toHaveBeenCalledWith(
+          'PredictMarketDataService:searchEvents',
+          venueId,
+          expect.objectContaining({ q: 'chiefs' }),
         );
       });
     });
@@ -2613,10 +3054,10 @@ describe('PredictHome', () => {
         PredictHomeTestIds.DEPOSIT_STATUS,
       );
       expect(statusLine).toHaveTextContent('Deposit waiting for your transfer');
-      // Pending deposit amount is never added to the authoritative balance ($123.13).
+      // Pending deposit amount is never added to the authoritative portfolio value ($168.13).
       expect(
         view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-      ).toHaveTextContent('$123.13');
+      ).toHaveTextContent('$168.13');
 
       fireEvent.press(statusLine);
 
@@ -2640,7 +3081,7 @@ describe('PredictHome', () => {
       ).toHaveTextContent('Deposit processing');
       expect(
         view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-      ).toHaveTextContent('$123.13');
+      ).toHaveTextContent('$168.13');
     });
 
     it('shows Deposit under review with full supportReference, no retry button, and lets the user copy it', async () => {
@@ -2865,10 +3306,17 @@ describe('PredictHome', () => {
         fireEvent.press(
           view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_TAB),
         );
+
+        // The Activity tab mounts its own paginated read over the stubbed
+        // fetch; await that query's settlement instead of racing findAllBy's
+        // 5 s wall clock against GC/coverage on a loaded shard.
+        await waitForPredictQuerySettled(queryClient, [
+          'PredictPortfolioService:getActivity',
+          KALSHI_VENUE_ID,
+        ]);
+
         expect(
-          await view.findAllByTestId(
-            PredictPortfolioScreenTestIds.ACTIVITY_ROW,
-          ),
+          view.getAllByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ROW),
         ).toHaveLength(1);
         expect(activityFetchCount).toBe(1);
 
@@ -2963,12 +3411,20 @@ describe('PredictHome', () => {
           PredictHomeTestIds.DEPOSIT_STATUS,
         );
         fireEvent.press(statusLine);
-        const continueButton = await view.findByTestId(
+        await view.findByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+        );
+        // Continue stays disabled until the live deposit recheck settles.
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ).toBeEnabled(),
         );
 
         await act(async () => {
-          fireEvent.press(continueButton);
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          );
         });
 
         await waitFor(() =>
@@ -2982,6 +3438,113 @@ describe('PredictHome', () => {
         expect(
           callsTo('PredictFundingService:reportDepositTransfer'),
         ).toHaveLength(0);
+      },
+    );
+
+    it.each([false, true])(
+      'shows the expired offer refusal until the next deposit (retry cancellation: %s)',
+      async (retry) => {
+        let failCancel = retry;
+        const planExpiresAt = new Date(Date.now() - 60_000).toISOString();
+        const expired = signTestDeposit(
+          parsePredictDepositOperation({
+            ...awaitingTransferDeposit,
+            planExpiresAt,
+            next: { ...awaitingTransferDeposit.next, planExpiresAt },
+          }),
+        );
+        configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
+        configurePredictNextCatalog({
+          ...KALSHI_STATIC_VENUE_CATALOG,
+          environment: 'sandbox',
+        });
+        const base = messengerCall.getMockImplementation();
+        messengerCall.mockImplementation(
+          (action: string, ...args: unknown[]) => {
+            switch (action) {
+              case 'PredictFundingService:getDeposit':
+                return Promise.resolve(expired);
+              case 'PredictFundingService:cancelDeposit':
+                if (failCancel) {
+                  failCancel = false;
+                  return Promise.reject(new Error('offline'));
+                }
+                return Promise.resolve(cancelledDeposit);
+              case 'AuthenticationController:getSessionProfile':
+                return Promise.resolve({
+                  canonicalProfileId: DEPOSIT_TEST_SUBJECT,
+                });
+              default:
+                return base?.(action, ...args);
+            }
+          },
+        );
+        const view = renderPredictNext(false, {
+          remoteFeatureFlags: depositTestFeatureFlags,
+          flagsLoaded: true,
+        });
+        fireEvent.press(
+          await view.findByTestId(PredictHomeTestIds.DEPOSIT_STATUS),
+        );
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ).toBeEnabled(),
+        );
+
+        await act(async () =>
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ),
+        );
+
+        if (retry) {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.offer_expired'),
+          );
+          await waitFor(() =>
+            expect(
+              view.getByTestId(
+                PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+              ),
+            ).toBeDisabled(),
+          );
+          await act(async () =>
+            fireEvent.press(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+            ),
+          );
+        }
+        await waitFor(() =>
+          expect(
+            view.getByTestId(`${PredictHomeTestIds.DEPOSIT_STATUS}-refusal`),
+          ).toHaveTextContent(strings('predict_next.deposit.address_expired')),
+        );
+        expect(callsTo('PredictFundingService:cancelDeposit')).toHaveLength(
+          retry ? 2 : 1,
+        );
+        expect(messengerCall).toHaveBeenCalledWith(
+          'PredictFundingService:cancelDeposit',
+          'kalshi',
+          expired.operationId,
+        );
+        expect(
+          Engine.context.TransactionController.addTransaction,
+        ).not.toHaveBeenCalled();
+        expect(
+          callsTo('PredictFundingService:reportDepositTransfer'),
+        ).toHaveLength(0);
+        act(() =>
+          publishPredictNextDepositStatus({
+            ...transferReportedDeposit,
+            operationId: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60',
+          }),
+        );
+        await waitFor(() =>
+          expect(
+            view.queryByTestId(PredictHomeTestIds.DEPOSIT_STATUS + '-refusal'),
+          ).toBeNull(),
+        );
       },
     );
 
@@ -3040,14 +3603,25 @@ describe('PredictHome', () => {
         PredictDepositScreenTestIds.IN_PROGRESS_ALERT,
         strings('predict_next.deposit.unavailable'),
       ],
+      [
+        'failed detail read',
+        'pending' as const,
+        PredictDepositScreenTestIds.IN_PROGRESS_LOADING,
+        strings('predict_next.deposit.in_progress.checking_availability'),
+      ],
     ])(
       'shows %s reason and disables Continue while keeping Cancel enabled on the open sheet',
-      async (_label, catalogState, statusTestId, expectedCopy) => {
+      async (label, catalogState, statusTestId, expectedCopy) => {
         configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
         configurePredictNextCatalog(catalogState);
         const baseImplementation = messengerCall.getMockImplementation();
         messengerCall.mockImplementation(
           (action: string, ...args: unknown[]) => {
+            if (action === 'PredictFundingService:getDeposit') {
+              return label === 'failed detail read'
+                ? Promise.reject(new Error('detail unavailable'))
+                : Promise.resolve(awaitingTransferDeposit);
+            }
             if (action === 'PredictFundingService:cancelDeposit') {
               return Promise.resolve({
                 ...awaitingTransferDeposit,
@@ -3065,24 +3639,48 @@ describe('PredictHome', () => {
         );
         fireEvent.press(statusLine);
 
-        const continueButton = await view.findByTestId(
-          PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+        // The availability copy has its own async source (the Venue catalog
+        // read); await it, then query the buttons synchronously.
+        expect(await view.findByTestId(statusTestId)).toHaveTextContent(
+          expectedCopy,
         );
-        const cancelButton = view.getByTestId(
-          PredictDepositScreenTestIds.IN_PROGRESS_CANCEL,
-        );
-        expect(continueButton).toBeDisabled();
-        expect(cancelButton).toBeEnabled();
-        expect(view.getByTestId(statusTestId)).toHaveTextContent(expectedCopy);
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+        ).toBeDisabled();
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+        ).toBeEnabled();
 
         await act(async () => {
-          fireEvent.press(cancelButton);
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          );
         });
 
-        expect(messengerCall).toHaveBeenCalledWith(
-          'PredictFundingService:cancelDeposit',
-          'kalshi',
-          awaitingTransferDeposit.operationId,
+        if (label === 'failed detail read') {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.cancel_failed'),
+          );
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          ).toBeEnabled();
+        } else {
+          await waitForDepositSheetClosed(view);
+        }
+        const detail = 'PredictFundingService:getDeposit';
+        const cancel = 'PredictFundingService:cancelDeposit';
+        const expectedActions =
+          label === 'failed detail read' ? [detail, detail] : [detail, cancel];
+        expect(
+          messengerCall.mock.calls.filter(
+            ([action]) => action === detail || action === cancel,
+          ),
+        ).toEqual(
+          expectedActions.map((action) => [
+            action,
+            'kalshi',
+            awaitingTransferDeposit.operationId,
+          ]),
         );
       },
     );
@@ -3100,7 +3698,6 @@ describe('PredictHome', () => {
     ])(
       'keeps Continue enabled, hides Cancel and unavailable copy, and reports a submitted transfer on %s',
       async (_label, catalogState) => {
-        const txHash: PredictHex = `0x${'ab'.repeat(32)}`;
         recordSessionDepositTransfer(
           {
             venueId: 'kalshi' as PredictVenueId,
@@ -3118,7 +3715,7 @@ describe('PredictHome', () => {
             },
           },
           {
-            txHash,
+            txHash: DEFAULT_DEPOSIT_TX_HASH,
             chainId: awaitingTransferDeposit.chainId,
             to: awaitingTransferDeposit.next.tokenContract,
             data: encodeUsdcTransfer(
@@ -3129,6 +3726,20 @@ describe('PredictHome', () => {
         );
         configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
         configurePredictNextCatalog(catalogState);
+        // The resume path reads the submitted transfer from the wallet's
+        // transactions, not only from the in-session record; seed it so the
+        // enable state and the report cannot be undone by a stray clear of
+        // the session record left by another test's pipeline.
+        Engine.context.TransactionController.state.transactions = [
+          makeDepositTransferTx(awaitingTransferDeposit, {
+            id: 'tx-submitted-match',
+            time: Date.parse(awaitingTransferDeposit.createdAt) - 300_000,
+            txParams: {
+              ...makeDepositTransferTx(awaitingTransferDeposit).txParams,
+              from: '0x0000000000000000000000000000000000000001',
+            },
+          }),
+        ];
         const addTxSpy = jest.spyOn(
           Engine.context.TransactionController,
           'addTransaction',
@@ -3152,10 +3763,15 @@ describe('PredictHome', () => {
         );
         fireEvent.press(statusLine);
 
-        const continueButton = await view.findByTestId(
+        await view.findByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
         );
-        expect(continueButton).toBeEnabled();
+        // Continue stays disabled while the Venue catalog read settles.
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ).toBeEnabled(),
+        );
         expect(
           view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
         ).not.toBeOnTheScreen();
@@ -3174,7 +3790,9 @@ describe('PredictHome', () => {
         ).toBeOnTheScreen();
 
         await act(async () => {
-          fireEvent.press(continueButton);
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          );
         });
 
         await waitFor(() =>
@@ -3183,13 +3801,14 @@ describe('PredictHome', () => {
             'kalshi',
             awaitingTransferDeposit.operationId,
             {
-              txHash,
+              txHash: DEFAULT_DEPOSIT_TX_HASH,
               chainId: awaitingTransferDeposit.chainId,
             },
           ),
         );
         expect(addTxSpy).not.toHaveBeenCalled();
         expect(callsTo('PredictFundingService:cancelDeposit')).toHaveLength(0);
+        await waitForDepositSheetClosed(view);
       },
     );
 

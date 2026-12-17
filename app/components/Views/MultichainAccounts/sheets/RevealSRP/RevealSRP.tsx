@@ -94,7 +94,7 @@ export const RevealSRP = () => {
       <HeaderBaseGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        twClassName="flex-row items-center px-4"
+        className="flex-row items-center px-4"
         startButtonIconProps={{
           testID: AccountDetailsIds.BACK_BUTTON,
           iconName: IconName.ArrowLeft,

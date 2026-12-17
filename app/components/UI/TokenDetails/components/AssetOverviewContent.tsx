@@ -112,6 +112,10 @@ export interface AssetOverviewContentProps {
   balancePriceChangeOverride?: string;
   balancePriceChangeOverrideColor?: ComponentLibraryTextColor;
   mainBalance: string;
+  /** Unformatted token amount, repriced from the streamed quote. */
+  balanceAmount?: number;
+  /** CAIP-19 id whose streamed market stats drive the balance and the candle header. */
+  marketStatsAssetId?: string;
   secondaryBalance: string | undefined;
 
   // Price data
@@ -124,6 +128,7 @@ export interface AssetOverviewContentProps {
 
   timePeriod: TimePeriod;
   setTimePeriod: (period: TimePeriod) => void;
+  /** Unused, like `Price`'s own prop of the same name; kept so callers compile. */
   chartNavigationButtons: TimePeriod[];
 
   // Currency
@@ -149,6 +154,8 @@ export interface AssetOverviewContentProps {
   }) => void;
   securityData?: TokenSecurityData | null;
   headerSpacer?: React.ReactNode;
+  /** Rendered between the price header and the chart, as on Token Details V1. */
+  statBar?: React.ReactNode;
   renderTabs?: (overview: React.ReactNode) => React.ReactNode;
 
   // Exit action tracking
@@ -179,6 +186,8 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   balancePriceChangeOverride,
   balancePriceChangeOverrideColor,
   mainBalance,
+  balanceAmount,
+  marketStatsAssetId,
   secondaryBalance,
   currentPrice,
   priceDiff,
@@ -188,7 +197,6 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   hasInsufficientCoverage,
   timePeriod,
   setTimePeriod,
-  chartNavigationButtons,
   currentCurrency,
   onBuy,
   onSend,
@@ -199,6 +207,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   onMarketInsightsDisplayResolved,
   securityData,
   headerSpacer,
+  statBar,
   renderTabs,
   onExitAction,
   onPerpsMarketResolved,
@@ -236,13 +245,13 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
     handlePerpsAction,
   } = usePerpsActions({
     symbol: token.symbol,
-    fromTokenDetails: true,
+    token,
     transactionActiveAbTests: token.transactionActiveAbTests,
   });
 
   // Check if user has a position for this asset (only if market exists)
   const { position: perpsPosition, isLoading: isPerpsPositionLoading } =
-    usePerpsPositionForAsset(hasPerpsMarket ? token.symbol : null);
+    usePerpsPositionForAsset(marketData?.symbol ?? null);
 
   const isTokenTrustworthy = isTokenTrustworthyForPerps(token);
 
@@ -266,10 +275,13 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
         params: {
           market: marketData,
           source: PERPS_EVENT_VALUE.SOURCE.ASSET_DETAIL_SCREEN,
+          ...(perpsPosition?.providerId && {
+            providerId: perpsPosition.providerId,
+          }),
         },
       });
     }
-  }, [marketData, navigation]);
+  }, [marketData, navigation, perpsPosition?.providerId]);
 
   const handleRecurringOrderPress = useCallback(
     (order: RecurringOrder) => {
@@ -375,6 +387,9 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             balanceCta={balanceCta}
             balanceDescription={balanceDescription}
             mainBalance={mainBalance}
+            balanceAmount={balanceAmount}
+            fiatCurrency={currentCurrency}
+            marketStatsAssetId={marketStatsAssetId}
             priceChangeOverride={balancePriceChangeOverride}
             priceChangeOverrideColor={balancePriceChangeOverrideColor}
             secondaryBalance={secondaryBalance}
@@ -471,11 +486,12 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             <AssetActivateCard token={token} chainName="Stellar" />
           ) : null}
 
-          <Price
+          {/* Composed from its parts, which is what `Price` renders, so the
+              stat bar can sit between the header and the chart. */}
+          <Price.Provider
             asset={token}
             prices={prices}
             timePeriod={timePeriod}
-            chartNavigationButtons={chartNavigationButtons}
             setTimePeriod={setTimePeriod}
             priceDiff={priceDiff}
             currentCurrency={currentCurrency}
@@ -483,8 +499,12 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             comparePrice={comparePrice}
             isLoading={isLoading}
             hasInsufficientCoverage={hasInsufficientCoverage}
-            isGlass={isGlass}
-          />
+            marketStatsAssetId={marketStatsAssetId}
+          >
+            <Price.Header />
+            {statBar}
+            <Price.Chart uniformSpacing isGlass={isGlass} />
+          </Price.Provider>
           {!isTokenTradable(token as BridgeToken) && (
             <View style={styles.marketClosedActionButtonContainer}>
               <MarketClosedActionButton

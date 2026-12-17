@@ -16,13 +16,12 @@ import {
   ButtonVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import TabsBar from '../../../../../../component-library/components-temp/Tabs/TabsBar';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { strings } from '../../../../../../../locales/i18n';
 import { PREDICT_MARKET_TYPES } from '../../../constants';
-import { getEventGame } from '../../../events/game';
+import { getEventGame, getEventTeamLogoVariant } from '../../../events/game';
 import {
   MarketList,
   MarketStandardCard,
@@ -63,8 +62,13 @@ import {
 } from './EventMarketLayoutSectionHeader';
 import { getMarketLayoutTitle } from './marketLayoutTitles';
 import { EventMarketListTestIds } from './EventMarketList.testIds';
+import { EventMarketTabsBar } from './EventMarketTabsBar';
 import { useEventPositions } from './useEventPositions';
 import { TOP_CHART_MARKET_LIMIT } from './selectTopChartMarkets';
+import {
+  getPredictEventLayout,
+  useEventScreenAnalytics,
+} from './eventAnalytics';
 
 const MAX_BADGE_COUNT = 99;
 const DEFAULT_LIST_WINDOW = {
@@ -389,6 +393,14 @@ const getLiveMarketIds = (
   );
 };
 
+const LAYOUT_TAB_PREFIX = 'layout:';
+
+/** `event_tab_id` of a tab key: the layout tab's own key, else as is. */
+const getAnalyticsTabId = (tabKey: string | undefined): string | undefined =>
+  tabKey?.startsWith(LAYOUT_TAB_PREFIX)
+    ? tabKey.slice(LAYOUT_TAB_PREFIX.length)
+    : tabKey;
+
 /**
  * One tab per layout tab, with its sections; Markets without layout follow
  * the first tab's sections. Without layout, one Markets tab of flat rows.
@@ -417,8 +429,8 @@ const toMarketTabs = (
   }
 
   return tabs.map((tab, tabIndex) => ({
-    key: `layout:${tab.key}`,
-    label: getMarketLayoutTitle(tab.key),
+    key: `${LAYOUT_TAB_PREFIX}${tab.key}`,
+    label: getMarketLayoutTitle(tab.key, event.sports?.sport.id),
     testID: EventMarketListTestIds.layoutTab(tab.key),
     sections: tab.sections.map((section, index) => ({
       stateKey: JSON.stringify([tab.key, section.key]),
@@ -440,6 +452,7 @@ const useMarketTabs = (event: PredictEvent): MarketTab[] => {
     projection: MarketLayoutProjection;
     flatRows: readonly MarketGroupProjection[];
     isGame: boolean;
+    sportId?: string;
     tabs: MarketTab[];
   } | null>(null);
 
@@ -463,10 +476,12 @@ const useMarketTabs = (event: PredictEvent): MarketTab[] => {
               projection.remainingMarkets,
             );
     const isGame = Boolean(getEventGame(event));
+    const sportId = event.sports?.sport.id;
     const reuseTabs =
       cached?.projection === projection &&
       cached?.flatRows === flatRows &&
-      cached?.isGame === isGame;
+      cached?.isGame === isGame &&
+      cached?.sportId === sportId;
     const tabs =
       reuseTabs && cached
         ? cached.tabs
@@ -476,6 +491,7 @@ const useMarketTabs = (event: PredictEvent): MarketTab[] => {
       projection,
       flatRows,
       isGame,
+      sportId,
       tabs,
     };
     return tabs;
@@ -587,6 +603,23 @@ const EventMarketListContent = ({
     setSelectedTab(activeTab);
   }
 
+  // Predict Event Viewed: once per Event and active tab. The provider drops a
+  // repeat, so a remount or a live tick sends nothing.
+  const { reportView, trackInteraction } = useEventScreenAnalytics();
+  const liveEventRef = useRef(event);
+  liveEventRef.current = event;
+  const analyticsTabId = getAnalyticsTabId(activeTab);
+  useEffect(() => {
+    reportView(
+      liveEventRef.current,
+      getPredictEventLayout(liveEventRef.current, false),
+      analyticsTabId,
+    );
+  }, [analyticsTabId, event.id, reportView]);
+  const sectionKeyByStateRef = useRef(new Map<string, string>());
+  const trackInteractionRef = useRef(trackInteraction);
+  trackInteractionRef.current = trackInteraction;
+
   const previousRowsRef = useRef<{
     list: readonly ContentRow[];
     byKey: ReadonlyMap<string, ContentRow>;
@@ -605,6 +638,9 @@ const EventMarketListContent = ({
       }));
     } else {
       const tab = marketTabs.find((candidate) => candidate.key === activeTab);
+      tab?.sections.forEach(({ stateKey, section }) =>
+        sectionKeyByStateRef.current.set(stateKey, section.key),
+      );
       nextRows = tab
         ? [
             ...tab.sections.flatMap((entry) =>
@@ -708,8 +744,8 @@ const EventMarketListContent = ({
               <BadgeCount
                 count={positions.length}
                 max={MAX_BADGE_COUNT}
-                twClassName="relative -top-px -ml-2 h-auto min-h-3 min-w-3 rounded bg-error-default-hover px-0.5"
-                textProps={{ twClassName: 'text-[10px] leading-[12px]' }}
+                className="relative -top-px -ml-2 h-auto min-h-3 min-w-3 rounded bg-error-default-hover px-0.5"
+                textProps={{ className: 'text-[10px] leading-[12px]' }}
               />
             ),
           },
@@ -725,6 +761,9 @@ const EventMarketListContent = ({
   const contentContainerStyle = useMemo(() => tw.style('px-4'), [tw]);
   const handleGroupMarketSelect = useCallback(
     (groupKey: string, marketId: PredictMarket['id']) => {
+      trackInteractionRef.current('line_changed', {
+        interaction_value: marketId,
+      });
       setSelectedMarketIds((current) => ({ ...current, [groupKey]: marketId }));
     },
     [],
@@ -752,6 +791,10 @@ const EventMarketListContent = ({
   );
   const handleSectionToggle = useCallback(
     (stateKey: string, open: boolean): void => {
+      trackInteractionRef.current(
+        open ? 'section_expanded' : 'section_collapsed',
+        { event_section_id: sectionKeyByStateRef.current.get(stateKey) },
+      );
       setOpenSections((current) => ({ ...current, [stateKey]: open }));
       // Closing a section folds it back to its first cards.
       if (!open) {
@@ -762,6 +805,9 @@ const EventMarketListContent = ({
   );
   const handleViewAll = useCallback(
     (stateKey: string, periodKey: string): void => {
+      trackInteractionRef.current('view_all_markets_clicked', {
+        event_section_id: sectionKeyByStateRef.current.get(stateKey),
+      });
       setExpandedSections((current) => ({
         ...current,
         [stateKey]: [...(current[stateKey] ?? []), periodKey],
@@ -771,11 +817,18 @@ const EventMarketListContent = ({
   );
   const handlePeriodSelect = useCallback(
     (stateKey: string, periodKey: string): void => {
+      trackInteractionRef.current('period_changed', {
+        event_section_id: sectionKeyByStateRef.current.get(stateKey),
+        interaction_value:
+          periodKey === UNKEYED_PERIOD ? 'full_game' : periodKey,
+      });
       setSelectedPeriods((current) => ({ ...current, [stateKey]: periodKey }));
     },
     [],
   );
   const game = getEventGame(event);
+  const sportId = event.sports?.sport.id;
+  const logoVariant = getEventTeamLogoVariant(event);
   const renderMarket = useCallback(
     (projection: Exclude<ContentRow, { type: 'position' }>) => {
       if (projection.type === 'sectionHeader') {
@@ -783,6 +836,7 @@ const EventMarketListContent = ({
           <EventMarketLayoutSectionHeader
             stateKey={projection.stateKey}
             section={projection.section}
+            sportId={sportId}
             showDivider={projection.index > 0}
             open={projection.open}
             onToggle={handleSectionToggle}
@@ -828,6 +882,7 @@ const EventMarketListContent = ({
             <EventMarketLayoutCard
               card={card}
               game={game}
+              logoVariant={logoVariant}
               selectedMarketId={
                 card.type === 'standard'
                   ? undefined
@@ -866,6 +921,7 @@ const EventMarketListContent = ({
         onSelectMarket: onSelectMarketInGroup(projection.key),
         onOrder,
         onRulesPress,
+        onOutcomeRulesPress: game ? onRulesPress : undefined,
       };
 
       return projection.marketType === PREDICT_MARKET_TYPES.TOTAL ? (
@@ -887,10 +943,12 @@ const EventMarketListContent = ({
       handlePeriodSelect,
       handleSectionToggle,
       handleViewAll,
+      logoVariant,
       onOrder,
       onRulesPress,
       onSelectMarketInGroup,
       selectedMarketIds,
+      sportId,
     ],
   );
   const renderRow = useCallback(
@@ -900,6 +958,7 @@ const EventMarketListContent = ({
           position={row.position}
           market={row.market}
           game={game}
+          logoVariant={logoVariant}
           isPrivacyMode={isPrivacyMode}
           onOrder={onOrder}
           onCashOut={onCashOut}
@@ -908,7 +967,7 @@ const EventMarketListContent = ({
       ) : (
         renderMarket(row)
       ),
-    [game, isPrivacyMode, onCashOut, onOrder, renderMarket],
+    [game, isPrivacyMode, logoVariant, onCashOut, onOrder, renderMarket],
   );
 
   return (
@@ -927,9 +986,7 @@ const EventMarketListContent = ({
         <Box>
           {children}
           {tabs.length > 0 ? (
-            <TabsBar
-              testID={EventMarketListTestIds.TABS}
-              twClassName="-mx-4 mb-4"
+            <EventMarketTabsBar
               tabs={tabs}
               activeIndex={tabs.findIndex((tab) => tab.key === activeTab)}
               onTabPress={(index) => setSelectedTab(tabs[index].key)}

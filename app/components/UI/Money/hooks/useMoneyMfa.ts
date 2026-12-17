@@ -1,36 +1,34 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { isMfaDevBuild, useMfa } from '../../../../util/identity/mfa';
+import { useMfa } from '../../../../util/identity/mfa';
 import type {
   MfaMethod,
   MfaReason,
 } from '../../../../util/identity/mfa/engine/types';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
-import { ToastContext } from '../../../../component-library/components/Toast';
-import {
-  ToastVariants,
-  type ToastOptions,
-} from '../../../../component-library/components/Toast/Toast.types';
-import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
-import { useTheme } from '../../../../util/theme';
 import { selectMoneyEnableMfaFlag } from '../selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../selectors/visibility';
+import { isMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
+import { areAddressesEqual } from '../../../../util/address';
 import { selectMfaUiKitEnabled } from '../../../../selectors/featureFlagController/mfaUiKit';
 import { moneyMfaStore } from '../../../../lib/Money/mfa/moneyMfaStore';
 import { moneyAccountMigration } from '../../../../lib/Money/mfa/moneyAccountMigration';
+import type { MoneyMfaSetupTrigger } from '../../../../util/analytics/moneyMfaTracking';
+import { moneyAccountRestore } from '../../../../lib/Money/mfa/moneyAccountRestore';
+import { verifyMoneyMfa } from '../../../../lib/Money/mfa/verifyMoneyMfa';
+import { selectMfaMoneyAccountLifecycle } from '../../../../selectors/moneyAccountLifecycleController';
+import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 
 export const MONEY_MFA_METHODS: MfaMethod[] = ['passkey', 'totp'];
 
 export type MoneyMfaStatus =
   | 'unavailable'
   | 'not_set_up'
+  | 'sign_in_required'
+  | 'signing_in'
+  | 'sign_in_failed'
   | 'setting_up'
   | 'failed'
   | 'enabled'
@@ -53,14 +51,14 @@ const getTurnOffReason = (): MfaReason => ({
 let activeMigration: Promise<void> | undefined;
 
 // The flow can outlive the screen that started it, so the result goes through the app-wide navigator.
-const migrate = async (): Promise<void> => {
+const migrate = async (trigger: MoneyMfaSetupTrigger): Promise<void> => {
   // A wallet reset clears `migrating`, so a run from the previous wallet is not reused.
   if (activeMigration && moneyAccountMigration.getStatus() === 'migrating') {
     return activeMigration;
   }
   const run: Promise<void> = (async () => {
     try {
-      await moneyAccountMigration.start();
+      await moneyAccountMigration.start(trigger);
     } catch {
       return;
     }
@@ -82,17 +80,26 @@ export const useMoneyMfa = () => {
   const isKitEnabled = useSelector(selectMfaUiKitEnabled);
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
   const { credentials, enroll, verifyOrEnroll } = useMfa();
-  const { toastRef } = useContext(ToastContext);
-  const theme = useTheme();
-  const {
-    isMoneyAccountMfaEnabled,
-    isMigrationBannerDismissed,
-    hasUnseenEnabledConfirmation,
-  } = useSyncExternalStore(moneyMfaStore.subscribe, moneyMfaStore.getState);
+  const { isMoneyAccountMfaEnabled, hasUnseenEnabledConfirmation } =
+    useSyncExternalStore(moneyMfaStore.subscribe, moneyMfaStore.getState);
   const migrationStatus = useSyncExternalStore(
     moneyAccountMigration.subscribe,
     moneyAccountMigration.getStatus,
   );
+  const restoreStatus = useSyncExternalStore(
+    moneyAccountRestore.subscribe,
+    moneyAccountRestore.getStatus,
+  );
+  const mfaLifecycle = useSelector(selectMfaMoneyAccountLifecycle);
+  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const hasRestoredMpcAccount =
+    Boolean(mfaLifecycle && primaryMoneyAccount) &&
+    areAddressesEqual(
+      mfaLifecycle?.identity.currentAddress ?? '',
+      primaryMoneyAccount?.address ?? '',
+    );
+  // An account restored on this device was migrated elsewhere, so it never ran here.
+  const isMigrated = migrationStatus === 'done' || hasRestoredMpcAccount;
 
   const activeMethods = useMemo(
     () =>
@@ -106,41 +113,46 @@ export const useMoneyMfa = () => {
   );
 
   let status: MoneyMfaStatus;
+  // Turning it on creates the MPC Money account, which needs the MPC keyring.
   if (
-    !isMfaDevBuild() ||
     !isFlagEnabled ||
     !isKitEnabled ||
-    !isMoneyAccountVisible
+    !isMoneyAccountVisible ||
+    !isMpcMoneyKeyringBuildEnabled()
   ) {
     status = 'unavailable';
+  } else if (mfaLifecycle && !hasRestoredMpcAccount) {
+    // 'restored' covers the moment before the new default Money account reaches the store.
+    if (restoreStatus === 'restoring' || restoreStatus === 'restored') {
+      status = 'signing_in';
+    } else {
+      status =
+        restoreStatus === 'failed' ? 'sign_in_failed' : 'sign_in_required';
+    }
   } else if (migrationStatus === 'migrating') {
     status = 'setting_up';
-  } else if (migrationStatus === 'failed') {
+  } else if (migrationStatus === 'failed' && !isMoneyAccountMfaEnabled) {
     status = 'failed';
   } else if (isMoneyAccountMfaEnabled) {
     status = 'enabled';
   } else {
-    status = migrationStatus === 'done' ? 'off' : 'not_set_up';
+    status = isMigrated ? 'off' : 'not_set_up';
   }
 
   useEffect(() => {
     if (status === 'setting_up' && !activeMigration) {
-      void migrate();
+      void migrate('resume');
     }
   }, [status]);
 
-  const showToast = useCallback(
-    (labelKey: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        iconName: ToastIconName.Confirmation,
-        iconColor: theme.colors.success.default,
-        labelOptions: [{ label: strings(labelKey) }],
-        hasNoTimeout: false,
-      });
-    },
-    [toastRef, theme],
-  );
+  const showToast = useCallback((labelKey: string) => {
+    toast({
+      title: strings(labelKey),
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  }, []);
 
   const turnOn = useCallback(
     async (presentation?: MfaReason['presentation']) => {
@@ -158,15 +170,14 @@ export const useMoneyMfa = () => {
         // The kit has already shown any error; backing out leaves 2FA as it was.
         return;
       }
-      if (moneyAccountMigration.getStatus() === 'done') {
+      if (isMigrated) {
         moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
         showToast('money.mfa.toast_on');
         return;
       }
-      moneyMfaStore.setState({ isMigrationBannerDismissed: false });
-      await migrate();
+      await migrate('turn_on');
     },
-    [verifyOrEnroll, showToast],
+    [isMigrated, verifyOrEnroll, showToast],
   );
 
   const addPasskey = useCallback(async () => {
@@ -183,13 +194,14 @@ export const useMoneyMfa = () => {
   const turnOff = useCallback(async () => {
     // Turning this off needs a passkey or TOTP; email alone can't.
     try {
-      await verifyOrEnroll({
-        methods: MONEY_MFA_METHODS,
-        verifyWith: MONEY_MFA_METHODS,
-        maxSessionAgeMs: 0,
-        verifyOnly: true,
-        reason: getTurnOffReason(),
-      });
+      await verifyMoneyMfa(
+        {
+          methods: MONEY_MFA_METHODS,
+          maxSessionAgeMs: 0,
+          reason: getTurnOffReason(),
+        },
+        credentials,
+      );
     } catch {
       return;
     }
@@ -198,16 +210,41 @@ export const useMoneyMfa = () => {
       hasUnseenEnabledConfirmation: false,
     });
     showToast('money.mfa.toast_off');
-  }, [verifyOrEnroll, showToast]);
+  }, [credentials, showToast]);
 
-  const retry = useCallback(async () => {
-    moneyMfaStore.setState({ isMigrationBannerDismissed: false });
-    return migrate();
-  }, []);
+  const currentMpcAddress = mfaLifecycle?.identity.currentAddress;
+  const signIn = useCallback(async () => {
+    if (!currentMpcAddress) {
+      return;
+    }
+    if (!moneyAccountRestore.begin()) {
+      return;
+    }
+    try {
+      // The keyring's restore prompt reuses this verification.
+      // Restoring only needs one enrolled method, so it never asks to set up a missing one.
+      await verifyMoneyMfa(
+        {
+          methods: MONEY_MFA_METHODS,
+          maxSessionAgeMs: 0,
+          reason: {
+            operation: 'money.mpcRestore',
+            verifyDescription: strings('money.mfa.sign_in_verify_description'),
+          },
+        },
+        credentials,
+      );
+    } catch {
+      moneyAccountRestore.end();
+      return;
+    }
+    if ((await moneyAccountRestore.restore(currentMpcAddress)) === 'restored') {
+      moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
+      showToast('money.mfa.sign_in_toast');
+    }
+  }, [currentMpcAddress, credentials, showToast]);
 
-  const dismissSettingUpBanner = useCallback(() => {
-    moneyMfaStore.setState({ isMigrationBannerDismissed: true });
-  }, []);
+  const retry = useCallback(async () => migrate('retry'), []);
 
   // Money home calls this when it's on screen, so the confirmation never shows on another tab.
   const showEnabledConfirmation = useCallback(() => {
@@ -227,6 +264,17 @@ export const useMoneyMfa = () => {
     mobileMfaControllerAdapter
       .refreshEnrolledCredentials()
       .catch(() => undefined);
+    moneyAccountMigration
+      .recheckFailed()
+      .then((finished) => {
+        if (finished) {
+          moneyMfaStore.setState({
+            isMoneyAccountMfaEnabled: true,
+            hasUnseenEnabledConfirmation: true,
+          });
+        }
+      })
+      .catch(() => undefined);
   }, [isAvailable]);
 
   return {
@@ -235,8 +283,7 @@ export const useMoneyMfa = () => {
     addPasskey,
     retry,
     turnOff,
-    isSettingUpBannerDismissed: isMigrationBannerDismissed,
-    dismissSettingUpBanner,
+    signIn,
     refreshCredentials,
     hasUnseenEnabledConfirmation,
     showEnabledConfirmation,

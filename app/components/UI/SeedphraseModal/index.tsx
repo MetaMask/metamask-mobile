@@ -86,7 +86,7 @@ const SeedphraseModal = () => {
         />
       </Box>
       <BottomSheetFooter
-        twClassName="pt-4"
+        className="pt-4"
         primaryButtonProps={{
           children: strings('account_backup_step_1.what_is_seedphrase_confirm'),
           onPress: handleClose,

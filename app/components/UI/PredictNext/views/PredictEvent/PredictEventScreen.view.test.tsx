@@ -1,5 +1,9 @@
 import '../../../../../../tests/component-view/mocks';
-import { lightTheme } from '@metamask/design-tokens';
+import { brandColor, darkTheme, lightTheme } from '@metamask/design-tokens';
+import {
+  ButtonIcon,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import {
   composePredictNextOrderService,
   composePredictNextPortfolioTrading,
@@ -19,6 +23,7 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import Engine from '../../../../../core/Engine';
+import { AppThemeKey, type Theme } from '../../../../../util/theme/models';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { focusManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
@@ -26,10 +31,12 @@ import type NetInfoMock from '../../../../../__mocks__/@react-native-community/n
 import {
   FlatList,
   processColor,
+  Share,
   StyleSheet,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
 import { MoneylineMarketGroupCardTestIds } from '../../events/markets/MoneylineMarketGroupCard.testIds';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
@@ -68,6 +75,10 @@ import { EVENT_LIST_LIVE_MARKET_BUDGET } from './internal/EventMarketList';
 // eslint-disable-next-line import-x/no-namespace -- spy on the named `GameEventHeader` export
 import * as EventHeaders from './internal/EventHeaders';
 import { TOP_CHART_MARKET_LIMIT } from './internal/selectTopChartMarkets';
+import {
+  buildPredictEventShareUrl,
+  COPY_TO_PASTEBOARD_ACTIVITY,
+} from './internal/usePredictNextEventShare';
 
 const venueId = 'kalshi' as PredictVenueId;
 const eventId = 'event-1' as PredictEntityId;
@@ -77,6 +88,13 @@ const routeParams = {
   venueId,
   eventId,
   titleSnapshot: 'Snapshot Event title',
+};
+const darkAppTheme: Theme = {
+  colors: darkTheme.colors,
+  themeAppearance: AppThemeKey.dark,
+  typography: darkTheme.typography,
+  shadows: darkTheme.shadows,
+  brandColors: brandColor,
 };
 
 const createScrollEvent = (
@@ -167,10 +185,37 @@ const createGameEvent = (
 
 const GAME_MONEYLINE_KEY = 'moneyline';
 
-const createGameEventWithTeamMarkets = () => {
-  const gameEvent = createGameEvent();
+const createGameEventWithTeamMarkets = (
+  overrides: Parameters<typeof createGameEvent>[0] = {},
+  teamColors: { away?: PredictHexColor; home?: PredictHexColor } = {},
+) => {
+  const gameEvent = createGameEvent(overrides);
+  const { homeTeam, awayTeam } = overrides;
+  const { sports } = gameEvent;
+  const eventWithTeamColors =
+    sports?.game === undefined
+      ? gameEvent
+      : {
+          ...gameEvent,
+          sports: {
+            ...sports,
+            game: {
+              ...sports.game,
+              awayTeam: {
+                ...sports.game.awayTeam,
+                primaryColor:
+                  teamColors.away ?? sports.game.awayTeam.primaryColor,
+              },
+              homeTeam: {
+                ...sports.game.homeTeam,
+                primaryColor:
+                  teamColors.home ?? sports.game.homeTeam.primaryColor,
+              },
+            },
+          },
+        };
   const baseMarket = {
-    ...gameEvent.markets[0],
+    ...eventWithTeamColors.markets[0],
     ...fullGameMoneylineMetadata(GAME_MONEYLINE_KEY),
   };
   const awayMarket = {
@@ -180,7 +225,7 @@ const createGameEventWithTeamMarkets = () => {
       {
         ...baseMarket.outcomes[0],
         id: 'away-yes' as PredictEntityId,
-        label: 'Arizona Cardinals',
+        label: awayTeam?.name ?? 'Arizona Cardinals',
         askPrice: '0.47' as PredictDecimal,
         gameSelection: 'away' as const,
       },
@@ -194,7 +239,7 @@ const createGameEventWithTeamMarkets = () => {
       {
         ...baseMarket.outcomes[0],
         id: 'home-yes' as PredictEntityId,
-        label: 'Carolina Panthers',
+        label: homeTeam?.name ?? 'Carolina Panthers',
         askPrice: '0.53' as PredictDecimal,
         gameSelection: 'home' as const,
       },
@@ -203,7 +248,11 @@ const createGameEventWithTeamMarkets = () => {
   };
 
   return {
-    event: { ...gameEvent, markets: [awayMarket, homeMarket] },
+    event: {
+      ...eventWithTeamColors,
+      title: `${awayMarket.outcomes[0].label} vs ${homeMarket.outcomes[0].label}`,
+      markets: [awayMarket, homeMarket],
+    },
     awayMarket,
     homeMarket,
   };
@@ -211,6 +260,28 @@ const createGameEventWithTeamMarkets = () => {
 
 const messengerCall = Engine.controllerMessenger.call as unknown as jest.Mock;
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
+
+/** Asserts the header buttons sit in the shared 40 pt glass capsules. */
+const expectHeaderGlassCapsules = (
+  view: ReturnType<typeof renderPredictEventScreen>,
+  buttonIds: string[],
+) => {
+  const capsules = view.UNSAFE_getAllByType(CapsuleGlass);
+  expect(capsules).toHaveLength(buttonIds.length);
+  expect(
+    capsules.map((capsule) => capsule.findByType(ButtonIcon).props.testID),
+  ).toEqual(expect.arrayContaining(buttonIds));
+  for (const capsule of capsules) {
+    const surface = capsule.findAll(
+      (node) =>
+        typeof node.type === 'string' &&
+        StyleSheet.flatten(node.props.style)?.width === 40 &&
+        StyleSheet.flatten(node.props.style)?.height === 40,
+    );
+    expect(surface).toHaveLength(1);
+    expect(surface[0]).toHaveStyle({ width: 40, height: 40 });
+  }
+};
 
 const expectMessengerCalledWith = (...prefix: unknown[]) => {
   expect(messengerCall.mock.calls).toEqual(
@@ -341,6 +412,7 @@ describe('PredictEventScreen', () => {
 
   afterEach(() => {
     focusManager.setFocused(undefined);
+    netInfoMock.__resetMockNetInfo();
   });
 
   it('keeps the route title visible while the immutable Event loads', async () => {
@@ -358,6 +430,9 @@ describe('PredictEventScreen', () => {
     );
     expect(
       view.queryByTestId(PredictEventScreenTestIds.STANDARD_HEADER),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
     ).not.toBeOnTheScreen();
   });
 
@@ -405,6 +480,9 @@ describe('PredictEventScreen', () => {
     const title = within(header).getByTestId(PredictEventScreenTestIds.TITLE);
 
     expect(title).toHaveTextContent(longTitle);
+    expect(title).toHaveStyle({
+      fontSize: lightTheme.typography.sHeadingSM.fontSize,
+    });
     expect(title.props.numberOfLines).toBeUndefined();
     expect(title.props.ellipsizeMode).toBeUndefined();
     const headerStyle = StyleSheet.flatten(header.props.style);
@@ -681,30 +759,20 @@ describe('PredictEventScreen', () => {
   });
 
   it('adds a chart entry for every live quote on the live range of a Game', async () => {
-    const publishQuote = (lastPrice: string, updatedAt: string) =>
-      act(() => {
-        publishPredictNextQuoteUpdate({
-          venueId,
-          marketId: 'market-1' as PredictEntityId,
-          outcomes: [
-            {
-              id: 'yes' as PredictEntityId,
-              side: 'yes',
-              bidPrice: '0.77' as PredictDecimal,
-              askPrice: '0.88' as PredictDecimal,
-            },
-            {
-              id: 'no' as PredictEntityId,
-              side: 'no',
-              bidPrice: '0.12' as PredictDecimal,
-              askPrice: '0.23' as PredictDecimal,
-            },
-          ],
-          lastPrice: lastPrice as PredictDecimal,
-          updatedAt: updatedAt as PredictTimestamp,
-        });
-      });
-    resolveEvent(createGameEvent());
+    const gameEvent = createGameEvent();
+    const quotedGameEvent: PredictEvent = {
+      ...gameEvent,
+      markets: gameEvent.markets.map((market, index) =>
+        index === 0
+          ? {
+              ...market,
+              lastPrice: '0.67' as PredictDecimal,
+              updatedAt: '2026-08-17T21:00:00.000Z' as PredictTimestamp,
+            }
+          : market,
+      ),
+    };
+    resolveEvent(quotedGameEvent);
     const view = renderPredictEventScreen(routeParams);
     const yesLinePath = () =>
       view.getByTestId(`${PredictMarketHistoryTestIds.CHART}-line-yes`).props
@@ -717,15 +785,6 @@ describe('PredictEventScreen', () => {
     fireEvent(chart, 'layout', {
       nativeEvent: { layout: { width: 343, height: 150 } },
     });
-    await waitFor(() =>
-      expect(
-        view.getByTestId(PredictMarketHistoryTestIds.CHART).props
-          .accessibilityLabel,
-      ).toContain('Yes 42%'),
-    );
-
-    publishQuote('0.67', '2026-08-17T21:00:00.000Z');
-
     await waitFor(() => {
       expect(
         view.getByTestId(PredictMarketHistoryTestIds.CHART).props
@@ -734,7 +793,28 @@ describe('PredictEventScreen', () => {
     });
     const afterFirstQuote = yesLinePath();
 
-    publishQuote('0.77', '2026-08-17T22:00:00.000Z');
+    act(() => {
+      publishPredictNextQuoteUpdate({
+        venueId,
+        marketId: 'market-1' as PredictEntityId,
+        outcomes: [
+          {
+            id: 'yes' as PredictEntityId,
+            side: 'yes',
+            bidPrice: '0.77' as PredictDecimal,
+            askPrice: '0.88' as PredictDecimal,
+          },
+          {
+            id: 'no' as PredictEntityId,
+            side: 'no',
+            bidPrice: '0.12' as PredictDecimal,
+            askPrice: '0.23' as PredictDecimal,
+          },
+        ],
+        lastPrice: '0.77' as PredictDecimal,
+        updatedAt: '2026-08-17T22:00:00.000Z' as PredictTimestamp,
+      });
+    });
 
     await waitFor(() => {
       expect(
@@ -838,14 +918,22 @@ describe('PredictEventScreen', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows an empty state when Market history has fewer than two points', async () => {
+  it('shows an empty state when a quoted Market has no history', async () => {
+    const baseEvent = createEvent();
+    const quotedEvent = createEvent({
+      markets: baseEvent.markets.map((market) => ({
+        ...market,
+        lastPrice: '0.67' as PredictDecimal,
+        updatedAt: '2026-08-17T21:00:00.000Z' as PredictTimestamp,
+      })),
+    });
     mockPredictNextMessenger(
       (action: string, _venueId: string, id: string, range?: string) => {
         if (action === 'PredictMarketDataService:getEvent') {
-          return Promise.resolve(createEvent());
+          return Promise.resolve(quotedEvent);
         }
         if (action === 'PredictMarketDataService:getMarketHistory') {
-          return Promise.resolve(createHistory(id, range, 1));
+          return Promise.resolve(createHistory(id, range, 0));
         }
         return action.startsWith('PredictPortfolioService:getPositions')
           ? Promise.resolve({ venueId, positions: [] })
@@ -862,6 +950,29 @@ describe('PredictEventScreen', () => {
     expect(StyleSheet.flatten(empty.props.style).height).toBe(150);
     expect(
       view.queryByTestId(PredictMarketHistoryTestIds.CHART),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('draws a one-point Market history instead of the empty state', async () => {
+    mockPredictNextMessenger(
+      async (action: string, _venueId: string, id: string, range?: string) => {
+        if (action === 'PredictMarketDataService:getEvent') {
+          return Promise.resolve(createEvent());
+        }
+        if (action === 'PredictMarketDataService:getMarketHistory') {
+          return Promise.resolve(createHistory(id, range, 1));
+        }
+        return action.startsWith('PredictPortfolioService:getPositions')
+          ? Promise.resolve({ venueId, positions: [] })
+          : Promise.resolve(undefined);
+      },
+    );
+    const view = renderPredictEventScreen(routeParams);
+
+    await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.EMPTY),
     ).not.toBeOnTheScreen();
   });
 
@@ -955,7 +1066,7 @@ describe('PredictEventScreen', () => {
     // The API serves complementary series per market; each line ends at its
     // own market's latest point.
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 42%/),
+      view.getByLabelText(/Carolina Panthers 42%, Arizona Cardinals 42%/),
     ).toBeOnTheScreen();
     expect(messengerCall.mock.calls).toEqual(
       expect.arrayContaining([
@@ -973,6 +1084,85 @@ describe('PredictEventScreen', () => {
         ]),
       ]),
     );
+  });
+
+  it('uses the theme fallbacks for low-contrast Team colors in the chart and moneyline card', async () => {
+    const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets(
+      {},
+      {
+        away: awayTeamColor,
+        home: `#${'004C54'}` as PredictHexColor,
+      },
+    );
+    resolveEvent(event);
+    const view = renderPredictEventScreen(routeParams, {
+      theme: darkAppTheme,
+    });
+    const chart = await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+
+    fireEvent(chart, 'layout', {
+      nativeEvent: { layout: { width: 343, height: 250 } },
+    });
+
+    expect(
+      view.getByTestId(
+        `${PredictMarketHistoryTestIds.CHART}-line-${awayMarket.outcomes[0].id}`,
+      ).props.stroke.payload,
+    ).toEqual(processColor(darkTheme.colors.info.default));
+    expect(
+      view.getByTestId(
+        `${PredictMarketHistoryTestIds.CHART}-line-${homeMarket.outcomes[0].id}`,
+      ).props.stroke.payload,
+    ).toEqual(processColor(darkTheme.colors.success.default));
+    expect(
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.line(GAME_MONEYLINE_KEY, awayMarket.id),
+      ),
+    ).toHaveStyle({ backgroundColor: darkTheme.colors.info.default });
+    expect(
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.line(GAME_MONEYLINE_KEY, homeMarket.id),
+      ),
+    ).toHaveStyle({ backgroundColor: darkTheme.colors.success.default });
+  });
+
+  it('keeps high-contrast Team colors in the chart and moneyline card', async () => {
+    const highContrastAway = `#${'008E97'}` as PredictHexColor;
+    const highContrastHome = `#${'E31837'}` as PredictHexColor;
+    const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets(
+      {},
+      { away: highContrastAway, home: highContrastHome },
+    );
+    resolveEvent(event);
+    const view = renderPredictEventScreen(routeParams, {
+      theme: darkAppTheme,
+    });
+    const chart = await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+
+    fireEvent(chart, 'layout', {
+      nativeEvent: { layout: { width: 343, height: 250 } },
+    });
+
+    expect(
+      view.getByTestId(
+        `${PredictMarketHistoryTestIds.CHART}-line-${awayMarket.outcomes[0].id}`,
+      ).props.stroke.payload,
+    ).toEqual(processColor(highContrastAway));
+    expect(
+      view.getByTestId(
+        `${PredictMarketHistoryTestIds.CHART}-line-${homeMarket.outcomes[0].id}`,
+      ).props.stroke.payload,
+    ).toEqual(processColor(highContrastHome));
+    expect(
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.line(GAME_MONEYLINE_KEY, awayMarket.id),
+      ),
+    ).toHaveStyle({ backgroundColor: highContrastAway });
+    expect(
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.line(GAME_MONEYLINE_KEY, homeMarket.id),
+      ),
+    ).toHaveStyle({ backgroundColor: highContrastHome });
   });
 
   it('plots a Team history from the Outcome that carries Game Selection', async () => {
@@ -998,12 +1188,18 @@ describe('PredictEventScreen', () => {
     });
 
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 58%/),
+      view.getByLabelText(/Carolina Panthers 42%, Arizona Cardinals 58%/),
     ).toBeOnTheScreen();
   });
 
   it('plots both Team lines when Game Selections share one Market', async () => {
-    const { event, homeMarket } = createGameEventWithTeamMarkets();
+    const { event, homeMarket, awayMarket } = createGameEventWithTeamMarkets({
+      awayTeam: {
+        ...createGameEvent().sports?.game?.awayTeam,
+        name: 'Fresno St.',
+        abbreviation: 'FRES',
+      },
+    });
     const sharedMarket = {
       ...homeMarket,
       id: 'moneyline' as PredictEntityId,
@@ -1016,6 +1212,7 @@ describe('PredictEventScreen', () => {
         {
           ...homeMarket.outcomes[1],
           id: 'away-no' as PredictEntityId,
+          label: awayMarket.outcomes[0].label,
           side: 'no' as const,
           gameSelection: 'away' as const,
         },
@@ -1040,11 +1237,58 @@ describe('PredictEventScreen', () => {
       ),
     ).toBeOnTheScreen();
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 58%/),
+      view.getByLabelText(/Carolina Panthers 42%, Fresno St. 58%/),
     ).toBeOnTheScreen();
+    // react-native-svg stores the text on the nested TSpan's content prop.
+    expect(
+      within(chart)
+        .getByTestId(PredictMarketHistoryTestIds.chartLabel('away-no'))
+        .findByProps({ content: 'FRES' }),
+    ).toBeTruthy();
   });
 
-  it('omits a Team chart line whose history has fewer than two points', async () => {
+  it('distinguishes teams with the same fallback abbreviation in the chart and header', async () => {
+    const { event } = createGameEventWithTeamMarkets({
+      homeTeam: { name: 'Los Angeles Lakers' },
+      awayTeam: { name: 'Los Angeles Clippers' },
+    });
+    resolveEvent(event);
+    const view = renderPredictEventScreen(routeParams);
+    const chart = await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+    fireEvent(chart, 'layout', {
+      nativeEvent: { layout: { width: 343, height: 250 } },
+    });
+
+    expect(
+      view.getByLabelText(/Los Angeles Lakers 42%, Los Angeles Clippers 42%/),
+    ).toBeOnTheScreen();
+    for (const [selection, abbreviation] of [
+      ['home', 'LAL'],
+      ['away', 'LAC'],
+    ] as const) {
+      expect(
+        view.getByTestId(PredictEventScreenTestIds.teamAbbreviation(selection)),
+      ).toHaveTextContent(abbreviation);
+      expect(
+        view.getByTestId(
+          MoneylineMarketGroupCardTestIds.logoFallback(
+            GAME_MONEYLINE_KEY,
+            `${selection}-market`,
+          ),
+          HIDDEN,
+        ),
+      ).toHaveTextContent(abbreviation);
+      expect(
+        within(chart)
+          .getByTestId(
+            PredictMarketHistoryTestIds.chartLabel(`${selection}-yes`),
+          )
+          .findByProps({ content: abbreviation }),
+      ).toBeTruthy();
+    }
+  });
+
+  it('omits a Team chart line whose history has no points', async () => {
     const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets();
     mockPredictNextMessenger(
       (action: string, _venueId: string, id: string, range?: string) => {
@@ -1053,7 +1297,7 @@ describe('PredictEventScreen', () => {
         }
         if (action === 'PredictMarketDataService:getMarketHistory') {
           return Promise.resolve(
-            createHistory(id, range, id === homeMarket.id ? 1 : 2),
+            createHistory(id, range, id === homeMarket.id ? 0 : 2),
           );
         }
         return action.startsWith('PredictPortfolioService:getPositions')
@@ -1307,7 +1551,7 @@ describe('PredictEventScreen', () => {
     expect(
       within(
         view.getByTestId(MarketStandardCardTestIds.noButton('field')),
-      ).getByText('—'),
+      ).getByText('-'),
     ).toBeOnTheScreen();
     expect(fieldCard.getByText('No')).toBeOnTheScreen();
   });
@@ -1737,7 +1981,7 @@ describe('PredictEventScreen', () => {
           'no',
         ),
       ),
-    ).toHaveTextContent('—');
+    ).toHaveTextContent('-');
   });
 
   it('opens the shared rules sheet with Event and selected Market rules', async () => {
@@ -1779,6 +2023,140 @@ describe('PredictEventScreen', () => {
       'Outcome verified from the Governing League and ESPN.',
     );
   });
+
+  describe('moneyline labels', () => {
+    const awayLabel = MoneylineMarketGroupCardTestIds.label(
+      'nfl-composite:moneyline',
+      'nfl-composite-away-market',
+    );
+    const tieLabel = MoneylineMarketGroupCardTestIds.label(
+      'nfl-composite-1h:moneyline',
+      'nfl-composite-1h-tie',
+    );
+
+    const renderGameWithMarketRules = () => {
+      const game = makePredictNextLaidOutGameEvent();
+      resolveEventForRoute({
+        ...game,
+        rules: undefined,
+        markets: game.markets.map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      return renderPredictEventScreen(routeParams);
+    };
+
+    it('opens the full-game Team rules from its label', async () => {
+      const view = renderGameWithMarketRules();
+      await view.findByTestId(awayLabel);
+
+      fireEvent.press(view.getByTestId(awayLabel));
+
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-away-market.'),
+        ).toBeOnTheScreen(),
+      );
+    });
+
+    it('opens the first-half tie rules from its label', async () => {
+      const view = renderGameWithMarketRules();
+      await view.findByTestId(awayLabel);
+      fireEvent.press(
+        within(
+          view.getByTestId(
+            EventMarketLayoutSectionTestIds.section('moneyline'),
+          ),
+        ).getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
+      );
+      await view.findByTestId(tieLabel);
+
+      fireEvent.press(view.getByTestId(tieLabel));
+
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-1h-tie.'),
+        ).toBeOnTheScreen(),
+      );
+      expect(view.queryByTestId(awayLabel)).not.toBeOnTheScreen();
+    });
+  });
+
+  it.each(['first_half', 'second_half'])(
+    'opens rules for the selected total line in %s, not the full-game line',
+    async (period) => {
+      const game = makePredictNextLaidOutGameEvent();
+      const totalsKey = 'nfl-total-points';
+      const defaultLineId = 'nfl-total-218-5';
+      const otherLineId = 'nfl-total-220-5';
+      const periodTotalsKey = `${totalsKey}-${period}`;
+      const selectedLineId = `${otherLineId}-${period}`;
+      const periodTotals = game.markets.flatMap((market): PredictMarket[] => {
+        if (market.group?.key !== totalsKey || !market.layout) return [];
+
+        const id = `${market.id}-${period}` as PredictEntityId;
+        const [over, under] = market.outcomes;
+        return [
+          {
+            ...market,
+            id,
+            outcomes: [
+              { ...over, id: `${id}-yes` as PredictEntityId },
+              { ...under, id: `${id}-no` as PredictEntityId },
+            ],
+            group: { ...market.group, key: periodTotalsKey },
+            layout: {
+              ...market.layout,
+              subgroup: { key: period, order: 1 },
+            },
+          },
+        ];
+      });
+      resolveEventForRoute({
+        ...game,
+        rules: undefined,
+        markets: [...game.markets, ...periodTotals].map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      const view = renderPredictEventScreen(routeParams);
+      const fullGameLabel = MarketGroupCardTestIds.label(
+        totalsKey,
+        defaultLineId,
+        'no',
+      );
+      await view.findByTestId(fullGameLabel);
+
+      fireEvent.press(
+        within(
+          view.getByTestId(
+            EventMarketLayoutSectionTestIds.section('total_points'),
+          ),
+        ).getByTestId(EventMarketPeriodChipsTestIds.CHIP(period)),
+      );
+
+      const lineOption = MarketGroupCardTestIds.option(
+        periodTotalsKey,
+        selectedLineId,
+      );
+      await view.findByTestId(lineOption);
+      expect(view.queryByTestId(fullGameLabel)).not.toBeOnTheScreen();
+      fireEvent.press(view.getByTestId(lineOption));
+      fireEvent.press(
+        view.getByTestId(
+          MarketGroupCardTestIds.label(periodTotalsKey, selectedLineId, 'no'),
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          view.getByText(`Rules for ${selectedLineId}.`),
+        ).toBeOnTheScreen(),
+      );
+    },
+  );
 
   it('opens the Event rules from the Event header', async () => {
     resolveEvent(createEvent({ rules: 'Event-only rule.' }));
@@ -1931,8 +2309,11 @@ describe('PredictEventScreen', () => {
       PredictEventScreenTestIds.GAME_HEADER,
     );
 
+    const column = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_STATUS_COLUMN,
+    );
     expect(
-      within(header).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
+      within(column).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
     ).toHaveTextContent('SCHEDULED');
     expect(
       within(header).queryByTestId(
@@ -1949,9 +2330,36 @@ describe('PredictEventScreen', () => {
       ),
     ).toHaveTextContent('CAR');
     expect(
-      within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      within(column).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
     ).toBeOnTheScreen();
   });
+
+  it.each([
+    { scenario: 'with scores', score: { away: '17', home: '21' } },
+    { scenario: 'without scores', score: undefined },
+  ])(
+    'keeps the live period and clock outside the status column $scenario',
+    async ({ score }) => {
+      resolveEvent(
+        createGameEvent({ score, period: 'End of 4th Quarter', clock: '0:00' }),
+      );
+      const view = renderPredictEventScreen(routeParams);
+
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.GAME_HEADER,
+      );
+      const column = within(header).getByTestId(
+        PredictEventScreenTestIds.GAME_STATUS_COLUMN,
+      );
+
+      expect(
+        within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      ).toHaveTextContent('End of 4th Quarter · 0:00');
+      expect(
+        within(column).queryByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it('shows the abbreviation when a Team has no logo', async () => {
     resolveEvent(createGameEvent());
@@ -2079,6 +2487,50 @@ describe('PredictEventScreen', () => {
     expect(
       within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
     ).toHaveTextContent('Q4 · 12:22');
+  });
+
+  it('gives a long period its own uncapped line and keeps three-digit scores whole', async () => {
+    resolveEvent(
+      createGameEvent({
+        score: { away: '112', home: '98' },
+        period: 'End of 4th Quarter',
+        clock: '0:00',
+      }),
+    );
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.GAME_HEADER,
+    );
+
+    // The indicator beside the scores is one line and ellipsizes, so a long
+    // word can never run into a score.
+    const status = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_STATUS,
+    );
+    expect(status).toHaveTextContent('LIVE');
+    expect(status).toHaveProp('numberOfLines', 1);
+
+    // The period and clock sit on their own line under the row, uncapped, so
+    // the reader gets "End of 4th Quarter · 0:00" rather than a truncated guess.
+    const metadata = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_METADATA,
+    );
+    expect(metadata).toHaveTextContent('End of 4th Quarter · 0:00');
+    expect(metadata.props.numberOfLines).toBeUndefined();
+
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamScore('away'),
+        HIDDEN,
+      ),
+    ).toHaveTextContent('112');
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamScore('home'),
+        HIDDEN,
+      ),
+    ).toHaveTextContent('98');
   });
 
   it('lists the home Team first in the header of a home_first Game', async () => {
@@ -2315,6 +2767,32 @@ describe('PredictEventScreen', () => {
     ).toHaveTextContent('Politics');
   });
 
+  it('translates canonical category IDs in the standard Event header', async () => {
+    resolveEvent(createEvent({ category: 'science-and-technology' }));
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.STANDARD_HEADER,
+    );
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.CATEGORY),
+    ).toHaveTextContent('Science and technology');
+  });
+
+  it('formats unknown kebab-case category IDs in the standard Event header', async () => {
+    resolveEvent(createEvent({ category: 'climate-and-weather' }));
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.STANDARD_HEADER,
+    );
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.CATEGORY),
+    ).toHaveTextContent('Climate and weather');
+  });
+
   it('hides the category line when the standard Event has none', async () => {
     resolveEvent(createEvent({ category: undefined }));
     const view = renderPredictEventScreen(routeParams);
@@ -2334,16 +2812,19 @@ describe('PredictEventScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('hides the category line when the standard Event category is empty', async () => {
-    resolveEvent(createEvent({ category: '' }));
-    const view = renderPredictEventScreen(routeParams);
+  it.each(['', '   '])(
+    'hides the category line when the standard Event category is blank (%p)',
+    async (category) => {
+      resolveEvent(createEvent({ category }));
+      const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
-    expect(
-      view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
-    ).not.toBeOnTheScreen();
-  });
+      expect(
+        view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it('omits a standard Event image after it fails to load', async () => {
     resolveEvent();
@@ -2406,6 +2887,9 @@ describe('PredictEventScreen', () => {
     expect(
       view.queryByTestId(PredictEventScreenTestIds.LOADING),
     ).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+    ).not.toBeOnTheScreen();
   });
 
   it('retries only the immutable Event query after a blocking error', async () => {
@@ -2458,6 +2942,215 @@ describe('PredictEventScreen', () => {
     await waitFor(() =>
       expect(view.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen(),
     );
+  });
+
+  describe('header glass', () => {
+    const BRAND_REFRESH = {
+      predictBrandRefresh: {
+        enabled: true,
+        featureVersion: '1.0.0',
+        minimumVersion: '0.0.1',
+      },
+    };
+
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+
+    it('seats the standard Event back, rules and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+
+      expectHeaderGlassCapsules(view, [
+        PredictEventScreenTestIds.BACK,
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+    });
+
+    it('seats the Game title header back, rules and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      resolveEvent({
+        ...createGameEvent(),
+        rules: 'Game rule.',
+      });
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
+
+      expectHeaderGlassCapsules(view, [
+        PredictEventScreenTestIds.BACK,
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+    });
+
+    it('keeps the loading title bar back button in a 40 pt glass capsule', async () => {
+      messengerCall.mockReturnValue(new Promise(() => undefined));
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.LOADING);
+
+      expectHeaderGlassCapsules(view, [PredictEventScreenTestIds.BACK]);
+    });
+
+    it('keeps the failed title bar back button in a 40 pt glass capsule', async () => {
+      messengerCall.mockRejectedValueOnce(new Error('transport failed'));
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.ERROR);
+
+      expectHeaderGlassCapsules(view, [PredictEventScreenTestIds.BACK]);
+    });
+
+    it('keeps the glass capsules while the network is unknown', async () => {
+      netInfoMock.__setMockNetInfo({
+        type: 'unknown',
+        isInternetReachable: null,
+      });
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+
+      expectHeaderGlassCapsules(view, [
+        PredictEventScreenTestIds.BACK,
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+    });
+
+    it('keeps plain icons while offline, even with the brand refresh on', async () => {
+      netInfoMock.__resetMockNetInfo();
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams, {
+        remoteFeatureFlags: BRAND_REFRESH,
+      });
+
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+
+      expect(view.UNSAFE_queryAllByType(CapsuleGlass)).toHaveLength(0);
+    });
+  });
+
+  describe('header share action', () => {
+    let shareSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      shareSpy = jest.spyOn(Share, 'share');
+    });
+
+    afterEach(() => {
+      shareSpy.mockRestore();
+    });
+
+    it('shares a standard Event deep link from the header and shows the copied toast on pasteboard copy', async () => {
+      shareSpy.mockResolvedValue({
+        action: Share.sharedAction,
+        activityType: COPY_TO_PASTEBOARD_ACTIVITY,
+      });
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams);
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.STANDARD_HEADER,
+      );
+      const headerButtons = within(header)
+        .getAllByTestId(
+          new RegExp(
+            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
+          ),
+        )
+        .map((node) => node.props.testID);
+      const shareButton = within(header).getByTestId(
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      );
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
+
+      expect(headerButtons).toEqual([
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+      expect(shareButton).toHaveProp('accessibilityLabel', 'Share');
+
+      await act(async () => {
+        fireEvent.press(shareButton);
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: 'Check out this prediction market on MetaMask',
+        },
+        {},
+      );
+      expect(view.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Copied to clipboard',
+          severity: ToastSeverity.Success,
+          hasNoTimeout: false,
+        }),
+      );
+    });
+
+    it('shares a Game Event deep link from the title header with Share rightmost', async () => {
+      shareSpy.mockResolvedValue({
+        action: Share.sharedAction,
+        activityType: 'com.apple.UIKit.activity.Message',
+      });
+      resolveEvent({
+        ...createGameEvent(),
+        rules: 'Game rule.',
+      });
+      const view = renderPredictEventScreen(routeParams);
+      await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
+      const headerButtons = view
+        .getAllByTestId(
+          new RegExp(
+            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
+          ),
+        )
+        .map((node) => node.props.testID);
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
+
+      expect(headerButtons).toEqual([
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+
+      await act(async () => {
+        fireEvent.press(
+          view.getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+        );
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: 'Check out this prediction market on MetaMask',
+        },
+        {},
+      );
+      expect(view.showToast).not.toHaveBeenCalled();
+    });
+
+    it('ignores a rejected native share sheet without showing a toast', async () => {
+      shareSpy.mockRejectedValue(new Error('Share failed'));
+      resolveEvent(createEvent());
+      const view = renderPredictEventScreen(routeParams);
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.STANDARD_HEADER,
+      );
+
+      await act(async () => {
+        fireEvent.press(
+          within(header).getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+        );
+      });
+
+      expect(shareSpy).toHaveBeenCalledTimes(1);
+      expect(view.showToast).not.toHaveBeenCalled();
+    });
   });
 
   describe('live market scope', () => {
@@ -2856,9 +3549,11 @@ describe('PredictEventScreen', () => {
     class FakeGatewaySocket {
       static instances: FakeGatewaySocket[] = [];
       readyState = 0;
+      onopen: (() => void) | null = null;
       onmessage: ((event: { data: string }) => void) | null = null;
       onclose: (() => void) | null = null;
       onerror: (() => void) | null = null;
+      readonly auth: { type: 'auth'; token: string }[] = [];
       readonly sent: {
         type: 'subscribe' | 'unsubscribe';
         topic: string;
@@ -2870,7 +3565,12 @@ describe('PredictEventScreen', () => {
         FakeGatewaySocket.instances.push(this);
       }
       send = (data: string) => {
-        this.sent.push(JSON.parse(data));
+        const frame = JSON.parse(data);
+        if (frame.type === 'auth') {
+          this.auth.push(frame);
+          return;
+        }
+        this.sent.push(frame);
       };
       close = () => {
         this.readyState = 3;
@@ -2878,6 +3578,7 @@ describe('PredictEventScreen', () => {
       };
       openAndWelcome() {
         this.readyState = 1;
+        this.onopen?.();
         this.onmessage?.({
           data: JSON.stringify({ type: 'welcome', protocol: 1 }),
         });
@@ -2967,6 +3668,8 @@ describe('PredictEventScreen', () => {
       await waitFor(() => expect(FakeGatewaySocket.instances).toHaveLength(1));
       const [socket] = FakeGatewaySocket.instances;
       act(() => socket.openAndWelcome());
+      expect(socket.auth).toHaveLength(1);
+      expect(socket.url).not.toContain('token');
 
       // Before any viewability report, the first rendered rows (10) and the
       // buffer below them (10) stand in, plus the chart.
@@ -3480,12 +4183,6 @@ describe('PredictEventScreen', () => {
       await waitFor(() =>
         expect(view.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
       );
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      await waitFor(() =>
-        expect(
-          view.getByTestId(PredictOrderFlowTestIds.APPROVAL),
-        ).toBeOnTheScreen(),
-      );
       // Real elapsed time between the pre-trade read and the receipt, so
       // the refreshed snapshot's dataUpdatedAt is strictly newer — the
       // property the UI cache's hydration applies.
@@ -3515,7 +4212,7 @@ describe('PredictEventScreen', () => {
         ],
       };
 
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.APPROVE));
+      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
       await view.findByTestId(PredictOrderFlowTestIds.DONE);
       fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.DONE));
 

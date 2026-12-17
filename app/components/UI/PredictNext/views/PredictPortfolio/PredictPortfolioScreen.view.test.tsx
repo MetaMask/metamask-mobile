@@ -1,5 +1,8 @@
 import '../../../../../../tests/component-view/mocks';
-import { renderPredictPortfolioScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  renderPredictPortfolioScreen,
+  waitForDepositSheetClosed,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
 import { AccessibilityInfo } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -21,6 +24,8 @@ import {
   routePredictPortfolioServicesTo,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 // eslint-disable-next-line import-x/no-namespace -- spy on named `endTrace` export
@@ -33,7 +38,11 @@ import awaitingTransferDeposit from '../../contracts/v1/fixtures/funding-contrac
 import cancelledDeposit from '../../contracts/v1/fixtures/funding-contract/cancelled.json';
 import needsReviewDeposit from '../../contracts/v1/fixtures/funding-contract/needs-review.json';
 import transferReportedDeposit from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
-import { makeFailedDeposit } from '../../funding/deposit/testUtils';
+import {
+  DEFAULT_DEPOSIT_TX_HASH,
+  makeDepositTransferTx,
+  makeFailedDeposit,
+} from '../../funding/deposit/testUtils';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
 import {
   clearAllSessionDepositTransfers,
@@ -107,6 +116,10 @@ describe('PredictPortfolioScreen', () => {
 
   afterEach(() => {
     clearAllSessionDepositTransfers();
+    // The resume tests seed a matching submitted transaction straight into
+    // the controller state; drop it here like PredictHome does, or it leaks
+    // into later tests and suppresses the loading and unavailable copy.
+    Engine.context.TransactionController.state.transactions = [];
     activityTransportRestores.splice(0).forEach((restore) => restore());
     jest.restoreAllMocks();
     resetPredictNextCatalog();
@@ -183,6 +196,34 @@ describe('PredictPortfolioScreen', () => {
           data: { success: true },
         }),
       ),
+    );
+  });
+
+  it('sends Predict Balance Viewed once from the summary card when the balance loads', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    configurePredictNextFeeds({
+      positions: [makePredictNextPosition()],
+      summary: makePredictNextSummary({ availableBalance: '120.50' }),
+    });
+    const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
+    const balanceViews = () =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter(
+          (event) =>
+            event.name === MetaMetricsEvents.PREDICT_BALANCE_VIEWED.category,
+        )
+        .map((event) => event.properties);
+    await waitFor(() =>
+      expect(balanceViews()).toEqual([
+        expect.objectContaining({
+          balance_usd: 120.5,
+          has_open_positions: true,
+          predict_component: 'portfolio_summary_card',
+        }),
+      ]),
     );
   });
 
@@ -374,8 +415,10 @@ describe('PredictPortfolioScreen', () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
     await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
 
+    // The Positions panel swaps its loading placeholders for the empty state
+    // once its own read settles.
     fireEvent.press(
-      view.getByTestId(PredictPortfolioScreenTestIds.BROWSE_MARKETS),
+      await view.findByTestId(PredictPortfolioScreenTestIds.BROWSE_MARKETS),
     );
 
     expect(await view.findByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
@@ -1170,12 +1213,20 @@ describe('PredictPortfolioScreen', () => {
       initialTab: 'activity',
     });
 
-    expect(
-      await view.findByTestId(
-        PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_DEGRADED,
+    await waitFor(() =>
+      expect(
+        view.getByTestId(
+          PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_DEGRADED,
+        ),
+      ).toHaveTextContent(
+        'Settlements are unavailable in this demo environment. Your trades are still shown.',
       ),
-    ).toHaveTextContent(
-      'Settlements are unavailable in this demo environment. Your trades are still shown.',
+    );
+    // The Balance section settles on its own Summary read.
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      ).toBeOnTheScreen(),
     );
     expect(
       view.getByTestId(
@@ -1184,9 +1235,6 @@ describe('PredictPortfolioScreen', () => {
     ).toBeOnTheScreen();
     expect(
       view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ROW),
-    ).toBeOnTheScreen();
-    expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
     ).toBeOnTheScreen();
     expect(
       view.queryByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ERROR),
@@ -1311,10 +1359,12 @@ describe('PredictPortfolioScreen', () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
     await view.findByTestId(PredictPortfolioScreenTestIds.POSITIONS_ERROR);
-    // The Summary stays independently loaded.
-    expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
-    ).toBeOnTheScreen();
+    // The Summary stays independently loaded; wait for its own read.
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      ).toBeOnTheScreen(),
+    );
 
     mockPredictNextMessenger((action: string) => {
       if (action === 'PredictPortfolioService:getPositions') {
@@ -1554,7 +1604,11 @@ describe('PredictPortfolioScreen', () => {
         await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
       ).toHaveTextContent('$120.50');
 
-      fireEvent.press(statusLine);
+      // Re-query at press time: the summary card re-renders when the balance
+      // read lands, which can detach the captured status line.
+      fireEvent.press(
+        view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+      );
 
       expect(
         await view.findByTestId(PredictDepositScreenTestIds.IN_PROGRESS),
@@ -1612,7 +1666,10 @@ describe('PredictPortfolioScreen', () => {
       );
       expect(view.queryByText(/retry|try again/iu)).not.toBeOnTheScreen();
 
-      fireEvent.press(statusLine);
+      // Re-query at press time (the summary card re-renders when reads land).
+      fireEvent.press(
+        view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+      );
       // Flush microtasks and the next macrotask turn so an async sheet open would surface.
       await act(async () => {
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -1688,6 +1745,7 @@ describe('PredictPortfolioScreen', () => {
 
     it.each([
       ['loading', 'pending' as const],
+      ['failed detail read', 'pending' as const],
       ['unavailable', new Error('catalog failed')],
       [
         'missing_environment',
@@ -1705,6 +1763,11 @@ describe('PredictPortfolioScreen', () => {
         const baseImplementation = messengerCall.getMockImplementation();
         messengerCall.mockImplementation(
           (action: string, ...args: unknown[]) => {
+            if (action === 'PredictFundingService:getDeposit') {
+              return label === 'failed detail read'
+                ? Promise.reject(new Error('detail unavailable'))
+                : Promise.resolve(awaitingTransferDeposit);
+            }
             if (action === 'PredictFundingService:cancelDeposit') {
               return Promise.resolve({
                 ...awaitingTransferDeposit,
@@ -1717,54 +1780,85 @@ describe('PredictPortfolioScreen', () => {
         );
         const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
-        const statusLine = await view.findByTestId(
-          PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
+        await view.findByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS);
+        // Re-query at press time (the summary card re-renders when reads
+        // land under stress, which can detach the captured status line).
+        fireEvent.press(
+          view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
         );
-        fireEvent.press(statusLine);
 
-        const continueButton = await view.findByTestId(
-          PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
-        );
-        const cancelButton = view.getByTestId(
-          PredictDepositScreenTestIds.IN_PROGRESS_CANCEL,
-        );
-        expect(continueButton).toBeDisabled();
-        expect(cancelButton).toBeEnabled();
-        if (label === 'loading') {
-          expect(
-            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_LOADING),
-          ).toHaveTextContent(
-            strings('predict_next.deposit.in_progress.checking_availability'),
+        // The sheet opens before the venue catalog read settles, so Continue
+        // appearing does not prove the availability copy has rendered yet.
+        if (label === 'loading' || label === 'failed detail read') {
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_LOADING),
+            ).toHaveTextContent(
+              strings('predict_next.deposit.in_progress.checking_availability'),
+            ),
           );
           expect(
             view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
           ).not.toBeOnTheScreen();
         } else if (label === 'unavailable') {
-          expect(
-            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
-          ).toHaveTextContent(
-            strings('predict_next.deposit.unavailable_error'),
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+            ).toHaveTextContent(
+              strings('predict_next.deposit.unavailable_error'),
+            ),
           );
           expect(
             view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
           ).toBeOnTheScreen();
         } else {
-          expect(
-            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
-          ).toHaveTextContent(strings('predict_next.deposit.unavailable'));
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+            ).toHaveTextContent(strings('predict_next.deposit.unavailable')),
+          );
           expect(
             view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
           ).not.toBeOnTheScreen();
         }
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+        ).toBeDisabled();
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+        ).toBeEnabled();
 
         await act(async () => {
-          fireEvent.press(cancelButton);
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          );
         });
 
-        expect(messengerCall).toHaveBeenCalledWith(
-          'PredictFundingService:cancelDeposit',
-          'kalshi',
-          awaitingTransferDeposit.operationId,
+        if (label === 'failed detail read') {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.cancel_failed'),
+          );
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          ).toBeEnabled();
+        } else {
+          await waitForDepositSheetClosed(view);
+        }
+
+        const detail = 'PredictFundingService:getDeposit';
+        const cancel = 'PredictFundingService:cancelDeposit';
+        const expectedActions =
+          label === 'failed detail read' ? [detail, detail] : [detail, cancel];
+        expect(
+          messengerCall.mock.calls.filter(
+            ([action]) => action === detail || action === cancel,
+          ),
+        ).toEqual(
+          expectedActions.map((action) => [
+            action,
+            'kalshi',
+            awaitingTransferDeposit.operationId,
+          ]),
         );
       },
     );
@@ -1782,7 +1876,6 @@ describe('PredictPortfolioScreen', () => {
     ])(
       'keeps Continue enabled, hides Cancel and unavailable copy, and reports a submitted transfer on %s',
       async (_label, catalogState) => {
-        const txHash: PredictHex = `0x${'ab'.repeat(32)}`;
         recordSessionDepositTransfer(
           {
             venueId: KALSHI_VENUE_ID,
@@ -1800,7 +1893,7 @@ describe('PredictPortfolioScreen', () => {
             },
           },
           {
-            txHash,
+            txHash: DEFAULT_DEPOSIT_TX_HASH,
             chainId: awaitingTransferDeposit.chainId,
             to: awaitingTransferDeposit.next.tokenContract,
             data: encodeUsdcTransfer(
@@ -1811,6 +1904,20 @@ describe('PredictPortfolioScreen', () => {
         );
         configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
         configurePredictNextCatalog(catalogState);
+        // The resume path reads the submitted transfer from the wallet's
+        // transactions, not only from the in-session record; seed it so the
+        // enable state and the report cannot be undone by a stray clear
+        // of the session record left by another test's pipeline.
+        Engine.context.TransactionController.state.transactions = [
+          makeDepositTransferTx(awaitingTransferDeposit, {
+            id: 'tx-submitted-match',
+            time: Date.parse(awaitingTransferDeposit.createdAt) - 300_000,
+            txParams: {
+              ...makeDepositTransferTx(awaitingTransferDeposit).txParams,
+              from: '0x0000000000000000000000000000000000000001',
+            },
+          }),
+        ];
         const addTxSpy = jest.spyOn(
           Engine.context.TransactionController,
           'addTransaction',
@@ -1829,15 +1936,23 @@ describe('PredictPortfolioScreen', () => {
         );
         const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
-        const statusLine = await view.findByTestId(
-          PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
+        await view.findByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS);
+        // Re-query at press time (the summary card re-renders when reads
+        // land under stress, which can detach the captured status line).
+        fireEvent.press(
+          view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
         );
-        fireEvent.press(statusLine);
 
-        const continueButton = await view.findByTestId(
+        await view.findByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
         );
-        expect(continueButton).toBeEnabled();
+        // Continue stays disabled while the Venue catalog read settles; the
+        // enabled state comes from the seeded wallet transaction.
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ).toBeEnabled(),
+        );
         expect(
           view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
         ).not.toBeOnTheScreen();
@@ -1856,7 +1971,9 @@ describe('PredictPortfolioScreen', () => {
         ).toBeOnTheScreen();
 
         await act(async () => {
-          fireEvent.press(continueButton);
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          );
         });
 
         await waitFor(() =>
@@ -1865,7 +1982,7 @@ describe('PredictPortfolioScreen', () => {
             'kalshi',
             awaitingTransferDeposit.operationId,
             {
-              txHash,
+              txHash: DEFAULT_DEPOSIT_TX_HASH,
               chainId: awaitingTransferDeposit.chainId,
             },
           ),
@@ -1876,6 +1993,7 @@ describe('PredictPortfolioScreen', () => {
           expect.anything(),
           expect.anything(),
         );
+        await waitForDepositSheetClosed(view);
       },
     );
   });

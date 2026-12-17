@@ -119,6 +119,7 @@ jest.mock('react-native-reanimated', () => {
   const Reanimated = jest.requireActual('react-native-reanimated/mock');
   return {
     ...Reanimated,
+    useReducedMotion: jest.fn(() => false),
     useAnimatedScrollHandler: jest.fn(() => undefined),
     useComposedEventHandler: jest.fn(() => undefined),
   };

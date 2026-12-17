@@ -1,8 +1,11 @@
 import type { Identifier } from '@metamask/mfa-recovery-controller';
+import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import {
+  findProvablePasskey,
   findSocialIdentifier,
   getMfaRecoveryStatus,
   getRegistrationIdentifiers,
+  resolveSiweIdentifier,
 } from './recovery-setup';
 
 const SIWE_IDENTIFIER: Identifier = {
@@ -158,5 +161,42 @@ describe('getRegistrationIdentifiers', () => {
         ),
       }),
     );
+  });
+});
+
+describe('resolveSiweIdentifier', () => {
+  it("returns Auth's SIWE identifier when Auth approved one", () => {
+    expect(
+      resolveSiweIdentifier(
+        [AUTH_PASSKEY_IDENTIFIER, AUTH_SIWE_IDENTIFIER],
+        '0xAbC',
+      ),
+    ).toBe(AUTH_SIWE_IDENTIFIER);
+  });
+
+  it("falls back to the SRP signing key's identifier", () => {
+    expect(
+      resolveSiweIdentifier([AUTH_PASSKEY_IDENTIFIER], '0xAbC'),
+    ).toStrictEqual(createSiweIdentifier('0xAbC'));
+  });
+});
+
+describe('findProvablePasskey', () => {
+  it('returns the passkey with the verifier the platform sheet needs', () => {
+    expect(
+      findProvablePasskey([AUTH_SOCIAL_IDENTIFIER, AUTH_PASSKEY_IDENTIFIER]),
+    ).toStrictEqual({
+      ...AUTH_PASSKEY_IDENTIFIER,
+      verifier: { rpId: 'auth.example', credentialId: 'auth-cred' },
+    });
+  });
+
+  it('returns undefined when no passkey can be proven', () => {
+    expect(
+      findProvablePasskey([
+        AUTH_SOCIAL_IDENTIFIER,
+        { type: 'passkey', namespace: '', value: '' },
+      ]),
+    ).toBeUndefined();
   });
 });

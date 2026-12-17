@@ -51,7 +51,7 @@ const FeatureRow = ({ iconName, title, subtitle, testID }: FeatureRowProps) => (
     <Icon
       name={iconName}
       size={IconSize.Md}
-      twClassName="mt-0.5 text-icon-default"
+      className="mt-0.5 text-icon-default"
     />
     <Box className="min-w-0 flex-1 gap-0.5">
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
@@ -123,12 +123,9 @@ const PerpsOutreachDetailsView = () => {
     (url: string) => {
       sheetRef.current?.onCloseBottomSheet(() => {
         navigation.navigate(Routes.BROWSER.HOME, {
-          screen: Routes.BROWSER.VIEW,
-          params: {
-            newTabUrl: url,
-            linkType: EXTERNAL_LINK_TYPE,
-            timestamp: Date.now(),
-          },
+          newTabUrl: url,
+          linkType: EXTERNAL_LINK_TYPE,
+          timestamp: Date.now(),
         });
       });
     },

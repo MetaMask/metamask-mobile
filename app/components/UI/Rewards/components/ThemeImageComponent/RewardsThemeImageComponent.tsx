@@ -55,7 +55,7 @@ const RewardsThemeImageComponent: React.FC<RewardsThemeImageComponentProps> = ({
         <Icon
           name={IconName.Image}
           size={IconSize.Lg}
-          twClassName="text-icon-muted"
+          className="text-icon-muted"
           testID="fallback-icon"
         />
       ) : (

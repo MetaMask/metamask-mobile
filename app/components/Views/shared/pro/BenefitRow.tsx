@@ -49,7 +49,7 @@ const BenefitRow = ({
         name={IconName.CheckBold}
         size={IconSize.Md}
         color={IconColor.IconDefault}
-        twClassName="shrink-0 mt-0.5"
+        className="mt-0.5 shrink-0"
       />
 
       <Box className="min-w-0 flex-1 flex-col gap-y-0.5">

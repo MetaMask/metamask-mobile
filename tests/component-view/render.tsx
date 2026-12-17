@@ -4,7 +4,7 @@ import type { RenderResult } from '@testing-library/react-native';
 import { useRoute } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { notifyManager } from '@tanstack/query-core';
+import { CancelledError, notifyManager } from '@tanstack/query-core';
 import { createUIQueryClient } from '@metamask/react-data-query';
 import type { Json } from '@metamask/utils';
 import { Toaster } from '@metamask/design-system-react-native';
@@ -16,6 +16,7 @@ import renderWithProvider, {
 import Engine from '../../app/core/Engine';
 import { DATA_SERVICES } from '../../app/constants/data-services';
 import Routes from '../../app/constants/navigation/Routes';
+import SupportConsentSheet from '../../app/components/UI/SupportConsentSheet';
 
 notifyManager.setBatchNotifyFunction((callback) => callback());
 
@@ -49,13 +50,49 @@ const dataServiceMessenger = {
   },
 };
 
-export function createComponentViewQueryClient() {
-  return createUIQueryClient(DATA_SERVICES, dataServiceMessenger, {
+export function createComponentViewQueryClient(
+  messenger = dataServiceMessenger,
+) {
+  return createUIQueryClient(DATA_SERVICES, messenger, {
     defaultOptions: { queries: { retry: false } },
   });
 }
 
-function QueryClientBoundary({
+/**
+ * Per-render QueryClient whose messenger stops forwarding after unmount so an
+ * in-flight multi-page infinite refetch cannot call `Engine.controllerMessenger`
+ * during the next test.
+ */
+function createManagedQueryClient(): {
+  client: QueryClient;
+  dispose: () => void;
+} {
+  let disposed = false;
+  const messenger = {
+    ...dataServiceMessenger,
+    call: async (method: string, ...params: Json[]): Promise<void | Json> => {
+      if (disposed) {
+        throw new CancelledError();
+      }
+      const result = await dataServiceMessenger.call(method, ...params);
+      if (disposed) {
+        throw new CancelledError();
+      }
+      return result;
+    },
+  };
+  const client = createComponentViewQueryClient(messenger);
+  return {
+    client,
+    dispose: (): void => {
+      disposed = true;
+      client.cancelQueries().catch(() => undefined);
+      client.clear();
+    },
+  };
+}
+
+export function QueryClientBoundary({
   children,
   client,
 }: {
@@ -64,17 +101,17 @@ function QueryClientBoundary({
    * remount (for example when driving a reset). */
   client?: QueryClient;
 }) {
-  const [createdClient] = React.useState(createComponentViewQueryClient);
-  const queryClient = client ?? createdClient;
+  const [managed] = React.useState(createManagedQueryClient);
+  const queryClient = client ?? managed.client;
 
   React.useEffect(
     () => () => {
-      // A caller-owned client outlives the render: clear only our own.
+      // A caller-owned client outlives the render: dispose only our own.
       if (!client) {
-        createdClient.clear();
+        managed.dispose();
       }
     },
-    [client, createdClient],
+    [client, managed],
   );
 
   return (
@@ -157,6 +194,23 @@ export const createRouteNameAndParamsProbe =
       </>
     );
   };
+
+/**
+ * Mirrors the production RootModalFlow nesting (see `app/components/Nav/App/App.tsx`)
+ * so `navigation.navigate(ROOT_MODAL_FLOW, { screen: SUPPORT_CONSENT_SHEET, params })`
+ * resolves its params the same way it does in the app.
+ */
+export const SupportConsentRootModalFlow = (): React.JSX.Element => {
+  const NestedStack = createNativeStackNavigator();
+  return (
+    <NestedStack.Navigator>
+      <NestedStack.Screen
+        name={Routes.MODAL.SUPPORT_CONSENT_SHEET}
+        component={SupportConsentSheet}
+      />
+    </NestedStack.Navigator>
+  );
+};
 
 /**
  * Render a screen with additional registered routes to assert navigation without mocking.

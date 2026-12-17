@@ -116,6 +116,7 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
   realtime = false,
   refreshRef,
   onListStateChange,
+  userLanguage,
   testID,
 }) => {
   const query = useMemo(
@@ -180,9 +181,16 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
         onCopyTrade={onCopyTrade}
         onPositionPress={post.position ? onPositionPress : undefined}
         showCopyTrade={post.item.author.id !== viewerProfileId}
+        userLanguage={userLanguage}
       />
     ),
-    [onAuthorPress, onCopyTrade, onPositionPress, viewerProfileId],
+    [
+      onAuthorPress,
+      onCopyTrade,
+      onPositionPress,
+      userLanguage,
+      viewerProfileId,
+    ],
   );
 
   return (
@@ -192,7 +200,7 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
       analyticsEnabled={analyticsEnabled}
       showMockedFields={showMockedFields}
     >
-      <Box twClassName="gap-4" testID={testID}>
+      <Box className="gap-4" testID={testID}>
         {title ? <Text variant={TextVariant.HeadingSm}>{title}</Text> : null}
         {renderHeader?.()}
         <SocialFeedPlaceholder state={state} emptyState={emptyState} />

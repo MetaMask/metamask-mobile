@@ -1,14 +1,8 @@
 import {
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
   Button as DSButton,
-  ButtonIcon,
-  ButtonIconSize,
-  ButtonIconVariant,
   ButtonVariant,
   ButtonSize as ButtonSizeRNDesignSystem,
-  FilterButtonVariant,
   IconName,
   Text,
   TextColor,
@@ -31,21 +25,18 @@ import React, {
 } from 'react';
 import {
   Linking,
-  Platform,
-  RefreshControl,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
+  type ScrollView,
 } from 'react-native';
-import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
+import { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import {
   type PerpsProviderType,
-  CandlePeriod,
   PerpsMode,
   TimeDuration,
   PERPS_CONSTANTS,
-  getPerpsDisplaySymbol,
   type Position,
   type PerpsMarketData,
   type TPSLTrackingData,
@@ -57,6 +48,7 @@ import {
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { useStyles } from '../../../../../component-library/hooks';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
 import { ImpactMoment, playImpact } from '../../../../../util/haptics';
@@ -64,15 +56,9 @@ import { isNotificationsFeatureEnabled } from '../../../../../util/notifications
 import { trace, TraceName, TraceOperation } from '../../../../../util/trace';
 import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
-import ComponentErrorBoundary from '../../../ComponentErrorBoundary';
 import PerpsBottomSheetTooltip from '../../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip';
 import type { PerpsTooltipContentKey } from '../../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
-import {
-  CandlePeriodBottomSheet,
-  CandlePeriodSelector,
-} from '../../../Charts/CandlePeriodSelector';
-import PerpsChartFullscreenModal from '../../components/PerpsChartFullscreenModal/PerpsChartFullscreenModal';
-import ChartCandleSkeleton from '../../../Charts/ChartCandleSkeleton';
+import { CandlePeriodBottomSheet } from '../../../Charts/CandlePeriodSelector';
 import PerpsCompactOrderRow from '../../components/PerpsCompactOrderRow';
 import PerpsFlipPositionConfirmSheet from '../../components/PerpsFlipPositionConfirmSheet';
 import {
@@ -87,7 +73,7 @@ import PerpsMarketHeader, {
   createLiteMarketHeaderTestIDs,
 } from '../../components/PerpsMarketHeader';
 import { usePerpsMarketHeaderInsets } from '../../components/PerpsMarketHeader/usePerpsMarketHeaderInsets';
-import PerpsMarketSummary from '../../components/PerpsMarketSummary';
+import PerpsMarketChartSection from '../../components/PerpsMarketChartSection';
 import PerpsMarketAboutSection from '../../components/PerpsMarketAboutSection';
 import PerpsMarketHoursBanner from '../../components/PerpsMarketHoursBanner';
 import PerpsMarketStatisticsCard from '../../components/PerpsMarketStatisticsCard';
@@ -96,43 +82,42 @@ import PerpsMoreSection, {
   type PerpsMoreItem,
 } from '../../components/PerpsMoreSection';
 import PerpsNotificationTooltip from '../../components/PerpsNotificationTooltip';
-import PerpsOHLCVBar from '../../components/PerpsOHLCVBar';
 import PerpsOICapWarning from '../../components/PerpsOICapWarning';
 import PerpsPositionCard from '../../components/PerpsPositionCard';
-import PerpsPriceDeviationWarning from '../../components/PerpsPriceDeviationWarning';
 import PerpsRelatedMarkets from '../../components/PerpsRelatedMarkets';
 import PerpsHomeSection from '../../components/PerpsHomeSection/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
+import {
+  PERPS_FEED_CHAINS,
+  usePerpsSocialTabsPrefetch,
+} from '../../hooks/usePerpsSocialTabsPrefetch';
 import PerpsMarketSocialTabs from '../../components/PerpsMarketSocialTabs';
 import type { PerpsMarketSocialTab } from '../../components/PerpsMarketSocialTabs/PerpsMarketSocialTabs';
 import SocialFeedVirtualized from '../../../SocialFeed/components/SocialFeedVirtualized';
-import { HYPERLIQUID_CAIP2_CHAIN_ID, toFeedAssetId } from '../../../SocialFeed';
+import { toFeedAssetId } from '../../../SocialFeed';
 import { HYPERLIQUID_CHAIN_NAME } from '../../../SocialFeed/utils/perp';
 import type { SocialFeedPageHandle } from '../../../SocialFeed/types';
 import { useSocialFeedPostNavigation } from '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation';
 import PerpsPostToFeedButton from '../../components/PerpsPostToFeedButton';
 import { usePerpsSocialEnabled } from '../../hooks/usePerpsSocialEnabled';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import { usePerpsTradeVenue } from '../../hooks/usePerpsTradeVenue';
+import { usePerpsMarketRoute } from '../../hooks/usePerpsMarketRoute';
 import PerpsTradeOnRow from '../../components/PerpsTradeOnSheet/PerpsTradeOnRow';
 import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSheet';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import PerpsStopLossPromptBanner from '../../components/PerpsStopLossPromptBanner';
-import TradingViewChart, {
-  type OhlcData,
-  type TradingViewChartRef,
-} from '../../components/TradingViewChart';
-import PerpsAdvancedChart from '../../components/PerpsAdvancedChart/PerpsAdvancedChart';
+import PerpsOtherExchangePositionBanner from '../../components/PerpsOtherExchangePositionBanner';
+import { usePerpsOtherVenueMarket } from '../../hooks/usePerpsOtherVenueMarket';
+import { useOtherExchangePositionBannerDismissal } from '../../hooks/useOtherExchangePositionBannerDismissal';
 import {
-  selectPerpsAdvancedChartEnabledFlag,
   selectPerpsCrossMarginEnabledFlag,
   selectPerpsOrderBookEnabledFlag,
   selectPerpsProModeEnabledFlag,
   selectPerpsRelatedMarketsEnabledFlag,
   selectPerpsServiceInterruptionBannerEnabledFlag,
-  selectPerpsPriceAlertsEnabledFlag,
 } from '../../selectors/featureFlags';
-import { PERPS_CHART_CONFIG } from '../../constants/chartConfig';
 import {
   PERPS_MIN_BALANCE_THRESHOLD,
   PROVIDER_CONFIG,
@@ -146,7 +131,6 @@ import {
   usePerpsMarketAboutTracking,
 } from '../../hooks';
 import { usePerpsMarketHeaderActions } from '../../hooks/usePerpsMarketHeaderActions';
-import { usePerpsScreenVsBottomSheetAbTest } from '../../hooks/usePerpsScreenVsBottomSheetAbTest';
 import type { ConfirmationLoader } from '../../../../Views/confirmations/components/confirm/confirm-component';
 import { useConfirmNavigation } from '../../../../Views/confirmations/hooks/useConfirmNavigation';
 import { useDefaultPayWithTokenWhenNoPerpsBalance } from '../../hooks/useDefaultPayWithTokenWhenNoPerpsBalance';
@@ -175,15 +159,11 @@ import {
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsRecordMarketViewed } from '../../hooks/usePerpsRecordMarketViewed';
 import { usePerpsChartInteractions } from '../../hooks/usePerpsChartInteractions';
-import {
-  usePerpsMarkets,
-  type PerpsMarketRow,
-} from '../../hooks/usePerpsMarkets';
+import { type PerpsMarketRow } from '../../hooks/usePerpsMarkets';
 import { usePerpsMarketStats } from '../../hooks/usePerpsMarketStats';
 import { usePerpsMarketContext } from '../../hooks/usePerpsMarketContext';
 import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
 import { usePerpsPrewarmDepositOrder } from '../../hooks/usePerpsPrewarmDepositOrder';
-import { usePerpsVisibleCandleCount } from '../../hooks/usePerpsVisibleCandleCount';
 import { usePerpsMarketDetailLiveMeasurement } from '../../hooks/usePerpsMarketDetailLiveMeasurement';
 import {
   PERPS_MARKET_DETAIL_SECTION,
@@ -191,19 +171,13 @@ import {
   usePerpsMarketDetailSession,
 } from '../../hooks/usePerpsMarketDetailSession';
 import { usePerpsSyncedChartPrice } from '../../hooks/usePerpsSyncedChartPrice';
-import {
-  buildChartOverlayLines,
-  getChartLimitOrderLines,
-} from '../../utils/chartOverlayLines';
 import { usePerpsOICap } from '../../hooks/usePerpsOICap';
 import { usePerpsSharePosition } from '../../hooks/usePerpsSharePosition';
+import { PERPS_SHARE_POSITION_SOURCE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsTPSLUpdate } from '../../hooks/usePerpsTPSLUpdate';
 import { useStopLossPrompt } from '../../hooks/useStopLossPrompt';
 import usePerpsToasts from '../../hooks/usePerpsToasts';
-import {
-  getPerpsChartAnalyticsProperties,
-  getPerpsChartLibrary,
-} from '../../utils/chartAnalytics';
+import { PERPS_CONFIGURED_CHART_LIBRARY } from '../../utils/chartAnalytics';
 import {
   getRelatedMarketsForMarket,
   hasRelatedMarketsCategory,
@@ -223,17 +197,16 @@ import { selectMarketInsightsPerpsEnabled } from '../../../../../selectors/featu
 import {
   selectPerpsDefaultProvider,
   selectPerpsEligibility,
-  selectPerpsProvider,
 } from '../../selectors/perpsController';
 import { useComplianceGate } from '../../../Compliance';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
 import PerpsDirectionButton from '../../components/PerpsDirectionButton';
 import { getMarketHoursStatus, isEquityAsset } from '../../utils/marketHours';
+import { matchesPerpsProvider } from '../../utils/marketUtils';
 import {
   resolvePerpsSocialOrderSource,
   toPerpsEntryAttribution,
 } from '../../utils/perpsAnalyticsAttribution';
-import { refreshLightweightChartViewport } from '../../utils/refreshLightweightChartViewport';
 import { normalizeMarketDetailsOrders } from '../../normalization/normalizeMarketDetailsOrders';
 import { ensureError } from '../../../../../util/errorUtils';
 import {
@@ -241,7 +214,6 @@ import {
   withPendingTransactionActiveAbTests,
 } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import type { NavigationAnalyticsRouteParams } from '../../../../../util/analytics/navigationAnalyticsAttribution';
-import PerpsSelectAdjustMarginActionView from '../PerpsSelectAdjustMarginActionView';
 import PerpsSelectModifyActionView from '../PerpsSelectModifyActionView';
 import { createStyles } from './PerpsMarketDetailsView.styles';
 import type { PerpsMarketDetailsViewProps } from './PerpsMarketDetailsView.types';
@@ -276,23 +248,28 @@ const resolveBasicSectionState = (
   return hasError ? 'error' : 'empty';
 };
 
+const LITE_CHART_TEST_IDS = {
+  summary: PerpsMarketDetailsViewSelectorsIDs.MARKET_SUMMARY,
+  price: PerpsMarketHeaderSelectorsIDs.PRICE,
+  priceChange: PerpsMarketHeaderSelectorsIDs.PRICE_CHANGE,
+  priceAlertsButton: PerpsMarketDetailsViewSelectorsIDs.PRICE_ALERTS_BUTTON,
+  periodSelector: `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector`,
+  fullscreenButton: PerpsMarketDetailsViewSelectorsIDs.FULLSCREEN_CHART_BUTTON,
+  ohlcv: `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-ohlcv-bar`,
+  skeleton: `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-chart-skeleton`,
+  priceDeviationWarning: `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-price-deviation-warning`,
+  edgeGuard: PerpsMarketDetailsViewSelectorsIDs.CHART_EDGE_GUARD,
+};
+
 const resolveChartSectionState = ({
   isContextReady,
-  isAdvanced,
   advancedState,
-  isFallbackReady,
-  hasFallbackData,
 }: {
   isContextReady: boolean;
-  isAdvanced: boolean;
   advancedState?: Extract<PerpsMarketDetailSectionState, 'content' | 'empty'>;
-  isFallbackReady: boolean;
-  hasFallbackData: boolean;
 }): PerpsMarketDetailSectionState => {
   if (!isContextReady) return 'loading';
-  if (isAdvanced) return advancedState ?? 'loading';
-  if (!isFallbackReady) return 'loading';
-  return hasFallbackData ? 'content' : 'empty';
+  return advancedState ?? 'loading';
 };
 
 const resolveInsightsSectionState = ({
@@ -319,8 +296,6 @@ const resolveAccountSectionState = (
   if (loading) return 'loading';
   return hasAccount ? 'content' : 'empty';
 };
-
-const PERPS_FEED_CHAINS = [HYPERLIQUID_CAIP2_CHAIN_ID];
 
 type PerpsFeedScrollerProps = Omit<
   React.ComponentProps<typeof SocialFeedVirtualized>,
@@ -354,20 +329,15 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     navigateToAdjustMargin,
     navigateToClosePosition,
   } = usePerpsNavigation();
-  const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest();
 
   // Use position management hook for bottom sheet state and handlers
   const {
     showModifyActionSheet,
-    showAdjustMarginActionSheet,
     showReversePositionSheet,
     modifyActionSheetRef,
-    adjustMarginActionSheetRef,
     reversePositionSheetRef,
     openModifySheet,
-    openAdjustMarginSheet,
     closeModifySheet,
-    closeAdjustMarginSheet,
     closeReversePositionSheet,
     handleReversePosition,
   } = usePositionManagement();
@@ -380,7 +350,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   // Hold the heavy sections out of the opening transition.
   const isDeferredReady = useScreenTransitionComplete();
-  const { sharePosition, findSocialPosition } = usePerpsSharePosition();
   const route =
     useRoute<RouteProp<{ params: MarketDetailsRouteParams }, 'params'>>();
   const {
@@ -393,93 +362,70 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     analyticsContext,
   } = route.params || {};
   const { track } = usePerpsEventTracking();
-  const activeProvider = useSelector(selectPerpsProvider);
   // The saved default drives the sheet's Default tag and per-order resolution.
   const defaultProvider =
     useSelector(selectPerpsDefaultProvider) ?? PROVIDER_CONFIG.DefaultProvider;
   const isRelatedMarketsEnabled = useSelector(
     selectPerpsRelatedMarketsEnabledFlag,
   );
-  const isPerpsSocialEnabled = usePerpsSocialEnabled();
+  const isPerpsSocialFlagEnabled = usePerpsSocialEnabled();
   const { showToast, PerpsToastOptions } = usePerpsToasts();
 
   // Get full market data from stream to ensure all fields (including maxLeverage) are available
   // This handles cases where navigation passes minimal market data (e.g., from Recent Activity)
-  // Skip fetching if routeMarket already has a formatted maxLeverage.
-  const hasFormattedMaxLeverage =
-    typeof routeMarket?.maxLeverage === 'string' &&
-    routeMarket.maxLeverage.endsWith('x');
-  const needsEnrichment = !hasFormattedMaxLeverage;
+  // Skip fetching if routeMarket has a formatted maxLeverage, unless it is HIP-3 without marketType.
   const needsMarketsForRelated =
     isRelatedMarketsEnabled && hasRelatedMarketsCategory(routeMarket);
-  // The Trade-on selector resolves which venues list the market from the
-  // venue-aware catalog. Only the markets list passes a route market that
-  // already carries its venue rows, so every other entry point (home,
-  // recently viewed, social, deep links) needs the catalog loaded or the
-  // selector sees a single venue and stays hidden.
-  const routeMarketHasVenueRows = Boolean(
-    (routeMarket as Partial<PerpsMarketRow> | undefined)?.venues?.length,
-  );
-  const { markets } = usePerpsMarkets({
-    fullCatalog: true,
-    skipInitialFetch:
-      !needsEnrichment && !needsMarketsForRelated && routeMarketHasVenueRows,
+  // The route exchange (a "Trade on" pick) picks the venue through
+  // `usePerpsTradeVenue`; it never changes which market this screen is on.
+  const { identity: rowMarket, markets } = usePerpsMarketRoute({
+    routeMarket,
+    alsoFetchCatalog: needsMarketsForRelated,
   });
-  const market = useMemo(() => {
-    // If route market already has all required fields, use it directly
-    if (!needsEnrichment) return routeMarket;
-
-    const defaultCandidateProvider =
-      activeProvider !== undefined &&
-      activeProvider !== PROVIDER_CONFIG.AggregatedProvider
-        ? activeProvider
-        : PROVIDER_CONFIG.DefaultProvider;
-    const preferredProvider =
-      routeMarket?.providerId ?? defaultCandidateProvider;
-    // Case-insensitive: deeplinks can carry a differently cased symbol
-    // (e.g. 'KPEPE' for 'kPEPE') when the canonical lookup was unavailable.
-    const routeSymbol = routeMarket?.symbol?.toLowerCase();
-    const fullMarket = markets.find(
-      (candidate) =>
-        candidate.symbol.toLowerCase() === routeSymbol &&
-        (candidate.providerId ?? defaultCandidateProvider) ===
-          preferredProvider,
-    );
-
-    return fullMarket ?? routeMarket;
-  }, [activeProvider, markets, routeMarket, needsEnrichment]);
 
   // Per-order venue state never switches the global provider or saved default.
-  // Venue rows come from the venue-aware markets list — the route market
-  // carries them when it arrived from the list, and the enrichment catalog
-  // covers the rest.
-  const tradeOnVenues = useMemo(() => {
-    // A grouped route market (from the markets list) carries its venue rows.
-    const routeVenueRows = (routeMarket as Partial<PerpsMarketRow>)?.venues;
-    if (routeVenueRows?.length) {
-      return routeVenueRows;
-    }
-    // The enrichment catalog is ungrouped per-venue listings: every row
-    // matching the symbol is one venue's data for that market. Case-
-    // insensitive, matching the enrichment lookup above.
-    const routeSymbol = routeMarket?.symbol?.toLowerCase();
-    return markets.filter((row) => row.symbol.toLowerCase() === routeSymbol);
-  }, [markets, routeMarket]);
-  const marketVenueIds = useMemo<readonly PerpsProviderType[]>(() => {
-    if (tradeOnVenues.length > 0) {
-      return tradeOnVenues.map(
-        (venue) => venue.providerId ?? PROVIDER_CONFIG.DefaultProvider,
-      );
-    }
-    const single = routeMarket?.providerId;
-    return single ? [single] : [];
-  }, [tradeOnVenues, routeMarket]);
-  const { tradeVenueId, isSelectorVisible, selectVenue, orderProviderId } =
-    usePerpsTradeVenue({
-      marketSymbol: routeMarket?.symbol ?? '',
-      routeProviderId,
-      marketVenueIds,
-    });
+  const {
+    venues: tradeOnVenues,
+    tradeVenueId,
+    selectedVenueMarket,
+    isSelectorVisible,
+    orderProviderId,
+  } = usePerpsTradeVenue({ routeMarket, routeProviderId });
+
+  // The screen follows the "Trade on" pick: the picked exchange's own row
+  // (its symbol and providerId), or the row as routed.
+  const market = selectedVenueMarket ?? rowMarket;
+
+  // Social data is Hyperliquid-only, so any other venue (e.g. Lighter) gets
+  // the non-social layout.
+  const isPerpsSocialEnabled =
+    isPerpsSocialFlagEnabled &&
+    (market?.providerId ?? PROVIDER_CONFIG.DefaultProvider) === 'hyperliquid';
+
+  // With multi-provider on, the HIP-3 DEX shows in the "Trade on" row; with it
+  // off there is no such row, so the Stats header keeps the DEX tag.
+  const { isMultiProviderEnabled } = usePerpsProvider();
+  const dexName = market?.marketSource || undefined;
+
+  const {
+    marketKey: otherVenueMarketKey,
+    otherVenueMarket,
+    otherVenuePosition,
+  } = usePerpsOtherVenueMarket({ market });
+  const {
+    isDismissed: isOtherExchangeBannerDismissed,
+    dismiss: dismissOtherExchangeBanner,
+  } = useOtherExchangePositionBannerDismissal({
+    providerId: otherVenueMarket?.providerId,
+    marketKey: otherVenueMarketKey,
+  });
+  const otherExchangeBannerVenue =
+    isMultiProviderEnabled &&
+    otherVenuePosition &&
+    otherVenueMarket?.providerId &&
+    !isOtherExchangeBannerDismissed
+      ? otherVenueMarket
+      : undefined;
 
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
@@ -497,21 +443,29 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
         PERPS_TRADE_ON_INTERACTION.SHEET_OPENED,
       [PERPS_EVENT_PROPERTY.PROVIDER]: tradeVenueId,
-      [PERPS_EVENT_PROPERTY.ASSET]: market?.symbol,
+      // The routed market's identity, which stays put when a venue with a
+      // different trading symbol is picked.
+      [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol,
     });
-  }, [market?.symbol, routeMarket?.symbol, track, tradeVenueId]);
+  }, [rowMarket?.symbol, routeMarket?.symbol, track, tradeVenueId]);
   const handleTradeOnSelect = useCallback(
     (providerId: PerpsProviderType) => {
-      selectVenue(providerId);
+      // The route holds the pick, so it survives a Lite/Pro switch, which
+      // remounts this screen.
+      navigation.setParams({ providerId });
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
           PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
         [PERPS_EVENT_PROPERTY.PROVIDER]: providerId,
-        [PERPS_EVENT_PROPERTY.ASSET]: market?.symbol,
+        [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol,
       });
     },
-    [market?.symbol, selectVenue, track],
+    [navigation, rowMarket?.symbol, track],
   );
+  const handleViewOtherExchangePosition = useCallback(() => {
+    if (!otherVenueMarket?.providerId) return;
+    handleTradeOnSelect(otherVenueMarket.providerId);
+  }, [handleTradeOnSelect, otherVenueMarket]);
 
   // About section: fires displayed (on render) + viewed (on scroll into view)
   // analytics and gates the section's visibility on an available description.
@@ -551,7 +505,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Initialized to null, will be updated via useEffect when existingPosition is available
   const currentPositionRef = useRef<Position | null>(null);
   const depositPrepSessionRef = useRef<DepositPrepSession | null>(null);
-  const scrollViewRef = useRef<Animated.ScrollView>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
   const feedPageRef = useRef<SocialFeedPageHandle>(null);
 
   const isEligible = useSelector(selectPerpsEligibility);
@@ -560,33 +514,16 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const { gate, isBlocked } = useComplianceGate(selectedAddress ?? '');
 
-  // Limit the approval prewarm to the bottom-sheet treatment that needs the
-  // tap-to-sheet performance improvement. Control keeps its existing flow.
+  // Prewarm the approval so the tap-to-sheet open is fast.
   usePerpsPrewarmDepositOrder({
-    enabled: isEligible && !isBlocked && useBottomSheet,
+    enabled: isEligible && !isBlocked,
     marketProviderId: market?.providerId,
     transactionActiveAbTests,
   });
 
   // Feature flags
   const isOrderBookEnabled = useSelector(selectPerpsOrderBookEnabledFlag);
-  const isAdvancedChartEnabled = useSelector(
-    selectPerpsAdvancedChartEnabledFlag,
-  );
-  const configuredChartLibrary = useMemo(
-    () => getPerpsChartLibrary(isAdvancedChartEnabled),
-    [isAdvancedChartEnabled],
-  );
-  const [effectiveChartLibrary, setEffectiveChartLibrary] = useState(
-    configuredChartLibrary,
-  );
-  const chartLibrary = isAdvancedChartEnabled
-    ? effectiveChartLibrary
-    : PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT;
-  const chartAnalyticsProperties = useMemo(
-    () => getPerpsChartAnalyticsProperties(chartLibrary),
-    [chartLibrary],
-  );
+  const configuredChartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
   const isServiceInterruptionBannerEnabled = useSelector(
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
@@ -628,7 +565,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   const isPerpsProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
-  const isPriceAlertsEnabled = useSelector(selectPerpsPriceAlertsEnabledFlag);
   const {
     perpsMode,
     isWatchlist,
@@ -637,9 +573,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     handleFavoritePress,
     handlePerpsModeChange,
   } = usePerpsMarketHeaderActions({
-    symbol: market?.symbol,
-    marketKey: market?.marketKey,
-    venues: (market as Partial<PerpsMarketRow> | undefined)?.venues,
+    symbol: rowMarket?.symbol,
+    marketKey: rowMarket?.marketKey,
+    venues: (rowMarket as Partial<PerpsMarketRow> | undefined)?.venues,
     backFallback: 'home',
   });
 
@@ -652,12 +588,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   useEffect(() => {
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
     feedPageRef.current?.scrollToOffset(0);
-  }, [market?.symbol]);
+  }, [rowMarket?.symbol]);
 
   // Record the view for the Recently Viewed rail — fires for every entry
   // path into this screen (market list, watchlist, related markets,
   // homepage, deep links, trade-again), not just market-list taps.
-  usePerpsRecordMarketViewed(market);
+  usePerpsRecordMarketViewed(rowMarket);
 
   const {
     scrollY: scrollYShared,
@@ -713,26 +649,19 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const selectedCandlePeriod = useSelector(
     selectPerpsChartPreferredCandlePeriod,
   );
-  const { visibleCandleCount, onVisibleCandleCountChange } =
-    usePerpsVisibleCandleCount(market?.symbol);
   const [isMoreCandlePeriodsVisible, setIsMoreCandlePeriodsVisible] =
     useState(false);
-  const chartRef = useRef<TradingViewChartRef>(null);
   const [advancedChartResolution, setAdvancedChartResolution] = useState<{
     key: string;
     state: Extract<PerpsMarketDetailSectionState, 'content' | 'empty'>;
   } | null>(null);
   const [advancedChartResetKey, setAdvancedChartResetKey] = useState(0);
   const [chartDeliveryRevision, setChartDeliveryRevision] = useState(0);
-  const previousIntervalRef = useRef<CandlePeriod | null>(null);
 
   const [refreshing, setRefreshing] = useState(false);
   // iOS loses a progressViewOffset set before the refresh control attaches, so it waits for the first layout.
   const [isScrollLaidOut, setIsScrollLaidOut] = useState(false);
   const handleScrollLayout = useCallback(() => setIsScrollLaidOut(true), []);
-  const [isFullscreenChartVisible, setIsFullscreenChartVisible] =
-    useState(false);
-  const [ohlcData, setOhlcData] = useState<OhlcData | null>(null);
 
   // Get real-time open orders via WebSocket
   const {
@@ -744,8 +673,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Filter orders for the current market
   const openOrders = useMemo(() => {
     if (!ordersData?.length || !market?.symbol) return [];
-    return ordersData.filter((order) => order.symbol === market.symbol);
-  }, [ordersData, market?.symbol]);
+    return ordersData.filter(
+      (order) =>
+        order.symbol === market.symbol &&
+        matchesPerpsProvider(order.providerId, market.providerId),
+    );
+  }, [ordersData, market?.symbol, market?.providerId]);
 
   // Sort orders by time
   const sortedOrders = useMemo(
@@ -800,10 +733,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   );
 
   // Check if trading is halted due to price deviation
-  const {
-    isDeviatedAboveThreshold: isTradingHalted,
-    isLoading: isLoadingTradingHalted,
-  } = useIsPriceDeviatedAboveThreshold(market?.symbol);
+  const { isDeviatedAboveThreshold: isTradingHalted } =
+    useIsPriceDeviatedAboveThreshold(market?.symbol, market?.providerId);
 
   // Handle data-driven monitoring when coming from order success
   // Clear monitoringIntent after processing to allow fresh monitoring next time
@@ -821,64 +752,41 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   });
 
   // Get comprehensive market statistics
-  const marketStats = usePerpsMarketStats(market?.symbol || '');
+  const marketStats = usePerpsMarketStats(
+    market?.symbol || '',
+    market?.providerId,
+  );
   const {
     key: marketContextKey,
     isReady: isMarketContextReady,
     isUserReady: isUserContextReady,
   } = usePerpsMarketContext();
-  useEffect(() => {
-    setEffectiveChartLibrary(configuredChartLibrary);
-  }, [configuredChartLibrary, market?.symbol, marketContextKey]);
+  const {
+    effectiveChartLibrary: chartLibrary,
+    chartAnalyticsProperties,
+    handleCandlePeriodChange,
+    handleChartError,
+    resetChartLibrary,
+  } = usePerpsChartInteractions({
+    asset: market?.symbol,
+    resetKey: `${market?.symbol}|${marketContextKey}`,
+    chartErrorMessage: 'Chart rendering error in market details view',
+  });
 
   const {
-    candleData,
     isLoading: isLoadingHistory,
-    hasHistoricalData,
-    fetchMoreHistory,
     syncedChartCurrentPrice,
     setAdvancedChartCurrentPrice,
     priceDeliveryRevision,
   } = usePerpsSyncedChartPrice({
     symbol: market?.symbol || '',
     interval: selectedCandlePeriod,
-    isAdvancedChartEnabled,
     marketContextKey,
     isMarketContextReady,
+    providerId: market?.providerId,
+    // Show the live price right away instead of waiting for the first candle.
+    fallbackPrice: currentPrice,
   });
-  const previousPriceDeliveryRevisionRef = useRef(priceDeliveryRevision);
-  useEffect(() => {
-    if (
-      chartLibrary !== PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED &&
-      priceDeliveryRevision > previousPriceDeliveryRevisionRef.current
-    ) {
-      setChartDeliveryRevision((revision) => revision + 1);
-    }
-    previousPriceDeliveryRevisionRef.current = priceDeliveryRevision;
-  }, [chartLibrary, priceDeliveryRevision]);
-  useEffect(() => {
-    if (!isMarketContextReady) {
-      setOhlcData(null);
-      setIsFullscreenChartVisible(false);
-    }
-  }, [isMarketContextReady, marketContextKey]);
-
-  // Auto-zoom to latest candle when interval changes and new data arrives
-  // This ensures the chart shows the most recent data after interval change
-  useEffect(() => {
-    // Check if the interval has actually changed
-    const hasIntervalChanged =
-      previousIntervalRef.current !== selectedCandlePeriod;
-
-    // Only zoom when:
-    // 1. The interval has changed (user pressed button)
-    // 2. New data exists and matches the selected period
-    if (hasIntervalChanged && candleData?.interval === selectedCandlePeriod) {
-      chartRef.current?.zoomToLatestCandle(visibleCandleCount);
-      // Update the ref to track this interval change
-      previousIntervalRef.current = selectedCandlePeriod;
-    }
-  }, [candleData, selectedCandlePeriod, visibleCandleCount]);
 
   // Check if user has an existing position for this market
   const {
@@ -888,8 +796,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     deliveryRevision: positionsDeliveryRevision,
   } = useHasExistingPosition({
     asset: market?.symbol || '',
+    providerId: market?.providerId,
     loadOnMount: true,
   });
+  const { sharePosition, findSocialPosition } =
+    usePerpsSharePosition(existingPosition);
 
   const {
     account,
@@ -903,6 +814,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     isInitialLoading: isLoadingAvailableToTrade,
   } = usePerpsLiveAvailableToTrade({
     symbol: market?.symbol ?? '',
+    providerId: market?.providerId,
     enabled: Boolean(market?.symbol),
   });
   const venueMaxAvailableToTrade = readMaxAvailableToTradeUsd(
@@ -1012,27 +924,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     [sortedOrders, existingPosition],
   );
 
-  // Position TP/SL/liq plus resting limit orders for the chart overlay.
-  // Limit lines are memoized off openOrders only so price ticks do not
-  // allocate a new array and tear down Advanced Chart overlays.
-  const limitOrders = useMemo(
-    () => getChartLimitOrderLines(openOrders),
-    [openOrders],
-  );
-
-  const tpslLines = useMemo(() => {
-    const chartPriceStr =
-      syncedChartCurrentPrice > 0
-        ? syncedChartCurrentPrice.toString()
-        : undefined;
-
-    return buildChartOverlayLines({
-      currentPrice: chartPriceStr,
-      existingPosition,
-      limitOrders,
-    });
-  }, [existingPosition, syncedChartCurrentPrice, limitOrders]);
-
   // Stop loss prompt banner logic
   // Hook handles visibility orchestration including fade-out animation
   const {
@@ -1090,7 +981,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     () => ({
       [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
         PERPS_EVENT_VALUE.SCREEN_TYPE.ASSET_DETAILS,
-      [PERPS_EVENT_PROPERTY.ASSET]: market?.symbol || '',
+      [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol || '',
       [PERPS_EVENT_PROPERTY.SOURCE]:
         source || PERPS_EVENT_VALUE.SOURCE.PERP_MARKETS,
       ...chartAnalyticsProperties,
@@ -1106,7 +997,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         isServiceInterruptionBannerEnabled,
     }),
     [
-      market?.symbol,
+      rowMarket?.symbol,
       source,
       chartAnalyticsProperties,
       source_section,
@@ -1119,8 +1010,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     ],
   );
 
+  // Keyed on the routed market, not the picked venue's row, so a Trade on
+  // switch is not counted as a new screen view.
   const marketDetailsScreenViewResetKey = `${
-    market?.symbol || ''
+    rowMarket?.symbol || ''
   }:${chartLibrary}`;
   const isMarketDetailsScreenViewReady =
     !!market &&
@@ -1147,19 +1040,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     properties: marketDetailsScreenViewedProperties,
   });
 
-  const handleAdvancedChartError = useCallback(() => {
-    setEffectiveChartLibrary(PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT);
-  }, []);
-
-  const { handleCandlePeriodChange, handleChartError } =
-    usePerpsChartInteractions({
-      asset: market?.symbol,
-      chartAnalyticsProperties,
-      chartErrorMessage: 'Chart rendering error in market details view',
-      isAdvancedChartEnabled,
-      onAdvancedChartError: handleAdvancedChartError,
-    });
-
   const handleMorePress = useCallback(() => {
     setIsMoreCandlePeriodsVisible(true);
   }, []);
@@ -1173,12 +1053,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
     try {
       // Snap the viewport to the latest candles; keep the persisted zoom.
-      if (isAdvancedChartEnabled) {
-        setEffectiveChartLibrary(configuredChartLibrary);
-        setAdvancedChartResetKey((key) => key + 1);
-      } else {
-        refreshLightweightChartViewport(chartRef.current, visibleCandleCount);
-      }
+      resetChartLibrary();
+      setAdvancedChartResetKey((key) => key + 1);
 
       // WebSocket streaming provides real-time data - no manual refresh needed
       // Just reset the UI state and the chart will update automatically
@@ -1190,7 +1066,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     } finally {
       setRefreshing(false);
     }
-  }, [configuredChartLibrary, isAdvancedChartEnabled, visibleCandleCount]);
+  }, [resetChartLibrary]);
 
   // Check if notifications feature is enabled once
   const isNotificationsEnabled = isNotificationsFeatureEnabled();
@@ -1201,24 +1077,28 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     error: marketDataError,
   } = usePerpsMarketData({
     asset: market?.symbol || '',
+    providerId: market?.providerId,
   });
 
   const advancedChartSeriesKey = `${market?.symbol ?? ''}|${selectedCandlePeriod}`;
   const advancedChartIdentity = `${advancedChartSeriesKey}|${configuredChartLibrary}|${marketContextKey}`;
-  const advancedChartReadinessKey = advancedChartIdentity;
-  const handleAdvancedChartResolved = useCallback(
+  // Includes the exchange so a same-symbol provider switch doesn't keep
+  // showing the previous exchange's resolved 'content' state while the
+  // newly remounted chart is still loading the new exchange's candles.
+  const advancedChartReadinessKey = `${advancedChartIdentity}|${
+    market?.providerId ?? ''
+  }`;
+  const handleChartResolvedStateChange = useCallback(
     (
-      resolvedSeriesKey: string,
-      state: Extract<PerpsMarketDetailSectionState, 'content' | 'empty'>,
+      _symbol: string,
+      state: PerpsMarketDetailSectionState,
+      contextKey: string,
     ) => {
-      if (
-        resolvedSeriesKey === advancedChartSeriesKey ||
-        resolvedSeriesKey.startsWith(`${advancedChartSeriesKey}|`)
-      ) {
-        setAdvancedChartResolution({ key: advancedChartReadinessKey, state });
+      if (state === 'content' || state === 'empty') {
+        setAdvancedChartResolution({ key: contextKey, state });
       }
     },
-    [advancedChartReadinessKey, advancedChartSeriesKey],
+    [],
   );
 
   const marketHasResolvedMetadata = Boolean(
@@ -1244,15 +1124,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       : undefined;
   const chartSectionState = resolveChartSectionState({
     isContextReady: isMarketContextReady,
-    isAdvanced: isAdvancedChartEnabled,
     advancedState: currentAdvancedChartState,
-    isFallbackReady: Boolean(
-      market?.symbol &&
-        candleData?.symbol === market.symbol &&
-        candleData.interval === selectedCandlePeriod &&
-        !isLoadingHistory,
-    ),
-    hasFallbackData: hasHistoricalData,
   });
   const hasCurrentLiveMarketStats =
     !marketStats.hasError &&
@@ -1385,7 +1257,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           chartLibrary,
           defaultSzDecimals: marketData?.szDecimals,
           defaultMaxLeverage: marketData?.maxLeverage,
-          ...(useBottomSheet ? { useBottomSheet: true } : {}),
           ...(transactionActiveAbTests?.length
             ? { transactionActiveAbTests }
             : {}),
@@ -1408,7 +1279,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       market?.providerId,
       marketData,
       chartLibrary,
-      useBottomSheet,
     ],
   );
 
@@ -1462,7 +1332,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         position: existingPosition,
         initialTakeProfitPrice: existingPosition.takeProfitPrice,
         initialStopLossPrice: existingPosition.stopLossPrice,
-        ...(useBottomSheet ? { useBottomSheet: true } : {}),
         onConfirm: async (
           positionFromRoute?: Position,
           takeProfitPrice?: string,
@@ -1492,7 +1361,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     handleUpdateTPSL,
     isEligible,
     track,
-    useBottomSheet,
   ]);
 
   const handleMarginPress = useCallback(() => {
@@ -1511,31 +1379,19 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         return;
       }
 
-      // The bottom sheet treatment carries its own add/remove toggle, so the
-      // separate action-choice sheet is redundant there.
-      if (useBottomSheet) {
-        navigateToAdjustMargin(existingPosition, 'add', {
-          useBottomSheet: true,
-        });
-        return;
-      }
-
-      openAdjustMarginSheet();
+      // The adjust margin sheet carries its own add/remove toggle.
+      navigateToAdjustMargin(existingPosition, 'add');
     });
-  }, [
-    gate,
-    existingPosition,
-    openAdjustMarginSheet,
-    isEligible,
-    track,
-    navigateToAdjustMargin,
-    useBottomSheet,
-  ]);
+  }, [gate, existingPosition, isEligible, track, navigateToAdjustMargin]);
 
   const handleSharePress = useCallback(() => {
     if (!existingPosition) return;
 
-    sharePosition(existingPosition, currentPrice.toString());
+    sharePosition(
+      existingPosition,
+      currentPrice.toString(),
+      PERPS_SHARE_POSITION_SOURCE.POSITION_CARD_SHARE_ICON,
+    );
   }, [existingPosition, currentPrice, sharePosition]);
 
   // Stats card tooltip handler
@@ -1633,9 +1489,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         return;
       }
 
-      navigateToAdjustMargin(existingPosition, 'add', {
-        useBottomSheet,
-      });
+      navigateToAdjustMargin(existingPosition, 'add');
 
       // Track the interaction - use ADD_MARGIN interaction type for banner clicks
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
@@ -1646,14 +1500,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           PERPS_EVENT_VALUE.SOURCE.STOP_LOSS_PROMPT_BANNER,
       });
     });
-  }, [
-    gate,
-    existingPosition,
-    track,
-    isEligible,
-    navigateToAdjustMargin,
-    useBottomSheet,
-  ]);
+  }, [gate, existingPosition, track, isEligible, navigateToAdjustMargin]);
 
   // Handler for "Set Stop Loss" from stop loss prompt banner
   const handleSetStopLossFromBanner = useCallback(() => {
@@ -1807,57 +1654,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     [navigation],
   );
 
-  const handleFullscreenChartOpen = useCallback(() => {
-    setIsFullscreenChartVisible(true);
-
-    // Track full screen chart interaction
-    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-        PERPS_EVENT_VALUE.INTERACTION_TYPE.FULL_SCREEN_CHART,
-      [PERPS_EVENT_PROPERTY.ASSET]: market?.symbol || '',
-      ...chartAnalyticsProperties,
-    });
-  }, [chartAnalyticsProperties, market?.symbol, track]);
-
-  const handlePriceAlertsPress = useCallback(() => {
-    if (!market) return;
-    // Prefer the stable backend-issued id from the v3 Terminal snapshot; fall back to
-    // deriving it from symbol + provider + network for HyperLiquid-direct paths.
-    // providerId is 'hyperliquid', not 'hyperliquid-mainnet', so we append '-mainnet'.
-    const marketId =
-      market.id ??
-      `${market.symbol.toLowerCase()}-${market.providerId ?? 'hyperliquid'}-mainnet`;
-    // Display symbol strips any provider prefix (e.g. "xyz:BTC" → "BTC")
-    const displaySymbol = getPerpsDisplaySymbol(market.symbol);
-    navigation.navigate(Routes.PERPS.PRICE_ALERTS, {
-      symbol: displaySymbol,
-      ticker: displaySymbol,
-      currentPrice,
-      currentCurrency: 'usd',
-      assetId: market.symbol,
-      mode: 'perps',
-      marketId,
-      szDecimals: marketData?.szDecimals,
-    });
-  }, [market, marketData?.szDecimals, currentPrice, navigation]);
-
-  const handleFullscreenChartClose = useCallback(() => {
-    setIsFullscreenChartVisible(false);
-  }, []);
-
   // Determine market hours content key based on current status - recalculated on each render to stay current
   const marketHoursContentKey = (() => {
     const status = getMarketHoursStatus();
     return status.isOpen ? 'market_hours' : 'after_hours_trading';
   })();
-
-  // Determine risk disclaimer source and HIP type based on market
-  const riskDisclaimerParams = useMemo(() => {
-    const isHip3 = !!market?.marketSource;
-    return {
-      source: isHip3 ? market.marketSource : 'Hyperliquid',
-    };
-  }, [market?.marketSource]);
 
   // Determine if any action buttons will be visible
   const hasLongShortButtons = useMemo(
@@ -1883,8 +1684,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const isRelatedMarketsVisible = useMemo(
     () =>
       isRelatedMarketsEnabled &&
-      getRelatedMarketsForMarket(market, markets) !== null,
-    [isRelatedMarketsEnabled, market, markets],
+      getRelatedMarketsForMarket(rowMarket, markets) !== null,
+    [isRelatedMarketsEnabled, rowMarket, markets],
   );
 
   const shouldShowPerpsMarketInsightsSection = useMemo(
@@ -1989,7 +1790,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             onTooltipPress={handleTooltipPress}
             nextFundingTime={market?.nextFundingTime}
             fundingIntervalHours={market?.fundingIntervalHours}
-            dexName={market?.marketSource || undefined}
+            dexName={isMultiProviderEnabled ? undefined : dexName}
             onOrderBookPress={
               isOrderBookEnabled ? handleOrderBookPress : undefined
             }
@@ -2015,13 +1816,18 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         // Mirrors PerpsRelatedMarkets' own render gate (no peers -> null) so
         // PerpsHomeSectionList does not render an orphan divider.
         visible: isRelatedMarketsVisible,
-        content: market ? <PerpsRelatedMarkets currentMarket={market} /> : null,
+        content: rowMarket ? (
+          <PerpsRelatedMarkets currentMarket={rowMarket} />
+        ) : null,
       },
       {
         key: 'recent-trades',
         visible: Boolean(market?.symbol) && isDeferredReady,
         content: market?.symbol ? (
-          <PerpsMarketTradesList symbol={market.symbol} />
+          <PerpsMarketTradesList
+            symbol={market.symbol}
+            providerId={market.providerId}
+          />
         ) : null,
       },
       {
@@ -2037,7 +1843,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     ],
     [
       market,
+      rowMarket,
       marketStats,
+      dexName,
+      isMultiProviderEnabled,
       handleTooltipPress,
       isOrderBookEnabled,
       handleOrderBookPress,
@@ -2068,6 +1877,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Social tabs: the Feed tab's posts are rows of the screen's own list.
   const [activeSocialTab, setActiveSocialTab] =
     useState<PerpsMarketSocialTab>('overview');
+  // The About section only counts as viewed while Overview is the open tab.
+  useEffect(() => {
+    setAboutTrackingEnabled(activeSocialTab === 'overview');
+  }, [activeSocialTab, setAboutTrackingEnabled]);
   const feedAssetIds = useMemo(() => {
     const assetId = market?.symbol
       ? toFeedAssetId({
@@ -2077,6 +1890,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       : null;
     return assetId ? [assetId] : null;
   }, [market?.symbol]);
+
+  usePerpsSocialTabsPrefetch({
+    symbol: market?.symbol,
+    feedAssetIds,
+    enabled: isPerpsSocialEnabled && isDeferredReady,
+  });
 
   if (!market) {
     return (
@@ -2118,66 +1937,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     !hasDirectOrderFundingPath;
   const shouldShowLongShortButtonsOnly =
     shouldShowNewPositionActions && !shouldShowAddFundsCTASection;
-
-  let detailChartContent: React.ReactNode = (
-    <ChartCandleSkeleton
-      height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
-      testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-chart-skeleton`}
-    />
-  );
-  if (isMarketContextReady && isAdvancedChartEnabled && market?.symbol) {
-    detailChartContent = (
-      <PerpsAdvancedChart
-        key={`${market.symbol}-${marketContextKey}-${advancedChartResetKey}`}
-        symbol={market.symbol}
-        interval={selectedCandlePeriod}
-        visibleCandleCount={
-          visibleCandleCount ?? PERPS_CHART_CONFIG.CANDLE_COUNT.DEFAULT
-        }
-        height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
-        tpslLines={tpslLines}
-        positionSize={existingPosition?.size}
-        szDecimals={marketData?.szDecimals}
-        onCrosshairDataChange={setOhlcData}
-        onLatestPriceChange={setAdvancedChartCurrentPrice}
-        onResolved={handleAdvancedChartResolved}
-        onFreshDelivery={() =>
-          setChartDeliveryRevision((revision) => revision + 1)
-        }
-        onError={handleChartError}
-        onVisibleCandleCountChange={onVisibleCandleCountChange}
-        fallbackCandleData={candleData}
-        fallbackDeliveryRevision={priceDeliveryRevision}
-        fallbackFetchMoreHistory={fetchMoreHistory}
-        paginationDuration={TimeDuration.YearToDate}
-      />
-    );
-  } else if (
-    isMarketContextReady &&
-    market?.symbol &&
-    candleData?.symbol === market.symbol &&
-    candleData.interval === selectedCandlePeriod &&
-    !isLoadingHistory
-  ) {
-    detailChartContent = (
-      <TradingViewChart
-        ref={chartRef}
-        candleData={candleData}
-        height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
-        visibleCandleCount={visibleCandleCount}
-        tpslLines={tpslLines}
-        symbol={market.symbol}
-        showOverlay={false}
-        coloredVolume
-        onOhlcDataChange={setOhlcData}
-        onNeedMoreHistory={fetchMoreHistory}
-        onVisibleCandleCountChange={onVisibleCandleCountChange}
-        testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`}
-      />
-    );
-  }
-
-  const hasActionsFooter = hasLongShortButtons && !isTradingHalted;
+  const hasTradeActions = hasLongShortButtons && !isTradingHalted;
+  // The venue picker stays reachable when trade actions are hidden.
+  const showTradeOnRow = isMultiProviderEnabled && tradeOnVenues.length > 0;
+  const hasActionsFooter = hasTradeActions || showTradeOnRow;
   const isFeedScroller = isPerpsSocialEnabled && feedAssetIds !== null;
   // One FlashList scrolls every tab. The disclaimer stays inside Overview
   // and Top traders, which unmount on Feed. A list footer would be recycled
@@ -2201,7 +1964,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
         >
-          {strings('perps.risk_disclaimer', riskDisclaimerParams)}{' '}
+          {strings('perps.risk_disclaimer')}{' '}
           <Text
             variant={TextVariant.BodyXs}
             color={TextColor.TextAlternative}
@@ -2227,102 +1990,45 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           testID={PerpsMarketDetailsViewSelectorsIDs.HEADER_SPACER}
         />
       )}
-      <PerpsMarketSummary
-        providerId={market?.providerId}
+      <PerpsMarketChartSection
+        summarySize="large"
+        testIDs={LITE_CHART_TEST_IDS}
+        errorBoundaryLabel="PerpsMarketDetailsChart"
         symbol={market.symbol}
+        providerId={market.providerId}
+        marketId={market.id}
+        selectedCandlePeriod={selectedCandlePeriod}
+        effectiveChartLibrary={chartLibrary}
+        marketContextKey={marketContextKey}
+        chartContextKey={advancedChartReadinessKey}
+        isMarketContextReady={isMarketContextReady}
+        onCandlePeriodChange={handleCandlePeriodChange}
+        onMorePress={handleMorePress}
+        onChartError={handleChartError}
         currentPrice={syncedChartCurrentPrice}
-        testID={PerpsMarketDetailsViewSelectorsIDs.MARKET_SUMMARY}
-        testIDPrice={PerpsMarketHeaderSelectorsIDs.PRICE}
-        testIDChange={PerpsMarketHeaderSelectorsIDs.PRICE_CHANGE}
-        size="large"
-        onLayout={handleMarketSummaryLayout}
-        endAccessory={
-          isPriceAlertsEnabled ? (
-            <ButtonIcon
-              iconName={IconName.Notification}
-              size={ButtonIconSize.Md}
-              variant={ButtonIconVariant.Filled}
-              onPress={handlePriceAlertsPress}
-              isDisabled={!isMarketContextReady}
-              style={styles.marketSummaryFullscreenButton}
-              accessibilityLabel={strings('perps.price_alerts.open')}
-              testID={PerpsMarketDetailsViewSelectorsIDs.PRICE_ALERTS_BUTTON}
-            />
-          ) : undefined
+        onLatestPriceChange={setAdvancedChartCurrentPrice}
+        onResolvedStateChange={handleChartResolvedStateChange}
+        onFreshDelivery={() =>
+          setChartDeliveryRevision((revision) => revision + 1)
+        }
+        chartResetKey={advancedChartResetKey}
+        onSummaryLayout={handleMarketSummaryLayout}
+        summaryHeader={
+          otherExchangeBannerVenue?.providerId ? (
+            <Box className="mt-2 px-4">
+              <PerpsOtherExchangePositionBanner
+                symbol={otherExchangeBannerVenue.symbol}
+                providerId={otherExchangeBannerVenue.providerId}
+                onViewPosition={handleViewOtherExchangePosition}
+                onDismiss={dismissOtherExchangeBanner}
+                testID={
+                  PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER
+                }
+              />
+            </Box>
+          ) : null
         }
       />
-
-      {/* TradingView Chart Section */}
-      <View style={[styles.section, styles.chartSection]}>
-        {/* Chart nav row — mirrors Pro layout exactly */}
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          className="my-2 gap-6"
-        >
-          <CandlePeriodSelector
-            selectedPeriod={selectedCandlePeriod}
-            onPeriodChange={handleCandlePeriodChange}
-            onMorePress={handleMorePress}
-            twClassName="flex-1 py-0"
-            groupTwClassName="gap-2"
-            filterVariant={FilterButtonVariant.Secondary}
-            periodButtonTwClassName="h-8 rounded-lg px-1"
-            moreButtonTwClassName="h-8 rounded-lg px-1"
-            textVariant={TextVariant.BodySm}
-            fillWidth
-            testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector`}
-          />
-          <ButtonIcon
-            iconName={IconName.Expand}
-            size={ButtonIconSize.Sm}
-            onPress={handleFullscreenChartOpen}
-            isDisabled={!isMarketContextReady}
-            testID={PerpsMarketDetailsViewSelectorsIDs.FULLSCREEN_CHART_BUTTON}
-            accessibilityLabel={strings(
-              'perps.market_details.fullscreen_chart',
-            )}
-          />
-        </Box>
-        <ComponentErrorBoundary
-          componentLabel="PerpsMarketDetailsChart"
-          onError={handleChartError}
-        >
-          {/* OHLCV Bar - Shows above chart when interacting */}
-          {isMarketContextReady && ohlcData && (
-            <PerpsOHLCVBar
-              open={ohlcData.open}
-              high={ohlcData.high}
-              low={ohlcData.low}
-              close={ohlcData.close}
-              volume={ohlcData.volume}
-              testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-ohlcv-bar`}
-            />
-          )}
-
-          <View style={styles.chartTouchContainer}>
-            {Platform.OS === 'ios' && (
-              <View
-                style={styles.chartEdgeGuard}
-                pointerEvents="box-only"
-                testID={PerpsMarketDetailsViewSelectorsIDs.CHART_EDGE_GUARD}
-              />
-            )}
-            {detailChartContent}
-          </View>
-        </ComponentErrorBoundary>
-      </View>
-
-      {/* Price Deviation Warning - outside chart section so px-4 isn't doubled with section padding */}
-      {Boolean(market?.symbol) &&
-        isTradingHalted &&
-        !isLoadingTradingHalted && (
-          <Box className="mb-4 px-4">
-            <PerpsPriceDeviationWarning
-              testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-price-deviation-warning`}
-            />
-          </Box>
-        )}
 
       {/* OI Cap Warning - Shows when market is at capacity */}
       {isAtOICap && market.symbol ? (
@@ -2372,7 +2078,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             <PerpsMarketSocialTabs
               symbol={market.symbol}
               onOverviewLayout={handleAboutContainerLayout}
-              onOverviewVisibilityChange={setAboutTrackingEnabled}
+              activeTab={activeSocialTab}
               onTabChange={setActiveSocialTab}
               footer={isFeedScroller ? riskDisclaimer : undefined}
               overview={
@@ -2451,7 +2157,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           >
             <PerpsFeedScroller
               enabled={activeSocialTab === 'feed'}
-              isActive={activeSocialTab === 'feed'}
+              // Keep the native refresh control. The Rive pull-to-refresh
+              // swaps the scroll container when it activates or the screen
+              // loses focus, which remounts the header (tabs and chart).
+              isActive={false}
               refreshProgressViewOffset={isScrollLaidOut ? headerInset : 0}
               scope="all"
               chains={PERPS_FEED_CHAINS}
@@ -2467,103 +2176,107 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             {isFeedTabActive ? bottomInsetSpacer : null}
           </View>
         ) : (
-          <Animated.ScrollView
+          <PullToRefreshScrollView
             ref={scrollViewRef}
-            style={styles.mainContentScrollView}
-            contentContainerStyle={styles.scrollViewContent}
-            showsVerticalScrollIndicator={false}
-            onScroll={scrollHandler}
-            scrollEventThrottle={16}
-            testID={PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW}
-            onLayout={handleScrollLayout}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-                progressViewOffset={isScrollLaidOut ? headerInset : 0}
-              />
-            }
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            scrollY={scrollYShared}
+            indicatorTopInset={isScrollLaidOut ? headerInset : 0}
+            refreshControlTopInset={isScrollLaidOut ? headerInset : 0}
+            scrollViewProps={{
+              style: styles.mainContentScrollView,
+              contentContainerStyle: styles.scrollViewContent,
+              showsVerticalScrollIndicator: false,
+              onScroll: scrollHandler,
+              scrollEventThrottle: 16,
+              testID: PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
+              onLayout: handleScrollLayout,
+            }}
           >
             {screenContent}
-          </Animated.ScrollView>
+          </PullToRefreshScrollView>
         )}
       </View>
 
       {/* Fixed Actions Footer */}
       {hasActionsFooter && (
         <View style={styles.actionsFooter}>
-          {/* Show Modify/Close buttons when position exists */}
-          {hasLongShortButtons && existingPosition && (
-            <View style={styles.actionsContainer} accessible={false}>
-              <DSButton
-                variant={ButtonVariant.Secondary}
-                size={ButtonSizeRNDesignSystem.Lg}
-                onPress={handleModifyPress}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.MODIFY_BUTTON}
-              >
-                {strings('perps.market.modify')}
-              </DSButton>
+          {hasTradeActions && (
+            <>
+              {/* Show Modify/Close buttons when position exists */}
+              {existingPosition && (
+                <View style={styles.actionsContainer} accessible={false}>
+                  <DSButton
+                    variant={ButtonVariant.Secondary}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    onPress={handleModifyPress}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.MODIFY_BUTTON}
+                  >
+                    {strings('perps.market.modify')}
+                  </DSButton>
 
-              <DSButton
-                variant={ButtonVariant.Primary}
-                size={ButtonSizeRNDesignSystem.Lg}
-                onPress={handleClosePosition}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON}
-              >
-                {parseFloat(existingPosition.size) >= 0
-                  ? strings('perps.market.close_long')
-                  : strings('perps.market.close_short')}
-              </DSButton>
-            </View>
-          )}
+                  <DSButton
+                    variant={ButtonVariant.Primary}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    onPress={handleClosePosition}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON}
+                  >
+                    {parseFloat(existingPosition.size) >= 0
+                      ? strings('perps.market.close_long')
+                      : strings('perps.market.close_short')}
+                  </DSButton>
+                </View>
+              )}
 
-          {/* Show Add funds CTA when no perps balance and no allowlist token to preselect */}
-          {shouldShowAddFundsCTASection && (
-            <View style={styles.actionsContainer} accessible={false}>
-              <DSButton
-                variant={ButtonVariant.Primary}
-                size={ButtonSizeRNDesignSystem.Lg}
-                onPress={handleAddFunds}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.ADD_FUNDS_BUTTON}
-              >
-                {strings('perps.add_funds')}
-              </DSButton>
-            </View>
-          )}
-          {/* Show Long/Short buttons when no position exists and user can trade */}
-          {shouldShowLongShortButtonsOnly && (
-            <View style={styles.actionsContainer} accessible={false}>
-              <PerpsDirectionButton
-                direction="long"
-                onPress={handleLongPress}
-                size={ButtonSizeRNDesignSystem.Lg}
-                isDisabled={isAtOICap}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON}
-              >
-                {strings('perps.market.long')}
-              </PerpsDirectionButton>
+              {/* Show Add funds CTA when no perps balance and no allowlist token to preselect */}
+              {shouldShowAddFundsCTASection && (
+                <View style={styles.actionsContainer} accessible={false}>
+                  <DSButton
+                    variant={ButtonVariant.Primary}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    onPress={handleAddFunds}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.ADD_FUNDS_BUTTON}
+                  >
+                    {strings('perps.add_funds')}
+                  </DSButton>
+                </View>
+              )}
+              {/* Show Long/Short buttons when no position exists and user can trade */}
+              {shouldShowLongShortButtonsOnly && (
+                <View style={styles.actionsContainer} accessible={false}>
+                  <PerpsDirectionButton
+                    direction="long"
+                    onPress={handleLongPress}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    isDisabled={isAtOICap}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON}
+                  >
+                    {strings('perps.market.long')}
+                  </PerpsDirectionButton>
 
-              <PerpsDirectionButton
-                direction="short"
-                onPress={handleShortPress}
-                size={ButtonSizeRNDesignSystem.Lg}
-                isDisabled={isAtOICap}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.SHORT_BUTTON}
-              >
-                {strings('perps.market.short')}
-              </PerpsDirectionButton>
-            </View>
+                  <PerpsDirectionButton
+                    direction="short"
+                    onPress={handleShortPress}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    isDisabled={isAtOICap}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.SHORT_BUTTON}
+                  >
+                    {strings('perps.market.short')}
+                  </PerpsDirectionButton>
+                </View>
+              )}
+            </>
           )}
-          {/* Show "Trade on" only when multiple venues list the market. */}
-          {shouldShowLongShortButtonsOnly && isSelectorVisible ? (
+          {showTradeOnRow ? (
             <PerpsTradeOnRow
               providerId={tradeVenueId}
-              onPress={handleTradeOnRowPress}
+              dexName={dexName}
+              onPress={isSelectorVisible ? handleTradeOnRowPress : undefined}
               testID={PerpsTradeOnSelectorsIDs.ROW}
             />
           ) : null}
@@ -2577,10 +2290,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       )}
 
       {/* More Candle Periods Bottom Sheet - Rendered at root level */}
-      {/* Remount on market change so a draft cannot carry into another market. */}
       {isTradeOnSheetVisible ? (
         <PerpsTradeOnSheet
-          key={routeMarket?.symbol}
           selectedProviderId={tradeVenueId}
           defaultProviderId={defaultProvider}
           venues={tradeOnVenues}
@@ -2651,25 +2362,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         />
       )}
 
-      {/* Fullscreen Chart Modal */}
-      {isMarketContextReady && (
-        <PerpsChartFullscreenModal
-          isVisible={isFullscreenChartVisible}
-          candleData={candleData}
-          tpslLines={tpslLines}
-          selectedInterval={selectedCandlePeriod}
-          visibleCandleCount={visibleCandleCount}
-          onClose={handleFullscreenChartClose}
-          onIntervalChange={handleCandlePeriodChange}
-          onVisibleCandleCountChange={onVisibleCandleCountChange}
-          isAdvancedChartEnabled={isAdvancedChartEnabled}
-          symbol={market?.symbol}
-          positionSize={existingPosition?.size}
-          szDecimals={marketData?.szDecimals}
-          fallbackFetchMoreHistory={fetchMoreHistory}
-        />
-      )}
-
       {/* Market Insights Disclaimer Bottom Sheet */}
       {isInsightsDisclaimerVisible && (
         <MarketInsightsDisclaimerBottomSheet
@@ -2685,17 +2377,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           onClose={closeModifySheet}
           onReversePosition={handleReversePosition}
           testID={PerpsMarketDetailsViewSelectorsIDs.MODIFY_ACTION_SHEET}
-          useBottomSheet={useBottomSheet}
-        />
-      )}
-
-      {/* Adjust Margin Action Bottom Sheet - Rendered conditionally using PerpsHomeView pattern */}
-      {showAdjustMarginActionSheet && (
-        <PerpsSelectAdjustMarginActionView
-          sheetRef={adjustMarginActionSheetRef}
-          position={existingPosition ?? undefined}
-          onClose={closeAdjustMarginSheet}
-          useBottomSheet={useBottomSheet}
         />
       )}
 

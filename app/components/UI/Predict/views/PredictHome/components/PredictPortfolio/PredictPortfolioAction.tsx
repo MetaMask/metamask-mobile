@@ -75,7 +75,7 @@ const PredictPortfolioAction: React.FC<PredictPortfolioActionProps> = ({
         position={BadgeWrapperPosition.TopRight}
         positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
         positionXOffset={8}
-        twClassName="self-center"
+        className="self-center"
       >
         <Icon
           name={iconName}

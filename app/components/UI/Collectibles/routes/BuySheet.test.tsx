@@ -1,47 +1,84 @@
-import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import React, { createRef } from 'react';
+import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import { mockEpicOddsMachines } from '#app/components/UI/Collectibles/mocks/epicOdds';
+import devnetFixture from '#app/components/UI/Collectibles/services/clients/fixtures/devnet.json';
 import { BuySheet } from './BuySheet';
 
-const mockGoBack = jest.fn();
-const [mockPack] = mockEpicOddsMachines;
+const [{ pack: mockPack }] = devnetFixture.catalogue.items;
+let mockPackTypeResult: { data?: typeof mockPack; isPending: boolean } = {
+  data: mockPack,
+  isPending: false,
+};
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack }),
-  useRoute: () => ({
-    params: {
-      packCode: mockPack.code,
-      name: mockPack.name,
-      priceUsd: mockPack.priceUsd,
-    },
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: () => mockPackTypeResult,
   }),
+);
+
+jest.mock('../hooks/useBuyPacks', () => ({
+  useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+
+jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
+  usePayWithTokens: () => ({
+    options: [
+      {
+        ...jest.requireActual('#app/components/UI/PayWith/constants')
+          .usdcSolana,
+        tokenFiatAmount: 10000,
+      },
+    ],
+  }),
+}));
+
+jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
+  PayWithSheet: () => null,
 }));
 
 describe('BuySheet', () => {
   beforeEach(() => {
-    mockGoBack.mockClear();
+    mockPackTypeResult = { data: mockPack, isPending: false };
   });
 
-  it('shows the buy form for a pack outside the Home list', () => {
-    render(<BuySheet />);
+  it('shows a skeleton while the pack is loading', () => {
+    mockPackTypeResult = { data: undefined, isPending: true };
 
-    expect(screen.getByText(mockPack.name)).toBeOnTheScreen();
+    render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
+
     expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.open_packs', { count: 1 }),
-      ),
+      screen.getByTestId(collectiblesTestIds.buySheetSkeleton),
     ).toBeOnTheScreen();
   });
 
-  it('goes back when the close button is pressed', async () => {
-    render(<BuySheet />);
+  it('shows an unavailable message when the pack is not in the catalogue', () => {
+    mockPackTypeResult = { data: undefined, isPending: false };
 
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.buySheetClose));
+    render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
 
-    await waitFor(() => expect(mockGoBack).toHaveBeenCalledTimes(1));
+    expect(
+      screen.getByText(strings('collectibles.buy_sheet.pack_unavailable')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(collectiblesTestIds.buySheetSkeleton),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the sheet open and shows the buy form once the pack loads', () => {
+    mockPackTypeResult = { data: undefined, isPending: true };
+
+    render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
+    mockPackTypeResult = { data: mockPack, isPending: false };
+    screen.rerender(
+      <BuySheet ref={createRef()} packType={mockPack.packType} />,
+    );
+
+    expect(screen.getByText(mockPack.name)).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(collectiblesTestIds.buySheetSkeleton),
+    ).not.toBeOnTheScreen();
   });
 });

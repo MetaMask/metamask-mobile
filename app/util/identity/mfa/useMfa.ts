@@ -17,6 +17,7 @@ import { analytics } from '../../analytics/analytics';
 import type { MfaEvent } from './engine/analytics';
 import type {
   EnrollOptions,
+  MfaControllerAdapter,
   MfaFlowOptions,
   MfaFlowResult,
   MfaMethod,
@@ -53,14 +54,23 @@ const clientOptions: Pick<
     ),
 };
 
-const verifyOrEnroll = ({
+export const verifyOrEnroll = ({
   reason,
+  controller,
   ...request
-}: VerifyOrEnrollOptions): Promise<MfaFlowResult> =>
+}: VerifyOrEnrollOptions & {
+  /**
+   * Overrides the default adapter when starting a new MFA flow.
+   * If this call joins a matching in-flight flow, that flow keeps its
+   * original adapter and this override is ignored.
+   */
+  controller?: MfaControllerAdapter;
+}): Promise<MfaFlowResult> =>
   startMfaFlow({
     request: { kind: 'verifyOrEnroll', ...request },
     reason,
     ...clientOptions,
+    ...(controller && { controller }),
   });
 
 const enroll = ({ method, reason }: EnrollOptions): Promise<MfaFlowResult> =>

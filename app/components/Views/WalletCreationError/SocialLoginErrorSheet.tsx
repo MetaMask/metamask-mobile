@@ -110,7 +110,7 @@ const SocialLoginErrorSheet = ({
           name={IconName.Danger}
           size={IconSize.Xl}
           color={IconColor.ErrorDefault}
-          twClassName="mb-4"
+          className="mb-4"
         />
 
         <Text variant={TextVariant.HeadingMd} className="mb-2 text-center">
@@ -130,7 +130,7 @@ const SocialLoginErrorSheet = ({
         </Text>
 
         <FooterGlass
-          twClassName="w-full px-0"
+          className="w-full px-0"
           primaryButtonProps={{
             children: strings('wallet_creation_error.try_again'),
             size: ButtonSize.Lg,

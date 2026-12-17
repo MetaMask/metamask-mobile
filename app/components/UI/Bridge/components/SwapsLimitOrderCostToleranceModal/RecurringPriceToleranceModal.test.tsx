@@ -116,7 +116,7 @@ describe('Recurring price tolerance modals', () => {
     mockPriceTolerance(undefined, '2.5');
     const { getByText } = render(<RecurringDefaultPriceToleranceModal />);
 
-    fireEvent.press(getByText(strings('bridge.submit')));
+    fireEvent.press(getByText(strings('bridge.confirm')));
 
     expect(mockDispatch).toHaveBeenCalledWith(
       setRecurringPriceTolerance('2.5'),
@@ -206,7 +206,7 @@ describe('Recurring price tolerance modals', () => {
     {
       action: 'submitting a preset',
       Modal: RecurringDefaultPriceToleranceModal,
-      buttonLabel: strings('bridge.submit'),
+      buttonLabel: strings('bridge.confirm'),
     },
     {
       action: 'confirming a custom tolerance',

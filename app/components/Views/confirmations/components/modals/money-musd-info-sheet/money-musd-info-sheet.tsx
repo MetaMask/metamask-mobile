@@ -89,7 +89,7 @@ export const MoneyMusdInfoSheet = ({
         onClose={onClose}
         testID={MoneyMusdInfoSheetTestIds.CONTAINER}
         keyboardAvoidingViewEnabled={false}
-        twClassName="rounded-t-3xl bg-section"
+        className="rounded-t-3xl bg-section"
       >
         <ScrollView
           showsVerticalScrollIndicator={false}

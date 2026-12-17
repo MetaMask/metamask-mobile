@@ -26,13 +26,17 @@ import { TransactionPayQuote } from '@metamask/transaction-pay-controller';
 import { Json } from '@metamask/utils';
 import { useIsGaslessSupported } from '../gas/useIsGaslessSupported';
 import { useGaslessSupportedSmartTransactions } from '../gas/useGaslessSupportedSmartTransactions';
-import { isHardwareAccount } from '../../../../../util/address';
+import {
+  isHardwareAccount,
+  isMpcMoneyAccount,
+} from '../../../../../util/address';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import {
   ConfirmationLaunchSource,
   PayWithOption,
 } from '../../components/confirm/confirm-component';
 import { useFiatConfirm } from '../pay/useFiatConfirm';
+import { useIsMoneyAccountPaymentOverride } from '../pay/useIsMoneyAccountPaymentOverride';
 import { useHandleHwSend } from '../../../../UI/HardwareWallet/Swaps/useHandleHwSend';
 import { StackActions } from '@react-navigation/native';
 
@@ -53,6 +57,7 @@ jest.mock('../gas/useIsGaslessSupported');
 jest.mock('../gas/useGaslessSupportedSmartTransactions');
 jest.mock('../../../../../util/address');
 jest.mock('../pay/useFiatConfirm');
+jest.mock('../pay/useIsMoneyAccountPaymentOverride');
 jest.mock('../../../../../util/navigation/navUtils', () => ({
   ...jest.requireActual('../../../../../util/navigation/navUtils'),
   useParams: jest.fn(),
@@ -89,6 +94,17 @@ const useTransactionMetadataRequestMock = jest.mocked(
   useTransactionMetadataRequest,
 );
 const isHardwareAccountMock = jest.mocked(isHardwareAccount);
+const isMpcMoneyAccountMock = jest.mocked(isMpcMoneyAccount);
+const useIsMoneyAccountPaymentOverrideMock = jest.mocked(
+  useIsMoneyAccountPaymentOverride,
+);
+const MPC_MONEY_ADDRESS = '0x3be95e6b8af3c8bb3bb24177a4721de27ef479c6';
+jest.mock('../../../../../selectors/moneyAccountController', () => ({
+  ...jest.requireActual('../../../../../selectors/moneyAccountController'),
+  selectPrimaryMoneyAccount: () => ({
+    address: '0x3be95e6b8af3c8bb3bb24177a4721de27ef479c6',
+  }),
+}));
 const useHandleHwSendMock = jest.mocked(useHandleHwSend);
 const onFiatConfirmMock = jest.fn();
 const useParamsMock = jest.mocked(useParams);
@@ -272,9 +288,7 @@ describe('useTransactionConfirm', () => {
   });
 
   it('sets waitForResult true when not smart tx, no quotes, no fee token', async () => {
-    useSelectedGasFeeTokenMock.mockReturnValue(
-      undefined as unknown as ReturnType<typeof useSelectedGasFeeToken>,
-    );
+    useSelectedGasFeeTokenMock.mockReturnValue(undefined);
     const { result } = renderHook();
 
     await act(async () => {
@@ -287,6 +301,62 @@ describe('useTransactionConfirm', () => {
       }),
       expect.anything(),
     );
+  });
+
+  describe('Money MPC account', () => {
+    beforeEach(() => {
+      useGaslessSupportedSmartTransactionsMock.mockReturnValue({
+        isSupported: true,
+        isSmartTransaction: true,
+        pending: false,
+      });
+    });
+
+    it('waits for the result when an MPC account signs', async () => {
+      isMpcMoneyAccountMock.mockReturnValue(true);
+      const { result } = renderHook();
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: true }),
+        expect.anything(),
+      );
+    });
+
+    it('waits for the result when the MPC Money account pays', async () => {
+      isMpcMoneyAccountMock.mockImplementation(
+        (address: string) => address === MPC_MONEY_ADDRESS,
+      );
+      useIsMoneyAccountPaymentOverrideMock.mockReturnValue(true);
+      const { result } = renderHook();
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: true }),
+        expect.anything(),
+      );
+    });
+
+    it('does not wait for the result when the Money account is not MPC', async () => {
+      isMpcMoneyAccountMock.mockReturnValue(false);
+      useIsMoneyAccountPaymentOverrideMock.mockReturnValue(true);
+      const { result } = renderHook();
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: false }),
+        expect.anything(),
+      );
+    });
   });
 
   it('does not wait for result if smart transaction', async () => {
@@ -835,9 +905,7 @@ describe('useTransactionConfirm', () => {
         pending: false,
       });
 
-      useSelectedGasFeeTokenMock.mockReturnValue(
-        undefined as unknown as ReturnType<typeof useSelectedGasFeeToken>,
-      );
+      useSelectedGasFeeTokenMock.mockReturnValue(undefined);
 
       useTransactionMetadataRequestMock.mockReturnValue({
         id: transactionIdMock,
@@ -903,9 +971,7 @@ describe('useTransactionConfirm', () => {
     });
 
     it('does nothing if selectedGasFeeToken missing', async () => {
-      useSelectedGasFeeTokenMock.mockReturnValue(
-        undefined as unknown as ReturnType<typeof useSelectedGasFeeToken>,
-      );
+      useSelectedGasFeeTokenMock.mockReturnValue(undefined);
 
       const { result } = renderHook();
 
@@ -1010,9 +1076,7 @@ describe('useTransactionConfirm', () => {
     });
 
     it('does nothing if selectedGasFeeToken is missing', async () => {
-      useSelectedGasFeeTokenMock.mockReturnValue(
-        undefined as unknown as ReturnType<typeof useSelectedGasFeeToken>,
-      );
+      useSelectedGasFeeTokenMock.mockReturnValue(undefined);
 
       const { result } = renderHook();
 

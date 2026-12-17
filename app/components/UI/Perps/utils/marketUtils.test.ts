@@ -16,7 +16,7 @@ import {
   getAssetIconUrl,
   getAssetIconUrls,
   getSuggestedWatchlistMarkets,
-  marketRowVenueBadgeProvider,
+  matchesPerpsProvider,
   resolvePerpsIconSymbol,
   shouldSubscribeToMarketRowPrices,
   SUGGESTED_WATCHLIST_LIMIT,
@@ -451,23 +451,22 @@ describe('marketUtils', () => {
     });
   });
 
-  describe('marketRowVenueBadgeProvider', () => {
-    const lighterOnly = {
-      providerId: 'lighter' as const,
-      venues: [{ providerId: 'lighter' as const }],
-    };
-    const shared = {
-      providerId: 'hyperliquid' as const,
-      venues: [
-        { providerId: 'hyperliquid' as const },
-        { providerId: 'lighter' as const },
-      ],
-    };
+  describe('matchesPerpsProvider', () => {
+    it('matches when there is no filter provider', () => {
+      expect(matchesPerpsProvider('hyperliquid', undefined)).toBe(true);
+      expect(matchesPerpsProvider(undefined, undefined)).toBe(true);
+    });
 
-    it('badges a single-venue row only while both providers are selected', () => {
-      expect(marketRowVenueBadgeProvider(lighterOnly, 2)).toBe('lighter');
-      expect(marketRowVenueBadgeProvider(lighterOnly, 1)).toBeUndefined();
-      expect(marketRowVenueBadgeProvider(shared, 2)).toBeUndefined();
+    it('matches an untagged item regardless of the filter provider', () => {
+      expect(matchesPerpsProvider(undefined, 'lighter')).toBe(true);
+    });
+
+    it('matches when the item and filter providers agree', () => {
+      expect(matchesPerpsProvider('lighter', 'lighter')).toBe(true);
+    });
+
+    it('excludes an item tagged to a different provider', () => {
+      expect(matchesPerpsProvider('hyperliquid', 'lighter')).toBe(false);
     });
   });
 

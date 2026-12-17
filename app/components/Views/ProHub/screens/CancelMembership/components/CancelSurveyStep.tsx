@@ -41,7 +41,7 @@ const ReasonItem = ({ id, label, isSelected, onPress }: ReasonItemProps) => (
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName={`p-3 rounded-xl border ${
+      className={`rounded-xl border p-3 ${
         isSelected
           ? 'border-border-default bg-background-muted-hover'
           : 'border-border-muted bg-background-muted'

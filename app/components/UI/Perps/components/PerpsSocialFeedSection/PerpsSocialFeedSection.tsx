@@ -78,7 +78,7 @@ const PerpsSocialFeedSectionInner: React.FC<
         <FilterButtonGroup
           value={tab}
           onChange={(value) => setSelectedTab(value as SocialFeedTab)}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {showLiveTrades ? (
             <FilterButton

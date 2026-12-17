@@ -17,8 +17,6 @@ import ReusableModal, { ReusableModalRef } from '../../UI/ReusableModal';
 import styleSheet from './NftOptions.styles';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import Engine from '../../../core/Engine';
-import { removeFavoriteCollectible } from '../../../actions/collectibles';
-import { selectSelectedInternalAccountFormattedAddress } from '../../../selectors/accountsController';
 import { Collectible } from '../../../components/UI/CollectibleMedia/CollectibleMedia.types';
 import Routes from '../../../constants/navigation/Routes';
 import { toHex } from '@metamask/controller-utils';
@@ -41,20 +39,12 @@ const NftOptions = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const modalRef = useRef<ReusableModalRef>(null);
   const chainId = useSelector(selectChainId);
-  const selectedAddress = useSelector(
-    selectSelectedInternalAccountFormattedAddress,
-  );
   const networkConfigurations = useSelector(
     selectEvmNetworkConfigurationsByChainId,
   );
 
   const goToWalletPage = () => {
-    navigation.navigate(Routes.WALLET.HOME, {
-      screen: Routes.WALLET.TAB_STACK_FLOW,
-      params: {
-        screen: Routes.WALLET_VIEW,
-      },
-    });
+    navigation.navigate(Routes.WALLET.HOME);
   };
 
   const goToBrowserUrl = (url: string) => {
@@ -96,7 +86,6 @@ const NftOptions = () => {
     const nftNetworkClientId =
       nftChainNetwork?.rpcEndpoints?.[nftChainNetwork?.defaultRpcEndpointIndex]
         .networkClientId;
-    removeFavoriteCollectible(selectedAddress, chainId, collectible);
     NftController.removeAndIgnoreNft(
       collectible.address,
       collectible.tokenId.toString(),

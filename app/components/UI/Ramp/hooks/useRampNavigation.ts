@@ -20,7 +20,6 @@ import { isRampRegionDefinitivelyUnsupported } from '../utils/rampRegionEligibil
 import { isRampsServiceDisruptionActive } from '../utils/rampsServiceDisruption';
 import { createRampsServiceDisruptionModalNavigationDetails } from '../components/RampsServiceDisruptionModal/RampsServiceDisruptionModal';
 import { selectRampsServiceDisruptionRegions } from '../../../../selectors/featureFlagController/rampsServiceDisruption';
-import { resolveRampControllerAssetId } from '../utils/resolveRampControllerAssetId';
 import Engine from '../../../../core/Engine';
 import { selectGeolocationLocation } from '../../../../selectors/geolocationController';
 import { UNKNOWN_LOCATION } from '@metamask/geolocation-controller';
@@ -156,15 +155,19 @@ export const useRampNavigation = () => {
       }
 
       if (intent?.assetId && !overrideUnifiedRouting) {
-        const controllerAssetId = resolveRampControllerAssetId(
-          intent.assetId,
-          rampsTokens?.allTokens ?? [],
-        );
+        // Ask the controller for the catalog's canonical spelling. Pure read:
+        // `undefined` means malformed, unlisted, or the catalog has not loaded.
+        const canonicalAssetId =
+          Engine.context.RampsController.getCanonicalAssetId(intent.assetId);
 
         if (rampsTokens) {
-          const matchedToken = rampsTokens.allTokens.find(
-            (tok) => tok.assetId === controllerAssetId,
-          );
+          // Catalog is loaded: fail closed. A malformed/unlisted id yields no
+          // canonical match, so the gate routes it to the unsupported modal.
+          const matchedToken = canonicalAssetId
+            ? rampsTokens.allTokens.find(
+                (tok) => tok.assetId === canonicalAssetId,
+              )
+            : undefined;
           if (!matchedToken || !matchedToken.tokenSupported) {
             navigateWithDetails(
               navigation,
@@ -174,17 +177,35 @@ export const useRampNavigation = () => {
           }
         }
 
+        // Pass the raw intent id to the controller; it validates and
+        // canonicalizes at its own boundary. It throws on a malformed id or
+        // before the catalog has loaded, both of which we tolerate here.
         try {
-          setSelectedToken(controllerAssetId);
+          setSelectedToken(intent.assetId);
         } catch {
-          // Token may not be in controller's list yet (still loading).
+          // Token may not be in controller's list yet (still loading), or the
+          // id is malformed — navigate with the best id we have.
         }
         startBuyCufIfUnified();
+        // When the catalog has not loaded `canonicalAssetId` is undefined; fall
+        // back to the raw id so the deep-linked token still opens (today's
+        // tolerant passthrough). Once loaded, the gate above guarantees a
+        // canonical match, so this is the catalog spelling.
+        const buildQuoteAssetId = canonicalAssetId ?? intent.assetId;
+        // Forward the intent amount (TMCU-1950 Home funding list) so BuildQuote
+        // opens with the region default instead of the hardcoded fallback.
+        const intentAmount =
+          intent.amount !== undefined && intent.amount !== ''
+            ? Number(intent.amount)
+            : undefined;
         navigateWithDetails(
           navigation,
           createBuildQuoteNavDetails({
-            assetId: controllerAssetId,
+            assetId: buildQuoteAssetId,
             buyFlowOrigin: options?.buyFlowOrigin,
+            ...(intentAmount !== undefined &&
+              Number.isFinite(intentAmount) &&
+              intentAmount > 0 && { amount: intentAmount }),
           }),
         );
         return;
@@ -223,7 +244,7 @@ export const useRampNavigation = () => {
    */
   const goToAggregator = useCallback(
     (intent?: RampIntent) => {
-      goToBuy(intent, { overrideUnifiedRouting: true });
+      void goToBuy(intent, { overrideUnifiedRouting: true });
     },
     [goToBuy],
   );

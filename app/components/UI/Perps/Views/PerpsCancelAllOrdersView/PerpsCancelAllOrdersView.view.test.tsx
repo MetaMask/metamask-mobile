@@ -14,6 +14,8 @@ import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import { withWatchOnlyKeyring } from '../../../../../util/test/watchOnlyKeyring';
+import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import {
   defaultOrderForViews,
   renderPerpsCancelAllOrdersView,
@@ -232,7 +234,7 @@ describe('PerpsCancelAllOrdersView', () => {
     });
   });
 
-  it('closes the overlay when cancel all reports a partial success', async () => {
+  it('keeps the overlay open when cancel all reports a partial success', async () => {
     const onClose = jest.fn();
     const cancelOrders = Engine.context.PerpsController
       .cancelOrders as jest.Mock;
@@ -259,8 +261,11 @@ describe('PerpsCancelAllOrdersView', () => {
 
     await waitFor(() => {
       expect(cancelOrders).toHaveBeenCalledWith({ cancelAll: true });
-      expect(onClose).toHaveBeenCalled();
     });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(strings('perps.cancel_all_modal.confirm')),
+    ).toBeOnTheScreen();
   });
 
   it('keeps the overlay open when cancel all fails', async () => {
@@ -539,5 +544,29 @@ describe('PerpsCancelAllOrdersView', () => {
     expect(
       screen.getByText(strings('perps.cancel_all_modal.confirm')),
     ).toBeOnTheScreen();
+  });
+  describe('watch-only account', () => {
+    withWatchOnlyKeyring();
+    withWatchOnlyBuildEnabled();
+
+    it('refuses cancel all with the watch-only message and sends no request', async () => {
+      renderPerpsCancelAllOrdersView({
+        streamOverrides: { orders },
+        includeToasts: true,
+      });
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsCancelAllOrdersViewSelectorsIDs.CANCEL_ALL_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByText(strings('watch_only.blocked_message')),
+      ).toBeOnTheScreen();
+      expect(
+        Engine.context.PerpsController.cancelOrders,
+      ).not.toHaveBeenCalled();
+    });
   });
 });

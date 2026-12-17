@@ -11,8 +11,8 @@ export interface PredictChipListProps {
   activeChipKey: string;
   onChipSelect: (key: string) => void;
   testID?: string;
-  containerTwClassName?: string;
-  chipTwClassName?: string;
+  containerClassName?: string;
+  chipClassName?: string;
   getChipTestId?: (key: string) => string;
   useGestureHandlerScrollView?: boolean;
 }

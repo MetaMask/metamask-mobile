@@ -2,7 +2,7 @@ import React, { memo, useCallback, useMemo } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { RootState } from '../../../../../../reducers';
 import { selectPaymentOverrideByTransactionId } from '../../../../../../selectors/transactionPayController';
@@ -10,13 +10,13 @@ import { TokenIcon, TokenIconVariant } from '../../token-icon';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useTransactionPayWithdraw } from '../../../hooks/pay/useTransactionPayWithdraw';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
+import { isEvmRequiredToken } from '../../../utils/transaction-pay';
 import { useTransactionPayAvailableTokens } from '../../../hooks/pay/useTransactionPayAvailableTokens';
 import { useAccountNoFundsAlert } from '../../../hooks/alerts/useAccountNoFundsAlert';
 import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
 import { Image, TouchableOpacity } from 'react-native';
 import MoneyIcon from '../../../../../../images/money.png';
 import {
-  AvatarTokenSize,
   Box,
   FontWeight,
   Icon,
@@ -62,7 +62,8 @@ import {
 } from '../../../hooks/pay/usePerpsTransferTarget';
 import { getPerpsBalanceProvider } from '../../../utils/perps-balance-asset';
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
-import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
+import { PerpsProviderAvatar } from '../perps-select-row';
+import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
 
 interface PayWithRouteParams {
   preferredPaymentToken?: SetPayTokenRequest;
@@ -215,9 +216,9 @@ function PayWithRowInteractive() {
   // if no payment token has been explicitly selected.
   // Filter out skipIfBalance (optional if user already holds) and allowUnderMinimum
   // (fallback/optional) entries — neither represents the primary destination token.
-  const defaultWithdrawToken = requiredTokens?.find(
-    (token) => !token.skipIfBalance && !token.allowUnderMinimum,
-  );
+  const defaultWithdrawToken = requiredTokens
+    ?.filter(isEvmRequiredToken)
+    .find((token) => !token.skipIfBalance && !token.allowUnderMinimum);
   const displayToken = useMemo(() => {
     if (hasAccountNoFunds) {
       return null;
@@ -381,6 +382,10 @@ function PayWithRowMoneyAccount() {
   const navigation = useNavigation<AppNavigationProp>();
   const { isWithdraw } = useTransactionPayWithdraw();
   const isPerpsTransfer = Boolean(usePerpsTransferTarget());
+  const showBalance = !isWithdraw && !isPerpsTransfer;
+  const { withdrawableFiatFormatted } = useMoneyAccountBalance({
+    enabled: showBalance,
+  });
   const { styles } = useStyles(styleSheet, {});
   const { setConfirmationMetric } = useConfirmationMetricEvents();
   const { preferredPaymentToken } = useParams<PayWithRouteParams>({});
@@ -411,6 +416,14 @@ function PayWithRowMoneyAccount() {
         testID={TransactionPayComponentIDs.PAY_WITH_SYMBOL}
       >
         {strings('confirm.pay_with_bottom_sheet.money_account')}
+        {showBalance && withdrawableFiatFormatted && (
+          <Text
+            color={TextColor.TextAlternative}
+            testID={TransactionPayComponentIDs.PAY_WITH_BALANCE}
+          >
+            {` (${withdrawableFiatFormatted})`}
+          </Text>
+        )}
       </Text>
     </PayWithRowLayout>
   );
@@ -444,7 +457,7 @@ function PayWithRowPerpsAccount({
       showArrow
       onPress={handleClick}
     >
-      <PerpsBalanceAvatar provider={provider} size={AvatarTokenSize.Sm} />
+      <PerpsProviderAvatar provider={provider} />
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}

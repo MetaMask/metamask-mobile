@@ -1,7 +1,7 @@
 import type { FiatOrder } from '../../../../reducers/fiatOrders/types';
 import type { RampsOrder } from '@metamask/ramps-controller';
 import { getIntlDateTimeFormatter } from '../../../../util/intl';
-import { getFormatters } from '../../../hooks/useFormatters';
+import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
 import {
   getRampOrderTransactionHash,
   mapRampOrderStatus,
@@ -9,7 +9,7 @@ import {
   toRampOrderToken,
 } from '../../../../util/activity-adapters/adapters/ramp-order-helpers';
 import { mapRampsOrderStatus } from '../../../../util/activity-adapters/adapters/ramps-order-helpers';
-import I18n, { strings } from '../../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 
 export function isRampSellOrder(order: FiatOrder) {
   return mapRampOrderType(order.orderType) === 'sell';
@@ -103,10 +103,10 @@ export function mapRampsOrderActivityStatus(order: RampsOrder) {
 
 export function formatRampActivityDate(timestamp: number) {
   const date = new Date(timestamp);
-  const month = getIntlDateTimeFormatter(I18n.locale, {
+  const month = getIntlDateTimeFormatter(getAppLocale(), {
     month: 'short',
   }).format(date);
-  const timeString = getIntlDateTimeFormatter(I18n.locale, {
+  const timeString = getIntlDateTimeFormatter(getAppLocale(), {
     hour: 'numeric',
     minute: 'numeric',
     hour12: true,

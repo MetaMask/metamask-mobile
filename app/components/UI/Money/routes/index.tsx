@@ -13,7 +13,6 @@ import {
 } from '../../../../constants/navigation/clearStackNavigatorOptions';
 import { useTheme } from '../../../../util/theme';
 import MoneyHomeView from '../Views/MoneyHomeView';
-import MoneyActivityView from '../Views/MoneyActivityView';
 import MoneyHowItWorksView from '../Views/MoneyHowItWorksView';
 import MoneyAddMoneySheet from '../components/MoneyAddMoneySheet';
 import MoneyMoreSheet from '../components/MoneyMoreSheet';
@@ -24,6 +23,7 @@ import MoneyEarningsInfoSheet from '../components/MoneyEarningsInfoSheet';
 import MoneyBalanceInfoSheet from '../components/MoneyBalanceInfoSheet';
 import MoneyLinkCardSheet from '../components/MoneyLinkCardSheet';
 import MoneyEarnCryptoInfoSheet from '../components/MoneyEarnCryptoInfoSheet';
+import MoneyTooltipSheet from '../components/MoneyTooltipSheet';
 import { Confirm } from '../../../Views/confirmations/components/confirm';
 import { useEmptyNavHeaderForConfirmations } from '../../../Views/confirmations/hooks/ui/useEmptyNavHeaderForConfirmations';
 import { useUpgradeMoneyAccountOnFocus } from '../hooks/useUpgradeMoneyAccountOnFocus';
@@ -74,10 +74,6 @@ const MoneyTabScreenStack = () => {
             }
           },
         }}
-      />
-      <TabStack.Screen
-        name={Routes.MONEY.ACTIVITY}
-        component={MoneyActivityView}
       />
       <TabStack.Screen
         name={Routes.MONEY.HOW_IT_WORKS}
@@ -182,6 +178,11 @@ const MoneyModalStack = () => {
       <ModalStack.Screen
         name={Routes.MONEY.MODALS.EARN_CRYPTO_INFO_SHEET}
         component={MoneyEarnCryptoInfoSheet}
+        options={{ headerShown: false }}
+      />
+      <ModalStack.Screen
+        name={Routes.MONEY.MODALS.TOOLTIP_SHEET}
+        component={MoneyTooltipSheet}
         options={{ headerShown: false }}
       />
       <ModalStack.Screen

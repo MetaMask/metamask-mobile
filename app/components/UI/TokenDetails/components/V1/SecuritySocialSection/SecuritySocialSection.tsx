@@ -130,7 +130,7 @@ export const SecuritySocialSection: React.FC<SecuritySocialSectionProps> = ({
           iconName={iconName}
           size={ButtonIconSize.Xs}
           variant={ButtonIconVariant.Filled}
-          twClassName="h-7 w-7"
+          className="size-7"
           onPress={() => openUrl(url)}
           accessibilityLabel={accessibilityLabel}
           testID={testID}

@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { ScrollView } from 'react-native-gesture-handler';
 import {
   Box,
   Text,
@@ -30,7 +29,6 @@ import {
   useParams,
   resetWithRoutes,
 } from '../../../../../util/navigation/navUtils';
-import { useTheme } from '../../../../../util/theme';
 import Logger from '../../../../../util/Logger';
 import OrderContent from './OrderContent';
 import {
@@ -62,6 +60,7 @@ import {
 } from '../../constants/rampScreenPerformance';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export const createRampsOrderDetailsNavDetails =
@@ -120,8 +119,6 @@ const OrderDetails = () => {
 
   const [isLoading, setIsLoading] = useState(isPending || hasCallbackParams);
   const [error, setError] = useState<string | null>(null);
-  const theme = useTheme();
-  const { colors } = theme;
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
 
@@ -410,7 +407,7 @@ const OrderDetails = () => {
             <Icon
               name={IconName.Danger}
               size={IconSize.Xl}
-              twClassName="text-error-default mb-2"
+              className="mb-2 text-error-default"
             />
             <Text
               variant={TextVariant.HeadingSm}
@@ -471,16 +468,12 @@ const OrderDetails = () => {
           }}
           includesTopInset
         />
-        <ScrollView
-          contentContainerStyle={styles.scrollContentContainer}
-          refreshControl={
-            <RefreshControl
-              colors={[colors.primary.default]}
-              tintColor={colors.icon.default}
-              refreshing={isRefreshing}
-              onRefresh={handleOnRefresh}
-            />
-          }
+        <PullToRefreshScrollView
+          refreshing={isRefreshing}
+          onRefresh={handleOnRefresh}
+          scrollViewProps={{
+            contentContainerStyle: styles.scrollContentContainer,
+          }}
         >
           <ScreenLayout.Content style={styles.contentContainer}>
             <OrderContent
@@ -488,7 +481,7 @@ const OrderDetails = () => {
               showCloseButton={params.showCloseButton}
             />
           </ScreenLayout.Content>
-        </ScrollView>
+        </PullToRefreshScrollView>
       </ScreenLayout.Body>
     </ScreenLayout>
   );

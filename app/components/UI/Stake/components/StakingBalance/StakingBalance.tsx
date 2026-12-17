@@ -42,9 +42,11 @@ import {
 } from '../../utils/value';
 import styleSheet from './StakingBalance.styles';
 import ClaimBanner from './StakingBanners/ClaimBanner/ClaimBanner';
+import EndOfServiceBanner from './StakingBanners/EndOfServiceBanner/EndOfServiceBanner';
 import UnstakingBanner from './StakingBanners/UnstakeBanner/UnstakeBanner';
 import StakingButtons from './StakingButtons/StakingButtons';
 import StakingCta from './StakingCta/StakingCta';
+import useNavigateToUnstake from './hooks/useNavigateToUnstake';
 import { filterExitRequests } from './utils';
 import {
   selectPooledStakingEnabledFlag,
@@ -100,6 +102,11 @@ const StakingBalanceContent = ({
     hasEthToUnstake,
     isLoadingPooledStakesData,
   } = usePooledStakes(decimalChainId);
+
+  const { navigateToUnstake } = useNavigateToUnstake({
+    asset,
+    hasEthToUnstake,
+  });
 
   const { vaultApyAverages, isLoadingVaultApyAverages } =
     useVaultApyAverages(decimalChainId);
@@ -194,6 +201,16 @@ const StakingBalanceContent = ({
           />
         )}
 
+        {/* TODO(TMCU-1986): Remove after January 31, 2027 */}
+        {hasEthToUnstake && (
+          <EndOfServiceBanner
+            onActionPress={() => {
+              void navigateToUnstake();
+            }}
+            style={styles.bannerStyles}
+          />
+        )}
+
         {!hasStakedPositions &&
           !isLoadingVaultApyAverages &&
           isPooledStakingEnabled && (
@@ -235,13 +252,13 @@ const StakingBalanceContent = ({
           }
         >
           <BadgeWrapper
-            twClassName="self-center"
+            className="self-center"
             position={BadgeWrapperPosition.BottomRight}
             badge={
               <BadgeNetwork
                 src={NetworkBadgeSource(asset.chainId as Hex)}
                 name={networkConfigurationByChainId?.name}
-                twClassName="h-5 w-5"
+                className="size-5"
               />
             }
           >

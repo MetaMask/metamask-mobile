@@ -451,6 +451,7 @@ describeForPlatforms('Browser URL autocomplete predictions on Kalshi', () => {
         eventId: NFL_1.id,
         titleSnapshot: NFL_1.title,
       },
+      predictEntry: { attributionSource: 'organic' },
     });
   });
 

@@ -57,14 +57,14 @@ const TabBarFloatingItem = ({
       accessible
     >
       <BadgeWrapper
-        twClassName="self-center"
+        className="self-center"
         position={BadgeWrapperPosition.TopRight}
         positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
         badge={
           showNewBadge ? (
             <BadgeStatus
               status={BadgeStatusStatus.Active}
-              twClassName="translate-x-1"
+              className="translate-x-1"
               testID={newBadgeTestID}
             />
           ) : null

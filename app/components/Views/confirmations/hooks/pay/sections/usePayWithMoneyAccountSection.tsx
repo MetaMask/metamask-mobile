@@ -29,6 +29,10 @@ import {
   PayWithRowConfig,
   PayWithSectionConfig,
 } from '../../../components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet.types';
+import {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+} from '../../../constants/confirmations';
 import { PayWithBottomSheetIDs } from '../../../ConfirmationView.testIds';
 
 export const PAY_WITH_MONEY_ACCOUNT_SECTION_TEST_ID =
@@ -86,10 +90,8 @@ export function usePayWithMoneyAccountSection(): PayWithSectionConfig | null {
   const showNoDepositFeeTag =
     isPerpsMoneyAccountNoFeeRouteEnabled &&
     hasTransactionType(transactionMeta, [
-      TransactionType.perpsDeposit,
-      TransactionType.perpsLighterDeposit,
-      TransactionType.perpsDepositAndOrder,
-      TransactionType.perpsLighterDepositAndOrder,
+      ...PERPS_DEPOSIT_TYPES,
+      ...PERPS_DEPOSIT_AND_ORDER_TYPES,
     ]);
 
   const handlePress = useCallback(() => {

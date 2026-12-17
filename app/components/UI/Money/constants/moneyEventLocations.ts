@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/naming-convention */
 export enum SCREEN_NAMES {
   WALLET_HOME = 'wallet_home',
   EXPLORE = 'explore',
@@ -34,6 +35,9 @@ export enum BOTTOM_SHEET_NAMES {
   MONEY_EARN_CRYPTO_INFO_SHEET = 'money_earn_crypto_info_sheet',
   MONEY_MORE_SHEET = 'money_more_sheet',
   MONEY_BALANCE_INFO_SHEET = 'money_balance_info_sheet',
+  MONEY_VAULT_PLATFORM_FEE_SHEET = 'money_vault_platform_fee_sheet',
+  MONEY_VAULT_PERFORMANCE_FEE_SHEET = 'money_vault_performance_fee_sheet',
+  MONEY_VAULT_INCENTIVES_RATE_SHEET = 'money_vault_incentives_rate_sheet',
   MONEY_GEO_BLOCK_SHEET = 'money_geo_block_sheet',
   MONEY_DEEPLINK_MODAL = 'money_deeplink_modal',
   MONEY_MFA_PROMPT_SHEET = 'money_mfa_prompt_sheet',
@@ -163,4 +167,21 @@ export enum COMPONENT_NAMES {
 
   // - Homepage Balance Breakdown -
   MONEY_ROW_BALANCE_BREAKDOWN = 'money_row_balance_breakdown',
+
+  // — Earnings View —
+  MONEY_EARNINGS_VIEW_TAB_EARNINGS = 'money_earnings_view_tab_earnings',
+  MONEY_EARNINGS_VIEW_TAB_APY = 'money_earnings_view_tab_apy',
+  MONEY_EARNINGS_VIEW_TAB_ALLOCATION = 'money_earnings_view_tab_allocation',
+  MONEY_EARNINGS_VIEW_FOOTER = 'money_earnings_view_footer',
+
+  // — Earnings Tab —
+  MONEY_EARNINGS_HISTORY_CHART = 'money_earnings_history_chart',
+  MONEY_EARNINGS_HISTORY_RANGE_SELECTOR = 'money_earnings_history_range_selector',
+
+  // — APY Tab —
+  MONEY_APY_CHART = 'money_apy_chart',
+  MONEY_APY_RANGE_SELECTOR = 'money_apy_range_selector',
+
+  // — Allocation Tab —
+  MONEY_VAULT_COMPOSITION_CHART = 'money_vault_composition_chart',
 }

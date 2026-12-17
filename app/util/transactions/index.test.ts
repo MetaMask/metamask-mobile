@@ -1057,6 +1057,40 @@ describe('Transactions utils :: getActionKey', () => {
 
     expect(result).toBe(strings('transactions.sent_tokens'));
   });
+
+  it('returns the predict deposit label for predictKalshiDeposit', async () => {
+    await expect(
+      getActionKey(
+        { type: TransactionType.predictKalshiDeposit },
+        MOCK_ADDRESS1,
+        undefined,
+        MOCK_CHAIN_ID,
+      ),
+    ).resolves.toBe(strings('transactions.tx_review_predict_deposit'));
+  });
+
+  it.each([
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterDepositAndOrder,
+  ])('returns the perps deposit label for %s', async (type) => {
+    await expect(
+      getActionKey({ type }, MOCK_ADDRESS1, undefined, MOCK_CHAIN_ID),
+    ).resolves.toBe(strings('transactions.tx_review_perps_deposit'));
+  });
+
+  it('returns the perps withdrawal label for batch-wrapped perpsLighterWithdraw', async () => {
+    await expect(
+      getActionKey(
+        {
+          type: TransactionType.batch,
+          nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+        },
+        MOCK_ADDRESS1,
+        undefined,
+        MOCK_CHAIN_ID,
+      ),
+    ).resolves.toBe(strings('transactions.tx_review_perps_withdraw'));
+  });
 });
 
 describe('Transactions utils :: generateTxWithNewTokenAllowance', () => {
@@ -1705,8 +1739,13 @@ describe('Transactions utils :: getTransactionActionKey', () => {
     TransactionType.lendingDeposit,
     TransactionType.lendingWithdraw,
     TransactionType.perpsDeposit,
+    TransactionType.perpsDepositAndOrder,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterDepositAndOrder,
+    TransactionType.perpsLighterWithdraw,
     TransactionType.perpsWithdraw,
     TransactionType.predictDeposit,
+    TransactionType.predictKalshiDeposit,
     TransactionType.moneyAccountDeposit,
     TransactionType.moneyAccountWithdraw,
   ])('returns transaction type if type is %s', async (type) => {
@@ -1716,6 +1755,21 @@ describe('Transactions utils :: getTransactionActionKey', () => {
     const actionKey = await getTransactionActionKey(transaction, chainId);
 
     expect(actionKey).toBe(type);
+  });
+
+  it('returns perpsLighterWithdraw when type is batch and nested has perpsLighterWithdraw', async () => {
+    const transaction = {
+      type: TransactionType.batch,
+      nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      txParams: {
+        to: '0x0000000000000000000000000000000000000001',
+        from: '0x0000000000000000000000000000000000000002',
+        data: '0x',
+      },
+    };
+    await expect(getTransactionActionKey(transaction, '0x1')).resolves.toBe(
+      TransactionType.perpsLighterWithdraw,
+    );
   });
 
   it('returns moneyAccountDeposit when type is contractInteraction and nested has money account deposit', async () => {

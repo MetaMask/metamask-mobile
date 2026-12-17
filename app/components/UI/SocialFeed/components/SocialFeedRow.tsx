@@ -32,6 +32,8 @@ export interface SocialFeedRowProps {
    * keep the frame so recycling does not jump.
    */
   gifVisible?: boolean;
+  /** User's normalized ISO 639-1 language code for comment translation. */
+  userLanguage?: string;
 }
 
 const areReactionsEqual = (
@@ -62,12 +64,15 @@ export const areSocialFeedRowPropsEqual = (
   previous.onPositionPress === next.onPositionPress &&
   previous.viewerProfileId === next.viewerProfileId &&
   previous.gifVisible === next.gifVisible &&
+  previous.userLanguage === next.userLanguage &&
   previous.post.id === next.post.id &&
   previous.post.realtimeEventId === next.post.realtimeEventId &&
   previous.post.authorHandle === next.post.authorHandle &&
   previous.post.authorImageUrl === next.post.authorImageUrl &&
   previous.post.timestampMs === next.post.timestampMs &&
   previous.post.commentId === next.post.commentId &&
+  previous.post.sourceLanguage === next.post.sourceLanguage &&
+  previous.post.translations === next.post.translations &&
   previous.post.copyCount === next.post.copyCount &&
   previous.post.gifUri === next.post.gifUri &&
   previous.post.userReaction === next.post.userReaction &&
@@ -95,6 +100,7 @@ const SocialFeedRow: React.FC<SocialFeedRowProps> = ({
   onPositionPress,
   viewerProfileId,
   gifVisible = true,
+  userLanguage,
 }) => {
   const eventId = useSocialFeedEntranceEventId(entrances, post.realtimeEventId);
   return (
@@ -105,7 +111,7 @@ const SocialFeedRow: React.FC<SocialFeedRowProps> = ({
       onAnimationComplete={entrances.markPlayed}
       reducedMotion={reducedMotion}
     >
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <SocialFeedPostShell
           post={post}
           onAuthorPress={onAuthorPress}
@@ -113,6 +119,7 @@ const SocialFeedRow: React.FC<SocialFeedRowProps> = ({
           onPositionPress={post.position ? onPositionPress : undefined}
           showCopyTrade={post.item.author.id !== viewerProfileId}
           gifVisible={gifVisible}
+          userLanguage={userLanguage}
         />
       </Box>
       {dividerTestID ? (

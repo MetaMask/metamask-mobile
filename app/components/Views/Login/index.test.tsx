@@ -1,9 +1,13 @@
 import React from 'react';
+import { lightTheme } from '@metamask/design-tokens';
 import Login from './';
 import renderWithProvider from '../../../util/test/renderWithProvider';
+import { mockTheme } from '../../../util/theme';
+import { AppThemeKey } from '../../../util/theme/models';
 import { fireEvent, act, waitFor, screen } from '@testing-library/react-native';
 import { LoginViewSelectors } from './LoginView.testIds';
 import { InteractionManager, BackHandler, Platform, Alert } from 'react-native';
+import performance from 'react-native-performance';
 import { OnboardingAnimationSelectorIDs } from '../../UI/OnboardingAnimation/OnboardingAnimation.testIds';
 import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
@@ -493,6 +497,26 @@ describe('Login', () => {
       ).toBeOnTheScreen();
     });
 
+    it('uses an opaque default fill for the password field in light mode', () => {
+      const { getByTestId } = renderWithProvider(<Login />, {
+        theme: { ...mockTheme, themeAppearance: AppThemeKey.light },
+      });
+
+      expect(getByTestId(LoginViewSelectors.PASSWORD_FIELD)).toHaveStyle({
+        backgroundColor: lightTheme.colors.background.default,
+      });
+    });
+
+    it('keeps the muted fill for the password field in dark mode', () => {
+      const { getByTestId } = renderWithProvider(<Login />, {
+        theme: { ...mockTheme, themeAppearance: AppThemeKey.dark },
+      });
+
+      expect(getByTestId(LoginViewSelectors.PASSWORD_FIELD)).not.toHaveStyle({
+        backgroundColor: lightTheme.colors.background.default,
+      });
+    });
+
     it('disables login button when password is empty', () => {
       const { getByTestId } = renderWithProvider(<Login />);
       expect(getByTestId(LoginViewSelectors.LOGIN_BUTTON_ID)).toBeDisabled();
@@ -821,11 +845,15 @@ describe('Login', () => {
 
       expect(mockUnlockWallet).toHaveBeenCalledWith({
         password: 'valid-password123',
+        handBackAt: expect.any(Number),
         navigationBehavior: 'preserve',
       });
       expect(mockGoBack).toHaveBeenCalled();
       expect(mockLoginReduxStore.store.dispatch).toHaveBeenCalledWith(
         checkForDeeplink(),
+      );
+      expect(mockTrackAppUnlocked).toHaveBeenCalledWith(
+        expect.objectContaining({ unlockType: 'password' }),
       );
     });
 
@@ -852,45 +880,67 @@ describe('Login', () => {
       expect(mockLoginReduxStore.store.dispatch).toHaveBeenCalledWith(
         checkForDeeplink(),
       );
-    });
-
-    it('keeps Login open when KeyringController stays locked after unlockWallet', async () => {
-      mockRoute.mockReturnValue(resumeRoute);
-      jest
-        .mocked(Engine.context.KeyringController.isUnlocked)
-        .mockReturnValue(false);
-      mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(undefined);
-
-      await submitPassword();
-
-      expect(mockGoBack).not.toHaveBeenCalled();
-      expect(mockLoginReduxStore.store.dispatch).not.toHaveBeenCalledWith(
-        checkForDeeplink(),
+      expect(mockTrackAppUnlocked).toHaveBeenCalledWith(
+        expect.objectContaining({ unlockType: 'biometric' }),
       );
     });
 
-    it('keeps Login open when biometric unlock returns no_credentials', async () => {
-      mockRoute.mockReturnValue(resumeRoute);
-      jest
-        .mocked(Engine.context.KeyringController.isUnlocked)
-        .mockReturnValue(true);
-      mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue('no_credentials');
-      const { getByTestId } = renderWithProvider(<Login />);
-      await waitForDeviceAuthIcon();
+    const unsuccessfulUnlocks = [
+      {
+        reason: 'the keyring stays locked',
+        isUnlocked: false,
+        outcome: undefined,
+      },
+      {
+        reason: 'there are no credentials',
+        isUnlocked: true,
+        outcome: 'no_credentials',
+      },
+    ] as const;
 
-      await act(async () => {
-        fireEvent.press(
-          getByTestId(LoginViewSelectors.DEVICE_AUTHENTICATION_ICON),
+    it.each(unsuccessfulUnlocks)(
+      'keeps Login open without tracking a password unlock when $reason',
+      async ({ isUnlocked, outcome }) => {
+        mockRoute.mockReturnValue(resumeRoute);
+        jest
+          .mocked(Engine.context.KeyringController.isUnlocked)
+          .mockReturnValue(isUnlocked);
+        mockUnlockWallet.mockResolvedValueOnce(outcome);
+
+        await submitPassword();
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+        expect(mockLoginReduxStore.store.dispatch).not.toHaveBeenCalledWith(
+          checkForDeeplink(),
         );
-      });
+        expect(mockTrackAppUnlocked).not.toHaveBeenCalled();
+      },
+    );
 
-      expect(mockGoBack).not.toHaveBeenCalled();
-      expect(mockLoginReduxStore.store.dispatch).not.toHaveBeenCalledWith(
-        checkForDeeplink(),
-      );
-    });
+    it.each(unsuccessfulUnlocks)(
+      'keeps Login open without tracking a biometric unlock when $reason',
+      async ({ isUnlocked, outcome }) => {
+        mockRoute.mockReturnValue(resumeRoute);
+        jest
+          .mocked(Engine.context.KeyringController.isUnlocked)
+          .mockReturnValue(isUnlocked);
+        mockUnlockWallet.mockResolvedValueOnce(outcome);
+        const { getByTestId } = renderWithProvider(<Login />);
+        await waitForDeviceAuthIcon();
+
+        await act(async () => {
+          fireEvent.press(
+            getByTestId(LoginViewSelectors.DEVICE_AUTHENTICATION_ICON),
+          );
+        });
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+        expect(mockLoginReduxStore.store.dispatch).not.toHaveBeenCalledWith(
+          checkForDeeplink(),
+        );
+        expect(mockTrackAppUnlocked).not.toHaveBeenCalled();
+      },
+    );
 
     it('skips unlockWallet when password field is submitted empty', async () => {
       mockRoute.mockReturnValue(resumeRoute);
@@ -1016,6 +1066,7 @@ describe('Login', () => {
       });
       expect(mockUnlockWallet).toHaveBeenCalledWith({
         password: 'valid-password123',
+        handBackAt: expect.any(Number),
       });
       expect(mockGetAuthType).toHaveBeenCalled();
     });
@@ -1167,6 +1218,9 @@ describe('Login', () => {
     });
 
     it('tracks App Unlocked on password unlock', async () => {
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
       const { getByTestId } = renderWithProvider(<Login />);
       const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
 
@@ -1768,6 +1822,7 @@ describe('Login', () => {
       });
       expect(mockUnlockWallet).toHaveBeenCalledWith({
         password: 'valid-password123',
+        handBackAt: expect.any(Number),
       });
       expect(mockGetAuthType).toHaveBeenCalled();
     });
@@ -2363,6 +2418,24 @@ describe('Login', () => {
         appStartType: LOGIN_APP_START_TYPE.COLD,
       });
       expect(mockCancelUnlockTraces).not.toHaveBeenCalled();
+    });
+
+    it('passes the submit time to unlockWallet on password submit', async () => {
+      const { getByTestId } = renderWithProvider(<Login />);
+      const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
+      await act(async () => {
+        fireEvent.changeText(passwordInput, 'valid-password123');
+      });
+      jest.spyOn(performance, 'now').mockReturnValue(4_321);
+
+      await act(async () => {
+        fireEvent(passwordInput, 'submitEditing');
+      });
+
+      expect(mockUnlockWallet).toHaveBeenCalledWith({
+        password: 'valid-password123',
+        handBackAt: 4_321,
+      });
     });
 
     it('cancels the unlock CUF traces when password unlock fails', async () => {

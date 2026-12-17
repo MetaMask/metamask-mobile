@@ -1,3 +1,4 @@
+import { SocialEvent } from '../../../../Views/SocialLeaderboard/analytics';
 import {
   Box,
   BoxAlignItems,
@@ -112,12 +113,16 @@ const CreateBalancePostButton: React.FC<{ token: TokenDetailsRouteParams }> = ({
       return;
     }
     if (!sharePosition) {
-      openComposer({ composerEntry: 'token_details' });
+      openComposer({
+        composerEntry: 'token_details',
+        postTrigger: SocialEvent.PostTrigger.TOKEN_DETAILS_POST_BUTTON,
+      });
       return;
     }
     openComposer({
       position: toComposerPosition(sharePosition),
       entryPoint: 'token_details',
+      postTrigger: SocialEvent.PostTrigger.TOKEN_DETAILS_POST_BUTTON,
     });
   }, [isPositionLoading, openComposer, sharePosition]);
 
@@ -141,7 +146,12 @@ const CreatePostButton: React.FC = () => {
   return (
     <Button
       variant={ButtonVariant.Secondary}
-      onPress={() => openComposer({ composerEntry: 'token_details' })}
+      onPress={() =>
+        openComposer({
+          composerEntry: 'token_details',
+          postTrigger: SocialEvent.PostTrigger.TOKEN_DETAILS_POST_BUTTON,
+        })
+      }
       className="mt-4 self-center"
       testID={CREATE_POST_TEST_ID}
     >

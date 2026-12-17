@@ -1,82 +1,235 @@
-import React from 'react';
-import { Image, Pressable } from 'react-native';
-import {
-  Box,
-  ButtonIcon,
-  ButtonIconSize,
-  FontWeight,
-  IconName,
-  Text,
-  TextColor,
-  TextVariant,
-} from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import React, { type ReactNode } from 'react';
+import { Image } from 'react-native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
+import { useDispatch, useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
-import securityIllustration from '../../../../../../images/secure_wallet_dark.png';
+import {
+  type KalshiBannerState,
+  useKalshiBannerState,
+} from '../../../../KYC/Kalshi/kalshiBannerState';
+import { dismissBanner } from '../../../../../../reducers/banners';
+import { selectDismissedBanners } from '../../../../../../selectors/banner';
+import MoneyVbaHomeCardHeroAnimation from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardHeroAnimation';
+import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardConfig';
+import { HomeBannerRow, VerifiedArt } from '../../../components/HomeBannerRow';
+import { PredictNextRoutes } from '../../../navigation/routes';
+import type { PredictNextStackParamList } from '../../../navigation/types';
+import type { VenueActionGuard } from '../../../venueRestrictions';
+import { KalshiWalletActivationCard } from '../../../walletActivation/KalshiWalletActivationCard';
+import type { KalshiActivationStatusRead } from '../../../walletActivation/useKalshiActivationStatus';
+import { useKalshiActivationSetup } from '../../../walletActivation/useKalshiActivationSetup';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
+import cantVerifyArt from './assets/cant-verify-x.png';
+import { useVerificationCardAnalytics } from './useVerificationCardAnalytics';
 
-interface GetStartedBannerProps {
-  /** Starts Account Setup. */
-  onPress: () => void;
-  /** Hides the banner. */
-  onDismiss: () => void;
-}
+/** The size of the art slot the row renders the art into. */
+const ART_SIZE = 72;
+
+/** The scanner Rive the Money VBA card shows while KYC is under review. */
+const IDENTITY_HERO = MONEY_VBA_HOME_CARD_CONFIG.kyc_pending;
+const IDENTITY_FALLBACK = {
+  ...IDENTITY_HERO.heroArt,
+  width: ART_SIZE,
+  height: Math.round(
+    (IDENTITY_HERO.heroArt.height / IDENTITY_HERO.heroArt.width) * ART_SIZE,
+  ),
+};
+
+const IDENTITY_ART = IDENTITY_HERO.heroAnimation ? (
+  <MoneyVbaHomeCardHeroAnimation
+    animation={IDENTITY_HERO.heroAnimation}
+    fallback={IDENTITY_FALLBACK}
+  />
+) : undefined;
+
+/** How large the can't-verify X sits in the 72pt art slot. */
+const STATUS_GLYPH_SIZE = 56;
+
+const CANT_VERIFY_ART = (
+  <Image
+    source={cantVerifyArt}
+    style={{ width: STATUS_GLYPH_SIZE, height: STATUS_GLYPH_SIZE }}
+    resizeMode="contain"
+    accessible={false}
+  />
+);
+
+/** The id a closed banner state is kept under in the persisted `banners` slice. */
+const getDismissedBannerId = (state: KalshiBannerState): string =>
+  `predict-kalshi-kyc-${state}`;
 
 /**
- * Home's invitation to start Account Setup, for a user who is not ready to
- * trade. The whole card is one press target. The close button is laid over
- * it as a sibling rather than nested inside it, because on Android a press on
- * a nested pressable can also press the card.
+ * Per state: the art, the copy key (no action key means no button) and what
+ * the banner allows. Only the states the flow continues from are pressable.
+ * Only the verified state can be dismissed.
+ */
+const retryBannerConfig = (copyKey: string) => ({
+  art: IDENTITY_ART,
+  copyKey,
+  hasAction: true,
+  isPressable: true,
+  isDismissible: false,
+});
+
+const BANNER_STATE_CONFIG: Record<
+  KalshiBannerState,
+  {
+    art?: ReactNode;
+    copyKey: string;
+    hasAction: boolean;
+    isPressable: boolean;
+    isDismissible?: boolean;
+  }
+> = {
+  getStarted: {
+    art: IDENTITY_ART,
+    copyKey: 'get_started',
+    hasAction: true,
+    isPressable: true,
+    isDismissible: false,
+  },
+  needMoreInfo: {
+    art: IDENTITY_ART,
+    copyKey: 'need_more_info',
+    hasAction: true,
+    isPressable: true,
+    isDismissible: false,
+  },
+  retryStepUp: retryBannerConfig('retry_step_up'),
+  retryIdentity: retryBannerConfig('retry_identity'),
+  retrySelfie: retryBannerConfig('retry_selfie'),
+  retryDetails: retryBannerConfig('retry_details'),
+  retryGeneric: retryBannerConfig('retry_generic'),
+  retryList: retryBannerConfig('retry_list'),
+  verifying: {
+    art: IDENTITY_ART,
+    copyKey: 'verifying',
+    hasAction: false,
+    isPressable: false,
+    isDismissible: false,
+  },
+  cantVerify: {
+    art: CANT_VERIFY_ART,
+    copyKey: 'cant_verify',
+    hasAction: false,
+    // Final rejection: no CTA, and not dismissible.
+    isPressable: false,
+  },
+  verified: {
+    art: <VerifiedArt />,
+    copyKey: 'verified',
+    hasAction: false,
+    // A confirmation: nothing to continue.
+    isPressable: false,
+    isDismissible: true,
+  },
+};
+
+/**
+ * The retry banners that already say what to redo, so the tap goes straight to
+ * SumSub. The list banner only counts the groups, so its tap keeps the retry
+ * screen that names them.
+ */
+const SKIP_RETRY_SCREEN_STATES: ReadonlySet<KalshiBannerState> = new Set([
+  'retryStepUp',
+  'retryIdentity',
+  'retrySelfie',
+  'retryDetails',
+  'retryGeneric',
+]);
+/**
+ * Home's banner for the user's Kalshi account. It follows the vendor status
+ * and retry reasons kyc-api reports: it invites the user in, resumes the flow,
+ * says what a retry or step-up needs, shows when the review is pending, that
+ * Kalshi can't verify them, or that their identity is verified. Only the
+ * verified card can be closed.
+ *
+ * While the payout wallet is not activated, the verified state renders the
+ * activation card instead: one persistent card that opens setup, rather than
+ * a "verified" confirmation and a separate setup card side by side.
+ *
+ * Asks kyc-api each time the screen gains focus, so a user who finished on
+ * another device, before a reinstall, or in the onboarding flow sees where
+ * they really are. Continuing the onboarding goes through `setupGuard`, which
+ * shows the unavailable sheet instead where the Venue is blocked.
  */
 export const GetStartedBanner = ({
-  onPress,
-  onDismiss,
-}: GetStartedBannerProps) => {
-  const tw = useTailwind();
+  setupGuard,
+  activationStatus,
+}: {
+  setupGuard: Pick<VenueActionGuard, 'guard'>;
+  /** Home's onboarding status read, which the activation card follows. */
+  activationStatus: KalshiActivationStatusRead;
+}) => {
+  const bannerState = useKalshiBannerState();
+  const setup = useKalshiActivationSetup();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
+  const dispatch = useDispatch();
+  // A closed state stays hidden on later visits and after a restart, and a
+  // different state kyc-api reports still shows.
+  const dismissedBanners = useSelector(selectDismissedBanners);
+  const config = BANNER_STATE_CONFIG[bannerState];
+  // The activation card is persistent, so closing the verified banner does not
+  // hide it: it is the way back into setup until the wallet is active.
+  const showsActivationCard =
+    bannerState === 'verified' &&
+    setup !== undefined &&
+    activationStatus.status === 'approved';
+  const isShown =
+    showsActivationCard ||
+    !config.isDismissible ||
+    !dismissedBanners.includes(getDismissedBannerId(bannerState));
+  const analytics = useVerificationCardAnalytics(bannerState, isShown);
+
+  if (!isShown) {
+    return null;
+  }
+
+  if (showsActivationCard && setup) {
+    return (
+      <KalshiWalletActivationCard
+        setup={setup}
+        setupGuard={setupGuard}
+        activationStatus={activationStatus}
+      />
+    );
+  }
+
+  const copyPath = `predict_next.get_started_banner.${config.copyKey}`;
+  // `started` rides the guarded action, so a user the Venue blocks never sends
+  // it: that path shows the unavailable sheet and sends `Predict Blocked`
+  // instead, and no onboarding follows to report a `returned`.
+  const openOnboarding = () => {
+    analytics.trackStarted();
+    if (SKIP_RETRY_SCREEN_STATES.has(bannerState)) {
+      navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING, {
+        skipRetryScreen: true,
+      });
+      return;
+    }
+    navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
+  };
+  const handlePress = () => setupGuard.guard('setup', openOnboarding);
 
   return (
-    <Box>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onPress}
-        style={({ pressed }) =>
-          tw.style(
-            'flex-row items-start gap-4 rounded-xl bg-section px-4 py-3',
-            pressed && 'opacity-80',
-          )
-        }
-        testID={PredictHomeTestIds.GET_STARTED_BANNER}
-      >
-        <Box className="size-[72px] items-center justify-center overflow-hidden rounded-lg bg-muted p-2">
-          <Image
-            resizeMode="contain"
-            source={securityIllustration}
-            style={tw.style('h-14 w-14')}
-            testID={PredictHomeTestIds.GET_STARTED_BANNER_IMAGE}
-          />
-        </Box>
-        <Box className="flex-1 gap-0.5">
-          {/* pr-8 keeps the title clear of the close button over its row. */}
-          <Text
-            fontWeight={FontWeight.Medium}
-            className="pr-8"
-            variant={TextVariant.BodyMd}
-          >
-            {strings('predict_next.get_started_banner.title')}
-          </Text>
-          <Text color={TextColor.TextAlternative} variant={TextVariant.BodySm}>
-            {strings('predict_next.get_started_banner.body')}
-          </Text>
-        </Box>
-      </Pressable>
-      <ButtonIcon
-        accessibilityLabel={strings('navigation.close')}
-        iconName={IconName.Close}
-        onPress={onDismiss}
-        size={ButtonIconSize.Sm}
-        testID={PredictHomeTestIds.GET_STARTED_BANNER_DISMISS}
-        twClassName="absolute right-4 top-3"
-      />
-    </Box>
+    <HomeBannerRow
+      testID={PredictHomeTestIds.GET_STARTED_BANNER}
+      dismissTestID={PredictHomeTestIds.GET_STARTED_BANNER_DISMISS}
+      art={config.art}
+      title={strings(`${copyPath}.title`)}
+      description={strings(`${copyPath}.description`)}
+      actionLabel={config.hasAction ? strings(`${copyPath}.action`) : undefined}
+      onPress={config.isPressable ? handlePress : undefined}
+      onDismiss={
+        config.isDismissible
+          ? () => {
+              analytics.trackDismissed();
+              dispatch(dismissBanner(getDismissedBannerId(bannerState)));
+            }
+          : undefined
+      }
+    />
   );
 };

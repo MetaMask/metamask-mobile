@@ -30,8 +30,7 @@ export interface PredictEventLiveWindow {
  * it has the open and close times the clock needs, and its first Market has
  * both a `yes` (Up) and a `no` (Down) Outcome. Anything else is a standard
  * Event, so a card or screen that gets `undefined` falls back to the
- * standard composition. The Kalshi feature flag is a separate check made by
- * the caller.
+ * standard composition.
  */
 export const getEventLiveWindow = (
   event: PredictEvent,

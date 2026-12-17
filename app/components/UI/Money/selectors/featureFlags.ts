@@ -14,10 +14,7 @@ import {
   MUSD_TOKEN_ADDRESS,
   getTokenDisplaySymbol,
 } from '../../Earn/constants/musd';
-import {
-  getWildcardTokenListFromConfig,
-  WildcardTokenList,
-} from '../../Earn/utils/wildcardTokenList';
+import { WildcardTokenList } from '../../Earn/utils/wildcardTokenList';
 import {
   Erc20TokenAddressList,
   getErc20TokenAddressListFromConfig,
@@ -385,7 +382,19 @@ export const selectMoneyVaultApyRemoteConfig = createSelector(
     const vaultApyFallback = parseNonNegativeFinite(raw?.vaultApyFallback);
     const vaultApyOverride = parseNonNegativeFinite(raw?.vaultApyOverride);
 
-    return { vaultApyFallback, vaultApyOverride };
+    const premiumVaultApyFallback = parseNonNegativeFinite(
+      raw?.premiumVaultApyFallback,
+    );
+    const premiumVaultApyOverride = parseNonNegativeFinite(
+      raw?.premiumVaultApyOverride,
+    );
+
+    return {
+      vaultApyFallback,
+      vaultApyOverride,
+      premiumVaultApyFallback,
+      premiumVaultApyOverride,
+    };
   },
 );
 

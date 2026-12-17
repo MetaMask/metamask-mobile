@@ -86,7 +86,7 @@ const PerpsSelectionBottomSheet: React.FC<PerpsSelectionBottomSheetProps> = ({
         </Box>
       </Box>
       <BottomSheetFooter
-        twClassName="pt-2"
+        className="pt-2"
         primaryButtonProps={{
           children: saveButtonLabel ?? strings('perps.selection_sheet.save'),
           onPress: handleSave,

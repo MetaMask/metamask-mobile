@@ -181,7 +181,7 @@ const OnboardingCryptoExperienceQuestionnaire = () => {
       </ScrollView>
 
       <FooterGlass
-        twClassName="py-2"
+        className="py-2"
         primaryButtonProps={{
           children: strings(
             'onboarding_crypto_experience_questionnaire.continue',

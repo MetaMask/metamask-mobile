@@ -44,6 +44,12 @@ type AndroidGoogleAcmErrorKind =
   | 'no_matching_credential'
   | 'one_tap_failure';
 
+/**
+ * Native rejection code (from the patched `@metamask/react-native-acm`) when
+ * Credential Manager fails and `disableLegacyFallback` stopped the legacy retry.
+ */
+const LEGACY_FALLBACK_DISABLED_CODE = 'E_LEGACY_FALLBACK_DISABLED';
+
 /** Bound Sentry context so a runaway native message cannot blow extras. */
 const NATIVE_MESSAGE_SENTRY_MAX_CHARS = 500;
 
@@ -100,6 +106,19 @@ const reportAndroidGoogleAcmError = (
  */
 const throwMappedNativeAcmError = (error: Error): never => {
   const acmKind = classifyAndroidGoogleAcmError(error.message);
+  // Checked first: the wrapped Credential Manager message can read like a
+  // cancel ("no credential"), but the caller must retry in the browser.
+  if (
+    (error as Error & { code?: unknown }).code === LEGACY_FALLBACK_DISABLED_CODE
+  ) {
+    if (acmKind && acmKind !== 'user_disabled_feature') {
+      reportAndroidGoogleAcmError(error, acmKind);
+    }
+    throw new OAuthError(
+      `handleGoogleLogin: Credential Manager failed - ${error.message}`,
+      OAuthErrorType.GoogleLoginOneTapFailure,
+    );
+  }
   const mapsToUserCancelled =
     isOAuthUserCancellationMessage(error.message) ||
     ACM_ERRORS_REGEX.NO_CREDENTIAL.test(error.message);
@@ -186,6 +205,9 @@ export class AndroidGoogleLoginHandler extends BaseLoginHandler {
         nonce: nonce ?? this.nonce,
         autoSelectEnabled: true,
         filterByAuthorizedAccounts: false,
+        // Legacy Google Sign-In drops the OIDC nonce, so a caller-bound nonce
+        // must fail Credential Manager and let the caller retry in the browser.
+        disableLegacyFallback: nonce !== undefined,
       });
 
       if (result?.type === 'google-signin') {

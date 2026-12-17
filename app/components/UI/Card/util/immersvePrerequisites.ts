@@ -19,6 +19,16 @@ export type ImmersveNextAction =
   | { type: 'pending' }
   | { type: 'active' };
 
+/** These hints ask for a prompt or an explanation, not a webview that opens itself. */
+const PROMPT_KYC_CTA_HINTS: ReadonlySet<CardKycCtaHint> = new Set([
+  'KYC_NOT_COMPLETED',
+  'KYC_INFORMATION_NEEDED',
+  'KYC_EXPIRING',
+]);
+
+export const autoOpensKycWebview = (ctaHint?: CardKycCtaHint): boolean =>
+  !ctaHint || !PROMPT_KYC_CTA_HINTS.has(ctaHint);
+
 const findActionRequired = (
   prerequisites: CardSpendingPrerequisite[],
   actionType: string,

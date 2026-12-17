@@ -461,7 +461,7 @@ const PerpsProOrderBookConfigSheet = ({
 
         <BottomSheetFooter
           primaryButtonProps={primaryButtonProps}
-          twClassName="pt-4"
+          className="pt-4"
         />
       </BottomSheet>
     </PerpsProModalPortal>

@@ -120,6 +120,18 @@ describe('core/bootstrap', () => {
     expect(getTheme()?.lineColor).toBe('#newline');
   });
 
+  it('registers SET_PRICE_DECIMALS so dispatch updates window.CONFIG', () => {
+    (window as unknown as { CONFIG?: ChartConfig }).CONFIG = {
+      ...baseConfig,
+    };
+    bootstrap();
+    dispatchInboundMessage({
+      type: 'SET_PRICE_DECIMALS',
+      payload: { priceDecimals: 3 },
+    });
+    expect(window.CONFIG?.priceDecimals).toBe(3);
+  });
+
   // --- subPaneHeightRatio ---------------------------------------------------
 
   it('sets subPaneHeightRatio when config provides a number', () => {
@@ -198,18 +210,6 @@ describe('core/bootstrap', () => {
     dispatchInboundMessage({
       type: 'REMOVE_INDICATOR',
       payload: { name: 'RSI' },
-    });
-    const errorCalls = bridge.postMessage.mock.calls.filter((call) =>
-      call[0].includes('"type":"ERROR"'),
-    );
-    expect(errorCalls).toHaveLength(0);
-  });
-
-  it('dispatches SET_MA_VISIBILITY without reporting an error', () => {
-    bootstrap();
-    dispatchInboundMessage({
-      type: 'SET_MA_VISIBILITY',
-      payload: { visible: ['MA5', 'MA20'] },
     });
     const errorCalls = bridge.postMessage.mock.calls.filter((call) =>
       call[0].includes('"type":"ERROR"'),

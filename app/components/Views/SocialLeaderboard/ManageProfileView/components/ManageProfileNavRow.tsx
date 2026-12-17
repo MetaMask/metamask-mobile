@@ -44,7 +44,7 @@ const ManageProfileNavRow: React.FC<ManageProfileNavRowProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName={`px-4 py-3 ${showTopBorder ? 'border-t border-muted' : ''}`}
+      className={`px-4 py-3 ${showTopBorder ? 'border-t border-muted' : ''}`}
     >
       <Text
         variant={TextVariant.BodyMd}

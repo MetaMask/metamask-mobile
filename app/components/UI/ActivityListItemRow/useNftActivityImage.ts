@@ -167,42 +167,66 @@ export function useNftActivityImage(
     [nft],
   );
 
-  const [imageUri, setImageUri] = useState<string | undefined>(() =>
-    candidate && !candidate.startsWith('ipfs://') ? candidate : undefined,
-  );
+  // Resolved gateway URL for `candidate`, tagged with the exact URL and
+  // gateway it belongs to. A recycled FlashList cell renders with the previous
+  // row's state for one pass, so the tag is what tells us the stored URL is
+  // stale: anything that does not match the current candidate + gateway is
+  // treated as unresolved rather than painted for a frame.
+  const [resolvedIpfs, setResolvedIpfs] = useState<{
+    source: string;
+    gateway: string;
+    url: string | undefined;
+  }>();
+
+  // Only `ipfs://`(`ipfs/`) URLs need gateway resolution; everything else
+  // (http(s), data:) is already loadable, so it is derived during render and
+  // needs no state and no second pass. Mirrors `getFormattedIpfsUrl`'s
+  // accepted input.
+  const needsIpfsResolution = Boolean(candidate?.startsWith('ipfs://'));
+  const imageUri = useMemo(() => {
+    if (!candidate) {
+      return undefined;
+    }
+    if (!needsIpfsResolution) {
+      return candidate;
+    }
+    return resolvedIpfs?.source === candidate &&
+      resolvedIpfs.gateway === ipfsGateway
+      ? resolvedIpfs.url
+      : undefined;
+  }, [candidate, needsIpfsResolution, resolvedIpfs, ipfsGateway]);
 
   useEffect(() => {
+    if (!candidate || !needsIpfsResolution) {
+      return undefined;
+    }
+
     let cancelled = false;
-
-    if (!candidate) {
-      setImageUri(undefined);
-      return undefined;
-    }
-
-    // Only `ipfs://`(`ipfs/`) URLs need gateway resolution; everything else
-    // (http(s), data:) is already loadable. Mirrors `getFormattedIpfsUrl`'s
-    // accepted input.
-    if (!candidate.startsWith('ipfs://')) {
-      setImageUri(candidate);
-      return undefined;
-    }
 
     getFormattedIpfsUrl(ipfsGateway, candidate, false)
       .then((url) => {
         if (!cancelled) {
-          setImageUri(url ?? undefined);
+          setResolvedIpfs({
+            source: candidate,
+            gateway: ipfsGateway,
+            url: url ?? undefined,
+          });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setImageUri(undefined);
+          setResolvedIpfs({
+            source: candidate,
+            gateway: ipfsGateway,
+            url: undefined,
+          });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [candidate, ipfsGateway]);
+  }, [candidate, needsIpfsResolution, ipfsGateway]);
 
   return imageUri;
 }

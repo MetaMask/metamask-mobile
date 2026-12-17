@@ -4,6 +4,7 @@ export {
   useSocialInteraction,
   useSocialScreenAnalytics,
   useSocialAnalytics,
+  useTrackSocialActionBlocked,
 } from './useSocialV1Analytics';
 export {
   getSocialTraderFollowMilestone,
@@ -15,6 +16,7 @@ export {
   pickFollowTradingDismissedProperties,
 } from './buildFollowTradingTokenContext';
 export type { FollowTradingTokenContext } from './buildFollowTradingTokenContext';
+export { buildFeedFilterAppliedProperties } from './buildFeedFilterAppliedProperties';
 export {
   SocialLeaderboardEventProperties,
   SocialLeaderboardEventValues,
@@ -22,9 +24,19 @@ export {
 export {
   getSocialEventSource,
   getSocialReactionType,
+  isSocialOnboardingTrigger,
   SocialEvent,
 } from './socialEvents';
-export type { SocialComposerEntry, SocialEventSource } from './socialEvents';
+export type {
+  SocialBlockedAction,
+  SocialBlockedHandler,
+  SocialComposerEntry,
+  SocialDismissMethod,
+  SocialEventSource,
+  SocialGate,
+  SocialOnboardingTrigger,
+  SocialPostTrigger,
+} from './socialEvents';
 export type {
   FollowTradingTokenSource,
   SocialLeaderboardSource,

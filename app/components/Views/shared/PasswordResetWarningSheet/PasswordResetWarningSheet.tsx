@@ -102,7 +102,7 @@ const PasswordResetWarningSheet = ({
           size: ButtonSize.Lg,
           testID: PasswordResetWarningSheetSelectorsIDs.CANCEL_BUTTON,
         }}
-        twClassName="pt-6 flex-col-reverse gap-4"
+        className="flex-col-reverse gap-4 pt-6"
       />
     </BottomSheet>
   );

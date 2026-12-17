@@ -90,6 +90,16 @@ describe('MoneyDepositToRow', () => {
     });
   });
 
+  it('renders membershipSubscription deposit transactions', () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.membershipSubscription,
+    } as ReturnType<typeof useTransactionMetadataRequest>);
+
+    const { getByTestId } = renderWithProvider(<MoneyDepositToRow />);
+
+    expect(getByTestId(MoneyDepositToRowIDs.ROW)).toBeOnTheScreen();
+  });
+
   it('renders nested moneyAccountDeposit transactions', () => {
     useTransactionMetadataRequestMock.mockReturnValue({
       type: TransactionType.batch,

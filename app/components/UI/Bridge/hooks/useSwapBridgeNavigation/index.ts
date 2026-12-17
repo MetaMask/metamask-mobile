@@ -38,7 +38,6 @@ import { useCurrentNetworkInfo } from '../../../../hooks/useCurrentNetworkInfo';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getNativeSourceToken,
-  getDefaultDestToken,
   isSameBridgeToken,
 } from '../../utils/tokenUtils';
 import { selectBasicFunctionalityEnabled } from '../../../../../selectors/settings';
@@ -303,25 +302,15 @@ export const useSwapBridgeNavigation = ({
 
       let destTokenToSet: BridgeToken | undefined;
       let isExplicitDestTokenSelection = false;
+      // Only set destToken if explicitly passed to hook
+      // Otherwise, useInitialDestToken hook sets default dest token
+      // after flags and geo information are ready
       if (
         validDestTokenBase &&
         !isSameBridgeToken(sourceToken, validDestTokenBase)
       ) {
         destTokenToSet = validDestTokenBase;
         isExplicitDestTokenSelection = true;
-      } else {
-        const defaultDestToken = getDefaultDestToken(sourceToken.chainId);
-        if (
-          defaultDestToken &&
-          !isSameBridgeToken(sourceToken, defaultDestToken)
-        ) {
-          destTokenToSet = defaultDestToken;
-        } else {
-          const nativeDestToken = getNativeSourceToken(sourceToken.chainId);
-          if (!isSameBridgeToken(sourceToken, nativeDestToken)) {
-            destTokenToSet = nativeDestToken;
-          }
-        }
       }
 
       // Check if user is in an active trending session for analytics

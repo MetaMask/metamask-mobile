@@ -108,7 +108,7 @@ const MoneyGeoBlockSheet = () => {
       <BottomSheetFooter
         buttonsAlignment={ButtonsAlignment.Horizontal}
         primaryButtonProps={primaryButtonProps}
-        twClassName="pt-6"
+        className="pt-6"
       />
     </BottomSheet>
   );

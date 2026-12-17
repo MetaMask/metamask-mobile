@@ -17,7 +17,10 @@ import { keyBoundDigest } from './key-bound-digest';
 import { SocialIdentifierAuthProvider } from './social-identifier-auth-provider';
 
 export { keyBoundDigest } from './key-bound-digest';
-export { SocialIdentifierAuthProvider } from './social-identifier-auth-provider';
+export {
+  createSocialIdentifier,
+  SocialIdentifierAuthProvider,
+} from './social-identifier-auth-provider';
 
 /** Builds a SIWE recovery identifier for an Ethereum address. */
 export function createSiweIdentifier(address: string): Identifier {
@@ -80,16 +83,25 @@ export class SiweIdentifierAuthProvider
 }
 
 export interface RecoveryIdentifierRouterOptions {
-  /** Signs SIWE identifier proofs with the primary SRP's message-signing key. */
-  siweSigner: SiweSigner;
-  /** Runs the platform passkey assertion ceremony. */
-  getPasskeyAssertion: PasskeyAssertionGetter;
+  /**
+   * Signs SIWE identifier proofs with the primary SRP's message-signing key.
+   * When omitted, SIWE identifiers are rejected as unsupported.
+   */
+  siweSigner?: SiweSigner;
+  /**
+   * Runs the platform passkey assertion ceremony. When omitted, passkey
+   * identifiers are rejected as unsupported.
+   */
+  getPasskeyAssertion?: PasskeyAssertionGetter;
 }
 
 /**
  * Routes recovery identifier proofs to the provider for each identifier type.
- * SIWE proofs need an unlocked keyring, so they only work while the wallet is
- * unlocked; locked recovery proves with passkey or social.
+ * Social is always available. Passkey and SIWE are registered only when their
+ * dependencies are supplied, so social-login-only wiring can construct the
+ * router with no options. SIWE proofs need an unlocked keyring, so they only
+ * work while the wallet is unlocked; locked recovery proves with passkey or
+ * social.
  */
 export class RecoveryIdentifierRouter
   implements RecoveryIdentifierAuthProvider
@@ -99,15 +111,23 @@ export class RecoveryIdentifierRouter
   constructor({
     getPasskeyAssertion,
     siweSigner,
-  }: RecoveryIdentifierRouterOptions) {
-    this.#providers = new Map<string, RecoveryIdentifierAuthProvider>([
-      [
+  }: RecoveryIdentifierRouterOptions = {}) {
+    const providers = new Map<string, RecoveryIdentifierAuthProvider>([
+      ['social', new SocialIdentifierAuthProvider()],
+    ]);
+    if (getPasskeyAssertion) {
+      providers.set(
         'passkey',
         new PlatformPasskeyIdentifierAuthProvider({ get: getPasskeyAssertion }),
-      ],
-      ['social', new SocialIdentifierAuthProvider()],
-      ['siwe', new SiweIdentifierAuthProvider({ signer: siweSigner })],
-    ]);
+      );
+    }
+    if (siweSigner) {
+      providers.set(
+        'siwe',
+        new SiweIdentifierAuthProvider({ signer: siweSigner }),
+      );
+    }
+    this.#providers = providers;
   }
 
   async getKeyBoundIdentifierLogin(

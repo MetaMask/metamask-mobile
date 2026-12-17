@@ -1,13 +1,18 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
-import { LandingSection } from '../components/LandingSection';
 import { EpicHuntSection } from '../components/EpicHuntSection';
+import { JustOpenedSection } from '../components/JustOpenedSection';
+import { GreatestHitsSection } from '../components/GreatestHitsSection';
+import { PackCarousel } from '../components/PackCarousel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
-export function PopularView() {
+export function PopularView({
+  isActive = true,
+}: Readonly<{
+  isActive?: boolean;
+}>): React.JSX.Element {
   const tw = useTailwind();
 
   return (
@@ -15,19 +20,12 @@ export function PopularView() {
       contentContainerStyle={tw.style('gap-4 pb-6 pt-4')}
       testID={collectiblesTestIds.popularView}
     >
-      <View
-        className="mx-4 h-64 rounded-2xl bg-muted"
-        testID={collectiblesTestIds.landingHero}
-      />
-      <LandingSection
-        name="just-opened"
-        title={strings('collectibles.landing.just_opened')}
-      />
+      <View testID={collectiblesTestIds.landingHero}>
+        <PackCarousel />
+      </View>
       <EpicHuntSection />
-      <LandingSection
-        name="greatest-hits"
-        title={strings('collectibles.landing.greatest_hits')}
-      />
+      <JustOpenedSection isActive={isActive} />
+      <GreatestHitsSection />
     </ScrollView>
   );
 }

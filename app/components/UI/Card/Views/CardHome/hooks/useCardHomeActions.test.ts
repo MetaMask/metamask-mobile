@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import { toast } from '@metamask/design-system-react-native';
 import Routes from '../../../../../../constants/navigation/Routes';
 import {
   selectCardActiveProviderId,
@@ -9,6 +10,14 @@ import {
 import { useCardHomeActions } from './useCardHomeActions';
 
 const mockNavigate = jest.fn();
+const mockGeneratePinToken = jest.fn();
+const mockResetPinToken = jest.fn();
+const mockReauthenticate = jest.fn();
+
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+}));
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
@@ -42,7 +51,7 @@ jest.mock(
   '../../../../../../core/Authentication/hooks/useAuthentication',
   () => ({
     __esModule: true,
-    default: () => ({ reauthenticate: jest.fn() }),
+    default: () => ({ reauthenticate: mockReauthenticate }),
   }),
 );
 
@@ -57,10 +66,11 @@ jest.mock('../../../hooks/useRevealCardDetails', () => ({
     isCardDetailsImageLoading: false,
     onCardDetailsImageLoad: jest.fn(),
     cardDetailsImageUrl: undefined,
+    cardDetailsHostedPageUrl: null,
     onCardDetailsImageError: jest.fn(),
     cardSensitiveDetails: null,
     isSensitiveDetailsLoading: false,
-    clearCardSensitiveDetails: jest.fn(),
+    clearCardDetails: jest.fn(),
     copyCardDetail: jest.fn(),
     viewCardDetailsAction: jest.fn(),
   }),
@@ -69,9 +79,9 @@ jest.mock('../../../hooks/useRevealCardDetails', () => ({
 jest.mock('../../../hooks/useCardPinToken', () => ({
   __esModule: true,
   default: () => ({
-    generatePinToken: jest.fn(),
+    generatePinToken: mockGeneratePinToken,
     isLoading: false,
-    reset: jest.fn(),
+    reset: mockResetPinToken,
   }),
 }));
 
@@ -85,14 +95,6 @@ jest.mock('../../../hooks/useNavigateToCardPage', () => ({
     navigateToCardTosPage: jest.fn(),
   }),
 }));
-
-jest.mock('../../../../../../component-library/components/Toast', () => {
-  const ReactActual = jest.requireActual('react');
-  return {
-    ToastContext: ReactActual.createContext({ toastRef: { current: null } }),
-    ToastVariants: { Icon: 'Icon' },
-  };
-});
 
 jest.mock('../../../../../../core/ClipboardManager', () => ({
   __esModule: true,
@@ -154,34 +156,21 @@ describe('useCardHomeActions — transactionHistoryAction', () => {
     jest.clearAllMocks();
   });
 
-  it('navigates to Money Activity when the destination is money', () => {
-    const { result } = setup();
-
-    act(() => {
-      result.current.transactionHistoryAction('money');
-    });
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.HOME_TABS, {
-      screen: Routes.MONEY.ROOT,
-      params: { screen: Routes.MONEY.ACTIVITY },
-    });
-  });
-
   it('navigates to card transaction history when authenticated', () => {
     const { result } = setup({ isAuthenticated: true });
 
     act(() => {
-      result.current.transactionHistoryAction('card');
+      result.current.transactionHistoryAction();
     });
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.TRANSACTION_HISTORY);
   });
 
-  it('does nothing for card history when not authenticated', () => {
+  it('does nothing when not authenticated', () => {
     const { result } = setup({ isAuthenticated: false });
 
     act(() => {
-      result.current.transactionHistoryAction('card');
+      result.current.transactionHistoryAction();
     });
 
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -254,5 +243,41 @@ describe('useCardHomeActions — redeem entry points', () => {
       action: 'CASHBACK_BUTTON',
       type: 'open_redeem',
     });
+  });
+});
+
+describe('useCardHomeActions — viewPinAction', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockReauthenticate.mockResolvedValue(undefined);
+  });
+
+  it('shows a warning toast and resets the PIN token when fetching the PIN fails', async () => {
+    mockGeneratePinToken.mockRejectedValue(new Error('pin failed'));
+    const { result } = setup();
+
+    await act(async () => {
+      await result.current.viewPinAction();
+    });
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'card.card_home.manage_card_options.view_pin_error',
+      severity: 'warning',
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+    expect(mockResetPinToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show a toast when the PIN is fetched successfully', async () => {
+    mockGeneratePinToken.mockResolvedValue({ url: 'https://pin.example.com' });
+    const { result } = setup();
+
+    await act(async () => {
+      await result.current.viewPinAction();
+    });
+
+    expect(toast).not.toHaveBeenCalled();
+    expect(mockResetPinToken).toHaveBeenCalledTimes(1);
   });
 });

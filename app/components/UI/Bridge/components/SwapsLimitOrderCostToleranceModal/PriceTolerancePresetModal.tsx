@@ -107,7 +107,7 @@ export function PriceTolerancePresetModal({
           onPress={handleSubmit}
           isFullWidth
         >
-          {strings('bridge.submit')}
+          {strings('bridge.confirm')}
         </Button>
       </Box>
     </BottomSheet>

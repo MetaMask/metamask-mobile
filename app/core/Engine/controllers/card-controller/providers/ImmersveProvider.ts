@@ -27,6 +27,7 @@ import {
   AuthTokenValidity,
   CardAccountLookupResult,
   CardAction,
+  CardAlert,
   CardAuthResult,
   CardAuthSession,
   CardAuthTokens,
@@ -1464,6 +1465,30 @@ export class ImmersveProvider implements ICardProvider {
     }
   }
 
+  /**
+   * Immersve can ask a cardholder who already has a card to verify again.
+   * Best effort: Card Home must still load if this check fails.
+   */
+  private async needsKycAction(
+    fundingSourceId: string | undefined,
+    kycRegion: string | null,
+    tokens: CardAuthTokens,
+  ): Promise<boolean> {
+    if (!fundingSourceId || !kycRegion) {
+      return false;
+    }
+    try {
+      const { prerequisites } = await this.getSpendingPrerequisites(
+        fundingSourceId,
+        { kycRegion, kycRedirectUrl: KYC_REDIRECT_URL },
+        tokens,
+      );
+      return deriveNextImmersveAction(prerequisites).type === 'kyc';
+    } catch {
+      return false;
+    }
+  }
+
   private provisioningHomeData(supportRegion: string | null): CardHomeData {
     return {
       ...emptyCardHomeData(),
@@ -1517,11 +1542,19 @@ export class ImmersveProvider implements ICardProvider {
         regionCode: detail.regionCode ?? card.regionCode,
       };
       const cardDetails = this.mapImmersveCard(mergedDetail);
-      const fundingAssets = await this.fetchFundingAssets(
-        detail.fundingSourceIds ?? [],
-        tokens,
-      );
+      const fundingSourceIds = detail.fundingSourceIds ?? [];
+      const [fundingAssets, needsKycAction] = await Promise.all([
+        this.fetchFundingAssets(fundingSourceIds, tokens),
+        this.needsKycAction(
+          fundingSourceIds[0],
+          normalizeSupportRegion(kycRegion) ?? this.getSelectedCountry(),
+          tokens,
+        ),
+      ]);
       const primaryFundingAsset = fundingAssets[0] ?? null;
+      const kycAlerts: CardAlert[] = needsKycAction
+        ? [{ type: 'kyc_action_required', dismissable: false }]
+        : [];
 
       const walletProvisioning = this.mapWalletProvisioning(mergedDetail);
 
@@ -1534,12 +1567,15 @@ export class ImmersveProvider implements ICardProvider {
           primaryFundingAsset,
           fundingAssets,
           availableFundingAssets: fundingAssets,
-          alerts: [{ type: 'allowance_revoked', dismissable: false }],
+          alerts: [
+            { type: 'allowance_revoked', dismissable: false },
+            ...kycAlerts,
+          ],
         };
       }
 
       const actions: CardAction[] =
-        cardDetails.status === CardStatus.ACTIVE && primaryFundingAsset
+        cardDetails.status !== CardStatus.BLOCKED && primaryFundingAsset
           ? [{ type: 'add_funds', enabled: true }]
           : [];
 
@@ -1551,6 +1587,7 @@ export class ImmersveProvider implements ICardProvider {
         primaryFundingAsset,
         fundingAssets,
         availableFundingAssets: fundingAssets,
+        alerts: kycAlerts,
         actions,
       };
     } catch (error) {

@@ -119,9 +119,6 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../Views/MoneyHomeView', () => () => (
   <MockView testID="mock-money-home-view" />
 ));
-jest.mock('../Views/MoneyActivityView', () => () => (
-  <MockView testID="mock-money-activity-view" />
-));
 jest.mock('../Views/MoneyHowItWorksView', () => () => (
   <MockView testID="mock-money-how-it-works-view" />
 ));
@@ -154,6 +151,9 @@ jest.mock('../components/MoneyLinkCardSheet', () => () => (
 ));
 jest.mock('../components/MoneyEarnCryptoInfoSheet', () => () => (
   <MockView testID="mock-money-earn-crypto-info-sheet" />
+));
+jest.mock('../components/MoneyTooltipSheet', () => () => (
+  <MockView testID="mock-money-tooltip-sheet" />
 ));
 jest.mock('../../../Views/confirmations/components/confirm', () => ({
   Confirm: () => <MockView testID="mock-confirm" />,
@@ -189,13 +189,12 @@ describe('MoneyTabScreenStack', () => {
     Engine.context.CardController.state.isAuthenticated = true;
   });
 
-  it('registers Money home, activity, and how-it-works screens', () => {
+  it('registers Money home and how-it-works screens', () => {
     const { getByTestId } = renderWithProvider(<MoneyTabScreenStack />, {
       theme: themeWithCustomBackground,
     });
 
     expect(getByTestId('money-screen-MoneyHome')).toBeOnTheScreen();
-    expect(getByTestId('money-screen-MoneyActivity')).toBeOnTheScreen();
     expect(getByTestId('money-screen-MoneyHowItWorks')).toBeOnTheScreen();
   });
 
@@ -258,9 +257,6 @@ describe('MoneyTabScreenStack', () => {
       theme: themeWithCustomBackground,
     });
 
-    expect(
-      queryByTestId(`money-screen-${Routes.MONEY.ACTIVITY}-focus`),
-    ).not.toBeOnTheScreen();
     expect(
       queryByTestId(`money-screen-${Routes.MONEY.HOW_IT_WORKS}-focus`),
     ).not.toBeOnTheScreen();
@@ -429,6 +425,16 @@ describe('MoneyModalStack', () => {
 
     expect(
       getByTestId('money-screen-MoneyEarnCryptoInfoSheet'),
+    ).toBeOnTheScreen();
+  });
+
+  it('registers the vault fee sheet as a modal screen', () => {
+    const { getByTestId } = renderWithProvider(<MoneyModalStack />, {
+      theme: themeWithCustomBackground,
+    });
+
+    expect(
+      getByTestId(`money-screen-${Routes.MONEY.MODALS.TOOLTIP_SHEET}`),
     ).toBeOnTheScreen();
   });
 

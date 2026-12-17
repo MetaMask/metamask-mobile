@@ -18,6 +18,7 @@ import {
 } from '../../../../../../selectors/assets/assets-list';
 import type { ComputeFeeResult } from '../../../types/tron-staking.types';
 import useTronStakeApy from '../../../hooks/useTronStakeApy';
+import { useFormatters } from '../../../../../hooks/useFormatters';
 
 export interface TronStakePreviewProps {
   fee?: ComputeFeeResult | ComputeFeeResult[0];
@@ -47,6 +48,7 @@ const TronStakePreview = ({
   mode = 'stake',
 }: TronStakePreviewProps) => {
   const tw = useTailwind();
+  const { formatToken } = useFormatters();
 
   const {
     status: stakingDataStatus,
@@ -100,10 +102,10 @@ const TronStakePreview = ({
     const reward = totalForRewards.multipliedBy(stakingApr);
     const rewardRounded = reward.decimalPlaces(3, BigNumber.ROUND_HALF_UP);
 
-    return `${rewardRounded.toNumber().toLocaleString(undefined, {
+    return formatToken(rewardRounded.toNumber(), 'TRX', {
       minimumFractionDigits: 3,
       maximumFractionDigits: 3,
-    })} TRX`;
+    });
   }, [
     stakeAmount,
     totalStakedTrx,
@@ -112,6 +114,7 @@ const TronStakePreview = ({
     stakingDataStatus,
     stakedTrxForEnergy,
     stakedTrxForBandwidth,
+    formatToken,
   ]);
 
   const translateY = React.useRef(new Animated.Value(40)).current;

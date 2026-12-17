@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
   useNavigation,
@@ -16,6 +15,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { selectMoneyAccountAccessBlockReason } from '../../UI/Money/selectors/visibility';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
+import { hasMoneyAccountPlusMembership } from '../../../selectors/subscriptionController';
 import {
   MoneyAccountPlusAccess,
   MoneyAccountPlusEntry,
@@ -35,7 +35,6 @@ import {
 } from './screens/Benefits/Benefits.constants';
 import type { SelectedPlusPlan } from './screens/Benefits/utils/getSelectedPlusPlan';
 import { useProSubscriptionPaymentToasts } from './hooks/useProSubscriptionPaymentToasts';
-import { ProSubscriptionTestIds } from './ProSubscription.testIds';
 import { openProHubFromSubscriptionModal } from './utils/openProHubFromSubscriptionModal';
 
 const ProSubscriptionScreen = {
@@ -45,12 +44,6 @@ const ProSubscriptionScreen = {
 
 type ProSubscriptionScreen =
   (typeof ProSubscriptionScreen)[keyof typeof ProSubscriptionScreen];
-
-// iOS presents this route as a sheet that already starts below the status
-// bar. Android draws the modal edge to edge, so the close button needs the
-// top inset or it sits on the status icons.
-const SAFE_AREA_EDGES: Edge[] =
-  Platform.OS === 'android' ? ['top', 'bottom'] : ['bottom'];
 
 const ProSubscription = () => {
   const navigation = useNavigation<AppStackNavigationProp>();
@@ -80,6 +73,8 @@ const ProSubscription = () => {
   const [isContinuing, setIsContinuing] = useState(false);
   const [continueError, setContinueError] = useState<string | undefined>();
   const isContinuingRef = useRef(false);
+  const continueAttemptRef = useRef(0);
+  const sawCheckoutMembershipRef = useRef(false);
   const isMountedRef = useRef(true);
   const { showProcessingToast } = useProSubscriptionPaymentToasts();
 
@@ -137,6 +132,35 @@ const ProSubscription = () => {
     navigation,
   ]);
 
+  // A server-ended checkout can leave this route open on Success. Return to
+  // Benefits because navigating to the already focused Join route is a no-op.
+  useEffect(() => {
+    if (
+      !isCheckoutInProgress &&
+      currentScreen !== ProSubscriptionScreen.Success
+    ) {
+      sawCheckoutMembershipRef.current = false;
+      return;
+    }
+    if (hasMembership) {
+      sawCheckoutMembershipRef.current = true;
+      return;
+    }
+    if (
+      currentScreen === ProSubscriptionScreen.Success &&
+      entry !== MoneyAccountPlusEntry.Disabled &&
+      sawCheckoutMembershipRef.current
+    ) {
+      setCheckoutPlan(undefined);
+      setIsCheckoutInProgress(false);
+      setContinueError(undefined);
+      continueAttemptRef.current += 1;
+      isContinuingRef.current = false;
+      setIsContinuing(false);
+      setCurrentScreen(ProSubscriptionScreen.Benefits);
+    }
+  }, [currentScreen, entry, hasMembership, isCheckoutInProgress]);
+
   const handleClose = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
@@ -174,11 +198,15 @@ const ProSubscription = () => {
     if (isContinuingRef.current) {
       return;
     }
+    const attempt = ++continueAttemptRef.current;
     isContinuingRef.current = true;
     setIsContinuing(true);
     setContinueError(undefined);
+    let isMembershipConfirmed = false;
     try {
-      await Engine.context.SubscriptionController.getSubscriptions();
+      const subscriptions =
+        await Engine.context.SubscriptionController.getSubscriptions();
+      isMembershipConfirmed = hasMoneyAccountPlusMembership(subscriptions);
     } catch (error) {
       Logger.error(ensureError(error, 'ProSubscription.refreshSubscriptions'), {
         tags: {
@@ -186,15 +214,15 @@ const ProSubscription = () => {
           operation: 'refresh_subscriptions_after_checkout',
         },
       });
-      if (!isMountedRef.current) {
-        return;
-      }
+    }
+    // An ended plan resets this screen mid-request; drop the stale result.
+    if (!isMountedRef.current || continueAttemptRef.current !== attempt) {
+      return;
+    }
+    if (!isMembershipConfirmed) {
       setContinueError(strings('pro_subscription.success.continue_error'));
       isContinuingRef.current = false;
       setIsContinuing(false);
-      return;
-    }
-    if (!isMountedRef.current) {
       return;
     }
     navigation.dispatch(openProHubFromSubscriptionModal);
@@ -210,6 +238,7 @@ const ProSubscription = () => {
         onCheckoutError={handleCheckoutError}
         onPlanChange={handlePlanChange}
         initialPlan={selectedPlan}
+        onClose={handleClose}
       />
     );
   } else if (checkoutPlan) {
@@ -222,31 +251,40 @@ const ProSubscription = () => {
     );
   }
 
+  // Membership statuses leave for the hub. Everyone else, including a
+  // still-loading fetch, sees Benefits instead of a blank page.
+  const isContentVisible =
+    currentScreen === ProSubscriptionScreen.Success ||
+    isCheckoutInProgress ||
+    (entry !== MoneyAccountPlusEntry.Hub &&
+      entry !== MoneyAccountPlusEntry.Disabled);
+
+  // Benefits is a full-bleed splash. It draws under the status bar and owns
+  // its own close button and insets.
+  if (currentScreen === ProSubscriptionScreen.Benefits) {
+    return (
+      <Box className="flex-1 bg-background-default">
+        {isContentVisible ? screenContent : null}
+      </Box>
+    );
+  }
+
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-background-default')}
-      edges={SAFE_AREA_EDGES}
+      edges={['top', 'bottom']}
     >
-      {/* Close button sits above Benefits. Success has no close button, so
-          the header keeps its height and the content stays aligned. */}
       <Box className="flex-row items-center justify-end px-4 pb-8 pt-4">
-        {currentScreen === ProSubscriptionScreen.Benefits ? (
+        {continueError ? (
           <ButtonIcon
+            accessibilityLabel={strings('navigation.close')}
             iconName={IconName.Close}
             size={ButtonIconSize.Md}
             onPress={handleClose}
-            testID={ProSubscriptionTestIds.CLOSE_BUTTON}
           />
         ) : null}
       </Box>
-
-      {/* Membership statuses leave for the hub. Everyone else, including a
-          still-loading fetch, sees Benefits instead of a blank page. */}
-      {(currentScreen === ProSubscriptionScreen.Success ||
-        isCheckoutInProgress ||
-        (entry !== MoneyAccountPlusEntry.Hub &&
-          entry !== MoneyAccountPlusEntry.Disabled)) &&
-        screenContent}
+      {isContentVisible ? screenContent : null}
     </SafeAreaView>
   );
 };

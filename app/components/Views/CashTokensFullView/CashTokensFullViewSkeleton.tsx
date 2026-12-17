@@ -31,7 +31,7 @@ const TokenRowSkeleton = () => (
     alignItems={BoxAlignItems.Center}
     className="px-4 py-3"
   >
-    <Skeleton height={40} width={40} twClassName="rounded-full" />
+    <Skeleton height={40} width={40} className="rounded-full" />
     <Box className="ml-3 flex-1 gap-1">
       <Skeleton height={16} width={120} />
       <Skeleton height={12} width={80} />
@@ -60,13 +60,13 @@ const EmptyStateRowSkeleton = () => (
       alignItems={BoxAlignItems.Center}
       className="flex-1 gap-5"
     >
-      <Skeleton height={40} width={40} twClassName="rounded-full" />
+      <Skeleton height={40} width={40} className="rounded-full" />
       <Box className="gap-1">
         <Skeleton height={16} width={100} />
         <Skeleton height={12} width={80} />
       </Box>
     </Box>
-    <Skeleton height={36} width={100} twClassName="rounded-lg" />
+    <Skeleton height={36} width={100} className="rounded-lg" />
   </Box>
 );
 

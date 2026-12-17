@@ -14,6 +14,8 @@ import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import { useMarketHistory } from '../../../hooks/useMarketHistory';
 import type {
+  PredictEntityId,
+  PredictGame,
   PredictMarket,
   PredictMarketHistoryPoint,
   PredictMarketHistoryRange,
@@ -21,6 +23,7 @@ import type {
   PredictTeam,
   PredictVenueId,
 } from '../../../types';
+import { getTeamAbbreviation, useGameTeamColors } from '../../../events/game';
 import { getAskPricePercent } from '../../../events/shared/formatting';
 import {
   appendLiveEndpoint,
@@ -34,7 +37,9 @@ import {
   type PredictMarketChartPoint,
   type PredictMarketChartSeries,
 } from './PredictMarketChart';
+import type { EndpointLabelStyle } from './chartModel';
 import { PredictMarketHistoryTestIds } from './PredictMarketHistory.testIds';
+import { useTrackEventInteraction } from './eventAnalytics';
 
 // `LIVE` spans minutes, so it is the only range wide enough for the live quote
 // trail to read as a line rather than a moving endpoint.
@@ -87,6 +92,7 @@ const styles = StyleSheet.create({
 interface MarketHistorySeries {
   id: string;
   label: string;
+  accessibilityLabel?: string;
   color: string;
   points: readonly PredictMarketChartPoint[];
   /** See `ChartSeries.endValue`; `null` shows a dash. */
@@ -111,6 +117,7 @@ interface MarketHistoryContentProps {
   isError: boolean;
   onRetry: () => void;
   legend?: React.ReactNode;
+  endpointLabelStyle?: EndpointLabelStyle;
 }
 
 const MarketHistoryContent = ({
@@ -122,16 +129,19 @@ const MarketHistoryContent = ({
   isError,
   onRetry,
   legend,
+  endpointLabelStyle,
 }: MarketHistoryContentProps) => {
+  const trackInteraction = useTrackEventInteraction();
   const chartStateStyle = { height: PREDICT_MARKET_CHART_HEIGHT };
   // PredictMarketChart rebuilds d3 paths when this array's identity changes.
   const chartSeries = useMemo<PredictMarketChartSeries[]>(
     () =>
       series
-        .filter((entry) => entry.points.length >= 2)
+        .filter((entry) => entry.points.length >= 1)
         .map((entry) => ({
           id: entry.id,
           label: entry.label,
+          accessibilityLabel: entry.accessibilityLabel,
           color: entry.color,
           data: entry.points,
           endValue: entry.endValue,
@@ -198,6 +208,7 @@ const MarketHistoryContent = ({
         <PredictMarketChart
           testID={PredictMarketHistoryTestIds.CHART}
           series={chartSeries}
+          endpointLabelStyle={endpointLabelStyle}
         />
       </Box>
     );
@@ -211,9 +222,14 @@ const MarketHistoryContent = ({
       <Box style={styles.rangeRow}>
         <FilterButtonGroup
           value={range}
-          onChange={(value) =>
-            onRangeChange(value as PredictMarketHistoryRange)
-          }
+          onChange={(value) => {
+            if (value !== range) {
+              trackInteraction('chart_range_changed', {
+                interaction_value: value,
+              });
+            }
+            onRangeChange(value as PredictMarketHistoryRange);
+          }}
           variant={FilterButtonVariant.Secondary}
           style={styles.rangeGroup}
           contentContainerStyle={styles.rangeGroupContent}
@@ -328,87 +344,132 @@ export const PredictMarketHistory = ({
   );
 };
 
-interface PredictGameMarketHistoryProps {
-  venueId: PredictVenueId;
-  home: { market: PredictMarket; outcome: PredictOutcome; team: PredictTeam };
-  away: { market: PredictMarket; outcome: PredictOutcome; team: PredictTeam };
+/** The id a disabled history slot queries with; it never fetches. */
+const NO_MARKET_ID = '' as PredictEntityId;
+
+interface GameHistoryLine {
+  market: PredictMarket;
+  outcome: PredictOutcome;
 }
 
-const getCompactTeamLabel = (team: PredictTeam) => {
-  const words = team.name.trim().split(/\s+/);
-  return words.at(-1) ?? team.abbreviation ?? team.name;
-};
+interface PredictGameMarketHistoryProps {
+  venueId: PredictVenueId;
+  game?: PredictGame;
+  home: GameHistoryLine & { team: PredictTeam };
+  away: GameHistoryLine & { team: PredictTeam };
+  /** The draw of a 3-way result, charted between the two Teams. */
+  draw?: GameHistoryLine;
+}
+
+const toGameLinePoints = (
+  points: readonly PredictMarketHistoryPoint[] | undefined,
+  side: PredictOutcome['side'],
+  trail: readonly PredictMarketChartPoint[],
+) =>
+  appendLiveQuoteTrail(
+    toChartPoints(points ?? [], side === 'no' ? 'noPrice' : 'yesPrice'),
+    trail,
+  );
 
 export const PredictGameMarketHistory = ({
   venueId,
+  game,
   home,
   away,
+  draw,
 }: PredictGameMarketHistoryProps) => {
   const { colors } = useTheme();
   const [range, setRange] = useState<PredictMarketHistoryRange>('ALL');
+  const isLive = range === 'LIVE';
   const homeHistory = useMarketHistory(venueId, home.market.id, range);
   const awayHistory = useMarketHistory(venueId, away.market.id, range);
-  const homeTrail = useLiveQuoteTrail(
-    home.market,
-    home.outcome,
-    range === 'LIVE',
+  // A fixed slot keeps the hook order stable for a Game without a draw.
+  const drawHistory = useMarketHistory(
+    venueId,
+    draw?.market.id ?? NO_MARKET_ID,
+    range,
+    Boolean(draw),
   );
-  const awayTrail = useLiveQuoteTrail(
-    away.market,
-    away.outcome,
-    range === 'LIVE',
+  const homeTrail = useLiveQuoteTrail(home.market, home.outcome, isLive);
+  const awayTrail = useLiveQuoteTrail(away.market, away.outcome, isLive);
+  const drawTrail = useLiveQuoteTrail(
+    draw?.market,
+    draw?.outcome,
+    isLive && Boolean(draw),
   );
-  const hasCompleteData = Boolean(homeHistory.data && awayHistory.data);
+  const histories = draw
+    ? [homeHistory, awayHistory, drawHistory]
+    : [homeHistory, awayHistory];
+  const hasCompleteData = histories.every((history) => history.data);
   const homePoints = homeHistory.data?.points;
   const awayPoints = awayHistory.data?.points;
-  const homeLabel = getCompactTeamLabel(home.team);
-  const awayLabel = getCompactTeamLabel(away.team);
-  const homeColor = home.team.primaryColor ?? colors.success.default;
-  const awayColor = away.team.primaryColor ?? colors.info.default;
+  const drawPoints = drawHistory.data?.points;
+  const homeLabel = getTeamAbbreviation(home.team, away.team);
+  const awayLabel = getTeamAbbreviation(away.team, home.team);
+  const drawLabel = strings('predict_next.event.game_draw_label');
+  const teamColors = useGameTeamColors(game);
+  const homeColor = teamColors.home;
+  const awayColor = teamColors.away;
+  const drawColor = colors.icon.alternative;
+  const homeOutcomeId = home.outcome.id;
+  const homeOutcomeSide = home.outcome.side;
+  const awayOutcomeId = away.outcome.id;
+  const awayOutcomeSide = away.outcome.side;
+  const drawOutcomeId = draw?.outcome.id;
+  const drawOutcomeSide = draw?.outcome.side;
   // Each line plots the last-traded probability of the Outcome that
-  // carries that Team's Game Selection. A score tick does not change these.
-  const series = useMemo<MarketHistorySeries[]>(
-    () => [
+  // carries that Game Selection. A score tick or live quote on a non-LIVE
+  // range must not change this array's identity and rebuild d3 paths.
+  const series = useMemo<MarketHistorySeries[]>(() => {
+    const homeSeries: MarketHistorySeries = {
+      id: homeOutcomeId,
+      label: homeLabel,
+      accessibilityLabel: home.team.name,
+      color: homeColor,
+      points: toGameLinePoints(homePoints, homeOutcomeSide, homeTrail),
+    };
+    const awaySeries: MarketHistorySeries = {
+      id: awayOutcomeId,
+      label: awayLabel,
+      accessibilityLabel: away.team.name,
+      color: awayColor,
+      points: toGameLinePoints(awayPoints, awayOutcomeSide, awayTrail),
+    };
+    if (drawOutcomeId === undefined || drawOutcomeSide === undefined) {
+      return [homeSeries, awaySeries];
+    }
+    return [
+      homeSeries,
       {
-        id: home.outcome.id,
-        label: homeLabel,
-        color: homeColor,
-        points: appendLiveQuoteTrail(
-          toChartPoints(
-            homePoints ?? [],
-            home.outcome.side === 'no' ? 'noPrice' : 'yesPrice',
-          ),
-          homeTrail,
-        ),
+        id: drawOutcomeId,
+        label: drawLabel,
+        color: drawColor,
+        points: toGameLinePoints(drawPoints, drawOutcomeSide, drawTrail),
       },
-      {
-        id: away.outcome.id,
-        label: awayLabel,
-        color: awayColor,
-        points: appendLiveQuoteTrail(
-          toChartPoints(
-            awayPoints ?? [],
-            away.outcome.side === 'no' ? 'noPrice' : 'yesPrice',
-          ),
-          awayTrail,
-        ),
-      },
-    ],
-    [
-      away.outcome.id,
-      away.outcome.side,
-      awayColor,
-      awayLabel,
-      awayPoints,
-      awayTrail,
-      home.outcome.id,
-      home.outcome.side,
-      homeColor,
-      homeLabel,
-      homePoints,
-      homeTrail,
-    ],
-  );
+      awaySeries,
+    ];
+  }, [
+    away.team.name,
+    awayColor,
+    awayLabel,
+    awayOutcomeId,
+    awayOutcomeSide,
+    awayPoints,
+    awayTrail,
+    drawColor,
+    drawLabel,
+    drawOutcomeId,
+    drawOutcomeSide,
+    drawPoints,
+    drawTrail,
+    home.team.name,
+    homeColor,
+    homeLabel,
+    homeOutcomeId,
+    homeOutcomeSide,
+    homePoints,
+    homeTrail,
+  ]);
 
   return (
     <MarketHistoryContent
@@ -417,12 +478,10 @@ export const PredictGameMarketHistory = ({
       onRangeChange={setRange}
       series={series}
       isLoading={
-        (homeHistory.isLoading || awayHistory.isLoading) && !hasCompleteData
+        histories.some((history) => history.isLoading) && !hasCompleteData
       }
-      isError={(homeHistory.isError || awayHistory.isError) && !hasCompleteData}
-      onRetry={() =>
-        [homeHistory, awayHistory].forEach((history) => history.refetch())
-      }
+      isError={histories.some((history) => history.isError) && !hasCompleteData}
+      onRetry={() => histories.forEach((history) => history.refetch())}
     />
   );
 };
@@ -580,6 +639,7 @@ export const PredictTopMarketsHistory = ({
         charted.forEach(({ history }) => history.refetch());
       }}
       legend={<TopMarketsLegend series={series} />}
+      endpointLabelStyle={markets.length >= 3 ? 'value-only' : undefined}
     />
   );
 };
