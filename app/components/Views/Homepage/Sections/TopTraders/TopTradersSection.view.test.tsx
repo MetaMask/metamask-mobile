@@ -434,6 +434,14 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       { presetOptions: { linkedSocialProfile: true } },
     );
     await findAlphaCard();
+    // Setup reads the notification preferences before it decides what to open.
+    // A follow that settles while that read is still loading skips setup, so
+    // wait for the read to start before pressing Follow.
+    await waitFor(() =>
+      expect(
+        getLeaderboardMessengerSpy().mock.calls.map(([action]) => action),
+      ).toContain('AuthenticatedUserStorageService:getNotificationPreferences'),
+    );
 
     await act(async () => {
       fireEvent.press(
@@ -441,11 +449,19 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       );
     });
 
-    expect(
-      await screen.findByTestId(
-        getRouteProbeTestId(Routes.SOCIAL.TRADING_SIGNALS_SETUP),
-      ),
-    ).toBeOnTheScreen();
+    await waitFor(
+      () =>
+        expect(
+          screen.queryByTestId(
+            getRouteProbeTestId(Routes.SOCIAL.TRADING_SIGNALS_SETUP),
+          ),
+        ).toBeOnTheScreen(),
+      {
+        // Async boundary: the follow write settles after the press, then setup
+        // opens, so allow loaded runners extra time to reach the route.
+        timeout: 5000,
+      },
+    );
     expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
       'SocialController:followTrader',
       expect.anything(),
