@@ -2154,45 +2154,75 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
     },
   );
 
-  it('announces a history warning only once while it stays visible', async () => {
-    const readError = new Error('Orders unavailable');
-    perpsController.getOrders.mockRejectedValue(readError);
-    const { getByText, getByTestId, queryByText } = renderPerpsOverview(
-      PerpsActivityFilter.Orders,
-      'aggregated',
+  const warning = strings('activity_view.perps_history_unavailable');
+  const countAnnouncements = (text: string) =>
+    announce.mock.calls.filter(([message]) => message === text).length;
+
+  const refreshActivityList = async (
+    getByTestId: ReturnType<typeof renderPerpsOverview>['getByTestId'],
+  ) => {
+    const updated = strings('common.updated');
+    const previousRefreshes = countAnnouncements(updated);
+    await act(async () => {
+      getByTestId(
+        ACTIVITY_LIST_CONTAINER,
+      ).props.refreshControl.props.onRefresh();
+    });
+    // The native refresh handler starts the request without returning its promise.
+    await waitFor(() =>
+      expect(countAnnouncements(updated)).toBe(previousRefreshes + 1),
     );
-    const warning = strings('activity_view.perps_history_unavailable');
-    const countAnnouncements = (text: string) =>
-      announce.mock.calls.filter(([message]) => message === text).length;
-    const refresh = async () => {
-      const updated = strings('common.updated');
-      const previousRefreshes = countAnnouncements(updated);
-      await act(async () => {
-        getByTestId(
-          ACTIVITY_LIST_CONTAINER,
-        ).props.refreshControl.props.onRefresh();
-      });
-      // The native refresh handler starts the request without returning its promise.
-      await waitFor(() =>
-        expect(countAnnouncements(updated)).toBe(previousRefreshes + 1),
-      );
-    };
+  };
+
+  const renderFailedOrdersOverview = () => {
+    perpsController.getOrders.mockRejectedValue(
+      new Error('Orders unavailable'),
+    );
+    return renderPerpsOverview(PerpsActivityFilter.Orders, 'aggregated');
+  };
+
+  it('announces a history warning once and exposes it as an alert', async () => {
+    const { getByRole } = renderFailedOrdersOverview();
+
+    await waitFor(() => {
+      expect(getByRole('alert')).toHaveTextContent(warning);
+      expect(countAnnouncements(warning)).toBe(1);
+    });
+  });
+
+  it('does not re-announce a history warning on refresh while it stays visible', async () => {
+    const { getByText, getByTestId } = renderFailedOrdersOverview();
 
     await waitFor(() => {
       expect(getByText(warning)).toBeOnTheScreen();
       expect(countAnnouncements(warning)).toBe(1);
     });
 
-    await refresh();
+    await refreshActivityList(getByTestId);
+
     await waitFor(() => expect(getByText(warning)).toBeOnTheScreen());
     expect(countAnnouncements(warning)).toBe(1);
+  });
+
+  it('re-announces a history warning after it clears and returns', async () => {
+    const readError = new Error('Orders unavailable');
+    perpsController.getOrders.mockRejectedValue(readError);
+    const { getByText, getByTestId, queryByText } = renderPerpsOverview(
+      PerpsActivityFilter.Orders,
+      'aggregated',
+    );
+
+    await waitFor(() => {
+      expect(getByText(warning)).toBeOnTheScreen();
+      expect(countAnnouncements(warning)).toBe(1);
+    });
 
     perpsController.getOrders.mockResolvedValue([]);
-    await refresh();
+    await refreshActivityList(getByTestId);
     await waitFor(() => expect(queryByText(warning)).not.toBeOnTheScreen());
 
     perpsController.getOrders.mockRejectedValue(readError);
-    await refresh();
+    await refreshActivityList(getByTestId);
     await waitFor(() => {
       expect(getByText(warning)).toBeOnTheScreen();
       expect(countAnnouncements(warning)).toBe(2);

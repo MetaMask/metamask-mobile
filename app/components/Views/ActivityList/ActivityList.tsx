@@ -1,4 +1,8 @@
-import { Box } from '@metamask/design-system-react-native';
+import {
+  BannerAlert,
+  BannerAlertSeverity,
+  Box,
+} from '@metamask/design-system-react-native';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import {
   hasTransactionType,
@@ -27,10 +31,6 @@ import React, {
 } from 'react';
 import { AccessibilityInfo, ActivityIndicator } from 'react-native';
 import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
-import Banner, {
-  BannerAlertSeverity,
-  BannerVariant,
-} from '../../../component-library/components/Banners/Banner';
 import { PROVIDER_DISPLAY_INFO } from '../../UI/Perps/components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import { useSelector } from 'react-redux';
 import Animated, {
@@ -1150,10 +1150,11 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         {header}
         {perpsHistoryWarnings.map(({ key, title }) => (
           <Box key={key} className="px-4 py-2" accessible={false}>
-            <Banner
-              variant={BannerVariant.Alert}
+            <BannerAlert
               severity={BannerAlertSeverity.Warning}
               title={title}
+              accessible
+              accessibilityRole="alert"
             />
           </Box>
         ))}
