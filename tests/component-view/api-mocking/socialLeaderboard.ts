@@ -202,27 +202,6 @@ export function setupLeaderboardApiMock(
 ): SocialRequestSpy {
   clearLeaderboardApiMock();
   restorePreferences = mockPreferences(options.notificationPrefs);
-  const call = getLeaderboardMessengerSpy();
-  const delegate = call.getMockImplementation();
-  call.mockImplementation((action, ...args) => {
-    if (action === 'SocialService:fetchBlockedProfiles')
-      return Promise.resolve({
-        items:
-          options.blockedProfileIds?.map((profileId) => ({
-            profile: { profileId },
-          })) ?? [],
-        pagination: { nextCursor: null },
-      });
-    if (action === 'SocialService:fetchBlockedContent')
-      return Promise.resolve({
-        items:
-          options.blockedCommentIds?.map((id) => ({ type: 'comment', id })) ??
-          [],
-        pagination: { nextCursor: null },
-      });
-    if (action === 'SocialService:block') return Promise.resolve();
-    return delegate?.(action, ...args);
-  });
   const observe = jest.fn<void, [SocialRequest]>();
   requestSpy = observe;
   const {

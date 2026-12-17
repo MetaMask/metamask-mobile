@@ -28,6 +28,8 @@ export * from './queries/positions';
 export * from './queries/profiles';
 export * from './realtime';
 export * from './queries/feed';
+export * from './queries/engagement';
+export * from './queries/moderation';
 export * from './queries/rankings';
 export * from './queries/holders';
 export * from './queries/comments';

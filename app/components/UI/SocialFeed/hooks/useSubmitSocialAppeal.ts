@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { reportSocialServiceFailure } from '../../../../util/social/socialServiceTelemetry';
-import type { SocialDecisionKind } from '../../../Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  getSocialScope,
+  onSocialSessionReset,
   SOCIAL_APPEAL_DESCRIPTION_MAX_LENGTH,
   submitSocialAppeal,
-} from '../socialAppealApi';
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
+import type { SocialDecisionKind } from '../../../Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
 
 export interface SocialAppeal {
   /** Where the appeal outcome is emailed. */
@@ -62,18 +66,30 @@ export const useSubmitSocialAppeal = ({
   onFailed,
 }: UseSubmitSocialAppealOptions): UseSubmitSocialAppealResult => {
   const inFlight = useRef<AbortController | null>(null);
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const client = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const release = onSocialSessionReset(() => {
       inFlight.current?.abort();
-    },
-    [],
-  );
+      inFlight.current = null;
+      setIsSubmitting(false);
+    });
+    return () => {
+      release();
+      inFlight.current?.abort();
+    };
+  }, []);
 
   const submitAppeal = useCallback(
     (appeal: SocialAppeal) => {
       if (inFlight.current) {
+        return;
+      }
+      if (!ready || scope !== getSocialScope()) {
+        onFailed();
         return;
       }
       const controller = new AbortController();
@@ -81,29 +97,23 @@ export const useSubmitSocialAppeal = ({
       setIsSubmitting(true);
 
       submitSocialAppeal(
+        client,
         {
           email: appeal.email,
           description: buildDescription(appeal),
         },
         controller.signal,
+        scope,
       )
         .then(() => {
-          if (!controller.signal.aborted) {
+          if (!controller.signal.aborted && scope === getSocialScope()) {
             onSent();
           }
         })
-        .catch((error: unknown) => {
-          if (controller.signal.aborted) {
-            return;
+        .catch(() => {
+          if (!controller.signal.aborted && scope === getSocialScope()) {
+            onFailed();
           }
-          reportSocialServiceFailure(error, {
-            surface: 'moderation',
-            operation: 'submit_appeal',
-            extraMessage: 'Social appeal submission failed',
-            source: 'useSubmitSocialAppeal',
-            endpoint: 'appeal',
-          });
-          onFailed();
         })
         .finally(() => {
           if (inFlight.current === controller) {
@@ -114,7 +124,7 @@ export const useSubmitSocialAppeal = ({
           }
         });
     },
-    [onSent, onFailed],
+    [client, onSent, onFailed, ready, scope],
   );
 
   return { submitAppeal, isSubmitting };

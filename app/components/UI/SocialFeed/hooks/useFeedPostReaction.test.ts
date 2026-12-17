@@ -1,119 +1,116 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createDeferredPromise } from '@metamask/utils';
 import React from 'react';
-import { reactToComment, removeCommentReaction } from '../commentReactionApi';
-import { invalidateModerationStatus } from '../moderationApi';
-import { patchFeedCommentEngagementInCache } from '../utils/patchFeedCommentEngagementInCache';
+import { moderationStatusOptions } from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  createModerationStatusResponse,
+  jsonResponse,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import { useFeedPostReaction } from './useFeedPostReaction';
 
-jest.mock('../utils/patchFeedCommentEngagementInCache', () => ({
-  patchFeedCommentEngagementInCache: jest.fn(),
-}));
-
-jest.mock('../commentReactionApi');
-
-jest.mock('../moderationApi', () => ({
-  invalidateModerationStatus: jest.fn(() => Promise.resolve()),
-}));
-
-const mockInvalidateModerationStatus = jest.mocked(invalidateModerationStatus);
-
-const mockReactToComment = jest.mocked(reactToComment);
-const mockRemoveCommentReaction = jest.mocked(removeCommentReaction);
-const mockPatchFeedCommentEngagementInCache = jest.mocked(
-  patchFeedCommentEngagementInCache,
-);
-
-const wrapper =
-  (queryClient: QueryClient) =>
-  ({ children }: { children: React.ReactNode }) =>
+describe('useFeedPostReaction', () => {
+  let fetchMock: jest.SpiedFunction<typeof fetch>;
+  let queryClient: QueryClient;
+  const wrapper = ({
+    children,
+  }: {
+    children: React.ReactNode;
+  }): React.ReactElement =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
 
-describe('useFeedPostReaction', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+  beforeEach(async () => {
+    queryClient = new QueryClient();
+    await setupSocialTestSession();
+    fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new Error('offline'));
   });
 
-  it('replaces the previous emotion via reactToComment', async () => {
-    const queryClient = new QueryClient();
-    mockReactToComment.mockResolvedValue({
-      reactions: [{ emotion: '👍', count: 1 }],
-      userReaction: '👍',
-    });
+  afterEach(() => {
+    queryClient.clear();
+    clearSocialTestSession();
+    fetchMock.mockRestore();
+  });
+
+  it('replaces the previous emotion', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        reactions: [{ emotion: '👍', count: 1, profiles: [] }],
+        userReaction: '👍',
+      }),
+    );
     const { result } = renderHook(
       () =>
         useFeedPostReaction('comment-1', [{ emotion: '🔥', count: 1 }], '🔥'),
-      { wrapper: wrapper(queryClient) },
+      { wrapper },
     );
 
     await act(async () => {
       await result.current.pickEmotion('👍');
     });
 
-    expect(mockReactToComment).toHaveBeenCalledWith({
-      commentId: 'comment-1',
-      emotion: '👍',
-    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/comment-1/reaction'),
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ emotion: '👍' }),
+      }),
+    );
     expect(result.current.reactions).toStrictEqual([
       { emotion: '👍', count: 1 },
     ]);
     expect(result.current.userReaction).toBe('👍');
-    expect(mockPatchFeedCommentEngagementInCache).toHaveBeenCalledWith(
-      queryClient,
-      'comment-1',
-      {
-        reactions: [{ emotion: '👍', count: 1 }],
-        userReaction: '👍',
-      },
-    );
   });
 
-  it('removes the current emotion via removeCommentReaction', async () => {
-    const queryClient = new QueryClient();
-    mockRemoveCommentReaction.mockResolvedValue({
-      reactions: [],
-      userReaction: null,
-    });
+  it('removes the current emotion', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        reactions: [],
+        userReaction: null,
+      }),
+    );
     const { result } = renderHook(
       () =>
         useFeedPostReaction('comment-1', [{ emotion: '🔥', count: 1 }], '🔥'),
-      { wrapper: wrapper(queryClient) },
+      { wrapper },
     );
 
     await act(async () => {
       await result.current.pickEmotion('🔥');
     });
 
-    expect(mockRemoveCommentReaction).toHaveBeenCalledWith({
-      commentId: 'comment-1',
-    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/comment-1/reaction'),
+      expect.objectContaining({ method: 'DELETE', body: undefined }),
+    );
     expect(result.current.reactions).toStrictEqual([]);
     expect(result.current.userReaction).toBeNull();
   });
 
   it('does not change reactions or call the API when the post has no Call id', async () => {
-    const queryClient = new QueryClient();
     const { result } = renderHook(
       () => useFeedPostReaction(undefined, [], null),
-      { wrapper: wrapper(queryClient) },
+      { wrapper },
     );
 
     await act(async () => {
       await result.current.pickEmotion('🔥');
     });
 
-    expect(mockReactToComment).not.toHaveBeenCalled();
-    expect(mockRemoveCommentReaction).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(result.current.reactions).toStrictEqual([]);
     expect(result.current.userReaction).toBeNull();
   });
 
   it('restores the previous reactions when the request fails', async () => {
-    const queryClient = new QueryClient();
-    mockReactToComment.mockRejectedValue(new Error('offline'));
+    const { queryKey } = moderationStatusOptions();
+    queryClient.setQueryData(queryKey, createModerationStatusResponse());
     const { result } = renderHook(
       () => useFeedPostReaction('comment-1', [], null),
-      { wrapper: wrapper(queryClient) },
+      { wrapper },
     );
 
     await act(async () => {
@@ -122,29 +119,27 @@ describe('useFeedPostReaction', () => {
 
     expect(result.current.reactions).toStrictEqual([]);
     expect(result.current.userReaction).toBeNull();
-    expect(mockInvalidateModerationStatus).not.toHaveBeenCalled();
+    expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
   });
 
-  it('refetches the moderation status when the reaction is refused with a 403', async () => {
-    const queryClient = new QueryClient();
-    mockReactToComment.mockRejectedValue(
-      Object.assign(new Error('forbidden'), { httpStatus: 403 }),
-    );
+  it('invalidates the moderation status when the reaction is refused with a 403', async () => {
+    const { queryKey } = moderationStatusOptions();
+    queryClient.setQueryData(queryKey, createModerationStatusResponse());
+    fetchMock.mockResolvedValueOnce(jsonResponse({}, 403));
     const { result } = renderHook(
       () => useFeedPostReaction('comment-1', [], null),
-      { wrapper: wrapper(queryClient) },
+      { wrapper },
     );
 
     await act(async () => {
       await result.current.pickEmotion('😂');
     });
 
-    expect(mockInvalidateModerationStatus).toHaveBeenCalled();
+    expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
     expect(result.current.reactions).toStrictEqual([]);
   });
 
   it('reseeds from refreshed feed props for the same Call id', () => {
-    const queryClient = new QueryClient();
     const { result, rerender } = renderHook(
       ({
         reactions,
@@ -154,7 +149,7 @@ describe('useFeedPostReaction', () => {
         userReaction: string | null;
       }) => useFeedPostReaction('comment-1', reactions, userReaction),
       {
-        wrapper: wrapper(queryClient),
+        wrapper,
         initialProps: {
           reactions: [{ emotion: '🔥', count: 1 }],
           userReaction: null as string | null,
@@ -185,7 +180,7 @@ describe('useFeedPostReaction', () => {
           ],
           null,
         ),
-      { wrapper: wrapper(new QueryClient()) },
+      { wrapper },
     );
 
     expect(result.current.reactions).toStrictEqual([
@@ -195,13 +190,15 @@ describe('useFeedPostReaction', () => {
   });
 
   it('keeps chips in place when the server re-sorts after the viewer reacts', async () => {
-    mockReactToComment.mockResolvedValue({
-      reactions: [
-        { emotion: '😡', count: 2 },
-        { emotion: '❤️', count: 1 },
-      ],
-      userReaction: '😡',
-    });
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        reactions: [
+          { emotion: '😡', count: 2, profiles: [] },
+          { emotion: '❤️', count: 1, profiles: [] },
+        ],
+        userReaction: '😡',
+      }),
+    );
     const { result } = renderHook(
       () =>
         useFeedPostReaction(
@@ -212,7 +209,7 @@ describe('useFeedPostReaction', () => {
           ],
           '❤️',
         ),
-      { wrapper: wrapper(new QueryClient()) },
+      { wrapper },
     );
 
     await act(async () => {
@@ -223,21 +220,10 @@ describe('useFeedPostReaction', () => {
       { emotion: '❤️', count: 1 },
       { emotion: '😡', count: 2 },
     ]);
-    expect(mockPatchFeedCommentEngagementInCache).toHaveBeenCalledWith(
-      expect.any(QueryClient),
-      'comment-1',
-      {
-        reactions: [
-          { emotion: '❤️', count: 1 },
-          { emotion: '😡', count: 2 },
-        ],
-        userReaction: '😡',
-      },
-    );
+    expect(result.current.userReaction).toBe('😡');
   });
 
   it('keeps the original order when the request fails', async () => {
-    mockReactToComment.mockRejectedValue(new Error('offline'));
     const { result } = renderHook(
       () =>
         useFeedPostReaction(
@@ -248,7 +234,7 @@ describe('useFeedPostReaction', () => {
           ],
           '❤️',
         ),
-      { wrapper: wrapper(new QueryClient()) },
+      { wrapper },
     );
 
     await act(async () => {
@@ -263,14 +249,16 @@ describe('useFeedPostReaction', () => {
   });
 
   it('keeps the other chips in place when a middle chip drops to zero', async () => {
-    mockRemoveCommentReaction.mockResolvedValue({
-      reactions: [
-        { emotion: '🔥', count: 3 },
-        { emotion: '🚀', count: 1 },
-        { emotion: '👀', count: 1 },
-      ],
-      userReaction: null,
-    });
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        reactions: [
+          { emotion: '🔥', count: 3, profiles: [] },
+          { emotion: '🚀', count: 1, profiles: [] },
+          { emotion: '👀', count: 1, profiles: [] },
+        ],
+        userReaction: null,
+      }),
+    );
     const { result } = renderHook(
       () =>
         useFeedPostReaction(
@@ -283,7 +271,7 @@ describe('useFeedPostReaction', () => {
           ],
           '😂',
         ),
-      { wrapper: wrapper(new QueryClient()) },
+      { wrapper },
     );
 
     await act(async () => {
@@ -298,14 +286,16 @@ describe('useFeedPostReaction', () => {
   });
 
   it('puts a chip back in its old slot when the server keeps what the viewer removed', async () => {
-    mockRemoveCommentReaction.mockResolvedValue({
-      reactions: [
-        { emotion: '🔥', count: 3 },
-        { emotion: '😂', count: 1 },
-        { emotion: '👀', count: 1 },
-      ],
-      userReaction: null,
-    });
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        reactions: [
+          { emotion: '🔥', count: 3, profiles: [] },
+          { emotion: '😂', count: 1, profiles: [] },
+          { emotion: '👀', count: 1, profiles: [] },
+        ],
+        userReaction: null,
+      }),
+    );
     const { result } = renderHook(
       () =>
         useFeedPostReaction(
@@ -317,7 +307,7 @@ describe('useFeedPostReaction', () => {
           ],
           '😂',
         ),
-      { wrapper: wrapper(new QueryClient()) },
+      { wrapper },
     );
 
     await act(async () => {
@@ -336,7 +326,7 @@ describe('useFeedPostReaction', () => {
       ({ reactions }: { reactions: { emotion: string; count: number }[] }) =>
         useFeedPostReaction('comment-1', reactions, null),
       {
-        wrapper: wrapper(new QueryClient()),
+        wrapper,
         initialProps: {
           reactions: [
             { emotion: '❤️', count: 2 },
@@ -371,7 +361,7 @@ describe('useFeedPostReaction', () => {
         reactions: { emotion: string; count: number }[];
       }) => useFeedPostReaction(commentId, reactions, null),
       {
-        wrapper: wrapper(new QueryClient()),
+        wrapper,
         initialProps: {
           commentId: 'comment-1',
           reactions: [
@@ -397,36 +387,66 @@ describe('useFeedPostReaction', () => {
   });
 
   it('ignores a second pick while a request is pending', async () => {
-    const queryClient = new QueryClient();
-    let resolvePut: (value: {
-      reactions: { emotion: string; count: number }[];
-      userReaction: string | null;
-    }) => void = () => undefined;
-    mockReactToComment.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolvePut = resolve;
-        }),
-    );
+    const response = createDeferredPromise<Response>();
+    fetchMock.mockReturnValueOnce(response.promise);
     const { result } = renderHook(
       () => useFeedPostReaction('comment-1', [], null),
-      { wrapper: wrapper(queryClient) },
+      { wrapper },
     );
 
+    let first: Promise<void>;
     await act(async () => {
-      void result.current.pickEmotion('🔥');
-    });
-    await act(async () => {
+      first = result.current.pickEmotion('🔥');
       await result.current.pickEmotion('👍');
     });
 
-    expect(mockReactToComment).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.current.userReaction).toBe('🔥');
+    expect(result.current.isPending).toBe(true);
 
     await act(async () => {
-      resolvePut({
-        reactions: [{ emotion: '🔥', count: 1 }],
-        userReaction: '🔥',
-      });
+      response.resolve(
+        jsonResponse({
+          reactions: [{ emotion: '🔥', count: 1, profiles: [] }],
+          userReaction: '🔥',
+        }),
+      );
+      await first;
     });
+    expect(result.current.isPending).toBe(false);
   });
+
+  it.each([200, 403])(
+    'ignores a late %s after recycling the row for another comment',
+    async (status) => {
+      const response = createDeferredPromise<Response>();
+      fetchMock.mockReturnValueOnce(response.promise);
+      const { result, rerender } = renderHook(
+        (commentId: string) => useFeedPostReaction(commentId, [], null),
+        { initialProps: 'first', wrapper },
+      );
+
+      let first: Promise<void>;
+      act(() => {
+        first = result.current.pickEmotion('🔥');
+      });
+      rerender('second');
+      await act(async () => {
+        response.resolve(
+          jsonResponse(
+            {
+              reactions: [{ emotion: '🔥', count: 1, profiles: [] }],
+              userReaction: '🔥',
+            },
+            status,
+          ),
+        );
+        await first;
+      });
+
+      expect(result.current.userReaction).toBeNull();
+      expect(result.current.reactions).toStrictEqual([]);
+      expect(result.current.isPending).toBe(false);
+    },
+  );
 });

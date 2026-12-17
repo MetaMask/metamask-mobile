@@ -1,26 +1,12 @@
-import type {
-  FeedItem as CoreFeedItem,
-  SwapCommentResponse,
-} from '@metamask/social-controllers';
+import type { FeedItem, SwapCommentResponse } from '#app/core/Social';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import { mapFeedItem } from '../../../UI/SocialFeed/utils/mapFeedItem';
 import { toSocialFeedPosts } from '../../../UI/SocialFeed/utils/toSocialFeedPosts';
 
-/**
- * Fields social-api adds to `POST /v1/swap-comments` that the
- * `@metamask/social-controllers` type does not declare yet. Its response
- * struct is loose, so they arrive intact.
- */
-export interface CreatedSwapCommentExtras {
-  positionUid?: string | null;
-  /** The card the comment will appear as; `null` when no feed serves it. */
-  feedItem?: CoreFeedItem | null;
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-const isCoreFeedItem = (value: unknown): value is CoreFeedItem =>
+const isFeedItem = (value: unknown): value is FeedItem =>
   isRecord(value) &&
   typeof value.positionId === 'string' &&
   isRecord(value.actor) &&
@@ -36,17 +22,19 @@ const isCoreFeedItem = (value: unknown): value is CoreFeedItem =>
  * yet, so social-api cannot know which feed will serve it.
  */
 export const buildPendingPost = (
-  created: SwapCommentResponse & CreatedSwapCommentExtras,
+  created: SwapCommentResponse,
   fallback: () => SocialV1FeedPost | null,
   { isTradeInFlight = false }: { isTradeInFlight?: boolean } = {},
 ): (SocialV1FeedPost & { commentId: string }) | null => {
   let post: SocialV1FeedPost | null;
   if (
-    !('feedItem' in created) ||
-    (isTradeInFlight && created.feedItem == null)
+    created.feedItem === undefined ||
+    (isTradeInFlight &&
+      created.positionUid == null &&
+      created.feedItem === null)
   ) {
     post = fallback();
-  } else if (isCoreFeedItem(created.feedItem)) {
+  } else if (isFeedItem(created.feedItem)) {
     const item = mapFeedItem(created.feedItem);
     post = item
       ? (toSocialFeedPosts([{ item, core: created.feedItem }])[0] ?? null)

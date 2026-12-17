@@ -1,4 +1,4 @@
-import type { SwapCommentResponse } from '@metamask/social-controllers';
+import type { SwapCommentResponse } from '#app/core/Social';
 import { mockSpotFeedItem } from '../../../UI/SocialFeed/mocks/coreFeed.mock';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
@@ -103,5 +103,18 @@ describe('buildPendingPost', () => {
 
   it('adds nothing when the fallback has no card either', () => {
     expect(buildPendingPost(created, () => null)).toBeNull();
+  });
+
+  it('respects an explicit null card after a trade in flight has been linked', () => {
+    const fallback = jest.fn(() => fallbackPost);
+
+    const post = buildPendingPost(
+      { ...created, positionUid: 'linked', feedItem: null },
+      fallback,
+      { isTradeInFlight: true },
+    );
+
+    expect(post).toBeNull();
+    expect(fallback).not.toHaveBeenCalled();
   });
 });

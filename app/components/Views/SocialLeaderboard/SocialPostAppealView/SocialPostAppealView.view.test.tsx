@@ -8,8 +8,18 @@
  */
 
 import '../../../../../tests/component-view/mocks';
+import '../../../../../tests/component-view/api-mocking/socialSession';
+import {
+  restoreFetchPath,
+  stubFetchPath,
+} from '../../../../../tests/component-view/api-mocking/fetchStub';
 import { AccessibilityInfo } from 'react-native';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
 import { getRouteProbeTestId } from '../../../../../tests/component-view/render';
 import { renderSocialPostAppealView } from '../../../../../tests/component-view/renderers/socialLeaderboard';
@@ -26,14 +36,12 @@ const APPEAL_PARAMS: SocialPostAppealViewParams = {
 
 const APPEAL_ROUTES = [{ name: Routes.NOTIFICATIONS.VIEW }];
 
-const mockFetch = jest.fn();
+const origin = AppConstants.SOCIAL_API_URL.replace(/\/$/, '');
+const path = '/api/v1/appeal';
+const onRequest = jest.fn();
 
 const respondWith = (status: number, body: unknown = {}) =>
-  mockFetch.mockResolvedValue({
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  });
+  stubFetchPath(origin, path, body, status, { method: 'POST', onRequest });
 
 const fillForm = async (email: string, message: string) => {
   fireEvent.changeText(
@@ -53,24 +61,28 @@ describe('SocialPostAppealView', () => {
     announceSpy = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(() => undefined);
-    mockFetch.mockReset();
+    onRequest.mockReset();
     respondWith(201, { ticketId: '42' });
-    global.fetch = mockFetch;
   });
 
   afterEach(() => {
     announceSpy.mockRestore();
+    restoreFetchPath(origin, path, { method: 'POST' });
   });
 
   it('starts empty, with the email hint and Submit appeal disabled', async () => {
     renderSocialPostAppealView(APPEAL_PARAMS, APPEAL_ROUTES);
 
-    expect(
-      await screen.findByText(strings('social_leaderboard.post_appeal.title')),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_HELPER),
-    ).toHaveTextContent(strings('social_leaderboard.post_appeal.email_helper'));
+    await waitFor(() => {
+      expect(
+        screen.getByText(strings('social_leaderboard.post_appeal.title')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_HELPER),
+      ).toHaveTextContent(
+        strings('social_leaderboard.post_appeal.email_helper'),
+      );
+    });
     expect(
       screen.getByTestId(SocialPostAppealViewSelectorsIDs.SUBMIT_BUTTON),
     ).toBeDisabled();
@@ -104,9 +116,13 @@ describe('SocialPostAppealView', () => {
       screen.getByTestId(SocialPostAppealViewSelectorsIDs.SUBMIT_BUTTON),
     );
 
-    expect(
-      await screen.findByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_ERROR),
-    ).toHaveTextContent(strings('social_leaderboard.post_appeal.email_error'));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_ERROR),
+      ).toHaveTextContent(
+        strings('social_leaderboard.post_appeal.email_error'),
+      ),
+    );
     expect(
       screen.queryByTestId(SocialPostAppealViewSelectorsIDs.SUCCESS_TITLE),
     ).not.toBeOnTheScreen();
@@ -131,9 +147,7 @@ describe('SocialPostAppealView', () => {
     expect(
       screen.queryByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_ERROR),
     ).not.toBeOnTheScreen();
-    expect(
-      screen.getByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_HELPER),
-    ).toBeOnTheScreen();
+    await screen.findByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_HELPER);
   });
 
   it('announces the email error to screen readers each time Submit appeal is pressed', async () => {
@@ -156,16 +170,20 @@ describe('SocialPostAppealView', () => {
   it('labels the email and message inputs for screen readers', async () => {
     renderSocialPostAppealView(APPEAL_PARAMS, APPEAL_ROUTES);
 
-    expect(
-      await screen.findByLabelText(
-        strings('social_leaderboard.post_appeal.email_label'),
-      ),
-    ).toBe(screen.getByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_INPUT));
-    expect(
-      screen.getByLabelText(
-        strings('social_leaderboard.post_appeal.message_label'),
-      ),
-    ).toBe(screen.getByTestId(SocialPostAppealViewSelectorsIDs.MESSAGE_INPUT));
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText(
+          strings('social_leaderboard.post_appeal.email_label'),
+        ),
+      ).toBe(screen.getByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_INPUT));
+      expect(
+        screen.getByLabelText(
+          strings('social_leaderboard.post_appeal.message_label'),
+        ),
+      ).toBe(
+        screen.getByTestId(SocialPostAppealViewSelectorsIDs.MESSAGE_INPUT),
+      );
+    });
   });
 
   it('confirms receipt of the appeal with the email it was sent for', async () => {
@@ -176,14 +194,18 @@ describe('SocialPostAppealView', () => {
       screen.getByTestId(SocialPostAppealViewSelectorsIDs.SUBMIT_BUTTON),
     );
 
-    expect(
-      await screen.findByTestId(SocialPostAppealViewSelectorsIDs.SUCCESS_TITLE),
-    ).toHaveTextContent(
-      strings('social_leaderboard.post_appeal.success_title'),
-    );
-    expect(
-      screen.getByTestId(SocialPostAppealViewSelectorsIDs.SUCCESS_DESCRIPTION),
-    ).toHaveTextContent(/alex@example\.com/);
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(SocialPostAppealViewSelectorsIDs.SUCCESS_TITLE),
+      ).toHaveTextContent(
+        strings('social_leaderboard.post_appeal.success_title'),
+      );
+      expect(
+        screen.getByTestId(
+          SocialPostAppealViewSelectorsIDs.SUCCESS_DESCRIPTION,
+        ),
+      ).toHaveTextContent(/alex@example\.com/);
+    });
   });
 
   it('opens the appeal ticket on the social API with the email, the message and the decision', async () => {
@@ -195,13 +217,11 @@ describe('SocialPostAppealView', () => {
     );
     await screen.findByTestId(SocialPostAppealViewSelectorsIDs.SUCCESS_TITLE);
 
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-    const [url, init] = mockFetch.mock.calls[0];
-    expect(url).toBe(
-      `${AppConstants.SOCIAL_API_URL.replace(/\/$/, '')}/api/v1/appeal`,
-    );
-    expect(init.method).toBe('POST');
-    const body = JSON.parse(init.body);
+    expect(onRequest).toHaveBeenCalledTimes(1);
+    const [request] = onRequest.mock.calls[0];
+    expect(request.url).toBe(`${origin}${path}`);
+    expect(request.method).toBe('POST');
+    const body = JSON.parse(request.body);
     expect(body.email).toBe('alex@example.com');
     expect(body.description).toContain('I think this is wrong.');
     expect(body.description).toContain('post-removed');
@@ -209,17 +229,20 @@ describe('SocialPostAppealView', () => {
     expect(body.description).toContain('Promises guaranteed returns');
   });
 
-  it('does not call the social API when the email is invalid', async () => {
-    renderSocialPostAppealView(APPEAL_PARAMS, APPEAL_ROUTES);
-    await fillForm('alex@example', 'I think this is wrong.');
+  it.each(['alex@example', `${'a'.repeat(244)}@example.com`])(
+    'rejects an incomplete or overlong email (%#)',
+    async (email) => {
+      renderSocialPostAppealView(APPEAL_PARAMS, APPEAL_ROUTES);
+      await fillForm(email, 'I think this is wrong.');
 
-    fireEvent.press(
-      screen.getByTestId(SocialPostAppealViewSelectorsIDs.SUBMIT_BUTTON),
-    );
-    await screen.findByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_ERROR);
+      fireEvent.press(
+        screen.getByTestId(SocialPostAppealViewSelectorsIDs.SUBMIT_BUTTON),
+      );
+      await screen.findByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_ERROR);
 
-    expect(mockFetch).not.toHaveBeenCalled();
-  });
+      expect(onRequest).not.toHaveBeenCalled();
+    },
+  );
 
   it('sends one request when Submit appeal is pressed twice before the first answer', async () => {
     renderSocialPostAppealView(APPEAL_PARAMS, APPEAL_ROUTES);
@@ -232,7 +255,7 @@ describe('SocialPostAppealView', () => {
     fireEvent.press(submit);
     await screen.findByTestId(SocialPostAppealViewSelectorsIDs.SUCCESS_TITLE);
 
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(onRequest).toHaveBeenCalledTimes(1);
   });
 
   describe('when the social API refuses the appeal', () => {
@@ -314,11 +337,8 @@ describe('SocialPostAppealView', () => {
         screen.getByTestId(SocialPostAppealViewSelectorsIDs.SUBMIT_BUTTON),
       );
 
-      expect(
-        await screen.findByTestId(
-          SocialPostAppealViewSelectorsIDs.SUCCESS_TITLE,
-        ),
-      ).toBeOnTheScreen();
+      await screen.findByTestId(SocialPostAppealViewSelectorsIDs.SUCCESS_TITLE);
+      expect(onRequest).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -333,8 +353,10 @@ describe('SocialPostAppealView', () => {
       await screen.findByTestId(SocialPostAppealViewSelectorsIDs.DONE_BUTTON),
     );
 
-    expect(
-      await screen.findByTestId(getRouteProbeTestId(Routes.NOTIFICATIONS.VIEW)),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(getRouteProbeTestId(Routes.NOTIFICATIONS.VIEW)),
+      ).toBeOnTheScreen(),
+    );
   });
 });
