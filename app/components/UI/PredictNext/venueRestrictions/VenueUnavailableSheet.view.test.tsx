@@ -129,6 +129,7 @@ describe('VenueUnavailableSheet', () => {
   beforeEach(() => {
     configurePredictNextFeeds();
     installMessenger();
+    messengerCall.mockClear();
     venueStatusResponse = undefined;
     currentView = undefined;
   });
