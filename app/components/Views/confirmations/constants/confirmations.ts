@@ -30,6 +30,7 @@ export const SIGNATURE_APPROVAL_TYPES = [
 // Money account deposit is excluded (CONF-2285, PRED-1533).
 export const BUY_FALLBACK_PAY_TYPES: TransactionType[] = [
   TransactionType.perpsDeposit,
+  TransactionType.perpsLighterDeposit,
   TransactionType.predictDeposit,
 ];
 

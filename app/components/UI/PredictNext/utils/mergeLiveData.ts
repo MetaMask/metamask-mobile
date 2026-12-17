@@ -23,7 +23,13 @@ const asGameStatus = (
     ? (value as PredictGameStatus)
     : undefined;
 
-const GAME_LIVE_PATCH_FIELDS = ['status', 'score', 'period', 'clock'] as const;
+const GAME_LIVE_PATCH_FIELDS = [
+  'status',
+  'score',
+  'period',
+  'clock',
+  'tennis',
+] as const;
 
 type GameLivePatchField = (typeof GAME_LIVE_PATCH_FIELDS)[number];
 
@@ -38,7 +44,7 @@ export type AccumulatedPredictGameLive = PredictGameLive & {
 
 type GameLivePatch = Pick<
   PredictGameLive,
-  'status' | 'score' | 'period' | 'clock' | 'observedAt'
+  'status' | 'score' | 'period' | 'clock' | 'tennis' | 'observedAt'
 > & {
   observedAtByField?: PredictGameLiveObservedAtByField;
 };
@@ -64,6 +70,11 @@ const observedAtForField = (
   live: GameLivePatch,
   field: GameLivePatchField,
 ): string | undefined => fieldTimesOf(live)[field];
+
+/** Spreads a `tennis` key only when there is a value, so other sports never gain one. */
+const optionalTennis = <TValue>(
+  tennis: TValue | undefined,
+): { tennis?: TValue } => (tennis === undefined ? {} : { tennis });
 
 /** True when `incoming` is strictly older than `previous`. */
 export const isOlderLiveFrame = (
@@ -108,12 +119,14 @@ export const mergeGameLiveFrames = (
     score: incoming.score ?? previous.score,
     period: incoming.period ?? previous.period,
     clock: incoming.clock ?? previous.clock,
+    ...optionalTennis(incoming.tennis ?? previous.tennis),
     observedAt: incoming.observedAt,
     observedAtByField: {
       status: incomingTimes.status ?? previousTimes.status,
       score: incomingTimes.score ?? previousTimes.score,
       period: incomingTimes.period ?? previousTimes.period,
       clock: incomingTimes.clock ?? previousTimes.clock,
+      ...optionalTennis(incomingTimes.tennis ?? previousTimes.tennis),
     },
   };
 };
@@ -152,8 +165,15 @@ export const mergeGameLiveUpdate = (
   const applyScore = shouldApplyLiveField('score', live.score);
   const applyPeriod = shouldApplyLiveField('period', live.period);
   const applyClock = shouldApplyLiveField('clock', live.clock);
+  const applyTennis = shouldApplyLiveField('tennis', live.tennis);
 
-  if (!applyStatus && !applyScore && !applyPeriod && !applyClock) {
+  if (
+    !applyStatus &&
+    !applyScore &&
+    !applyPeriod &&
+    !applyClock &&
+    !applyTennis
+  ) {
     return undefined;
   }
 
@@ -165,6 +185,8 @@ export const mergeGameLiveUpdate = (
     score: applyScore ? live.score : current.score,
     period: applyPeriod ? live.period : current.period,
     clock: applyClock ? live.clock : current.clock,
+    // The tennis block is replaced whole: a frame never carries part of it.
+    ...optionalTennis(applyTennis ? live.tennis : current.tennis),
     observedAt: live.observedAt,
   };
 };

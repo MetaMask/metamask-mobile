@@ -78,7 +78,7 @@ perfTest.describe(
         await loginToAppPlaywright();
 
         const rewardsContentTimer = new TimerHelper(
-          'Time since the user taps Rewards until Rewards content is visible',
+          'Rewards tap → Rewards dashboard',
           { ios: 8000, android: 3000 },
           currentDeviceDetails.platform,
         );

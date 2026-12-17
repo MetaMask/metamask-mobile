@@ -55,7 +55,6 @@ describe('handleDeeplink', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.resetModules();
 
     mockUpdateSDKLoadingState.mockResolvedValue(undefined);
     fakeConnections = [

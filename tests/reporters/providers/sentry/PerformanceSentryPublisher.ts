@@ -423,6 +423,23 @@ interface SendTransactionOptions {
   successDetail: string;
 }
 
+function buildTransactionEnvelope(
+  dsn: string,
+  eventId: string,
+  payload: Record<string, unknown>,
+): string {
+  const envelopeHeaders = {
+    event_id: eventId,
+    dsn,
+    sent_at: new Date().toISOString(),
+  };
+  const itemHeaders = {
+    type: 'transaction',
+  };
+
+  return `${JSON.stringify(envelopeHeaders)}\n${JSON.stringify(itemHeaders)}\n${JSON.stringify(payload)}`;
+}
+
 async function sendTransaction({
   parsedDsn,
   eventId,
@@ -430,16 +447,8 @@ async function sendTransaction({
   label,
   successDetail,
 }: SendTransactionOptions): Promise<boolean> {
-  const envelopeHeaders = {
-    event_id: eventId,
-    dsn: parsedDsn.dsn,
-    sent_at: new Date().toISOString(),
-  };
-  const itemHeaders = {
-    type: 'transaction',
-  };
-
-  const envelope = `${JSON.stringify(envelopeHeaders)}\n${JSON.stringify(itemHeaders)}\n${JSON.stringify(payload)}`;
+  const envelope = buildTransactionEnvelope(parsedDsn.dsn, eventId, payload);
+  const envelopeBytes = Buffer.byteLength(envelope, 'utf8');
 
   try {
     const response = await fetch(parsedDsn.endpoint, {
@@ -452,17 +461,27 @@ async function sendTransaction({
     });
 
     if (!response.ok) {
+      let errorBody = '';
+      try {
+        errorBody = (await response.text?.()) ?? '';
+      } catch {
+        // Ignore body read failures on error responses.
+      }
       logger.warn(
-        `Failed to upload ${label} to Sentry. Status: ${response.status}`,
+        `Failed to upload ${label} to Sentry (${envelopeBytes} bytes). Status: ${response.status}${errorBody ? ` — ${errorBody.slice(0, 300)}` : ''}`,
       );
       return false;
     }
 
-    logger.info(`Uploaded ${label} with ${successDetail} to Sentry.`);
+    logger.info(
+      `Uploaded ${label} with ${successDetail} (${envelopeBytes} bytes) to Sentry.`,
+    );
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    logger.warn(`Error uploading ${label} to Sentry: ${message}`);
+    logger.warn(
+      `Error uploading ${label} (${envelopeBytes} bytes) to Sentry: ${message}`,
+    );
     return false;
   }
 }
@@ -666,8 +685,16 @@ const NETWORK_HOST_SPAN_OP = 'e2e.performance.network.host';
 const NETWORK_ENDPOINT_SPAN_OP = 'e2e.performance.network.endpoint';
 const NETWORK_STEP_SPAN_OP = 'e2e.performance.network.step';
 const NETWORK_STEP_ENDPOINT_SPAN_OP = 'e2e.performance.network.step_endpoint';
-const MAX_HOST_SPANS = 20;
-const MAX_STEP_SPANS = 40;
+/**
+ * Per-transaction span cap keeping batches small enough to stay safely under
+ * Sentry Relay's 200 KB transaction payload limit and 1,000-span cap.
+ */
+export const MAX_SPANS_PER_TRANSACTION = 100;
+/**
+ * Safety margin below Sentry Relay's 200 KB per-transaction payload limit
+ * (exceeding it causes Relay to drop the transaction as `invalid | too_large:transaction`).
+ */
+export const MAX_ENVELOPE_BYTES = 150_000;
 
 /**
  * Span `data` keys that hold request counts. They are sent as plain JSON
@@ -686,6 +713,9 @@ export const API_COUNT_ATTRIBUTES = {
   appUnique: 'api.requests.app.unique',
   appDuplicates: 'api.requests.app.duplicates',
   appFailed: 'api.requests.app.failed',
+  sessionTotal: 'api.requests.session_total',
+  preTest: 'api.requests.pre_test',
+  teardown: 'api.requests.teardown',
   hostsCount: 'api.hosts.count',
   hostRequests: 'api.host.requests',
   endpointRequests: 'api.endpoint.requests',
@@ -746,9 +776,7 @@ export async function publishApiCallsSummaryToSentry(
   }
 
   const { summary } = options;
-  const eventId = createHexId(32);
   const traceId = createHexId(32);
-  const transactionSpanId = createHexId(16);
 
   const totalDurationMs = Math.round(options.metrics.total * 1000);
   const endTimestamp = options.testEndTimestamp ?? Date.now() / 1000;
@@ -756,24 +784,42 @@ export async function publishApiCallsSummaryToSentry(
 
   const mirroredScenarioAttributes = buildMirroredScenarioAttributes(options);
 
-  const createSpan = (
-    op: string,
-    description: string,
-    data: Record<string, string | number | null>,
-  ) => ({
+  interface SpanBlueprint {
+    op: string;
+    description: string;
+    data: Record<string, string | number | null>;
+  }
+
+  interface MaterializedSpan {
+    trace_id: string;
+    span_id: string;
+    parent_span_id: string;
+    op: string;
+    description: string;
+    start_timestamp: number;
+    timestamp: number;
+    status: string;
+    data: Record<string, string | number | null>;
+  }
+
+  const materializeSpan = (
+    blueprint: SpanBlueprint,
+    parentSpanId: string,
+  ): MaterializedSpan => ({
     trace_id: traceId,
     span_id: createHexId(16),
-    parent_span_id: transactionSpanId,
-    op,
-    description,
+    parent_span_id: parentSpanId,
+    op: blueprint.op,
+    description: blueprint.description,
     start_timestamp: startTimestamp,
     timestamp: endTimestamp,
     status: 'ok',
-    data: { ...data, ...mirroredScenarioAttributes },
+    data: { ...blueprint.data, ...mirroredScenarioAttributes },
   });
 
   const measurements: Record<string, SentryMeasurement> = {};
-  const spans = [];
+  const primaryBlueprints: SpanBlueprint[] = [];
+  const detailBlueprints: SpanBlueprint[] = [];
 
   if (summary.status === 'captured') {
     const hosts = Object.entries(summary.byHost);
@@ -790,8 +836,17 @@ export async function publishApiCallsSummaryToSentry(
       unit: 'none',
     };
 
-    spans.push(
-      createSpan(NETWORK_SPAN_OP, 'API requests', {
+    const byKindData: Record<string, number> = {};
+    for (const [kind, count] of Object.entries(summary.byKind ?? {})) {
+      if (typeof count === 'number') {
+        byKindData[`api.requests.kind.${kind}`] = count;
+      }
+    }
+
+    primaryBlueprints.push({
+      op: NETWORK_SPAN_OP,
+      description: 'API requests',
+      data: {
         'api.capture.status': 'captured',
         [API_COUNT_ATTRIBUTES.total]: summary.total,
         [API_COUNT_ATTRIBUTES.unique]: summary.unique,
@@ -802,83 +857,128 @@ export async function publishApiCallsSummaryToSentry(
         [API_COUNT_ATTRIBUTES.appDuplicates]: summary.app.duplicates,
         [API_COUNT_ATTRIBUTES.appFailed]: summary.app.failed,
         [API_COUNT_ATTRIBUTES.hostsCount]: hosts.length,
+        ...byKindData,
+        ...(summary.lifecycle && {
+          [API_COUNT_ATTRIBUTES.sessionTotal]: summary.lifecycle.sessionTotal,
+          [API_COUNT_ATTRIBUTES.preTest]: summary.lifecycle.preTest,
+          [API_COUNT_ATTRIBUTES.teardown]: summary.lifecycle.teardown,
+        }),
         ...(summary.stepAttribution && {
           'api.step.attribution': summary.stepAttribution.status,
           [API_COUNT_ATTRIBUTES.unattributed]:
             summary.stepAttribution.unattributed,
         }),
-      }),
-    );
+      },
+    });
 
-    for (const [host, count] of hosts.slice(0, MAX_HOST_SPANS)) {
-      spans.push(
-        createSpan(NETWORK_HOST_SPAN_OP, host, {
+    for (const [host, count] of hosts) {
+      detailBlueprints.push({
+        op: NETWORK_HOST_SPAN_OP,
+        description: host,
+        data: {
           'api.host': host,
           [API_COUNT_ATTRIBUTES.hostRequests]: count,
-        }),
-      );
+        },
+      });
     }
 
     for (const endpoint of summary.topEndpoints) {
       const endpointKey = `${endpoint.method} ${endpoint.url}`;
-      spans.push(
-        createSpan(NETWORK_ENDPOINT_SPAN_OP, endpointKey, {
+      detailBlueprints.push({
+        op: NETWORK_ENDPOINT_SPAN_OP,
+        description: endpointKey,
+        data: {
           'api.method': endpoint.method,
           'api.kind': endpoint.kind,
           'api.endpoint': endpoint.url,
           [API_COUNT_ATTRIBUTES.endpointRequests]: endpoint.count,
           [API_COUNT_ATTRIBUTES.endpointFailed]: endpoint.failed,
-        }),
-      );
+        },
+      });
     }
 
-    for (const stepSummary of (summary.steps ?? []).slice(0, MAX_STEP_SPANS)) {
+    for (const stepSummary of summary.steps ?? []) {
       const { step, phase, source } = stepSummary;
       const stepLabel = phase === 'after' ? `${step} (after)` : step;
-      spans.push(
-        createSpan(NETWORK_STEP_SPAN_OP, stepLabel, {
+      detailBlueprints.push({
+        op: NETWORK_STEP_SPAN_OP,
+        description: stepLabel,
+        data: {
           'api.step': step,
           'api.step.phase': phase,
           'api.step.source': source,
           [API_COUNT_ATTRIBUTES.stepRequests]: stepSummary.total,
           [API_COUNT_ATTRIBUTES.stepAppRequests]: stepSummary.appTotal,
           [API_COUNT_ATTRIBUTES.stepFailed]: stepSummary.failed,
-        }),
-      );
+        },
+      });
       for (const endpoint of stepSummary.topEndpoints) {
         const endpointKey = `${endpoint.method} ${endpoint.url}`;
-        spans.push(
-          createSpan(
-            NETWORK_STEP_ENDPOINT_SPAN_OP,
-            `[${stepLabel}] ${endpointKey}`,
-            {
-              'api.step': step,
-              'api.step.phase': phase,
-              'api.step.source': source,
-              'api.step_endpoint': `${stepLabel} | ${endpointKey}`,
-              'api.method': endpoint.method,
-              'api.kind': endpoint.kind,
-              'api.endpoint': endpoint.url,
-              [API_COUNT_ATTRIBUTES.endpointRequests]: endpoint.count,
-              [API_COUNT_ATTRIBUTES.endpointFailed]: endpoint.failed,
-            },
-          ),
-        );
+        detailBlueprints.push({
+          op: NETWORK_STEP_ENDPOINT_SPAN_OP,
+          description: `[${stepLabel}] ${endpointKey}`,
+          data: {
+            'api.step': step,
+            'api.step.phase': phase,
+            'api.step.source': source,
+            'api.step_endpoint': `${stepLabel} | ${endpointKey}`,
+            'api.method': endpoint.method,
+            'api.kind': endpoint.kind,
+            'api.endpoint': endpoint.url,
+            [API_COUNT_ATTRIBUTES.endpointRequests]: endpoint.count,
+            [API_COUNT_ATTRIBUTES.endpointFailed]: endpoint.failed,
+          },
+        });
       }
     }
   } else {
-    spans.push(
-      createSpan(NETWORK_SPAN_OP, 'API requests', {
+    primaryBlueprints.push({
+      op: NETWORK_SPAN_OP,
+      description: 'API requests',
+      data: {
         'api.capture.status': 'error',
         'api.capture.error': summary.error.slice(0, MAX_CAPTURE_ERROR_LENGTH),
-      }),
-    );
+      },
+    });
   }
 
   const environment = resolveEnvironment();
   const release = getEnvValue(ENV_SENTRY_RELEASE);
+  const baseTags: Record<string, string> = {
+    ...buildScenarioTags(mirroredScenarioAttributes),
+    api_capture_status: summary.status,
+    ...(summary.status === 'captured' &&
+      summary.stepAttribution && {
+        api_step_attribution: summary.stepAttribution.status,
+      }),
+  };
 
-  const payload = {
+  const compactSummaryForExtra =
+    summary.status === 'captured'
+      ? {
+          status: summary.status,
+          total: summary.total,
+          unique: summary.unique,
+          duplicates: summary.duplicates,
+          failed: summary.failed,
+          app: summary.app,
+          ...(summary.byKind ? { byKind: summary.byKind } : {}),
+          ...(summary.lifecycle ? { lifecycle: summary.lifecycle } : {}),
+          ...(summary.stepAttribution
+            ? { stepAttribution: summary.stepAttribution }
+            : {}),
+        }
+      : summary;
+
+  const buildPayload = (
+    eventId: string,
+    transactionSpanId: string,
+    batchSpans: MaterializedSpan[],
+    isPrimary: boolean,
+    useCompactExtra: boolean,
+    batchIndex: number,
+    isBatched: boolean,
+  ): Record<string, unknown> => ({
     event_id: eventId,
     type: 'transaction',
     platform: 'javascript',
@@ -903,34 +1003,198 @@ export async function publishApiCallsSummaryToSentry(
       },
     },
     tags: {
-      ...buildScenarioTags(mirroredScenarioAttributes),
-      api_capture_status: summary.status,
-      ...(summary.status === 'captured' &&
-        summary.stepAttribution && {
-          api_step_attribution: summary.stepAttribution.status,
-        }),
+      ...baseTags,
+      ...(isBatched ? { api_summary_batch: String(batchIndex + 1) } : {}),
     },
-    measurements,
-    spans,
+    measurements: isPrimary ? measurements : {},
+    spans: batchSpans,
     extra: {
       test_file_path: mirroredScenarioAttributes.test_file_path,
       recording_url: mirroredScenarioAttributes.recording_url,
       github_job_url: mirroredScenarioAttributes.github_job_url,
       github_job_name: mirroredScenarioAttributes.github_job_name,
       test_tags: options.tags,
-      api_calls_summary: summary,
+      ...(isPrimary
+        ? {
+            api_calls_summary: useCompactExtra
+              ? compactSummaryForExtra
+              : summary,
+          }
+        : {}),
       sentry_project_id: parsedDsn.projectId,
     },
-  };
-
-  return sendTransaction({
-    parsedDsn,
-    eventId,
-    payload,
-    label: `API calls summary for scenario "${options.testTitle}"`,
-    successDetail:
-      summary.status === 'captured'
-        ? `${summary.total} requests`
-        : 'a capture error',
   });
+
+  // Pack all blueprints into transactions staying strictly under Sentry's
+  // per-transaction span and byte limits (measured on the exact serialized
+  // envelope). Small scenarios that fit in one transaction are sent as-is.
+  // Larger scenarios send a tiny dedicated Batch 1 containing only the
+  // scenario totals/measurements (so totals are never dropped as too_large),
+  // followed by detail-only batches (api_summary_batch=2..N).
+  const batches: {
+    eventId: string;
+    transactionSpanId: string;
+    spans: MaterializedSpan[];
+    isPrimary: boolean;
+    useCompactExtra: boolean;
+  }[] = [];
+
+  const measureExactEnvelopeBytes = (
+    eventId: string,
+    payload: Record<string, unknown>,
+  ): number =>
+    Buffer.byteLength(
+      buildTransactionEnvelope(parsedDsn.dsn, eventId, payload),
+      'utf8',
+    );
+
+  const singleFitsSpanCap =
+    primaryBlueprints.length + detailBlueprints.length <=
+    MAX_SPANS_PER_TRANSACTION;
+  let sentAsSingle = false;
+
+  if (singleFitsSpanCap) {
+    const eventId = createHexId(32);
+    const transactionSpanId = createHexId(16);
+    const allSpans = [
+      ...primaryBlueprints.map((bp) => materializeSpan(bp, transactionSpanId)),
+      ...detailBlueprints.map((bp) => materializeSpan(bp, transactionSpanId)),
+    ];
+    const singlePayload = buildPayload(
+      eventId,
+      transactionSpanId,
+      allSpans,
+      true,
+      false,
+      0,
+      false,
+    );
+    if (
+      measureExactEnvelopeBytes(eventId, singlePayload) <= MAX_ENVELOPE_BYTES
+    ) {
+      batches.push({
+        eventId,
+        transactionSpanId,
+        spans: allSpans,
+        isPrimary: true,
+        useCompactExtra: false,
+      });
+      sentAsSingle = true;
+    }
+  }
+
+  if (!sentAsSingle) {
+    // Dedicated small Batch 1: only totals span + measurements + compact extra.
+    const primaryEventId = createHexId(32);
+    const primaryTransactionSpanId = createHexId(16);
+    batches.push({
+      eventId: primaryEventId,
+      transactionSpanId: primaryTransactionSpanId,
+      spans: primaryBlueprints.map((bp) =>
+        materializeSpan(bp, primaryTransactionSpanId),
+      ),
+      isPrimary: true,
+      useCompactExtra: true,
+    });
+
+    // Detail-only batches (api_summary_batch=2..N), each strictly under
+    // MAX_SPANS_PER_TRANSACTION and MAX_ENVELOPE_BYTES.
+    let detailCursor = 0;
+    for (
+      let batchIndex = 1;
+      detailCursor < detailBlueprints.length;
+      batchIndex++
+    ) {
+      const eventId = createHexId(32);
+      const transactionSpanId = createHexId(16);
+      const batchSpans: MaterializedSpan[] = [];
+      const baseBytes = measureExactEnvelopeBytes(
+        eventId,
+        buildPayload(
+          eventId,
+          transactionSpanId,
+          batchSpans,
+          false,
+          true,
+          batchIndex,
+          true,
+        ),
+      );
+      let currentBytes = baseBytes;
+
+      while (
+        detailCursor < detailBlueprints.length &&
+        batchSpans.length < MAX_SPANS_PER_TRANSACTION
+      ) {
+        const nextSpan = materializeSpan(
+          detailBlueprints[detailCursor],
+          transactionSpanId,
+        );
+        const nextSpanBytes =
+          Buffer.byteLength(JSON.stringify(nextSpan), 'utf8') +
+          (batchSpans.length > 0 ? 1 : 0);
+        if (
+          batchSpans.length > 0 &&
+          currentBytes + nextSpanBytes > MAX_ENVELOPE_BYTES
+        ) {
+          break;
+        }
+        batchSpans.push(nextSpan);
+        currentBytes += nextSpanBytes;
+        detailCursor += 1;
+      }
+
+      batches.push({
+        eventId,
+        transactionSpanId,
+        spans: batchSpans,
+        isPrimary: false,
+        useCompactExtra: true,
+      });
+    }
+  }
+
+  const isBatched = batches.length > 1;
+  const totalSpans = batches.reduce((acc, b) => acc + b.spans.length, 0);
+  if (isBatched) {
+    logger.info(
+      `Publishing API calls summary for "${options.testTitle}" in ${batches.length} batches (${totalSpans} total spans).`,
+    );
+  }
+
+  let failedBatches = 0;
+  for (let i = 0; i < batches.length; i++) {
+    const batch = batches[i];
+    const payload = buildPayload(
+      batch.eventId,
+      batch.transactionSpanId,
+      batch.spans,
+      batch.isPrimary,
+      batch.useCompactExtra,
+      i,
+      isBatched,
+    );
+    const batchSuffix = isBatched ? ` (batch ${i + 1}/${batches.length})` : '';
+    const sent = await sendTransaction({
+      parsedDsn,
+      eventId: batch.eventId,
+      payload,
+      label: `API calls summary for scenario "${options.testTitle}"${batchSuffix}`,
+      successDetail:
+        summary.status === 'captured'
+          ? `${summary.total} requests, ${batch.spans.length} spans`
+          : 'a capture error',
+    });
+    if (!sent) {
+      failedBatches += 1;
+    }
+  }
+
+  if (failedBatches > 0) {
+    logger.warn(
+      `Failed to upload ${failedBatches}/${batches.length} API calls summary batch(es) to Sentry for "${options.testTitle}".`,
+    );
+  }
+
+  return failedBatches === 0;
 }

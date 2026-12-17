@@ -4,4 +4,6 @@ export const KalshiUserDebugTestIds = {
   PROFILE_ID: 'user-debug-profile-id',
   VENUE_STATE: 'user-debug-venue-state',
   KYC_STEP: 'user-debug-kyc-step',
+  STEP_UP: 'user-debug-kalshi-step-up',
+  STEP_UP_STATUS: 'user-debug-kalshi-step-up-status',
 } as const;

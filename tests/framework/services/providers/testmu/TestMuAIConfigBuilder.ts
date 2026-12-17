@@ -88,6 +88,8 @@ export class TestMuAIConfigBuilder {
           : ' (availability regex)'),
     );
 
+    const networkEnabled = runtimeEnv.TESTMU_NETWORK_LOGS === 'true';
+
     const ltOptions = {
       w3c: true,
       platformName,
@@ -105,7 +107,10 @@ export class TestMuAIConfigBuilder {
       queueTimeout: 600,
       video: true,
       devicelog: true,
-      network: runtimeEnv.TESTMU_NETWORK_LOGS === 'true',
+      network: networkEnabled,
+      ...(networkEnabled
+        ? { networkLogsOptions: { captureContent: false } }
+        : {}),
       appProfiling: true,
       'appium:settings[actionAcknowledgmentTimeout]': 3000,
       'appium:ignoreUnimportantViews': true,
