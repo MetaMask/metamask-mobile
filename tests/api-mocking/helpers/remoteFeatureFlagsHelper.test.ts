@@ -105,23 +105,29 @@ describe('Remote Feature Flags Helper', () => {
       });
     });
 
-    it('pins Social V1 bundle to control and lets a test override win', () => {
+    it('pins the Social kill switch off and lets a test override win', () => {
       const defaultResponse = createRemoteFeatureFlagsMock().response as Record<
         string,
         unknown
       >[];
       const overrideResponse = createRemoteFeatureFlagsMock({
-        socialAiTSA1122AbtestSocialBundleV1: 'treatment',
+        aiSocialLeaderboardEnabled: { enabled: true, minimumVersion: '0.0.0' },
       }).response as Record<string, unknown>[];
       const flagByName = (response: Record<string, unknown>[], name: string) =>
         response.find((obj) => name in obj)?.[name];
 
+      expect(flagByName(defaultResponse, 'aiSocialLeaderboardEnabled')).toEqual(
+        {
+          enabled: false,
+          minimumVersion: '0.0.0',
+        },
+      );
       expect(
-        flagByName(defaultResponse, 'socialAiTSA1122AbtestSocialBundleV1'),
-      ).toBe('control');
-      expect(
-        flagByName(overrideResponse, 'socialAiTSA1122AbtestSocialBundleV1'),
-      ).toBe('treatment');
+        flagByName(overrideResponse, 'aiSocialLeaderboardEnabled'),
+      ).toEqual({
+        enabled: true,
+        minimumVersion: '0.0.0',
+      });
     });
 
     it('pins homeInterimHeaderNavBar off so floating tab bar does not hide trade-tab-bar-item-icon-container', () => {

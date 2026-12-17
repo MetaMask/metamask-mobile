@@ -10,6 +10,8 @@ import connectWithWC from '../handlers/connectWithWC';
 import parseDeeplink from './parseDeeplink';
 import handleEthereumUrl from '../handlers/handleEthereumUrl';
 import handleSolanaUrl from '../handlers/handleSolanaUrl';
+import { handleWalletActivityPush } from '../handlers/intent/handleActivityDetailsUrl';
+import AppConstants from '../../AppConstants';
 import type { DeeplinkIntent } from '../types/DeeplinkIntent';
 import {
   cancelDeeplinkProcessedTrace,
@@ -25,6 +27,7 @@ jest.mock('../handlers/handleUniversalLink');
 jest.mock('../handlers/connectWithWC');
 jest.mock('../handlers/handleEthereumUrl');
 jest.mock('../handlers/handleSolanaUrl');
+jest.mock('../handlers/intent/handleActivityDetailsUrl');
 jest.mock('../../Performance/DeeplinkPerformance');
 jest.mock('../../../../locales/i18n', () => ({
   strings: jest.fn((key) => key),
@@ -526,6 +529,89 @@ describe('parseDeeplink', () => {
         seam: 'handler_finished',
         traceToken: null,
       });
+    });
+  });
+
+  describe('wallet_activity push-only activity-details route', () => {
+    const activityDetailsQuery =
+      '?chainId=eip155%3A137&txHash=0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&accountAddress=0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    const pushUrl = `metamask://activity-details${activityDetailsQuery}`;
+    const mockHandleWalletActivityPush = jest.mocked(handleWalletActivityPush);
+    const sampleIntent: DeeplinkIntent = {
+      target: {
+        type: 'main-stack',
+        routeName: 'ActivityDetails',
+        params: {
+          chainId: 'eip155:137',
+          txIdentifier:
+            '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        },
+      },
+    };
+
+    it('delegates push-origin metamask://activity-details to handleWalletActivityPush in execute mode', async () => {
+      mockHandleWalletActivityPush.mockReturnValueOnce(true);
+
+      const result = await parseDeeplink({
+        deeplinkManager: instance,
+        url: pushUrl,
+        origin: AppConstants.DEEPLINKS.ORIGIN_PUSH_NOTIFICATION,
+        onHandled: mockOnHandled,
+        processedTraceToken: 9,
+      });
+
+      expect(result).toBe(true);
+      expect(mockHandleWalletActivityPush).toHaveBeenCalledWith({
+        activityDetailsPath: activityDetailsQuery,
+        mode: 'execute',
+        handled: expect.any(Function),
+        processedTraceToken: 9,
+      });
+      expect(mockHandleUniversalLinks).not.toHaveBeenCalled();
+    });
+
+    it('delegates push-origin metamask://activity-details to handleWalletActivityPush in resolve mode', async () => {
+      mockHandleWalletActivityPush.mockReturnValueOnce(sampleIntent);
+
+      const result = await parseDeeplink({
+        deeplinkManager: instance,
+        url: pushUrl,
+        origin: AppConstants.DEEPLINKS.ORIGIN_PUSH_NOTIFICATION,
+        onHandled: mockOnHandled,
+        mode: 'resolve',
+        processedTraceToken: 11,
+      });
+
+      expect(result).toBe(sampleIntent);
+      expect(mockHandleWalletActivityPush).toHaveBeenCalledWith({
+        activityDetailsPath: activityDetailsQuery,
+        mode: 'resolve',
+        handled: expect.any(Function),
+        processedTraceToken: 11,
+      });
+      expect(mockHandleUniversalLinks).not.toHaveBeenCalled();
+    });
+
+    it('does not intercept metamask://activity-details from non-push origins', async () => {
+      await parseDeeplink({
+        deeplinkManager: instance,
+        url: pushUrl,
+        origin: AppConstants.DEEPLINKS.ORIGIN_DEEPLINK,
+      });
+
+      expect(mockHandleWalletActivityPush).not.toHaveBeenCalled();
+      expect(mockHandleUniversalLinks).toHaveBeenCalled();
+    });
+
+    it('does not intercept https activity-details universal links from push origin', async () => {
+      await parseDeeplink({
+        deeplinkManager: instance,
+        url: `https://link.metamask.io/activity-details${activityDetailsQuery}`,
+        origin: AppConstants.DEEPLINKS.ORIGIN_PUSH_NOTIFICATION,
+      });
+
+      expect(mockHandleWalletActivityPush).not.toHaveBeenCalled();
+      expect(mockHandleUniversalLinks).toHaveBeenCalled();
     });
   });
 });

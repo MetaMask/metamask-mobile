@@ -1,7 +1,4 @@
-import {
-  TEST_VENUE_PROFILE_RAW,
-  TEST_VENUE_REVOKED_RAW,
-} from '../../../../../tests/fixtures/predict/venueProfiles';
+import { TEST_VENUE_PROFILE_RAW } from '../../../../../tests/fixtures/predict/venueProfiles';
 import {
   readAllowed,
   validateSigningProfile,
@@ -24,12 +21,9 @@ const profile: SigningProfile = {
 };
 
 describe('profile fixture bytes', () => {
-  it('hashes the exact profile and revocation bytes', () => {
+  it('hashes the exact profile bytes', () => {
     expect(venueProfileSha256(TEST_VENUE_PROFILE_RAW)).toBe(
       'aCy-mcVXsZiOK5q4dei4zgDi3j3asmeGF206uKL6D9A',
-    );
-    expect(venueProfileSha256(TEST_VENUE_REVOKED_RAW)).toBe(
-      '4EweD2YzjdLeiNZKXkRRvUiMNdkJZNVzQFRdBEiQHrs',
     );
   });
 });

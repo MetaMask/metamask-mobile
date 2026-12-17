@@ -1,5 +1,5 @@
 import Routes from '../../../../../constants/navigation/Routes';
-import { selectHasSocialV1Access } from '../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../../selectors/profileController';
 import { navigateToSocialOnboarding } from '../../../../../components/Views/SocialLeaderboard/ProfileOnboarding/navigateToSocialOnboarding';
 import { setPendingSocialEntry } from '../../../../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
@@ -13,9 +13,12 @@ jest.mock('../../../../NavigationService', () => ({
 jest.mock('../../../../redux', () => ({
   store: { getState: jest.fn() },
 }));
-jest.mock('../../../../../selectors/featureFlagController/socialV1', () => ({
-  selectHasSocialV1Access: jest.fn(),
-}));
+jest.mock(
+  '../../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: jest.fn(),
+  }),
+);
 jest.mock('../../../../../selectors/profileController', () => ({
   selectProfileControllerLinkedEvmAddress: jest.fn(),
 }));
@@ -39,7 +42,7 @@ const navigate = jest.mocked(NavigationService.navigation.navigate);
 describe('handleSocialPostPageUrl', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(selectHasSocialV1Access).mockReturnValue(true);
+    jest.mocked(selectSocialLeaderboardEnabled).mockReturnValue(true);
     jest
       .mocked(selectProfileControllerLinkedEvmAddress)
       .mockReturnValue('0x1111111111111111111111111111111111111111');
@@ -116,7 +119,7 @@ describe('handleSocialPostPageUrl', () => {
   });
 
   it('falls back to Social home without Social V1 access', () => {
-    jest.mocked(selectHasSocialV1Access).mockReturnValue(false);
+    jest.mocked(selectSocialLeaderboardEnabled).mockReturnValue(false);
 
     handleSocialPostPageUrl({ actionPath });
 

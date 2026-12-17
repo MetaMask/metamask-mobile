@@ -36,7 +36,7 @@ import type { AppNavigationProp } from '../../../../../../core/NavigationService
 import { strings } from '../../../../../../../locales/i18n';
 import RewardsErrorBanner from '../../RewardsErrorBanner';
 import { useEarningsSummary } from '../../../hooks/useEarningsSummary';
-import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
 import {
   earnedByOthersLifetime,
   selfEarnedLifetime,
@@ -234,7 +234,7 @@ const EarningsTab: React.FC<EarningsTabProps> = ({ profileId, persona }) => {
   const localizedText = useSelector((state: RootState) =>
     selectReferralMeLocalizedText(state, profileId),
   );
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const roles = useSelector(
     (state: RootState) => selectReferralMeEntry(state, profileId)?.data?.roles,
   );

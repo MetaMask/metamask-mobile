@@ -20,7 +20,7 @@ import type { BridgeToken } from '../../types';
 import type { RootState } from '../../../../../reducers';
 import { useABTest } from '../../../../../hooks';
 import { KnownCaipNamespace } from '@metamask/utils';
-import { selectIsSocialV1Enabled } from '../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../../selectors/profileController';
 
 const WALLET_ADDRESS = '0x1234567890123456789012345678901234567890';
@@ -120,12 +120,15 @@ jest.mock(
   }),
 );
 
-jest.mock('../../../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual(
-    '../../../../../selectors/featureFlagController/socialV1',
-  ),
-  selectIsSocialV1Enabled: jest.fn(),
-}));
+jest.mock(
+  '../../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    ...jest.requireActual(
+      '../../../../../selectors/featureFlagController/socialLeaderboard',
+    ),
+    selectSocialLeaderboardEnabled: jest.fn(),
+  }),
+);
 
 jest.mock('../../../../../selectors/profileController', () => ({
   ...jest.requireActual('../../../../../selectors/profileController'),
@@ -146,7 +149,7 @@ describe('useBridgeConfirm', () => {
     jest.mocked(isHardwareAccount).mockReturnValue(false);
     mockResolvePostTradePrompt.mockReturnValue({ kind: 'none' });
     mockIsQuoteTokenListLoaded.mockReturnValue(true);
-    jest.mocked(selectIsSocialV1Enabled).mockReturnValue(false);
+    jest.mocked(selectSocialLeaderboardEnabled).mockReturnValue(false);
     jest.mocked(selectProfileControllerLinkedEvmAddress).mockReturnValue(null);
     mockSubmitBridgeTx.mockResolvedValue({
       id: 'tx-meta-id',
@@ -821,7 +824,7 @@ describe('useBridgeConfirm', () => {
     });
 
     it('prefetches the quote-token list when social is on and a profile is linked', () => {
-      jest.mocked(selectIsSocialV1Enabled).mockReturnValue(true);
+      jest.mocked(selectSocialLeaderboardEnabled).mockReturnValue(true);
       jest
         .mocked(selectProfileControllerLinkedEvmAddress)
         .mockReturnValue(WALLET_ADDRESS);
@@ -837,7 +840,9 @@ describe('useBridgeConfirm', () => {
     ])(
       'does not prefetch the quote-token list when %s',
       (_label, isSocialV1Enabled, linkedEvmAddress) => {
-        jest.mocked(selectIsSocialV1Enabled).mockReturnValue(isSocialV1Enabled);
+        jest
+          .mocked(selectSocialLeaderboardEnabled)
+          .mockReturnValue(isSocialV1Enabled);
         jest
           .mocked(selectProfileControllerLinkedEvmAddress)
           .mockReturnValue(linkedEvmAddress);
