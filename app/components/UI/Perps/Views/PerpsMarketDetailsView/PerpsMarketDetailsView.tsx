@@ -119,6 +119,7 @@ import PerpsPostToFeedButton from '../../components/PerpsPostToFeedButton';
 import { usePerpsSocialEnabled } from '../../hooks/usePerpsSocialEnabled';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import { usePerpsTradeVenue } from '../../hooks/usePerpsTradeVenue';
+import { usePerpsMarketRoute } from '../../hooks/usePerpsMarketRoute';
 import PerpsTradeOnRow from '../../components/PerpsTradeOnSheet/PerpsTradeOnRow';
 import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSheet';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
@@ -179,10 +180,7 @@ import {
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsRecordMarketViewed } from '../../hooks/usePerpsRecordMarketViewed';
 import { usePerpsChartInteractions } from '../../hooks/usePerpsChartInteractions';
-import {
-  usePerpsMarkets,
-  type PerpsMarketRow,
-} from '../../hooks/usePerpsMarkets';
+import { type PerpsMarketRow } from '../../hooks/usePerpsMarkets';
 import { usePerpsMarketStats } from '../../hooks/usePerpsMarketStats';
 import { usePerpsMarketContext } from '../../hooks/usePerpsMarketContext';
 import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
@@ -228,7 +226,6 @@ import { selectMarketInsightsPerpsEnabled } from '../../../../../selectors/featu
 import {
   selectPerpsDefaultProvider,
   selectPerpsEligibility,
-  selectPerpsProvider,
 } from '../../selectors/perpsController';
 import { useComplianceGate } from '../../../Compliance';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
@@ -381,7 +378,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     analyticsContext,
   } = route.params || {};
   const { track } = usePerpsEventTracking();
-  const activeProvider = useSelector(selectPerpsProvider);
   // The saved default drives the sheet's Default tag and per-order resolution.
   const defaultProvider =
     useSelector(selectPerpsDefaultProvider) ?? PROVIDER_CONFIG.DefaultProvider;
@@ -394,41 +390,14 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Get full market data from stream to ensure all fields (including maxLeverage) are available
   // This handles cases where navigation passes minimal market data (e.g., from Recent Activity)
   // Skip fetching if routeMarket has a formatted maxLeverage, unless it is HIP-3 without marketType.
-  const hasFormattedMaxLeverage =
-    typeof routeMarket?.maxLeverage === 'string' &&
-    routeMarket.maxLeverage.endsWith('x');
-  const needsEnrichment =
-    !hasFormattedMaxLeverage ||
-    (Boolean(routeMarket?.marketSource) && !routeMarket?.marketType);
   const needsMarketsForRelated =
     isRelatedMarketsEnabled && hasRelatedMarketsCategory(routeMarket);
-  const { markets } = usePerpsMarkets({
-    fullCatalog: true,
-    skipInitialFetch: !needsEnrichment && !needsMarketsForRelated,
+  // The route exchange (a "Trade on" pick) picks the venue through
+  // `usePerpsTradeVenue`; it never changes which market this screen is on.
+  const { identity: rowMarket, markets } = usePerpsMarketRoute({
+    routeMarket,
+    alsoFetchCatalog: needsMarketsForRelated,
   });
-  const rowMarket = useMemo(() => {
-    // If route market already has all required fields, use it directly
-    if (!needsEnrichment) return routeMarket;
-
-    const defaultCandidateProvider =
-      activeProvider !== undefined &&
-      activeProvider !== PROVIDER_CONFIG.AggregatedProvider
-        ? activeProvider
-        : PROVIDER_CONFIG.DefaultProvider;
-    const preferredProvider =
-      routeMarket?.providerId ?? defaultCandidateProvider;
-    // Case-insensitive: deeplinks can carry a differently cased symbol
-    // (e.g. 'KPEPE' for 'kPEPE') when the canonical lookup was unavailable.
-    const routeSymbol = routeMarket?.symbol?.toLowerCase();
-    const fullMarket = markets.find(
-      (candidate) =>
-        candidate.symbol.toLowerCase() === routeSymbol &&
-        (candidate.providerId ?? defaultCandidateProvider) ===
-          preferredProvider,
-    );
-
-    return fullMarket ?? routeMarket;
-  }, [activeProvider, markets, routeMarket, needsEnrichment]);
 
   // Per-order venue state never switches the global provider or saved default.
   const {
@@ -436,7 +405,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     tradeVenueId,
     selectedVenueMarket,
     isSelectorVisible,
-    selectVenue,
     orderProviderId,
   } = usePerpsTradeVenue({ routeMarket, routeProviderId });
 
@@ -498,7 +466,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   }, [rowMarket?.symbol, routeMarket?.symbol, track, tradeVenueId]);
   const handleTradeOnSelect = useCallback(
     (providerId: PerpsProviderType) => {
-      selectVenue(providerId);
+      // The route holds the pick, so it survives a Lite/Pro switch, which
+      // remounts this screen.
+      navigation.setParams({ providerId });
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
           PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
@@ -506,7 +476,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol,
       });
     },
-    [rowMarket?.symbol, selectVenue, track],
+    [navigation, rowMarket?.symbol, track],
   );
   const handleViewOtherExchangePosition = useCallback(() => {
     if (!otherVenueMarket?.providerId) return;
