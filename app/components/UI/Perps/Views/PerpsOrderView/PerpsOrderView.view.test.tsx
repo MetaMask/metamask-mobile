@@ -2011,6 +2011,7 @@ describe('PerpsOrderView', () => {
       const unwire = wirePerpsControllerForStore(store);
 
       try {
+        await waitForDeferredOrderData();
         emitEthPrice(stream, '2', String(price));
         // The header can paint a cached mid before order sizing has a price.
         // The coin subtitle appears only once that price can project USD, which
@@ -2464,11 +2465,9 @@ describe('PerpsOrderView', () => {
       );
     };
 
-    it('keeps the Pay amount through in-band mark ticks and writes a new one on a real change', async () => {
+    it('keeps the Pay amount through in-band mark ticks', async () => {
       // Arrange
-      const { payAmountWrites, writtenUsd, emitTick } =
-        await renderPayAmountOrder();
-      const quotedUsd = writtenUsd().at(-1) ?? 0;
+      const { payAmountWrites, emitTick } = await renderPayAmountOrder();
       const writesAfterQuote = payAmountWrites.mock.calls.length;
 
       // Act: mark ticks that move the required deposit by a few cents
@@ -2478,10 +2477,17 @@ describe('PerpsOrderView', () => {
 
       // Assert: no new Pay amount
       expect(payAmountWrites.mock.calls.length).toBe(writesAfterQuote);
+    });
 
-      // Act: Pay returns an executable quote, then the mark drops
-      publishPayQuote(quotedUsd, 0);
+    it('keeps a covering Pay quote after a mark drop', async () => {
+      // Arrange: Pay returns an executable quote for the written amount
+      const { payAmountWrites, writtenUsd, emitTick } =
+        await renderPayAmountOrder();
+      const writesAfterQuote = payAmountWrites.mock.calls.length;
+      publishPayQuote(writtenUsd().at(-1) ?? 0, 0);
       await waitForEnabledPlaceOrderButton();
+
+      // Act: the mark drops
       await emitTick('2450');
 
       // Assert: the covering quote stays, and the order stays placeable
@@ -2489,6 +2495,12 @@ describe('PerpsOrderView', () => {
       expect(
         screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
       ).not.toBeDisabled();
+    });
+
+    it('writes a larger Pay amount when the mark rises past the quote', async () => {
+      // Arrange
+      const { writtenUsd, emitTick } = await renderPayAmountOrder();
+      const quotedUsd = writtenUsd().at(-1) ?? 0;
 
       // Act: the mark rises past what the quoted amount covers
       await emitTick('2600');
@@ -2497,9 +2509,12 @@ describe('PerpsOrderView', () => {
       await waitFor(() => {
         expect(writtenUsd().at(-1)).toBeGreaterThan(quotedUsd);
       });
-      const risenUsd = writtenUsd().at(-1) ?? 0;
+    });
 
-      // Act: the user commits a $60 size on the keypad
+    it('writes a smaller Pay amount for a smaller committed size', async () => {
+      // Arrange
+      const { writtenUsd } = await renderPayAmountOrder();
+      const quotedUsd = writtenUsd().at(-1) ?? 0;
       await waitFor(() => {
         expect(
           screen.queryByTestId(
@@ -2507,11 +2522,13 @@ describe('PerpsOrderView', () => {
           ),
         ).toBeNull();
       });
+
+      // Act: the user commits a $60 size on the keypad
       await commitSixtyDollarSize();
 
       // Assert: the smaller size writes a smaller Pay amount
       await waitFor(() => {
-        expect(writtenUsd().at(-1)).toBeLessThan(risenUsd * 0.7);
+        expect(writtenUsd().at(-1)).toBeLessThan(quotedUsd * 0.7);
       });
     });
 

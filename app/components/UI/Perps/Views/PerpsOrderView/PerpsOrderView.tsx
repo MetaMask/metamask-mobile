@@ -1088,7 +1088,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // Once Pay reports the headroom as unfunded on settled totals newer than the
   // ones seen when this amount was written, quote the exact deposit for these
   // inputs, and drop a rejected quote so a lower deposit can be retried. This
-  // compares totals objects; it does not match a result to a request ID.
+  // compares totals objects; it does not match a result to a request ID. A new
+  // amount or pay token takes the totals of that moment as its baseline, so the
+  // previous token's settled totals cannot reject the new quote.
   // Limit and trigger orders keep the exact required deposit.
   const payQuoteInputsKey = [
     orderForm.amount,
@@ -1100,6 +1102,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     inputsKey: '',
     amount: '',
     isExact: false,
+    payTokenIdentity,
     payTotalsAtRequest: payTotals,
   });
   const isSamePayQuoteInputs = payQuote.inputsKey === payQuoteInputsKey;
@@ -1131,8 +1134,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       inputsKey: payQuoteInputsKey,
       amount: quotedDepositAmount,
       isExact: isPayQuoteExact,
+      payTokenIdentity,
       payTotalsAtRequest:
-        payQuote.amount === quotedDepositAmount
+        payQuote.amount === quotedDepositAmount &&
+        payQuote.payTokenIdentity === payTokenIdentity
           ? payQuote.payTotalsAtRequest
           : payTotals,
     });
