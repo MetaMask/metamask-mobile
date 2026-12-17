@@ -25,6 +25,7 @@ import {
   findWinnerMarketQuotes,
   getEventGame,
   getGameMoneylineMarkets,
+  isTennisEvent,
 } from '../../events/game';
 import { useEvent } from '../../hooks/useEvent';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
@@ -48,6 +49,7 @@ import {
   GameEventHeader,
   StandardEventHeader,
 } from './internal/EventHeaders';
+import { TennisEventHeader } from './internal/TennisEventHeader';
 import RulesBottomSheet from './internal/RulesBottomSheet';
 import { EventMarketList } from './internal/EventMarketList';
 import { EventScreenChrome } from './internal/EventScreenChrome';
@@ -159,8 +161,19 @@ const areEventLoadedHeaderPropsEqual = (
   previous.topChartMarkets === next.topChartMarkets &&
   previous.event.venueId === next.event.venueId &&
   previous.event.startsAt === next.event.startsAt &&
+  previous.event.sports?.sport.id === next.event.sports?.sport.id &&
+  previous.event.sports?.competition?.label ===
+    next.event.sports?.competition?.label &&
   getEventGame(previous.event) === getEventGame(next.event) &&
   previous.event.markets.length > 1 === next.event.markets.length > 1;
+
+/** The Game header for the Event's sport: the tennis scoreboard or Teams. */
+const MatchHeader = ({ event }: { event: PredictEvent }): React.ReactElement =>
+  isTennisEvent(event) ? (
+    <TennisEventHeader event={event} />
+  ) : (
+    <GameEventHeader event={event} />
+  );
 
 const EventLoadedHeader = React.memo(
   ({
@@ -217,7 +230,7 @@ const EventLoadedHeader = React.memo(
 
     return (
       <Box>
-        {game ? <GameEventHeader event={event} /> : null}
+        {game ? <MatchHeader event={event} /> : null}
         {marketHistory ? (
           <Box className="mb-6 mt-4">{marketHistory}</Box>
         ) : null}

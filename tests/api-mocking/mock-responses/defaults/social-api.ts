@@ -90,6 +90,10 @@ const EMPTY_FEED: FeedResponse = {
 
 /** No holders for the token (`GET /api/v1/positions/:assetId`), and no next page. */
 const NO_TOKEN_HOLDERS = { items: [], pagination: { hasMore: false } };
+const NO_FOLLOWING_TOKEN_POSITIONS = {
+  items: [],
+  pagination: { hasMore: false },
+};
 
 /** No quote tokens, so no asset qualifies for a post-trade share. */
 const NO_QUOTE_TOKENS: QuoteTokensResponse = { natives: [], stablecoins: [] };
@@ -190,6 +194,13 @@ export const SOCIAL_API_MOCKS: MockEventsObject = {
       ),
       responseCode: 200,
       response: NO_TOKEN_HOLDERS,
+    },
+    {
+      urlEndpoint: new RegExp(
+        `^${SOCIAL_HOST}\\/api\\/v1\\/positions\\/[^/?]+\\/followed-by-me(?:\\?.*)?$`,
+      ),
+      responseCode: 200,
+      response: NO_FOLLOWING_TOKEN_POSITIONS,
     },
   ],
 };

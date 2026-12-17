@@ -29,6 +29,9 @@ export const MOCK_PRO_HUB_STATS: ProHubStats = {
   musdBackRate: 3,
 };
 
+/** mUSD cashback rate label for Pro Hub screens, for example `3%`. */
+export const MUSD_BACK_RATE_LABEL = `${MOCK_PRO_HUB_STATS.musdBackRate}%`;
+
 // TODO: replace with real data once the membership endpoint reports savings
 // by product. Money comes from the live interest query and Card from Rewards.
 export const MOCK_BENEFIT_EARNINGS = {

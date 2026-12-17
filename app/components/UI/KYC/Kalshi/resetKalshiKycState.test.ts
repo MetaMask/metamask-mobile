@@ -1,0 +1,53 @@
+import {
+  getKalshiEmailCodeSentAt,
+  markKalshiEmailCodeSent,
+} from './kalshiEmailCodeSent';
+import { resetKalshiKycState } from './resetKalshiKycState';
+
+const mockReset = jest.fn();
+
+jest.mock('../../../../core/Engine', () => ({
+  context: {
+    VendorOnboardingController: {
+      reset: (...args: unknown[]) => mockReset(...args),
+    },
+  },
+}));
+
+describe('resetKalshiKycState', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockReset.mockReset();
+  });
+
+  it('resets the Kalshi vendor and forgets the email code timestamp', () => {
+    markKalshiEmailCodeSent(1_000);
+
+    resetKalshiKycState();
+
+    expect({
+      resetCalls: mockReset.mock.calls,
+      emailCodeSentAt: getKalshiEmailCodeSentAt(),
+    }).toMatchInlineSnapshot(`
+{
+  "emailCodeSentAt": undefined,
+  "resetCalls": [
+    [
+      {
+        "vendor": "kalshi",
+      },
+    ],
+  ],
+}
+`);
+  });
+
+  it('propagates a failing controller reset so the caller can log it', () => {
+    mockReset.mockImplementation(() => {
+      throw new Error('reset failed');
+    });
+
+    expect(() => resetKalshiKycState()).toThrow('reset failed');
+    expect(mockReset).toHaveBeenCalledTimes(1);
+  });
+});
