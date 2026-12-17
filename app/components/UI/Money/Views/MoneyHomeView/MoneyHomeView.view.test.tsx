@@ -245,7 +245,7 @@ describeForPlatforms('MoneyHomeView 2-step verification', () => {
       MoneyAccountLifecycleController: {
         startMigration: async () => new Promise(() => undefined),
         refresh: async () => undefined,
-        state: { moneyAccounts: {} },
+        state: { moneyAccountLifecycles: {} },
       },
     });
     act(() => {

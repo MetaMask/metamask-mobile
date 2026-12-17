@@ -53,12 +53,12 @@ const listeners = new Set<() => void>();
 
 const isAnyMoneyAccountMigrating = () =>
   Object.values(
-    Engine.context.MoneyAccountLifecycleController.state.moneyAccounts,
+    Engine.context.MoneyAccountLifecycleController.state.moneyAccountLifecycles,
   ).some((lifecycle) => lifecycle.type === 'migrating');
 
 const hasMigratedMoneyAccount = () =>
   Object.values(
-    Engine.context.MoneyAccountLifecycleController.state.moneyAccounts,
+    Engine.context.MoneyAccountLifecycleController.state.moneyAccountLifecycles,
   ).some((lifecycle) => lifecycle.type === 'mfa');
 
 const hasUnfinishedBindingMigrations = (): boolean =>

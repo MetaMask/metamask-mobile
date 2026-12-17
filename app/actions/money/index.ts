@@ -73,7 +73,8 @@ function readUpgradeOutcome(address: Hex): {
   const accountKey = address.toLowerCase() as Hex;
   return {
     lifecycle:
-      MoneyAccountLifecycleController.state.moneyAccounts[accountKey]?.type,
+      MoneyAccountLifecycleController.state.moneyAccountLifecycles[accountKey]
+        ?.type,
     upgraded: Boolean(
       MoneyAccountUpgradeController.state.upgradedAccounts[accountKey],
     ),

@@ -10944,9 +10944,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/money-account-lifecycle-controller@npm:^2.0.0":
-  version: 2.0.0
-  resolution: "@metamask/money-account-lifecycle-controller@npm:2.0.0"
+"@metamask/money-account-lifecycle-controller@npm:^3.0.1":
+  version: 3.0.1
+  resolution: "@metamask/money-account-lifecycle-controller@npm:3.0.1"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/chomp-api-service": "npm:^8.0.0"
@@ -10955,12 +10955,12 @@ __metadata:
     "@metamask/money-account-controller": "npm:^3.0.1"
     "@metamask/money-account-upgrade-controller": "npm:^8.0.0"
     "@metamask/money-account-utils": "npm:^2.3.0"
-    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/remote-feature-flag-controller": "npm:^7.1.0"
     "@metamask/utils": "npm:^12.1.0"
     "@noble/hashes": "npm:^1.8.0"
     fast-deep-equal: "npm:^3.1.3"
     reselect: "npm:^5.3.0"
-  checksum: 10/ea2a688e31fc10d4de51bce205a06870bfc29c40bda3a56beaa56e3eced8d3ca020b85f04dd098a0e2d6cbb33422800aa17c3ee057dd2091af04b5cbaa211405
+  checksum: 10/87350ccd727d5d5b4e8523fb9974fb385404de8b692e39ca924f71bfbab085c932e8fd091a9b4c482150e3ca4787da406d21cf491819f6d3e72d907bcfe4e305
   languageName: node
   linkType: hard
 
@@ -11751,16 +11751,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/remote-feature-flag-controller@npm:^7.0.0":
-  version: 7.0.0
-  resolution: "@metamask/remote-feature-flag-controller@npm:7.0.0"
+"@metamask/remote-feature-flag-controller@npm:^7.0.0, @metamask/remote-feature-flag-controller@npm:^7.1.0":
+  version: 7.1.0
+  resolution: "@metamask/remote-feature-flag-controller@npm:7.1.0"
   dependencies:
-    "@metamask/base-controller": "npm:^10.0.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/utils": "npm:^11.12.0"
-    uuid: "npm:^8.3.2"
-  checksum: 10/facedb1fbb1a75bc4db4b4b04e124ca5df98aae31dc9a786d5bff28b1be04196a8bd37560dabcb9b3c04c8e8040cd37143156d5a2ecdcfbec00515f1416bd285
+    "@metamask/utils": "npm:^12.1.0"
+    uuid: "npm:^14.0.3"
+  checksum: 10/ab87fb3fae755926123bd83a1b62d970ee115330a5b6501fefae31a0d030eec7cd9c5c31ebc15da9a658df925f0ad3f591b6e90fe12a0d28494d5ee18c1854be
   languageName: node
   linkType: hard
 
@@ -37791,7 +37791,7 @@ __metadata:
     "@metamask/money-account-api-data-service": "npm:^2.6.0"
     "@metamask/money-account-balance-service": "npm:^3.2.3"
     "@metamask/money-account-controller": "npm:^3.0.1"
-    "@metamask/money-account-lifecycle-controller": "npm:^2.0.0"
+    "@metamask/money-account-lifecycle-controller": "npm:^3.0.1"
     "@metamask/money-account-upgrade-controller": "npm:^8.0.0"
     "@metamask/money-account-utils": "npm:^2.3.0"
     "@metamask/money-mvmt-sdk": "npm:^1.1.2"
@@ -37826,7 +37826,7 @@ __metadata:
     "@metamask/react-native-payments": "patch:@metamask/react-native-payments@npm%3A2.0.2#~/.yarn/patches/@metamask-react-native-payments-npm-2.0.2-4ddc5f9862.patch"
     "@metamask/react-native-search-api": "npm:1.0.1"
     "@metamask/react-native-webview": "npm:14.8.2"
-    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/remote-feature-flag-controller": "npm:^7.1.0"
     "@metamask/rpc-errors": "npm:^7.0.2"
     "@metamask/sample-controllers": "npm:^6.1.0"
     "@metamask/scure-bip39": "npm:^2.1.1"

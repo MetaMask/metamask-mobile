@@ -167,7 +167,7 @@ describe('useMoneyAccountTransactions', () => {
     const mfaAddress: Hex = '0x0000000000000000000000000000000000000002';
     const state = engineState([], {
       MoneyAccountLifecycleController: {
-        moneyAccounts: {
+        moneyAccountLifecycles: {
           [MONEY_ADDRESS]: {
             type: 'mfa',
             identity: {

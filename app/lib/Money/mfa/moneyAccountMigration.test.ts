@@ -40,7 +40,7 @@ jest.mock('../../../core/Engine', () => ({
       MoneyAccountLifecycleController: {
         startMigration: jest.fn(),
         refresh: jest.fn(),
-        state: { moneyAccounts: {} },
+        state: { moneyAccountLifecycles: {} },
       },
     },
   },
@@ -89,10 +89,10 @@ const mockHasUnfinishedBindingMigrations = jest.mocked(
   moneyAccountLifecycleControllerSelectors.selectHasUnfinishedBindingMigrations,
 );
 const lifecycleState = Engine.context.MoneyAccountLifecycleController.state as {
-  moneyAccounts: Record<string, { type: string }>;
+  moneyAccountLifecycles: Record<string, { type: string }>;
 };
 const setMoneyAccountType = (type: string) => {
-  lifecycleState.moneyAccounts = { '0xabc': { type } };
+  lifecycleState.moneyAccountLifecycles = { '0xabc': { type } };
 };
 
 describe('moneyAccountMigration', () => {

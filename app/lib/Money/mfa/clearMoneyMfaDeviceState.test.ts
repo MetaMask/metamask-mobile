@@ -31,7 +31,7 @@ jest.mock('../../../core/Engine', () => ({
       MoneyAccountLifecycleController: {
         startMigration: jest.fn(async () => Promise.resolve()),
         refresh: jest.fn(async () => Promise.resolve()),
-        state: { moneyAccounts: { '0xabc': { type: 'mfa' } } },
+        state: { moneyAccountLifecycles: { '0xabc': { type: 'mfa' } } },
       },
     },
   },
