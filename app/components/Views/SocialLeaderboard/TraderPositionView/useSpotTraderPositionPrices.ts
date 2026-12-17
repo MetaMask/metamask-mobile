@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import type { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import type { CaipChainId, Hex } from '@metamask/utils';
 import { handleFetch } from '@metamask/controller-utils';

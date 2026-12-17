@@ -30,6 +30,7 @@ import {
   mainNavigatorReady,
 } from '../../actions/navigation';
 import EngineService from '../../core/EngineService';
+import { startSocialSession } from '#app/core/Social';
 import { AppStateEventProcessor } from '../../core/AppStateEventListener';
 import {
   markNextParseAsUnlockSession,
@@ -89,6 +90,10 @@ jest.mock('../../core/NavigationService', () => ({
 // Mock the services
 jest.mock('../../core/EngineService', () => ({
   start: jest.fn(),
+}));
+
+jest.mock('#app/core/Social', () => ({
+  startSocialSession: jest.fn(),
 }));
 
 jest.mock(
@@ -360,7 +365,14 @@ describe('startAppServices', () => {
       .run();
 
     // Verify startup services are started without locked keychain-dependent work.
-    expect(EngineService.start).toHaveBeenCalled();
+    const viewerStart =
+      jest.mocked(startSocialSession).mock.invocationCallOrder[0];
+    expect(
+      jest.mocked(EngineService.start).mock.invocationCallOrder[0],
+    ).toBeLessThan(viewerStart);
+    expect(viewerStart).toBeLessThan(
+      jest.mocked(SharedDeeplinkManager.start).mock.invocationCallOrder[0],
+    );
     expect(AppStateEventProcessor.start).toHaveBeenCalled();
     expect(hydrateSocialTermsAcceptance).toHaveBeenCalled();
     expect(WC2Manager.init).not.toHaveBeenCalled();

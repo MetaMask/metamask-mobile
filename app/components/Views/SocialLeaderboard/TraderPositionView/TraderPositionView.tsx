@@ -97,7 +97,7 @@ import {
 import { useTraderPosition } from './hooks/useTraderPosition';
 import { useTraderProfile } from '../TraderProfileView/hooks/useTraderProfile';
 import { getPositionFlagLabelKey } from '../TraderProfileView/utils/positionFlags';
-import { resolvePositionAuthorProfileId } from '../../../../util/social/positionOwnership';
+import { resolvePositionAuthorProfileId, type Trade } from '#app/core/Social';
 import {
   buildFollowTradingTokenContext,
   getSocialEventSource,
@@ -121,7 +121,6 @@ import {
 } from '../../../UI/SocialFeed/utils/perp';
 import PerpsTradeButton from './components/PerpsTradeButton';
 import { toAssetId } from '../../../UI/Bridge/hooks/useAssetMetadata/utils';
-import type { Trade } from '@metamask/social-controllers';
 import {
   getPerpTradeFocusSpanMs,
   getTradeFocusSpanMs,
@@ -139,7 +138,6 @@ import {
   fetchPerpOgSeries,
   getEarliestTradeMs,
 } from '../navigation/socialOgImageCards';
-import { logSocialOgShare } from '../navigation/socialOgShareLog';
 
 /** The Trade CTA opens a perps market order. */
 const PERP_TRADE_GATE: SocialGate = {
@@ -319,15 +317,6 @@ const TraderPositionView = () => {
                 Date.now(),
               )
             : historicalPrices;
-          logSocialOgShare('Building trade card on the position screen', {
-            positionId: effectivePositionId,
-            isPerp: positionData.isPerp,
-            isClosed,
-            priceSource: positionData.isPerp
-              ? 'hyperliquid candles'
-              : 'on-screen chart',
-            pricePoints: prices.length,
-          });
           return buildSocialTradeOgImageRequest({
             traderId: authorProfileId,
             positionId: effectivePositionId,

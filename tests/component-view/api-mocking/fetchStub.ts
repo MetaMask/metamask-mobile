@@ -25,7 +25,14 @@ export interface FetchPathStubOptions {
   onRequest?: (request: { method: string; body: unknown; url: string }) => void;
 }
 
+type OriginResponder = (request: {
+  method: string;
+  url: string;
+  body: unknown;
+}) => Promise<Response> | undefined;
+
 const stubs = new Map<string, FetchPathStub>();
+const responders = new Map<string, OriginResponder>();
 
 let installedFetchSpy: {
   mockRestore: () => void;
@@ -86,6 +93,16 @@ const ensureFetchSpy = (): void => {
           } as Response),
         );
       }
+      if (key && responders.size) {
+        const reply = responders.get(new URL(key).origin)?.({
+          method,
+          url: requestUrl(url),
+          body: init?.body,
+        });
+        if (reply) {
+          return stressSettleResult(reply);
+        }
+      }
       return originalFetch(url, init);
     });
 };
@@ -132,7 +149,30 @@ export function restoreFetchPath(
       }
     }
   }
-  if (stubs.size > 0 || !installedFetchSpy) {
+  restoreIfUnused();
+}
+
+/**
+ * For routes whose path or response depends on the request. Exact path
+ * stubs win; returning undefined delegates unmatched requests to nock.
+ */
+export function stubFetchOrigin(
+  origin: string,
+  respond: OriginResponder,
+): () => void {
+  const key = new URL(origin).origin;
+  responders.set(key, respond);
+  ensureFetchSpy();
+  return () => {
+    if (responders.get(key) === respond) {
+      responders.delete(key);
+      restoreIfUnused();
+    }
+  };
+}
+
+function restoreIfUnused(): void {
+  if (stubs.size > 0 || responders.size > 0 || !installedFetchSpy) {
     return;
   }
   installedFetchSpy.mockRestore();

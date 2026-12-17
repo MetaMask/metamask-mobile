@@ -1,0 +1,323 @@
+import {
+  act,
+  cleanup,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
+import { createUIQueryClient } from '@metamask/react-data-query';
+import { createDeferredPromise } from '@metamask/utils';
+import { createElement, type ReactNode } from 'react';
+import { CancelledError, QueryClientProvider } from '@tanstack/react-query';
+import {
+  ensureSocialSession,
+  getSocialScope,
+  isSocialReady,
+  onSocialSessionReset,
+  resetSocialSession,
+  startSocialSession,
+  useSocialReady,
+  useSocialScope,
+  useSocialSessionPending,
+} from './index';
+
+// This contract is below a screen: synchronous retirement during an auth
+// event, before Redux flushes, isn't observable via a rendered route.
+const mockClient = createUIQueryClient(
+  [],
+  { call: jest.fn(), subscribe: jest.fn(), unsubscribe: jest.fn() },
+  { defaultOptions: { queries: { retry: 2 } } },
+);
+const mockEvents = new Map<string, () => void>();
+const mockSettings = { basicFunctionalityEnabled: true };
+const mockKeyring = {
+  isUnlocked: true,
+  keyrings: [{ type: 'HD Key Tree', metadata: { id: 'primary' } }],
+};
+interface Profile {
+  profileId: string;
+  canonicalProfileId: string;
+}
+const session = (canonicalProfileId: string): { profile: Profile } => ({
+  profile: { profileId: 'alias', canonicalProfileId },
+});
+const mockAuth = {
+  isSignedIn: false,
+  srpSessionData: {
+    orphan: session('retired'),
+    primary: session('viewer'),
+    secondary: session('viewer'),
+  },
+};
+const mockGetSessionProfile = jest.fn();
+
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      KeyringController: { state: mockKeyring },
+      AuthenticationController: {
+        state: mockAuth,
+        getSessionProfile: mockGetSessionProfile,
+      },
+    },
+    controllerMessenger: {
+      subscribe: (event: string, listener: () => void): void => {
+        mockEvents.set(event, listener);
+      },
+      unsubscribe: (event: string): void => {
+        mockEvents.delete(event);
+      },
+    },
+  },
+}));
+
+jest.mock('#app/core/ReactQueryService', () => ({
+  __esModule: true,
+  default: { queryClient: mockClient },
+}));
+
+jest.mock('#app/core/redux', () => ({
+  __esModule: true,
+  default: {
+    store: {
+      getState: (): { settings: typeof mockSettings } => ({
+        settings: { ...mockSettings },
+      }),
+    },
+  },
+}));
+
+function signIn(id = 'viewer'): Profile {
+  mockAuth.isSignedIn = true;
+  mockAuth.srpSessionData.primary = session(id);
+  mockEvents.get('AuthenticationController:stateChange')?.();
+  return mockAuth.srpSessionData.primary.profile;
+}
+
+function signOut(): void {
+  mockAuth.isSignedIn = false;
+  mockEvents.get('AuthenticationController:stateChange')?.();
+}
+
+function changeKeyring(id?: string): void {
+  mockKeyring.isUnlocked = Boolean(id);
+  mockKeyring.keyrings = id ? [{ type: 'HD Key Tree', metadata: { id } }] : [];
+  mockEvents.get('KeyringController:stateChange')?.();
+}
+
+describe('Social session', () => {
+  beforeEach(async () => {
+    mockGetSessionProfile.mockReset();
+    mockSettings.basicFunctionalityEnabled = true;
+    signOut();
+    changeKeyring('primary');
+    await startSocialSession();
+  });
+
+  afterEach(() => {
+    cleanup();
+    mockClient.clear();
+    resetSocialSession();
+    jest.useRealTimers();
+  });
+
+  it('keeps passive readers anonymous without signing in or reading a stale session', () => {
+    const anonymous = getSocialScope();
+
+    const { result } = renderHook(() => ({
+      scope: useSocialScope(),
+      ready: useSocialReady(),
+    }));
+
+    expect(result.current.scope).toBe(anonymous);
+    expect(anonymous[2]).toBeNull();
+    expect(result.current.ready).toBe(false);
+    expect(mockGetSessionProfile).not.toHaveBeenCalled();
+  });
+
+  it('publishes the canonical profile reactively on sign-in and replacement', () => {
+    const { result } = renderHook(useSocialScope);
+    const anonymous = result.current;
+
+    act(() => {
+      signIn();
+    });
+    const first = result.current;
+    act(() => {
+      signIn('second');
+    });
+
+    expect(first).toEqual(['social', anonymous[1], 'viewer']);
+    expect(result.current).toEqual(['social', first[1] + 1, 'second']);
+    expect(result.current).toBe(getSocialScope());
+    expect(mockGetSessionProfile).not.toHaveBeenCalled();
+  });
+
+  it('preserves same-profile data through lock, unlock and a wallet switch', () => {
+    signIn();
+    const scope = getSocialScope();
+    mockClient.setQueryData([...scope, 'following'], ['trader']);
+    const { result } = renderHook(useSocialReady);
+
+    act(() => changeKeyring());
+    const locked = result.current;
+    act(() => changeKeyring('secondary'));
+
+    expect(locked).toBe(false);
+    expect(result.current).toBe(true);
+    expect(getSocialScope()).toBe(scope);
+    expect(mockClient.getQueryData([...scope, 'following'])).toEqual([
+      'trader',
+    ]);
+  });
+
+  it('retires before aborting HTTP and releasing leases, even on same-user reentry', async () => {
+    // A cancelled fetch schedules GC after sign-out removes it from the cache.
+    jest.useFakeTimers();
+    signIn();
+    const old = getSocialScope();
+    const data = createDeferredPromise<string>();
+    const onAbort = jest.fn(getSocialScope);
+    const release = jest.fn(getSocialScope);
+    const detach = onSocialSessionReset(release);
+    mockClient.setQueryData(['other'], 'unrelated');
+    mockClient.setQueryData([...old, 'following'], 'old');
+    const read = mockClient
+      .query({
+        queryKey: [...old, 'feed'],
+        queryFn: async ({ signal }) => {
+          signal.addEventListener('abort', onAbort);
+          return data.promise;
+        },
+      })
+      .catch((error: unknown) => error);
+
+    signOut();
+    detach();
+    signIn();
+    data.resolve('late');
+    const cancelled = await read;
+
+    expect(cancelled).toBeInstanceOf(CancelledError);
+    expect(onAbort).toHaveReturnedWith(['social', old[1] + 1, null]);
+    expect(release).toHaveReturnedWith(['social', old[1] + 1, null]);
+    expect(getSocialScope()).toEqual(['social', old[1] + 1, 'viewer']);
+    expect(mockClient.getQueriesData({ queryKey: ['social'] })).toEqual([]);
+    expect(mockClient.getQueryData(['other'])).toBe('unrelated');
+  });
+
+  it('removes anonymous data without notifying a detached reader', () => {
+    const release = jest.fn();
+    const detach = onSocialSessionReset(release);
+    detach();
+    mockClient.setQueryData([...getSocialScope(), 'holders'], ['holder']);
+
+    resetSocialSession();
+
+    expect(release).not.toHaveBeenCalled();
+    expect(mockClient.getQueriesData({ queryKey: ['social'] })).toEqual([]);
+  });
+
+  it('refuses explicit sign-in while locked', async () => {
+    changeKeyring();
+
+    await expect(ensureSocialSession()).rejects.toThrow('unlocked');
+
+    expect(mockGetSessionProfile).not.toHaveBeenCalled();
+  });
+
+  it('respects the basic functionality opt-out', async () => {
+    mockSettings.basicFunctionalityEnabled = false;
+
+    await expect(ensureSocialSession()).rejects.toThrow('unavailable');
+
+    expect(mockGetSessionProfile).not.toHaveBeenCalled();
+  });
+
+  it('shares an explicit identity lookup, then reuses the resolved scope', async () => {
+    const profile = createDeferredPromise<Profile>();
+    mockGetSessionProfile.mockReturnValue(profile.promise);
+
+    const requests = [ensureSocialSession(), ensureSocialSession()];
+    await waitFor(() => expect(mockGetSessionProfile).toHaveBeenCalledTimes(1));
+    profile.resolve(signIn());
+    const scopes = await Promise.all(requests);
+
+    expect(scopes[0]).toBe(getSocialScope());
+    expect(scopes[1]).toBe(await ensureSocialSession());
+    expect(mockGetSessionProfile).toHaveBeenCalledTimes(1);
+    expect(isSocialReady()).toBe(true);
+  });
+
+  it('clears pending identity state on lock without accepting the late lookup', async () => {
+    const profile = createDeferredPromise<Profile>();
+    mockGetSessionProfile.mockReturnValue(profile.promise);
+    const { result } = renderHook(useSocialSessionPending, {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: mockClient }, children),
+    });
+    const read = ensureSocialSession().catch((error: unknown) => error);
+    await waitFor(() => expect(result.current).toBe(true));
+
+    act(() => changeKeyring());
+    profile.resolve(session('old').profile);
+
+    await expect(read).resolves.toBeInstanceOf(CancelledError);
+    await waitFor(() => expect(result.current).toBe(false));
+    expect(isSocialReady()).toBe(false);
+    expect(getSocialScope()[2]).toBeNull();
+  });
+
+  it('rejects a profile result when shared auth has not established a session', async () => {
+    mockGetSessionProfile.mockResolvedValue(session('old').profile);
+
+    await expect(ensureSocialSession()).rejects.toThrow('identity unavailable');
+
+    expect(getSocialScope()[2]).toBeNull();
+    expect(isSocialReady()).toBe(false);
+  });
+
+  it('lets the viewer retry a failed sign-in', async () => {
+    mockGetSessionProfile.mockRejectedValueOnce(new Error('offline'));
+    mockGetSessionProfile.mockImplementationOnce(async () => signIn());
+
+    await expect(ensureSocialSession()).rejects.toThrow();
+    const scope = await ensureSocialSession();
+
+    expect(scope[2]).toBe('viewer');
+    expect(mockGetSessionProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a stalled identity lookup without blocking subsequent entry', async () => {
+    jest.useFakeTimers();
+    mockGetSessionProfile.mockReturnValueOnce(new Promise(() => undefined));
+    mockGetSessionProfile.mockImplementationOnce(async () => signIn());
+
+    await Promise.all([
+      expect(ensureSocialSession()).rejects.toThrow('timed out'),
+      jest.advanceTimersByTimeAsync(15_000),
+    ]);
+
+    await expect(ensureSocialSession()).resolves.toEqual([
+      'social',
+      getSocialScope()[1],
+      'viewer',
+    ]);
+  });
+
+  it('ignores a late identity result after wallet reset', async () => {
+    // The removed identity query also schedules GC when cancellation settles.
+    jest.useFakeTimers();
+    const profile = createDeferredPromise<Profile>();
+    mockGetSessionProfile.mockReturnValue(profile.promise);
+    const read = ensureSocialSession().catch((error: unknown) => error);
+    await waitFor(() => expect(mockGetSessionProfile).toHaveBeenCalledTimes(1));
+
+    resetSocialSession();
+    signIn('new');
+    profile.resolve(session('old').profile);
+
+    await expect(read).resolves.toBeInstanceOf(CancelledError);
+    expect(getSocialScope()[2]).toBe('new');
+  });
+});

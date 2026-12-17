@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Box } from '@metamask/design-system-react-native';
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import type { CandlePeriod } from '@metamask/perps-controller';
 import type { TokenPrice } from '../../../../hooks/useTokenHistoricalPrices';
 import { PriceChartProvider } from '../../../../UI/AssetOverview/PriceChart/PriceChart.context';

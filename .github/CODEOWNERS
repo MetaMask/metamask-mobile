@@ -366,6 +366,7 @@ app/components/UI/SocialFeed/**/*.test.*                     @MetaMask/social-ai
 app/components/UI/MarketInsights/                                    @MetaMask/social-ai
 app/components/UI/WhatsHappening/                                    @MetaMask/social-ai
 app/components/Views/Homepage/Sections/TopTraders/                   @MetaMask/social-ai
+app/core/Social/                                                     @MetaMask/social-ai
 app/core/Engine/controllers/social-controller-init*                  @MetaMask/social-ai
 app/core/Engine/controllers/social-service-init*                     @MetaMask/social-ai
 app/core/Engine/controllers/social/                                  @MetaMask/social-ai

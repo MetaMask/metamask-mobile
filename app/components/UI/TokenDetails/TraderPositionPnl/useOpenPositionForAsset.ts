@@ -1,49 +1,30 @@
 import { useCallback } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
-import { useSelector } from 'react-redux';
 import type { CaipAssetType } from '@metamask/utils';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import {
-  formatSocialQueryErrorMessage,
-  useLogSocialQueryError,
-} from '../../../../util/social/socialServiceTelemetry';
+  getSocialScope,
+  isSocialReady,
+  isTraderDataUnavailable,
+  openPositionForAssetOptions,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
+import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
 import { useFeedChains } from '../../SocialFeed/data/supportedNetworks';
 import { assetChainScope, isOpenPositionChain } from './openPositionWallet';
-import {
-  getOpenPositionForAsset,
-  TraderPositionHttpError,
-} from './traderPositionService';
+import { toOpenPositionPnl } from './positionProjection';
 import type { OpenPositionPnl, TraderPosition } from './types';
 import { TRADER_POSITION_POLL_INTERVAL_MS } from './useTraderPosition';
 
 export interface UseOpenPositionForAssetResult {
   position: OpenPositionPnl | null;
-  /** Full list row, used to attach the position card in the post composer. */
+  /** This route has no trade history. The header builds the composer card. */
   sharePosition: TraderPosition | null;
   isLoading: boolean;
   error: string | null;
   refetch: () => Promise<void>;
 }
-
-const queryKey = (
-  traderId: string | undefined,
-  tokenAddress: string | undefined,
-  walletAddress: string | undefined,
-) =>
-  [
-    'TraderPositionPnl',
-    'open-positions',
-    traderId,
-    tokenAddress,
-    walletAddress,
-  ] as const;
-
-const isMissingTrader = (error: unknown): boolean =>
-  error instanceof TraderPositionHttpError &&
-  (error.status === 404 || error.status === 403);
-
-const openPositionRouteId = (value: string | undefined): string => value ?? '';
 
 /**
  * One wallet's open position from `GET /api/v2/traders/{wallet}/{assetId}/open`.
@@ -56,77 +37,68 @@ const openPositionRouteId = (value: string | undefined): string => value ?? '';
  * loads.
  */
 export const useOpenPositionForAsset = (
-  traderId: string | undefined,
-  tokenAddress: string | undefined,
-  walletAddress?: string,
+  walletAddress: string | undefined,
+  assetId: string | undefined,
+  fallbackAddress?: string,
 ): UseOpenPositionForAssetResult => {
-  const isUnlocked = useSelector(selectIsUnlocked);
+  const scope = useSocialScope();
+  const ready = useSocialReady();
   const isFocused = useIsFocused();
-  const supportedChains = useFeedChains(isUnlocked);
+  const supportedChains = useFeedChains(ready);
   const servedChain = isOpenPositionChain(
-    assetChainScope(tokenAddress as CaipAssetType | undefined),
+    assetChainScope(assetId as CaipAssetType | undefined),
     supportedChains,
   );
-  const enabled =
-    Boolean(traderId && tokenAddress) && isUnlocked && servedChain;
-
-  const query = useQuery({
-    queryKey: queryKey(traderId, tokenAddress, walletAddress),
-    queryFn: async ({ signal }) => {
-      try {
-        return await getOpenPositionForAsset(
-          openPositionRouteId(traderId),
-          openPositionRouteId(tokenAddress),
-          signal,
-        );
-      } catch (error) {
-        const fallback =
-          walletAddress && walletAddress !== traderId
-            ? walletAddress
-            : undefined;
-        if (isMissingTrader(error) && fallback) {
-          try {
-            return await getOpenPositionForAsset(
-              fallback,
-              openPositionRouteId(tokenAddress),
-              signal,
-            );
-          } catch (retryError) {
-            if (isMissingTrader(retryError)) {
-              return null;
-            }
-            throw retryError;
-          }
-        }
-        if (isMissingTrader(error)) {
-          return null;
-        }
-        throw error;
-      }
-    },
+  const enabled = Boolean(walletAddress && assetId) && ready && servedChain;
+  const refetchInterval = isFocused ? TRADER_POSITION_POLL_INTERVAL_MS : false;
+  const primary = useQuery({
+    ...openPositionForAssetOptions(
+      { walletAddress: walletAddress ?? '', assetId: assetId ?? '' },
+      scope,
+    ),
+    select: toOpenPositionPnl,
+    refetchInterval,
     enabled,
-    refetchInterval: isFocused ? TRADER_POSITION_POLL_INTERVAL_MS : false,
   });
 
-  const { data, isLoading, error, refetch } = query;
-
-  useLogSocialQueryError(error, {
-    surface: 'trader_position',
-    operation: 'fetch_open_position',
-    extraMessage: 'Open position PnL fetch failed',
-    source: 'useOpenPositionForAsset',
-    endpoint: 'open_positions',
-    // The trader id is deliberately left out: these extras reach Sentry.
-    queryParams: { tokenAddress: tokenAddress ?? '' },
+  // A fallback is a different wallet, never a retry or data for the first key.
+  const fallbackEnabled =
+    enabled &&
+    Boolean(fallbackAddress && fallbackAddress !== walletAddress) &&
+    primary.isSuccess &&
+    primary.data === null;
+  const fallback = useQuery({
+    ...openPositionForAssetOptions(
+      { walletAddress: fallbackAddress ?? '', assetId: assetId ?? '' },
+      scope,
+    ),
+    select: toOpenPositionPnl,
+    refetchInterval,
+    enabled: fallbackEnabled,
   });
+  const { data, isLoading, error } = fallbackEnabled ? fallback : primary;
+  const { refetch } = primary;
+  const { refetch: refetchFallback } = fallback;
 
   const refetchPosition = useCallback(async () => {
-    await refetch();
-  }, [refetch]);
+    if (enabled) {
+      const result = await refetch();
+      if (
+        fallbackEnabled &&
+        result.isSuccess &&
+        result.data === null &&
+        isSocialReady() &&
+        getSocialScope() === scope
+      ) {
+        await refetchFallback();
+      }
+    }
+  }, [enabled, fallbackEnabled, refetch, refetchFallback, scope]);
 
   return {
-    position: data?.pnl ?? null,
-    sharePosition: data?.position ?? null,
+    position:
+      enabled && !isTraderDataUnavailable(error) ? (data ?? null) : null,
+    sharePosition: null,
     isLoading: enabled && isLoading,
     error: formatSocialQueryErrorMessage(error),
     refetch: refetchPosition,

@@ -6,7 +6,7 @@ import {
 } from '@metamask/utils';
 import { anyScopesMatch } from '../../../hooks/useAccountGroupsForPermissions/utils';
 import { getFormattedAddressFromInternalAccount } from '../../../../core/Multichain/utils';
-import { FEED_CAIP2_CHAINS } from '../../SocialFeed/data/feed-constants';
+import { FEED_CAIP2_CHAINS } from '#app/core/Social';
 
 /** Contract or mint address inside a CAIP-19 asset id. */
 export const tokenAddressFromAsset = (

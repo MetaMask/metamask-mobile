@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
 import type { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import { chainNameToId } from '../../../UI/SocialFeed/utils/chainMapping';

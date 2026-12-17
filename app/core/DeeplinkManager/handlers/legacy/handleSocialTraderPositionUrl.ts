@@ -18,13 +18,6 @@ const navigateToFallback = () => {
   popToSocialTab(NavigationService.navigation);
 };
 
-const logPositionQueryInvalidationError = (invalidationError: unknown) => {
-  DevLogger.log(
-    '[handleSocialTraderPositionUrl] Failed to invalidate position queries:',
-    invalidationError,
-  );
-};
-
 /**
  * Handles TraderPosition deeplinks. On Social V1, a shared link opens the
  * position sheet on the trader's profile; a notification still opens the
@@ -37,11 +30,6 @@ const logPositionQueryInvalidationError = (invalidationError: unknown) => {
 export const handleSocialTraderPositionUrl = ({
   actionPath,
 }: HandleSocialTraderPositionUrlParams) => {
-  DevLogger.log(
-    '[handleSocialTraderPositionUrl] Starting deeplink handling with path:',
-    actionPath,
-  );
-
   try {
     const {
       positionId,
@@ -50,17 +38,6 @@ export const handleSocialTraderPositionUrl = ({
       notificationSubtype,
       notificationTemplateVariant,
     } = parseSocialNotificationDeeplinkParams(actionPath);
-    DevLogger.log(
-      '[handleSocialTraderPositionUrl] Parsed navigation parameters:',
-      {
-        positionId,
-        traderId,
-        deduplicationId,
-        notificationSubtype,
-        notificationTemplateVariant,
-      },
-    );
-
     if (!positionId || !traderId) {
       DevLogger.log(
         '[handleSocialTraderPositionUrl] Missing positionId or traderId, falling back to social leaderboard',
@@ -72,17 +49,21 @@ export const handleSocialTraderPositionUrl = ({
     // Defense-in-depth: invalidate cached positions for this trader so the
     // profile view fetches fresh data the next time it mounts. Rejections
     // are logged and do not block navigation.
-    const fetchOptions = { addressOrId: traderId };
-    void ReactQueryService.queryClient
-      .invalidateQueries({
-        queryKey: ['SocialService:fetchOpenPositions', fetchOptions],
-      })
-      .catch(logPositionQueryInvalidationError);
-    void ReactQueryService.queryClient
-      .invalidateQueries({
-        queryKey: ['SocialService:fetchClosedPositions', fetchOptions],
-      })
-      .catch(logPositionQueryInvalidationError);
+    Promise.all(
+      [
+        'SocialService:fetchOpenPositions',
+        'SocialService:fetchClosedPositions',
+      ].map(async (key) =>
+        ReactQueryService.queryClient.invalidateQueries({
+          queryKey: [key, { addressOrId: traderId }],
+          refetchType: 'none',
+        }),
+      ),
+    ).catch(() =>
+      DevLogger.log(
+        '[handleSocialTraderPositionUrl] Failed to invalidate position queries',
+      ),
+    );
 
     trackSocialNotificationClick({
       notificationSubtype,
@@ -117,11 +98,8 @@ export const handleSocialTraderPositionUrl = ({
       notificationTemplateVariant,
       isSocialV1: true,
     });
-  } catch (error) {
-    DevLogger.log(
-      '[handleSocialTraderPositionUrl] Failed to handle deeplink:',
-      error,
-    );
+  } catch {
+    DevLogger.log('[handleSocialTraderPositionUrl] Failed to handle deeplink');
     navigateToFallback();
   }
 };

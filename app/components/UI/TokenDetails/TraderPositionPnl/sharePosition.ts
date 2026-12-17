@@ -14,7 +14,7 @@ export const toSharePosition = (
   position: OpenPositionPnl,
   nowMs: number = Date.now(),
 ): TraderPosition | null => {
-  if (!position.isOpen) {
+  if (!position.isOpen || position.pnlStatus !== 'ready') {
     return null;
   }
 

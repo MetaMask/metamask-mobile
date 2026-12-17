@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
+import { createPosition } from '#app/core/Social/testUtils';
 import { chainNameToId } from '../../../UI/SocialFeed/utils/chainMapping';
 import { fetchHyperliquidHistoricalPrices } from '../utils/hyperliquidPrices';
 import { useSpotTraderPositionPrices } from './useSpotTraderPositionPrices';
@@ -42,12 +43,12 @@ const mockFetchHyperliquid =
     typeof fetchHyperliquidHistoricalPrices
   >;
 
-const spotPosition = {
+const spotPosition = createPosition({
   chain: 'base',
   tokenSymbol: 'STARKBOT',
   tokenAddress: '0xabc',
   trades: [],
-} as unknown as Position;
+});
 
 describe('useSpotTraderPositionPrices', () => {
   const originalFetch = global.fetch;
@@ -116,7 +117,7 @@ describe('useSpotTraderPositionPrices', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     const fetchCount = (global.fetch as jest.Mock).mock.calls.length;
 
-    rerender({ position: { ...spotPosition, lastTradeAt: 1 } as Position });
+    rerender({ position: { ...spotPosition, lastTradeAt: 1 } });
 
     await act(async () => {
       await Promise.resolve();
@@ -138,7 +139,7 @@ describe('useSpotTraderPositionPrices', () => {
     const fetchCount = (global.fetch as jest.Mock).mock.calls.length;
 
     rerender({
-      position: { ...spotPosition, tokenAddress: '0xdef' } as Position,
+      position: { ...spotPosition, tokenAddress: '0xdef' },
     });
 
     await waitFor(() =>
