@@ -17,7 +17,7 @@ import {
   publishApiCallsSummaryToSentry,
   publishPerformanceScenarioToSentry,
 } from './PerformanceSentryPublisher';
-import type { ApiCallsSummary, ApiKind, ApiStepSummary } from '../../types';
+import type { ApiCallsSummary } from '../../types';
 import type { MetricsOutput } from '../../PerformanceTracker';
 
 function createMetrics(overrides: Partial<MetricsOutput> = {}): MetricsOutput {
@@ -1400,92 +1400,51 @@ describe('PerformanceSentryPublisher', () => {
       });
 
       describe('api.chart boolean attribute', () => {
-        it('evaluates isChartableApiKind true only for app and snap', () => {
-          const allKinds: ApiKind[] = [
-            'app',
-            'snap',
-            'native_sdk',
-            'os',
-            'proxy_tunnel',
-            'preflight',
-            'test_infra',
-            'telemetry',
-            'unclassified',
-          ];
-
-          const results = Object.fromEntries(
-            allKinds.map((kind) => [kind, isChartableApiKind(kind)]),
-          );
-
-          expect(results).toEqual({
-            app: true,
-            snap: true,
-            native_sdk: false,
-            os: false,
-            proxy_tunnel: false,
-            preflight: false,
-            test_infra: false,
-            telemetry: false,
-            unclassified: false,
-          });
+        it.each([
+          ['app', true],
+          ['snap', true],
+          ['native_sdk', false],
+          ['os', false],
+          ['proxy_tunnel', false],
+          ['preflight', false],
+          ['test_infra', false],
+          ['telemetry', false],
+          ['unclassified', false],
+        ] as const)('isChartableApiKind(%s) is %s', (kind, expected) => {
+          expect(isChartableApiKind(kind)).toBe(expected);
         });
 
-        it('evaluates isChartableApiStep true only for non-reserved timed steps', () => {
-          const sources: ApiStepSummary['source'][] = [
-            'timed',
-            'network_only',
-            'phase',
-            'lifecycle',
-            'none',
-          ];
+        it.each([
+          ['Swap tap → Swap screen', 'timed', true],
+          ['Swap tap → Swap screen', 'network_only', false],
+          ['Swap tap → Swap screen', 'phase', false],
+          ['Swap tap → Swap screen', 'lifecycle', false],
+          ['Swap tap → Swap screen', 'none', false],
+          ['unattributed', 'timed', false],
+          ['pre_test', 'timed', false],
+          ['teardown', 'timed', false],
+        ] as const)(
+          'isChartableApiStep(%s, %s) is %s',
+          (step, source, expected) => {
+            expect(isChartableApiStep(step, source)).toBe(expected);
+          },
+        );
 
-          for (const source of sources) {
-            expect(isChartableApiStep('Swap tap → Swap screen', source)).toBe(
-              source === 'timed',
-            );
-          }
-
-          expect(isChartableApiStep('unattributed', 'timed')).toBe(false);
-          expect(isChartableApiStep('pre_test', 'timed')).toBe(false);
-          expect(isChartableApiStep('teardown', 'timed')).toBe(false);
-        });
-
-        it('evaluates isChartableApiCall true only for timed steps with app or snap kind', () => {
-          expect(
-            isChartableApiCall(
-              'App launch → Onboarding screen',
-              'timed',
-              'app',
-            ),
-          ).toBe(true);
-          expect(
-            isChartableApiCall(
-              'App launch → Onboarding screen',
-              'timed',
-              'snap',
-            ),
-          ).toBe(true);
-          expect(
-            isChartableApiCall(
-              'App launch → Onboarding screen',
-              'timed',
-              'native_sdk',
-            ),
-          ).toBe(false);
-          expect(
-            isChartableApiCall('Quote window', 'network_only', 'app'),
-          ).toBe(false);
-          expect(isChartableApiCall('phase:test_body', 'phase', 'app')).toBe(
-            false,
-          );
-          expect(isChartableApiCall('pre_test', 'lifecycle', 'app')).toBe(
-            false,
-          );
-          expect(isChartableApiCall('teardown', 'lifecycle', 'app')).toBe(
-            false,
-          );
-          expect(isChartableApiCall('unattributed', 'none', 'app')).toBe(false);
-        });
+        it.each([
+          ['App launch → Onboarding screen', 'timed', 'app', true],
+          ['App launch → Onboarding screen', 'timed', 'snap', true],
+          ['App launch → Onboarding screen', 'timed', 'native_sdk', false],
+          ['Quote window', 'network_only', 'app', false],
+          ['phase:test_body', 'phase', 'app', false],
+          ['pre_test', 'lifecycle', 'app', false],
+          ['teardown', 'lifecycle', 'app', false],
+          ['unattributed', 'none', 'app', false],
+        ] as const)(
+          'isChartableApiCall(%s, %s, %s) is %s',
+          (step, source, kind, expected) => {
+            expect(isChartableApiCall(step, source, kind)).toBe(expected);
+          },
+        );
 
         it('publishes plain boolean api.chart on step_endpoint, step, and endpoint spans', async () => {
           const chartSummary: ApiCallsSummary = {
