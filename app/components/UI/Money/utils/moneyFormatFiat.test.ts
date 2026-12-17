@@ -1,5 +1,6 @@
 import { BigNumber } from 'bignumber.js';
 import { formatWithThreshold } from '../../../../util/assets';
+import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import { getLocaleLanguageCode } from '../../../hooks/useFormatters';
 import { AssetType } from '../../../Views/confirmations/types/token';
 import { MONEY_DEFAULT_FIAT_CURRENCY } from '../constants/fiat';
@@ -16,17 +17,26 @@ jest.mock('../../../../util/assets', () => ({
 }));
 
 jest.mock('../../../hooks/useFormatters', () => ({
+  ...jest.requireActual<typeof import('../../../hooks/useFormatters')>(
+    '../../../hooks/useFormatters',
+  ),
   getLocaleLanguageCode: jest.fn(),
+}));
+
+jest.mock('../../../../selectors/currencyRateController', () => ({
+  selectCurrentCurrency: jest.fn(),
 }));
 
 describe('moneyFormatFiat', () => {
   const mockFormatWithThreshold = jest.mocked(formatWithThreshold);
   const mockGetLocaleLanguageCode = jest.mocked(getLocaleLanguageCode);
+  const mockSelectCurrentCurrency = jest.mocked(selectCurrentCurrency);
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetLocaleLanguageCode.mockReturnValue('en');
     mockFormatWithThreshold.mockReturnValue('formatted');
+    mockSelectCurrentCurrency.mockReturnValue('usd');
   });
 
   afterEach(() => {
@@ -136,36 +146,42 @@ describe('moneyFormatFiat', () => {
   });
 
   describe('moneyFormatUsd', () => {
-    it('always formats as USD with en-US locale, ignoring the user locale', () => {
+    it('formats dollars with en-US number layout, ignoring the user locale', () => {
       mockGetLocaleLanguageCode.mockReturnValue('de');
 
-      moneyFormatUsd(new BigNumber(1234.56));
+      const result = moneyFormatUsd(new BigNumber(1234.56));
 
-      expect(mockFormatWithThreshold).toHaveBeenCalledWith(
-        1234.56,
-        0.01,
-        'en-US',
-        {
-          style: 'currency',
-          currency: 'USD',
-        },
-      );
+      expect(result).toBe('$1,234.56');
     });
 
     it('collapses sub-cent dust to 0', () => {
-      moneyFormatUsd(new BigNumber(-0.004));
+      const result = moneyFormatUsd(new BigNumber(-0.004));
 
-      expect(mockFormatWithThreshold).toHaveBeenCalledWith(0, 0.01, 'en-US', {
-        style: 'currency',
-        currency: 'USD',
-      });
+      expect(result).toBe('$0.00');
     });
 
-    it('returns the string produced by formatWithThreshold', () => {
-      mockFormatWithThreshold.mockReturnValue('$1,234.56');
+    it('keeps the minus sign on a negative amount', () => {
+      const result = moneyFormatUsd(new BigNumber(-5));
 
-      expect(moneyFormatUsd(new BigNumber(1234.56))).toBe('$1,234.56');
+      expect(result).toBe('-$5.00');
     });
+
+    it('returns an empty string when the value is not a number', () => {
+      const result = moneyFormatUsd(new BigNumber(NaN));
+
+      expect(result).toBe('');
+    });
+
+    it.each(['cad', 'aud', 'eur', 'ETH'])(
+      'names the dollar when the user currency is %s',
+      (userCurrency) => {
+        mockSelectCurrentCurrency.mockReturnValue(userCurrency);
+
+        const result = moneyFormatUsd(new BigNumber(1234.56));
+
+        expect(result).toBe('US$1,234.56');
+      },
+    );
   });
 
   describe('formatSignedUsd', () => {
@@ -175,26 +191,65 @@ describe('moneyFormatFiat', () => {
       expect(result).toBe('+$0.001');
     });
 
-    it('collapses sub-cent values when precision is disabled', () => {
-      mockFormatWithThreshold.mockReturnValue('$0.00');
-
+    it('shows zero with no sign when a sub-cent value collapses and precision is disabled', () => {
       const result = formatSignedUsd(0.001, { preserveSubCent: false });
 
-      expect(result).toBe('+$0.00');
+      expect(result).toBe('$0.00');
     });
 
     it('formats negative sub-cent values without a negative sign when precision is disabled', () => {
-      mockFormatWithThreshold.mockReturnValue('$0.00');
-
       const result = formatSignedUsd(-0.001, { preserveSubCent: false });
 
       expect(result).toBe('$0.00');
     });
 
-    it('formats positive sub-cent values as a signed less-than-cent amount', () => {
+    it.each([
+      { amount: 0.001, expected: '+<$0.01' },
+      { amount: -0.001, expected: '-<$0.01' },
+      { amount: 12.5, expected: '+$12.50' },
+      { amount: -12.5, expected: '-$12.50' },
+      { amount: 0, expected: '$0.00' },
+    ])(
+      'formats $amount as $expected with the less-than-cent floor',
+      ({ amount, expected }) => {
+        const result = formatSignedUsdWithThreshold(amount);
+
+        expect(result).toBe(expected);
+      },
+    );
+
+    it.each([
+      { amount: 12.5, expected: '+$12.50' },
+      { amount: -12.5, expected: '-$12.50' },
+      { amount: -0.004, expected: '-$0.004' },
+      { amount: 0, expected: '$0.00' },
+    ])('formats $amount as $expected', ({ amount, expected }) => {
+      const result = formatSignedUsd(amount);
+
+      expect(result).toBe(expected);
+    });
+
+    it.each([
+      { amount: 12.5, expected: '+US$12.50' },
+      { amount: 0.001, expected: '+US$0.001' },
+      { amount: -12.5, expected: '-US$12.50' },
+    ])(
+      'names the dollar for a CAD user: $amount is $expected',
+      ({ amount, expected }) => {
+        mockSelectCurrentCurrency.mockReturnValue('cad');
+
+        const result = formatSignedUsd(amount);
+
+        expect(result).toBe(expected);
+      },
+    );
+
+    it('names the dollar in the less-than-cent amount for a CAD user', () => {
+      mockSelectCurrentCurrency.mockReturnValue('cad');
+
       const result = formatSignedUsdWithThreshold(0.001);
 
-      expect(result).toBe('+<$0.01');
+      expect(result).toBe('+<US$0.01');
     });
   });
 

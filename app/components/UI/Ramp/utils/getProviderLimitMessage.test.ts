@@ -50,9 +50,7 @@ describe('getProviderLimitMessage', () => {
       const result = getProviderLimitMessage({ ...baseArgs, amount: 5 });
 
       expect(result).toBe('Minimum purchase is USD 10');
-      expect(formatCurrency).toHaveBeenCalledWith(10, 'USD', {
-        currencyDisplay: 'narrowSymbol',
-      });
+      expect(formatCurrency).toHaveBeenCalledWith(10, 'USD');
     });
 
     it('returns a localized maximum message when amount exceeds maxAmount', () => {
@@ -61,9 +59,7 @@ describe('getProviderLimitMessage', () => {
       const result = getProviderLimitMessage({ ...baseArgs, amount: 2000 });
 
       expect(result).toBe('Maximum purchase is USD 1000');
-      expect(formatCurrency).toHaveBeenCalledWith(1000, 'USD', {
-        currencyDisplay: 'narrowSymbol',
-      });
+      expect(formatCurrency).toHaveBeenCalledWith(1000, 'USD');
     });
 
     it('prefers structured limits over the backend error string', () => {
