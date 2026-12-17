@@ -918,14 +918,22 @@ describe('PredictEventScreen', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows an empty state when Market history has fewer than two points', async () => {
+  it('shows an empty state when a quoted Market has no history', async () => {
+    const baseEvent = createEvent();
+    const quotedEvent = createEvent({
+      markets: baseEvent.markets.map((market) => ({
+        ...market,
+        lastPrice: '0.67' as PredictDecimal,
+        updatedAt: '2026-08-17T21:00:00.000Z' as PredictTimestamp,
+      })),
+    });
     mockPredictNextMessenger(
       (action: string, _venueId: string, id: string, range?: string) => {
         if (action === 'PredictMarketDataService:getEvent') {
-          return Promise.resolve(createEvent());
+          return Promise.resolve(quotedEvent);
         }
         if (action === 'PredictMarketDataService:getMarketHistory') {
-          return Promise.resolve(createHistory(id, range, 1));
+          return Promise.resolve(createHistory(id, range, 0));
         }
         return action.startsWith('PredictPortfolioService:getPositions')
           ? Promise.resolve({ venueId, positions: [] })
@@ -942,6 +950,29 @@ describe('PredictEventScreen', () => {
     expect(StyleSheet.flatten(empty.props.style).height).toBe(150);
     expect(
       view.queryByTestId(PredictMarketHistoryTestIds.CHART),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('draws a one-point Market history instead of the empty state', async () => {
+    mockPredictNextMessenger(
+      async (action: string, _venueId: string, id: string, range?: string) => {
+        if (action === 'PredictMarketDataService:getEvent') {
+          return Promise.resolve(createEvent());
+        }
+        if (action === 'PredictMarketDataService:getMarketHistory') {
+          return Promise.resolve(createHistory(id, range, 1));
+        }
+        return action.startsWith('PredictPortfolioService:getPositions')
+          ? Promise.resolve({ venueId, positions: [] })
+          : Promise.resolve(undefined);
+      },
+    );
+    const view = renderPredictEventScreen(routeParams);
+
+    await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+
+    expect(
+      view.queryByTestId(PredictMarketHistoryTestIds.EMPTY),
     ).not.toBeOnTheScreen();
   });
 
@@ -1257,7 +1288,7 @@ describe('PredictEventScreen', () => {
     }
   });
 
-  it('omits a Team chart line whose history has fewer than two points', async () => {
+  it('omits a Team chart line whose history has no points', async () => {
     const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets();
     mockPredictNextMessenger(
       (action: string, _venueId: string, id: string, range?: string) => {
@@ -1266,7 +1297,7 @@ describe('PredictEventScreen', () => {
         }
         if (action === 'PredictMarketDataService:getMarketHistory') {
           return Promise.resolve(
-            createHistory(id, range, id === homeMarket.id ? 1 : 2),
+            createHistory(id, range, id === homeMarket.id ? 0 : 2),
           );
         }
         return action.startsWith('PredictPortfolioService:getPositions')
@@ -1483,7 +1514,7 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
 
     expect(
-      await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
+      await view.findByTestId(MarketStandardCardTestIds.card('dodgers')),
     ).toBeOnTheScreen();
     const list = within(view.getByTestId(EventMarketListTestIds.ROOT));
     const titles = list.getAllByTestId(MarketStandardCardTestIds.TITLE_PATTERN);
@@ -1530,7 +1561,9 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
 
     await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(
+      MarketStandardCardTestIds.card('nfl-composite-away-market'),
+    );
 
     expect(
       view.getByTestId(
@@ -1973,7 +2006,7 @@ describe('PredictEventScreen', () => {
     });
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
     fireEvent.press(
       view.getByTestId(MarketStandardCardTestIds.title('dodgers')),
     );
@@ -1992,6 +2025,140 @@ describe('PredictEventScreen', () => {
       'Outcome verified from the Governing League and ESPN.',
     );
   });
+
+  describe('moneyline labels', () => {
+    const awayLabel = MoneylineMarketGroupCardTestIds.label(
+      'nfl-composite:moneyline',
+      'nfl-composite-away-market',
+    );
+    const tieLabel = MoneylineMarketGroupCardTestIds.label(
+      'nfl-composite-1h:moneyline',
+      'nfl-composite-1h-tie',
+    );
+
+    const renderGameWithMarketRules = () => {
+      const game = makePredictNextLaidOutGameEvent();
+      resolveEventForRoute({
+        ...game,
+        rules: undefined,
+        markets: game.markets.map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      return renderPredictEventScreen(routeParams);
+    };
+
+    it('opens the full-game Team rules from its label', async () => {
+      const view = renderGameWithMarketRules();
+      await view.findByTestId(awayLabel);
+
+      fireEvent.press(view.getByTestId(awayLabel));
+
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-away-market.'),
+        ).toBeOnTheScreen(),
+      );
+    });
+
+    it('opens the first-half tie rules from its label', async () => {
+      const view = renderGameWithMarketRules();
+      await view.findByTestId(awayLabel);
+      fireEvent.press(
+        within(
+          view.getByTestId(
+            EventMarketLayoutSectionTestIds.section('moneyline'),
+          ),
+        ).getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
+      );
+      await view.findByTestId(tieLabel);
+
+      fireEvent.press(view.getByTestId(tieLabel));
+
+      await waitFor(() =>
+        expect(
+          view.getByText('Rules for nfl-composite-1h-tie.'),
+        ).toBeOnTheScreen(),
+      );
+      expect(view.queryByTestId(awayLabel)).not.toBeOnTheScreen();
+    });
+  });
+
+  it.each(['first_half', 'second_half'])(
+    'opens rules for the selected total line in %s, not the full-game line',
+    async (period) => {
+      const game = makePredictNextLaidOutGameEvent();
+      const totalsKey = 'nfl-total-points';
+      const defaultLineId = 'nfl-total-218-5';
+      const otherLineId = 'nfl-total-220-5';
+      const periodTotalsKey = `${totalsKey}-${period}`;
+      const selectedLineId = `${otherLineId}-${period}`;
+      const periodTotals = game.markets.flatMap((market): PredictMarket[] => {
+        if (market.group?.key !== totalsKey || !market.layout) return [];
+
+        const id = `${market.id}-${period}` as PredictEntityId;
+        const [over, under] = market.outcomes;
+        return [
+          {
+            ...market,
+            id,
+            outcomes: [
+              { ...over, id: `${id}-yes` as PredictEntityId },
+              { ...under, id: `${id}-no` as PredictEntityId },
+            ],
+            group: { ...market.group, key: periodTotalsKey },
+            layout: {
+              ...market.layout,
+              subgroup: { key: period, order: 1 },
+            },
+          },
+        ];
+      });
+      resolveEventForRoute({
+        ...game,
+        rules: undefined,
+        markets: [...game.markets, ...periodTotals].map((market) => ({
+          ...market,
+          rules: `Rules for ${market.id}.`,
+        })),
+      });
+      const view = renderPredictEventScreen(routeParams);
+      const fullGameLabel = MarketGroupCardTestIds.label(
+        totalsKey,
+        defaultLineId,
+        'no',
+      );
+      await view.findByTestId(fullGameLabel);
+
+      fireEvent.press(
+        within(
+          view.getByTestId(
+            EventMarketLayoutSectionTestIds.section('total_points'),
+          ),
+        ).getByTestId(EventMarketPeriodChipsTestIds.CHIP(period)),
+      );
+
+      const lineOption = MarketGroupCardTestIds.option(
+        periodTotalsKey,
+        selectedLineId,
+      );
+      await view.findByTestId(lineOption);
+      expect(view.queryByTestId(fullGameLabel)).not.toBeOnTheScreen();
+      fireEvent.press(view.getByTestId(lineOption));
+      fireEvent.press(
+        view.getByTestId(
+          MarketGroupCardTestIds.label(periodTotalsKey, selectedLineId, 'no'),
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          view.getByText(`Rules for ${selectedLineId}.`),
+        ).toBeOnTheScreen(),
+      );
+    },
+  );
 
   it('opens the Event rules from the Event header', async () => {
     resolveEvent(createEvent({ rules: 'Event-only rule.' }));
@@ -2026,7 +2193,7 @@ describe('PredictEventScreen', () => {
     });
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
     fireEvent.press(
       view.getByTestId(MarketStandardCardTestIds.title('dodgers')),
     );
@@ -2051,7 +2218,7 @@ describe('PredictEventScreen', () => {
     });
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
     fireEvent.press(
       view.getByTestId(MarketStandardCardTestIds.title('dodgers')),
     );
@@ -2067,7 +2234,7 @@ describe('PredictEventScreen', () => {
     resolveEvent(createMultiMarketEvent());
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
 
     expect(
       view.queryByTestId(PredictEventScreenTestIds.EVENT_RULES_BUTTON),
@@ -2083,7 +2250,7 @@ describe('PredictEventScreen', () => {
   it('keeps Outcome presses inside the Event Screen', async () => {
     resolveEvent(createMultiMarketEvent());
     const view = renderPredictEventScreen(routeParams);
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
     const serviceCallCount = messengerCall.mock.calls.length;
 
     fireEvent.press(

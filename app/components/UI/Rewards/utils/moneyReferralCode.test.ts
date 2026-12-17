@@ -21,6 +21,7 @@ describe('parseMoneyReferralCodeFromUrl', () => {
     'metamask://home?ref=kol123',
     'https://link.metamask.io/rewards?utm_source=x&ref=KOL123',
     'https://link.metamask.io/home?ref=kol-123',
+    'metamask://social/profile?ref=kol123',
   ])('reads the normalized code from %s', (url) => {
     const result = parseMoneyReferralCodeFromUrl(url);
 
@@ -28,6 +29,10 @@ describe('parseMoneyReferralCodeFromUrl', () => {
   });
 
   it.each([
+    'https://link.metamask.io/dapp/example.com?ref=partner123',
+    'https://metamask.app.link/dapp/https://example.com/path?ref=partner123',
+    'metamask://dapp/example.com?ref=partner123',
+    'dapp://example.com?ref=partner123',
     'https://link.metamask.io/home',
     'https://link.metamask.io/home?ref=a',
     'https://link.metamask.io/home?ref=a-b',

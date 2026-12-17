@@ -315,6 +315,28 @@ describe('createGameCardProjection', () => {
     expect(result.teams.away.canOrder).toBe(true);
   });
 
+  it('projects a soccer minute before its half', () => {
+    const soccerGame = { ...game, period: '2H', clock: '67' };
+    const event = createEvent([], {
+      sports: {
+        sport: { id: 'soccer' as PredictEntityId, label: 'Soccer' },
+        competition: {
+          id: 'epl' as PredictEntityId,
+          label: 'Premier League',
+        },
+        game: soccerGame,
+      },
+    });
+
+    const result = createGameCardProjection(event, soccerGame);
+
+    expect(result.status).toEqual({
+      isLive: true,
+      liveText: "67' 2H",
+      competition: 'Premier League',
+    });
+  });
+
   it('projects live period and clock with competition', () => {
     const event = createEvent([]);
 

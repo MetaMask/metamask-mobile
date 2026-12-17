@@ -1,8 +1,13 @@
+import { analytics } from '../../../../util/analytics/analytics';
 import {
   RemoteVenueProfileClient,
   VENUE_PROFILE_MAX_BYTES,
   VenueProfileFetchError,
 } from './RemoteVenueProfileClient';
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn() },
+}));
 
 type FetchImpl = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -26,6 +31,7 @@ const response = (
 
 const makeClient = (fetchImpl: FetchImpl): RemoteVenueProfileClient =>
   new RemoteVenueProfileClient({
+    baseUrl: 'https://predict.example',
     clientVersion: '7.60.0',
     clientPlatform: 'ios',
     fetch: fetchImpl as typeof fetch,
@@ -44,73 +50,33 @@ const reason = async (promise: Promise<unknown>): Promise<string> => {
 };
 
 describe('RemoteVenueProfileClient', () => {
-  it('sends only the base client headers and Accept to the registry revoked path', async () => {
-    const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
-      async () =>
-        response('{"id":"kalshi-demo-signing","revokedVersions":[]}', {
-          headers: { etag: 'W/"3"' },
-        }),
-    );
-    const client = makeClient(fetchMock);
-
-    await expect(
-      client.fetchRevoked({ id: 'kalshi-demo-signing' }),
-    ).resolves.toEqual({
-      status: 'modified',
-      raw: '{"id":"kalshi-demo-signing","revokedVersions":[]}',
-      etag: 'W/"3"',
-    });
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(
-      'https://client-config.api.cx.metamask.io/v1/config/predict/venue-profiles/kalshi-demo-signing/revoked',
-    );
-    expect(init?.headers).toStrictEqual({
-      Accept: 'application/json',
-      'x-metamask-clientproduct': 'metamask-mobile',
-      'x-metamask-clientversion': '7.60.0',
-      'x-metamask-clientplatform': 'ios',
-    });
-  });
-
-  it('sends If-None-Match and reports 304 without a body', async () => {
-    const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
-      async () => response('', { status: 304, headers: { etag: 'W/"3"' } }),
-    );
-
-    await expect(
-      makeClient(fetchMock).fetchRevoked({
-        id: 'kalshi-demo-signing',
-        etag: 'W/"3"',
-      }),
-    ).resolves.toEqual({ status: 'not-modified', etag: 'W/"3"' });
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
-      'If-None-Match': 'W/"3"',
-    });
-  });
-
   it('reads one version body as exact bytes', async () => {
     const raw = '{\n  "version": 1\n}\n';
     const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
       async () => response(raw),
     );
 
+    jest.mocked(analytics.isEnabled).mockReturnValueOnce(true);
     await expect(
       makeClient(fetchMock).fetchProfile({
         id: 'kalshi-demo-signing',
         version: 1,
       }),
-    ).resolves.toBe(raw);
+    ).resolves.toEqual(new TextEncoder().encode(raw));
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
+      Accept: 'application/json',
+      'x-metamask-clientproduct': 'metamask-mobile',
+      'x-metamask-clientplatform': 'ios',
+      'x-metamask-clientversion': '7.60.0',
+      'x-metamask-analyticsenabled': 'true',
+    });
     expect(fetchMock.mock.calls[0][0]).toBe(
-      'https://client-config.api.cx.metamask.io/v1/config/predict/venue-profiles/kalshi-demo-signing/v1',
+      'https://predict.example/v1/venues/kalshi/signing-profiles/kalshi-demo-signing/versions/1',
     );
   });
 
-  it.each([
-    'https://registry.example/profiles',
-    'https://registry.example/profiles/',
-  ])(
-    'reads relative to the test registry base %s without adding a prefix',
+  it.each(['https://predict.example/api', 'https://predict.example/api/'])(
+    'reads relative to the Predict API base %s without adding a prefix',
     async (baseUrl) => {
       const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
         async () => response('{}'),
@@ -123,11 +89,9 @@ describe('RemoteVenueProfileClient', () => {
       });
 
       await client.fetchProfile({ id: 'kalshi-demo-signing', version: 1 });
-      await client.fetchRevoked({ id: 'kalshi-demo-signing' });
 
       expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-        'https://registry.example/profiles/kalshi-demo-signing/v1',
-        'https://registry.example/profiles/kalshi-demo-signing/revoked',
+        'https://predict.example/api/v1/venues/kalshi/signing-profiles/kalshi-demo-signing/versions/1',
       ]);
     },
   );
@@ -207,28 +171,16 @@ describe('RemoteVenueProfileClient', () => {
     const client = makeClient(async () => streamedResponse);
 
     const result = await client.fetchProfile({ id: 'p', version: 1 });
-    expect(result).toBe(raw);
-    expect(new TextEncoder().encode(result)).toEqual(bytes);
+    expect(result).toEqual(bytes);
   });
 
-  it('keeps a leading BOM in the decoded bytes', async () => {
+  it('keeps a leading BOM in the response bytes', async () => {
     const raw = '\uFEFF{"version":1}';
     const client = makeClient(async () => response(raw));
 
-    await expect(client.fetchProfile({ id: 'p', version: 1 })).resolves.toBe(
-      raw,
+    await expect(client.fetchProfile({ id: 'p', version: 1 })).resolves.toEqual(
+      new TextEncoder().encode(raw),
     );
-  });
-
-  it('refuses a body that is not valid UTF-8', async () => {
-    // 0xFF is never a valid UTF-8 lead byte.
-    const client = makeClient(async () =>
-      response(Uint8Array.from([0x7b, 0xff, 0x7d])),
-    );
-
-    await expect(
-      reason(client.fetchProfile({ id: 'p', version: 1 })),
-    ).resolves.toBe('invalid_body');
   });
 
   it('aborts a request that outlives the deadline', async () => {
@@ -244,7 +196,9 @@ describe('RemoteVenueProfileClient', () => {
         }),
     );
 
-    const pending = reason(makeClient(fetchMock).fetchRevoked({ id: 'p' }));
+    const pending = reason(
+      makeClient(fetchMock).fetchProfile({ id: 'p', version: 1 }),
+    );
     await jest.advanceTimersByTimeAsync(10_000);
 
     await expect(pending).resolves.toBe('timeout');
@@ -256,8 +210,8 @@ describe('RemoteVenueProfileClient', () => {
       throw new TypeError('failed to fetch');
     });
 
-    await expect(reason(client.fetchRevoked({ id: 'p' }))).resolves.toBe(
-      'network',
-    );
+    await expect(
+      reason(client.fetchProfile({ id: 'p', version: 1 })),
+    ).resolves.toBe('network');
   });
 });
