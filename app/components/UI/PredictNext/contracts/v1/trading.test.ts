@@ -506,6 +506,19 @@ describe('parsePredictOrderReceipt', () => {
     },
   );
 
+  it('accepts a rejection code on a receipt that is not rejected', () => {
+    const receipt = parsePredictOrderReceipt({
+      ...rejectedReceipt,
+      status: 'needs_manual_review',
+      rejectionCode: 'insufficient_balance',
+    });
+
+    expect(receipt).toMatchObject({
+      status: 'needs_manual_review',
+      rejectionCode: 'insufficient_balance',
+    });
+  });
+
   it('rejects a rejection code the venue does not define', () => {
     expect(() =>
       parsePredictOrderReceipt({

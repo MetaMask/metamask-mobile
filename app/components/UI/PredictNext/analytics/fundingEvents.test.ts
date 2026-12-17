@@ -9,6 +9,7 @@ import type {
   PredictWithdrawReceipt,
 } from '../types';
 import {
+  type PredictDepositBackendCode,
   buildDepositApiStatusProperties,
   buildDepositStepProperties,
   buildWithdrawResultProperties,
@@ -260,24 +261,31 @@ describe('depositOutcomeSteps', () => {
     ]);
   });
 
-  it('sends the API refusal code on a failed prepare step', () => {
-    expect(
-      depositOutcomeSteps({
-        kind: 'failed',
-        stage: 'prepare',
-        error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
-          metadata: { bodyCode: 'deposit_address_invalid' },
+  it.each([
+    'deposit_rejected',
+    'deposit_address_invalid',
+    'address_request_lost',
+  ] satisfies PredictDepositBackendCode[])(
+    'sends the API refusal code %s on a failed prepare step',
+    (backendCode) => {
+      expect(
+        depositOutcomeSteps({
+          kind: 'failed',
+          stage: 'prepare',
+          error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+            metadata: { bodyCode: backendCode },
+          }),
         }),
-      }),
-    ).toEqual([
-      {
-        status: 'client_failed',
-        failure_reason: 'deposit_rejected',
-        failure_stage: 'prepare',
-        backend_code: 'deposit_address_invalid',
-      },
-    ]);
-  });
+      ).toEqual([
+        {
+          status: 'client_failed',
+          failure_reason: 'deposit_rejected',
+          failure_stage: 'prepare',
+          backend_code: backendCode,
+        },
+      ]);
+    },
+  );
 
   it('leaves out a refusal code this build does not send', () => {
     expect(
