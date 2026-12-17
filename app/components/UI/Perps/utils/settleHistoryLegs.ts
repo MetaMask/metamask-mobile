@@ -12,7 +12,7 @@ import { ensureError } from '../../../../util/errorUtils';
  * @returns The resolved value of each leg, `[]` for failed ones.
  */
 export async function settleHistoryLegs<
-  Legs extends Record<string, Promise<unknown[]>>,
+  Legs extends Record<string, Promise<unknown>>,
 >(
   legs: Legs,
   context: string,

@@ -9,12 +9,20 @@ import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import Routes from '../../../constants/navigation/Routes';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import {
+  buildActivityCvPerpsOverviewEngineSeed,
   buildConfirmedLocalSendTransaction,
   buildPendingLocalSendTransaction,
   initialStateActivityWithLocalTransactions,
   initialStateActivityWithAccountsApi,
+  initialStateActivityWithPerpsDetails,
   ACTIVITY_CV_ACCOUNT,
 } from '../../../../tests/component-view/presets/activity';
+import {
+  ActivityTypeFilter,
+  // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+} from '../ActivityScreen/types';
+import Engine from '../../../core/Engine';
+import { strings } from '../../../../locales/i18n';
 import {
   setupAccountsTransactionsApiMock,
   clearAccountsTransactionsApiMocks,
@@ -175,5 +183,76 @@ describeForPlatforms('ActivityList — accounts API transactions', () => {
     expect(
       await findByTestId(activityListRowSubtitleTestId(outgoingHash)),
     ).toHaveTextContent('To: 0x80181...229cC');
+  });
+});
+
+describeForPlatforms('ActivityList — perps and EVM dedup', () => {
+  afterEach(() => {
+    clearAccountsTransactionsApiMocks();
+  });
+
+  it('shows one row under the All filter when an Accounts API tx shares the ledger deposit hash', async () => {
+    const hash = `0x${'b'.repeat(64)}`;
+    const seed = buildActivityCvPerpsOverviewEngineSeed();
+    const deposit = {
+      ...seed.userHistory[0],
+      txHash: hash,
+      providerId: 'hyperliquid',
+    };
+    const perpsController = Engine.context.PerpsController as unknown as {
+      getActiveProvider: jest.Mock;
+      getActiveProviderOrNull: jest.Mock;
+      getOrderFills: jest.Mock;
+      getOrders: jest.Mock;
+      getFunding: jest.Mock;
+    };
+    const provider = {
+      ping: jest.fn().mockResolvedValue(true),
+      getUserHistory: jest.fn().mockResolvedValue([deposit]),
+      getFunding: jest.fn().mockResolvedValue(seed.funding),
+      getOrderFills: jest.fn().mockResolvedValue(seed.fills),
+    };
+    perpsController.getActiveProvider.mockReturnValue(provider);
+    perpsController.getActiveProviderOrNull.mockReturnValue(provider);
+    perpsController.getOrderFills.mockResolvedValue(seed.fills);
+    perpsController.getOrders.mockResolvedValue(seed.orders);
+    perpsController.getFunding.mockResolvedValue(seed.funding);
+
+    setupAccountsTransactionsApiMock([
+      {
+        hash,
+        timestamp: new Date().toISOString(),
+        chainId: 42161,
+        from: ACTIVITY_CV_ACCOUNT,
+        to: ACTIVITY_CV_ACCOUNT,
+        value: '0',
+        valueTransfers: [],
+        isError: false,
+        transactionCategory: 'STANDARD',
+      },
+    ]);
+
+    try {
+      const { findByTestId, queryByTestId } = renderActivityListView({
+        state: initialStateActivityWithPerpsDetails().build(),
+        typeFilter: ActivityTypeFilter.All,
+      });
+
+      expect(
+        await findByTestId(activityListRowTitleTestId(hash)),
+      ).toHaveTextContent(
+        strings('transactions.activity_perps_account_funded'),
+      );
+      expect(
+        queryByTestId(
+          activityListRowTitleTestId(`deposit-hyperliquid-${deposit.id}`),
+        ),
+      ).toBeNull();
+    } finally {
+      perpsController.getActiveProviderOrNull.mockReturnValue(null);
+      perpsController.getOrderFills.mockResolvedValue([]);
+      perpsController.getOrders.mockResolvedValue([]);
+      perpsController.getFunding.mockResolvedValue([]);
+    }
   });
 });

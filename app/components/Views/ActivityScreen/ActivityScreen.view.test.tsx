@@ -1,6 +1,8 @@
 import '../../../../tests/component-view/mocks';
+import { createElement } from 'react';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   HistoryDiscoveryError,
   PERPS_ERROR_CODES,
@@ -1932,6 +1934,14 @@ describeForPlatforms('ActivityScreen — limit orders', () => {
   });
 });
 
+let activityDetailsQueryClient: ReturnType<typeof useQueryClient> | undefined;
+
+/** Captures the shared QueryClient so a test can force the details refetch. */
+function ActivityDetailsWithQueryClientProbe() {
+  activityDetailsQueryClient = useQueryClient();
+  return createElement(ActivityDetailsWithProviders);
+}
+
 describeForPlatforms('ActivityScreen — perps funds', () => {
   let overview: ReturnType<typeof stubPerpsOverviewEngine>;
 
@@ -1945,7 +1955,10 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
     clearAccountsTransactionsApiMocks();
   });
 
-  const renderWithDepositDetails = (walletHash?: string) =>
+  const renderWithDepositDetails = (
+    walletHash?: string,
+    DetailsComponent: React.ComponentType<object> = ActivityDetailsWithProviders,
+  ) =>
     renderActivityScreenViewWithRoutes({
       state: initialStateActivityWithPerpsDetails(
         walletHash ? [buildActivityCvPerpsPayTransaction(walletHash)] : [],
@@ -1965,7 +1978,7 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
       extraRoutes: [
         {
           name: Routes.ACTIVITY_DETAILS,
-          Component: ActivityDetailsWithProviders,
+          Component: DetailsComponent,
         },
         {
           name: Routes.WEBVIEW.MAIN,
@@ -1991,9 +2004,11 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
     });
   });
 
-  it('opens the correct venue details when ledger hashes match', async () => {
+  it('opens the correct venue details when venue ledger ids collide', async () => {
     const { provider, seed } = overview;
-    const deposit = seed.userHistory[0];
+    // Venue ledger ids without an on-chain hash: each venue must keep its own
+    // row and resolve its own details.
+    const deposit = { ...seed.userHistory[0], txHash: '' };
     provider.getUserHistory.mockResolvedValue([
       { ...deposit, providerId: 'hyperliquid' },
       { ...deposit, providerId: 'lighter' },
@@ -2009,6 +2024,34 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
     await waitFor(() => expect(getByText('Lighter')).toBeOnTheScreen());
   });
 
+  it('renders a matched ledger deposit from the wallet row when a refetch drops the venue history', async () => {
+    const { provider, seed } = overview;
+    const hash = ACTIVITY_CV_PERPS_DEPOSIT_HASH;
+    provider.getUserHistory.mockResolvedValue([
+      { ...seed.userHistory[0], txHash: hash, providerId: 'hyperliquid' },
+    ]);
+    activityDetailsQueryClient = undefined;
+    const { findByTestId, getByText, queryByText } = renderWithDepositDetails(
+      hash,
+      ActivityDetailsWithQueryClientProbe,
+    );
+
+    fireEvent.press(await findByTestId(activityListRowTitleTestId(hash)));
+    await waitFor(() => expect(getByText('HyperLiquid')).toBeOnTheScreen());
+
+    provider.getUserHistory.mockRejectedValue(new Error('history unavailable'));
+    await act(async () => {
+      await activityDetailsQueryClient?.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === 'perpsActivity',
+      });
+    });
+
+    await waitFor(() => {
+      expect(queryByText(strings('activity_details.not_found'))).toBeNull();
+      expect(getByText(strings('activity_details.status'))).toBeOnTheScreen();
+    });
+  });
+
   it('prefers the on-chain explorer link for a ledger deposit that matches a wallet transaction', async () => {
     const { provider, seed } = overview;
     const hash = `0x${'a'.repeat(64)}`;
@@ -2020,11 +2063,7 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
     provider.getUserHistory.mockResolvedValue([deposit]);
     const { findByTestId, findByText, getByTestId } =
       renderWithDepositDetails(hash);
-    fireEvent.press(
-      await findByTestId(
-        activityListRowTitleTestId(`deposit-lighter-${deposit.id}`),
-      ),
-    );
+    fireEvent.press(await findByTestId(activityListRowTitleTestId(hash)));
 
     fireEvent.press(
       await findByText(strings('activity_details.view_on_block_explorer')),

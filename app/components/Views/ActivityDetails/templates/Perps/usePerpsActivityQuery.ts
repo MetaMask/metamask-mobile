@@ -38,33 +38,74 @@ import {
   walletPerpsWithdrawalsToRequests,
 } from '../../../../UI/Perps/utils/transactionTransforms';
 
-interface PerpsActivityHistoryFailure {
-  source: 'fills' | 'orders' | 'funding' | 'userHistory';
+export type PerpsActivityHistorySource =
+  | 'fills'
+  | 'orders'
+  | 'funding'
+  | 'userHistory';
+
+export interface PerpsActivityHistoryFailure {
+  source: PerpsActivityHistorySource;
   providerId?: HistoryDiscoveryError['failures'][number]['providerId'];
+}
+
+type HistoryPartial = HistoryDiscoveryError['partial'];
+type HistoryPartialMethod = HistoryPartial['method'];
+
+interface HistoryLeg<Row> {
+  rows: Row[];
+  failures: PerpsActivityHistoryFailure[];
+}
+
+/**
+ * Rows carried by a partial-history failure when it came from the given read
+ * method. `method` is keyed on the controller's partial-read union, so a
+ * renamed or misspelled method fails to compile.
+ */
+function partialRowsFor(
+  partial: HistoryPartial,
+  method: HistoryPartialMethod,
+): readonly unknown[] | undefined {
+  return partial.method === method ? partial.rows : undefined;
 }
 
 async function recoverPartialHistory<Row>(
   read: Promise<Row[]>,
-  source: PerpsActivityHistoryFailure['source'],
-  getRows: (
-    partial: HistoryDiscoveryError['partial'],
-  ) => readonly Row[] | undefined,
-  historyFailures: PerpsActivityHistoryFailure[],
-): Promise<Row[]> {
+  source: PerpsActivityHistorySource,
+  method: HistoryPartialMethod,
+): Promise<HistoryLeg<Row>> {
   try {
-    return await read;
+    return { rows: await read, failures: [] };
   } catch (error) {
     if (error instanceof HistoryDiscoveryError) {
-      const rows = getRows(error.partial);
+      const rows = partialRowsFor(error.partial, method);
       if (rows !== undefined) {
-        historyFailures.push(
-          ...error.failures.map(({ providerId }) => ({ source, providerId })),
-        );
-        return [...rows];
+        return {
+          rows: [...rows] as Row[],
+          failures: error.failures.map(({ providerId }) => ({
+            source,
+            providerId,
+          })),
+        };
       }
     }
     throw error;
   }
+}
+
+/** Wraps a plain read so every leg exposes the same rows/failures shape. */
+async function readHistoryLeg<Row>(
+  read: Promise<Row[]>,
+): Promise<HistoryLeg<Row>> {
+  return { rows: await read, failures: [] };
+}
+
+/**
+ * A leg that rejected settles to `[]`; normalise it back to an empty leg so
+ * callers can read `rows` and `failures` uniformly.
+ */
+function toHistoryLeg<Row>(leg: HistoryLeg<Row>): HistoryLeg<Row> {
+  return Array.isArray(leg) ? { rows: [], failures: [] } : leg;
 }
 
 interface PerpsActivityPage {
@@ -74,7 +115,7 @@ interface PerpsActivityPage {
    * without refetching; they are turned into transactions when the list is assembled.
    */
   fills: OrderFill[];
-  historyFailures?: PerpsActivityHistoryFailure[];
+  historyFailures: PerpsActivityHistoryFailure[];
   nextCursor?: number;
 }
 
@@ -114,7 +155,7 @@ async function fetchPerpsActivityPage({
 
   if (cursor !== undefined) {
     if (cursor <= maxStartTime) {
-      return { transactions: [], fills: [] };
+      return { transactions: [], fills: [], historyFailures: [] };
     }
 
     const startTime = Math.max(cursor - PAGE_WINDOW_MS, maxStartTime);
@@ -126,22 +167,21 @@ async function fetchPerpsActivityPage({
         ...strictOptions,
       }),
       'funding',
-      (partial) => (partial.method === 'getFunding' ? partial.rows : undefined),
-      historyFailures,
+      'getFunding',
     );
     const nextCursor = cursor - PAGE_WINDOW_MS;
 
     return {
-      transactions: transformFundingToTransactions(olderFunding),
+      transactions: transformFundingToTransactions(olderFunding.rows),
       fills: [],
-      historyFailures,
+      historyFailures: olderFunding.failures,
       nextCursor: nextCursor > maxStartTime ? nextCursor : undefined,
     };
   }
 
   // One failing leg (e.g. a venue's order history in aggregated mode) must
   // not blank the whole list.
-  const { fills, orders, funding, userHistory } = await settleHistoryLegs(
+  const settled = await settleHistoryLegs(
     {
       fills: recoverPartialHistory(
         controller.getOrderFills(
@@ -149,51 +189,56 @@ async function fetchPerpsActivityPage({
           { forceRefresh: true },
         ),
         'fills',
-        (partial) =>
-          partial.method === 'getOrderFills' ? partial.rows : undefined,
-        historyFailures,
+        'getOrderFills',
       ),
-      orders: controller.getOrders({ accountId }, { forceRefresh: true }),
+      orders: readHistoryLeg(
+        controller.getOrders({ accountId }, { forceRefresh: true }),
+      ),
       funding: recoverPartialHistory(
         controller.getFunding(
           { accountId, ...strictOptions },
           { forceRefresh: true },
         ),
         'funding',
-        (partial) =>
-          partial.method === 'getFunding' ? partial.rows : undefined,
-        historyFailures,
+        'getFunding',
       ),
       userHistory: recoverPartialHistory(
         provider.getUserHistory({ accountId, ...strictOptions }),
         'userHistory',
-        (partial) =>
-          partial.method === 'getUserHistory' ? partial.rows : undefined,
-        historyFailures,
+        'getUserHistory',
       ),
     },
     'Perps activity',
     (source) => historyFailures.push({ source }),
   );
+  const fills = toHistoryLeg(settled.fills);
+  const orders = toHistoryLeg(settled.orders);
+  const funding = toHistoryLeg(settled.funding);
+  const userHistory = toHistoryLeg(settled.userHistory);
+  historyFailures.push(
+    ...fills.failures,
+    ...funding.failures,
+    ...userHistory.failures,
+  );
 
   // Keyed by providerId + orderId: venue-local order ids can collide in
   // aggregated mode.
   const orderMap = new Map(
-    orders.map((order) => [getProviderOrderKey(order), order]),
+    orders.rows.map((order) => [getProviderOrderKey(order), order]),
   );
-  const fillSizeByOrderKey = buildFillSizeByOrderKey(fills);
+  const fillSizeByOrderKey = buildFillSizeByOrderKey(fills.rows);
 
   // Attaching detailedOrderType keeps the TP/SL pill on the trade rows.
-  const enrichedFills = fills.map((fill) => ({
+  const enrichedFills = fills.rows.map((fill) => ({
     ...fill,
     detailedOrderType: orderMap.get(getProviderOrderKey(fill))
       ?.detailedOrderType,
   }));
 
   const transactions = dedupeById([
-    ...transformOrdersToTransactions(orders, fillSizeByOrderKey),
-    ...transformFundingToTransactions(funding),
-    ...transformUserHistoryToTransactions(userHistory),
+    ...transformOrdersToTransactions(orders.rows, fillSizeByOrderKey),
+    ...transformFundingToTransactions(funding.rows),
+    ...transformUserHistoryToTransactions(userHistory.rows),
   ]);
 
   const nextCursor = now - PAGE_WINDOW_MS;
@@ -350,7 +395,7 @@ export function usePerpsActivityQuery(
   }, [query.data, walletDeposits, walletWithdrawals, fillDisplay]);
 
   const historyFailures = useMemo(
-    () => query.data?.pages.flatMap((page) => page.historyFailures ?? []) ?? [],
+    () => query.data?.pages.flatMap((page) => page.historyFailures) ?? [],
     [query.data],
   );
 

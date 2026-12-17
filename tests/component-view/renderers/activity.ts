@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useRoute } from '@react-navigation/native';
 import renderWithProvider, {
   type DeepPartial,
 } from '../../../app/util/test/renderWithProvider';
@@ -24,6 +25,7 @@ import {
 import { initialStateActivityWithRedesignEnabled } from '../presets/activity';
 import type { ActivityDetailsParams } from '../../../app/components/Views/ActivityDetails/ActivityDetails.types';
 import type { ActivityListItem } from '../../../app/util/activity-adapters';
+import type { ActivityTypeFilter } from '../../../app/components/Views/ActivityScreen/types';
 import { getActivityDetailsRoute } from '../../../app/components/Views/ActivityList/getActivityDetailsRoute';
 import { Text } from 'react-native';
 
@@ -41,6 +43,8 @@ interface RenderActivityScreenViewWithRoutesOptions
 interface RenderActivityListViewOptions {
   overrides?: DeepPartial<RootState>;
   state?: DeepPartial<RootState>;
+  /** Forwarded as a route param so the list renders that type filter. */
+  typeFilter?: ActivityTypeFilter;
 }
 
 interface RenderActivityListViewWithRoutesOptions
@@ -64,10 +68,14 @@ function ActivityScreenWithProviders() {
 }
 
 function ActivityListWithProviders() {
+  const route = useRoute();
+  const typeFilter = (
+    route.params as { typeFilter?: ActivityTypeFilter } | undefined
+  )?.typeFilter;
   return React.createElement(
     HardwareWalletProvider,
     null,
-    React.createElement(ActivityList),
+    React.createElement(ActivityList, { typeFilter }),
   );
 }
 
@@ -197,6 +205,7 @@ export function renderActivityListView(
     ActivityListWithProviders,
     { name: Routes.TRANSACTIONS_VIEW },
     { state },
+    options.typeFilter ? { typeFilter: options.typeFilter } : undefined,
   );
 }
 
@@ -210,6 +219,7 @@ export function renderActivityListViewWithRoutes(
     { name: Routes.TRANSACTIONS_VIEW },
     options.extraRoutes,
     { state },
+    options.typeFilter ? { typeFilter: options.typeFilter } : undefined,
   );
 }
 

@@ -235,9 +235,10 @@ export function mapPerpsTransaction({
       chainId: resolvedChainId,
       status: mapDepositWithdrawalStatus(dw.status),
       timestamp,
-      // Ledger references are venue-local; keep the row identity venue-scoped.
-      // Wallet-originated and legacy untagged rows retain their original hash.
-      hash: transaction.providerId ? id : dw.txHash || id,
+      // Venue ledger ids are already venue-scoped by the transform, so the
+      // on-chain hash stays the row identity and still dedupes with the
+      // wallet/API copy of the same deposit.
+      hash: dw.txHash || id,
       data: {
         ...perpsProviderId,
         token: {

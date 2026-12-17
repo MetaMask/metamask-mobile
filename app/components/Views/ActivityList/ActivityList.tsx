@@ -11,7 +11,7 @@ import {
 import { numberToHex, type CaipChainId } from '@metamask/utils';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useFloatingTabBarInset } from '../../../component-library/components/Navigation/TabBarFloating';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import {
   FlashList,
@@ -29,9 +29,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AccessibilityInfo, ActivityIndicator } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
-import { PROVIDER_DISPLAY_INFO } from '../../UI/Perps/components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import { useSelector } from 'react-redux';
 import Animated, {
   runOnJS,
@@ -99,10 +98,6 @@ import { type ActivityListItem } from './types';
 import {
   getGroupedActivityListItemKey,
   groupActivityListItems,
-  PERPS_FUNDING_KINDS,
-  PERPS_FUNDS_KINDS,
-  PERPS_ORDER_KINDS,
-  PERPS_TRADE_KINDS,
   preferLocalOrApiActivityItem,
   type ActivityKind,
   type GroupedActivityListItem,
@@ -125,6 +120,7 @@ import {
 import { useRampNavigation } from '../../UI/Ramp/hooks/useRampNavigation';
 import { RAMPS_BUY_CUF_SURFACE } from '../../UI/Ramp/constants/rampsBuyCufTags';
 import { usePerpsActivityItems } from './perps/usePerpsActivityItems';
+import { usePerpsHistoryWarnings } from './perps/usePerpsHistoryWarnings';
 import {
   selectPredictAvailability,
   usePredictActivityItems,
@@ -148,12 +144,6 @@ import { PERPS_TRANSACTION_TYPES } from '../../../util/transactions/perps';
 const confirmedEvmOverscan = 5;
 const visibilityConfig = { itemVisiblePercentThreshold: 1 };
 const NO_LIMIT_ORDERS: LimitOrder[] = [];
-const PERPS_HISTORY_SOURCE_KINDS = {
-  fills: PERPS_TRADE_KINDS,
-  orders: PERPS_ORDER_KINDS,
-  funding: PERPS_FUNDING_KINDS,
-  userHistory: PERPS_FUNDS_KINDS,
-};
 
 type ActivityFlashListProps = FlashListProps<GroupedActivityListItem> & {
   ref?: React.Ref<FlashListRef<GroupedActivityListItem>>;
@@ -231,7 +221,6 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     ref,
   ) => {
     const navigation = useNavigation<AppNavigationProp>();
-    const isFocused = useIsFocused();
     const { trackEvent, createEventBuilder } = useAnalytics();
     const { colors } = useTheme();
     const { styles } = useStyles(styleSheet, {});
@@ -1088,62 +1077,13 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       isPerpsEnabled &&
       perps.items.length > 0;
 
-    const perpsHistoryWarnings = useMemo(() => {
-      if (
-        typeFilter !== ActivityTypeFilter.Perps ||
-        isRelevantActivityLoading
-      ) {
-        return [];
-      }
-
-      const providers = new Set(
-        perps.historyFailures
-          ?.filter(
-            ({ source }) =>
-              !subFilterKinds ||
-              PERPS_HISTORY_SOURCE_KINDS[source].some((kind) =>
-                subFilterKinds.has(kind),
-              ),
-          )
-          .map(({ providerId }) => providerId),
-      );
-      if (perps.error) {
-        providers.add(undefined);
-      }
-      return [...providers].map((providerId) => ({
-        key: providerId ?? 'perps-history',
-        title: providerId
-          ? strings('activity_view.perps_venue_unavailable', {
-              venue: PROVIDER_DISPLAY_INFO[providerId].name,
-            })
-          : strings('activity_view.perps_history_unavailable'),
-      }));
-    }, [
-      isRelevantActivityLoading,
-      perps.error,
-      perps.historyFailures,
-      subFilterKinds,
+    const { warnings: perpsHistoryWarnings } = usePerpsHistoryWarnings({
       typeFilter,
-    ]);
-
-    const announcedPerpsWarnings = useRef(new Set<string>());
-    useEffect(() => {
-      if (!isFocused) {
-        return;
-      }
-
-      const newTitles = perpsHistoryWarnings
-        .filter(({ key }) => !announcedPerpsWarnings.current.has(key))
-        .map(({ title }) => title);
-      announcedPerpsWarnings.current = new Set(
-        perpsHistoryWarnings.map(({ key }) => key),
-      );
-
-      if (newTitles.length > 0) {
-        // Announce together so one venue warning doesn't interrupt another.
-        AccessibilityInfo.announceForAccessibility(newTitles.join(' '));
-      }
-    }, [isFocused, perpsHistoryWarnings]);
+      subFilterKinds,
+      isLoading: isRelevantActivityLoading,
+      historyFailures: perps.historyFailures,
+      error: perps.error,
+    });
 
     const activityListHeader = perpsHistoryWarnings.length ? (
       <>
