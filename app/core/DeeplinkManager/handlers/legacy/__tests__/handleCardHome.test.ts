@@ -309,6 +309,58 @@ describe('handleCardHome', () => {
     });
   });
 
+  describe('card link refresh', () => {
+    const engineWithLinks = Engine as unknown as {
+      context?: Record<
+        string,
+        {
+          fetchCardLinks?: (options: { force: boolean }) => Promise<void>;
+        }
+      >;
+    };
+
+    beforeEach(() => {
+      mockNavigate.mockReset();
+    });
+
+    afterEach(() => {
+      delete engineWithLinks.context;
+    });
+
+    it('routes after the card link refresh succeeds', async () => {
+      const fetchCardLinks = jest.fn().mockResolvedValue(undefined);
+      engineWithLinks.context = { CardController: { fetchCardLinks } };
+      (selectIsCardAuthenticated as unknown as jest.Mock).mockReturnValue(true);
+
+      handleCardHome();
+
+      expect(mockNavigate).not.toHaveBeenCalled();
+      await flushMicrotasks();
+      jest.runAllTimers();
+      expect(fetchCardLinks).toHaveBeenCalledWith({ force: true });
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.ROOT, {
+        screen: Routes.CARD.HOME,
+        params: { screen: Routes.CARD.HOME },
+      });
+    });
+
+    it('routes after the card link refresh fails', async () => {
+      const fetchCardLinks = jest.fn().mockRejectedValue(new Error('down'));
+      engineWithLinks.context = { CardController: { fetchCardLinks } };
+      (selectIsCardAuthenticated as unknown as jest.Mock).mockReturnValue(true);
+
+      handleCardHome();
+
+      expect(mockNavigate).not.toHaveBeenCalled();
+      await flushMicrotasks();
+      jest.runAllTimers();
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.ROOT, {
+        screen: Routes.CARD.HOME,
+        params: { screen: Routes.CARD.HOME },
+      });
+    });
+  });
+
   describe('logging', () => {
     it('logs starting message', () => {
       handleCardHome();

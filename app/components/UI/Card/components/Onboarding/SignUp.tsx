@@ -75,6 +75,7 @@ import type { Region } from '../../types';
 import { HUBSPOT_WAITLIST_URL } from '../../constants';
 import { useCardPostAuthRedirect } from '../../hooks/useCardPostAuthRedirect';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
+import { useCardUsMigrationState } from '../../hooks/useCardUsMigrationState';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
 import useImmersveSupportedRegions from '../../hooks/useImmersveSupportedRegions';
 import ImmersveLegalClickwrap from './ImmersveLegalClickwrap';
@@ -109,11 +110,11 @@ const matchPhoneRegionByCallingCode = (
     return null;
   }
 
-  const preferredCountryKey = options.migrationCountry
-    ? options.migrationCountry
-    : options.fromMigration
+  const preferredCountryKey =
+    options.migrationCountry ??
+    (options.fromMigration
       ? UK_MIGRATION_COUNTRY_CODE
-      : options.selectedCountryKey;
+      : options.selectedCountryKey);
 
   if (preferredCountryKey) {
     const preferredRegion = getRegionByCode(preferredCountryKey);
@@ -177,19 +178,26 @@ const ImmersveAccountField = ({
   );
 };
 
+const resolveMigrationCountry = (
+  params:
+    | { fromMigration?: boolean; migrationCountry?: 'GB' | 'US' }
+    | undefined,
+): 'GB' | 'US' | null => {
+  if (params?.migrationCountry === 'US') {
+    return 'US';
+  }
+  if (params?.fromMigration) {
+    return 'GB';
+  }
+  return null;
+};
+
 const SignUp = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const route =
     useRoute<RouteProp<CardOnboardingStackParamList, 'CardOnboardingSignUp'>>();
-  const fromMigration =
-    Boolean(route.params?.fromMigration) ||
-    route.params?.migrationCountry === 'US';
-  const migrationCountry =
-    route.params?.migrationCountry === 'US'
-      ? 'US'
-      : fromMigration
-        ? 'GB'
-        : null;
+  const migrationCountry = resolveMigrationCountry(route.params);
+  const fromMigration = migrationCountry !== null;
   const dispatch = useDispatch();
   const [email, setEmail] = useState('');
   const [isEmailError, setIsEmailError] = useState(false);
@@ -208,12 +216,17 @@ const SignUp = () => {
   const {
     state: { phase: ukMigrationPhase },
   } = useCardUkMigrationState();
+  const {
+    state: { phase: usMigrationPhase },
+  } = useCardUsMigrationState();
   const cardUpdateBadgeSeverity = useCardUkMigrationUpdateBadge();
   const migrationAnalyticsProps = useMemo(() => {
     if (!fromMigration) {
       return {};
     }
-    const migrationPhase = mapUkMigrationPhaseToAnalytics(ukMigrationPhase);
+    const migrationPhase = mapUkMigrationPhaseToAnalytics(
+      migrationCountry === 'US' ? usMigrationPhase : ukMigrationPhase,
+    );
     const badgeReasons = buildCardMigrationBadgeReasons(
       Boolean(cardUpdateBadgeSeverity),
     );
@@ -222,7 +235,13 @@ const SignUp = () => {
       ...(migrationPhase ? { migration_phase: migrationPhase } : {}),
       ...(badgeReasons ? { badge_reasons: badgeReasons } : {}),
     };
-  }, [cardUpdateBadgeSeverity, fromMigration, ukMigrationPhase]);
+  }, [
+    cardUpdateBadgeSeverity,
+    fromMigration,
+    migrationCountry,
+    ukMigrationPhase,
+    usMigrationPhase,
+  ]);
   const {
     allRegions,
     getRegionByCode,

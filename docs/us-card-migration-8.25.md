@@ -31,7 +31,7 @@ iOS and Android, signed in and signed out, including `card-home` deep links, a s
 - Active Immersve link, even unverified: no prompt on this device or another. Onboarding Immersve link: resume on the primary Money account, no UK wallet search and no USDC approval.
 - A newer active Baanx link does not beat an Immersve onboarding or active link.
 - Interrupted KYC can be resumed. A failed or duplicate card creation does not issue a second card. A declined wallet proof does not retry creation.
-- Closure is requested once, only after a card is confirmed, and only when a Baanx session exists. A missing session still finishes issuance. Card-api closes the stored Baanx link only when the Immersve link is active and wallet-verified.
+- Closure is requested once, only after a card is confirmed, and only when a Baanx session and an open Baanx link both exist. A missing session, or no open Baanx link, still finishes issuance. A plain US sign-up does not close Baanx. Card-api closes the stored Baanx link only when the Immersve link is active and wallet-verified.
 - `Card Viewed` with `screen=MIGRATION_UPDATE_SHEET`. `Card Home Viewed` with `provider=immersve`, including a same-screen change among `PROVISIONING_CARD`, `UNFUNDED`, and `VERIFIED`, and no duplicate when the balance refreshes in the same state.
 
 ## Still to confirm before go / hold

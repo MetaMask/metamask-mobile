@@ -233,32 +233,39 @@ export const useImmersveOnboardingRouter = () => {
             controller.shouldDeferUsMigrationCompletion?.(
               Boolean(hasExistingCard),
             ) ?? false;
-          if (!deferCompletion) {
-            if (controller.isUsMigrationAwaitingCompletion?.()) {
-              controller
-                .completeMigrationAfterCardConfirmed()
-                .catch(() => undefined);
-            } else {
-              controller.markMigrationCompleted().catch(() => undefined);
-              controller
-                .recordCardActivated({
-                  provider: CardProviderIds.Immersve,
-                  address: fundingAddress,
-                })
-                .catch(() => undefined);
+          const finishActive = () => {
+            if (showAccountExistsToast !== false) {
+              toast({
+                title: strings(
+                  'card.card_onboarding.sign_up.account_exists_toast',
+                ),
+                severity: ToastSeverity.Success,
+                hasNoTimeout: false,
+                showCloseButton: false,
+              });
             }
+            goToCardHome();
+          };
+          if (
+            !deferCompletion &&
+            controller.isUsMigrationAwaitingCompletion?.()
+          ) {
+            controller
+              .completeMigrationAfterCardConfirmed()
+              .catch(() => false)
+              .finally(finishActive);
+            break;
           }
-          if (showAccountExistsToast !== false) {
-            toast({
-              title: strings(
-                'card.card_onboarding.sign_up.account_exists_toast',
-              ),
-              severity: ToastSeverity.Success,
-              hasNoTimeout: false,
-              showCloseButton: false,
-            });
+          if (!deferCompletion) {
+            controller.markMigrationCompleted().catch(() => undefined);
+            controller
+              .recordCardActivated({
+                provider: CardProviderIds.Immersve,
+                address: fundingAddress,
+              })
+              .catch(() => undefined);
           }
-          goToCardHome();
+          finishActive();
           break;
         }
         default:

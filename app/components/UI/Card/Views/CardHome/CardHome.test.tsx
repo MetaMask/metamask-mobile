@@ -126,6 +126,7 @@ import {
   selectApplePayLearnMoreUrl,
   selectMetalCardCheckoutFeatureFlag,
   selectCardIntercomSupportEnabled,
+  selectCardImmersveCountryFunding,
   selectCardTravelEnabled,
 } from '../../../../../selectors/featureFlagController/card';
 import {
@@ -136,6 +137,7 @@ import {
   selectCardHomeDataStatus,
   selectMoneyAccountVedaTokenConfig,
   selectCardActiveProviderId,
+  selectCardMigrationRegionCode,
   selectCardProviderUserId,
   selectCardSelectedCountry,
   selectHasCompletedCardMigration,
@@ -144,6 +146,7 @@ import {
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
+import { useCardUsMigrationState } from '../../hooks/useCardUsMigrationState';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
 import useCreditBalance from '../../hooks/useCreditBalance';
 import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
@@ -820,6 +823,7 @@ jest.mock('../../../../../core/Engine', () => ({
         getCapabilities: jest.fn().mockReturnValue(null),
         logout: jest.fn().mockResolvedValue(undefined),
         fetchCardHomeData: jest.fn().mockResolvedValue(undefined),
+        fetchCardLinks: jest.fn().mockResolvedValue(undefined),
         clearLastUnauthenticatedReason: jest.fn(),
       },
     },
@@ -1094,6 +1098,12 @@ function setupMockSelectors(
       isActive: boolean;
       deadline: Date | null;
     };
+    usMigrationState: {
+      phase: 'off' | 'soft' | 'forced';
+      isActive: boolean;
+      deadline: Date | null;
+    };
+    immersveCountryFunding: Record<string, { source: string }> | null;
     cardHomeDataStatus: 'idle' | 'loading' | 'success' | 'error';
     primaryMoneyAccount: { address: string } | undefined;
     vedaConfig: {
@@ -1126,6 +1136,12 @@ function setupMockSelectors(
       isActive: false,
       deadline: null,
     },
+    usMigrationState: {
+      phase: 'off' as const,
+      isActive: false,
+      deadline: null,
+    },
+    immersveCountryFunding: null,
     cardHomeDataStatus: 'success' as const,
     primaryMoneyAccount: { address: mockCurrentAddress },
     vedaConfig: null,
@@ -1171,6 +1187,10 @@ function setupMockSelectors(
     if (selector === selectCardProviderUserId) return config.providerUserId;
     if (selector === selectHasCompletedCardMigration)
       return config.hasCompletedMigration;
+    if (selector === selectCardMigrationRegionCode)
+      return mockMigrationRegionCode;
+    if (selector === selectCardImmersveCountryFunding)
+      return config.immersveCountryFunding;
     if (selector === selectIsCardResidencyBlocked)
       return config.isResidencyBlocked;
 
@@ -1189,7 +1209,13 @@ function setupMockSelectors(
     state: config.ukMigrationState,
     refresh: jest.fn(),
   });
+  jest.mocked(useCardUsMigrationState).mockReturnValue({
+    state: config.usMigrationState,
+    refresh: jest.fn(),
+  });
 }
+
+let mockMigrationRegionCode: string | null = null;
 
 // Helper: Setup useCardHomeData mock with custom values (keeps old params for compatibility)
 function setupLoadCardDataMock(
@@ -1254,6 +1280,11 @@ function setupLoadCardDataMock(
   };
 
   const config = { ...defaults, ...overrides };
+  const cardRegionCode = (config.cardDetails as { regionCode?: unknown } | null)
+    ?.regionCode;
+  mockMigrationRegionCode =
+    config.countryOfResidence ??
+    (typeof cardRegionCode === 'string' ? cardRegionCode : null);
 
   // Map priorityToken (CardFundingToken) to primaryFundingAsset (CardFundingAsset).
   const primaryFundingAsset = config.priorityToken
@@ -1581,6 +1612,7 @@ function renderAuthTransition() {
 describe('CardHome Component', () => {
   beforeEach(() => {
     mockCardControllerState.isAuthenticated = false;
+    mockMigrationRegionCode = null;
     authTransitionListeners.clear();
     mockIsFocused = true;
     mockCardNavigationParent = undefined;
@@ -8967,6 +8999,103 @@ describe('CardHome Component', () => {
         badge_reasons: ['card_migration'],
       });
       expect(mockTrackEvent).toHaveBeenCalled();
+    });
+  });
+
+  describe('US migration phases', () => {
+    const usFunding = { US: { source: 'moneyAccount' } };
+    const usSoftState = {
+      phase: 'soft' as const,
+      isActive: true,
+      deadline: new Date('2027-01-25T00:00:00.000Z'),
+    };
+
+    it('shows the soft banner and auto-opens the update sheet once', async () => {
+      setupMockSelectors({
+        isAuthenticated: true,
+        activeProviderId: 'baanx',
+        usMigrationState: usSoftState,
+        immersveCountryFunding: usFunding,
+      });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL },
+        countryOfResidence: 'US',
+      });
+
+      render();
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
+          screen: Routes.CARD.MODALS.UK_MIGRATION,
+          params: { market: 'us' },
+        });
+      });
+      expect(
+        mockNavigate.mock.calls.filter(
+          (call) =>
+            call[0] === Routes.CARD.MODALS.ID &&
+            call[1]?.screen === Routes.CARD.MODALS.UK_MIGRATION,
+        ),
+      ).toHaveLength(1);
+      expect(
+        screen.getByTestId(CardHomeSelectors.US_MIGRATION_SOFT_BANNER),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the forced banner and hides legacy card actions', () => {
+      setupMockSelectors({
+        isAuthenticated: true,
+        activeProviderId: 'baanx',
+        usMigrationState: {
+          phase: 'forced',
+          isActive: true,
+          deadline: new Date('2027-01-25T00:00:00.000Z'),
+        },
+        immersveCountryFunding: usFunding,
+      });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL },
+        countryOfResidence: 'US',
+      });
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.US_MIGRATION_REQUIRED_BANNER),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(CardHomeSelectors.MANAGE_SEGMENT),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(CardHomeSelectors.ADD_FUNDS_BUTTON),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('refreshes card links when a US migration is active', () => {
+      const fetchLinks = Engine.context.CardController
+        .fetchCardLinks as jest.Mock;
+      fetchLinks.mockClear();
+      jest.mocked(useFocusEffect).mockImplementation((cb) => cb());
+      setupMockSelectors({
+        isAuthenticated: true,
+        activeProviderId: 'baanx',
+        usMigrationState: usSoftState,
+        immersveCountryFunding: usFunding,
+      });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        countryOfResidence: 'US',
+      });
+
+      render();
+
+      expect(fetchLinks).toHaveBeenCalledWith({ force: true });
+      jest.mocked(useFocusEffect).mockImplementation(jest.fn());
     });
   });
 

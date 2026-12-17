@@ -57,6 +57,7 @@ import {
   selectMoneyAccountVedaTokenConfig,
   selectCardActiveProviderId,
   selectCardLinks,
+  selectCardMigrationRegionCode,
   selectCardSelectedCountry,
   selectHasCompletedCardMigration,
 } from '../../../../../selectors/cardController';
@@ -253,10 +254,7 @@ const CardHome = () => {
   const cardLinks = useSelector(selectCardLinks);
   const cardUpdateBadgeSeverity = useCardUkMigrationUpdateBadge();
   const hasCompletedMigration = useSelector(selectHasCompletedCardMigration);
-  // Baanx UK migration uses account.countryOfResidence; Immersve regionCode is
-  // irrelevant because Immersve users are never eligible.
-  const migrationRegionCode =
-    data?.account?.countryOfResidence ?? data?.card?.regionCode ?? null;
+  const migrationRegionCode = useSelector(selectCardMigrationRegionCode);
   const isUkMigrationEligible = isCardUkMigrationEligible(ukMigrationState, {
     providerId: activeProviderId,
     regionCode: migrationRegionCode,

@@ -1794,10 +1794,8 @@ export class CardController extends BaseController<
 
   /** US migration that has started SIWE and is still waiting for a card. */
   isUsMigrationAwaitingCompletion(): boolean {
-    return (
-      this.#migrationMarket() === 'US' &&
-      this.getSignInLink()?.status === 'started'
-    );
+    const link = this.getSignInLink();
+    return link?.status === 'started' && this.#isUsMigrationLink(link);
   }
 
   /**
@@ -1811,7 +1809,8 @@ export class CardController extends BaseController<
   /**
    * Writes the active Immersve link with the authenticated address, refreshes
    * links, and for a US migration asks Baanx to close once the stored link is
-   * active for that wallet. A missing Baanx session does not block completion.
+   * active for that wallet and an open Baanx link is still on file. A missing
+   * Baanx session does not block completion.
    * Does not create another card. A failed link write stays retryable and
    * does not request closure again.
    *
@@ -1822,9 +1821,9 @@ export class CardController extends BaseController<
   }): Promise<boolean> {
     const link = this.getSignInLink();
     if (link?.status === 'completed') {
-      return this.#migrationMarket() === 'US';
+      return this.#isUsMigrationLink(link);
     }
-    if (link?.status !== 'started' || this.#migrationMarket() !== 'US') {
+    if (link?.status !== 'started' || !this.#isUsMigrationLink(link)) {
       return false;
     }
     if (!options?.cardConfirmed && !(await this.#providerCardExists())) {
@@ -1851,7 +1850,7 @@ export class CardController extends BaseController<
     if (!(await this.#verifiedActiveImmersveLink(link.address))) {
       return false;
     }
-    if (!this.#legacyClosureRequested) {
+    if (!this.#legacyClosureRequested && this.#hasOpenBaanxLink()) {
       this.#legacyClosureRequested = true;
       await this.requestLegacyAccountClosure();
     }
@@ -1861,9 +1860,15 @@ export class CardController extends BaseController<
   }
 
   async #providerCardExists(): Promise<boolean> {
-    const provider = this.providers[CardProviderIds.Immersve];
+    const provider = this.providers[CardProviderIds.Immersve] as
+      | (ICardProvider & {
+          getResumeCardInfo?: (
+            tokens: CardAuthTokens,
+          ) => Promise<CardResumeInfo | null>;
+        })
+      | undefined;
     const lookup = provider?.getResumeCardInfo?.bind(provider);
-    if (!lookup) return false;
+    if (!provider || !lookup) return false;
     const tokens = await CardTokenStore.get(CardProviderIds.Immersve);
     if (!tokens || provider.validateTokens(tokens) === 'expired') {
       return false;
@@ -1893,11 +1898,19 @@ export class CardController extends BaseController<
     );
   }
 
-  #migrationMarket(): string | null {
-    return (
-      this.#migrationCountry ??
-      this.state.selectedCountry?.toUpperCase() ??
-      null
+  /**
+   * A US migration is the in-memory visit or the market stored on the started
+   * record. The selected country is not a signal: a plain US sign-up must not
+   * close a leftover Baanx session.
+   */
+  #isUsMigrationLink(link: CardSignInLink | null): boolean {
+    return link?.market === 'US' || this.#migrationCountry === 'US';
+  }
+
+  #hasOpenBaanxLink(): boolean {
+    return (this.state.cardLinks ?? []).some(
+      (item) =>
+        item.provider === CardProviderIds.Baanx && item.status !== 'closed',
     );
   }
 
@@ -2121,7 +2134,7 @@ export class CardController extends BaseController<
     deviceAddresses: string[],
   ): Promise<CardSignInResolution | null> {
     const provider = this.providers[CardProviderIds.Immersve];
-    if (!provider || provider.capabilities.authMethod !== 'siwe') {
+    if (provider?.capabilities.authMethod !== 'siwe') {
       return null;
     }
     const option: CardSignInOption = {
@@ -2149,6 +2162,45 @@ export class CardController extends BaseController<
       if ((await this.#computeLinkedAccountRef(address)) === ref) {
         return address;
       }
+    }
+    return null;
+  }
+
+  /**
+   * Local record, then the linked provider. Both run after the US link read
+   * and before the account lookup, in that order.
+   */
+  async #resolveSignInFromLocalState({
+    record,
+    walletOption,
+    options,
+    deviceAddresses,
+    routingEnabled,
+  }: {
+    record: CardSignInLink | null;
+    walletOption: CardSignInOption | undefined;
+    options: CardSignInOption[];
+    deviceAddresses: string[];
+    routingEnabled: boolean;
+  }): Promise<CardSignInResolution | null> {
+    if (routingEnabled && record && walletOption) {
+      const fromRecord = this.#resolveSignInFromRecord(
+        record,
+        walletOption,
+        deviceAddresses,
+      );
+      if (fromRecord) return fromRecord;
+    }
+
+    const linkedProviderId = this.#getLinkedCardProviderId();
+    if (
+      linkedProviderId &&
+      options.some((option) => option.providerId === linkedProviderId)
+    ) {
+      return this.#resolveSignInForLinkedProvider(
+        linkedProviderId,
+        deviceAddresses,
+      );
     }
     return null;
   }
@@ -2183,25 +2235,15 @@ export class CardController extends BaseController<
       return usResolution;
     }
 
-    if (routingEnabled && record && walletOption) {
-      const fromRecord = this.#resolveSignInFromRecord(
-        record,
-        walletOption,
-        deviceAddresses,
-      );
-      if (fromRecord) return fromRecord;
-    }
-
-    const linkedProviderId = this.#getLinkedCardProviderId();
-    if (
-      linkedProviderId &&
-      options.some((option) => option.providerId === linkedProviderId)
-    ) {
-      const linkedResolution = await this.#resolveSignInForLinkedProvider(
-        linkedProviderId,
-        deviceAddresses,
-      );
-      if (linkedResolution) return linkedResolution;
+    const localResolution = await this.#resolveSignInFromLocalState({
+      record,
+      walletOption,
+      options,
+      deviceAddresses,
+      routingEnabled,
+    });
+    if (localResolution) {
+      return localResolution;
     }
 
     if (options.length === 1 && emailOption) {
@@ -2568,6 +2610,9 @@ export class CardController extends BaseController<
             providerUserId:
               tokenSet.providerUserId ?? tokenSet.cardholderAccountId,
             stage: 'identity',
+            ...(this.#migrationCountry === 'US'
+              ? { market: 'US' as const }
+              : {}),
             updatedAt: Date.now(),
           });
         }

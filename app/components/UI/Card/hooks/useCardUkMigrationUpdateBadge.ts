@@ -5,8 +5,8 @@ import { useCardUsMigrationState } from './useCardUsMigrationState';
 import { useIsImmersveMoneyAccountCountry } from './useImmersveFundingChannel';
 import {
   selectCardActiveProviderId,
-  selectCardCountryOfResidence,
   selectCardLinks,
+  selectCardMigrationRegionCode,
   selectHasCompletedCardMigration,
 } from '../../../../selectors/cardController';
 import {
@@ -24,17 +24,16 @@ import {
  */
 export function useCardUkMigrationUpdateBadge(): CardUkMigrationUpdateBadgeSeverity | null {
   const activeProviderId = useSelector(selectCardActiveProviderId);
-  const countryOfResidence = useSelector(selectCardCountryOfResidence);
+  const regionCode = useSelector(selectCardMigrationRegionCode);
   const hasCompletedMigration = useSelector(selectHasCompletedCardMigration);
   const cardLinks = useSelector(selectCardLinks);
   const { state } = useCardUkMigrationState();
   const { state: usState } = useCardUsMigrationState();
-  const isMoneyAccountCountry =
-    useIsImmersveMoneyAccountCountry(countryOfResidence);
+  const isMoneyAccountCountry = useIsImmersveMoneyAccountCountry(regionCode);
 
   const isUkEligible = isCardUkMigrationEligible(state, {
     providerId: activeProviderId,
-    regionCode: countryOfResidence,
+    regionCode,
     hasCompletedMigration,
   });
   if (isUkEligible) {
@@ -43,7 +42,7 @@ export function useCardUkMigrationUpdateBadge(): CardUkMigrationUpdateBadgeSever
 
   const isUsEligible = isCardUsMigrationEligible(usState, {
     providerId: activeProviderId,
-    regionCode: countryOfResidence,
+    regionCode,
     linksKnown: cardLinks !== null,
     hasActiveImmersveLink:
       cardLinks?.some(

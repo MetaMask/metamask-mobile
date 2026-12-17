@@ -38,14 +38,14 @@ import { selectInternalAccounts } from '../../../../selectors/accountsController
 export const handleCardHome = () => {
   DevLogger.log('[handleCardHome] Starting card home deeplink handling');
 
-  let refresh: Promise<void> | undefined;
+  let fetchLinks: ((options: { force: boolean }) => Promise<void>) | undefined;
   try {
-    refresh = Engine.context?.CardController?.fetchCardLinks?.({ force: true });
+    fetchLinks = Engine.context?.CardController?.fetchCardLinks;
   } catch {
-    refresh = undefined;
+    fetchLinks = undefined;
   }
-  if (refresh) {
-    void Promise.resolve(refresh).then(routeCardHome, routeCardHome);
+  if (fetchLinks) {
+    fetchLinks({ force: true }).then(routeCardHome, routeCardHome);
     return;
   }
   routeCardHome();

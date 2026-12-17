@@ -127,6 +127,12 @@ export interface CardSignInLink {
   address: string;
   providerUserId?: string;
   stage?: CardSignInLinkStage;
+  /**
+   * Set when this visit started from the US migration sheet. A plain US
+   * sign-up and a UK visit leave it unset, so completion cannot close Baanx
+   * from the selected country alone.
+   */
+  market?: 'US';
   updatedAt: number;
 }
 
