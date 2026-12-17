@@ -22,8 +22,6 @@ import { useQuickBuyContext } from './useQuickBuyContext';
 import { getNetworkFeeAsset } from '../Bridge/utils/getNetworkFeeAsset';
 import { getNetworkFeeTooltipData } from '../Bridge/utils/getNetworkFeeTooltipData';
 import { getNativeSourceToken } from '../Bridge/utils/tokenUtils';
-import { DiscountType } from '@metamask/bridge-controller';
-import MembershipVipBadge from '../shared/MembershipVipBadge';
 import { RewardsDiscountBadge } from '../Rewards/components/RewardsDiscountBadge';
 import QuickBuySubScreenHeader from './components/QuickBuySubScreenHeader';
 import QuickBuyQuoteCountdown from './components/QuickBuyQuoteCountdown';
@@ -55,10 +53,6 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
     quoteRefreshRateMs,
     setActiveScreen,
   } = useQuickBuyContext();
-
-  const isRewardsTierBadge =
-    discountBadge?.type === DiscountType.VIP ||
-    discountBadge?.type === DiscountType.SUBSCRIPTION;
 
   // No quote to detail yet: show an actionable empty state instead of a table
   // of dashes. The rate pill is reachable pre-quote (it shows an estimate), so
@@ -214,16 +208,8 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
                 alignItems={BoxAlignItems.Center}
                 gap={1}
               >
-                {discountBadge ? (
-                  isRewardsTierBadge ? (
-                    <MembershipVipBadge
-                      hasProEntitlement={
-                        discountBadge.type === DiscountType.SUBSCRIPTION
-                      }
-                    />
-                  ) : (
-                    <RewardsDiscountBadge label={discountBadge.label} />
-                  )
+                {discountBadge?.label ? (
+                  <RewardsDiscountBadge label={discountBadge.label} />
                 ) : null}
                 {baseFeePercentage ? (
                   <Text

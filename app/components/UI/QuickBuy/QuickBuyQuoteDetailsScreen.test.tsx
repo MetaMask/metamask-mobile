@@ -9,10 +9,6 @@ jest.mock('./useQuickBuyContext', () => ({
   useQuickBuyContext: jest.fn(),
 }));
 
-jest.mock('../Rewards/hooks/useVipTier', () => ({
-  useVipTier: () => null,
-}));
-
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
@@ -212,7 +208,7 @@ describe('QuickBuyQuoteDetailsScreen', () => {
     expect(screen.getByText('25.00%')).toBeOnTheScreen();
   });
 
-  it('shows the Member badge for a subscription discount', () => {
+  it('hides the Member badge for a subscription discount', () => {
     (useQuickBuyContext as jest.Mock).mockReturnValue(
       buildContext({
         discountBadge: { type: DiscountType.SUBSCRIPTION },
@@ -223,13 +219,12 @@ describe('QuickBuyQuoteDetailsScreen', () => {
 
     render(<QuickBuyQuoteDetailsScreen />);
 
-    expect(screen.getByTestId('rewards-member-badge')).toHaveTextContent(
-      'rewards.pro_member_badge_label',
-    );
+    expect(screen.queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
     expect(
       screen.queryByTestId('rewards-discount-badge'),
     ).not.toBeOnTheScreen();
     expect(screen.getByText('0.875%')).toBeOnTheScreen();
+    expect(screen.getByText('0%')).toBeOnTheScreen();
   });
 
   it('shows the promo discount badge label', () => {
