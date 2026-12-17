@@ -446,6 +446,7 @@ enum EVENT_NAME {
   SEND_RECIPIENT_SELECTED = 'Send Recipient Selected',
   SEND_EXIT = 'Send Flow Exited',
   SEND_FAILED = 'Send Failed',
+
   // Swaps
   SWAPS_OPENED = 'Swaps Opened',
   SWAP_TRACKING_FAILED = 'Swap Tracking Failed',
