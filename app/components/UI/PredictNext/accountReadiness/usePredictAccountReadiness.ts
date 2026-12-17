@@ -29,6 +29,8 @@ export interface KalshiOnboardingStateView {
   status: KycStepStatus | null | undefined;
   /** The onboarding state the KYC step and Predict's own read stand for. */
   onboardingState: KalshiOnboardingState | undefined;
+  /** Predict can confirm a Venue Account before KYC has loaded a step. */
+  recordedState: KalshiOnboardingState | undefined;
   /** Where Predict's own onboarding read is. */
   read: KalshiOnboardingStatusReadPhase;
   /** Whether Predict's read has returned a state, including one KYC disagrees with. */
@@ -58,6 +60,7 @@ export const useKalshiOnboardingState = (): KalshiOnboardingStateView => {
       recorded.state,
     ),
     read: recorded.read,
+    recordedState: recorded.state,
     hasRecordedStatus: recorded.state !== undefined,
   };
 };

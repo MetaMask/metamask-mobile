@@ -11,6 +11,10 @@ import {
 } from '../../../../../tests/component-view/render';
 import { initialStatePredict } from '../../../../../tests/component-view/presets/predict';
 import {
+  readyKalshiAccountOverrides,
+  recordKalshiOnboardingFor,
+} from '../../../../../tests/component-view/renderers/predictNext';
+import {
   PREDICT_NEXT_FEED_IDS,
   configurePredictNextCatalog,
   configurePredictNextFeeds,
@@ -121,9 +125,10 @@ const stateFor = ({
   predictConfig?: PredictConfig;
   venueSelectionPreference?: PredictVenueControllerState['venueSelectionPreference'];
   uiSlot?: UiSlot;
-} = {}) =>
-  initialStatePredict()
+} = {}) => {
+  const state = initialStatePredict()
     .withRemoteFeatureFlags({ predictConfig })
+    .withOverrides(readyKalshiAccountOverrides())
     .withOverrides({
       engine: {
         backgroundState: {
@@ -150,6 +155,9 @@ const stateFor = ({
       },
     })
     .build();
+  recordKalshiOnboardingFor(state);
+  return state;
+};
 
 const sectionRef = createRef<SectionRefreshHandle>();
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;

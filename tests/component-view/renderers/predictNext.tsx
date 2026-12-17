@@ -342,7 +342,7 @@ beforeEach(resetKalshiOnboardingStatusForTesting);
 /** The Redux overrides of a trade-ready Kalshi account, for a renderer
  * that builds its own state. Pair with {@link recordKalshiOnboardingFor}. */
 export const readyKalshiAccountOverrides = (): DeepPartial<RootState> =>
-  homeKalshiAccountOverrides(readyKalshiAccount);
+  homeKalshiAccountOverrides({ ...readyKalshiAccount, canReadStatus: true });
 
 /**
  * Records Predict's onboarding read for the wallet `state` holds, as Home's

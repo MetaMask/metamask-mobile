@@ -22,6 +22,18 @@ jest.mock('../../../hooks/useBalance', () => {
 
 const KALSHI = 'kalshi' as PredictVenueId;
 
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: () => undefined,
+}));
+
+jest.mock('../../useWalletHomePortfolioAccess', () => ({
+  useWalletHomePortfolioAccess: (venueId?: PredictVenueId) => ({
+    enabled: !!venueId,
+    checking: false,
+  }),
+}));
+
 const summary = (
   overrides: Partial<PredictPortfolioSummary> = {},
 ): PredictPortfolioSummary =>
