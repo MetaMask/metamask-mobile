@@ -230,6 +230,11 @@ prebuild_ios(){
 	git submodule update --init --recursive
 	unset PREFIX
   # Create GoogleService-Info.plist file to be used by the Firebase services.
+  # MetaMask Internal has its own Firebase app (io.metamask.MetaMask-Internal). CI passes it as
+  # GOOGLE_SERVICES_B64_IOS; local builds can set GOOGLE_SERVICES_B64_IOS_INTERNAL in .js.env.
+  if [ "$MM_APP_VARIANT" = "internal" ] && [ -n "$GOOGLE_SERVICES_B64_IOS_INTERNAL" ]; then
+    GOOGLE_SERVICES_B64_IOS="$GOOGLE_SERVICES_B64_IOS_INTERNAL"
+  fi
   # Check if GOOGLE_SERVICES_B64_IOS is set
   if [ ! -z "$GOOGLE_SERVICES_B64_IOS" ]; then
     echo -n $GOOGLE_SERVICES_B64_IOS | base64 -d > ./ios/GoogleServices/GoogleService-Info.plist
@@ -268,15 +273,11 @@ prebuild_android(){
 	fi
 }
 
-# MM_APP_VARIANT=internal packages the MetaMask Internal app (builds.yml *-internal builds).
-# It has no local debug variant, so it is built in CI only.
+# MM_APP_VARIANT=internal packages the MetaMask Internal app (builds.yml *-internal builds),
+# or runs its debug variant locally (yarn start:ios:internal / start:android:internal).
 checkAppVariant(){
 	if [ -z "$MM_APP_VARIANT" ] ; then
 		return
-	fi
-	if [ "$IS_LOCAL" = true ] ; then
-		printError "MM_APP_VARIANT '${MM_APP_VARIANT}' is CI-only. Unset it for local builds."
-		exit 1
 	fi
 	if [ "$MM_APP_VARIANT" != "internal" ] ; then
 		printError "MM_APP_VARIANT '${MM_APP_VARIANT}' is not recognized! Only internal is supported"
@@ -291,6 +292,12 @@ buildAndroidMainLocal(){
 	yarn expo run:android --no-install --port $WATCHER_PORT --variant 'prodDebug' --device
 }
 
+# Builds and installs the MetaMask Internal APK for local development
+buildAndroidInternalLocal(){
+	prebuild_android
+	yarn expo run:android --no-install --port $WATCHER_PORT --variant 'internalDebug' --app-id io.metamask.internal --device
+}
+
 # Builds and installs the Flask APK for local development
 buildAndroidFlaskLocal(){
 	prebuild_android
@@ -302,6 +309,12 @@ buildAndroidFlaskLocal(){
 buildIosMainLocal(){
 	prebuild_ios
 	yarn expo run:ios --no-install --configuration Debug --port $WATCHER_PORT --scheme "MetaMask" --device "$IOS_SIMULATOR"
+}
+
+# Builds and installs the MetaMask Internal iOS app for local development
+buildIosInternalLocal(){
+	prebuild_ios
+	yarn expo run:ios --no-install --configuration Debug-Internal --port $WATCHER_PORT --scheme "MetaMask-Internal" --device "$IOS_SIMULATOR"
 }
 
 # Builds and installs the Flask iOS app for local development
@@ -716,7 +729,11 @@ buildAndroid() {
 	if [ "$METAMASK_BUILD_TYPE" == "main" ] ; then
 		checkAppVariant
 		if [ "$IS_LOCAL" = true ] ; then
-			buildAndroidMainLocal
+			if [ "$MM_APP_VARIANT" = "internal" ] ; then
+				buildAndroidInternalLocal
+			else
+				buildAndroidMainLocal
+			fi
 		else
 			# Prepare Android dependencies
 			prebuild_android
@@ -751,7 +768,11 @@ buildIos() {
 	if [ "$METAMASK_BUILD_TYPE" == "main" ] ; then
 		checkAppVariant
 		if [ "$IS_LOCAL" = true ] ; then
-			buildIosMainLocal
+			if [ "$MM_APP_VARIANT" = "internal" ] ; then
+				buildIosInternalLocal
+			else
+				buildIosMainLocal
+			fi
 		else
 			# Prepare iOS dependencies
 			prebuild_ios
