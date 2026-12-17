@@ -780,4 +780,24 @@ describe('shared tokenWatchlistBatcher cross-mutation coalescing', () => {
       version: 1,
     });
   });
+
+  it('invalidates the blob cache on settle when seeded from a cold blob cache', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    seedHydratedCache(queryClient, hydratedFor([ASSET_A]));
+    const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => useTokenWatchlistAddItemMutation(), {
+      wrapper: Wrapper,
+    });
+
+    await act(async () => {
+      const pending = result.current.mutateAsync(ASSET_B);
+      await drainBatcher();
+      await pending;
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: tokenWatchlistQueryKeys.blob,
+    });
+  });
 });

@@ -244,8 +244,8 @@ const useWatchlistMutation = <TInput>({
         );
       }
     },
-    onSettled: (_data, _error, input) => {
-      if (invalidateOnSettled.blob !== false) {
+    onSettled: (_data, _error, input, ctx) => {
+      if (invalidateOnSettled.blob !== false || ctx?.prevBlob === undefined) {
         void queryClient.invalidateQueries({
           queryKey: tokenWatchlistQueryKeys.blob,
         });
