@@ -164,13 +164,14 @@ const AccountGroupBalance = ({
 
   // Soft-gate like extension: keep a non-zero balance visible while the
   // latched load is still settling so returning users are not blanked by
-  // background Snap/RPC work. A pending Money read also blocks the empty
-  // state so a Money-funded wallet never flashes "fund your wallet".
+  // background Snap/RPC work. A pending Money read only blocks the zero
+  // balance decision, so a Money-funded wallet never flashes "fund your
+  // wallet" and a crypto-funded one is never held in its loading shell.
   const isLoading =
     !groupBalance ||
     (!hasBalanceFetched &&
       (groupBalance.totalBalanceInUserCurrency ?? 0) === 0) ||
-    isMoneyBalanceLoading;
+    (hasZeroAccountGroupBalance && isMoneyBalanceLoading);
   const awaitBalanceForPostOnboardingSteps =
     isLoading && !walletHomeOnboardingSkipInitialBalanceWait;
 

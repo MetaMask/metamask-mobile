@@ -30,10 +30,11 @@ jest.mock('../../../WalletHomeOnboardingSteps', () => {
 });
 
 let mockMoneyFunded = false;
+let mockMoneyLoading = false;
 jest.mock('../../../Money/hooks/useMoneyAccountFunded', () => {
   const useMoneyAccountFunded = () => ({
     isMoneyFunded: mockMoneyFunded,
-    isMoneyBalanceLoading: false,
+    isMoneyBalanceLoading: mockMoneyLoading,
   });
   return {
     __esModule: true,
@@ -139,6 +140,7 @@ describe('AccountGroupBalance / wallet home onboarding', () => {
       () => () => null,
     );
     mockMoneyFunded = false;
+    mockMoneyLoading = false;
     jest.useFakeTimers();
   });
 
@@ -230,6 +232,78 @@ describe('AccountGroupBalance / wallet home onboarding', () => {
 
     const lastProps = mockStepsProps.mock.calls.at(-1)?.[0];
     expect(lastProps?.canAdvanceFundStepAfterBalance).toBe(true);
+  });
+
+  it('does not hold a crypto-funded fund step on its loading shell while Money loads', () => {
+    const {
+      selectUnifiedBalanceBySelectedAccountGroup,
+      selectAccountGroupBalanceForEmptyState,
+    } = jest.requireMock('../../../../../selectors/assets/balances');
+
+    (
+      selectUnifiedBalanceBySelectedAccountGroup as jest.Mock
+    ).mockImplementation(() => () => ({
+      walletId: 'wallet-1',
+      groupId: 'wallet-1/group-1',
+      totalBalanceInUserCurrency: 42,
+      userCurrency: 'usd',
+    }));
+    (selectAccountGroupBalanceForEmptyState as jest.Mock).mockImplementation(
+      () => ({
+        totalBalanceInUserCurrency: 42,
+        userCurrency: 'usd',
+      }),
+    );
+    mockMoneyLoading = true;
+
+    renderWithProvider(<AccountGroupBalance />, {
+      state: {
+        ...testState,
+        onboarding: {
+          ...onboardingEligibleEmptyBalance,
+          walletHomeOnboardingSkipInitialBalanceWait: false,
+        },
+      },
+    });
+
+    const lastProps = mockStepsProps.mock.calls.at(-1)?.[0];
+    expect(lastProps?.isAwaitingBalance).toBe(false);
+  });
+
+  it('waits for a pending Money read while the crypto balance is zero', () => {
+    const {
+      selectUnifiedBalanceBySelectedAccountGroup,
+      selectAccountGroupBalanceForEmptyState,
+    } = jest.requireMock('../../../../../selectors/assets/balances');
+
+    (
+      selectUnifiedBalanceBySelectedAccountGroup as jest.Mock
+    ).mockImplementation(() => () => ({
+      walletId: 'wallet-1',
+      groupId: 'wallet-1/group-1',
+      totalBalanceInUserCurrency: 0,
+      userCurrency: 'usd',
+    }));
+    (selectAccountGroupBalanceForEmptyState as jest.Mock).mockImplementation(
+      () => ({
+        totalBalanceInUserCurrency: 0,
+        userCurrency: 'usd',
+      }),
+    );
+    mockMoneyLoading = true;
+
+    renderWithProvider(<AccountGroupBalance />, {
+      state: {
+        ...testState,
+        onboarding: {
+          ...onboardingEligibleEmptyBalance,
+          walletHomeOnboardingSkipInitialBalanceWait: false,
+        },
+      },
+    });
+
+    const lastProps = mockStepsProps.mock.calls.at(-1)?.[0];
+    expect(lastProps?.isAwaitingBalance).toBe(true);
   });
 
   it('does not dispatch account_funded when fund step advances to trade with positive balance', () => {
