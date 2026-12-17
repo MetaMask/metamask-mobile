@@ -38,7 +38,7 @@ describe('getTronResourceAmountsFromMetadata', () => {
     });
   });
 
-  it('emits zero amounts and returns empty when metadata is unused', () => {
+  it('emits zero energy when available is 0', () => {
     expect(
       getTronResourceAmountsFromMetadata({
         energy: { available: '0', limit: '0' },
@@ -46,8 +46,13 @@ describe('getTronResourceAmountsFromMetadata', () => {
     ).toStrictEqual({
       [energyAssetId]: '0',
     });
-    expect(getTronResourceAmountsFromMetadata(undefined)).toStrictEqual({});
-    expect(getTronResourceAmountsFromMetadata(null)).toStrictEqual({});
-    expect(getTronResourceAmountsFromMetadata('invalid')).toStrictEqual({});
+  });
+
+  it.each([
+    { name: 'metadata is undefined', metadata: undefined },
+    { name: 'metadata is null', metadata: null },
+    { name: 'metadata is an invalid string', metadata: 'invalid' },
+  ])('returns empty when $name', ({ metadata }) => {
+    expect(getTronResourceAmountsFromMetadata(metadata)).toStrictEqual({});
   });
 });

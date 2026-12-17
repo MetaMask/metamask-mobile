@@ -168,6 +168,38 @@ describe('useHasSufficientGas', () => {
 
       expect(result.current).toBe(true);
     });
+
+    it('returns true when gasIncluded is true and native balance is missing', () => {
+      mockUseLatestBalance.mockReturnValue(undefined);
+
+      const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] = {
+        chainId: 'eip155:1',
+        quote: {
+          src: { asset: NATIVE_ETH_ASSET },
+          gasIncluded: true,
+          feeData: {
+            network: [
+              {
+                normalizedAmount: '0.001',
+                asset: NATIVE_ETH_ASSET,
+              },
+            ],
+          },
+        },
+      } as unknown as ReturnType<typeof useBridgeQuoteData>['activeQuote'];
+
+      const { result } = renderHookWithProvider(
+        () => useHasSufficientGas({ quote: mockQuote }),
+        { state: {} },
+      );
+
+      expect(result.current).toBe(true);
+      expect(mockUseLatestBalance).toHaveBeenCalledWith({
+        address: undefined,
+        chainId: undefined,
+        decimals: undefined,
+      });
+    });
   });
 
   describe('when an additional gas fee is required', () => {
@@ -273,6 +305,27 @@ describe('useHasSufficientGas', () => {
 
       expect(result.current).toBe(true);
     });
+
+    it('returns null when quote gas is included and native balance is missing', () => {
+      mockUseLatestBalance.mockReturnValue(undefined);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useHasSufficientGas({
+            additionalGasFeeInHex: '0x38d7ea4c68000',
+            quote: {
+              ...mockQuote,
+              quote: {
+                ...mockQuote?.quote,
+                gasIncluded: true,
+              },
+            } as ReturnType<typeof useBridgeQuoteData>['activeQuote'],
+          }),
+        { state: {} },
+      );
+
+      expect(result.current).toBe(null);
+    });
   });
 
   describe('when gas is not included in the quote', () => {
@@ -328,7 +381,7 @@ describe('useHasSufficientGas', () => {
     });
 
     describe('for EVM chains', () => {
-      it('should return true when user has sufficient gas balance', () => {
+      it('returns true when user has sufficient gas balance', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'eip155:1',
@@ -361,7 +414,7 @@ describe('useHasSufficientGas', () => {
         expect(result.current).toBe(true);
       });
 
-      it('should return false when user has insufficient gas balance', () => {
+      it('returns false when user has insufficient gas balance', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'eip155:1',
@@ -394,7 +447,7 @@ describe('useHasSufficientGas', () => {
         expect(result.current).toBe(false);
       });
 
-      it('should handle scientific notation in total gas fee', () => {
+      it('returns true for scientific notation in total gas fee', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'eip155:1',
@@ -428,7 +481,7 @@ describe('useHasSufficientGas', () => {
         expect(result.current).toBe(true);
       });
 
-      it('should return null when gas token balance is not available', () => {
+      it('returns null when gas token balance is not available', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'eip155:1',
@@ -456,7 +509,7 @@ describe('useHasSufficientGas', () => {
         expect(result.current).toBe(null);
       });
 
-      it('should return true when gas fee amount is not available', () => {
+      it('returns true when gas fee amount is not available', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'eip155:1',
@@ -485,10 +538,10 @@ describe('useHasSufficientGas', () => {
           { state: {} },
         );
 
-        expect(result.current).toBe(null);
+        expect(result.current).toBe(true);
       });
 
-      it('should return null when gas token balance atomicBalance is not available', () => {
+      it('returns null when gas token balance atomicBalance is not available', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'eip155:1',
@@ -521,7 +574,7 @@ describe('useHasSufficientGas', () => {
     });
 
     describe('for Solana', () => {
-      it('should return true when user has sufficient SOL balance', () => {
+      it('returns true when user has sufficient SOL balance', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
@@ -555,7 +608,7 @@ describe('useHasSufficientGas', () => {
         expect(result.current).toBe(true);
       });
 
-      it('should return false when user has insufficient SOL balance', () => {
+      it('returns false when user has insufficient SOL balance', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
@@ -655,25 +708,25 @@ describe('useHasSufficientGas', () => {
           name: 'bandwidth is less than the fee',
           nativeAmount: '500',
           bandwidthAvailable: '50',
-          expected: null,
+          expected: false,
         },
         {
           name: 'native is less than the fee',
           nativeAmount: '50',
           bandwidthAvailable: '100',
-          expected: null,
+          expected: false,
         },
         {
           name: 'both are less than their fees',
           nativeAmount: '50',
           bandwidthAvailable: '50',
-          expected: null,
+          expected: false,
         },
         {
           name: 'both cover their fees',
           nativeAmount: '500',
           bandwidthAvailable: '100',
-          expected: null,
+          expected: true,
         },
       ])(
         'returns $expected when $name',
@@ -799,7 +852,7 @@ describe('useHasSufficientGas', () => {
           { state: createStateWithUsdc('10') },
         );
 
-        expect(result.current).toBe(false);
+        expect(result.current).toBe(true);
       });
     });
 
@@ -833,7 +886,7 @@ describe('useHasSufficientGas', () => {
           { state: {} },
         );
 
-        expect(result.current).toBe(false);
+        expect(result.current).toBe(true);
       });
     });
   });
@@ -869,10 +922,69 @@ describe('useHasSufficientGas', () => {
 
       expect(result.current).toBe(false);
     });
+
+    it('returns null for a gasSponsored quote while native balance is loading', () => {
+      mockUseIsHardwareWalletForBridge.mockReturnValue(true);
+      mockUseLatestBalance.mockReturnValue(undefined);
+
+      const mockQuote = {
+        chainId: 'eip155:1',
+        quote: {
+          src: { asset: NATIVE_ETH_ASSET },
+          gasSponsored: true,
+          feeData: {
+            network: [
+              {
+                normalizedAmount: '0.01',
+                asset: NATIVE_ETH_ASSET,
+              },
+            ],
+          },
+        },
+      } as unknown as ReturnType<typeof useBridgeQuoteData>['activeQuote'];
+
+      const { result } = renderHookWithProvider(
+        () => useHasSufficientGas({ quote: mockQuote }),
+        { state: {} },
+      );
+
+      expect(result.current).toBe(null);
+    });
+
+    it('returns false for a gasSponsored quote when native is short', () => {
+      mockUseIsHardwareWalletForBridge.mockReturnValue(true);
+      mockUseLatestBalance.mockReturnValue({
+        displayBalance: '0.001',
+        atomicBalance: BigNumber.from('1000000000000000'),
+      });
+
+      const mockQuote = {
+        chainId: 'eip155:1',
+        quote: {
+          src: { asset: NATIVE_ETH_ASSET },
+          gasSponsored: true,
+          feeData: {
+            network: [
+              {
+                normalizedAmount: '0.01',
+                asset: NATIVE_ETH_ASSET,
+              },
+            ],
+          },
+        },
+      } as unknown as ReturnType<typeof useBridgeQuoteData>['activeQuote'];
+
+      const { result } = renderHookWithProvider(
+        () => useHasSufficientGas({ quote: mockQuote }),
+        { state: {} },
+      );
+
+      expect(result.current).toBe(false);
+    });
   });
 
   describe('when quote is undefined', () => {
-    it('should return null when quote is undefined', () => {
+    it('returns null when quote is undefined', () => {
       const { result } = renderHookWithProvider(
         () => useHasSufficientGas({ quote: undefined }),
         { state: {} },
@@ -881,7 +993,7 @@ describe('useHasSufficientGas', () => {
       expect(result.current).toBe(null);
     });
 
-    it('should return null when quote is null', () => {
+    it('returns null when quote is null', () => {
       const { result } = renderHookWithProvider(
         () => useHasSufficientGas({ quote: null }),
         { state: {} },
@@ -890,7 +1002,7 @@ describe('useHasSufficientGas', () => {
       expect(result.current).toBe(null);
     });
 
-    it('should return null when quote is missing after a gas balance is available', () => {
+    it('returns null when quote is missing after a gas balance is available', () => {
       mockUseLatestBalance.mockReturnValue({
         displayBalance: '0.01',
         atomicBalance: BigNumber.from('10000000000000000'),

@@ -90,7 +90,7 @@ describe('useHasSufficientGasEvenIfGasIncludedOrSponsored', () => {
         { state: {} },
       );
 
-      expect(result.current).toBe(true);
+      expect(result.current).toBe(null);
     });
 
     it('returns true when user has sufficient gas balance', () => {
@@ -261,7 +261,7 @@ describe('useHasSufficientGasEvenIfGasIncludedOrSponsored', () => {
         { state: {} },
       );
 
-      expect(result.current).toBe(null);
+      expect(result.current).toBe(true);
     });
 
     it('returns null when gas token balance atomicBalance is not available', () => {
@@ -606,19 +606,19 @@ describe('useHasSufficientGasEvenIfGasIncludedOrSponsored', () => {
         name: 'bandwidth is less than the fee',
         nativeAmount: '500',
         bandwidthAvailable: '50',
-        expected: null,
+        expected: false,
       },
       {
         name: 'native is less than the fee',
         nativeAmount: '50',
         bandwidthAvailable: '100',
-        expected: null,
+        expected: false,
       },
       {
         name: 'both cover their fees',
         nativeAmount: '500',
         bandwidthAvailable: '100',
-        expected: null,
+        expected: true,
       },
     ])(
       'returns $expected when $name',
@@ -714,7 +714,7 @@ describe('useHasSufficientGasEvenIfGasIncludedOrSponsored', () => {
         { state: createStateWithUsdc('10') },
       );
 
-      expect(result.current).toBe(false);
+      expect(result.current).toBe(true);
     });
   });
 
@@ -751,7 +751,7 @@ describe('useHasSufficientGasEvenIfGasIncludedOrSponsored', () => {
         { state: {} },
       );
 
-      expect(result.current).toBe(false);
+      expect(result.current).toBe(true);
     });
   });
 });

@@ -1,4 +1,8 @@
-import { ChainId, getNativeAssetForChainId } from '@metamask/bridge-controller';
+import {
+  ChainId,
+  formatChainIdToCaip,
+  getNativeAssetForChainId,
+} from '@metamask/bridge-controller';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import type { CaipAssetType } from '@metamask/utils';
 import { getFromBalances } from './getFromBalances';
@@ -16,7 +20,8 @@ describe('getFromBalances', () => {
   it('overlays src token and native amounts onto assetsBalance', () => {
     const native = getNativeAssetForChainId(CHAIN_IDS.MAINNET);
     const fromToken = {
-      assetId: 'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+      assetId:
+        'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' as const,
     };
 
     expect(
@@ -56,7 +61,7 @@ describe('getFromBalances', () => {
     });
   });
 
-  it('falls back to assetsBalance or 0 when overlay balances are missing', () => {
+  it('uses assetsBalance when overlay balances are missing', () => {
     const native = getNativeAssetForChainId(CHAIN_IDS.MAINNET);
     const fromToken = { assetId: native.assetId };
 
@@ -73,6 +78,11 @@ describe('getFromBalances', () => {
     ).toStrictEqual({
       [native.assetId]: '9',
     });
+  });
+
+  it('uses 0 when overlay balances and assetsBalance are missing', () => {
+    const native = getNativeAssetForChainId(CHAIN_IDS.MAINNET);
+    const fromToken = { assetId: native.assetId };
 
     expect(
       getFromBalances({
@@ -96,7 +106,7 @@ describe('getFromBalances', () => {
         fromNativeBalance: '100',
         fromTokenBalance: '100',
         fromToken: { assetId: tronAsset.assetId },
-        chainId: ChainId.TRON,
+        chainId: formatChainIdToCaip(ChainId.TRON),
         accountAssetsBalance: {
           [tronAsset.assetId]: { amount: '100' },
           [bandwidthAssetId]: { amount: '300' },
@@ -121,7 +131,7 @@ describe('getFromBalances', () => {
         fromNativeBalance: '100',
         fromTokenBalance: '100',
         fromToken: { assetId: tronAsset.assetId },
-        chainId: ChainId.TRON,
+        chainId: formatChainIdToCaip(ChainId.TRON),
         accountAssetsBalance: {
           [tronAsset.assetId]: {
             amount: '9',
@@ -150,7 +160,7 @@ describe('getFromBalances', () => {
         fromToken: {
           assetId: fromTokenAssetId,
         },
-        chainId: ChainId.STELLAR,
+        chainId: formatChainIdToCaip(ChainId.STELLAR),
         accountAssetsBalance: {
           [native.assetId]: { amount: '0.4' },
         },
@@ -170,12 +180,7 @@ describe('getFromBalances', () => {
         fromNativeBalance: '100',
         fromTokenBalance: '100',
         fromToken: { assetId: tronAsset.assetId },
-        chainId: ChainId.TRON,
-        quote: {
-          feeData: {
-            network: [{ asset: { assetId: bandwidthAssetId } }],
-          },
-        },
+        chainId: formatChainIdToCaip(ChainId.TRON),
         accountAssetsBalance: {
           [tronAsset.assetId]: {
             amount: '9',
