@@ -99,7 +99,7 @@ import PositionSheetTradeSummary from './components/PositionSheetTradeSummary';
 import { useLivePosition } from './hooks/useLivePosition';
 import { usePositionSheetData } from './hooks/usePositionSheetData';
 import { useChartLineReveal } from './hooks/useChartLineReveal';
-import { formatChartTimestamp, type ChartPeriod } from './utils/chartWindow';
+import { formatChartTimestamp } from './utils/chartWindow';
 import {
   formatSheetAxisMarketCap,
   formatSheetAxisPrice,
@@ -780,14 +780,6 @@ const PositionDetailsSheet = () => {
         : { multiplier: 1, formatLabel: formatSheetAxisPrice },
     [axisMarketCapPerPrice],
   );
-  const { setChartPeriod } = data;
-  const handlePeriodChange = useCallback(
-    (period: ChartPeriod) => {
-      setScrubPoint(null);
-      setChartPeriod(period);
-    },
-    [setChartPeriod],
-  );
   const headerCaption = scrubPoint
     ? formatChartTimestamp(Number(scrubPoint[0]))
     : strings('social_leaderboard.position_sheet.today');
@@ -894,8 +886,6 @@ const PositionDetailsSheet = () => {
                 onPressAsset={handleOpenAsset}
               />
               <PositionSheetChartControls
-                period={data.chartPeriod}
-                onPeriodChange={handlePeriodChange}
                 showValueToggle={showMarketCapToggle}
                 valueMode={headlineMode}
                 onValueModeChange={setHeadlineChoice}

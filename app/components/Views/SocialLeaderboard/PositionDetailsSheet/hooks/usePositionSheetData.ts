@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Position } from '@metamask/social-controllers';
 import { strings } from '../../../../../../locales/i18n';
 import type { TokenPrice } from '../../../../hooks/useTokenHistoricalPrices';
@@ -22,10 +22,10 @@ import { useTraderPositionData } from '../../TraderPositionView/useTraderPositio
 import { mapTradesToMarkers } from '../../TraderPositionView/utils/tradeMarkers';
 import {
   buildTimeAxisLabels,
-  chartWindowForPeriod,
+  chartPeriodForSpan,
+  chartWindowForPosition,
   deriveDailyChangePercent,
   sliceToWindow,
-  type ChartPeriod,
 } from '../utils/chartWindow';
 import { getTradeActionI18nKey } from '../../../../UI/SocialFeed/utils/tradeAction';
 import { usePerpsSheetPrices } from './usePerpsSheetPrices';
@@ -77,10 +77,6 @@ export interface PositionSheetData {
   currentPrice: number | undefined;
   dailyChangePercent: number | undefined;
   marketCap: number | undefined;
-
-  /** Selected chart range. `1D` until the user picks another. */
-  chartPeriod: ChartPeriod;
-  setChartPeriod: (period: ChartPeriod) => void;
 
   summaryTitle: string;
   /**
@@ -142,6 +138,23 @@ const sideTagLabel = (
   return label || undefined;
 };
 
+const firstTradeAtMs = (
+  position: (Position & { firstTradeAt?: number | null }) | undefined,
+): number | undefined => {
+  if (!position) return undefined;
+  const times = tradeTimesMs(position);
+  if (times.length > 0) {
+    return Math.min(...times);
+  }
+  if (position.firstTradeAt != null && position.firstTradeAt > 0) {
+    const first = tradeTimestampToMs(position.firstTradeAt);
+    if (Number.isFinite(first) && first > 0) {
+      return first;
+    }
+  }
+  return undefined;
+};
+
 /**
  * Everything the position sheet renders, derived from one `Position`.
  * Pricing and P&L come from the same hooks as `TraderPositionView`, so the
@@ -162,32 +175,28 @@ export function usePositionSheetData(
     setAnchor({ positionKey, nowMs: Date.now() });
   }
   const { nowMs } = anchor;
-  const [chartPeriod, setChartPeriodState] = useState<ChartPeriod>('1D');
-  const [periodPositionKey, setPeriodPositionKey] = useState(positionKey);
-  if (periodPositionKey !== positionKey) {
-    setPeriodPositionKey(positionKey);
-    setChartPeriodState('1D');
-  }
-  const setChartPeriod = useCallback((period: ChartPeriod) => {
-    setChartPeriodState(period);
-  }, []);
+  const firstTradeMs = useMemo(() => firstTradeAtMs(position), [position]);
   const chartWindow = useMemo(
-    () => chartWindowForPeriod(chartPeriod, nowMs),
-    [chartPeriod, nowMs],
+    () => chartWindowForPosition(firstTradeMs, nowMs),
+    [firstTradeMs, nowMs],
+  );
+  const fetchPeriod = useMemo(
+    () => chartPeriodForSpan(chartWindow.endMs - chartWindow.startMs),
+    [chartWindow],
   );
 
   const base = useTraderPositionData(position, undefined, isClosedOverride);
   const { isPerp, setActiveTimePeriod, activeTimePeriod } = base;
 
   useEffect(() => {
-    if (!isPerp && activeTimePeriod !== chartPeriod) {
-      setActiveTimePeriod(chartPeriod);
+    if (!isPerp && activeTimePeriod !== fetchPeriod) {
+      setActiveTimePeriod(fetchPeriod);
     }
-  }, [isPerp, activeTimePeriod, chartPeriod, setActiveTimePeriod]);
+  }, [isPerp, activeTimePeriod, fetchPeriod, setActiveTimePeriod]);
 
   const perps = usePerpsSheetPrices({
     symbol: position?.tokenSymbol,
-    period: chartPeriod,
+    period: fetchPeriod,
     nowMs,
     enabled: isPerp && isNetworkAvailable,
   });
@@ -201,7 +210,7 @@ export function usePositionSheetData(
     isNetworkAvailable &&
     (isPerp
       ? perps.isLoading
-      : base.isPricesLoading || activeTimePeriod !== chartPeriod);
+      : base.isPricesLoading || activeTimePeriod !== fetchPeriod);
   const isPricesError = Boolean(isPerp && perps.isError);
 
   const currentPrice = isPerp
@@ -224,21 +233,30 @@ export function usePositionSheetData(
   const leverage = position?.perpLeverage ?? undefined;
 
   const markers = useMemo((): PositionSheetMarker[] => {
-    if (!position) return [];
+    if (!position || prices.length < 2) return [];
+    const firstPriceMs = Number(prices[0][0]);
+    const lastPriceMs = Number(prices[prices.length - 1][0]);
     return (position.trades ?? []).flatMap((trade, tradeIndex) => {
       const tradeMs = tradeTimestampToMs(trade.timestamp);
       if (tradeMs < chartWindow.startMs || tradeMs > chartWindow.endMs) {
         return [];
       }
       const [marker] = mapTradesToMarkers([trade], prices);
-      if (!marker) return [];
+      const index =
+        marker?.index ??
+        (tradeMs <= firstPriceMs
+          ? 0
+          : tradeMs >= lastPriceMs
+            ? prices.length - 1
+            : undefined);
+      if (index === undefined) return [];
       const isEntry = trade.intent === 'enter';
       return [
         {
           id: `${trade.transactionHash}-${tradeIndex}`,
-          index: marker.index,
+          index,
           intent: trade.intent,
-          timestampMs: tradeTimestampToMs(trade.timestamp),
+          timestampMs: tradeMs,
           actionLabel: strings(
             getTradeActionI18nKey(
               'trader_position',
@@ -324,11 +342,7 @@ export function usePositionSheetData(
     isPricesLoading,
     isPricesError,
     retryPrices: perps.retry,
-    timeAxisLabels: buildTimeAxisLabels(
-      chartWindow,
-      TIME_AXIS_LABEL_COUNT,
-      chartPeriod,
-    ),
+    timeAxisLabels: buildTimeAxisLabels(chartWindow, TIME_AXIS_LABEL_COUNT),
     isTrendPositive,
     markers,
     isMarketCapMode,
@@ -336,8 +350,6 @@ export function usePositionSheetData(
     currentPrice,
     dailyChangePercent: deriveDailyChangePercent(prices, nowMs),
     marketCap,
-    chartPeriod,
-    setChartPeriod,
     summaryTitle,
     summaryTagLabel,
     summarySubtitle,

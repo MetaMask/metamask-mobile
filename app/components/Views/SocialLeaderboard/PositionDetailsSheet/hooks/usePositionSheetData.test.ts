@@ -163,21 +163,28 @@ describe('usePositionSheetData', () => {
       expect(result.current.formatValue(120)).toMatch(/^\$120/);
     });
 
-    it('requests 1D prices until the user picks another range', () => {
+    it('requests the period covering the position from its first trade', () => {
       mockUseTraderPositionData.mockReturnValue(
         baseData({ activeTimePeriod: '1W' }),
       );
 
-      const { result } = renderData(buildPosition());
+      renderData(
+        buildPosition({
+          trades: [buildTrade({ timestamp: NOW_MS - 4 * HOUR_MS })],
+        }),
+      );
 
       expect(mockSetActiveTimePeriod).toHaveBeenCalledWith('1D');
+    });
 
-      act(() => {
-        result.current.setChartPeriod('1M');
-      });
+    it('falls back to All when there is no position', () => {
+      mockUseTraderPositionData.mockReturnValue(
+        baseData({ activeTimePeriod: '1D' }),
+      );
 
-      expect(mockSetActiveTimePeriod).toHaveBeenCalledWith('1M');
-      expect(result.current.chartPeriod).toBe('1M');
+      renderData(undefined);
+
+      expect(mockSetActiveTimePeriod).toHaveBeenCalledWith('All');
     });
 
     it('reports loading until the requested period is active', () => {

@@ -4,10 +4,6 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  FilterButton,
-  FilterButtonGroup,
-  FilterButtonSize,
-  FilterButtonVariant,
   FontWeight,
   Text,
   TextColor,
@@ -16,14 +12,6 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { playSelection } from '../../../../../util/haptics';
 import { PositionDetailsSheetSelectorsIDs } from '../PositionDetailsSheet.testIds';
-import { CHART_PERIODS, type ChartPeriod } from '../utils/chartWindow';
-
-const PERIOD_LABEL_KEYS: Record<ChartPeriod, string> = {
-  '1D': 'asset_overview.chart_time_period_navigation.1d',
-  '1W': 'asset_overview.chart_time_period_navigation.1w',
-  '1M': 'asset_overview.chart_time_period_navigation.1m',
-  All: 'asset_overview.chart_time_period_navigation.all',
-};
 
 export type HeadlineValueMode = 'price' | 'marketCap';
 
@@ -64,8 +52,6 @@ const ValueSegment = ({
 );
 
 export interface PositionSheetChartControlsProps {
-  period: ChartPeriod;
-  onPeriodChange: (period: ChartPeriod) => void;
   /** Spot sheets with a known market cap. Perps never show this. */
   showValueToggle: boolean;
   valueMode: HeadlineValueMode;
@@ -73,20 +59,10 @@ export interface PositionSheetChartControlsProps {
 }
 
 const PositionSheetChartControls = ({
-  period,
-  onPeriodChange,
   showValueToggle,
   valueMode,
   onValueModeChange,
 }: PositionSheetChartControlsProps) => {
-  const handlePeriodChange = useCallback(
-    (next: string) => {
-      playSelection()?.catch(() => undefined);
-      onPeriodChange(next as ChartPeriod);
-    },
-    [onPeriodChange],
-  );
-
   const handleValueMode = useCallback(
     (mode: HeadlineValueMode) => {
       playSelection()?.catch(() => undefined);
@@ -95,58 +71,39 @@ const PositionSheetChartControls = ({
     [onValueModeChange],
   );
 
+  if (!showValueToggle) {
+    return null;
+  }
+
   return (
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className="justify-between px-4 pb-6 pt-4"
+      className="justify-end px-4 pb-6 pt-4"
       testID={PositionDetailsSheetSelectorsIDs.CHART_CONTROLS}
     >
-      <FilterButtonGroup
-        value={period}
-        onChange={handlePeriodChange}
-        variant={FilterButtonVariant.Secondary}
-        className="gap-1"
-        testID={PositionDetailsSheetSelectorsIDs.CHART_PERIODS}
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        className="rounded-full border border-border-muted p-0.5"
+        testID={PositionDetailsSheetSelectorsIDs.VALUE_TOGGLE}
       >
-        {CHART_PERIODS.map((option) => (
-          <FilterButton
-            key={option}
-            value={option}
-            size={FilterButtonSize.Sm}
-            isSelected={option === period}
-            testID={PositionDetailsSheetSelectorsIDs.chartPeriod(option)}
-          >
-            {strings(PERIOD_LABEL_KEYS[option])}
-          </FilterButton>
-        ))}
-      </FilterButtonGroup>
-      {showValueToggle ? (
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          className="rounded-full border border-border-muted p-0.5"
-          testID={PositionDetailsSheetSelectorsIDs.VALUE_TOGGLE}
-        >
-          <ValueSegment
-            label={strings('social_leaderboard.position_sheet.price_toggle')}
-            isSelected={valueMode === 'price'}
-            onPress={() => handleValueMode('price')}
-            testID={PositionDetailsSheetSelectorsIDs.VALUE_TOGGLE_PRICE}
-          />
-          <ValueSegment
-            label={strings(
-              'social_leaderboard.position_sheet.market_cap_toggle',
-            )}
-            accessibilityLabel={strings(
-              'social_leaderboard.position_sheet.market_cap_toggle_accessibility_label',
-            )}
-            isSelected={valueMode === 'marketCap'}
-            onPress={() => handleValueMode('marketCap')}
-            testID={PositionDetailsSheetSelectorsIDs.VALUE_TOGGLE_MARKET_CAP}
-          />
-        </Box>
-      ) : null}
+        <ValueSegment
+          label={strings('social_leaderboard.position_sheet.price_toggle')}
+          isSelected={valueMode === 'price'}
+          onPress={() => handleValueMode('price')}
+          testID={PositionDetailsSheetSelectorsIDs.VALUE_TOGGLE_PRICE}
+        />
+        <ValueSegment
+          label={strings('social_leaderboard.position_sheet.market_cap_toggle')}
+          accessibilityLabel={strings(
+            'social_leaderboard.position_sheet.market_cap_toggle_accessibility_label',
+          )}
+          isSelected={valueMode === 'marketCap'}
+          onPress={() => handleValueMode('marketCap')}
+          testID={PositionDetailsSheetSelectorsIDs.VALUE_TOGGLE_MARKET_CAP}
+        />
+      </Box>
     </Box>
   );
 };

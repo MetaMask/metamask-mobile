@@ -7,7 +7,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Past this, an All-range axis uses month and year, matching a multi-year chart. */
 const YEAR_AXIS_SPAN_MS = 400 * DAY_MS;
 
-/** Periods the sheet offers. `1D` is the default. */
+/** Fetch buckets matching the spot API and Hyperliquid candle intervals. */
 export const CHART_PERIODS = ['1D', '1W', '1M', 'All'] as const;
 export type ChartPeriod = (typeof CHART_PERIODS)[number];
 
@@ -16,12 +16,31 @@ export interface ChartWindow {
   endMs: number;
 }
 
-/** The selected period, ending now. Fills outside this window are not drawn. */
-export function chartWindowForPeriod(
-  period: ChartPeriod,
+/** Smallest fetch bucket that covers `spanMs`. */
+export function chartPeriodForSpan(spanMs: number): ChartPeriod {
+  if (spanMs <= PERIOD_DURATION_MS['1D']) return '1D';
+  if (spanMs <= PERIOD_DURATION_MS['1W']) return '1W';
+  if (spanMs <= PERIOD_DURATION_MS['1M']) return '1M';
+  return 'All';
+}
+
+/**
+ * Chart window for a position: starts at the trader's first trade and ends now,
+ * or falls back to `All` when there is no position or trade timestamp.
+ */
+export function chartWindowForPosition(
+  firstTradeMs: number | undefined,
   nowMs: number,
 ): ChartWindow {
-  return { startMs: nowMs - PERIOD_DURATION_MS[period], endMs: nowMs };
+  if (
+    firstTradeMs != null &&
+    Number.isFinite(firstTradeMs) &&
+    firstTradeMs > 0 &&
+    firstTradeMs < nowMs
+  ) {
+    return { startMs: firstTradeMs, endMs: nowMs };
+  }
+  return { startMs: nowMs - PERIOD_DURATION_MS.All, endMs: nowMs };
 }
 
 /**
@@ -40,15 +59,15 @@ export function sliceToWindow(
 
 /**
  * Evenly spaced x-axis labels in the same shapes the asset charts use:
- * `HH:mm` on a day, `M/D` on a week or month, and month or month-year on All.
+ * `HH:mm` on a day, `M/D` on a week or month, and month or month-year beyond.
  */
 export function buildTimeAxisLabels(
   chartWindow: ChartWindow,
   count: number,
-  period: ChartPeriod,
 ): string[] {
   if (count < 2) return [];
   const span = chartWindow.endMs - chartWindow.startMs;
+  const period = chartPeriodForSpan(span);
   return Array.from({ length: count }, (_, index) => {
     const date = new Date(chartWindow.startMs + (span * index) / (count - 1));
     return formatAxisLabel(date, period, span);
