@@ -13,7 +13,7 @@ import {
 } from '../../../../hooks/useNativeHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedReaction } from 'react-native-reanimated';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
 import {
@@ -26,7 +26,6 @@ import {
   Box,
   BannerAlert,
   BannerAlertSeverity,
-  IconName,
   useHeaderStandardAnimated,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
@@ -37,6 +36,8 @@ import MoneyHeader, {
   type MoneyHeaderProps,
   useMoneyNativeHeader,
 } from '../../components/MoneyHeader';
+import MoneyMoreMenuButton from '../../components/MoneyMoreMenuButton/MoneyMoreMenuButton';
+import { moneyScrollOffset } from '../../../../Nav/Main/HomeTabs/moneyScrollOffset';
 import { MoneyHeaderTestIds } from '../../components/MoneyHeader/MoneyHeader.testIds';
 import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -820,6 +821,16 @@ const MoneyHomeView = () => {
 
   const { scrollY, scrollDistance, onScroll } =
     useNativeHeaderScroll(isNativeHeader);
+
+  useAnimatedReaction(
+    () => scrollY.value,
+    (next) => {
+      if (!isPushed) {
+        moneyScrollOffset.value = next;
+      }
+    },
+    [isPushed],
+  );
   const isFloatingHeader =
     (isBrandRefresh || isHeaderHubPrototype) && !isNativeHeader;
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
@@ -1537,14 +1548,7 @@ const MoneyHomeView = () => {
           scrollY={scrollY}
           titleSectionHeight={titleSectionHeightSv}
           topInset={insets.top}
-          endActions={[
-            {
-              iconName: IconName.MoreVertical,
-              onPress: handleMenuPress,
-              accessibilityLabel: 'Menu',
-              testID: MoneyHeaderTestIds.MENU_BUTTON,
-            },
-          ]}
+          endAccessory={<MoneyMoreMenuButton />}
           onLayout={handleFloatingHeaderLayout}
         />
       ) : !isNativeHeader ? (

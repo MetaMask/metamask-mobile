@@ -137,7 +137,10 @@ import PrototypeSearchBar, {
   PROTOTYPE_SEARCH_BAR_SPACE,
 } from './HomeTabs/PrototypeSearchBar';
 import { PROTOTYPE_TRADE_PILL_NAV_SPACE } from './HomeTabs/PrototypeTradePillNav';
+import { useExploreScrollOffset } from './HomeTabs/exploreScrollOffset';
 import { useHomepageScrollOffset } from './HomeTabs/homepageScrollOffset';
+import { useMoneyScrollOffset } from './HomeTabs/moneyScrollOffset';
+import { useSocialScrollOffset } from './HomeTabs/socialScrollOffset';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import AccountsDrawerHost from './HomeTabs/AccountsDrawerHost';
@@ -826,16 +829,18 @@ const HomeTabs = () => {
     Routes.WALLET.HOME,
   );
   // The search bar stays off the Trade tab (it floats its pill nav there) and
-  // off the trade-heavy Markets/Explore and Browser surfaces.
+  // off the Browser surface.
   const showsPrototypeSearchBar =
     focusedNativeTab !== TRADE_TAB_ROUTE &&
-    focusedNativeTab !== Routes.TRENDING_VIEW &&
     focusedNativeTab !== Routes.BROWSER.HOME;
   // The Trade tab floats its pill nav above the tab bar instead.
   const showsPrototypeTradePillNav = focusedNativeTab === TRADE_TAB_ROUTE;
-  // Only the Home tab has a live homepage scroll; on other tabs the search bar
-  // stays shown (no scroll offset to hide on).
+  // Home, Explore, Money, and Social tabs drive scroll-hide for the floating
+  // search bar; other tabs keep the bar shown.
   const homepageScrollOffset = useHomepageScrollOffset();
+  const exploreScrollOffset = useExploreScrollOffset();
+  const moneyScrollOffset = useMoneyScrollOffset();
+  const socialScrollOffset = useSocialScrollOffset();
   const isSocialTabEnabled = useSelector(selectSocialLeaderboardEnabled);
 
   const showSocialTab =
@@ -1026,7 +1031,13 @@ const HomeTabs = () => {
               scrollY={
                 focusedNativeTab === Routes.WALLET.HOME
                   ? homepageScrollOffset
-                  : undefined
+                  : focusedNativeTab === Routes.TRENDING_VIEW
+                    ? exploreScrollOffset
+                    : focusedNativeTab === Routes.MONEY.ROOT
+                      ? moneyScrollOffset
+                      : focusedNativeTab === Routes.SOCIAL.TAB
+                        ? socialScrollOffset
+                        : undefined
               }
             />
           </Box>
@@ -1324,13 +1335,7 @@ const MainNavigator = () => {
       <NativeStack.Screen
         name={Routes.SETTINGS_VIEW}
         component={SettingsFlow}
-        // TMCU-1969 prototype: AccountsMenu slides in from the left; Settings
-        // opened from the drawer pushes from the right.
-        options={({ route }) =>
-          (route.params as { screen?: string } | undefined)?.screen
-            ? slideFromRightNativeOptions
-            : slideFromLeftNativeOptions
-        }
+        options={slideFromRightNativeOptions}
       />
       <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
         <NativeStack.Screen

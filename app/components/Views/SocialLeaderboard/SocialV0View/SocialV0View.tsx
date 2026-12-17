@@ -28,11 +28,13 @@ import React, {
 } from 'react';
 import { LayoutChangeEvent, View } from 'react-native';
 import Animated, {
+  useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
 } from 'react-native-reanimated';
+import { socialScrollOffset } from '../../../Nav/Main/HomeTabs/socialScrollOffset';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
@@ -171,6 +173,13 @@ const SocialV0View: React.FC = () => {
     activeIndexSv.value === feedIndexSv.value
       ? feedScrollY.value
       : leaderboardScrollY.value,
+  );
+
+  useAnimatedReaction(
+    () => scrollY.value,
+    (next) => {
+      socialScrollOffset.value = next;
+    },
   );
 
   const leaderboardScrollHandler = useAnimatedScrollHandler({

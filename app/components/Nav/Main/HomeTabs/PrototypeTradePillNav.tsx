@@ -33,7 +33,7 @@ const PILL_GLASS_SPACING = 8;
 const SHADOW_BLEED = 12;
 /** Extra headroom inside the clip container so the capsule's top shadow isn't clipped. */
 const SHADOW_HEADROOM = 24;
-const ACTIVE_GLASS_TINT_OPACITY_DARK = 0.55;
+const ACTIVE_GLASS_TINT_OPACITY_DARK = 0.22;
 const ACTIVE_GLASS_TINT_OPACITY_LIGHT = 0.1;
 
 /** Height of the floating pill nav. */
@@ -118,13 +118,12 @@ const PrototypeTradePillNav = ({
     travel: PROTOTYPE_TRADE_PILL_NAV_SPACE,
   });
 
-  const glassActiveTint =
+  const glassActiveTint = colorWithOpacity(
+    colors.icon.default,
     themeAppearance === AppThemeKey.dark
-      ? colorWithOpacity(
-          colors.background.default,
-          ACTIVE_GLASS_TINT_OPACITY_DARK,
-        )
-      : colorWithOpacity(colors.icon.default, ACTIVE_GLASS_TINT_OPACITY_LIGHT);
+      ? ACTIVE_GLASS_TINT_OPACITY_DARK
+      : ACTIVE_GLASS_TINT_OPACITY_LIGHT,
+  );
   const activeTintColor = isGlassEnabled
     ? glassActiveTint
     : colors.background.subsection;

@@ -25,11 +25,13 @@ import React, {
 import { Platform, View, type LayoutChangeEvent } from 'react-native';
 import { useSelector } from 'react-redux';
 import Animated, {
+  useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
 } from 'react-native-reanimated';
+import { socialScrollOffset } from '../../../Nav/Main/HomeTabs/socialScrollOffset';
 import { TabView } from 'react-native-tab-view';
 import {
   SafeAreaView,
@@ -351,6 +353,13 @@ const SocialV1ViewContent: React.FC = () => {
     }
     return leaderboardScrollY.value;
   });
+
+  useAnimatedReaction(
+    () => scrollY.value,
+    (next) => {
+      socialScrollOffset.value = next;
+    },
+  );
 
   const trendingScrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {

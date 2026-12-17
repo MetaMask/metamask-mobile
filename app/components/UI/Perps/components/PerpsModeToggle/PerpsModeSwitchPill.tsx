@@ -1,12 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import {
   Box,
   ButtonBase,
@@ -22,27 +15,16 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { PerpsMode } from '@metamask/perps-controller';
-import { BlurView } from 'expo-blur';
-import { GlassView } from 'expo-glass-effect';
 
 import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
-import { BLUR_INTENSITY } from '../../../../../component-library/hooks/useBlurMaterial';
-import { useLiquidGlass } from '../../../../../component-library/hooks/useLiquidGlass';
+import GlassPopoverMenu, {
+  type GlassPopoverAnchorRect,
+} from '../../../../../component-library/components-temp/GlassPopoverMenu/GlassPopoverMenu';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
-import { useTheme } from '../../../../../util/theme';
 import { PerpsModeToggleSelectorsIDs } from '../../Perps.testIds';
 
 const MIN_WIDTH = 56;
 const POPOVER_WIDTH = 164;
-const POPOVER_GAP = 8;
-const SCREEN_EDGE_INSET = 16;
-
-interface AnchorRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 export interface PerpsModeSwitchPillProps {
   mode: PerpsMode;
@@ -68,16 +50,12 @@ const PerpsModeSwitchPill = ({
   isCapsule = false,
 }: PerpsModeSwitchPillProps) => {
   const tw = useTailwind();
-  const { shadows } = useTheme();
-  const { isGlassEnabled, glassColorScheme, isBlurEnabled, blurTint } =
-    useLiquidGlass();
   const { playImpact } = useHaptics();
-  const { width: windowWidth } = useWindowDimensions();
 
   const triggerRef = useRef<View>(null);
   const pendingModeRef = useRef<PerpsMode | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [anchor, setAnchor] = useState<AnchorRect | null>(null);
+  const [anchor, setAnchor] = useState<GlassPopoverAnchorRect | null>(null);
 
   const isPro = mode === PerpsMode.Pro;
   const currentModeLabel = isPro ? proLabel : liteLabel;
@@ -161,11 +139,6 @@ const PerpsModeSwitchPill = ({
     </ButtonBase>
   );
 
-  const popoverTop = anchor ? anchor.y + anchor.height + POPOVER_GAP : 0;
-  const popoverRight = anchor
-    ? Math.max(SCREEN_EDGE_INSET, windowWidth - (anchor.x + anchor.width))
-    : SCREEN_EDGE_INSET;
-
   const menuOptions: { mode: PerpsMode; label: string; testID: string }[] = [
     {
       mode: PerpsMode.Lite,
@@ -220,39 +193,6 @@ const PerpsModeSwitchPill = ({
     </Box>
   );
 
-  const popoverSurface = isGlassEnabled ? (
-    <View style={[tw.style('rounded-2xl'), shadows.size.md]}>
-      <GlassView
-        glassEffectStyle="regular"
-        colorScheme={glassColorScheme}
-        isInteractive
-        style={tw.style('overflow-hidden rounded-2xl')}
-      >
-        {menuContent}
-      </GlassView>
-    </View>
-  ) : isBlurEnabled ? (
-    <BlurView
-      tint={blurTint}
-      intensity={BLUR_INTENSITY}
-      style={[
-        tw.style('overflow-hidden rounded-2xl border border-muted'),
-        shadows.size.md,
-      ]}
-    >
-      {menuContent}
-    </BlurView>
-  ) : (
-    <View
-      style={[
-        tw.style('overflow-hidden rounded-2xl border border-muted bg-section'),
-        shadows.size.md,
-      ]}
-    >
-      {menuContent}
-    </View>
-  );
-
   return (
     <View
       ref={triggerRef}
@@ -268,32 +208,16 @@ const PerpsModeSwitchPill = ({
         button
       )}
 
-      <Modal
+      <GlassPopoverMenu
         visible={isOpen}
-        transparent
-        animationType="fade"
+        anchor={anchor}
+        width={POPOVER_WIDTH}
+        accessibilityLabel="Close menu"
+        onClose={handleClose}
         onDismiss={handleModalDismiss}
-        onRequestClose={handleClose}
       >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={handleClose}
-          accessibilityLabel="Close menu"
-        >
-          <View
-            style={[
-              tw.style('absolute'),
-              {
-                top: popoverTop,
-                right: popoverRight,
-                width: POPOVER_WIDTH,
-              },
-            ]}
-          >
-            {popoverSurface}
-          </View>
-        </Pressable>
-      </Modal>
+        {menuContent}
+      </GlassPopoverMenu>
     </View>
   );
 };

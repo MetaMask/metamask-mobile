@@ -124,7 +124,7 @@ const ManageAccountsView = ({
 
   return (
     <SafeAreaView
-      edges={hideHeader ? [] : { bottom: 'additive' }}
+      edges={[]}
       style={tw.style(hideHeader ? 'flex-1' : 'flex-1 bg-default')}
       testID={testID}
     >
@@ -144,10 +144,10 @@ const ManageAccountsView = ({
         <ScrollView
           style={tw.style('flex-1')}
           testID={ManageAccountsViewSelectorsIDs.ACCOUNT_LIST}
-          contentContainerStyle={tw.style(
-            'pt-2',
-            onAddWallet ? 'pb-24' : 'pb-2',
-          )}
+          contentContainerStyle={[
+            tw.style('pt-2'),
+            { paddingBottom: (onAddWallet ? 96 : 8) + insets.bottom },
+          ]}
         >
           {sections.map((section, sectionIndex) => (
             <Box key={`${sectionIndex}-${section.walletName}`}>
@@ -178,7 +178,7 @@ const ManageAccountsView = ({
         {onAddWallet ? (
           <Box
             className="absolute inset-x-0 bottom-0"
-            style={hideHeader ? { bottom: insets.bottom } : undefined}
+            style={{ bottom: insets.bottom }}
             pointerEvents="box-none"
           >
             <AddWalletButton

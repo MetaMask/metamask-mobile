@@ -178,7 +178,9 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
 
   const onPressSettings = useCallback(() => {
     trackEvent(createEventBuilder(EVENT_NAME.SETTINGS_VIEWED).build());
-    navigation.navigate(Routes.SETTINGS_VIEW);
+    navigation.navigate(Routes.SETTINGS_VIEW, {
+      screen: Routes.SETTINGS.ROOT,
+    });
   }, [navigation, trackEvent, createEventBuilder]);
 
   const onPressManageWallet = useCallback(() => {
