@@ -124,6 +124,7 @@ describe('PerpsCloseAllPositionsView', () => {
     avgOriginalMetamaskFeeRate: 0.015,
     isLoading: false,
     hasError: false,
+    hasAllPrices: true,
     shouldShowRewards: true,
   };
 

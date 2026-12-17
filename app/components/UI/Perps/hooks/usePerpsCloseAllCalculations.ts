@@ -28,6 +28,7 @@ import {
   selectPerpsProvider,
 } from '../selectors/perpsController';
 import { resolveProviderId } from '../utils/perpsPostTradeShare';
+import { CLOSE_ALL_FEE_QUOTE_REFRESH_MS } from '../constants/perpsConfig';
 
 /**
  * Aggregated calculations result for closing all positions
@@ -68,6 +69,13 @@ export interface CloseAllCalculationsResult {
   isLoading: boolean;
   /** Whether there was an error in any calculation */
   hasError: boolean;
+  /**
+   * Whether every position has a live price the close can be priced at.
+   * Separate from `receiveAmount`, which also stays undefined when a venue's
+   * collateral is unknown (Lighter isolated margin omitting `allocatedMargin`)
+   * even though the close itself is valid.
+   */
+  hasAllPrices: boolean;
   /** Whether rewards should be shown (at least one position has valid rewards) */
   shouldShowRewards: boolean;
   /**
@@ -112,6 +120,61 @@ type CompleteFeeResult = PerPositionResult & {
     metamaskFeeRate: number;
   };
 };
+
+/**
+ * Quote each leg's close fee from its own venue.
+ *
+ * TradingService.closePositions resolves the builder rate against the sum of
+ * absolute position values on the venue, not each leg's remaining waiver, so
+ * the batch value rides along as `amount`.
+ */
+async function quoteCloseFees(
+  legs: Position[],
+  prices: Record<string, { price: string }>,
+): Promise<{ results: PerPositionResult[]; hasError: boolean }> {
+  const batchNotionals = new Map<Position['providerId'], number>();
+  for (const leg of legs) {
+    batchNotionals.set(
+      leg.providerId,
+      (batchNotionals.get(leg.providerId) ?? 0) +
+        Math.abs(parseFloat(leg.positionValue)),
+    );
+  }
+  const results = await Promise.all(
+    legs.map(async (position): Promise<PerPositionResult> => {
+      const price =
+        prices[buildVenueSymbolKey(position.symbol, position.providerId)]
+          ?.price || position.entryPrice;
+      const notionalUsd = calculateFeeNotionalUsd({
+        size: position.size,
+        price,
+      });
+      const batchValue = batchNotionals.get(position.providerId);
+      try {
+        const fees = await Engine.context.PerpsController.calculateFees({
+          orderType: 'market',
+          isMaker: false,
+          symbol: position.symbol,
+          amount: Number.isFinite(batchValue)
+            ? batchValue?.toString()
+            : undefined,
+          ...(position.providerId ? { providerId: position.providerId } : {}),
+        });
+        return { position, notionalUsd, fees, points: null };
+      } catch {
+        return {
+          position,
+          fees: {},
+          points: null,
+        };
+      }
+    }),
+  );
+  const hasError = results.some(
+    ({ fees }) => fees.feeRate === undefined || !Number.isFinite(fees.feeRate),
+  );
+  return { results, hasError };
+}
 
 function hasCompleteFeeRates(
   result: PerPositionResult,
@@ -187,9 +250,40 @@ export function usePerpsCloseAllCalculations({
 
   useEffect(() => {
     let cancelled = false;
+    let refreshTimer: ReturnType<typeof setInterval> | undefined;
+    let refreshing = false;
     const { positions: legs, priceData: prices } = snapshot.current;
     setQuote(undefined);
     if (!enabled || !legs.length) return;
+
+    // Keep a settled quote's fee rate close to the rate Core charges at
+    // submission as marks move the batch notional across a waiver allowance.
+    // Runs in place, so a price tick never restarts the pending quote.
+    const refreshRates = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const latest = snapshot.current;
+        const { results, hasError } = await quoteCloseFees(
+          latest.positions,
+          latest.priceData,
+        );
+        if (cancelled || hasError) return;
+        setQuote((previous) => {
+          if (previous?.key !== quoteKey) return previous;
+          const points = previous.results[0]?.points ?? null;
+          return {
+            key: quoteKey,
+            results: results.map((leg) => ({ ...leg, points })),
+            hasError,
+          };
+        });
+      } catch {
+        // Keep the last settled rate and retry on the next tick.
+      } finally {
+        refreshing = false;
+      }
+    };
 
     async function fetchQuote() {
       if (!selectedAddress || !currentChainId)
@@ -199,53 +293,8 @@ export function usePerpsCloseAllCalculations({
         currentChainId,
       );
       if (!account) throw new Error('Missing quote account');
-      // TradingService.closePositions resolves the builder rate against the sum
-      // of absolute position values on the venue, not each leg's remaining waiver.
-      const batchNotionals = new Map<Position['providerId'], number>();
-      for (const leg of legs) {
-        batchNotionals.set(
-          leg.providerId,
-          (batchNotionals.get(leg.providerId) ?? 0) +
-            Math.abs(parseFloat(leg.positionValue)),
-        );
-      }
-      const results = await Promise.all(
-        legs.map(async (position): Promise<PerPositionResult> => {
-          const price =
-            prices[buildVenueSymbolKey(position.symbol, position.providerId)]
-              ?.price || position.entryPrice;
-          const notionalUsd = calculateFeeNotionalUsd({
-            size: position.size,
-            price,
-          });
-          const batchValue = batchNotionals.get(position.providerId);
-          try {
-            const fees = await Engine.context.PerpsController.calculateFees({
-              orderType: 'market',
-              isMaker: false,
-              symbol: position.symbol,
-              amount: Number.isFinite(batchValue)
-                ? batchValue?.toString()
-                : undefined,
-              ...(position.providerId
-                ? { providerId: position.providerId }
-                : {}),
-            });
-            return { position, notionalUsd, fees, points: null };
-          } catch {
-            return {
-              position,
-              fees: {},
-              points: null,
-            };
-          }
-        }),
-      );
+      const { results, hasError } = await quoteCloseFees(legs, prices);
       if (cancelled) return;
-      const hasError = results.some(
-        ({ fees }) =>
-          fees.feeRate === undefined || !Number.isFinite(fees.feeRate),
-      );
       setQuote({ key: quoteKey, results, hasError });
       if (hasError) return;
       const perpsContext = results.flatMap(({ fees, position }) => {
@@ -287,11 +336,20 @@ export function usePerpsCloseAllCalculations({
         // Rewards are optional; the settled execution quote remains usable.
       }
     }
-    fetchQuote().catch(() => {
-      if (!cancelled) setQuote({ key: quoteKey, results: [], hasError: true });
-    });
+    fetchQuote()
+      .catch(() => {
+        if (!cancelled)
+          setQuote({ key: quoteKey, results: [], hasError: true });
+      })
+      .finally(() => {
+        if (cancelled) return;
+        refreshTimer = setInterval(() => {
+          refreshRates().catch(() => undefined);
+        }, CLOSE_ALL_FEE_QUOTE_REFRESH_MS);
+      });
     return () => {
       cancelled = true;
+      if (refreshTimer !== undefined) clearInterval(refreshTimer);
     };
   }, [quoteKey, enabled, selectedAddress, currentChainId, activeProvider]);
 
@@ -482,6 +540,18 @@ export function usePerpsCloseAllCalculations({
     isCrossMarginEnabled &&
     positions.some((position) => position.leverage?.type === 'cross');
 
+  const hasAllPrices = useMemo(
+    () =>
+      positions.every((position) => {
+        const price = Number(
+          priceData[buildVenueSymbolKey(position.symbol, position.providerId)]
+            ?.price,
+        );
+        return Number.isFinite(price) && price > 0;
+      }),
+    [positions, priceData],
+  );
+
   // Margin, P&L, fee and receive per position from Core's
   // `estimateCloseReceive`, at the live price and each position's quoted fee
   // rate. A total stays undefined while any position's figure is unknown.
@@ -556,6 +626,7 @@ export function usePerpsCloseAllCalculations({
     avgOriginalMetamaskFeeRate: aggregatedResults.avgOriginalMetamaskFeeRate,
     isLoading: enabled && positions.length > 0 && !currentQuote,
     hasError: currentQuote?.hasError ?? false,
+    hasAllPrices,
     shouldShowRewards: aggregatedResults.shouldShowRewards,
     summaryMarginMode: hasSummaryCrossMargin ? 'cross' : undefined,
   };

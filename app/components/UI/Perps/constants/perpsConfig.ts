@@ -213,6 +213,15 @@ export const CROSS_MARGIN_SUMMARY_SLOW_NETWORK_THROTTLE_MS = 3000;
 export const CROSS_MARGIN_SUMMARY_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS = 5000;
 
 /**
+ * How often the close-all sheet re-reads the venue fee rate after its quote
+ * settles. Mark moves change the batch notional, which can cross a bounded fee
+ * waiver's allowance, so the shown rate would otherwise keep a stale waiver
+ * while Core charges the tier at submission. Refreshing on a bounded cadence
+ * keeps that gap short without restarting the quote on every price tick.
+ */
+export const CLOSE_ALL_FEE_QUOTE_REFRESH_MS = 15_000;
+
+/**
  * Hit slop for `ButtonIconSize.Xs` info buttons. The icon is a 20pt box, so
  * 12pt on each side restores a 44pt target without growing the icon.
  */

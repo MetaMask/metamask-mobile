@@ -3,6 +3,7 @@ import { buildVenueSymbolKey } from '../providers/venueKeys';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { usePerpsCloseAllCalculations } from './usePerpsCloseAllCalculations';
+import { CLOSE_ALL_FEE_QUOTE_REFRESH_MS } from '../constants/perpsConfig';
 import Engine from '../../../../core/Engine';
 import {
   BASIS_POINTS_DIVISOR,
@@ -692,6 +693,90 @@ describe('usePerpsCloseAllCalculations', () => {
         mockEstimatePoints.mock.calls[0][0].activityContext.perpsContext;
       expect(Number(btc.usdFeeValue)).toBeCloseTo(0.456, 8);
       expect(Number(eth.usdFeeValue)).toBeCloseTo(0.616, 8);
+    });
+
+    it('refreshes a settled waiver rate when marks cross the allowance without changing targets', async () => {
+      jest.useFakeTimers();
+      try {
+        const subscription = {
+          eligible: true,
+          reason: 'eligible' as const,
+          remainingNotionalUsd: 1000,
+        };
+        mockCalculateFees.mockImplementation(async ({ amount }) => {
+          const { feeBips } = resolveSubscriptionWaiverRate({
+            status: subscription,
+            maxFeeBips: 10,
+            orderNotionalUsd: Number(amount),
+          });
+          return applyFeeResolution({
+            fees: {
+              protocolFeeRate: 0.00045,
+              protocolFeeAmount: 0.00045 * Number(amount),
+              metamaskFeeRate: 0.001,
+            },
+            resolution: {
+              source: 'subscription',
+              feeBips,
+              discountBips: (1 - feeBips / 10) * 10000,
+              subscription,
+            },
+            amount,
+            chargesBuilderFee: true,
+          });
+        });
+        const leg = (value: string) =>
+          createMockPosition({
+            symbol: 'BTC',
+            size: '1',
+            entryPrice: value,
+            positionValue: value,
+          });
+        const prices = (value: string) => ({ BTC: { price: value } });
+        const flush = async () => {
+          await act(async () => {
+            for (let i = 0; i < 12; i += 1) {
+              await Promise.resolve();
+            }
+          });
+        };
+        const { result, rerender, unmount } = renderHook(
+          ({ positions, priceData }) =>
+            usePerpsCloseAllCalculations({ positions, priceData }),
+          {
+            initialProps: {
+              positions: [leg('950')],
+              priceData: prices('950'),
+            },
+          },
+        );
+        await flush();
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.avgMetamaskFeeRate).toBe(0);
+        expect(mockCalculateFees).toHaveBeenCalledWith(
+          expect.objectContaining({ amount: '950' }),
+        );
+
+        // The same position marks up to $1,100, above the $1,000 allowance.
+        rerender({ positions: [leg('1100')], priceData: prices('1100') });
+        await flush();
+        // A tick does not restart the settled quote or skip the allowance check.
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.avgMetamaskFeeRate).toBe(0);
+
+        await act(async () => {
+          jest.advanceTimersByTime(CLOSE_ALL_FEE_QUOTE_REFRESH_MS);
+        });
+        await flush();
+        expect(mockCalculateFees).toHaveBeenCalledWith(
+          expect.objectContaining({ amount: '1100' }),
+        );
+        expect(result.current.avgMetamaskFeeRate).toBeGreaterThan(0);
+        expect(result.current.isLoading).toBe(false);
+        unmount();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('handles fee calculation errors gracefully', async () => {

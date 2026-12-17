@@ -5,8 +5,8 @@ import { buildVenueSymbolKey } from '../../providers/venueKeys';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useCallback, useMemo, useRef } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { AccessibilityInfo, View, ActivityIndicator } from 'react-native';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -237,10 +237,20 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
       },
     });
 
+  const quoteFailedMessage = strings('perps.close_all_modal.quote_failed');
+  useEffect(() => {
+    if (calculations.hasError) {
+      AccessibilityInfo.announceForAccessibility(quoteFailedMessage);
+    }
+  }, [calculations.hasError, quoteFailedMessage]);
+
   const closeCount = scopedPositions.length;
+  // Readiness covers the fee quote and the prices it needs, not the estimated
+  // proceeds: a Lighter isolated leg without `allocatedMargin` still closes,
+  // with its proceeds shown as unavailable.
   const isCalculating =
     calculations.isLoading ||
-    (!calculations.hasError && calculations.receiveAmount === undefined);
+    (!calculations.hasError && !calculations.hasAllPrices);
   const cannotSubmit =
     isClosing ||
     isOffline ||
@@ -519,8 +529,8 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
         ) : (
           <>
             {calculations.hasError && (
-              <Text className="px-4">
-                {strings('perps.close_all_modal.quote_failed')}
+              <Text className="px-4" accessibilityRole="alert">
+                {quoteFailedMessage}
               </Text>
             )}
             <Box paddingHorizontal={4} className="mt-4 gap-2">

@@ -9,6 +9,7 @@ import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import React, { useRef } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { BottomSheetRef } from '@metamask/design-system-react-native';
 import { PERPS_ERROR_CODES, type Position } from '@metamask/perps-controller';
@@ -361,6 +362,29 @@ describe('PerpsCloseAllPositionsView', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('announces the quote failure that disables Close', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    calculateFees.mockRejectedValue(new Error('fee quote failed'));
+
+    const { stream } = renderPerpsCloseAllPositionsView({
+      streamOverrides: { positions, prices: livePrices },
+    });
+    act(() => {
+      stream.emitPrices(livePrices);
+    });
+
+    const failure = await screen.findByText(
+      strings('perps.close_all_modal.quote_failed'),
+    );
+    expect(failure.props.accessibilityRole).toBe('alert');
+    expect(announce).toHaveBeenCalledWith(
+      strings('perps.close_all_modal.quote_failed'),
+    );
+    announce.mockRestore();
+  });
+
   it('settles the first quote while the Pro position list is revalued on every mark', async () => {
     const pending = createDeferredPromise<{ feeRate: number }>();
     calculateFees.mockReturnValue(pending.promise);
@@ -592,6 +616,32 @@ describe('PerpsCloseAllPositionsView with two exchanges', () => {
     expect(
       Engine.context.PerpsController.closePositions,
     ).not.toHaveBeenCalled();
+  });
+
+  it('keeps the scoped close available when a Lighter leg omits optional allocatedMargin', async () => {
+    const lighterLeg: Position = {
+      ...positions[0],
+      providerId: 'lighter',
+      leverage: { type: 'isolated', value: 5 },
+    };
+    delete lighterLeg.allocatedMargin;
+    renderPerpsCloseAllPositionsView({
+      ...perpsTwoExchangeState('sameMarketOnBoth'),
+      streamOverrides: { positions: [lighterLeg], prices: livePrices },
+    });
+    const ids = PerpsCloseAllPositionsViewSelectorsIDs;
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.CLOSE_ALL_BUTTON)).toBeEnabled(),
+    );
+    expect(screen.getByTestId(ids.MARGIN_VALUE)).toHaveTextContent('--');
+    expect(screen.getByTestId(ids.RECEIVE_VALUE)).toHaveTextContent('--');
+    expect(screen.getByTestId(ids.FEES_VALUE)).toHaveTextContent('$6.25');
+    fireEvent.press(screen.getByTestId(ids.CLOSE_ALL_BUTTON));
+    await waitFor(() =>
+      expect(
+        Engine.context.PerpsController.closePositions,
+      ).toHaveBeenCalledWith({ providerId: 'lighter', symbols: ['ETH'] }),
+    );
   });
 
   it('waits for the selected venue quote and uses its price, margin and fee for the same symbol', async () => {
