@@ -102,6 +102,10 @@ describe('useResumeMembership', () => {
     mockUnCancelSubscription.mockResolvedValue(undefined);
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('starts idle with no error and sheet hidden', () => {
     const { result } = renderResumeHook();
 
@@ -257,38 +261,43 @@ describe('useResumeMembership', () => {
     expect(mockUnCancelSubscription).toHaveBeenCalledTimes(2);
   });
 
-  it('announces when resume is in progress and when it fails', async () => {
+  it('announces when resume is in progress', () => {
     const announceSpy = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(() => undefined);
-    let rejectResume: ((error: Error) => void) | undefined;
     mockUnCancelSubscription.mockReturnValueOnce(
-      new Promise<void>((_resolve, reject) => {
-        rejectResume = reject;
-      }),
+      new Promise<void>(() => undefined),
     );
     const { result } = renderResumeHook({
       ...subscription,
       cancelAtPeriodEnd: true,
     });
 
-    let resumePromise: Promise<void> | undefined;
     act(() => {
-      resumePromise = result.current.resumeMembership();
+      void result.current.resumeMembership();
     });
 
     expect(announceSpy).toHaveBeenCalledWith(
       strings('pro_hub.membership.resume_in_progress'),
     );
+  });
+
+  it('announces when resume fails', async () => {
+    const announceSpy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    mockUnCancelSubscription.mockRejectedValueOnce(new Error('request failed'));
+    const { result } = renderResumeHook({
+      ...subscription,
+      cancelAtPeriodEnd: true,
+    });
 
     await act(async () => {
-      rejectResume?.(new Error('request failed'));
-      await resumePromise;
+      await result.current.resumeMembership();
     });
 
     expect(announceSpy).toHaveBeenCalledWith(
       strings('pro_hub.membership.resume_failed'),
     );
-    announceSpy.mockRestore();
   });
 });
