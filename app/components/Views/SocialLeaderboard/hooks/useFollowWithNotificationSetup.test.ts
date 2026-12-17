@@ -215,9 +215,7 @@ describe('useFollowWithNotificationSetup', () => {
 
     const { result } = renderHook(() => useFollowWithNotificationSetup());
 
-    await expect(
-      result.current.followWithSetup(false, performFollow),
-    ).rejects.toThrow('fail');
+    await result.current.followWithSetup(false, performFollow);
 
     expect(openSetupIfNeeded).not.toHaveBeenCalled();
   });

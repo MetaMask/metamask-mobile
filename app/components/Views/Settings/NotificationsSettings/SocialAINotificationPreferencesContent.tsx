@@ -11,9 +11,11 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Switch, TouchableOpacity, View } from 'react-native';
 import { useSelector } from 'react-redux';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { getHardwareTier } from '#app/util/deviceCapability';
 import { strings } from '../../../../../locales/i18n';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
@@ -142,9 +144,15 @@ const SocialAINotificationPreferencesContent = ({
   const { colors, brandColors } = useTheme();
   const isEnabled = useSelector(selectSocialLeaderboardEnabled);
   const currentCurrency = useSelector(selectCurrentCurrency);
+  const [hardware] = useState(() => getHardwareTier());
+  const network = useNetworkTier();
+  // The settings scroll view mounts the entire page of traders at once.
+  const loadRemoteAvatars =
+    hardware !== 'LOW' && network !== 'NONE' && network !== 'SLOW_CELLULAR';
 
   const {
     traders: followedTraders,
+    isComplete: isFollowingComplete,
     isLoading: isLoadingFollowed,
     error: followedError,
     refresh: refreshFollowed,
@@ -223,7 +231,10 @@ const SocialAINotificationPreferencesContent = ({
   const showFollowedLoading =
     !showFollowedError && isLoadingFollowed && followedTraders.length === 0;
   const showFollowedEmpty =
-    !showFollowedError && !isLoadingFollowed && followedTraders.length === 0;
+    isFollowingComplete &&
+    !showFollowedError &&
+    !isLoadingFollowed &&
+    followedTraders.length === 0;
   const horizontalPaddingClassName = withHorizontalPadding ? 'px-4' : '';
   const separatorStyle = tw.style(
     `h-px bg-muted${withHorizontalPadding ? ' mx-4' : ''}`,
@@ -354,7 +365,11 @@ const SocialAINotificationPreferencesContent = ({
             traderId={trader.id}
             username={trader.username}
             address={trader.address}
-            avatarUri={trader.avatarUri}
+            avatarUri={
+              loadRemoteAvatars || trader.avatarUri?.startsWith('foxicon://')
+                ? trader.avatarUri
+                : undefined
+            }
             isEnabled={isTraderNotificationEnabled(trader.id)}
             isDisabled={tradingSignalsChannelsDisabled}
             withHorizontalPadding={withHorizontalPadding}

@@ -21,7 +21,7 @@ import {
   useHeaderStandardAnimated,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import {
   useIsFocused,
   useNavigation,
@@ -254,13 +254,14 @@ const MyProfileView: React.FC = () => {
     !traderId ||
     traderId === myProfile?.profileId ||
     linkedAddressesMatch(traderAddress, myProfile?.linkedAccountAddress);
-  const { traders: following } = useFollowedTraders();
+  const { count: followingCount } = useFollowedTraders({ enabled: isOwner });
   const ownerAddressOrId = useMyProfileAddress(myProfile);
   const addressOrId = isOwner ? ownerAddressOrId : (traderId ?? traderAddress);
   const liveProfile = useTraderProfile(addressOrId ?? '');
   const {
     refresh: refreshLiveProfile,
     isFollowing,
+    isFollowReady,
     toggleFollow,
   } = liveProfile;
   const { followWithSetup } = useFollowWithNotificationSetup({
@@ -997,7 +998,9 @@ const MyProfileView: React.FC = () => {
         profile={profile}
         overlayedStats={stats}
         followingCount={
-          isOwner ? following.length : (profile.followingCount ?? 0)
+          isOwner
+            ? (followingCount ?? liveProfile.profile?.followingCount ?? '—')
+            : (profile.followingCount ?? '—')
         }
         isOwner={isOwner}
         onEditAvatar={isOwner ? handleEditAvatar : undefined}
@@ -1082,7 +1085,7 @@ const MyProfileView: React.FC = () => {
     let actions = null;
     if (isOwner) {
       actions = renderOwnerActions();
-    } else if (!isPrivate || isBlocked || isFollowing) {
+    } else if (isBlocked || (isFollowReady && (!isPrivate || isFollowing))) {
       actions = renderTraderActions();
     }
 

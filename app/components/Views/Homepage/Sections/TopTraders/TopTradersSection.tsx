@@ -22,6 +22,9 @@ import {
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSelector } from 'react-redux';
+import { useSocialReady } from '#app/core/Social';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { getHardwareTier } from '#app/util/deviceCapability';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
@@ -190,6 +193,9 @@ const TopTradersSection = forwardRef<
   });
   const navigation = useNavigation<AppNavigationProp>();
   const isEnabled = useSelector(selectSocialLeaderboardEnabled);
+  const socialReady = useSocialReady();
+  const network = useNetworkTier();
+  const hardware = getHardwareTier();
   const title = strings('homepage.sections.top_traders');
   const [visibleTraderIds, setVisibleTraderIds] = useState<string[]>([]);
 
@@ -263,11 +269,10 @@ const TopTradersSection = forwardRef<
   // instance has requested data; otherwise it can never become visible and
   // revalidate the stale query.
   const isEmpty =
-    hasRequestedTraders &&
-    hasFetched &&
-    !isInFlight &&
-    !hasError &&
-    !hasTraders;
+    !hasTraders &&
+    (!socialReady ||
+      network === 'NONE' ||
+      (hasRequestedTraders && hasFetched && !isInFlight && !hasError));
   // The idle skeleton is a real, measurable root. Keep it registered with
   // viewport analytics so it is not mistaken for a non-rendered empty section.
   const sectionMountsVisibleRoot = isEnabled && !isEmpty;
@@ -284,7 +289,13 @@ const TopTradersSection = forwardRef<
   });
 
   usePrefetchTraderProfiles(visibleTraderIds, {
-    enabled: isEnabled && hasTraders && prefetchProfiles,
+    enabled:
+      isEnabled &&
+      hasTraders &&
+      prefetchProfiles &&
+      hardware !== 'LOW' &&
+      network !== 'NONE' &&
+      network !== 'SLOW_CELLULAR',
     isSectionVisible: isSectionVisible || !isHomepageContext,
   });
 
@@ -350,17 +361,18 @@ const TopTradersSection = forwardRef<
   const handleFollowPress = useCallback(
     async (traderId: string) => {
       const trader = traders.find((t) => t.id === traderId);
+      if (!trader?.isFollowReady) return;
       await followWithSetup(
-        trader?.isFollowing ?? false,
+        trader.isFollowing,
         () =>
           toggleFollow(traderId, {
             source,
-            traderAddress: trader?.address ?? '',
-            traderUsername: trader?.username,
-            traderRank: trader?.rank,
-            traderAvatarUri: trader?.avatarUri,
+            traderAddress: trader.address,
+            traderUsername: trader.username,
+            traderRank: trader.rank,
+            traderAvatarUri: trader.avatarUri,
           }),
-        trader?.username,
+        trader.username,
       );
     },
     [traders, toggleFollow, followWithSetup, source],

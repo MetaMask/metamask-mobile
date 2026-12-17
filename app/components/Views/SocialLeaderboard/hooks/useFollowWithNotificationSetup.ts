@@ -103,7 +103,13 @@ export const useFollowWithNotificationSetup = ({
       ) {
         return;
       }
-      await performFollow();
+      try {
+        await performFollow();
+      } catch {
+        // Cancelled/duplicate intents and failed requests never open setup.
+        // The mutation already rolls back and the client records the attempt.
+        return;
+      }
       // Setup has no deferred follow. Passing `performFollow` would toggle
       // again once a channel is enabled and unfollow the trader.
       if (!isFollowing) {

@@ -4,10 +4,18 @@ import { useQuery } from '@metamask/react-data-query';
 import { useQueryClient } from '@tanstack/react-query';
 import type { NotificationPreferences } from '@metamask/authenticated-user-storage';
 import Engine from '../../../../../core/Engine';
+import {
+  getSocialScope,
+  refreshNotificationPreferencesCache,
+} from '#app/core/Social';
 import Logger from '../../../../../util/Logger';
 import { useNotificationStoragePreferences } from './useNotificationStoragePreferences';
 
 jest.mock('@metamask/react-data-query');
+jest.mock('#app/core/Social', () => ({
+  getSocialScope: () => ['social', 2, 'viewer'],
+  refreshNotificationPreferencesCache: jest.fn(),
+}));
 
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: jest.fn(),
@@ -29,8 +37,7 @@ jest.mock('../../../../../util/Logger', () => ({
 
 const GET_ACTION = 'AuthenticatedUserStorageService:getNotificationPreferences';
 const PUT_ACTION = 'AuthenticatedUserStorageService:putNotificationPreferences';
-const REFRESH_SOCIAL_CACHE_ACTION =
-  'SocialService:refreshNotificationPreferencesCache';
+const mockRefresh = jest.mocked(refreshNotificationPreferencesCache);
 const CLIENT_TYPE = 'mobile';
 
 const mockUseQuery = useQuery as jest.MockedFunction<typeof useQuery>;
@@ -130,6 +137,7 @@ describe('useNotificationStoragePreferences', () => {
     mockCancelQueries.mockResolvedValue(undefined);
     mockRefetch.mockResolvedValue(undefined);
     mockCall.mockResolvedValue(undefined);
+    mockRefresh.mockResolvedValue(undefined);
     // Default: aiSocialAusCacheRefreshEnabled flag on. The hook's only
     // useSelector call is for that flag.
     mockUseSelector.mockReturnValue(true);
@@ -185,7 +193,25 @@ describe('useNotificationStoragePreferences', () => {
       CLIENT_TYPE,
     );
     expect(mockCall).not.toHaveBeenCalledWith(GET_ACTION);
-    expect(mockCall).toHaveBeenCalledWith(REFRESH_SOCIAL_CACHE_ACTION);
+    expect(mockRefresh).toHaveBeenCalledWith(getSocialScope());
+  });
+
+  it('keeps the confirmed AUS change when the Social refresh fails', async () => {
+    queryCache = buildPreferences();
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+    mockRefresh.mockRejectedValueOnce(new Error('refresh failed'));
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    await act(async () => {
+      await result.current.updatePreference(
+        'perps',
+        'pushNotificationsEnabled',
+        false,
+      );
+    });
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+    expect(queryCache.perps.pushNotificationsEnabled).toBe(false);
   });
 
   it('fires a best-effort Social API cache refresh only after the write succeeds', async () => {
@@ -216,7 +242,7 @@ describe('useNotificationStoragePreferences', () => {
 
     // The AUS write failed, so there is nothing to refresh — and crucially no
     // compensating rollback call is made.
-    expect(mockCall).not.toHaveBeenCalledWith(REFRESH_SOCIAL_CACHE_ACTION);
+    expect(mockRefresh).not.toHaveBeenCalled();
   });
 
   it('does not refresh the Social API cache when the feature flag is disabled', async () => {
@@ -241,7 +267,7 @@ describe('useNotificationStoragePreferences', () => {
       CLIENT_TYPE,
     );
     // ...but the gated Social API cache-refresh does not.
-    expect(mockCall).not.toHaveBeenCalledWith(REFRESH_SOCIAL_CACHE_ACTION);
+    expect(mockRefresh).not.toHaveBeenCalled();
   });
 
   it('accepts a section updater that receives the latest cached section', async () => {

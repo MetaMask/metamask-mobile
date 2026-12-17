@@ -14497,11 +14497,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Homepage/Sections/TopTraders/TopTradersSection.view.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/Homepage/Sections/TopTraders/hooks/usePrefetchTraderProfiles.test.ts": {
     "typescript/promise-function-async": {
       "count": 2
@@ -16297,16 +16292,6 @@
       "count": 1
     }
   },
-  "app/components/Views/SocialLeaderboard/FollowConnectionsView/hooks/useFollowers.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/FollowConnectionsView/hooks/useTraderFollowing.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/FollowingView/FollowingView.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -16436,11 +16421,6 @@
   "app/components/Views/SocialLeaderboard/MyProfileView/utils/traderProfileResponseToMySocialProfile.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/NotificationPreferences/hooks/useFollowedTraders.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 10
     }
   },
   "app/components/Views/SocialLeaderboard/NotificationPreferences/hooks/useNotificationPreferences.ts": {
@@ -18971,22 +18951,6 @@
       "count": 1
     }
   },
-  "app/components/hooks/useFollowToggle.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 17
-    },
-    "typescript/promise-function-async": {
-      "count": 13
-    }
-  },
-  "app/components/hooks/useFollowToggle.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/hooks/useGetTotalFiatBalanceCrossChains.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -20392,9 +20356,6 @@
     }
   },
   "app/core/EngineService/EngineService.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -23055,26 +23016,6 @@
   "app/util/social/clearSocialIdentityState.ts": {
     "typescript/promise-function-async": {
       "count": 2
-    }
-  },
-  "app/util/social/followingSync.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "app/util/social/followingSync.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/util/social/socialServiceTelemetry.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/util/social/socialServiceTelemetry.ts": {
-    "typescript/no-base-to-string": {
-      "count": 5
     }
   },
   "app/util/support/index.ts": {

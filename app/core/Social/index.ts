@@ -30,6 +30,7 @@ export * from './queries/profiles';
 export * from './realtime';
 export * from './queries/feed';
 export * from './queries/engagement';
+export * from './queries/following';
 export * from './queries/moderation';
 export * from './queries/rankings';
 export * from './queries/holders';

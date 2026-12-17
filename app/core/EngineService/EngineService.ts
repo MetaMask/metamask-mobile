@@ -36,7 +36,6 @@ import { INIT_BG_STATE_KEY, LOG_TAG, UPDATE_BG_STATE_KEY } from './constants';
 import { StateConstraint } from '@metamask/base-controller';
 import { hasPersistedState } from './utils/persistence-utils';
 import { setExistingUser } from '../../actions/user';
-import { hydrateSocialFollowing } from '../Engine/controllers/social-controller-hydration';
 
 /**
  * Reads the AnalyticsController's own persisted copy of the analytics identity.
@@ -219,11 +218,6 @@ export class EngineService {
         state as Record<string, unknown>,
       );
       stopInitializeControllers();
-
-      // Fire-and-forget: refresh social following state from the server.
-      // Non-blocking — persisted state covers the UI until this resolves.
-      // Skipped while the wallet is locked or not signed in.
-      hydrateSocialFollowing();
     } catch (error) {
       trackVaultCorruption((error as Error).message, {
         error_type: 'engine_initialization_failure',
