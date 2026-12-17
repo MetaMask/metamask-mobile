@@ -237,6 +237,9 @@ import {
   OHLCVService,
   OHLCVServiceActions,
   OHLCVServiceEvents,
+  LaunchpadTokenDetailsService,
+  LaunchpadTokenDetailsServiceActions,
+  LaunchpadTokenDetailsServiceEvents,
   MarketStatsServiceActions,
   MarketStatsServiceEvents,
 } from '@metamask/core-backend';
@@ -730,6 +733,7 @@ export type GlobalActions =
   | ExecutionServiceActions
   | BackendWebSocketServiceActions
   | OHLCVServiceActions
+  | LaunchpadTokenDetailsServiceActions
   | MultichainTransactionsControllerActions
   | MultichainAccountServiceActions
   | SnapAccountServiceActions
@@ -846,6 +850,7 @@ export type GlobalEvents =
   | BackendWebSocketServiceEvents
   | AccountActivityServiceEvents
   | OHLCVServiceEvents
+  | LaunchpadTokenDetailsServiceEvents
   | MultichainTransactionsControllerEvents
   | MultichainAccountServiceEvents
   | SnapAccountServiceEvents
@@ -1016,6 +1021,7 @@ export type MessengerClients = {
   BackendWebSocketService: BackendWebSocketService;
   AccountActivityService: AccountActivityService;
   OHLCVService: OHLCVService;
+  LaunchpadTokenDetailsService: LaunchpadTokenDetailsService;
   MultichainRoutingService: MultichainRoutingService;
   MultichainTransactionsController: MultichainTransactionsController;
   MultichainAccountService: MultichainAccountService;
@@ -1214,6 +1220,7 @@ export type MessengerClientsToInitialize =
   | 'BackendWebSocketService'
   | 'AccountActivityService'
   | 'OHLCVService'
+  | 'LaunchpadTokenDetailsService'
   | 'MultichainRoutingService'
   | 'MultichainTransactionsController'
   | 'MultichainAccountService'

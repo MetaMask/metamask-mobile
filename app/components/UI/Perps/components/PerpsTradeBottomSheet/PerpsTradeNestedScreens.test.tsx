@@ -404,6 +404,30 @@ describe('PerpsTradeNestedScreens', () => {
       expect(onConfirm).toHaveBeenCalledWith(5, 'preset');
       expect(fireImpact).toHaveBeenCalledWith(ImpactMoment.PrimaryCTA);
     });
+
+    it('forwards the margin mode and order size so cross orders get a liquidation price', () => {
+      render(
+        <PerpsTradeLeverageScreen
+          onConfirm={jest.fn()}
+          leverage={3}
+          minLeverage={1}
+          maxLeverage={40}
+          currentPrice={100}
+          direction="long"
+          asset="SOL"
+          orderType="market"
+          marginMode="cross"
+          orderSize="2.5"
+        />,
+      );
+
+      expect(mockLeverageSheetProps).toEqual(
+        expect.objectContaining({
+          marginMode: 'cross',
+          orderSize: '2.5',
+        }),
+      );
+    });
   });
 
   describe('PerpsTradeInfoScreen', () => {

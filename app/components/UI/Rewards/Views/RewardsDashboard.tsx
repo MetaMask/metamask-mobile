@@ -49,7 +49,7 @@ import {
 } from '../utils/rewardsDashboardViewedTracking';
 import { navigateToRewardsRoute } from '../utils';
 import { useOpenSocialPostComposer } from '../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import CampaignsPreview from '../components/Campaigns/CampaignsPreview';
 import EarnRewardsPreview from '../components/EarnRewards/EarnRewardsPreview';
 import BenefitsPreview from '../components/Benefits/BenefitsPreview.tsx';
@@ -79,7 +79,7 @@ const RewardsDashboard: React.FC = () => {
     onTitlePress: handleTitlePress,
   } = useRewardsVipHeader(subscriptionId);
   const referralMe = useSelector(selectRewardsDashboardReferralMe);
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const { createEventBuilder } = useAnalytics();
   const hasTrackedDashboardViewed = useRef(false);
 

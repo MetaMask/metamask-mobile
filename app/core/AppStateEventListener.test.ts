@@ -69,7 +69,6 @@ describe('AppStateEventListener', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.resetModules();
     jest.useFakeTimers();
     // Prevent a throwing identify implementation from one test bleeding into
     // the next (clearAllMocks preserves implementations; mockReset clears them).

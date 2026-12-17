@@ -99,26 +99,9 @@ jest.mock('../Views/TokenSelection/TokenSelection', () => ({
   createTokenSelectionNavDetails: () => mockCreateTokenSelectionNavDetails(),
 }));
 
-interface SelectTokensReturn {
-  data: { allTokens: { assetId?: string; chainId?: string }[] };
-}
-const mockSelectTokens = jest.fn(
-  (_state: unknown): SelectTokensReturn => ({
-    data: { allTokens: [] },
-  }),
-);
 jest.mock('../../../../selectors/rampsController', () => ({
-  selectTokens: (state: unknown) => mockSelectTokens(state),
   selectUserRegion: (state: unknown) => mockSelectUserRegion(state),
   selectCountries: (state: unknown) => mockSelectCountries(state),
-}));
-
-const mockResolveRampControllerAssetId = jest.fn(
-  (assetId: string, _allTokens: unknown[]) => assetId,
-);
-jest.mock('../utils/resolveRampControllerAssetId', () => ({
-  resolveRampControllerAssetId: (assetId: string, allTokens: unknown[]) =>
-    mockResolveRampControllerAssetId(assetId, allTokens),
 }));
 
 jest.mock('../../../../core/Engine', () => ({
@@ -127,6 +110,7 @@ jest.mock('../../../../core/Engine', () => ({
     context: {
       RampsController: {
         setSelectedToken: jest.fn(),
+        getCanonicalAssetId: jest.fn(),
       },
       GeolocationController: {
         refreshGeolocation: jest.fn(),
@@ -137,6 +121,8 @@ jest.mock('../../../../core/Engine', () => ({
 
 const mockRefreshGeolocation = Engine.context.GeolocationController
   .refreshGeolocation as jest.Mock;
+const mockGetCanonicalAssetId = Engine.context.RampsController
+  .getCanonicalAssetId as jest.Mock;
 
 const mockStartRampsBuyCufTrace = jest.fn();
 jest.mock('../utils/rampsBuyCufTrace', () => ({
@@ -329,21 +315,16 @@ describe('handleRampUrl', () => {
     });
 
     it('navigates to BuildQuote when ramp intent has assetId', async () => {
-      mockResolveRampControllerAssetId.mockReturnValue(
-        'eip155:1/erc20:0x123456',
-      );
-      mockSelectTokens.mockReturnValue({
-        data: { allTokens: [{ assetId: 'eip155:1/erc20:0x123456' }] },
-      });
+      mockGetCanonicalAssetId.mockReturnValue('eip155:1/erc20:0x123456');
       await handleRampUrl({
         rampPath: '?chainId=1&address=0x123456',
         rampType: RampType.BUY,
       });
       expect(handleRedirection).not.toHaveBeenCalled();
-      expect(mockResolveRampControllerAssetId).toHaveBeenCalledWith(
+      expect(mockGetCanonicalAssetId).toHaveBeenCalledWith(
         'eip155:1/erc20:0x123456',
-        expect.any(Array),
       );
+      // Raw id goes to the controller boundary; the canonical id drives the nav.
       expect(
         Engine.context.RampsController.setSelectedToken,
       ).toHaveBeenCalledWith('eip155:1/erc20:0x123456');
@@ -356,11 +337,63 @@ describe('handleRampUrl', () => {
       );
     });
 
-    it('passes amount to BuildQuote when V2 enabled and ramp intent has amount', async () => {
-      mockResolveRampControllerAssetId.mockReturnValue('eip155:1/slip44:60');
-      mockSelectTokens.mockReturnValue({
-        data: { allTokens: [{ assetId: 'eip155:1/slip44:60' }] },
+    it('passes the raw native placeholder to setSelectedToken and the canonical id to BuildQuote', async () => {
+      // The controller maps the native `slip44:.` placeholder to the catalog's
+      // `slip44:60`. Raw id goes to setSelectedToken; canonical id to the nav.
+      mockGetCanonicalAssetId.mockReturnValue('eip155:1/slip44:60');
+      await handleRampUrl({
+        rampPath: '?chainId=1',
+        rampType: RampType.BUY,
       });
+      expect(mockGetCanonicalAssetId).toHaveBeenCalledWith('eip155:1/slip44:.');
+      expect(
+        Engine.context.RampsController.setSelectedToken,
+      ).toHaveBeenCalledWith('eip155:1/slip44:.');
+      expect(mockCreateBuildQuoteNavDetails).toHaveBeenCalledWith({
+        assetId: 'eip155:1/slip44:60',
+      });
+      expect(NavigationService.navigation.navigate).toHaveBeenCalledWith(
+        'BUILD_QUOTE_ROUTE',
+        { assetId: 'eip155:1/slip44:60' },
+      );
+    });
+
+    it('forwards the raw id to BuildQuote when the catalog has not loaded (tolerant passthrough)', async () => {
+      // Valid CAIP id but the controller cannot resolve it yet (catalog still
+      // loading): fall back to the raw id so the deep-linked token still opens.
+      mockGetCanonicalAssetId.mockReturnValue(undefined);
+      await handleRampUrl({
+        rampPath: '?chainId=1&address=0x123456',
+        rampType: RampType.BUY,
+      });
+      expect(
+        Engine.context.RampsController.setSelectedToken,
+      ).toHaveBeenCalledWith('eip155:1/erc20:0x123456');
+      expect(mockCreateBuildQuoteNavDetails).toHaveBeenCalledWith(
+        expect.objectContaining({ assetId: 'eip155:1/erc20:0x123456' }),
+      );
+    });
+
+    it('fails closed on a malformed deep-link asset id even while the catalog loads', async () => {
+      // A structurally invalid CAIP-19 id must never reach BuildQuote,
+      // regardless of load state. Route to manual token selection instead.
+      await handleRampUrl({
+        rampPath: '?assetId=not-a-caip',
+        rampType: RampType.BUY,
+      });
+      expect(mockGetCanonicalAssetId).not.toHaveBeenCalled();
+      expect(
+        Engine.context.RampsController.setSelectedToken,
+      ).not.toHaveBeenCalled();
+      expect(mockCreateBuildQuoteNavDetails).not.toHaveBeenCalled();
+      expect(mockCreateTokenSelectionNavDetails).toHaveBeenCalled();
+      expect(NavigationService.navigation.navigate).toHaveBeenCalledWith(
+        'TOKEN_SELECTION_ROUTE',
+      );
+    });
+
+    it('passes amount to BuildQuote when V2 enabled and ramp intent has amount', async () => {
+      mockGetCanonicalAssetId.mockReturnValue('eip155:1/slip44:60');
 
       await handleRampUrl({
         rampPath: '?chainId=1&amount=275',
@@ -380,10 +413,7 @@ describe('handleRampUrl', () => {
     it.each(['0', '-50', 'abc', ''])(
       'omits amount from BuildQuote when V2 enabled and amount is invalid (%s)',
       async (invalidAmount) => {
-        mockResolveRampControllerAssetId.mockReturnValue('eip155:1/slip44:60');
-        mockSelectTokens.mockReturnValue({
-          data: { allTokens: [{ assetId: 'eip155:1/slip44:60' }] },
-        });
+        mockGetCanonicalAssetId.mockReturnValue('eip155:1/slip44:60');
 
         await handleRampUrl({
           rampPath: `?chainId=1&amount=${invalidAmount}`,

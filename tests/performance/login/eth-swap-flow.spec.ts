@@ -23,7 +23,7 @@ test.describe(`${Performance} ${PerformanceSwaps}`, () => {
       await enableHermesAppProfiling();
 
       const swapLoadTimer = new TimerHelper(
-        'Time since the user clicks on the "Swap" button until the swap page is loaded',
+        'Swap tap → Swap screen',
         { ios: 2000, android: 2500 },
         currentDeviceDetails.platform,
       );
@@ -32,7 +32,7 @@ test.describe(`${Performance} ${PerformanceSwaps}`, () => {
       await swapLoadTimer.measure(() => QuoteView.isVisible());
 
       const swapTimer = new TimerHelper(
-        'Time since the user enters the amount until the quote is displayed',
+        'Amount entered → Quote shown',
         { ios: 9000, android: 3000 },
         currentDeviceDetails.platform,
       );
@@ -41,7 +41,7 @@ test.describe(`${Performance} ${PerformanceSwaps}`, () => {
       // Window-only: attributes the quote request, which fires while typing,
       // before the thresholded timer below starts.
       const quoteRequestWindow = new TimerHelper(
-        'type amount → quote shown',
+        'Type amount → Quote shown',
         undefined,
         currentDeviceDetails.platform,
         { networkOnly: true },

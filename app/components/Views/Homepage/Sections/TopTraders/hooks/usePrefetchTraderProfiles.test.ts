@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
 import { useSelector } from 'react-redux';
 import ReactQueryService from '../../../../../../core/ReactQueryService';
-import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import { prefetchPaginatedTraderPositions } from '../../../../../../util/social/traderPositionsPagination';
 import { prefetchTraderProfileData } from '../../../../../../util/social/traderProfileQueries';
@@ -127,7 +127,8 @@ describe('usePrefetchTraderProfiles', () => {
 
   it('warms the profile and paginated positions when SocialV1 is enabled', async () => {
     mockUseSelector.mockImplementation((selector) =>
-      selector === selectIsUnlocked || selector === selectIsSocialV1Enabled
+      selector === selectIsUnlocked ||
+      selector === selectSocialLeaderboardEnabled
         ? true
         : undefined,
     );

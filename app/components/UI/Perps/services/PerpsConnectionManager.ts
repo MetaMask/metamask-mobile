@@ -451,6 +451,7 @@ class PerpsConnectionManagerClass {
         streamManager.orders.clearCache();
         streamManager.account.clearCache();
         streamManager.fills.clearCache();
+        streamManager.marginLimits.clearCache();
 
         // Global market state is account-independent. Preserve it for an
         // account-only switch; provider/network/DEX changes invalidate it.
@@ -998,6 +999,7 @@ class PerpsConnectionManagerClass {
               streamManager.marketData.clearCache();
               streamManager.oiCaps.clearCache();
               streamManager.fills.clearCache();
+              streamManager.marginLimits.clearCache();
               streamManager.topOfBook.clearCache();
               streamManager.focusedPrice.clearCache();
               streamManager.candles.clearCache();
@@ -1575,6 +1577,7 @@ class PerpsConnectionManagerClass {
       streamManager.orders.clearCache();
       streamManager.account.clearCache();
       streamManager.fills.clearCache();
+      streamManager.marginLimits.clearCache();
       if (!skipMarketNotify) {
         streamManager.prices.clearCache();
         streamManager.marketData.clearCache();
@@ -1697,6 +1700,7 @@ class PerpsConnectionManagerClass {
       streamManager.oiCaps.reconnect();
       streamManager.topOfBook.reconnect();
       streamManager.focusedPrice.reconnect();
+      streamManager.marginLimits.reconnect();
       streamManager.candles.reconnect();
 
       // Stage 4: Pre-load subscriptions again with new account

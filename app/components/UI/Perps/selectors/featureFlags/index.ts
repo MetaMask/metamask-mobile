@@ -1,6 +1,6 @@
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '../../../../../selectors/featureFlagController';
-import { selectHasSocialV1Access } from '../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import {
   VersionGatedFeatureFlag,
   hasVersionGatedFeatureFlagMinimumVersion,
@@ -414,14 +414,14 @@ export const selectPerpsSocialVersionSupported = createSelector(
 );
 
 /**
- * Perps Social follows Social V1 access (treatment bucket or early access).
+ * Perps Social follows the Social kill switch (`aiSocialLeaderboardEnabled`).
  * `perpsSocialEnabled` contributes only its `minimumVersion` floor.
  */
 export const selectIsPerpsSocialEnabled = createSelector(
   selectPerpsSocialVersionSupported,
-  selectHasSocialV1Access,
-  (isVersionSupported, hasSocialV1Access) =>
-    isVersionSupported && hasSocialV1Access,
+  selectSocialLeaderboardEnabled,
+  (isVersionSupported, isSocialLeaderboardEnabled) =>
+    isVersionSupported && isSocialLeaderboardEnabled,
 );
 
 /**

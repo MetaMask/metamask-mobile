@@ -171,6 +171,7 @@ Code: `app/util/trace.ts`; `app/components/UI/Perps/hooks/usePerpsMeasurement.ts
 - Tags carry `feature` (`PERPS_CONSTANTS.FeatureName`), and where known `provider`, `network`, `operation`, `action`, `component`. `context` is `{ name, data }`.
 - Core errors reach Sentry through the `logger` dependency, which adds `feature`.
 - `PerpsConnectionProvider` callbacks tag `component: PerpsConnectionManager` with `action` `connection_connection`, `connection_disconnection`, `connection_reconnection` or `connection_ensure_connected_on_entry`.
+- `PerpsConnectionProvider` `connect` skips expected aborts (`isAbortError` from `@metamask/perps-controller`) and logs them with `DevLogger` instead.
 - Failed retries from the error screen add `perps.connection` breadcrumbs, not events. The error view impression adds a breadcrumb and `Perp Screen Viewed`.
 - Development log markers come from Core `PERFORMANCE_CONFIG.LoggingMarkers`.
 

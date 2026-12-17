@@ -23,6 +23,7 @@ import type { ChartType, OHLCVBar, OHLCVPaginationConfig } from '../core/types';
 /** Inbound — React Native → WebView IIFE. */
 export type InboundMessage =
   | SetThemeColorsMessage
+  | SetPriceDecimalsMessage
   | SetOHLCVDataMessage
   | RealtimeUpdateMessage
   | SetChartTypeMessage
@@ -49,6 +50,11 @@ export interface SetThemeColorsPayload {
   currentPriceColor?: string;
   volumeSuccessColor?: string;
   volumeErrorColor?: string;
+}
+
+export interface SetPriceDecimalsMessage {
+  type: 'SET_PRICE_DECIMALS';
+  payload: { priceDecimals: number };
 }
 
 export interface SetOHLCVDataMessage {

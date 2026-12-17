@@ -45,7 +45,7 @@ import {
   selectCurrencyRates,
   selectCurrentCurrency,
 } from '../../../../selectors/currencyRateController';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import Price from '../../AssetOverview/Price/Price';
 import { useTokenDetailsFeedCopyTrade } from '../hooks/useTokenDetailsFeedCopyTrade';
 import PriceChartContext, {
@@ -62,6 +62,7 @@ import SecurityTab from '../components/V1/SecurityTab/SecurityTab';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 import type { SecurityRowKey } from '../components/V1/SecurityTab/SecurityTab.types';
 import StatBar from '../components/V1/StatBar/StatBar';
+import { STAT_KEYS_BY_VARIANT } from '../components/V1/StatBar/StatBar.constants';
 import TokenAgeChip from '../components/V1/TokenAgeChip/TokenAgeChip';
 import TokenExplainerSheet from '../components/V1/TokenExplainerSheet/TokenExplainerSheet';
 import type { ExplainerCopy } from '../components/V1/TokenExplainerSheet/TokenExplainerSheet.types';
@@ -95,6 +96,7 @@ import {
 import { getTdpAnalyticsBase } from '../analytics/getTdpAnalyticsBase';
 import { useLivePriceHeaderDescription } from '../hooks/useLivePriceHeaderDescription';
 import { useTokenCaipAssetId } from '../hooks/useTokenCaipAssetId';
+import { useLaunchpadTokenDetails } from '../hooks/useLaunchpadTokenDetails';
 import { useTokenPrice } from '../hooks/useTokenPrice';
 import {
   readLiveQuotes,
@@ -274,6 +276,17 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   );
   const launchedAt = tokenAsset?.launchpadData?.launchedAt;
 
+  // Live launchpad stats for the stat bar, streamed for as long as this screen
+  // is open (enter subscribes, leave unsubscribes), like the OHLCV stream.
+  // Waits for the asset fetch so a migrated token never briefly subscribes,
+  // and is skipped once the token has migrated off its bonding curve.
+  const launchpadLiveStats = useLaunchpadTokenDetails({
+    assetId: caip19AssetId,
+    enabled:
+      Boolean(tokenAsset?.launchpadData) &&
+      tokenAsset?.launchpadData?.bondingCurve?.migratedAt == null,
+  });
+
   const shareUrl = useMemo(
     () =>
       caip19AssetId
@@ -338,6 +351,17 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     securityData,
     tokenApiHoldersCount: tokenAsset?.holders?.count,
     currentCurrency: selectedCurrency,
+  });
+
+  // The stat bar shows live launchpad liquidity and holders; the Security tab
+  // stays on fetched values for now. With no live stats the two are identical.
+  const statBarStats = useTokenStats({
+    marketData,
+    isMarketDataLoading,
+    securityData,
+    tokenApiHoldersCount: tokenAsset?.holders?.count,
+    currentCurrency: selectedCurrency,
+    launchpadLiveStats,
   });
 
   /**
@@ -508,7 +532,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     };
   }, [viewportHeight, tabBarHeight, footerHeight]);
 
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
+  const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
   const showSocialTabs = socialEnabled && Boolean(caip19AssetId);
 
   const { handleFeedCopyTrade, feedCopyTradeSheet } =
@@ -858,8 +882,8 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                     {/* The interval bar above the chart adds 8px of its own top padding. */}
                     <Box className="pb-2 pt-4">
                       <StatBar
-                        variant={variant}
-                        stats={tokenStats}
+                        statKeys={STAT_KEYS_BY_VARIANT[variant]}
+                        stats={statBarStats}
                         onStatPress={handleRowExplain}
                       />
                     </Box>

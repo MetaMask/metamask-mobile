@@ -11,6 +11,8 @@ import { useSelector } from 'react-redux';
 import { Image as ExpoImage } from 'expo-image';
 import { v4 as uuidv4 } from 'uuid';
 import {
+  BannerAlert,
+  BannerAlertSeverity,
   BottomSheet,
   Box,
   Button,
@@ -38,6 +40,12 @@ import { selectIsSignedIn } from '../../../../../../selectors/identity';
 import Logger from '../../../../../../util/Logger';
 import { useBalance } from '../../../hooks/useBalance';
 import { useVenueStatus } from '../../../hooks/useVenueStatus';
+import {
+  getOppositePositionNote,
+  resolveOppositePositionSideLabels,
+} from './oppositePositionNote';
+import { useOppositePosition } from './useOppositePosition';
+import { KALSHI_VENUE_ID } from '../../../adapters/remote/KalshiRemoteAdapter';
 import { usePredictImplementation } from '../../../implementation';
 import { getVenueCapabilitySource } from '../../../capabilities/venueCapabilities';
 import { PredictError, PredictErrorCode } from '../../../errors';
@@ -59,6 +67,7 @@ import { openPredictLink } from '../../../utils/openPredictLink';
 import { formatContractCount } from '../../../utils/formatShares';
 import { sanitizeContractsInput } from '../../../utils/sanitizeContractsInput';
 import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
+import { formatLastChecked } from '../../../utils/formatLastChecked';
 import {
   isPreviewExpired,
   type PredictOrderResolution,
@@ -81,6 +90,8 @@ import {
   OrderNotPlacedOutcome,
   OrderReceiptOutcome,
   OrderReconcilingOutcome,
+  getReceiptTitle,
+  type OrderCheckStatus,
 } from './OrderReceiptOutcome';
 import { OrderSummaryRows } from './OrderSummaryRows';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
@@ -110,6 +121,12 @@ export type PredictOrderFlowIntent =
       /** The Event's Category, which location rules may block. */
       category?: string;
       askPrice?: PredictDecimal;
+      /** The bought Outcome's own label ("Up", "Yes", "Lakers"), without
+       * the threshold line the sheet title adds. Falls back to the localized
+       * side when a caller does not supply it. */
+      outcomeSideLabel?: string;
+      /** The opposite Outcome's own label in the same Market. */
+      oppositeOutcomeSideLabel?: string;
     }
   | {
       action: 'sell';
@@ -154,6 +171,21 @@ type SubmitPhase =
   | 'unconfirmed'
   | 'receipt'
   | 'not_placed';
+
+type ManualCheck =
+  | { kind: 'idle' }
+  | { kind: 'unchanged'; at: number }
+  | { kind: 'failed' };
+
+const IDLE_CHECK: ManualCheck = { kind: 'idle' };
+
+const MINUTE_MS = 60_000;
+
+/** Receipt statuses whose true outcome the backend is still resolving. */
+const isUnresolvedReceipt = (receipt: PredictOrderReceipt): boolean =>
+  receipt.status === 'pending' ||
+  receipt.status === 'submitted' ||
+  receipt.status === 'reconciliation_required';
 
 /** The venue refused the Preview itself, not the order: the sheet offers
  * the same re-quote as for a locally expired quote, never a failure. */
@@ -210,10 +242,8 @@ export const PredictOrderFlowSheet = ({
   const [phase, setPhase] = useState<SubmitPhase>('input');
   const [receipt, setReceipt] = useState<PredictOrderReceipt | null>(null);
   const [isRechecking, setIsRechecking] = useState(false);
-  // The last manual check could not read the operation. Whether background
-  // observation is still running is not knowable here, so the copy promises
-  // nothing about it.
-  const [hasCheckFailed, setHasCheckFailed] = useState(false);
+  const [manualCheck, setManualCheck] = useState<ManualCheck>(IDLE_CHECK);
+  const [checkClock, setCheckClock] = useState(() => Date.now());
   const [commitError, setCommitError] = useState<PredictError | null>(null);
   const { reportBlocked, resetAttempts: resetBlockedAttempts } =
     useReportBlockedAction(intent.venueId, 'order_sheet');
@@ -254,21 +284,73 @@ export const PredictOrderFlowSheet = ({
   // handleCommit clears commitError before each attempt).
   const visibleCommitErrorMessage =
     commitError !== null && phase === 'input' ? commitError.message : null;
-  const checkFailureMessage = hasCheckFailed
-    ? strings('predict_next.order_receipt.check_failed')
-    : undefined;
-  let announcement = visibleCommitErrorMessage ?? checkFailureMessage;
-  if (phase === 'unconfirmed' && !checkFailureMessage) {
-    announcement = strings('predict_next.order_receipt.reconciling_title');
-  } else if (phase === 'not_placed') {
-    announcement = strings('predict_next.order_notification.not_placed_title');
+  const isReconciling =
+    phase === 'unconfirmed' ||
+    (phase === 'receipt' && receipt !== null && isUnresolvedReceipt(receipt));
+  const checkFailureMessage =
+    manualCheck.kind === 'failed'
+      ? strings('predict_next.order_receipt.check_failed')
+      : undefined;
+  const lastCheckedAt =
+    isReconciling && manualCheck.kind === 'unchanged'
+      ? manualCheck.at
+      : undefined;
+  let checkStatus: OrderCheckStatus | undefined;
+  if (checkFailureMessage) {
+    checkStatus = {
+      message: checkFailureMessage,
+      testID: PredictOrderFlowTestIds.CHECK_FAILED,
+    };
+  } else if (lastCheckedAt !== undefined) {
+    checkStatus = {
+      message: formatLastChecked(lastCheckedAt, checkClock),
+      testID: PredictOrderFlowTestIds.CHECK_UNCHANGED,
+    };
   }
+  const announcement =
+    phase === 'not_placed'
+      ? strings('predict_next.order_notification.not_placed_title')
+      : visibleCommitErrorMessage;
 
   useEffect(() => {
     if (announcement) {
       AccessibilityInfo.announceForAccessibility(announcement);
     }
   }, [announcement]);
+
+  // The reconciling title is spoken once on entry, and the outcome once when
+  // it arrives: the open sheet suppresses the completion toast, so this is
+  // the only place a screen reader user hears it. Each manual check
+  // announces its own result in handleKeepChecking.
+  const wasReconcilingRef = useRef(false);
+  useEffect(() => {
+    const wasReconciling = wasReconcilingRef.current;
+    wasReconcilingRef.current = isReconciling;
+    if (isReconciling && !wasReconciling) {
+      AccessibilityInfo.announceForAccessibility(
+        strings('predict_next.order_receipt.reconciling_title'),
+      );
+    } else if (
+      !isReconciling &&
+      wasReconciling &&
+      phase === 'receipt' &&
+      receipt
+    ) {
+      AccessibilityInfo.announceForAccessibility(getReceiptTitle(receipt));
+    }
+  }, [isReconciling, phase, receipt]);
+
+  useEffect((): (() => void) | undefined => {
+    if (lastCheckedAt === undefined) {
+      return undefined;
+    }
+    const elapsed = Math.max(Date.now() - lastCheckedAt, 0);
+    const timeout = setTimeout(
+      () => setCheckClock(Date.now()),
+      MINUTE_MS - (elapsed % MINUTE_MS),
+    );
+    return () => clearTimeout(timeout);
+  }, [lastCheckedAt, checkClock]);
 
   // The sheet's Venue must still be the Active Venue. When it is not, the
   // service has already cancelled every uncommitted Preview, so the sheet
@@ -307,7 +389,7 @@ export const PredictOrderFlowSheet = ({
   const handleResolution = useCallback(
     ({ outcome, previewId }: PredictOrderResolution) => {
       resolutionCountRef.current += 1;
-      setHasCheckFailed(false);
+      setManualCheck(IDLE_CHECK);
       if (outcome.status === 'settled') {
         setCommitError(null);
         setReceipt(outcome.receipt);
@@ -337,6 +419,18 @@ export const PredictOrderFlowSheet = ({
 
   const isSignedIn = useSelector(selectIsSignedIn);
   const showOrderControls = intent.action === 'sell' || isSignedIn;
+  const oppositePosition = useOppositePosition({
+    venueId: intent.venueId,
+    marketId: intent.marketId,
+    side: intent.side,
+    // Opposite-side netting is Kalshi-specific; a stale sheet must not
+    // keep paginating the previous Venue's Positions.
+    enabled:
+      intent.action === 'buy' &&
+      showOrderControls &&
+      !isStale &&
+      intent.venueId === KALSHI_VENUE_ID,
+  });
   const balanceQuery = useBalance(intent.venueId);
   const availableBalance = balanceQuery.data?.available;
   const venueStatusQuery = useVenueStatus(intent.venueId);
@@ -363,7 +457,7 @@ export const PredictOrderFlowSheet = ({
     setPhase('input');
     setReceipt(null);
     setIsRechecking(false);
-    setHasCheckFailed(false);
+    setManualCheck(IDLE_CHECK);
     setCommitError(null);
     isOutcomeUnknownRef.current = false;
     setVenueExpired(false);
@@ -648,7 +742,7 @@ export const PredictOrderFlowSheet = ({
     }
     releasePresentation();
     isOutcomeUnknownRef.current = false;
-    setHasCheckFailed(false);
+    setManualCheck(IDLE_CHECK);
     setReceipt(null);
     setPhase('input');
     orderAnalytics.refreshRequested('requote_after_receipt');
@@ -790,7 +884,7 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     setIsRechecking(true);
-    setHasCheckFailed(false);
+    setManualCheck(IDLE_CHECK);
     const resolutions = resolutionCountRef.current;
     // The operation is already committed: this reads its receipt. It starts
     // first, so the recovery round below skips the operation rather than
@@ -805,11 +899,32 @@ export const PredictOrderFlowSheet = ({
     })().catch(() => undefined);
     try {
       const observed = await read;
+      if (
+        resolutionCountRef.current !== resolutions ||
+        !releasePresentationRef.current
+      ) {
+        return;
+      }
       setReceipt(observed);
       setPhase('receipt');
+      if (isUnresolvedReceipt(observed)) {
+        // Announce every manual check, even when the status text is unchanged.
+        const checkedAt = Date.now();
+        setCheckClock(checkedAt);
+        setManualCheck({ kind: 'unchanged', at: checkedAt });
+        AccessibilityInfo.announceForAccessibility(
+          strings('predict_next.order_receipt.check_unchanged_just_now'),
+        );
+      }
     } catch {
-      if (resolutionCountRef.current === resolutions) {
-        setHasCheckFailed(true);
+      if (
+        resolutionCountRef.current === resolutions &&
+        releasePresentationRef.current
+      ) {
+        setManualCheck({ kind: 'failed' });
+        AccessibilityInfo.announceForAccessibility(
+          strings('predict_next.order_receipt.check_failed'),
+        );
       }
     } finally {
       setIsRechecking(false);
@@ -964,6 +1079,33 @@ export const PredictOrderFlowSheet = ({
     : (preview?.averagePrice ?? contextPrice);
   const buyOdds =
     intent.action === 'buy' ? formatOdds(displayedPrice) : undefined;
+  const oppositePositionNote = useMemo(() => {
+    const buyPreview = preview?.action === 'buy' ? preview : undefined;
+    if (
+      intent.action !== 'buy' ||
+      !oppositePosition ||
+      !buyPreview ||
+      isQuoting ||
+      !new BigNumber(buyPreview.requestedAmount).isEqualTo(amount)
+    ) {
+      return undefined;
+    }
+    const { heldSideLabel, boughtSideLabel } =
+      resolveOppositePositionSideLabels({
+        boughtSide: intent.side,
+        boughtLabels: [intent.outcomeSideLabel],
+        heldLabels: [
+          intent.oppositeOutcomeSideLabel,
+          oppositePosition.context?.outcomeLabel,
+        ],
+      });
+    return getOppositePositionNote({
+      heldShares: oppositePosition.shares,
+      orderShares: buyPreview.estimatedContracts,
+      heldSideLabel,
+      boughtSideLabel,
+    });
+  }, [amount, intent, isQuoting, oppositePosition, preview]);
   const toWinLabel = formatUsd(
     preview?.action === 'buy' ? preview.potentialPayout : '0.00',
   );
@@ -1157,7 +1299,7 @@ export const PredictOrderFlowSheet = ({
         quotedPrice={preview ? formatCents(preview.averagePrice) : ''}
         isRechecking={isRechecking}
         areActionsDisabled={isStale}
-        checkFailureMessage={checkFailureMessage}
+        checkStatus={checkStatus}
         onKeepChecking={keepChecking}
         onRequote={handleRequote}
         onDone={closeFromDone}
@@ -1168,7 +1310,7 @@ export const PredictOrderFlowSheet = ({
       <OrderReconcilingOutcome
         isRechecking={isRechecking}
         areActionsDisabled={isStale}
-        checkFailureMessage={checkFailureMessage}
+        checkStatus={checkStatus}
         onKeepChecking={keepChecking}
         onDone={closeFromDone}
       />
@@ -1188,6 +1330,7 @@ export const PredictOrderFlowSheet = ({
       <BottomSheet
         ref={sheetRef}
         onClose={closeFromSwipe}
+        isInteractable={phase !== 'submitting' && !isReconciling}
         testID={PredictOrderFlowTestIds.SHEET}
       >
         <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
@@ -1375,6 +1518,14 @@ export const PredictOrderFlowSheet = ({
               )}
               {showOrderControls && (
                 <Box className="py-3">
+                  {oppositePositionNote ? (
+                    <BannerAlert
+                      severity={BannerAlertSeverity.Info}
+                      description={oppositePositionNote}
+                      testID={PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE}
+                      className="mb-2"
+                    />
+                  ) : null}
                   {intent.action === 'sell' ? (
                     // The Cash out tap approves proceeds that assume a full
                     // fill, so the caveat stays beside it, never behind a tap.
