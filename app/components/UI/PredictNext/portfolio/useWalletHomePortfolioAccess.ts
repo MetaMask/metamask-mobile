@@ -42,7 +42,6 @@ const usePortfolioOwner = (key: string, active: boolean) => {
           .findAll({ queryKey })
           .forEach((query) => query.reset());
       }
-      StorageWrapper.removeItem(current).catch(() => undefined);
     }
     client.setQueryData(ownerKey, key);
   }, [active, client, key]);
@@ -70,8 +69,10 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
   );
   const needsCheck = canCheck && readiness === 'unknown' && read !== 'reading';
   const cluster = getPredictCluster();
-  const key = `predict.kalshi.account.${cluster}.${owner}`;
-  const sameOwner = usePortfolioOwner(key, canCheck);
+  // One slot per environment. A new primary keyring replaces the previous
+  // hint even after a reset has already cleared the entire query client.
+  const key = `predict.kalshi.account.${cluster}`;
+  const sameOwner = usePortfolioOwner(`${key}.${owner}`, canCheck);
   const check = useQuery({
     queryKey: [
       'predict.kalshi.account',
@@ -88,21 +89,26 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
 
   const confirmed =
     readiness === 'unknown' ? check.data : readiness === 'ready';
+  const saved = canCheck ? StorageWrapper.getItemSync(key) : null;
+  const prefix = `${owner}:`;
+  const hint = saved?.startsWith(prefix)
+    ? saved.slice(prefix.length)
+    : undefined;
   useEffect(() => {
-    if (
-      canCheck &&
-      confirmed !== undefined &&
-      StorageWrapper.getItemSync(key) !== String(confirmed)
-    ) {
-      StorageWrapper.setItem(key, String(confirmed)).catch(() => undefined);
+    if (!canCheck) return;
+    const current = StorageWrapper.getItemSync(key);
+    if (confirmed !== undefined) {
+      const next = `${prefix}${confirmed}`;
+      if (current !== next)
+        StorageWrapper.setItem(key, next).catch(() => undefined);
+    } else if (current && !current.startsWith(prefix)) {
+      StorageWrapper.removeItem(key).catch(() => undefined);
     }
-  }, [canCheck, confirmed, key]);
+  }, [canCheck, confirmed, key, prefix]);
 
-  const hint =
-    canCheck && confirmed === undefined
-      ? StorageWrapper.getItemSync(key)
-      : null;
-  const enabled = canCheck && sameOwner && (confirmed ?? hint === 'true');
+  const enabled =
+    (venueId !== undefined && venueId !== KALSHI_VENUE_ID) ||
+    (canCheck && sameOwner && (confirmed ?? hint === 'true'));
   const checking =
     canCheck &&
     confirmed === undefined &&
@@ -110,6 +116,7 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
     (read === 'reading' || check.isFetching || check.isPaused);
   const refreshAccount = needsCheck ? check.refetch : undefined;
   const recheckRefusal = useCallback(() => {
+    if (!canCheck) return;
     // Only an explicit account refusal contradicts a previous activation.
     // Dropping it enables the shared lookup for every mounted observer.
     if (readiness === 'ready') {
@@ -117,6 +124,6 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
     } else {
       refreshAccount?.({ cancelRefetch: false }).catch(() => undefined);
     }
-  }, [owner, readiness, refreshAccount]);
+  }, [canCheck, owner, readiness, refreshAccount]);
   return { enabled, checking, refreshAccount, recheckRefusal };
 };

@@ -8,6 +8,7 @@ import {
 } from '../accountReadiness';
 import { readKalshiAccount } from '../walletActivation/readKalshiAccount';
 import { PredictError, PredictErrorCode } from '../errors';
+import { KALSHI_STATIC_VENUE_CATALOG } from '../contracts/v1/fixtures/kalshiVenueCatalog';
 import { usePredictPortfolio } from '../../Predict/hooks/usePredictPortfolio';
 import {
   markPolymarketEdgeBlocked,
@@ -318,8 +319,8 @@ describe('usePredictPortfolioValue', () => {
         expect(result.current).toEqual({ status: 'ready', valueUsd: 168.13 }),
       );
       expect(StorageWrapper.setItem).toHaveBeenCalledWith(
-        expect.stringMatching(/\.returning$/u),
-        'true',
+        expect.stringMatching(/^predict\.kalshi\.account\./u),
+        'returning:true',
       );
       mockReduxState = walletState(undefined, 'other');
       rerender(undefined);
@@ -333,7 +334,9 @@ describe('usePredictPortfolioValue', () => {
       const signedOut = walletState(undefined, 'signed-out');
       signedOut.engine.backgroundState.AuthenticationController.isSignedIn = false;
       mockReduxState = signedOut;
-      jest.mocked(StorageWrapper.getItemSync).mockReturnValue('false');
+      jest
+        .mocked(StorageWrapper.getItemSync)
+        .mockReturnValue('signed-out:false');
       mockAccount
         .mockReturnValueOnce(new Promise(() => undefined))
         .mockResolvedValueOnce(true);
@@ -388,7 +391,9 @@ describe('usePredictPortfolioValue', () => {
     it('rechecks a remembered account in the background without flashing a warning from a stale hint', async () => {
       givenPredict({ venue: KALSHI });
       mockReduxState = walletState(undefined, 'remembered');
-      jest.mocked(StorageWrapper.getItemSync).mockReturnValue('true');
+      jest
+        .mocked(StorageWrapper.getItemSync)
+        .mockReturnValue('remembered:true');
       let finish: (active: boolean) => void;
       mockAccount.mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
@@ -406,9 +411,54 @@ describe('usePredictPortfolioValue', () => {
       act(() => finish(false));
       await waitFor(() => expect(result.current.status).toBe('unavailable'));
       expect(StorageWrapper.setItem).toHaveBeenCalledWith(
-        expect.stringMatching(/\.remembered$/u),
-        'false',
+        expect.stringMatching(/^predict\.kalshi\.account\./u),
+        'remembered:false',
       );
+    });
+
+    it('discards a saved hint from before a wallet reset even with a fresh query client', async () => {
+      givenPredict({ venue: KALSHI });
+      mockReduxState = walletState(undefined, 'replacement');
+      jest.mocked(StorageWrapper.getItemSync).mockReturnValue('previous:true');
+      mockAccount.mockRejectedValueOnce(new Error('offline'));
+      const { result } = renderHook(() => usePredictPortfolioValue(), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.status).toBe('unavailable'));
+      expectNothingRead();
+      expect(StorageWrapper.removeItem).toHaveBeenCalledWith(
+        expect.stringMatching(/^predict\.kalshi\.account\./u),
+      );
+    });
+
+    it('rechecks an approved wallet on an account refusal and drops its stale Summary when confirmed inactive', async () => {
+      givenPredict({ venue: KALSHI });
+      const client = createClient();
+      jest.mocked(StorageWrapper.getItemSync).mockReturnValue(`${owner}:true`);
+      mockAccount.mockResolvedValueOnce(false);
+      mockMessengerCall
+        .mockResolvedValueOnce(KALSHI_SUMMARY)
+        .mockRejectedValueOnce(
+          PredictError.from(PredictErrorCode.VENUE_ACCOUNT_NOT_ENABLED),
+        );
+      const { result } = renderHook(() => usePredictPortfolioValue(), {
+        wrapper: createWrapper(client),
+      });
+      await waitFor(() => expect(result.current.valueUsd).toBe(168.13));
+      await act(async () => {
+        await client.invalidateQueries({
+          queryKey: ['PredictPortfolioService:getPortfolioSummary'],
+        });
+      });
+      await waitFor(() =>
+        expect(StorageWrapper.setItem).toHaveBeenCalledWith(
+          expect.any(String),
+          `${owner}:false`,
+        ),
+      );
+      expect(result.current).toEqual({ status: 'unavailable' });
+      expect(mockAccount).toHaveBeenCalledTimes(1);
+      expect(mockMessengerCall).toHaveBeenCalledTimes(2);
     });
 
     it.each([
@@ -454,6 +504,45 @@ describe('usePredictPortfolioValue', () => {
         code === PredictErrorCode.VENUE_ACCOUNT_NOT_ENABLED ? 1 : 0,
       );
     });
+
+    it.each([
+      ['venue', undefined, 'unavailable'],
+      ['category', ['sports'], 'error'],
+    ] as const)(
+      'handles a %s restriction on Summary failure without a transient warning',
+      async (_, categories, expected) => {
+        givenPredict({ venue: KALSHI });
+        mockReduxState = {
+          engine: {
+            backgroundState: {
+              ...walletState('decision').engine.backgroundState,
+              GeolocationController: { country: 'US', region: 'UT' },
+            },
+          },
+        };
+        mockMessengerCall
+          .mockRejectedValueOnce(new Error('503'))
+          .mockResolvedValueOnce({
+            ...KALSHI_STATIC_VENUE_CATALOG,
+            restrictions: [
+              { effect: 'deny', country: 'US', region: 'US-UT', categories },
+            ],
+          });
+        const frames: string[] = [];
+        const { result } = renderHook(
+          () => {
+            const value = usePredictPortfolioValue();
+            frames.push(value.status);
+            return value;
+          },
+          { wrapper: createWrapper() },
+        );
+        await waitFor(() => expect(result.current.status).toBe(expected));
+        expect(
+          frames.every((status) => status === 'loading' || status === expected),
+        ).toBe(true);
+      },
+    );
 
     it('skips the Summary and hides the row before Kalshi setup', () => {
       givenPredict({ venue: KALSHI });
