@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Dimensions, Linking, StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -171,5 +171,24 @@ describe('RulesBottomSheet', () => {
     fireEvent.press(screen.getByTestId(RulesBottomSheetTestIds.CLOSE_BUTTON));
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('caps the rules content height to the viewport so it scrolls', () => {
+    const { height } = Dimensions.get('window');
+
+    renderRulesSheet({ eventRules: 'Very long event rule.' });
+
+    expect(screen.getByTestId(RulesBottomSheetTestIds.CONTENT)).toHaveStyle({
+      maxHeight: height * 0.6,
+    });
+  });
+
+  it('does not set a fixed height on the rules content', () => {
+    renderRulesSheet({ eventRules: 'Short rule.' });
+
+    const style = StyleSheet.flatten(
+      screen.getByTestId(RulesBottomSheetTestIds.CONTENT).props.style,
+    );
+    expect(style).not.toHaveProperty('height');
   });
 });

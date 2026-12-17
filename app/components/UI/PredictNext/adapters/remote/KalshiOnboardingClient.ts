@@ -8,7 +8,13 @@ import {
   type KalshiOnboardingStatus,
 } from '../../contracts/v1/onboarding';
 import {
+  buildPredictApiHeaders,
+  type AnalyticsEnabledGetter,
+} from '../../utils/predictApiHeaders';
+import type { VenueSigningLane } from '../../auth/venueProfileContract';
+import {
   buildOnboardingVenueAuthorization,
+  resolveOnboardingSigningLane,
   signOnboardingRequest,
   toOnboardingSigningContext,
   VENUE_AUTHORIZATION_HEADER,
@@ -48,6 +54,8 @@ export interface KalshiOnboardingClientOptions {
   baseUrl?: string;
   clientVersion: string;
   clientPlatform: string;
+  /** Read at request time for `x-metamask-analyticsenabled`. */
+  getAnalyticsEnabled: AnalyticsEnabledGetter;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /** The A2T the `Authorization` header carries, or undefined without one. */
@@ -61,6 +69,8 @@ export interface KalshiOnboardingClientOptions {
   signDeviceProof: (message: Uint8Array) => Promise<Uint8Array>;
   /** Drops the cached A2T after `venue_authorization_invalid`. */
   invalidateA2t: () => void;
+  /** Signing lane; defaults to the lane of the current Predict cluster. */
+  signingLane?: VenueSigningLane;
 }
 
 interface RawResponse {
@@ -223,12 +233,14 @@ export class KalshiOnboardingClient {
     const send = async (): Promise<RawResponse> => {
       throwIfAborted(input.signal);
       const context = await this.#resolveContext();
+      const lane = this.#options.signingLane ?? resolveOnboardingSigningLane();
       const signatures = await Promise.all(
         [input.request, ...(input.alsoSign ?? [])].map((request) =>
           signOnboardingRequest(request, context, {
             sign: this.#options.signDeviceProof,
             requestId: () => uuidv4(),
             now: () => Math.floor(Date.now() / 1000),
+            lane,
           }),
         ),
       );
@@ -239,6 +251,7 @@ export class KalshiOnboardingClient {
           context,
           values: input.body,
           signatures,
+          lane,
         }),
       };
       return this.#send(
@@ -297,9 +310,11 @@ export class KalshiOnboardingClient {
     throwIfAborted(signal);
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      'x-metamask-clientproduct': 'metamask-mobile',
-      'x-metamask-clientversion': this.#options.clientVersion,
-      'x-metamask-clientplatform': this.#options.clientPlatform,
+      ...buildPredictApiHeaders({
+        clientVersion: this.#options.clientVersion,
+        clientPlatform: this.#options.clientPlatform,
+        getAnalyticsEnabled: this.#options.getAnalyticsEnabled,
+      }),
       Authorization: `Bearer ${bearerToken}`,
     };
     if (method === 'POST') {

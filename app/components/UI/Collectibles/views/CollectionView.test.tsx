@@ -6,6 +6,7 @@ import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import walletCards from '#app/components/UI/Collectibles/services/clients/fixtures/walletCards.json';
 import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 import { CollectionView } from '#app/components/UI/Collectibles/views/CollectionView';
 
 const baseCard = walletCards.items[0] as CollectiblesCard;
@@ -69,6 +70,13 @@ let mockResult: {
 
 jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({
   useCollectionCards: () => mockResult,
+}));
+
+const mockNavigate = jest.fn();
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
 }));
 
 function loaded(data: CollectiblesCard[]) {
@@ -139,6 +147,19 @@ describe('CollectionView', () => {
       'placeholder',
       strings('collectibles.collection.search'),
     );
+  });
+
+  it('shows the wallet category menu even when no cards match', () => {
+    mockResult = {
+      ...loaded([]),
+      categories: [{ id: 'pokemon', name: 'Pokémon', sortOrder: 1 }],
+    };
+
+    render(<CollectionView />);
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('pokemon')),
+    ).toBeOnTheScreen();
   });
 
   it('filters the grid to the selected category', () => {
@@ -220,6 +241,18 @@ describe('CollectionView', () => {
     expect(
       screen.queryByTestId(collectiblesTestIds.collectionBuyback('card-1')),
     ).not.toBeOnTheScreen();
+  });
+
+  it('opens the card details when a card is pressed', () => {
+    render(<CollectionView />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.collectionTile('card-1')),
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.cardDetails, {
+      cardId: 'card-1',
+    });
   });
 
   it('shows a skeleton while loading', () => {

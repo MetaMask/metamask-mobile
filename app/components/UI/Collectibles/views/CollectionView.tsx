@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import {
   ButtonIcon,
@@ -14,7 +15,11 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { minuteMs } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import type { CollectiblesTab } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+  type CollectiblesTab,
+} from '../routeNames';
 import type { CollectiblesCard } from '../types/collectibles';
 import { useCollectionCards } from '../hooks/useCollectionCards';
 import { useAnnounce } from '../hooks/useAnnounce';
@@ -54,6 +59,8 @@ function getEmptyMessage(
 export function CollectionView({ jumpTo }: Props) {
   const { formatCurrency, formatNumber } = useFormatters();
 
+  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+
   const {
     data: cards,
     categories = [],
@@ -65,10 +72,7 @@ export function CollectionView({ jumpTo }: Props) {
 
   const [query, setQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
-  const heldCategories = categories.filter((category) =>
-    (cards ?? []).some((card) => card.categoryId === category.id),
-  );
-  const activeCategoryId = heldCategories.some(
+  const activeCategoryId = categories.some(
     (category) => category.id === selectedCategoryId,
   )
     ? selectedCategoryId
@@ -95,9 +99,19 @@ export function CollectionView({ jumpTo }: Props) {
 
   useAnnounce(!isPending && !visibleCards.length, emptyMessage);
 
+  function openCard(card: CollectiblesCard) {
+    navigation.navigate(collectiblesRoutes.cardDetails, {
+      cardId: card.cardId,
+    });
+  }
+
   const renderItem = ({ item }: { item: CollectiblesCard }) => (
     <View className="flex-1 px-2 pb-6">
-      <CardTile card={item} buybackLabel={getBuybackLabel(item, now)} />
+      <CardTile
+        card={item}
+        buybackLabel={getBuybackLabel(item, now)}
+        onPress={() => openCard(item)}
+      />
     </View>
   );
 
@@ -157,13 +171,13 @@ export function CollectionView({ jumpTo }: Props) {
           onPressClearButton={() => setQuery('')}
           inputProps={{ testID: collectiblesTestIds.collectionSearch }}
         />
-        {heldCategories.length === 0 ? filterButton : null}
+        {categories.length === 0 ? filterButton : null}
       </View>
 
-      {heldCategories.length > 0 ? (
+      {categories.length > 0 ? (
         <View className="flex-row items-center gap-2">
           <PackCategoryFilter
-            categories={heldCategories}
+            categories={categories}
             selectedId={activeCategoryId}
             onSelect={setSelectedCategoryId}
           />

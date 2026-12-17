@@ -22,8 +22,10 @@ export interface VenueProfileStorage {
   removeItem(key: string): Promise<void>;
 }
 
+export type VenueProfileEnvironment = 'dev' | 'uat' | 'prod';
+
 export const venueProfileCacheKey = (
-  environment: 'dev' | 'uat',
+  environment: VenueProfileEnvironment,
   profileId: string,
 ): string => `predict.venue-profiles.${environment}.${profileId}`;
 
@@ -55,7 +57,7 @@ const parseFloor = (value: unknown): number =>
  */
 export class VenueProfileStore {
   readonly #storage: VenueProfileStorage | undefined;
-  readonly #environment: 'dev' | 'uat';
+  readonly #environment: VenueProfileEnvironment;
   readonly #profileId: string;
 
   constructor({
@@ -64,7 +66,7 @@ export class VenueProfileStore {
     registryUrl = VENUE_PROFILE_REGISTRY_URL,
     storage = StorageWrapper,
   }: {
-    environment: 'dev' | 'uat';
+    environment: VenueProfileEnvironment;
     profileId: string;
     registryUrl?: string;
     storage?: VenueProfileStorage;

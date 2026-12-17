@@ -1,6 +1,8 @@
 export const EventMarketListTestIds = {
   ROOT: 'predict-next-event-market-list',
   TABS: 'predict-next-event-market-list-tabs',
+  tabsFade: (edge: 'start' | 'end') =>
+    `predict-next-event-market-list-tabs-fade-${edge}`,
   MARKETS_TAB: 'predict-next-event-market-list-markets-tab',
   POSITIONS_TAB: 'predict-next-event-market-list-positions-tab',
   layoutTab: (tabKey: string) =>

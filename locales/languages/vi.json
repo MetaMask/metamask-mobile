@@ -4054,7 +4054,7 @@
         "no_transactions": "Chưa có giao dịch {{type}} nào. Lịch sử giao dịch của bạn sẽ hiển thị tại đây"
       }
     },
-    "risk_disclaimer": "Hợp đồng vĩnh cửu tiềm ẩn rất nhiều rủi ro và bạn có thể đột ngột mất toàn bộ khoản đầu tư của mình mà không được báo trước. Bạn tự chịu hoàn toàn cho rủi ro khi giao dịch. Được cung cấp bởi {{source}}. Biểu đồ giá được cung cấp bởi",
+    "risk_disclaimer": "Hợp đồng vĩnh cửu tiềm ẩn rất nhiều rủi ro và bạn có thể đột ngột mất toàn bộ khoản đầu tư của mình mà không được báo trước. Bạn tự chịu hoàn toàn cho rủi ro khi giao dịch. Biểu đồ giá được cung cấp bởi",
     "order_book": {
       "title": "Sổ lệnh",
       "bids": "Lệnh mua",
@@ -11547,7 +11547,6 @@
       "network_fee": "Phí mạng",
       "bridge_fee": "Phí nhà cung cấp cầu nối",
       "provider_fee": "Phí nhà cung cấp",
-      "lighter_fee": "Phí Lighter",
       "sending": "Đang gửi"
     },
     "title": {

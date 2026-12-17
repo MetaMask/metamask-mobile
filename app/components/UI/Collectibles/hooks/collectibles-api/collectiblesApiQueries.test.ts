@@ -23,11 +23,12 @@ import {
   type DataHookResult,
 } from '../../testUtils/renderPackPartnerHook';
 import { collectiblesQueryScope } from '../../services/data-services/collectiblesQueryScope';
-import { useOpenedPacks } from './useOpenedPacks';
+import { useCollectiblesPacks } from './useCollectiblesPacks';
 import { useCollectiblesWalletsPokedex } from './useCollectiblesWalletsPokedex';
 import { useCollectiblesWalletPacks } from './useCollectiblesWalletPacks';
 import { useCollectiblesWalletCards } from './useCollectiblesWalletCards';
 import { useCollectiblesCard } from './useCollectiblesCard';
+import { useCollectiblesPackTypeEpicIntervals } from './useCollectiblesPackTypeEpicIntervals';
 
 jest.mock('../../../../../hooks/useNetworkTier');
 jest.mock('../../providers/pack-partner/hooks/usePackPartnerAccount', () => ({
@@ -73,7 +74,7 @@ it('forwards every public packs filter without choosing an ordering for the scre
     to: '2026-11-08T00:00:00Z',
   } as const;
 
-  const { result } = setup(() => useOpenedPacks(request));
+  const { result } = setup(() => useCollectiblesPacks(request));
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(read).toHaveBeenCalledWith(
@@ -162,12 +163,25 @@ it('forwards the public card offer option independently of ownership', async () 
 });
 
 it('does not request a disabled read', () => {
-  setup(() => useOpenedPacks({ sort: 'insuredValue' }, { enabled: false }));
+  setup(() =>
+    useCollectiblesPacks({ sort: 'insuredValue' }, { enabled: false }),
+  );
 
   expect(read).not.toHaveBeenCalled();
 });
 
 const readCases = [
+  {
+    method: 'getPackTypeEpicIntervals',
+    request: { packType: 'pack_partner:pokemon_25', limit: 7 },
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesPackTypeEpicIntervals> =>
+      useCollectiblesPackTypeEpicIntervals(
+        { packType: 'pack_partner:pokemon_25', limit: 7 },
+        options,
+      ),
+  },
   {
     method: 'getCardStats',
     request: { cardId: 'card' },
@@ -411,7 +425,8 @@ const authenticatedReads = [
   },
   {
     method: 'getPacks',
-    useRead: (): ReturnType<typeof useOpenedPacks> => useOpenedPacks({}),
+    useRead: (): ReturnType<typeof useCollectiblesPacks> =>
+      useCollectiblesPacks({}),
   },
   {
     method: 'getPackTypeCards',
