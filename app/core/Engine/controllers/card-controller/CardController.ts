@@ -396,6 +396,7 @@ export class CardController extends BaseController<
   private resetInProgress = false;
   #migrationInProgress = false;
   #migrationCountry: string | null = null;
+  #legacyClosureRequested = false;
   #lastFetchedAt = 0;
   /** In-flight fetch is a silent revalidation. Instance state, not a local, so a joined forced call can clear it. */
   #silentRevalidation = false;
@@ -1809,18 +1810,24 @@ export class CardController extends BaseController<
 
   /**
    * Writes the active Immersve link with the authenticated address, refreshes
-   * links, and for a US migration asks Baanx to close once. A missing Baanx
-   * session does not block this. Does not create another card.
+   * links, and for a US migration asks Baanx to close once the stored link is
+   * active for that wallet. A missing Baanx session does not block completion.
+   * Does not create another card. A failed link write stays retryable and
+   * does not request closure again.
    *
    * @returns Whether a started migration was finalized.
    */
-  async completeMigrationAfterCardConfirmed(): Promise<boolean> {
+  async completeMigrationAfterCardConfirmed(options?: {
+    cardConfirmed?: boolean;
+  }): Promise<boolean> {
     const link = this.getSignInLink();
-    if (
-      !link ||
-      link.status !== 'started' ||
-      this.#migrationMarket() !== 'US'
-    ) {
+    if (link?.status === 'completed') {
+      return this.#migrationMarket() === 'US';
+    }
+    if (link?.status !== 'started' || this.#migrationMarket() !== 'US') {
+      return false;
+    }
+    if (!options?.cardConfirmed && !(await this.#providerCardExists())) {
       return false;
     }
 
@@ -1829,6 +1836,7 @@ export class CardController extends BaseController<
         provider: CardProviderIds.Immersve,
         address: link.address,
       });
+      await this.fetchCardLinks({ force: true });
     } catch (error) {
       Logger.error(error as Error, {
         tags: { feature: 'card' },
@@ -1837,13 +1845,52 @@ export class CardController extends BaseController<
           data: { method: 'completeMigrationAfterCardConfirmed' },
         },
       });
+      return false;
     }
 
-    await this.fetchCardLinks({ force: true });
-    await this.requestLegacyAccountClosure();
+    if (!(await this.#verifiedActiveImmersveLink(link.address))) {
+      return false;
+    }
+    if (!this.#legacyClosureRequested) {
+      this.#legacyClosureRequested = true;
+      await this.requestLegacyAccountClosure();
+    }
     await this.markMigrationCompleted();
     this.#migrationCountry = null;
     return true;
+  }
+
+  async #providerCardExists(): Promise<boolean> {
+    const provider = this.providers[CardProviderIds.Immersve];
+    const lookup = provider?.getResumeCardInfo?.bind(provider);
+    if (!lookup) return false;
+    const tokens = await CardTokenStore.get(CardProviderIds.Immersve);
+    if (!tokens || provider.validateTokens(tokens) === 'expired') {
+      return false;
+    }
+    try {
+      return (await lookup(tokens)) !== null;
+    } catch (error) {
+      Logger.error(error as Error, {
+        tags: { feature: 'card', provider: CardProviderIds.Immersve },
+        context: {
+          name: 'CardController',
+          data: { method: 'completeMigrationAfterCardConfirmed' },
+        },
+      });
+      return false;
+    }
+  }
+
+  async #verifiedActiveImmersveLink(address: string): Promise<boolean> {
+    const expected = await this.#computeLinkedAccountRef(address);
+    if (!expected) return false;
+    return (this.state.cardLinks ?? []).some(
+      (item) =>
+        item.provider === CardProviderIds.Immersve &&
+        item.status === 'active' &&
+        item.linkedAccountRef === expected,
+    );
   }
 
   #migrationMarket(): string | null {
@@ -2247,7 +2294,7 @@ export class CardController extends BaseController<
     await this.initiateAuth(country, address, { autoSignup });
 
     const step = this.getCurrentAuthStep();
-    if (!step || step.type !== 'siwe') {
+    if (step?.type !== 'siwe') {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Expected a SIWE challenge from the provider',
@@ -3199,14 +3246,14 @@ export class CardController extends BaseController<
       const result = await this.#withAuthRetry((tokens) =>
         createCard(fundingSourceId, tokens),
       );
-      await this.#recordIssuedCard(pid);
+      await this.#recordIssuedCard(pid, true);
       return result;
     } catch (error) {
       if (
         error instanceof CardProviderError &&
         error.code === CardProviderErrorCode.Conflict
       ) {
-        await this.#recordIssuedCard(pid);
+        await this.#recordIssuedCard(pid, true);
       }
       throw error;
     }
@@ -3215,13 +3262,19 @@ export class CardController extends BaseController<
   /**
    * The provider already has the card. Finalize a started migration with the
    * authenticated address, or keep the address-less active write otherwise.
-   * A link-write failure does not create the card again.
+   * A link-write failure does not create the card again. US migration waits
+   * to retry the link instead of writing an address-less active row.
    */
   async #recordIssuedCard(
     providerId: CardControllerState['activeProviderId'],
+    cardConfirmed: boolean,
   ): Promise<void> {
+    const issued = cardConfirmed || (await this.#providerCardExists());
+    if (!issued) return;
     try {
-      const finalized = await this.completeMigrationAfterCardConfirmed();
+      const finalized = await this.completeMigrationAfterCardConfirmed({
+        cardConfirmed: true,
+      });
       if (finalized) {
         return;
       }
@@ -3234,6 +3287,7 @@ export class CardController extends BaseController<
         },
       });
     }
+    if (this.isUsMigrationAwaitingCompletion()) return;
     this.#recordCreatedCard(providerId);
   }
 
@@ -3548,6 +3602,18 @@ export class CardController extends BaseController<
         tokens,
       ),
     );
+
+    try {
+      await this.#recordIssuedCard(this.state.activeProviderId, false);
+    } catch (error) {
+      Logger.error(error as Error, {
+        tags: { feature: 'card' },
+        context: {
+          name: 'CardController',
+          data: { method: 'linkMoneyAccountCard' },
+        },
+      });
+    }
 
     try {
       await this.fetchCardHomeData({ force: true });
