@@ -9,15 +9,11 @@ import type {
 
 /**
  * Build a Snap caller bound to one Snap RPC spec, routing each mapped request
- * through the requesting connection's multichain engine.
- *
- * The engine is the standard CAIP-25 pipeline: `wallet_invokeMethod` on it
- * resolves the session's CAIP-25 scopes against the channel id, routes to the
+ * through the requesting connection's multichain engine. That engine is the
+ * standard CAIP-25 pipeline: `wallet_invokeMethod` on it resolves the
+ * session's CAIP-25 scopes against the channel id, routes to the
  * MultichainRoutingService, and reports `Dapp Transaction Failed` for failed
- * transaction methods — exactly as it does for every other transport. The
- * Snap-visible request origin is stamped inside the engine by its origin
- * middleware (the unspoofable per-session channel id), and the analytics
- * origin is resolved by the engine's `getMetricsOrigin` hook.
+ * transaction methods, exactly as for every other transport.
  */
 export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
   return async <Method extends RpcMethod<Spec>>({
@@ -25,16 +21,9 @@ export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
     request,
     callMultichainEngine,
   }: {
-    /**
-     * The CAIP-2 scope the request was made on, in the Snap (internal) form
-     * the CAIP-25 caveat and `wallet_invokeMethod` expect.
-     */
     scope: CaipChainId;
     request: { method: Method; params: Spec[Method]['params'] };
-    /**
-     * Route the mapped request through the requesting connection's multichain
-     * engine.
-     */
+    /** Route the mapped request through the connection's multichain engine. */
     callMultichainEngine: MultichainEngineCaller;
   }): Promise<RpcResponse<Spec, Method>> =>
     callMultichainEngine({ scope, request });

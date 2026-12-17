@@ -62,7 +62,8 @@ function exhaustiveCheck(transport: never): never {
  * Snap boundary the same split is expressed with the snaps-sdk
  * `OriginMetadata` field: `connectionId` stays the request `origin`, and
  * `selfReported.url` is what `originMetadata.selfReportedOrigin` carries
- * (see `WalletConnect2Session.handleRequest`, which builds it from the
+ * (see the WalletConnect origin-metadata middleware in
+ * `BackgroundBridge.setupProviderEngineCaip`, which derives it from the
  * same session peer metadata this stamp records).
  */
 export interface OriginProvenance {

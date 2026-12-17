@@ -720,6 +720,22 @@ export class BackgroundBridge extends EventEmitter {
     // Append origin to each request
     engine.push(createOriginMiddleware({ origin }));
 
+    // WC requests carry the analytics-safe origin metadata the multichain
+    // middleware reads for `Dapp Transaction Failed` (see
+    // resolveSessionMetricsOrigin): never the raw pairing topic.
+    if (this.isWalletConnect) {
+      engine.push((req, _res, next) => {
+        req.originMetadata = {
+          transport: 'WalletConnect',
+          selfReportedOrigin: resolveSessionMetricsOrigin(
+            this.url,
+            this.channelId,
+          ),
+        };
+        return next();
+      });
+    }
+
     engine.push(createLoggerMiddleware({ origin }));
 
     engine.push((req, _res, next, end) => {
@@ -743,13 +759,6 @@ export class BackgroundBridge extends EventEmitter {
         this.multichainApiMethodMiddlewareMessenger,
         {
           getCapabilities: sessionCapabilities.getCapabilities,
-          // The WC session origin is the pairing topic and must never reach
-          // analytics: resolve the metrics origin to the dapp URL origin,
-          // falling back to the session's hashed id. Other transports report
-          // the request origin unchanged.
-          getMetricsOrigin: this.isWalletConnect
-            ? (origin) => resolveSessionMetricsOrigin(this.url, origin)
-            : undefined,
         },
       ),
     );
@@ -1322,9 +1331,8 @@ export class BackgroundBridge extends EventEmitter {
   }
 
   /**
-   * Route a CAIP-25 JSON-RPC request through this bridge's multichain engine.
-   *
-   * WalletConnect uses this to send adapter-mapped non-EVM requests as
+   * Route a CAIP-25 JSON-RPC request through this bridge's multichain engine:
+   * WalletConnect sends adapter-mapped non-EVM requests as
    * `wallet_invokeMethod`, so the multichain API method middleware (notably
    * its `Dapp Transaction Failed` analytics) handles them.
    *

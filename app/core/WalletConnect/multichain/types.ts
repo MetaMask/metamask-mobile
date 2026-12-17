@@ -70,8 +70,7 @@ export type RpcResponse<
 
 /**
  * Route a mapped Snap-spec request through the requesting connection's
- * multichain engine (wrapped in `wallet_invokeMethod` by the caller; see
- * `BackgroundBridge.handleMultichainRequest`).
+ * multichain engine (wrapped in `wallet_invokeMethod` by the caller).
  */
 export type MultichainEngineCaller = (args: {
   scope: CaipChainId;
@@ -83,8 +82,7 @@ export type MultichainEngineCaller = (args: {
  */
 interface AdapterRequestContext {
   /**
-   * The CAIP-2 scope the request was made on, in the Snap (internal) form
-   * the CAIP-25 caveat and `wallet_invokeMethod` expect.
+   * The CAIP-2 scope the request was made on, in the Snap (internal) form.
    */
   scope: CaipChainId;
 

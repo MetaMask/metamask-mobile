@@ -397,8 +397,9 @@ describe('WalletConnect2Session', () => {
       handleMultichainRequest: jest.Mock;
     };
 
-  it('routes non-EVM requests through the bridge multichain engine as wallet_invokeMethod', async () => {
-    // Arrange
+  it('delivers the multichain engine outcome to the dapp for non-EVM requests', async () => {
+    // Arrange: the adapter-mapped request is wrapped in wallet_invokeMethod
+    // and carries the WalletConnect request id as the JSON-RPC id.
     const backgroundBridge = getBridgeInstance();
     backgroundBridge.handleMultichainRequest.mockResolvedValue({
       result: { signature: '0xsig' },
@@ -409,8 +410,7 @@ describe('WalletConnect2Session', () => {
     // Act
     await session.handleRequest(getTronSignTransactionRequestEvent());
 
-    // Assert: the adapter-mapped request is wrapped in wallet_invokeMethod and
-    // carries the WalletConnect request id as the JSON-RPC id.
+    // Assert
     expect(backgroundBridge.handleMultichainRequest).toHaveBeenCalledWith({
       jsonrpc: '2.0',
       id: 7,
@@ -438,23 +438,17 @@ describe('WalletConnect2Session', () => {
         }),
       }),
     );
-  });
 
-  it('rejects non-EVM requests with the message of the engine error response', async () => {
-    // Arrange
-    const backgroundBridge = getBridgeInstance();
+    // An engine JSON-RPC error response is flattened into the WC rejection.
     backgroundBridge.handleMultichainRequest.mockResolvedValue({
       error: { code: 4001, message: 'User rejected the request.' },
     });
-    const { getPermittedCaipChainIds } = jest.requireMock('../Permissions');
     getPermittedCaipChainIds.mockResolvedValueOnce(['tron:728126428']);
 
-    // Act
     await session.handleRequest(getTronSignTransactionRequestEvent());
 
-    // Assert: the JSON-RPC error response is re-thrown and flattened into the
-    // WalletConnect rejection (code 5000) with the original message.
-    expect(mockClient.respondSessionRequest).toHaveBeenCalledWith(
+    expect(mockClient.respondSessionRequest).toHaveBeenNthCalledWith(
+      2,
       expect.objectContaining({
         response: expect.objectContaining({
           error: { code: 5000, message: 'User rejected the request.' },

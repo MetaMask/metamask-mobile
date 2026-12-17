@@ -11105,7 +11105,7 @@ __metadata:
 
 "@metamask/multichain-api-middleware@patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch":
   version: 5.2.0-preview-d6f4e391c
-  resolution: "@metamask/multichain-api-middleware@patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch::version=5.2.0-preview-d6f4e391c&hash=b5dab0"
+  resolution: "@metamask/multichain-api-middleware@patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch::version=5.2.0-preview-d6f4e391c&hash=fa6761"
   dependencies:
     "@metamask/accounts-controller": "npm:^40.2.2"
     "@metamask/analytics-controller": "npm:^4.4.0"
@@ -11123,7 +11123,7 @@ __metadata:
     "@open-rpc/meta-schema": "npm:^1.14.9"
     "@open-rpc/schema-utils-js": "npm:^2.2.1"
     jsonschema: "npm:^1.5.0"
-  checksum: 10/14914149714a967e89a7f9dfd6937e5919b946884ee0bdc541dd2b6c317ae63141758512676f254d02d8664844d2ac13d1eaafc6c74a07c7753aad84d8a2d885
+  checksum: 10/6d71696cf01a759139f450f2a8d53e9eae51e271349cd21ce9fcaab30a4099f053df52a62893650385f1c26196c759b098fe51fcab5111786a50fcfcdc444791
   languageName: node
   linkType: hard
 

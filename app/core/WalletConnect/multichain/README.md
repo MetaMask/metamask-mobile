@@ -59,14 +59,16 @@ resolved in two distinct roles:
 1. **Request origin (Snap-visible).** Stamped inside the engine by its origin
    middleware: the unspoofable channel id, so every session remains a distinct
    principal. Never the dapp's self-reported URL.
-2. **Metrics origin (analytics-visible).** The `wallet_invokeMethod` handler
-   reports `Dapp Transaction Failed` with the origin returned by the
-   `getMetricsOrigin` hook. Each WC bridge supplies it backed by
-   `resolveSessionMetricsOrigin` (`multichain/router.ts`): the origin of the
+2. **Metrics origin (analytics-visible).** The request also carries
+   `originMetadata`, stamped right after the origin middleware by the WC
+   bridge's origin-metadata middleware: `selfReportedOrigin` is
+   `resolveSessionMetricsOrigin` (`multichain/router.ts`) applied to the
    dapp's self-reported URL (`scheme://host[:port]` only — path, query, and
    fragment are dropped), falling back to the session's hashed
    `remote_session_id` (`uuidv5(pairingTopic, WC_SESSION_ID_NAMESPACE)`), the
-   same non-identifying stand-in every other WC analytics event uses.
+   same non-identifying stand-in every other WC analytics event uses. The
+   `wallet_invokeMethod` handler reports `Dapp Transaction Failed` with
+   `originMetadata?.selfReportedOrigin || request.origin`.
 
 ## Adapter contract
 
@@ -81,8 +83,8 @@ method/params, and are responsible for:
 
 ## Temporary middleware patch
 
-The `getMetricsOrigin` hook comes from a MetaMask/core change that is not
-published yet, so this repo carries a yarn patch on
-`@metamask/multichain-api-middleware` (`.yarn/patches/`) mirroring it. The
-patch is temporary: drop it once a core release (or preview build) ships the
-hook.
+The `originMetadata` handling in `wallet_invokeMethod` comes from a
+MetaMask/core change that is not published yet, so this repo carries a yarn
+patch on `@metamask/multichain-api-middleware` (`.yarn/patches/`) mirroring
+it. The patch is temporary: drop it once a core release (or preview build)
+ships the change.

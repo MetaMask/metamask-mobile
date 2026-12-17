@@ -2205,28 +2205,86 @@ describe('BackgroundBridge', () => {
       expect(bridge.multichainEngine).not.toBeNull();
     });
 
-    it('resolves the metrics origin from the dapp URL, falling back to the hashed session id', () => {
-      setupWalletConnectBridge('https://dapp.example/path');
-
-      let hooks = createMultichainApiMethodMiddleware.mock.calls.at(-1)[1];
-      expect(hooks.getMetricsOrigin('channel-id-1')).toBe(
-        'https://dapp.example',
+    it('stamps the analytics-safe origin metadata on WalletConnect multichain requests', async () => {
+      const handleRoutingCalls = [];
+      // Answer the delegated multichain actions, capturing the routing call.
+      const originalDelegateImpl =
+        Engine.controllerMessenger.delegate.getMockImplementation();
+      Engine.controllerMessenger.delegate.mockImplementation(
+        ({ messenger, actions }) => {
+          actions.forEach((action) => {
+            messenger._internalRegisterDelegatedActionHandler(
+              action,
+              (...args) => {
+                if (action === 'PermissionController:getCaveat') {
+                  return {
+                    type: Caip25CaveatType,
+                    value: {
+                      requiredScopes: {},
+                      optionalScopes: {
+                        'tron:728126428': { accounts: [], methods: [] },
+                      },
+                      isMultichainOrigin: true,
+                      sessionProperties: {},
+                    },
+                  };
+                }
+                if (action === 'MultichainRoutingService:getSupportedMethods') {
+                  return ['signTransaction', 'signMessage'];
+                }
+                if (action === 'MultichainRoutingService:handleRequest') {
+                  handleRoutingCalls.push(args[0]);
+                  return { signature: '0xsig' };
+                }
+                return undefined;
+              },
+            );
+          });
+        },
       );
 
-      setupWalletConnectBridge('not-a-url');
-      hooks = createMultichainApiMethodMiddleware.mock.calls.at(-1)[1];
-      expect(hooks.getMetricsOrigin('channel-id-1')).toBe(
-        getWalletConnectSessionId('channel-id-1'),
-      );
-    });
+      const invoke = (bridge, id) =>
+        bridge.handleMultichainRequest({
+          jsonrpc: '2.0',
+          id,
+          method: 'wallet_invokeMethod',
+          params: {
+            scope: 'tron:728126428',
+            request: { method: 'signTransaction', params: {} },
+          },
+        });
 
-    it('passes no getMetricsOrigin hook for non-WalletConnect bridges', () => {
-      const url = 'https://www.mock.io';
-      setupBackgroundBridge(url);
+      try {
+        await invoke(
+          setupWalletConnectBridge(
+            'https://dapp.example/swap?referrer=x&token=secret#section',
+          ),
+          1,
+        );
+        expect(handleRoutingCalls[0].origin).toBe('channel-id-1');
+        expect(handleRoutingCalls[0].request.originMetadata).toStrictEqual({
+          transport: 'WalletConnect',
+          // Only the URL origin is reported: the dapp URL is self-reported, so
+          // its path, query, and fragment never reach analytics.
+          selfReportedOrigin: 'https://dapp.example',
+        });
 
-      const [, hooks] = createMultichainApiMethodMiddleware.mock.calls.at(-1);
+        await invoke(setupWalletConnectBridge('not-a-url'), 2);
+        expect(handleRoutingCalls[1].request.originMetadata).toStrictEqual({
+          transport: 'WalletConnect',
+          selfReportedOrigin: getWalletConnectSessionId('channel-id-1'),
+        });
 
-      expect(hooks.getMetricsOrigin).toBeUndefined();
+        await invoke(setupWalletConnectBridge('ftp://files.example.com'), 3);
+        expect(handleRoutingCalls[2].request.originMetadata).toStrictEqual({
+          transport: 'WalletConnect',
+          selfReportedOrigin: getWalletConnectSessionId('channel-id-1'),
+        });
+      } finally {
+        Engine.controllerMessenger.delegate.mockImplementation(
+          originalDelegateImpl,
+        );
+      }
     });
 
     it('routes requests through the real engine and surfaces its error response', async () => {

@@ -866,17 +866,11 @@ class WalletConnect2Session {
 
   /**
    * Route a mapped Snap-spec request through this session's multichain
-   * engine as a `wallet_invokeMethod` request. The engine is the standard
-   * CAIP-25 pipeline: its origin middleware stamps the request with the
-   * unspoofable channel id (never the dapp's self-reported URL), and its
-   * multichain API method middleware resolves the session's CAIP-25 scopes,
-   * routes to the MultichainRoutingService, and reports
-   * `Dapp Transaction Failed` for failed transaction methods.
-   *
-   * @param args - The arguments.
-   * @param args.requestId - The WalletConnect request id, carried as the
-   * JSON-RPC id of the wrapped request.
-   * @returns The result of the wrapped request.
+   * engine as a `wallet_invokeMethod` request: the engine's origin middleware
+   * stamps the unspoofable channel id as the request origin, and its
+   * origin-metadata middleware adds the analytics-safe `originMetadata` the
+   * multichain middleware reports on `Dapp Transaction Failed`. The
+   * WalletConnect request id is carried as the JSON-RPC id.
    */
   private readonly invokeMultichainEngine = async ({
     scope,

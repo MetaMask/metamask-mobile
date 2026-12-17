@@ -1,36 +1,17 @@
 diff --git a/dist/handlers/wallet-invokeMethod.js b/dist/handlers/wallet-invokeMethod.js
 --- a/dist/handlers/wallet-invokeMethod.js
 +++ b/dist/handlers/wallet-invokeMethod.js
-@@ -13,3 +13,6 @@
-  * @param end - The end function.
-- * @param _hooks - The hooks object. Unused.
-+ * @param hooks - The hooks object.
-+ * @param hooks.getMetricsOrigin - Optional hook resolving the origin reported
-+ * on `Dapp Transaction Failed` for the request origin. Falls back to the
-+ * request origin when not provided.
-  * @param messenger - The messenger.
-@@ -17,3 +20,3 @@
-  */
--async function handleWalletInvokeMethod(request, response, next, end, _hooks, messenger) {
-+async function handleWalletInvokeMethod(request, response, next, end, hooks, messenger) {
-     if (!isObject(request.params)) {
-@@ -61,2 +64,3 @@
+@@ -61,2 +61,3 @@
      }
-+    const metricsOrigin = hooks.getMetricsOrigin?.(request.origin) ?? request.origin;
++    const metricsOrigin = request.originMetadata?.selfReportedOrigin || request.origin;
      const isDappTransaction = isDappTransactionMethod(wrappedRequest.method);
-@@ -74,3 +78,3 @@
+@@ -74,3 +75,3 @@
              trackDappTransactionFailed(messenger, {
 -                origin: request.origin,
 +                origin: metricsOrigin,
                  scope,
-@@ -84,3 +88,3 @@
+@@ -84,3 +85,3 @@
              trackDappTransactionFailed(messenger, {
 -                origin: request.origin,
 +                origin: metricsOrigin,
                  scope,
-@@ -96,2 +100,5 @@
-     implementation: handleWalletInvokeMethod,
-+    hookNames: {
-+        getMetricsOrigin: true,
-+    },
-     actionNames: [

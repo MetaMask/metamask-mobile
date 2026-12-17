@@ -264,9 +264,6 @@ export default class SnapBridge {
         getMultichainApiMethodMiddlewareMessenger(controllerMessenger),
         {
           getCapabilities: sessionCapabilities.getCapabilities,
-          // Snaps requests keep their origin as the metrics origin; only
-          // WalletConnect sessions remap it (see BackgroundBridge).
-          getMetricsOrigin: undefined,
         },
       ),
     );
