@@ -107,7 +107,7 @@ const SETUP_HARNESS_RE = /^app\/util\/test(?:Utils)?(?:\/|$)/;
 // module, and --findRelatedTests already selects that test.
 const RELATIVE_SPECIFIER_RES = [
   /^(?:import|export)\s+(?!type\b)(?:[^'"`;]+\s+from\s+)?['"](\.\.?\/[^'"]+)['"]/gm,
-  /^(?:(?:const|let|var)\s+[^;]+?=\s*)?require\s*\(\s*['"](\.\.?\/[^'"]+)['"]\s*\)/gm,
+  /^(?:(?:(?:export\s+)?(?:const|let|var)\s+(?:\{[^;\n]+\}|[^;=\n]+?)|module\.exports)\s*=\s*)?require\s*\(\s*['"](\.\.?\/[^'"]+)['"]\s*\)/gm,
 ];
 
 /**
@@ -214,17 +214,7 @@ function extractRelativeSpecifiers(content) {
  * @returns {string[]} Matching absolute file paths.
  */
 function resolveModuleFiles(targetAbsPath) {
-  const exactCandidates = [
-    targetAbsPath,
-    ...MODULE_EXTENSIONS.map((ext) => `${targetAbsPath}${ext}`),
-    ...MODULE_EXTENSIONS.map((ext) => path.join(targetAbsPath, `index${ext}`)),
-  ];
-  const exactMatch = exactCandidates.find(isFile);
-  if (exactMatch) {
-    return [exactMatch];
-  }
-
-  const platformMatches = [];
+  const matches = [];
   for (const suffix of PLATFORM_SUFFIXES) {
     const candidates = [
       ...MODULE_EXTENSIONS.map((ext) => `${targetAbsPath}${suffix}${ext}`),
@@ -234,10 +224,21 @@ function resolveModuleFiles(targetAbsPath) {
     ];
     const match = candidates.find(isFile);
     if (match) {
-      platformMatches.push(match);
+      matches.push(match);
     }
   }
-  return platformMatches;
+
+  const exactCandidates = [
+    targetAbsPath,
+    ...MODULE_EXTENSIONS.map((ext) => `${targetAbsPath}${ext}`),
+    ...MODULE_EXTENSIONS.map((ext) => path.join(targetAbsPath, `index${ext}`)),
+  ];
+  const exactMatch = exactCandidates.find(isFile);
+  if (exactMatch && !matches.includes(exactMatch)) {
+    matches.push(exactMatch);
+  }
+
+  return matches;
 }
 
 /**

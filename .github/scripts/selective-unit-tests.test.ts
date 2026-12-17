@@ -393,6 +393,7 @@ describe('selective-unit-tests', () => {
           "const { helper = () => {} } = require('../../core/Helper');",
           "const { createMock } = require('./setupHelper');",
           "import PlatformMod from '../../core/PlatformMod';",
+          "const lazyFn = () => {\n  const m = require('../../core/LazyInFn');\n  return m;\n};",
           "jest.mock('../../core/Automocked');",
           "jest.mock('../../core/Factory', () => ({}));",
         ].join('\n'),
@@ -401,10 +402,13 @@ describe('selective-unit-tests', () => {
         'app/util/test/setupHelper.ts',
         [
           "import { viaHarness } from '../analytics/ViaHarness';",
+          "export const exportedReq = require('../analytics/ExportedReq');",
           "import './testSetup';",
         ].join('\n'),
       );
       writeFixture('app/util/analytics/ViaHarness.ts', 'export const viaHarness = 1;');
+      writeFixture('app/util/analytics/ExportedReq.cjs', "module.exports = require('./ForwardedLeaf.cjs');");
+      writeFixture('app/util/analytics/ForwardedLeaf.cjs', 'module.exports = 1;');
       writeFixture(
         'app/util/theme/index.ts',
         [
@@ -422,8 +426,10 @@ describe('selective-unit-tests', () => {
       writeFixture('app/util/helpers/value.ts', 'export default 1;');
       writeFixture('app/core/Helper.ts', "import Deep from './Deep';");
       writeFixture('app/core/Deep.ts', 'export default 1;');
+      writeFixture('app/core/PlatformMod.ts', 'export default "base";');
       writeFixture('app/core/PlatformMod.ios.ts', 'export default "ios";');
       writeFixture('app/core/PlatformMod.android.ts', 'export default "android";');
+      writeFixture('app/core/LazyInFn.ts', 'export default 1;');
       writeFixture('app/core/Automocked.ts', 'export default 1;');
       writeFixture('app/core/Factory.ts', 'export default 1;');
       writeFixture('app/core/TypeOnly.ts', 'export type Unused = 1;');
@@ -433,7 +439,7 @@ describe('selective-unit-tests', () => {
       fs.rmSync(fixtureRoot, { recursive: true, force: true });
     });
 
-    it('follows top-level imports transitively, including through app/util/test helpers, cycles, destructuring defaults, and platform suffixes', () => {
+    it('follows top-level imports transitively, including through app/util/test helpers, cycles, destructuring defaults, export requires, and platform suffixes alongside base files', () => {
       const triggers = getSetupFileDependencyTriggers(fixtureRoot);
 
       expect(triggers).toEqual([
@@ -441,6 +447,9 @@ describe('selective-unit-tests', () => {
         'app/core/Helper.ts',
         'app/core/PlatformMod.android.ts',
         'app/core/PlatformMod.ios.ts',
+        'app/core/PlatformMod.ts',
+        'app/util/analytics/ExportedReq.cjs',
+        'app/util/analytics/ForwardedLeaf.cjs',
         'app/util/analytics/ViaHarness.ts',
         'app/util/device/index.js',
         'app/util/helpers/value.ts',
@@ -449,11 +458,12 @@ describe('selective-unit-tests', () => {
       ]);
     });
 
-    it('excludes lazy mocks, type-only imports, test files, and app/util/test harness files', () => {
+    it('excludes lazy mocks, function-scoped requires, type-only imports, test files, and app/util/test harness files', () => {
       const triggers = getSetupFileDependencyTriggers(fixtureRoot);
 
       expect(triggers).not.toContain('app/core/Automocked.ts');
       expect(triggers).not.toContain('app/core/Factory.ts');
+      expect(triggers).not.toContain('app/core/LazyInFn.ts');
       expect(triggers).not.toContain('app/core/TypeOnly.ts');
       expect(triggers).not.toContain('app/util/theme/index.test.ts');
       expect(triggers).not.toContain('app/util/test/testSetup.js');
