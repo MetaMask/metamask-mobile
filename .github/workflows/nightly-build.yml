@@ -7,9 +7,11 @@ name: Nightly Build
 # rc depends on exp within each platform stream to ensure the external version
 # service produces sequential numbers (N for exp, N+1 for rc).
 #
-# Environments listed with `internal` in the builds.yml `distribution` map also build the
-# side-by-side MetaMask Internal app, in parallel and from the same build number. iOS does
-# this inside build-and-upload-to-testflight.yml; Android uses the *-internal jobs below.
+# The side-by-side MetaMask Internal app is built for exp and beta when the builds.yml
+# `distribution` map lists `internal` for them. Internal exp builds in parallel with exp and
+# from the same build number: iOS inside build-and-upload-to-testflight.yml, Android in
+# android-exp-internal. There is no nightly main beta, so Internal beta has its own jobs,
+# which run after exp so that they get a higher build number than Internal exp.
 
 on:
   schedule:
@@ -51,6 +53,8 @@ jobs:
   ios-rc:
     name: Nightly iOS rc
     needs: [ios-exp]
+    # ios-exp also builds Internal exp, and its job result fails when only that build fails.
+    if: ${{ !cancelled() && needs.ios-exp.outputs.main_result == 'success' }}
     permissions:
       contents: read
       id-token: write # AWS OIDC for signing and the TestFlight upload in build-and-upload-to-testflight.yml
@@ -60,6 +64,26 @@ jobs:
       environment: rc
       testflight_group: 'MetaMask BETA & Release Candidates'
       distribute_external: true
+      build_attribution: nightly
+      runner_provider: ${{ inputs.runner_provider }}
+    secrets: inherit
+
+  ios-beta-internal:
+    name: Nightly iOS beta (MetaMask Internal)
+    # Waits for ios-exp only to get a higher build number than Internal exp, so it runs even if ios-exp failed.
+    needs: [ios-exp, resolve-app-distribution]
+    if: >-
+      ${{ !cancelled() && needs.resolve-app-distribution.result == 'success' &&
+          contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), 'beta') }}
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for signing and the TestFlight upload in build-and-upload-to-testflight.yml
+    # build.yml reads ~50 app and signing secrets without declaring them, so it cannot take an explicit list.
+    uses: ./.github/workflows/build-and-upload-to-testflight.yml # zizmor: ignore[secrets-inherit]
+    with:
+      source_branch: main
+      environment: beta
+      app: internal
       build_attribution: nightly
       runner_provider: ${{ inputs.runner_provider }}
     secrets: inherit
@@ -129,16 +153,17 @@ jobs:
       runner_provider: ${{ inputs.runner_provider }}
     secrets: inherit
 
-  android-rc-internal:
-    name: Nightly Android rc (MetaMask Internal)
+  # Shares rc's build number: a different app from rc, and higher than Internal exp's.
+  android-beta-internal:
+    name: Nightly Android beta (MetaMask Internal)
     needs: [android-rc-generate, resolve-app-distribution]
-    if: ${{ contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), 'rc') }}
+    if: ${{ contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), 'beta') }}
     permissions:
       contents: read
       id-token: write # AWS OIDC for code signing in build.yml
     uses: ./.github/workflows/build.yml
     with:
-      build_name: main-rc-internal
+      build_name: main-beta-internal
       platform: android
       source_branch: main
       build_number: ${{ needs.android-rc-generate.outputs.build-version }}
@@ -149,7 +174,8 @@ jobs:
   size-analysis-ios:
     name: Sentry Size Analysis (iOS)
     needs: [ios-rc]
-    if: success()
+    # success() would also require ios-exp, which ios-rc no longer needs to succeed.
+    if: ${{ !cancelled() && needs.ios-rc.result == 'success' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
@@ -187,7 +213,7 @@ jobs:
 
   collect-metadata:
     name: Collect nightly build metadata
-    needs: [ios-exp, ios-rc, android-exp, android-rc, android-exp-internal, android-rc-internal]
+    needs: [ios-exp, ios-rc, ios-beta-internal, android-exp, android-rc, android-exp-internal, android-beta-internal]
     # Always run, even if a build failed, so the Slack notification workflow
     # can still report which builds succeeded/failed instead of finding no
     # artifact at all. nightly-build-slack-notification.yml reads this.
@@ -222,24 +248,24 @@ jobs:
           IOS_EXP_INTERNAL_VERSION: ${{ needs.ios-exp.outputs.internal_semantic_version }}
           IOS_EXP_INTERNAL_BUILD_NUMBER: ${{ needs.ios-exp.outputs.internal_ios_version_code }}
           IOS_EXP_INTERNAL_COMMIT_SHA: ${{ needs.ios-exp.outputs.internal_built_commit_sha }}
-          IOS_RC_INTERNAL_RESULT: ${{ needs.ios-rc.outputs.internal_result }}
-          IOS_RC_INTERNAL_VERSION: ${{ needs.ios-rc.outputs.internal_semantic_version }}
-          IOS_RC_INTERNAL_BUILD_NUMBER: ${{ needs.ios-rc.outputs.internal_ios_version_code }}
-          IOS_RC_INTERNAL_COMMIT_SHA: ${{ needs.ios-rc.outputs.internal_built_commit_sha }}
+          IOS_BETA_INTERNAL_RESULT: ${{ needs.ios-beta-internal.outputs.internal_result || needs.ios-beta-internal.result }}
+          IOS_BETA_INTERNAL_VERSION: ${{ needs.ios-beta-internal.outputs.internal_semantic_version }}
+          IOS_BETA_INTERNAL_BUILD_NUMBER: ${{ needs.ios-beta-internal.outputs.internal_ios_version_code }}
+          IOS_BETA_INTERNAL_COMMIT_SHA: ${{ needs.ios-beta-internal.outputs.internal_built_commit_sha }}
           ANDROID_EXP_INTERNAL_RESULT: ${{ needs.android-exp-internal.result }}
           ANDROID_EXP_INTERNAL_VERSION: ${{ needs.android-exp-internal.outputs.semantic_version }}
           ANDROID_EXP_INTERNAL_BUILD_NUMBER: ${{ needs.android-exp-internal.outputs.android_version_code }}
           ANDROID_EXP_INTERNAL_COMMIT_SHA: ${{ needs.android-exp-internal.outputs.built_commit_sha }}
-          ANDROID_RC_INTERNAL_RESULT: ${{ needs.android-rc-internal.result }}
-          ANDROID_RC_INTERNAL_VERSION: ${{ needs.android-rc-internal.outputs.semantic_version }}
-          ANDROID_RC_INTERNAL_BUILD_NUMBER: ${{ needs.android-rc-internal.outputs.android_version_code }}
-          ANDROID_RC_INTERNAL_COMMIT_SHA: ${{ needs.android-rc-internal.outputs.built_commit_sha }}
+          ANDROID_BETA_INTERNAL_RESULT: ${{ needs.android-beta-internal.result }}
+          ANDROID_BETA_INTERNAL_VERSION: ${{ needs.android-beta-internal.outputs.semantic_version }}
+          ANDROID_BETA_INTERNAL_BUILD_NUMBER: ${{ needs.android-beta-internal.outputs.android_version_code }}
+          ANDROID_BETA_INTERNAL_COMMIT_SHA: ${{ needs.android-beta-internal.outputs.built_commit_sha }}
         run: |
           node -e '
             const fs = require("fs");
             const keys = [
               "ios-exp", "ios-rc", "android-exp", "android-rc",
-              "ios-exp-internal", "ios-rc-internal", "android-exp-internal", "android-rc-internal",
+              "ios-exp-internal", "ios-beta-internal", "android-exp-internal", "android-beta-internal",
             ];
             const builds = {};
             for (const key of keys) {
