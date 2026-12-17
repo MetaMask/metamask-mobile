@@ -502,7 +502,7 @@ describe('PredictEventScreen soccer match', () => {
         within(spread).getByTestId(
           EventMarketPeriodChipsTestIds.CHIP('full_game'),
         ),
-      ).toHaveTextContent('Full game');
+      ).toHaveTextContent('Full Game');
       fireEvent.press(
         within(spread).getByTestId(
           EventMarketPeriodChipsTestIds.CHIP('first_half'),
