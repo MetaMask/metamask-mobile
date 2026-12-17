@@ -4,8 +4,9 @@ name: Build and upload to TestFlight
 #
 # Each environment can also upload to the side-by-side MetaMask Internal app
 # (io.metamask.MetaMask-Internal, builds.yml main-<env>-internal). The `app` input picks the
-# apps; the default follows the builds.yml `distribution` map at source_branch. Both apps build
-# in parallel from the same build number, so uploading to both adds no wall-clock time.
+# apps; callers that follow the builds.yml `distribution` map (nightly-build.yml) resolve it
+# themselves. Both apps build in parallel from the same build number, so uploading to both
+# adds no wall-clock time.
 on:
   workflow_call:
     inputs:
@@ -18,12 +19,10 @@ on:
         required: true
         type: string
       app:
-        description: >-
-          Which apps to build and upload: distribution (follow builds.yml `distribution`),
-          main, internal, or both.
+        description: 'Which apps to build and upload: main (MetaMask), internal (MetaMask Internal), or both'
         required: false
         type: string
-        default: distribution
+        default: main
       testflight_group:
         description: 'TestFlight external testing group'
         required: false
@@ -93,15 +92,14 @@ on:
           - rc
         default: rc
       app:
-        description: 'Apps to upload to: distribution follows builds.yml `distribution`; internal is MetaMask Internal'
+        description: 'Apps to upload to: main is MetaMask, internal is MetaMask Internal'
         required: false
         type: choice
         options:
-          - distribution
           - main
           - internal
           - both
-        default: distribution
+        default: main
       testflight_group:
         description: 'TestFlight external testing group'
         required: true
@@ -147,11 +145,6 @@ jobs:
       id-token: write # AWS OIDC for the build number service in generate-build-version.yml
     uses: ./.github/workflows/generate-build-version.yml
 
-  resolve-app-distribution:
-    uses: ./.github/workflows/resolve-app-distribution.yml
-    with:
-      source_branch: ${{ inputs.source_branch }}
-
   build:
     name: Build iOS (${{ inputs.environment }})
     if: ${{ inputs.app != 'internal' }}
@@ -193,11 +186,8 @@ jobs:
   # MetaMask Internal: same commit and build number as the main build, built in parallel.
   build-internal:
     name: Build iOS MetaMask Internal (${{ inputs.environment }})
-    if: >-
-      inputs.app == 'internal' || inputs.app == 'both' ||
-      (inputs.app == 'distribution' &&
-       contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), inputs.environment))
-    needs: [generate-build-version, resolve-app-distribution]
+    if: ${{ inputs.app == 'internal' || inputs.app == 'both' }}
+    needs: [generate-build-version]
     permissions:
       contents: read
       id-token: write # AWS OIDC for code signing in build.yml
@@ -235,7 +225,6 @@ jobs:
     name: Report results per app
     needs:
       - generate-build-version
-      - resolve-app-distribution
       - build
       - upload-ios-testflight
       - build-internal
@@ -255,7 +244,6 @@ jobs:
         id: results
         env:
           GENERATE: ${{ needs.generate-build-version.result }}
-          RESOLVE: ${{ needs.resolve-app-distribution.result }}
           MAIN_BUILD: ${{ needs.build.result }}
           MAIN_UPLOAD: ${{ needs.upload-ios-testflight.result }}
           INTERNAL_BUILD: ${{ needs.build-internal.result }}
@@ -277,6 +265,6 @@ jobs:
             else echo "$1"; fi
           }
           main=$(combine "$MAIN_BUILD" "$MAIN_UPLOAD" "$(prerequisites "$GENERATE")")
-          internal=$(combine "$INTERNAL_BUILD" "$INTERNAL_UPLOAD" "$(prerequisites "$GENERATE" "$RESOLVE")")
+          internal=$(combine "$INTERNAL_BUILD" "$INTERNAL_UPLOAD" "$(prerequisites "$GENERATE")")
           echo "main_result=${main}" >> "$GITHUB_OUTPUT"
           echo "internal_result=${internal}" >> "$GITHUB_OUTPUT"
