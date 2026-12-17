@@ -1,5 +1,5 @@
 import { Messenger } from '@metamask/messenger';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import { CardController, defaultCardControllerState } from './CardController';
 import type { CardService } from './services/CardService';
 import { CardApiError } from './services/BaanxService';

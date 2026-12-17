@@ -16,7 +16,7 @@ import {
   tokenAddress1Mock,
 } from '../../__mocks__/controllers/other-controllers-mock';
 import { TransactionMeta } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { toHex } from 'viem';
 import Logger from '../../../../../util/Logger';
 import { useConfirmationContext } from '../../context/confirmation-context';

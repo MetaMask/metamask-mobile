@@ -2,7 +2,7 @@ import type {
   VaultShareValuation,
   VaultShareValuationsResponse,
 } from '@metamask/money-account-api-data-service';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type { AccountsApiActivity } from '../types/moneyActivity';
 import type { VaultShareToken } from '../utils/accountsApi';
 

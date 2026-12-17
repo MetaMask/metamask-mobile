@@ -2,11 +2,11 @@ import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import {
   CaipChainId,
+  Hex,
   isCaipChainId,
   parseCaipChainId,
   KnownCaipNamespace,
 } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
 import { toHex } from '@metamask/controller-utils';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import {

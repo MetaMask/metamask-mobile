@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
-import type { Hex } from '@metamask/byte-utils';
+import { type Hex } from '@metamask/utils';
 import { selectPendingTradeConfiguration } from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
 import { usePerpsSelector } from '../../hooks/usePerpsSelector';

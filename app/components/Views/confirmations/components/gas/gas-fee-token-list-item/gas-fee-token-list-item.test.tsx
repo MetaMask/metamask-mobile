@@ -4,7 +4,7 @@ import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { GasFeeTokenListItem } from './gas-fee-token-list-item';
 import { useGasFeeToken } from '../../../hooks/gas/useGasFeeToken';
 import { NATIVE_TOKEN_ADDRESS } from '../../../constants/tokens';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { GasFeeToken } from '@metamask/transaction-controller';
 import { transferTransactionStateMock } from '../../../__mocks__/transfer-transaction-mock';
 

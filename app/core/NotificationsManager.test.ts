@@ -17,7 +17,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 interface NavigationMock {
   navigate: jest.Mock;

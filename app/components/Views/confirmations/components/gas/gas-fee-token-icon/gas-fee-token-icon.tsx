@@ -1,5 +1,5 @@
 import React from 'react';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useStyles } from '../../../../../hooks/useStyles';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import styleSheet from './gas-fee-token-icon.styles';

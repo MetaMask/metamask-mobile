@@ -1,5 +1,5 @@
 import { GasFeeToken, TransactionType } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 import { useIsGaslessSupported } from './useIsGaslessSupported';
 import { useHasInsufficientBalance } from '../useHasInsufficientBalance';

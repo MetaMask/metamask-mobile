@@ -15,7 +15,7 @@ import {
   TransactionPayControllerMessenger,
   TransactionPayPublishHook,
 } from '@metamask/transaction-pay-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 import type { RootState } from '../../../reducers';
 import {

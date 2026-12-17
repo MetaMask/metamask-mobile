@@ -1,6 +1,5 @@
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
-import { createProjectLogger } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex, createProjectLogger } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../../core/Engine';
 import { getAssetsPrice } from '../../../../../selectors/assets/assets-controller';

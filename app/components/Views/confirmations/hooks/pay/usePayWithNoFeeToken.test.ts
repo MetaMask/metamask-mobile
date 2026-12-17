@@ -11,7 +11,7 @@ import { selectRelayFixedSpread } from '../../../../../selectors/featureFlagCont
 import { useTransactionPayAvailableTokens } from './useTransactionPayAvailableTokens';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { AssetType } from '../../types/token';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { RelayFixedSpreadConfig } from '../../utils/relayFixedSpread';
 import { isHardwareAccount } from '../../../../../util/address';
 import { useTransactionPayingAccount } from '../transactions/useTransactionPayingAccount';

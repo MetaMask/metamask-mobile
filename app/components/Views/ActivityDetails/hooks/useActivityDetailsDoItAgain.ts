@@ -2,8 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useDispatch } from 'react-redux';
-import type { CaipChainId } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { CaipChainId, Hex } from '@metamask/utils';
 import { type BridgeToken, BridgeViewMode } from '../../../UI/Bridge/types';
 /* eslint-disable import-x/no-restricted-paths -- TODO(ADR-0020): reuses the Bridge token-balance list + equality helper to hydrate "swap again"; route-isolation backlog */
 import { useTokensWithBalance } from '../../../UI/Bridge/hooks/useTokensWithBalance';

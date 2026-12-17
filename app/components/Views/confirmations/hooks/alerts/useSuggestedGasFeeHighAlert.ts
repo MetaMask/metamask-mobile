@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { hexToBN } from '@metamask/controller-utils';
 import { GasFeeEstimateType } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 import { strings } from '../../../../../../locales/i18n';
 import { RowAlertKey } from '../../components/UI/info-row/alert-row/constants';

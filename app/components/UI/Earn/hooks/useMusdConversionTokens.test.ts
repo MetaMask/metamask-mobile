@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-hooks';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { useMusdConversionTokens } from './useMusdConversionTokens';

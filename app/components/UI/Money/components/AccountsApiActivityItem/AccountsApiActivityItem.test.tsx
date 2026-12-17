@@ -1,7 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import { IconName } from '@metamask/design-system-react-native';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import AccountsApiActivityItem from './AccountsApiActivityItem';
 import type { AccountsApiActivity } from '../../types/moneyActivity';
 import { selectMoneyEnableActivityDetailsFlag } from '../../selectors/featureFlags';

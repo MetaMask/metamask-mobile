@@ -6,7 +6,7 @@ import renderWithProvider, {
 } from '../../../../../../util/test/renderWithProvider';
 import { mockTheme } from '../../../../../../util/theme';
 import { RequestStatus } from '@metamask/bridge-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { mockUseBridgeQuoteData } from '../../../_mocks_/useBridgeQuoteData.mock';
 import { useBridgeQuoteDataContext } from '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
 import { mockQuoteWithMetadata } from '../../../_mocks_/bridgeQuoteWithMetadata';

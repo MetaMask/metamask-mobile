@@ -14,7 +14,7 @@ import { ButtonVariants } from '../../../../../component-library/components/Butt
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import Engine from '../../../../../core/Engine';
 import {
   MultichainNetworkConfiguration,

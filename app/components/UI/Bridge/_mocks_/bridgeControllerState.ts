@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 export const mockChainId = '0x1' as Hex;
 

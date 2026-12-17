@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux';
 import { BigNumber } from 'bignumber.js';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 import { RootState } from '../../../../../reducers';
 import {

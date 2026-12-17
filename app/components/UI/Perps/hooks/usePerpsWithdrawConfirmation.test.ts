@@ -1,7 +1,7 @@
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { useNavigation } from '@react-navigation/native';
 import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { providerErrors } from '@metamask/rpc-errors';
 import { renderHook, act } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';

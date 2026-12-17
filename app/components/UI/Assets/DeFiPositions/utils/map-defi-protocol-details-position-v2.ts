@@ -12,8 +12,8 @@ import {
   isCaipAssetType,
   isCaipChainId,
   parseCaipAssetType,
+  type Hex,
 } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
 
 /**
  * Mobile token cell shape consumed by DeFi protocol details UI.

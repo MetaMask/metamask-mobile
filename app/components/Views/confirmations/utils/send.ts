@@ -1,6 +1,6 @@
 import BN from 'bnjs4';
 import { BigNumber } from 'bignumber.js';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { Nft } from '@metamask/assets-controllers';
 import {
   SecurityAlertResponse,

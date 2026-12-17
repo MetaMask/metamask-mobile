@@ -4,7 +4,7 @@ import {
   type TransactionMeta,
   type RequiredAsset,
 } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/byte-utils';
+import { type Hex } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { IconName } from '@metamask/design-system-react-native';

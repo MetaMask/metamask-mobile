@@ -2,7 +2,7 @@ import React from 'react';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { TransactionDetailsAccountRow } from './transaction-details-account-row';
 import { useAccountNames } from '../../../../../hooks/DisplayName/useAccountNames';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import {
   TransactionMeta,
   TransactionType,

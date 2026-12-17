@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { isNonEvmChainId } from '@metamask/bridge-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import {
   selectEVMEnabledNetworks,
   selectNonEVMEnabledNetworks,

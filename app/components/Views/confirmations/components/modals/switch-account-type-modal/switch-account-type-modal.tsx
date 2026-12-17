@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';

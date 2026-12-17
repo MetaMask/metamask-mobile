@@ -1,5 +1,4 @@
-import type { CaipChainId } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { CaipChainId, Hex } from '@metamask/utils';
 import type { BridgeToken } from '../Bridge/types';
 import { normalizeTokenAddress } from '../Bridge/utils/tokenUtils';
 import { filterOutRwaTokens } from '../Bridge/utils/filterOutRwaTokens';

@@ -2,11 +2,11 @@ import { IconName, TextColor } from '@metamask/design-system-react-native';
 import {
   type CaipAssetType,
   type CaipChainId,
+  type Hex,
   isCaipAssetType,
   parseCaipAssetType,
   parseCaipChainId,
 } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
 import { BigNumber } from 'bignumber.js';
 import I18n, { strings } from '../../../../../locales/i18n';
 import { MUSD_DECIMALS } from '../../../../core/Engine/controllers/rewards-money-controller/types';

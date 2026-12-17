@@ -24,7 +24,7 @@ import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { MUSD_EVENTS_CONSTANTS } from '../../../constants/events';
 import { useNetworkName } from '../../../../../Views/confirmations/hooks/useNetworkName';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 interface MusdConversionAssetOverviewCtaProps {
   asset: TokenI;
   testId?: string;

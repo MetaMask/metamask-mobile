@@ -1,9 +1,9 @@
 import {
   CaipChainId,
+  Hex,
   KnownCaipNamespace,
   toCaipChainId,
 } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
 import { createSelector, weakMapMemoize } from 'reselect';
 import { InfuraNetworkType } from '@metamask/controller-utils';
 import {

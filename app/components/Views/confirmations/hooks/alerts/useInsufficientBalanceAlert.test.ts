@@ -22,7 +22,7 @@ import {
   useIsTransactionPayLoading,
   useTransactionPayFiatPayment,
 } from '../pay/useTransactionPayData';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import Logger from '../../../../../util/Logger';
 
 jest.mock('../../../../../util/navigation/navUtils', () => ({

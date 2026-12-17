@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import type { MoneyAccountControllerState } from '@metamask/money-account-controller';
 import { recoverPersonalSignature } from '@metamask/eth-sig-util';
 import { KeyringAccountEntropyTypeOption } from '@metamask/keyring-api';
-import { bytesToHex } from '@metamask/byte-utils';
+import { bytesToHex } from '@metamask/utils';
 import {
   Box,
   Button,

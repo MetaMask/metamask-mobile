@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, within } from '@testing-library/react-native';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { LimitOrderConfirmationModal } from './LimitOrderConfirmationModal';
 import { LimitOrderConfirmationModalSelectorsIDs } from './testIds';
 import { TokenAmountValueSelectorsIDs } from './TokenAmountValue/testIds';

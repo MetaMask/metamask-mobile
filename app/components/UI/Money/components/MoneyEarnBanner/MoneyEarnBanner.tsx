@@ -25,7 +25,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import BigNumber from 'bignumber.js';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import moneyEarnBannerArrow from '../../../../../images/money-earn-banner-arrow.png';
 import moneyEarnBannerCoin from '../../../../../images/money-earn-banner-coin.png';
 import moneyEarnBannerMusd from '../../../../../images/money-earn-banner-musd.png';

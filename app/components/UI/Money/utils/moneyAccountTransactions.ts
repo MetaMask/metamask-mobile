@@ -6,8 +6,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
-import { CaipAssetType } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipAssetType, Hex } from '@metamask/utils';
 import { UpdateTransactionPayAmountCall } from '../../../Views/confirmations/types/transactions';
 import { isMatchingPayToken } from '../../../Views/confirmations/utils/transaction-pay';
 import {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { hexToNumber } from '@metamask/byte-utils';
+import { hexToNumber } from '@metamask/utils';
 import { useNavigation } from '@react-navigation/native';
 import { AppState } from 'react-native';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';

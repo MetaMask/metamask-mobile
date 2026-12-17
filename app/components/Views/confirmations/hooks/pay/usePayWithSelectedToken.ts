@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { selectEvmAssetIdEncoder } from '../../../../../selectors/assets/assets-controller';
 import {
   decodePaymentTokenAssetId,

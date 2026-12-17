@@ -1,5 +1,5 @@
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 import { selectAccountOverrideAddressByTransactionId } from '../../../../../selectors/transactionPayController';
 import type { RootState } from '../../../../../reducers';

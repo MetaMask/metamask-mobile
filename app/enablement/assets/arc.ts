@@ -1,5 +1,5 @@
 import { type AssetsControllerState } from '@metamask/assets-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { zeroAddress } from 'ethereumjs-util';
 import type { BridgeToken } from '../../components/UI/Bridge/types';
 import { STABLE_USDT0_ERC20_ADDRESS } from './networks-customization';

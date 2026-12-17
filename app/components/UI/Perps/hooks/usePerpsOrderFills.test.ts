@@ -7,8 +7,7 @@ import {
   type OrderFill,
   type GetOrderFillsParams,
 } from '@metamask/perps-controller';
-import { CaipAccountId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipAccountId, Hex } from '@metamask/utils';
 
 jest.mock('../../../../core/SDKConnect/utils/DevLogger');
 jest.mock('../../../../core/Engine', () => ({

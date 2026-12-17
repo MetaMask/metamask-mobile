@@ -5,8 +5,8 @@ import {
   parseCaipAssetType,
   type CaipAssetType,
   type CaipChainId,
+  type Hex,
 } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
 import {
   CHAIN_IDS_WITH_NO_NATIVE_TOKEN,
   toHex,

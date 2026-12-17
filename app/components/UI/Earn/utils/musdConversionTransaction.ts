@@ -5,8 +5,11 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
-import type { CaipAssetType } from '@metamask/utils';
-import { isStrictHexString, type Hex } from '@metamask/byte-utils';
+import {
+  isStrictHexString,
+  type CaipAssetType,
+  type Hex,
+} from '@metamask/utils';
 
 import Engine from '../../../../core/Engine';
 import EngineService from '../../../../core/EngineService';

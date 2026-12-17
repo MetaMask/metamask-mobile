@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import type { StateWithPartialEngine } from '../../../../selectors/featureFlagController/types';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';
 import {

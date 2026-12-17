@@ -7,7 +7,7 @@ import type { KeyringAccount } from '@metamask/keyring-api';
 import type { KeyringV2Builder } from '@metamask/keyring-controller';
 import type { LegacyKeyringBuilder } from '../Engine/types';
 import type { Keyring } from '@metamask/keyring-utils';
-import { assert } from '@metamask/type-utils';
+import { assert } from '@metamask/utils';
 import { SnapKeyringImpl } from './SnapKeyring';
 import type { SnapKeyringBuilderMessenger } from './types';
 import { hasTestOverrides } from '../../util/test/utils';

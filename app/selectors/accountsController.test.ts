@@ -1,7 +1,6 @@
 import { AccountsControllerState } from '@metamask/accounts-controller';
 import { captureException } from '@sentry/react-native';
-import { isValidChecksumAddress, CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex, isValidChecksumAddress, CaipChainId } from '@metamask/utils';
 import {
   BtcAccountType,
   EthAccountType,

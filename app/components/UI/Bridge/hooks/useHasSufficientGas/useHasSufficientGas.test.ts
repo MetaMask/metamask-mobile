@@ -8,7 +8,7 @@ import {
   getNativeAssetForChainId,
   toBridgeAssetV2,
 } from '@metamask/bridge-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { BigNumber } from 'ethers';
 
 // Mock dependencies

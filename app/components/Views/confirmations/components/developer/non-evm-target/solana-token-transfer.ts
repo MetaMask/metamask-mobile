@@ -1,5 +1,5 @@
 import { address, getProgramDerivedAddress } from '@solana/addresses';
-import { bytesToBase64 } from '@metamask/byte-utils';
+import { bytesToBase64 } from '@metamask/utils';
 import { base58 } from 'ethers/lib/utils';
 
 const ASSOCIATED_SPL_PROGRAM_ADDRESS =

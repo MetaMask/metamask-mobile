@@ -1,7 +1,6 @@
 import { KeyringTypes } from '@metamask/keyring-controller';
 import Engine from '../Engine';
-import { Keyring } from '@metamask/utils';
-import { Json } from '@metamask/type-utils';
+import { Json, Keyring } from '@metamask/utils';
 
 export const getConnectedDevicesCount = async (): Promise<number> => {
   const { KeyringController } = Engine.context;

@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 export const PREDICT_BALANCE_PLACEHOLDER_ADDRESS =
   '0x0000000000000000000000000000000000000001' as Hex;

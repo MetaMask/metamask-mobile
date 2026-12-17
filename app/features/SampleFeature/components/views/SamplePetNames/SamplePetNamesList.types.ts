@@ -1,5 +1,5 @@
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 /**
  * Interface for PetNamesList component props

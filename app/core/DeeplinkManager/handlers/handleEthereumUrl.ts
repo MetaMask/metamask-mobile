@@ -1,8 +1,7 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { toHex } from '@metamask/controller-utils';
-import { CaipChainId } from '@metamask/utils';
-import { Hex, hexToBigInt } from '@metamask/byte-utils';
+import { CaipChainId, Hex, hexToBigInt } from '@metamask/utils';
 import { ParseOutput, parse } from 'eth-url-parser';
 import { Alert } from 'react-native';
 import { strings } from '../../../../locales/i18n';

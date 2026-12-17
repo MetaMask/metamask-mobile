@@ -1,5 +1,5 @@
 import QuickCrypto from 'react-native-quick-crypto';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { HdKeyring } from '@metamask/eth-hd-keyring';
 import SimpleKeyring from '@metamask/eth-simple-keyring';
 import type {

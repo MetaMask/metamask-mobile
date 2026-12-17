@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import BigNumber from 'bignumber.js';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 import {
   AssetType,

@@ -62,8 +62,7 @@ import {
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { PerpsConnectionProvider } from '../Perps/providers/PerpsConnectionProvider';
 import { PerpsStreamProvider } from '../Perps/providers/PerpsStreamManager';
-import { isCaipChainId, parseCaipChainId } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import { isCaipChainId, parseCaipChainId, type Hex } from '@metamask/utils';
 import { NATIVE_SWAPS_TOKEN_ADDRESS } from '../../../constants/bridge';
 import SitesSearchFooter from '../Sites/components/SitesSearchFooter/SitesSearchFooter';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';

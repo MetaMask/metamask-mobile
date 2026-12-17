@@ -34,7 +34,7 @@ import {
 import { getSentinelSigners } from '../sentinel-api';
 import { Delegation7702PublishHook } from './delegation-7702-publish';
 import { NetworkClientId } from '@metamask/network-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { recoverAuthorizationAddress } from 'viem/utils';
 
 jest.mock('../transaction-relay');

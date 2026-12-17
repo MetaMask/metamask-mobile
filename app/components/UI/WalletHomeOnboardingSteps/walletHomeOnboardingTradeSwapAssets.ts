@@ -1,6 +1,6 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { EthScope } from '@metamask/keyring-api';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { toChecksumAddress } from '../../../util/address';
 import { Bip44TokensForDefaultPairs } from '../Bridge/constants/default-swap-dest-tokens';
 import { getNativeSourceToken } from '../Bridge/utils/tokenUtils';

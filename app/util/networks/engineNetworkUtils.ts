@@ -1,7 +1,7 @@
 import { convertHexToDecimal } from '@metamask/controller-utils';
 import { NetworkClientId } from '@metamask/network-controller';
 import { TransactionParams } from '@metamask/transaction-controller';
-import { Hex, isStrictHexString } from '@metamask/byte-utils';
+import { Hex, isStrictHexString } from '@metamask/utils';
 import Engine from '../../core/Engine';
 
 /**

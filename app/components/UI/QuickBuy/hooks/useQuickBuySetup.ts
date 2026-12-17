@@ -5,10 +5,10 @@ import {
 } from '@metamask/bridge-controller';
 import {
   CaipChainId,
+  Hex,
   isCaipAssetType,
   parseCaipAssetType,
 } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { selectIsBridgeEnabledSourceFactory } from '../../../../core/redux/slices/bridge';

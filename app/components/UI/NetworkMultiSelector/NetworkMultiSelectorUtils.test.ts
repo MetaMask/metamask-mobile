@@ -1,8 +1,7 @@
 import type { NetworkConfiguration } from '@metamask/network-controller';
 import type { MultichainNetworkConfiguration } from '@metamask/multichain-network-controller';
 import { SolScope } from '@metamask/keyring-api';
-import type { CaipChainId } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { CaipChainId, Hex } from '@metamask/utils';
 import {
   resolveNetworkDisplayName,
   type CurrentSelectedNetworkForDisplayName,

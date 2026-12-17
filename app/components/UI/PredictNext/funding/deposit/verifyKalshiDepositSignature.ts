@@ -1,9 +1,9 @@
 import {
   base64ToBytes,
   concatBytes,
+  isPlainObject,
   stringToBytes,
-} from '@metamask/byte-utils';
-import { isPlainObject } from '@metamask/type-utils';
+} from '@metamask/utils';
 import { p256 } from '@noble/curves/nist';
 import { sha256 } from '@noble/hashes/sha2';
 import Logger from '../../../../../util/Logger';

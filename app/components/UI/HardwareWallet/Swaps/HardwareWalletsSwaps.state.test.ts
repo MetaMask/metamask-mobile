@@ -14,7 +14,7 @@ import {
 import { Flow } from './flowStrategy';
 import type { TxData } from '@metamask/bridge-controller';
 import { Interface } from '@ethersproject/abi';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 type StartEvent = Extract<
   HardwareWalletsSwapsEvent,

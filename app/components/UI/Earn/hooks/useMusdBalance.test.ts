@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { useMusdBalance } from './useMusdBalance';
 import { MUSD_TOKEN_ADDRESS_BY_CHAIN } from '../constants/musd';

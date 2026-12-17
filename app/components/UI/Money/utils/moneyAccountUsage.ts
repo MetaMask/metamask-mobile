@@ -1,4 +1,4 @@
-import { isObject } from '@metamask/type-utils';
+import { isObject } from '@metamask/utils';
 import {
   TransactionMeta,
   TransactionStatus,

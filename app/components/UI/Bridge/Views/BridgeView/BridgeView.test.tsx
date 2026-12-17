@@ -21,7 +21,7 @@ import {
 } from '../../../../../core/redux/slices/bridge';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { selectSourceWalletAddress } from '../../../../../selectors/bridge';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import type { BridgeRouteParams } from '../../hooks/useSwapBridgeNavigation';
 import { createBridgeTestState } from '../../testUtils';
 import { BridgeToken, BridgeViewMode, SecurityDataType } from '../../types';

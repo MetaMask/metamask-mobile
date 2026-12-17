@@ -1,4 +1,4 @@
-import { add0x, Hex } from '@metamask/byte-utils';
+import { add0x, Hex } from '@metamask/utils';
 import { BigNumber } from 'bignumber.js';
 import { useTransactionMetadataRequest } from './transactions/useTransactionMetadataRequest';
 import {

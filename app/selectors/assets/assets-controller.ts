@@ -6,7 +6,7 @@ import {
   getDefaultAssetsControllerState,
   type AssetsControllerState,
 } from '@metamask/assets-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { RootState } from '../../reducers';
 import { buildEvmCaip19AssetId } from '../../util/multichain/buildEvmCaip19AssetId';
 import {

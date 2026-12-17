@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { merge } from 'lodash';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';

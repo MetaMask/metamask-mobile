@@ -1,7 +1,6 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { CaipAssetType } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipAssetType, Hex } from '@metamask/utils';
 
 import { BridgeToken } from '../../types';
 import { BatchSellReview } from './BatchSellReview';

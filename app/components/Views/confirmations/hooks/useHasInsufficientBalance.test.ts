@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-hooks';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useHasInsufficientBalance } from './useHasInsufficientBalance';
 
 import { useTransactionMetadataRequest } from './transactions/useTransactionMetadataRequest';

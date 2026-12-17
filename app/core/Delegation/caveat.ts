@@ -1,6 +1,6 @@
 import { encode } from '@metamask/abi-utils';
 import { keccak256 } from '@metamask/native-utils';
-import { hexToBytes } from '@metamask/byte-utils';
+import { hexToBytes } from '@metamask/utils';
 import type { Hex } from './utils';
 
 export interface Caveat {

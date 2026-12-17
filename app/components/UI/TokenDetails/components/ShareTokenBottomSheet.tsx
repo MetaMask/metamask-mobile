@@ -6,7 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { Platform, Share } from 'react-native';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type {
   MarketDataDetails,
   TokenSecurityData,

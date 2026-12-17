@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { DecodingData } from '@metamask/signature-controller';
 import { SecurityAlertResponse } from '@metamask/transaction-controller';
 import { useCallback, useEffect, useMemo, useRef } from 'react';

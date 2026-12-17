@@ -17,8 +17,7 @@ import {
   PERPS_ERROR_CODES,
   type GetSupportedPathsParams,
 } from '@metamask/perps-controller';
-import type { CaipAssetId } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { CaipAssetId, Hex } from '@metamask/utils';
 
 jest.mock('@metamask/utils', () => ({
   ...jest.requireActual('@metamask/utils'),

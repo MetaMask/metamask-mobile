@@ -1,10 +1,10 @@
 import {
   CaipAssetType,
   CaipChainId,
+  Hex,
   parseCaipAssetType,
   toCaipAssetType,
 } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
 import { EthScope } from '@metamask/keyring-api';
 import {
   formatAddressToAssetId,

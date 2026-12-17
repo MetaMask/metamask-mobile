@@ -2,7 +2,7 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../../reducers';
 import { useMemo, useCallback } from 'react';
 import { formatCardTokenBalance } from '../util/formatCardTokenBalance';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import { type ExchangeRateResponse } from '@metamask/money-account-balance-service';
 import { useQuery } from '@metamask/react-data-query';

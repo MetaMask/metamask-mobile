@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Hex } from '@metamask/byte-utils';
+import { type Hex } from '@metamask/utils';
 import {
   TransactionMeta,
   TransactionType,

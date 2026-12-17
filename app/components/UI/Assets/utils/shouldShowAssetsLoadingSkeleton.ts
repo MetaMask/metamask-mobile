@@ -1,6 +1,6 @@
 import type { AccountGroupAssets, Asset } from '@metamask/assets-controllers';
 import { toHex } from '@metamask/controller-utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { isMusdToken } from '../../Earn/constants/musd';
 
 /**

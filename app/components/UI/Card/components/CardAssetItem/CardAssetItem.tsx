@@ -1,6 +1,6 @@
 import React from 'react';
 import { TokenI } from '../../../Tokens/types';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import AssetLogo from '../../../Assets/components/AssetLogo/AssetLogo';
 import {
   BadgeNetwork,

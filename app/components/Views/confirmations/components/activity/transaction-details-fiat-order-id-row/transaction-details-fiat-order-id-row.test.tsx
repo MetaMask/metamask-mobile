@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import type { Hex } from '@metamask/byte-utils';
+import { type Hex } from '@metamask/utils';
 import {
   TransactionMeta,
   TransactionType,

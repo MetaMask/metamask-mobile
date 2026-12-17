@@ -6,8 +6,7 @@ import {
   XlmScope,
 } from '@metamask/keyring-api';
 import { BridgeToken } from '../types';
-import { CaipAssetType } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipAssetType, Hex } from '@metamask/utils';
 import { NETWORK_CHAIN_ID } from '../../../../util/networks/customNetworks';
 
 /**

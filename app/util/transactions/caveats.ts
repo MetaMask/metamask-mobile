@@ -2,7 +2,7 @@ import { toHex } from '@metamask/controller-utils';
 import { Messenger } from '@metamask/messenger';
 import { RemoteFeatureFlagControllerGetStateAction } from '@metamask/remote-feature-flag-controller';
 import { TransactionMeta } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import {
   Caveat,
   DeleGatorEnvironment,

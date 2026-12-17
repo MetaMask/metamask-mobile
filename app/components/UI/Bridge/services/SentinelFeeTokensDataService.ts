@@ -5,7 +5,7 @@ import {
   type DataServiceInvalidateQueriesAction,
 } from '@metamask/base-data-service';
 import type { Messenger } from '@metamask/messenger';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import { store } from '../../../../store';
 import { selectSentinelFeeTokensCacheTtlMs } from '../../../../selectors/bridge/featureFlags';
 import {

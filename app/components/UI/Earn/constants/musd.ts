@@ -8,7 +8,7 @@
 
 import { MUSD_TOKEN as MUSD_TOKEN_BASE } from '@metamask/money-account-utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import MusdIcon from '../../../../images/musd-icon-2x.png';
 
 export {

@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux';
 import { useMemo } from 'react';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { selectTokensBalances } from '../../../../selectors/tokenBalancesController';
 import { MUSD_DECIMALS, MUSD_TOKEN_ADDRESS_BY_CHAIN } from '../constants/musd';
 import { toChecksumAddress } from '../../../../util/address';

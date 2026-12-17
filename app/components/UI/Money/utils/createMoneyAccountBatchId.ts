@@ -1,4 +1,4 @@
-import { bytesToHex, type Hex } from '@metamask/byte-utils';
+import { bytesToHex, type Hex } from '@metamask/utils';
 import { v4 as uuidv4, parse as uuidParse } from 'uuid';
 
 /**

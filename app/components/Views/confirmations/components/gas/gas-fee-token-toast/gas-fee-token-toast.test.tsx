@@ -1,7 +1,7 @@
 import React from 'react';
 import { toast } from '@metamask/design-system-react-native';
 import { NATIVE_TOKEN_ADDRESS } from '../../../constants/tokens';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 import {
   useGasFeeToken,

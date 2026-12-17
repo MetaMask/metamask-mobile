@@ -1,9 +1,9 @@
 import type {
+  Json,
   JsonRpcParams,
   JsonRpcRequest,
   PendingJsonRpcResponse,
 } from '@metamask/utils';
-import type { Json } from '@metamask/type-utils';
 import { trace, TraceName, TraceContext } from '../../util/trace';
 
 export const MESSAGE_TYPE = {

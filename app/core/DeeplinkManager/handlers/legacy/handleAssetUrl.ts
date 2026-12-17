@@ -1,11 +1,11 @@
 import {
   CaipAssetType,
   CaipChainId,
+  Hex,
   KnownCaipNamespace,
   isCaipAssetType,
   parseCaipAssetType,
 } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
 import { formatChainIdToHex } from '@metamask/bridge-controller';
 import { fetchAssetMetadata } from '../../../../components/UI/Bridge/hooks/useAssetMetadata/utils';
 import { TokenI } from '../../../../components/UI/Tokens/types';

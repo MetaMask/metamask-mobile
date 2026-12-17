@@ -4,11 +4,12 @@ import { type PendingTokenMetadata } from '@metamask/assets-controller';
 import {
   getChecksumAddress,
   isCaipChainId,
+  isStrictHexString,
   parseCaipAssetType,
   type CaipAssetType,
   type CaipChainId,
+  type Hex,
 } from '@metamask/utils';
-import { isStrictHexString, type Hex } from '@metamask/byte-utils';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';

@@ -21,7 +21,7 @@ import {
   selectEarnTradeMenuRowRedesignEnabled,
 } from '.';
 import mockedEngine from '../../../../../core/__mocks__/MockedEngine';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import {
   mockedState,
   mockedEmptyFlagsState,

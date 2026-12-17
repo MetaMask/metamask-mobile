@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { accountSupports7702 } from '../transactions/account-supports-7702';
 import { NetworkController } from '@metamask/network-controller';
 import { KeyringController } from '@metamask/keyring-controller';

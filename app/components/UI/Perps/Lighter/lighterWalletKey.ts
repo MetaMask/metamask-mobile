@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type { LighterCreateClientParams } from '@metamask/perps-controller';
 import { KeyringTypes } from '@metamask/keyring-controller';
 import { assertLighterClientParameters } from './lighterRegistration';

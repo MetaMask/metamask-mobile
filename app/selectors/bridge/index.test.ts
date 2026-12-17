@@ -55,7 +55,7 @@ import {
   selectValidDestInternalAccountIds,
 } from './';
 import { BridgeToken } from '../../components/UI/Bridge/types';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { RootState } from '../../reducers';
 import {
   evmAccountAddress,

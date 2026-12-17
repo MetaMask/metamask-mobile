@@ -48,8 +48,7 @@ import AccountAction from '../AccountAction';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { ExtendedNetwork } from '../Settings/NetworksSettings/NetworkSettings/CustomNetworkView/CustomNetwork.types';
 import { isNetworkUiRedesignEnabled } from '../../../util/networks/isNetworkUiRedesignEnabled';
-import { CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipChainId, Hex } from '@metamask/utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { useNetworkInfo } from '../../../selectors/selectedNetworkController';
 import type { NetworkConfiguration } from '@metamask/network-controller';

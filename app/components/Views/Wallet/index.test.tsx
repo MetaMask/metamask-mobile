@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 
 let mockSearchPasteTreatment = false;
 let mockShowPrivacyToast = false;

@@ -4,8 +4,7 @@ import { isNonEvmChainId } from '../../core/Multichain/utils';
 import { getAllowedSmartTransactionsChainIds } from '../../constants/smartTransactions';
 import { selectSmartTransactionsOptInStatus } from '../../selectors/preferencesController';
 import { useRefreshSmartTransactionsLiveness } from './useRefreshSmartTransactionsLiveness';
-import { CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex, CaipChainId } from '@metamask/utils';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn((selector) => selector()),

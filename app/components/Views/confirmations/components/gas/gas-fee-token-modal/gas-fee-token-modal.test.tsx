@@ -14,7 +14,7 @@ import {
   useSelectedGasFeeToken,
 } from '../../../hooks/gas/useGasFeeToken';
 import useNetworkInfo from '../../../hooks/useNetworkInfo';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 jest.mock('../../../../../../util/transaction-controller');

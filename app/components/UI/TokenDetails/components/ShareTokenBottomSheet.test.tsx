@@ -5,7 +5,7 @@ import type {
   MarketDataDetails,
   TokenSecurityData,
 } from '@metamask/assets-controllers';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { strings } from '../../../../../locales/i18n';
 import ShareTokenBottomSheet, {
   type ShareTokenBottomSheetProps,

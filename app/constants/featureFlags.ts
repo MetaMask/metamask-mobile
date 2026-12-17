@@ -1,4 +1,4 @@
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 
 /**
  * Build-time rollout flag for consolidated Basic Functionality. Remote flags

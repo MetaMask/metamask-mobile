@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../../../reducers';
 import { selectErc20MetadataLookup } from '../../../../../selectors/assets/assets-controller';

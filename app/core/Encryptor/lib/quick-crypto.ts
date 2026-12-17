@@ -1,5 +1,5 @@
 import Crypto from 'react-native-quick-crypto';
-import { bytesToHex, remove0x } from '@metamask/byte-utils';
+import { bytesToHex, remove0x } from '@metamask/utils';
 import { EncryptionLibrary, KeyDerivationOptions } from './../types';
 import { getRandomBytes } from '../bytes';
 import { KDF_ALGORITHM } from '../constants';

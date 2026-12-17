@@ -1,7 +1,6 @@
 import { toHex, isEqualCaseInsensitive } from '@metamask/controller-utils';
 import { isNonEvmChainId } from '../../../../core/Multichain/utils';
-import { Hex } from '@metamask/byte-utils';
-import { Json } from '@metamask/type-utils';
+import { Hex, Json } from '@metamask/utils';
 import { TransactionMeta } from '@metamask/transaction-controller';
 import { TransactionPayQuote } from '@metamask/transaction-pay-controller';
 import type { DeepSnakeCaseKeys } from './analytics.types';

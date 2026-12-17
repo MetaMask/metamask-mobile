@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import type { Hex } from '@metamask/byte-utils';
+import { type Hex } from '@metamask/utils';
 import {
   TransactionType,
   hasTransactionType,

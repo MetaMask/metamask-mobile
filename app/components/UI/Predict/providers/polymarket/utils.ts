@@ -2,7 +2,7 @@ import { SignTypedDataVersion } from '@metamask/keyring-controller';
 import { query } from '@metamask/controller-utils';
 import { hmacSha256 } from '@metamask/cryptography/hmac';
 import EthQuery from '@metamask/eth-query';
-import { Hex, numberToHex, stringToBytes } from '@metamask/byte-utils';
+import { Hex, numberToHex, stringToBytes } from '@metamask/utils';
 import { ethers } from 'ethers';
 import { Interface } from 'ethers/lib/utils';
 import { captureMessage } from '@sentry/react-native';

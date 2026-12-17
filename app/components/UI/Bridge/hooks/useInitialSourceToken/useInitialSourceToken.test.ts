@@ -11,7 +11,7 @@ import {
 import { selectEvmNetworkConfigurationsByChainId } from '../../../../../selectors/networkController';
 import { useNetworkInfo } from '../../../../../selectors/selectedNetworkController';
 import { useSwitchNetworks } from '../../../../Views/NetworkSelector/useSwitchNetworks';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { constants } from 'ethers';
 import { getNativeAssetForChainId } from '@metamask/bridge-controller';
 

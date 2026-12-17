@@ -9,8 +9,7 @@ import {
   ButtonSize,
   ButtonVariant,
 } from '@metamask/design-system-react-native';
-import { CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipChainId, Hex } from '@metamask/utils';
 import Keypad from '../../../../Base/Keypad';
 import { InputStepper } from '../InputStepper';
 import { customSlippageModalStyles } from './styles';

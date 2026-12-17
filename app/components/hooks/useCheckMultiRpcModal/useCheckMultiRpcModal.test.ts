@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import useCheckMultiRpcModal from './useCheckMultiRpcModal';
 import { setMultiRpcMigrationModalOpen } from '../../../actions/security';
 import Routes from '../../../constants/navigation/Routes';
-import { isObject } from '@metamask/type-utils';
+import { isObject } from '@metamask/utils';
 import { selectShowMultiRpcModal } from '../../../selectors/preferencesController';
 import { selectEvmNetworkConfigurationsByChainId } from '../../../selectors/networkController';
 
@@ -18,7 +18,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
 }));
 
-jest.mock('@metamask/type-utils', () => ({
+jest.mock('@metamask/utils', () => ({
   isObject: jest.fn(),
 }));
 

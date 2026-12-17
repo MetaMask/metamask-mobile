@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import type { GroupedDeFiPositions } from '@metamask/assets-controllers';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { selectDefiPositionsByChainIds } from '../../../../../../selectors/defiPositionsController';
 import { selectDeFiPositionsSectionEnabled } from '../../../../../../selectors/deFiPositionsSectionEnabled';
 import type { RootState } from '../../../../../../reducers';

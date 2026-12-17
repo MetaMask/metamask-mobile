@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { BigNumber } from 'bignumber.js';
-import { parseCaipChainId, CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { parseCaipChainId, Hex, CaipChainId } from '@metamask/utils';
 import { BtcScope, SolScope } from '@metamask/keyring-api';
 import { isTestNet } from '../../../../../util/networks';
 import { AssetType } from '../../types/token';

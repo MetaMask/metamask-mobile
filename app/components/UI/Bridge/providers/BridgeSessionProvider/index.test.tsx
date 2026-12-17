@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { Provider } from 'react-redux';
 import { act, render, renderHook } from '@testing-library/react-native';
 import { FeatureId } from '@metamask/bridge-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 import configureStore from '../../../../../util/test/configureStore';
 import { evmAccountAddress, initialState } from '../../_mocks_/initialState';

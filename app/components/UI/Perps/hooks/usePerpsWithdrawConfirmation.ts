@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import type { PerpsProviderType } from '@metamask/perps-controller';
 import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';

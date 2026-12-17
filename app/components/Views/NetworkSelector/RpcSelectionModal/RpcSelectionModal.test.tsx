@@ -17,7 +17,7 @@ import {
   selectNetworkConfigurations,
 } from '../../../../selectors/networkController';
 import { NETWORK_CHAIN_ID } from '../../../../util/networks/customNetworks';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import Routes from '../../../../constants/navigation/Routes';
 
 const mockNavigate = jest.fn();

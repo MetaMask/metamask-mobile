@@ -6,7 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
 import type { SocialService } from '@metamask/social-controllers';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import type { Position } from '@metamask/perps-controller';
 import type { RootState } from '../../../../reducers';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';

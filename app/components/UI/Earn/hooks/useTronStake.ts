@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { TrxScope } from '@metamask/keyring-api';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import Logger from '../../../../util/Logger';
 import type { CaipAssetType } from '@metamask/snaps-sdk';

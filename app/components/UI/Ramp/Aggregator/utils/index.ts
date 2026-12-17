@@ -20,11 +20,11 @@ import { getIntlNumberFormatter } from '../../../../../util/intl';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
   CaipChainId,
+  Hex,
   isCaipChainId,
   KnownCaipNamespace,
   parseCaipChainId,
 } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
 import { toHex } from '@metamask/controller-utils';
 import Logger from '../../../../../util/Logger';
 

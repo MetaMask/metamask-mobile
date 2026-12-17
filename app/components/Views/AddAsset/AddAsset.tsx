@@ -14,7 +14,7 @@ import { ImportTokenViewSelectorsIDs } from './ImportAssetView.testIds';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useParams } from '../../../util/navigation/navUtils';
 import { BottomSheetRef } from '../../../component-library/components/BottomSheets/BottomSheet';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import { useNetworkEnablement } from '../../hooks/useNetworkEnablement/useNetworkEnablement';
 import NetworkListBottomSheet from './components/NetworkListBottomSheet/NetworkListBottomSheet';

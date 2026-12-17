@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { selectAccountsByChainId } from '../../../../selectors/accountTrackerController';
 import { useAccountNativeBalance } from './useAccountNativeBalance';
 

@@ -3,7 +3,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import Engine from '../../../../core/Engine';
 import { waitForMembershipTopUp } from './waitForMembershipTopUp';
 

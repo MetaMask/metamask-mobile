@@ -11,7 +11,7 @@ import PPOMUtil, {
 // eslint-disable-next-line import-x/no-namespace
 import * as securityAlertAPI from './security-alerts-api';
 import { isBlockaidFeatureEnabled } from '../../util/blockaid';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import {
   NetworkClientType,
   RpcEndpointType,

@@ -20,7 +20,7 @@ jest.mock('../protocol/orderCodec', () => ({
   encodeWrap: jest.fn(() => '0xwrap'),
 }));
 
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type { Signer } from '../../types';
 import { POLYMARKET_V2_PROTOCOL } from '../protocol/definitions';
 import { encodeWrap } from '../protocol/orderCodec';

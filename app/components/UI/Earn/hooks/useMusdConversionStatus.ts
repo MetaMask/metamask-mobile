@@ -3,7 +3,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useCallback, useEffect, useRef } from 'react';
 import Engine from '../../../../core/Engine';
 import { selectSingleTokenByAddressAndChainId } from '../../../../selectors/tokensController';

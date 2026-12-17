@@ -1,8 +1,7 @@
 import type { BridgeHistoryItem } from '@metamask/bridge-status-controller';
 import type { Formatters } from '@metamask/client-utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { KnownCaipNamespace } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import { KnownCaipNamespace, type Hex } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../locales/i18n';
 import { NETWORK_TO_SHORT_NETWORK_NAME_MAP } from '../../../constants/bridge';

@@ -3,7 +3,7 @@ import {
   DiscountType,
   QuoteResponse,
 } from '@metamask/bridge-controller';
-import { isNullOrUndefined } from '@metamask/type-utils';
+import { isNullOrUndefined } from '@metamask/utils';
 import { useMemo } from 'react';
 import { strings } from '../../../../../locales/i18n';
 

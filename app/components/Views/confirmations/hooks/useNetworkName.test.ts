@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useNetworkName } from './useNetworkName';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
 import { merge } from 'lodash';

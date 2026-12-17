@@ -1,4 +1,4 @@
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import { handleMoney } from '../handleMoney';
 import NavigationService from '../../../../NavigationService';
 import ReduxService from '../../../../redux';

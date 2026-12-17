@@ -7,7 +7,7 @@ import {
 import { safeToChecksumAddress } from '../../../../util/address';
 import { TOKEN_BALANCE_LOADING, TOKEN_RATE_UNDEFINED } from '../constants';
 import { TokenI } from '../types';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 export const deriveBalanceFromAssetMarketDetails = (
   asset: TokenI,

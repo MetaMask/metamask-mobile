@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 import { GasFeeToken, TransactionMeta } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { act } from '@testing-library/react-native';
 
 import { useAutomaticGasFeeTokenSelect } from './useAutomaticGasFeeTokenSelect';

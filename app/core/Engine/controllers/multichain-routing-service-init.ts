@@ -5,7 +5,7 @@ import {
 } from '@metamask/snaps-controllers';
 import { MultichainRoutingServiceInitMessenger } from '../messengers/multichain-routing-service-messenger';
 import { isSnapKeyring } from '@metamask/eth-snap-keyring/v2';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import { v4 as uuid } from 'uuid';
 
 type WithSnapKeyringFn = ConstructorParameters<

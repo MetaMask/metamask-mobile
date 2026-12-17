@@ -5,7 +5,7 @@ import {
   type TransactionMeta,
   type TransactionParams,
 } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type { PredictDepositTransferMode } from '../../config/depositEnvironment';
 import type { PredictAmount, PredictHex } from '../../types';
 import { encodeUsdcTransfer, toUsdcBaseUnits } from './usdcTransfer';

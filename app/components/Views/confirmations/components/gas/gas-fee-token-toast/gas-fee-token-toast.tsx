@@ -7,7 +7,7 @@ import {
   toast,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { NATIVE_TOKEN_ADDRESS } from '../../../constants/tokens';
 import {
   useGasFeeToken,

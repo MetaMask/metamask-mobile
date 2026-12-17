@@ -1,10 +1,11 @@
 import {
   CaipChainId,
   KnownCaipNamespace,
+  hexToNumber,
   isCaipChainId,
+  isStrictHexString,
   toCaipChainId,
 } from '@metamask/utils';
-import { hexToNumber, isStrictHexString } from '@metamask/byte-utils';
 import type { PromotedChain } from '../../../../selectors/featureFlagController/swapsChainValueOrderOverride';
 
 export interface ChainRankingEntry {

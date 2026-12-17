@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
-import { Hex, isHexString } from '@metamask/byte-utils';
+import { Hex, isHexString } from '@metamask/utils';
 import { NetworkStatus } from '@metamask/network-controller';
 
 import { strings } from '../../../../../../../locales/i18n';

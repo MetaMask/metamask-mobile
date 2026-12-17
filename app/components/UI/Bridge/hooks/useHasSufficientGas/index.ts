@@ -8,8 +8,7 @@ import {
 } from '@metamask/bridge-controller';
 import { useLatestBalance } from '../useLatestBalance';
 import { ethers } from 'ethers';
-import { CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipChainId, Hex } from '@metamask/utils';
 import { getNativeSourceToken } from '../../utils/tokenUtils';
 import { BigNumber } from 'bignumber.js';
 import { isNumberValue } from '../../../../../util/number/bigint';

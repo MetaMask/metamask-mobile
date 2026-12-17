@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { formatUnits } from 'ethers/lib/utils';
 import {
   isNonEvmChainId,

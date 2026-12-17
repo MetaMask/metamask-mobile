@@ -6,7 +6,7 @@ import {
   NetworkStatus,
   RpcEndpointType,
 } from '@metamask/network-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { v4 as uuidv4 } from 'uuid';
 
 export const mockNetworkState = (

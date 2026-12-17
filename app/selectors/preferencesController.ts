@@ -1,6 +1,6 @@
 import { createSelector } from 'reselect';
 import { PreferencesState } from '@metamask/preferences-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { RootState } from '../reducers';
 import { selectEvmChainId } from './networkController';
 import { createDeepEqualSelector } from './util';

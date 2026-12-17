@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import React from 'react';
 import { View } from 'react-native';
 import { useSelector } from 'react-redux';

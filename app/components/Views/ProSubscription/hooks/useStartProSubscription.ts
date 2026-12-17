@@ -11,9 +11,12 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { isValidHexAddress } from '@metamask/utils';
-import { isStrictHexString, type Hex } from '@metamask/byte-utils';
-import type { Json } from '@metamask/type-utils';
+import {
+  isStrictHexString,
+  isValidHexAddress,
+  type Hex,
+  type Json,
+} from '@metamask/utils';
 import { v1 as random } from 'uuid';
 import { requestCardOrangePremiumApproval } from '../../../UI/Card/util/requestCardOrangePremiumApproval';
 import Engine from '../../../../core/Engine';

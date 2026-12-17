@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Box } from '@metamask/design-system-react-native';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import Routes from '../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { selectErc20MetadataLookup } from '../../../selectors/assets/assets-controller';

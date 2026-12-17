@@ -1,5 +1,5 @@
 import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { merge } from 'lodash';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import {

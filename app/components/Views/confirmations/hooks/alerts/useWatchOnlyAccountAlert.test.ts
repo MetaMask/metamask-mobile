@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { strings } from '../../../../../../locales/i18n';
 import { AlertKeys } from '../../constants/alerts';
 import { Severity } from '../../types/alerts';

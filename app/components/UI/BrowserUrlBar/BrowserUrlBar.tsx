@@ -42,7 +42,7 @@ import URLParse from 'url-parse';
 import ButtonIcon, {
   ButtonIconSizes,
 } from '../../../component-library/components/Buttons/ButtonIcon';
-import { hasProperty } from '@metamask/type-utils';
+import { hasProperty } from '@metamask/utils';
 import TabCountIcon from '../Tabs/TabCountIcon';
 import { Text } from '@metamask/design-system-react-native';
 

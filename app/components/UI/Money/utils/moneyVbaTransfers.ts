@@ -1,7 +1,7 @@
 import BigNumber from 'bignumber.js';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import type { VbaTransfer } from '@metamask/money-account-api-data-service';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { areAddressesEqual } from '../../../../util/address';
 import { MUSD_DECIMALS, MUSD_TOKEN_ADDRESS } from '../../Earn/constants/musd';
 import type {

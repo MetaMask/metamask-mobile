@@ -1,5 +1,5 @@
 import type { CanonicalMoneyAccountBalanceResponse } from '@metamask/money-account-balance-service';
-import { isStrictHexString } from '@metamask/byte-utils';
+import { isStrictHexString } from '@metamask/utils';
 import Engine from '../../../../core/Engine';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import {

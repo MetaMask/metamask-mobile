@@ -1,5 +1,9 @@
-import { CaipAssetType, CaipChainId, isCaipAssetType } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import {
+  CaipAssetType,
+  CaipChainId,
+  Hex,
+  isCaipAssetType,
+} from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { fetchAssetMetadata, getAssetImageUrl } from './utils';
 import { useAsyncResult } from '../../../../hooks/useAsyncResult';

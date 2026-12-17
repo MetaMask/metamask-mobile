@@ -13,7 +13,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { SmartTransaction } from '@metamask/smart-transactions-controller';
 import { isMusdOnMoneyAccountChain } from '@metamask/money-account-utils';
 import { areAddressesEqual } from '../util/address';

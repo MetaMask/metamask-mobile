@@ -17,7 +17,7 @@ import {
   WALLET_SNAP_PERMISSION_KEY,
   stripSnapPrefix,
 } from '@metamask/snaps-utils';
-import { isObject } from '@metamask/type-utils';
+import { isObject } from '@metamask/utils';
 import { PermissionConstraint } from '@metamask/permission-controller';
 import { providerErrors, serializeError } from '@metamask/rpc-errors';
 import { RootState } from '../../../reducers';

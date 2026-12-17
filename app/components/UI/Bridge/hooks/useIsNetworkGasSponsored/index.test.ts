@@ -1,7 +1,7 @@
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useIsNetworkGasSponsored } from './index';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../../selectors/featureFlagController/gasFeesSponsored';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 jest.mock('../../../../../selectors/featureFlagController/gasFeesSponsored');
 

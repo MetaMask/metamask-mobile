@@ -13,7 +13,7 @@ import {
   BRIDGE_MM_FEE_RATE,
   DiscountType,
 } from '@metamask/bridge-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { isHardwareAccount } from '../../../../../../util/address';
 import { mockUseBridgeQuoteData } from '../../../_mocks_/useBridgeQuoteData.mock';
 import { useBridgeQuoteDataContext } from '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';

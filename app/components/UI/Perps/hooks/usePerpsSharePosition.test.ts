@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import type { Position } from '@metamask/perps-controller';
 import type { Position as SocialPosition } from '@metamask/social-controllers';
 import { getDefaultProfileControllerState } from '@metamask/profile-controller';

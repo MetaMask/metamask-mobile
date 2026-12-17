@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, screen } from '@testing-library/react-native';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import ContentfulRichText, { documentToPlainText } from './ContentfulRichText';
 import Routes from '../../../../../constants/navigation/Routes';
 

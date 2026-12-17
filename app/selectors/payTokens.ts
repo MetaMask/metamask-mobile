@@ -4,8 +4,8 @@ import {
   KnownCaipNamespace,
   parseCaipAssetType,
   type CaipAssetType,
+  type Hex,
 } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
 import { createSelector } from 'reselect';
 import type { RootState } from '../reducers';
 import { selectAssetsControllerStateForBalances } from './assets/assets-controller';

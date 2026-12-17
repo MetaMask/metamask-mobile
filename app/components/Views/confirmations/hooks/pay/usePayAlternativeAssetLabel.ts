@@ -3,10 +3,10 @@ import { useSelector } from 'react-redux';
 import {
   CaipAssetType,
   CaipChainId,
+  Hex,
   KnownCaipNamespace,
   parseCaipAssetType,
 } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
 import { toHex } from '@metamask/controller-utils';
 import { RootState } from '../../../../../reducers';
 import { selectSingleTokenByAddressAndChainId } from '../../../../../selectors/tokensController';

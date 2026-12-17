@@ -1,6 +1,6 @@
 import { type FeatureFlags } from '@metamask/remote-feature-flag-controller';
 import { TransactionMeta } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { getDeleGatorEnvironment, type Caveat } from '../../core/Delegation';
 import { timestampBuilder } from '../../core/Delegation/caveatBuilder/timestampBuilder';
 import {

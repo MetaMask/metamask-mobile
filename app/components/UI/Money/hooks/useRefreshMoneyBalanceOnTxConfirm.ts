@@ -2,7 +2,7 @@ import {
   TransactionMeta,
   TransactionStatus,
 } from '@metamask/transaction-controller';
-import { hexToNumber, isStrictHexString } from '@metamask/byte-utils';
+import { hexToNumber, isStrictHexString } from '@metamask/utils';
 import { useEffect } from 'react';
 import type { CanonicalMoneyAccountBalanceResponse } from '@metamask/money-account-balance-service';
 import Engine from '../../../../core/Engine';

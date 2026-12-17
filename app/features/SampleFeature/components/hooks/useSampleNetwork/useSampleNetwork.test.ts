@@ -13,7 +13,7 @@ import {
   selectNetworkConfigurations,
 } from '../../../../../selectors/networkController';
 import { ImageSourcePropType } from 'react-native';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),

@@ -1,5 +1,5 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { act } from '@testing-library/react-hooks';
 import BN4 from 'bnjs4';
 import { RootState } from '../../../../reducers';

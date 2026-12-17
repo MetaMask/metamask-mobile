@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useDispatch } from 'react-redux';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import EarnMusdConversionEducationView from './index';
 import {
   setMusdConversionEducationSeen,

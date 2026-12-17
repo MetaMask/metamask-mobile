@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { AddressBookControllerState } from '@metamask/address-book-controller';
 import type { InternalAccount } from '@metamask/keyring-internal-api';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { validateAddressOrENS } from '../../../../../util/address';
 
 export type ValidationResult = Awaited<ReturnType<typeof validateAddressOrENS>>;

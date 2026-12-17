@@ -5,7 +5,7 @@ import {
 } from '@metamask/transaction-controller';
 import { SignMessenger, getDelegationTransaction } from './delegation';
 import { MOCK_ANY_NAMESPACE, Messenger } from '@metamask/messenger';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { type FeatureFlags } from '@metamask/remote-feature-flag-controller';
 import { getDeleGatorEnvironment, type Caveat } from '../../core/Delegation';
 import { timestampBuilder } from '../../core/Delegation/caveatBuilder/timestampBuilder';

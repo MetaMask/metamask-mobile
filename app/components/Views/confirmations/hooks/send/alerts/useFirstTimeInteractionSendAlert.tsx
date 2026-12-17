@@ -7,7 +7,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { InternalAccount } from '@metamask/keyring-internal-api';
-import { Hex, hexToNumber } from '@metamask/byte-utils';
+import { Hex, hexToNumber } from '@metamask/utils';
 import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 

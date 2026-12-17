@@ -1,7 +1,7 @@
 import { useSelector } from 'react-redux';
 import { UseDisplayNameRequest } from './useDisplayName';
 import { selectAllNftContracts } from '../../../selectors/nftController';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { NameType } from '../../UI/Name/Name.types';
 
 export const useWatchedNFTNames = (

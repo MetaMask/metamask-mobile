@@ -4,7 +4,7 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import NFTView from './NFTView';
 import Routes from '../../../../../constants/navigation/Routes';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import {
   MultichainNetworkConfiguration,
   SupportedCaipChainId,

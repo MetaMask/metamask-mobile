@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useEffect, useState } from 'react';
 
 import { strings } from '../../../../../../../locales/i18n';

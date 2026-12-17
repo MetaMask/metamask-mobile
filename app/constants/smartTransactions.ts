@@ -1,6 +1,6 @@
 import { isProduction } from '../util/environment';
 import { NETWORKS_CHAIN_ID } from './network';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import Device from '../util/device';
 import { getVersion } from 'react-native-device-info';
 

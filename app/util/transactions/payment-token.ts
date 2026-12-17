@@ -5,13 +5,14 @@ import { toChecksumHexAddress } from '@metamask/controller-utils';
 import type { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
 import {
   KnownCaipNamespace,
+  numberToHex,
   parseCaipAssetType,
   toCaipAssetType,
   toCaipChainId,
   type CaipAssetType,
   type CaipChainId,
+  type Hex,
 } from '@metamask/utils';
-import { numberToHex, type Hex } from '@metamask/byte-utils';
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 

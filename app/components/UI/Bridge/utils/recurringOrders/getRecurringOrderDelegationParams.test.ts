@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { getDelegatorAccountId } from '../../api/limitOrders/getDelegations/utils';
 import { getRecurringOrderDelegationParams } from './getRecurringOrderDelegationParams';
 

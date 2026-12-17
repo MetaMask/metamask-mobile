@@ -1,6 +1,5 @@
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import { parseCaipAssetType } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import { parseCaipAssetType, type Hex } from '@metamask/utils';
 import { zeroAddress } from 'ethereumjs-util';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { TokenI } from '../../Tokens/types';

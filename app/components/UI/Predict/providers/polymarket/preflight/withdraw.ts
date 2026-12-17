@@ -1,5 +1,5 @@
 import { TransactionType } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type { Signer } from '../../types';
 import {
   POLYMARKET_V2_PROTOCOL,

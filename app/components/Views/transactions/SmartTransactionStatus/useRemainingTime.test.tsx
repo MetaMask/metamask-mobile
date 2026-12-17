@@ -2,7 +2,7 @@ import React from 'react';
 import { renderHook, act } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import useRemainingTime, {
   FALLBACK_STX_ESTIMATED_DEADLINE_SEC,
   FALLBACK_STX_MAX_DEADLINE_SEC,

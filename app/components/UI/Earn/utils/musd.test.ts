@@ -1,6 +1,6 @@
 import { TransactionType } from '@metamask/transaction-controller';
 import { BigNumber } from 'bignumber.js';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import {
   isMusdClaimForCurrentView,
   convertMusdClaimAmount,

@@ -3,7 +3,7 @@ import {
   SimulationTokenBalanceChange,
   SimulationTokenStandard,
 } from '@metamask/transaction-controller';
-import { add0x, Hex } from '@metamask/byte-utils';
+import { add0x, Hex } from '@metamask/utils';
 import { toHex } from '@metamask/controller-utils';
 import { useMemo } from 'react';
 

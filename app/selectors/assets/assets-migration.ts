@@ -15,11 +15,12 @@ import {
 import { isEvmAccountType } from '@metamask/keyring-api';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import {
+  bigIntToHex,
   CaipAssetType,
+  Hex,
   KnownCaipNamespace,
   parseCaipAssetType,
 } from '@metamask/utils';
-import { bigIntToHex, Hex } from '@metamask/byte-utils';
 import { decimalToPrefixedHex } from '../../util/conversions';
 import {
   AssetsControllerState,

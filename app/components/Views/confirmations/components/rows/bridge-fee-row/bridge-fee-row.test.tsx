@@ -22,7 +22,7 @@ import {
 } from '../../../hooks/pay/useTransactionPayData';
 import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
-import { Json } from '@metamask/type-utils';
+import { Json } from '@metamask/utils';
 import { TokenIcon, TokenIconVariant } from '../../token-icon';
 
 jest.mock('../../../hooks/pay/useTransactionPayData');

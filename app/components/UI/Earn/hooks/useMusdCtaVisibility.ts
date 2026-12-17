@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { add0x, Hex } from '@metamask/byte-utils';
+import { add0x, Hex } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { useMusdBalance } from './useMusdBalance';
 import {

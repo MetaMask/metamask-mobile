@@ -2,11 +2,11 @@ import NavigationService from '../../../NavigationService';
 import {
   CaipAssetType,
   CaipChainId,
+  Hex,
   isCaipAssetType,
   isCaipChainId,
   parseCaipAssetType,
 } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
 import { RpcEndpointType } from '@metamask/network-controller';
 import {
   BridgeToken,

@@ -4,7 +4,7 @@ import {
   USDC_SYMBOL,
 } from '@metamask/perps-controller/constants/hyperLiquidConfig';
 import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 export const PERPS_CURRENCY = 'usd';
 export const PERPS_MINIMUM_DEPOSIT = 0.01;

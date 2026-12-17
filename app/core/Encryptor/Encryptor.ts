@@ -1,4 +1,4 @@
-import { hasProperty, isPlainObject, Json } from '@metamask/type-utils';
+import { hasProperty, isPlainObject, Json } from '@metamask/utils';
 import type { Encryptor as KeyringControllerEncryptor } from '@metamask/keyring-controller';
 import {
   SALT_BYTES_COUNT,

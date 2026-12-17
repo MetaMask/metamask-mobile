@@ -8,7 +8,7 @@ import React, {
 import { RefreshControl, ScrollViewProps, View } from 'react-native';
 import { strings } from '../../../../locales/i18n';
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import {
   selectDeFiPositionsByAddress,
   selectDefiPositionsByEnabledNetworks,

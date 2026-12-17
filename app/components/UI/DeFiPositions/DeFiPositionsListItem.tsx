@@ -9,7 +9,7 @@ import SensitiveText, {
 } from '../../../component-library/components/Texts/SensitiveText';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { GroupedDeFiPositions } from '@metamask/assets-controllers';
 import {
   AvatarSize,

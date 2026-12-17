@@ -1,7 +1,7 @@
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useTokenBalanceInUsd } from '.';
 import { createBridgeTestState } from '../../testUtils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { SolScope } from '@metamask/keyring-api';
 import {
   ethChainId,

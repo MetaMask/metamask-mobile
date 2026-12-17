@@ -1,5 +1,5 @@
 import { encodePacked } from '@metamask/abi-utils';
-import { Hex, bytesToHex } from '@metamask/byte-utils';
+import { Hex, bytesToHex } from '@metamask/utils';
 import { Caveat } from '../caveat';
 import { DeleGatorEnvironment } from '../environment';
 import { isAddress, isHex } from '../utils';

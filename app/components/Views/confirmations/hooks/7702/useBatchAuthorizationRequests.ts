@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { MultichainNetworkConfiguration } from '@metamask/multichain-network-controller';
 import {
   TransactionMeta,

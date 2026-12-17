@@ -14,8 +14,7 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { bytesToHex, Hex } from '@metamask/byte-utils';
-import type { Json } from '@metamask/type-utils';
+import { bytesToHex, Hex, type Json } from '@metamask/utils';
 import { parse as uuidParse, v4 as uuidv4 } from 'uuid';
 import type {
   ClaimDto,

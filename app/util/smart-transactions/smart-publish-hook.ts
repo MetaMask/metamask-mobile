@@ -19,7 +19,7 @@ import Logger from '../Logger';
 import { decimalToHex } from '../conversions';
 import { RAMPS_SEND } from '../../components/UI/Ramp/Aggregator/constants';
 import { Messenger } from '@metamask/messenger';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { getTransactionById, isLegacyTransaction } from '../transactions';
 import {
   getClientForTransactionMetadata,

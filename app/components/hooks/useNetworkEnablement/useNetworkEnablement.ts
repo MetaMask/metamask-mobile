@@ -3,10 +3,11 @@ import { useSelector } from 'react-redux';
 import {
   parseCaipChainId,
   CaipChainId,
+  Hex,
   KnownCaipNamespace,
   toCaipChainId,
+  isHexString,
 } from '@metamask/utils';
-import { Hex, isHexString } from '@metamask/byte-utils';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import { toHex } from '@metamask/controller-utils';
 import Engine from '../../../core/Engine';

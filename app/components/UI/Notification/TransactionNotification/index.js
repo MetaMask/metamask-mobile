@@ -3,7 +3,7 @@ import { connect, useStore } from 'react-redux';
 import PropTypes from 'prop-types';
 import { useNavigation } from '@react-navigation/native';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
-import { isStrictHexString } from '@metamask/byte-utils';
+import { isStrictHexString } from '@metamask/utils';
 import NavigationService from '../../../../core/NavigationService';
 import Routes from '../../../../constants/navigation/Routes';
 import { selectLocalActivityItemsByIdentifier } from '../../../../selectors/activity';

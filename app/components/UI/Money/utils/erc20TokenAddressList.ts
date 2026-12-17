@@ -1,5 +1,5 @@
 import { isValidAddress } from 'ethereumjs-util';
-import { bigIntToHex, isStrictHexString } from '@metamask/byte-utils';
+import { bigIntToHex, isStrictHexString } from '@metamask/utils';
 
 /**
  * Explicit EVM chain ID to ERC-20 contract-address allowlist.

@@ -1,8 +1,7 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { measureRenders } from 'reassure';
-import { CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipChainId, Hex } from '@metamask/utils';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import { BridgeToken } from '../../types';
 import { BatchSellTokenSelect } from './BatchSellTokenSelect';

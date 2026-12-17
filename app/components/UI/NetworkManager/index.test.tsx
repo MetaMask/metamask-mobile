@@ -44,9 +44,6 @@ jest.mock('@metamask/utils', () => ({
     namespace: 'eip155',
     reference: caipChainId.split(':')[1],
   }),
-}));
-
-jest.mock('@metamask/type-utils', () => ({
   hasProperty: (obj: unknown, prop: string) =>
     obj !== null && typeof obj === 'object' && prop in obj,
   isObject: (value: unknown) =>

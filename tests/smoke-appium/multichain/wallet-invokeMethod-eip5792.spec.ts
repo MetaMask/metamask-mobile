@@ -16,7 +16,7 @@ import { LocalNodeType, AnvilNodeOptions } from '../../framework/types.js';
 import { Mockttp } from 'mockttp';
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
 import { remoteFeatureEip7702 } from '../../api-mocking/mock-responses/feature-flags-mocks.js';
-import { isHexString } from '@metamask/byte-utils';
+import { isHexString } from '@metamask/utils';
 
 function buildAnvilLocalEthFixture() {
   return new FixtureBuilder()

@@ -1,7 +1,7 @@
 import '../../../../../tests/component-view/mocks';
 import { Linking } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import {
   renderAdvancedSettings,
   renderAdvancedSettingsWithBackRoute,

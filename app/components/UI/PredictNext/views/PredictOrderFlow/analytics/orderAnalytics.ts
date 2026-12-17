@@ -1,4 +1,4 @@
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { PREDICT_TRADE_FUNNEL_PROPERTIES } from '../../../analytics/sharedProperties';
 import type { PredictEventTracker } from '../../../analytics/usePredictAnalytics';

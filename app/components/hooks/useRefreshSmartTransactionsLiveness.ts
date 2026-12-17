@@ -4,8 +4,12 @@ import Engine from '../../core/Engine';
 import { getAllowedSmartTransactionsChainIds } from '../../constants/smartTransactions';
 import { isNonEvmChainId } from '../../core/Multichain/utils';
 import { selectSmartTransactionsOptInStatus } from '../../selectors/preferencesController';
-import { isCaipChainId, parseCaipChainId, CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import {
+  isCaipChainId,
+  parseCaipChainId,
+  Hex,
+  CaipChainId,
+} from '@metamask/utils';
 import { toHex } from '@metamask/controller-utils';
 
 /**

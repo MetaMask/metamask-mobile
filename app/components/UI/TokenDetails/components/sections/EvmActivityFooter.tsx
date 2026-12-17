@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectEvmNetworkConfigurationsByChainId } from '../../../../../selectors/networkController';
 import { NO_RPC_BLOCK_EXPLORER } from '../../../../../constants/network';

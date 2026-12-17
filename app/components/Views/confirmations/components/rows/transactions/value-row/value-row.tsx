@@ -1,5 +1,5 @@
 import React from 'react';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { strings } from '../../../../../../../../locales/i18n';
 import InfoRow from '../../../UI/info-row';
 import CurrencyDisplay from '../../../UI/info-row/info-value/currency-display';

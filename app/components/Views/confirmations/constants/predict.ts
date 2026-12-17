@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 export const PREDICT_CURRENCY = 'usd';
 export const PREDICT_MINIMUM_DEPOSIT = 0.01;

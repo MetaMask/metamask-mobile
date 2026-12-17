@@ -3,7 +3,7 @@ import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import NetworkSelector from './NetworkSelector';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { MultichainNetworkConfiguration } from '@metamask/multichain-network-controller';
 
 jest.mock('../../../../../util/networks', () => ({

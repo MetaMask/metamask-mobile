@@ -3,7 +3,7 @@ import { BigNumber } from 'bignumber.js';
 import { ethers } from 'ethers';
 import { useSelector } from 'react-redux';
 import type { NetworkClientId } from '@metamask/network-controller';
-import { Hex, bytesToHex } from '@metamask/byte-utils';
+import { Hex, bytesToHex } from '@metamask/utils';
 import { v4 as uuidv4, parse as uuidParse } from 'uuid';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';

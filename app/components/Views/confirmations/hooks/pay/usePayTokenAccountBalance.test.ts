@@ -1,5 +1,5 @@
 import type { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useTransactionPayToken } from './useTransactionPayToken';

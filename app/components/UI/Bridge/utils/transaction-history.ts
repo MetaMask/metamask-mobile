@@ -25,7 +25,7 @@ import {
   weiToFiatNumber,
   weiToFiat,
 } from '../../../../util/number/bigint';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { ethers } from 'ethers';
 import { toFormattedAddress } from '../../../../util/address';
 import Routes from '../../../../constants/navigation/Routes';

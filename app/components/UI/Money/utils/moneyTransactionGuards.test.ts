@@ -4,7 +4,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { StatusTypes } from '@metamask/bridge-controller';
 import {
   MUSD_TOKEN_ADDRESS,

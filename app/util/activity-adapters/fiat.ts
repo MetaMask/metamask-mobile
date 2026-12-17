@@ -11,8 +11,8 @@ import {
   isCaipAssetType,
   parseCaipAssetType,
   type CaipAssetType,
+  type Hex,
 } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
 import { NATIVE_TOKEN_ADDRESS, formatUnits } from './adapters/shims';
 import type { TokenAmount } from './types';
 

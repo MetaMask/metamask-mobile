@@ -1,9 +1,9 @@
 import {
   KnownCaipNamespace,
   type CaipChainId,
+  type Hex,
   parseCaipChainId,
 } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
 import { toHex } from '@metamask/controller-utils';
 import type { NetworkConfiguration } from '@metamask/network-controller';
 import type { MultichainNetworkConfiguration } from '@metamask/multichain-network-controller';

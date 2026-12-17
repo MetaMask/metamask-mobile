@@ -8,7 +8,7 @@ import {
   TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { merge } from 'lodash';
-import { Json } from '@metamask/type-utils';
+import { Json } from '@metamask/utils';
 
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useIsPaidByMetaMask } from './useIsPaidByMetaMask';

@@ -3,8 +3,7 @@ import {
   NftContract,
   NftControllerState,
 } from '@metamask/assets-controllers';
-import { KnownCaipNamespace } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex, KnownCaipNamespace } from '@metamask/utils';
 import { RootState } from '../reducers';
 import {
   selectAllNftContracts,

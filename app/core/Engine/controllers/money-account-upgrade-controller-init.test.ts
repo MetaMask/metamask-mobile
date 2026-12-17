@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { MoneyAccountUpgradeController } from '@metamask/money-account-upgrade-controller';
 import type { MoneyAccountVaultConfig } from '@metamask/money-account-utils';
 import { MOCK_ANY_NAMESPACE, MockAnyNamespace } from '@metamask/messenger';

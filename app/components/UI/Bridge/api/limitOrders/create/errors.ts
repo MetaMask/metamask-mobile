@@ -1,5 +1,5 @@
 import { QuoteStreamCompleteReason } from '@metamask/bridge-controller';
-import { isObject } from '@metamask/type-utils';
+import { isObject } from '@metamask/utils';
 
 /**
  * Thrown when the limit orders API rejects an order because one of its

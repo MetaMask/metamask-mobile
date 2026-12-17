@@ -1,5 +1,5 @@
 import { memoize } from 'lodash';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { AssetsContractController } from '@metamask/assets-controllers';
 import { NetworkClientId } from '@metamask/network-controller';
 import { getTokenDetails } from '../../../../util/address';

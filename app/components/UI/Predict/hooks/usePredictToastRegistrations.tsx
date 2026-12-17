@@ -5,7 +5,7 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { strings } from '../../../../../locales/i18n';
 import { navigateToTransactionDetails } from '../../../../util/navigation/navigateToTransactionDetails';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): shared activity type-filter; route-isolation backlog

@@ -39,7 +39,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { Hex, hexToNumber, numberToHex } from '@metamask/byte-utils';
+import { Hex, hexToNumber, numberToHex } from '@metamask/utils';
 import { formatUnits, Interface } from 'ethers/lib/utils';
 import performance from 'react-native-performance';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';

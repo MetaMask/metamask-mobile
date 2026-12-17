@@ -10,7 +10,7 @@ import {
   SocialService,
   type SocialServiceMessenger,
 } from '@metamask/social-controllers';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 
 type RootMessenger = Messenger<
   MockAnyNamespace,

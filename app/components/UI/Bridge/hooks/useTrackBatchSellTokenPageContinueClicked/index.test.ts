@@ -3,7 +3,7 @@ import {
   BatchSellMetricsEventName,
   BatchSellMetricsLocation,
 } from '@metamask/bridge-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 import Engine from '../../../../../core/Engine';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';

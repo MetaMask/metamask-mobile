@@ -21,7 +21,7 @@ import {
   SupportedCaipChainId,
 } from '@metamask/multichain-network-controller';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 interface NetworkSelectorProps {
   selectedNetwork: SupportedCaipChainId | Hex | null;

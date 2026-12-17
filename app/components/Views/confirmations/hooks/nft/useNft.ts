@@ -1,7 +1,7 @@
 import { useSelector } from 'react-redux';
 import { Nft } from '@metamask/assets-controllers';
 import { toHex } from '@metamask/controller-utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { selectAllNftContracts } from '../../../../../selectors/nftController';
 import { safeToChecksumAddress } from '../../../../../util/address';
 import { parseStandardTokenTransactionData } from '../../utils/transaction';

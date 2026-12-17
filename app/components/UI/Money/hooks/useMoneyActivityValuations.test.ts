@@ -4,7 +4,7 @@ import {
 } from '@testing-library/react-native';
 import { useQueries } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { annotateTrace, trace } from '../../../../util/trace';
 import {

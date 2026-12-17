@@ -1,5 +1,5 @@
 import type { TransactionType } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 export interface UpdateTransactionPayAmountCall {
   nestedTransactionIndex: number;

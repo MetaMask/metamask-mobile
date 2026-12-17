@@ -1,5 +1,5 @@
 import { AddressBookEntry } from '@metamask/address-book-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 export interface AddressListProps {
   chainId: Hex;

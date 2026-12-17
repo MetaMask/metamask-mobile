@@ -32,8 +32,8 @@ import {
 import { calculatePositionSize } from '@metamask/perps-controller/utils/hyperLiquidAdapter';
 
 // Mock the isHexString utility
-jest.mock('@metamask/byte-utils', () => ({
-  ...jest.requireActual('@metamask/byte-utils'),
+jest.mock('@metamask/utils', () => ({
+  ...jest.requireActual('@metamask/utils'),
   isHexString: (value: string) => value.startsWith('0x'),
 }));
 

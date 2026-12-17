@@ -1,6 +1,6 @@
 import { Common, Hardfork } from '@ethereumjs/common';
 import { TransactionFactory, TransactionType } from '@ethereumjs/tx';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 const POLYGON_CHAIN_ID = 137;
 

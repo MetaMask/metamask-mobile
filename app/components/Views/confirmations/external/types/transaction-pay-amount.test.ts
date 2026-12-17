@@ -2,7 +2,7 @@ import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { TEST_NON_EVM_TRANSACTION_TYPE } from '../../constants/confirmations';
 import { getTransactionPayAmountCalls } from './transaction-pay-amount';
 import {

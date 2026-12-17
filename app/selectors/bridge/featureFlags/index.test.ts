@@ -1,5 +1,4 @@
-import type { CaipChainId } from '@metamask/utils';
-import type { Json } from '@metamask/type-utils';
+import type { CaipChainId, Json } from '@metamask/utils';
 import { getVersion } from 'react-native-device-info';
 import {
   DEFAULT_SENTINEL_FEE_TOKENS_CACHE_TTL_MS,

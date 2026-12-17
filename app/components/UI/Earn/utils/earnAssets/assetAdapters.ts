@@ -1,7 +1,6 @@
 import type { Asset } from '@metamask/assets-controllers';
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
-import { isCaipAssetType, type CaipAssetType } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import { isCaipAssetType, type CaipAssetType, type Hex } from '@metamask/utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import BigNumber from 'bignumber.js';
 import { buildEvmCaip19AssetId } from '../../../../../util/multichain/buildEvmCaip19AssetId';

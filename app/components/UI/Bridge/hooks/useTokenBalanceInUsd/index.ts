@@ -6,8 +6,7 @@ import {
   isNonEvmChainId,
 } from '@metamask/bridge-controller';
 import type { BridgeToken } from '../../types';
-import { CaipAssetType, isCaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipAssetType, Hex, isCaipChainId } from '@metamask/utils';
 import { RootState } from '../../../../../reducers';
 import { selectCurrencyRates } from '../../../../../selectors/currencyRateController';
 import { selectSingleTokenPriceMarketData } from '../../../../../selectors/tokenRatesController';

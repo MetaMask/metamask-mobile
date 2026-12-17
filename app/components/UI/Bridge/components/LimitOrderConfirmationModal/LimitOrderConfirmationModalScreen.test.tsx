@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import type { Caip19AssetId } from '@metamask/assets-controller';
 import { BigNumber } from 'ethers';
 import renderWithProvider, {

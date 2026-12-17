@@ -14,7 +14,7 @@ import { Alert } from '../../../types/alerts';
 import { GasFeeToken } from '@metamask/transaction-controller';
 import { useTransactionBatchesMetadata } from '../../../hooks/transactions/useTransactionBatchesMetadata';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 jest.mock('../../../hooks/alerts/useInsufficientBalanceAlert');
 jest.mock('../../../hooks/gas/useEstimationFailed');

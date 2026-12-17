@@ -12,8 +12,7 @@ import Text, {
 } from '../../../../../component-library/components/Texts/Text';
 import { AlignItems, FlexDirection } from '../../../Box/box.types';
 import { Box } from '../../../Box/Box';
-import { CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex, CaipChainId } from '@metamask/utils';
 import { calcTokenAmount } from '../../../../../util/transactions';
 import { strings } from '../../../../../../locales/i18n';
 import { BridgeToken } from '../../types';

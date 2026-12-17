@@ -3,7 +3,7 @@ import { query } from '@metamask/controller-utils';
 import EthQuery from '@metamask/eth-query';
 import { SignTypedDataVersion } from '@metamask/keyring-controller';
 import { TransactionType } from '@metamask/transaction-controller';
-import { Hex, numberToHex } from '@metamask/byte-utils';
+import { Hex, numberToHex } from '@metamask/utils';
 import { BigNumber, ethers } from 'ethers';
 import {
   AbiCoder,

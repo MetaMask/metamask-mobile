@@ -4,7 +4,7 @@ import {
   PRODUCT_TYPES,
   type PricingResponse,
 } from '@metamask/subscription-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { getMoneyAccountPlusCryptoPayment } from './getMoneyAccountPlusCryptoPayment';
 
 const CHAIN_ID: Hex = '0x8f';

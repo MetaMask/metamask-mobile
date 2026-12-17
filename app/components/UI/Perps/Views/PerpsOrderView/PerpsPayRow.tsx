@@ -50,7 +50,7 @@ import {
   consumePerpsPaymentTokenSelection,
   resetPerpsPaymentTokenSelection,
 } from '../../utils/perpsPaymentTokenSelection';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { MetaMetricsEvents } from '../../../../../core/Analytics/MetaMetrics.events';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 

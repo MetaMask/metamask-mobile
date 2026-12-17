@@ -1,5 +1,5 @@
 import React from 'react';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { TokenIcon, TokenIconProps } from './token-icon';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { merge } from 'lodash';

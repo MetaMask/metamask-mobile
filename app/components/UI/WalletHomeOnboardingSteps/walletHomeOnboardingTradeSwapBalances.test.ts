@@ -1,5 +1,5 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import type { RootState } from '../../../reducers';
 import {
   MAINNET_ETH_TO_BTC_SWAP_PAIR,

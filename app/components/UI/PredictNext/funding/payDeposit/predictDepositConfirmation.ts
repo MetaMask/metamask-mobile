@@ -6,7 +6,7 @@ import {
   TransactionStatus,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { strings } from '../../../../../../locales/i18n';
 import type { RootState } from '../../../../../reducers';
 import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';

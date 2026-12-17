@@ -4,8 +4,7 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import type { CaipAssetType } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { CaipAssetType, Hex } from '@metamask/utils';
 
 import Engine from '../../../../core/Engine';
 import EngineService from '../../../../core/EngineService';

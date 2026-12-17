@@ -20,7 +20,7 @@ import {
   TransactionPayRequiredToken,
   TransactionPayStrategy,
 } from '@metamask/transaction-pay-controller';
-import { Json } from '@metamask/type-utils';
+import { Json } from '@metamask/utils';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayQuoteError,

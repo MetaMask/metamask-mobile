@@ -1,5 +1,4 @@
-import { CaipAssetType, isCaipAssetType } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex, CaipAssetType, isCaipAssetType } from '@metamask/utils';
 import { getDecimalChainId } from '../../../../util/networks';
 import { TokenI } from '../../Tokens/types';
 import { getCaipAssetIdForToken } from '../../Tokens/util/getCaipAssetIdForToken';

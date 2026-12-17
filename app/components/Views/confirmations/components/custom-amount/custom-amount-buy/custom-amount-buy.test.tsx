@@ -16,7 +16,7 @@ import {
 } from '@metamask/transaction-controller';
 import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 jest.mock('../../../../../UI/Ramp/hooks/useRampNavigation');
 jest.mock('../../../hooks/pay/useTransactionPayData');

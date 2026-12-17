@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { getNetworkName } from './network';
 
 const mockNetworkConfigurationsByChainId: Record<Hex, { name: string }> = {};

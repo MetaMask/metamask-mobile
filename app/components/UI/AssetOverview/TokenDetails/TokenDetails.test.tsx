@@ -1,5 +1,5 @@
 import { MarketDataDetails } from '@metamask/assets-controllers';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import React from 'react';
 import {
   selectConversionRate,

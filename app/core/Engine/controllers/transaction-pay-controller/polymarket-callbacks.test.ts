@@ -3,7 +3,7 @@ import {
   type PersonalMessageParams,
   type TypedMessageParams,
 } from '@metamask/keyring-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 import {
   executeDepositWalletBatchAndWaitForCompletion,

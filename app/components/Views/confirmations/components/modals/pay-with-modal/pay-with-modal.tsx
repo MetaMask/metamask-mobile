@@ -3,7 +3,7 @@ import {
   BottomSheet,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';

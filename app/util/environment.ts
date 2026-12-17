@@ -1,6 +1,6 @@
 /* eslint-disable import-x/prefer-default-export */
 import type { TransactionPayFiatOptions } from '@metamask/transaction-pay-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { hasTestOverrides, testConfig } from './test/utils';
 
 const DEV_ENVIRONMENT = 'dev';

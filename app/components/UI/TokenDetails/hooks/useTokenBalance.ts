@@ -1,5 +1,5 @@
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { RootState } from '../../../../reducers';
 import { TokenI } from '../../Tokens/types';
 import {

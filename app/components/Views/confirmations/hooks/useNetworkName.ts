@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { selectEvmNetworkConfigurationsByChainId } from '../../../../selectors/networkController';
 import NetworkList from '../../../../util/networks';

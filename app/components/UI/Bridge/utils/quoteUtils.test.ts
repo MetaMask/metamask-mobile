@@ -9,7 +9,7 @@ import type {
   FeatureFlagsPlatformConfig,
   ChainConfiguration,
 } from '@metamask/bridge-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 describe('quoteUtils', () => {
   const DEFAULT_REFRESH_RATE = 30 * 1000; // 30 seconds

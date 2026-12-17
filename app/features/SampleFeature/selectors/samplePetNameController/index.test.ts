@@ -5,7 +5,7 @@ import {
   selectSamplePetnamesByChainId,
   selectSamplePetnameByChainIdAndAddress,
 } from './index';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 describe('SamplePetnamesController Selectors', () => {
   // Arrange: Setup mock states

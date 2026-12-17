@@ -1,6 +1,5 @@
 import { act } from '@testing-library/react-native';
-import { CaipAssetType } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipAssetType, Hex } from '@metamask/utils';
 
 import { FeatureId } from '@metamask/bridge-controller';
 

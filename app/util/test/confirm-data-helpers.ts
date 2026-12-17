@@ -1,5 +1,5 @@
 import { ApprovalRequest } from '@metamask/approval-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { GasFeeState } from '@metamask/gas-fee-controller';
 import { Interface } from '@ethersproject/abi';
 import {

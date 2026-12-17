@@ -63,7 +63,7 @@ import {
   selectBridgeFeatureFlags,
 } from '../../../../../core/redux/slices/bridge';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 const mockUseParams = jest.mocked(useParams);
 const mockUseBridgeConfirm = jest.mocked(useBridgeConfirm);

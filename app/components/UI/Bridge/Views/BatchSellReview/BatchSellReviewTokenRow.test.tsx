@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { Slider } from '@metamask/design-system-react-native';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 import { ImpactMoment, playImpact } from '../../../../../util/haptics';
 import { BridgeToken } from '../../types';

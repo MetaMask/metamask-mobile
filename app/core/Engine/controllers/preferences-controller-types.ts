@@ -6,7 +6,7 @@ import type {
   PreferencesController,
   PreferencesState,
 } from '@metamask/preferences-controller';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 export type AdvancedGasFeePreferences = Record<string, string> & {
   userFeeLevel: string;

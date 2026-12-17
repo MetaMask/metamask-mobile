@@ -3,7 +3,7 @@ import type {
   StateMetadata,
   StatePropertyMetadata,
 } from '@metamask/base-controller';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 
 /**
  * Checks if a controller has any properties marked for persistence.

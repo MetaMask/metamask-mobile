@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import bn from 'bignumber.js';
 import BN4 from 'bnjs4';
 import React, { useEffect, useMemo, useState } from 'react';

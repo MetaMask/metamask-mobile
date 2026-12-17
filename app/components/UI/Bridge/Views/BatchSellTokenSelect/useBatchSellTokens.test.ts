@@ -1,6 +1,5 @@
 import { renderHook } from '@testing-library/react-hooks';
-import { CaipChainId } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipChainId, Hex } from '@metamask/utils';
 
 import { BridgeToken } from '../../types';
 import { SUPPORTED_BATCH_SELL_CHAIN_IDS } from './BatchSellTokenSelect.utils';

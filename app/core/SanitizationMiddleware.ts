@@ -1,6 +1,5 @@
 import { JsonRpcMiddleware } from '@metamask/json-rpc-engine';
-import type { JsonRpcParams, JsonRpcRequest } from '@metamask/utils';
-import type { Json } from '@metamask/type-utils';
+import type { Json, JsonRpcParams, JsonRpcRequest } from '@metamask/utils';
 import { addHexPrefix } from 'ethereumjs-util';
 
 // We use this to clean any custom params from the txParams

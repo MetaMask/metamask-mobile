@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
 import { getDefaultProfileControllerState } from '@metamask/profile-controller';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,

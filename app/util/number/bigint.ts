@@ -4,12 +4,12 @@
 
 import { utils as ethersUtils } from 'ethers';
 import {
+  add0x,
   unitMap,
   fromWei as fromWeiUtil,
   numberToString,
   toWei as toWeiUtil,
 } from '@metamask/utils';
-import { add0x } from '@metamask/byte-utils';
 import BigNumber from 'bignumber.js';
 
 import currencySymbols from '../currency-symbols.json';

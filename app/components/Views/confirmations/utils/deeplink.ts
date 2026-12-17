@@ -6,7 +6,7 @@ import {
   type SecurityAlertResponse,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { toHex } from '@metamask/controller-utils';
 import { ParseOutput } from 'eth-url-parser';
 import { v4 as uuid } from 'uuid';

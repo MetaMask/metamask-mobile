@@ -9,7 +9,7 @@ import { NATIVE_TOKEN_ADDRESS } from '../../constants/tokens';
 import { useFeeCalculations } from './useFeeCalculations';
 import { toHex } from '@metamask/controller-utils';
 import { GasFeeToken } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { merge } from 'lodash';
 import BigNumber from 'bignumber.js';
 

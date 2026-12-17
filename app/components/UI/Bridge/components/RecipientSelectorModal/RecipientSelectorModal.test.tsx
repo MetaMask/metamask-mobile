@@ -14,7 +14,7 @@ import {
   createMockInternalAccountsFromGroups,
 } from '../../../../../component-library/components-temp/MultichainAccounts/test-utils';
 import { AccountCellIds } from '../../../../../component-library/components-temp/MultichainAccounts/AccountCell/AccountCell.testIds';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();

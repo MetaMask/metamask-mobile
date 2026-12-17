@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { Token, getNativeTokenAddress } from '@metamask/assets-controllers';
 import { selectAllTokens } from '../tokensController';
 import { selectAccountsByChainId } from '../accountTrackerController';

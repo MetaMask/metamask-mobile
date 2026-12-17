@@ -18,7 +18,7 @@ import {
   isAbTestOptionsArray,
 } from '../util/feature-flags';
 import Engine from '../core/Engine';
-import type { Json } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 
 interface FeatureFlagOverrides {
   [key: string]: unknown;

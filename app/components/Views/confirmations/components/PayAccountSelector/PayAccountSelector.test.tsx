@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { merge } from 'lodash';
 
 import Engine from '../../../../../core/Engine';

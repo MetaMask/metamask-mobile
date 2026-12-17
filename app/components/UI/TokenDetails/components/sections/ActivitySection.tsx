@@ -5,7 +5,7 @@ import type { SupportedCaipChainId } from '@metamask/multichain-network-controll
 import NonEvmActivityRows from './NonEvmActivityRows';
 import ActivityRows from './ActivityRows';
 import EvmActivityFooter from './EvmActivityFooter';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type { TransactionMeta } from '@metamask/transaction-controller';
 import type { RootState } from '../../../../../reducers';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';

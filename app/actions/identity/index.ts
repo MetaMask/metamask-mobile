@@ -1,4 +1,4 @@
-import { getErrorMessage } from '@metamask/error-utils';
+import { getErrorMessage } from '@metamask/utils';
 import Engine from '../../core/Engine';
 import { BACKUPANDSYNC_FEATURES } from '@metamask/profile-sync-controller/user-storage';
 

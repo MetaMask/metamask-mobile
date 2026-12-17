@@ -5,7 +5,7 @@ import { selectUseSafeChainsListValidation } from '../../../selectors/preference
 import { selectEvmNetworkConfigurationsByChainId } from '../../../selectors/networkController';
 import { useSafeChains, type SafeChain } from '../useSafeChains';
 import { isNonEvmChainId } from '../../../core/Multichain/utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 const hasLoadedSafeChains = (
   safeChainsList: SafeChain[] | undefined,

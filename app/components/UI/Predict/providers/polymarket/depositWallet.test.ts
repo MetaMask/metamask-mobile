@@ -1,6 +1,6 @@
 import { SignTypedDataVersion } from '@metamask/keyring-controller';
 import { query } from '@metamask/controller-utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import type { Signer } from '../types';
 import {
   batchDepositWalletClaimCalls,

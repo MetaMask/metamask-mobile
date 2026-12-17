@@ -1,7 +1,7 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import useSamplePetNamesForm from './useSamplePetNamesForm';
 import Engine from '../../../../../core/Engine';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { toChecksumAddress } from 'ethereumjs-util';
 
 // Mock the trace utility

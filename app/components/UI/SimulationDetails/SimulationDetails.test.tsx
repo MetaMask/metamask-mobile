@@ -1,6 +1,6 @@
 import React from 'react';
 import { waitFor } from '@testing-library/react-native';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { BigNumber } from 'bignumber.js';
 import {
   SimulationData,

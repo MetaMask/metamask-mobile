@@ -17,8 +17,7 @@ import {
   createDelegation,
   encodeRedeemDelegations,
 } from '../../core/Delegation/delegation';
-import { createProjectLogger } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex, createProjectLogger } from '@metamask/utils';
 import { Messenger } from '@metamask/messenger';
 import { DelegationControllerSignDelegationAction } from '@metamask/delegation-controller';
 import { RemoteFeatureFlagControllerGetStateAction } from '@metamask/remote-feature-flag-controller';

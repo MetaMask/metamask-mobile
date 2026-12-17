@@ -15,7 +15,7 @@ import {
 } from '@metamask/transaction-pay-controller';
 import type { WalletOptions } from '@metamask/wallet';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 
 import {
   MM_PAY_TRANSACTION_TYPES,

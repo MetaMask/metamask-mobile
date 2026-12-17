@@ -30,8 +30,7 @@ import {
   TransactionPayRequiredToken,
   PaymentOverride,
 } from '@metamask/transaction-pay-controller';
-import { CaipAssetType } from '@metamask/utils';
-import { Hex } from '@metamask/byte-utils';
+import { CaipAssetType, Hex } from '@metamask/utils';
 import type {
   BlockedTokensListConfig,
   BlockedTokensConfig,

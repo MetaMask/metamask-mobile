@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import { isObject } from '@metamask/type-utils';
+import { isObject } from '@metamask/utils';
 import Routes from '../../../constants/navigation/Routes';
 import { setMultiRpcMigrationModalOpen } from '../../../actions/security';
 import { selectShowMultiRpcModal } from '../../../selectors/preferencesController';

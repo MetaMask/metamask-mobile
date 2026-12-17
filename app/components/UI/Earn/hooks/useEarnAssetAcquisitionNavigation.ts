@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useStore } from 'react-redux';
-import type { CaipChainId } from '@metamask/utils';
-import type { Hex } from '@metamask/byte-utils';
+import type { CaipChainId, Hex } from '@metamask/utils';
 import type { RootState } from '../../../../reducers';
 import Routes from '../../../../constants/navigation/Routes';
 import { selectIsBridgeEnabledSourceFactory } from '../../../../core/redux/slices/bridge';

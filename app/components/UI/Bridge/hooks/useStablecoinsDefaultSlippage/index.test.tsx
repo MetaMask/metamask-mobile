@@ -4,7 +4,7 @@ import {
   getIsStablecoin,
   getIsStablecoinPair,
 } from './';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import AppConstants from '../../../../../core/AppConstants';

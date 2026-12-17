@@ -1,12 +1,13 @@
 import {
   KnownCaipNamespace,
   toCaipChainId,
+  hexToNumber,
   isCaipChainId,
+  isStrictHexString,
   isValidHexAddress,
   parseCaipAssetType,
   getChecksumAddress,
 } from '@metamask/utils';
-import { hexToNumber, isStrictHexString } from '@metamask/byte-utils';
 import { toAssetId } from '../../../Bridge/hooks/useAssetMetadata/utils';
 
 export const getFallbackAssetImageUrls = (

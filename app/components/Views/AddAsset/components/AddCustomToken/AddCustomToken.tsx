@@ -17,7 +17,7 @@ import {
   ButtonVariant,
   ButtonSize,
 } from '@metamask/design-system-react-native';
-import type { Hex } from '@metamask/byte-utils';
+import type { Hex } from '@metamask/utils';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import { useNavigation } from '@react-navigation/native';

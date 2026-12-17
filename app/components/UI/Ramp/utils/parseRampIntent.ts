@@ -1,5 +1,5 @@
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { RampIntent } from '../types';
 import { toHex } from '@metamask/controller-utils';
 import { NATIVE_ADDRESS } from '../../../../constants/on-ramp';

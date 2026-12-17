@@ -20,7 +20,7 @@ import { useAutoUpdateDestToken } from './useAutoUpdateDestToken';
 import { isSameBridgeToken } from '../utils/tokenUtils';
 import { RpcEndpointType } from '@metamask/network-controller';
 import { toHex } from '@metamask/controller-utils';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import Engine from '../../../../core/Engine';
 import { selectNetworkConfigurations } from '../../../../selectors/networkController';
 import { PopularList } from '../../../../util/networks/customNetworks';

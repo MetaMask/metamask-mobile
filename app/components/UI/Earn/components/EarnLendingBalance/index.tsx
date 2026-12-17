@@ -1,4 +1,4 @@
-import { Hex, add0x } from '@metamask/byte-utils';
+import { Hex, add0x } from '@metamask/utils';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import BigNumber from 'bignumber.js';

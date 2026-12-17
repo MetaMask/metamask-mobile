@@ -21,7 +21,7 @@ import {
   SelectButtonVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { Hex } from '@metamask/byte-utils';
+import { Hex } from '@metamask/utils';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import { strings } from '../../../../../../locales/i18n';

@@ -1,7 +1,11 @@
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import { parseCaipChainId, CaipChainId, toCaipChainId } from '@metamask/utils';
-import { isHexString } from '@metamask/byte-utils';
+import {
+  parseCaipChainId,
+  CaipChainId,
+  toCaipChainId,
+  isHexString,
+} from '@metamask/utils';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import { toHex } from '@metamask/controller-utils';
 import Engine from '../../../core/Engine';
@@ -41,9 +45,6 @@ jest.mock('@metamask/utils', () => ({
     Solana: 'solana',
   },
   toCaipChainId: jest.fn(),
-}));
-
-jest.mock('@metamask/byte-utils', () => ({
   isHexString: jest.fn(),
 }));
 
