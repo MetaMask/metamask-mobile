@@ -8,6 +8,7 @@ import {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  type AnimatedStyle,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -62,8 +63,8 @@ export interface UseFloatingActionsScrollHideOptions {
  * JS bridge traffic or snapping on mid-flight reversals.
  */
 export interface UseFloatingActionsScrollHideResult {
-  slideStyle: { transform: { translateY: number }[] };
-  fadeStyle: { opacity: number };
+  slideStyle: AnimatedStyle<{ transform: { translateY: number }[] }>;
+  fadeStyle: AnimatedStyle<{ opacity: number }>;
   isHidden: boolean;
 }
 

@@ -10,6 +10,7 @@ import Animated, {
   Easing,
   interpolate,
   interpolateColor,
+  type AnimatedStyle,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -40,9 +41,9 @@ const AccountsDrawerProgressContext = createContext<SharedValue<number> | null>(
 export const useAccountsDrawerProgress = (): SharedValue<number> | null =>
   useContext(AccountsDrawerProgressContext);
 
-export const useAccountsDrawerSurfaceStyle = (): {
+export const useAccountsDrawerSurfaceStyle = (): AnimatedStyle<{
   backgroundColor: string;
-} => {
+}> => {
   const { colors } = useTheme();
   const progress = useAccountsDrawerProgress();
 
