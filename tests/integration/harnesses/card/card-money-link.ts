@@ -1,11 +1,15 @@
+import { ethers } from 'ethers';
 import { CardTokenStore } from '../../../../app/core/Engine/controllers/card-controller/CardTokenStore';
 import { CardController } from '../../../../app/core/Engine/controllers/card-controller/CardController';
 import { ImmersveProvider } from '../../../../app/core/Engine/controllers/card-controller/providers/ImmersveProvider';
+import { BaanxProvider } from '../../../../app/core/Engine/controllers/card-controller/providers/BaanxProvider';
 import { CardProviderIds } from '../../../../app/core/Engine/controllers/card-controller/provider-types';
 import type { CardControllerMessenger } from '../../../../app/core/Engine/controllers/card-controller/types';
 import type { CardService } from '../../../../app/core/Engine/controllers/card-controller/services/CardService';
 import type { ImmersveFundingChannel } from '../../../../app/selectors/featureFlagController/card/types';
 import type { ImmersveService } from '../../../../app/core/Engine/controllers/card-controller/services/ImmersveService';
+import type { BaanxService } from '../../../../app/core/Engine/controllers/card-controller/services/BaanxService';
+import type { DelegationSettingsResponse } from '../../../../app/components/UI/Card/types';
 
 type MockModule = Record<string, unknown>;
 
@@ -34,7 +38,16 @@ jest.mock(
   (): MockModule => ({
     __esModule: true,
     default: {
-      store: { getState: (): object => ({}), dispatch: jest.fn() },
+      store: {
+        getState: (): object => ({
+          engine: {
+            backgroundState: {
+              RemoteFeatureFlagController: { remoteFeatureFlags: {} },
+            },
+          },
+        }),
+        dispatch: jest.fn(),
+      },
     },
   }),
 );
@@ -97,17 +110,25 @@ const makeJwt = (expMs: number): string => {
 export const buildCardMoneyLinkHarness = ({
   channels,
   moneyAccountAddress,
+  sources: initialSources = [],
+  prerequisites = [],
+  pendingTransactions = [],
+  receipt = null,
 }: {
   channels: {
     standard: ImmersveFundingChannel;
     premium: ImmersveFundingChannel;
   };
   moneyAccountAddress: string;
+  sources?: StoredSource[];
+  prerequisites?: unknown[];
+  pendingTransactions?: Record<string, unknown>[];
+  receipt?: unknown;
 }): CardMoneyLinkHandle => {
   const posts: unknown[][] = [];
   const batches: unknown[] = [];
   const confirmed: ((meta: { id: string; hash: string }) => void)[] = [];
-  const sources: StoredSource[] = [];
+  const sources: StoredSource[] = [...initialSources];
   let batchCount = 0;
   const service = {
     get: jest.fn(async () => ({ items: sources })),
@@ -123,7 +144,7 @@ export const buildCardMoneyLinkHarness = ({
         return { id: created.id, network: 'monad-mainnet' };
       }
       if (path === '/api/spending-prerequisites') {
-        return { prerequisites: [] };
+        return { prerequisites };
       }
       return {};
     }),
@@ -153,14 +174,27 @@ export const buildCardMoneyLinkHarness = ({
       }
       if (action === 'TransactionController:getState') {
         return {
-          transactions: batches.map((_, index) => ({
-            id: `tx-${index + 1}`,
-            batchId: `batch-${index + 1}`,
-          })),
+          transactions: [
+            ...pendingTransactions,
+            ...batches.map((_, index) => ({
+              id: `tx-${index + 1}`,
+              batchId: `batch-${index + 1}`,
+            })),
+          ],
         };
       }
       if (action === 'NetworkController:findNetworkClientIdByChainId') {
         return 'monad-mainnet';
+      }
+      if (action === 'NetworkController:getNetworkClientById') {
+        return {
+          provider: {
+            request: async (): Promise<unknown> => receipt,
+          },
+        };
+      }
+      if (action === 'KeyringController:signPersonalMessage') {
+        return Promise.resolve(`0x${'ab'.repeat(65)}`);
       }
       if (action === 'RemoteFeatureFlagController:getState') {
         return { remoteFeatureFlags: {} };
@@ -203,6 +237,183 @@ export const buildCardMoneyLinkHarness = ({
     state: {
       activeProviderId: CardProviderIds.Immersve,
       isAuthenticated: true,
+    },
+  });
+
+  return {
+    controller,
+    batches,
+    posts,
+    confirm: (id: string, hash: string) => {
+      confirmed.forEach((handler) => handler({ id, hash }));
+    },
+  };
+};
+
+const approvalLog = (
+  token: string,
+  owner: string,
+  spender: string,
+  amount: string,
+): { address: string; topics: string[]; data: string } => {
+  const iface = new ethers.utils.Interface([
+    'event Approval(address indexed owner, address indexed spender, uint256 value)',
+  ]);
+  const encoded = iface.encodeEventLog('Approval', [owner, spender, amount]);
+  return {
+    address: token,
+    topics: [...encoded.topics],
+    data: encoded.data,
+  };
+};
+
+/**
+ * Real CardController and BaanxProvider. HTTP, the transaction messenger, and
+ * the receipt are mocked. A shared-hash run here does not show that Exodus
+ * accepts the same hash for both currencies.
+ */
+export const buildBaanxSharedHashHarness = ({
+  moneyAccountAddress,
+  standardToken,
+  premiumToken,
+  delegationContract,
+}: {
+  moneyAccountAddress: string;
+  standardToken: string;
+  premiumToken: string;
+  delegationContract: string;
+}): CardMoneyLinkHandle => {
+  const settings: DelegationSettingsResponse = {
+    networks: [
+      {
+        network: 'monad',
+        chainId: '143',
+        delegationContract,
+        tokens: {
+          veda: { symbol: 'veda', address: standardToken, decimals: 6 },
+          pvmusd: { symbol: 'pvmusd', address: premiumToken, decimals: 6 },
+        },
+      },
+    ],
+  };
+  const amount = '1000000';
+  const receipt = {
+    status: '0x1',
+    logs: [
+      approvalLog(
+        standardToken,
+        moneyAccountAddress,
+        delegationContract,
+        amount,
+      ),
+      approvalLog(
+        premiumToken,
+        moneyAccountAddress,
+        delegationContract,
+        amount,
+      ),
+    ],
+  };
+  const posts: unknown[][] = [];
+  const batches: unknown[] = [];
+  const confirmed: ((meta: { id: string; hash: string }) => void)[] = [];
+  let batchCount = 0;
+  const service = {
+    apiKey: 'k',
+    setLocation: jest.fn(),
+    get: jest.fn(async (path: string) => {
+      if (path.startsWith('/v1/delegation/token')) {
+        return {
+          token: 'delegation-token',
+          nonce: 'nonce-1',
+          expiresAt: '2099-01-01T00:00:00.000Z',
+        };
+      }
+      return [];
+    }),
+    post: jest.fn(async (path: string, body: unknown) => {
+      posts.push([path, body]);
+      return {};
+    }),
+    put: jest.fn(async (path: string, body: unknown) => {
+      posts.push([path, body]);
+      return {};
+    }),
+  };
+  const messenger = {
+    subscribe: jest.fn(
+      (
+        event: string,
+        handler: (meta: { id: string; hash: string }) => void,
+      ) => {
+        if (event === 'TransactionController:transactionConfirmed') {
+          confirmed.push(handler);
+        }
+      },
+    ),
+    unsubscribe: jest.fn(),
+    publish: jest.fn(),
+    registerActionHandler: jest.fn(),
+    unregisterActionHandler: jest.fn(),
+    clearEventSubscriptions: jest.fn(),
+    registerInitialEventPayload: jest.fn(),
+    call: jest.fn((action: string, ...args: unknown[]): unknown => {
+      if (action === 'TransactionController:addTransactionBatch') {
+        batchCount += 1;
+        batches.push(args[0]);
+        return Promise.resolve({ batchId: `batch-${batchCount}` });
+      }
+      if (action === 'TransactionController:getState') {
+        return {
+          transactions: batches.map((_, index) => ({
+            id: `tx-${index + 1}`,
+            batchId: `batch-${index + 1}`,
+          })),
+        };
+      }
+      if (action === 'NetworkController:findNetworkClientIdByChainId') {
+        return 'monad-mainnet';
+      }
+      if (action === 'NetworkController:getNetworkClientById') {
+        return {
+          provider: {
+            request: async (): Promise<unknown> => receipt,
+          },
+        };
+      }
+      if (action === 'KeyringController:signPersonalMessage') {
+        return Promise.resolve(`0x${'ab'.repeat(65)}`);
+      }
+      if (action === 'RemoteFeatureFlagController:getState') {
+        return { remoteFeatureFlags: {} };
+      }
+      return undefined;
+    }),
+  } as unknown as CardControllerMessenger;
+
+  const exp = Date.now() + 60 * 60 * 1000;
+  (CardTokenStore.get as jest.Mock).mockResolvedValue({
+    accessToken: makeJwt(exp),
+    refreshToken: makeJwt(exp),
+    accessTokenExpiresAt: exp,
+    refreshTokenExpiresAt: exp,
+    location: 'international',
+    cardholderAccountId: 'cardholder-1',
+  });
+
+  const provider = new BaanxProvider({
+    service: service as unknown as BaanxService,
+  });
+  const controller = new CardController({
+    messenger,
+    providers: { [CardProviderIds.Baanx]: provider },
+    cardService: {} as CardService,
+    sha256: async (): Promise<Uint8Array> => new Uint8Array(32),
+    isBasicFunctionalityEnabled: (): boolean => true,
+    state: {
+      activeProviderId: CardProviderIds.Baanx,
+      isAuthenticated: true,
+      cardHomeData: { delegationSettings: settings },
     },
   });
 
