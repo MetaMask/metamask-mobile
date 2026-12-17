@@ -2,8 +2,11 @@ import React from 'react';
 import { Pressable, Text } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { ListItemSelect } from '@metamask/design-system-react-native';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
 import { TokenPickerList } from './TokenPickerList';
-import type { BridgeToken } from '#app/components/UI/Bridge/types';
+import { usdcSolanaAsset } from '#app/components/UI/PayWith/constants';
+import type { WalletPayToken } from '#app/selectors/payTokens';
 
 jest.mock('react-native-gesture-handler', () => {
   const RN = jest.requireActual('react-native');
@@ -23,6 +26,7 @@ jest.mocked(ListItemSelect).mockImplementation((props) => (
     accessibilityState={{ selected: props.isSelected ?? false }}
   >
     <Text>{props.title as string}</Text>
+    <Text>{props.value}</Text>
   </Pressable>
 ));
 
@@ -33,52 +37,66 @@ jest.mock('../QuickBuy/components/QuickBuyTokenIcon', () => ({
 
 jest.mock('../../hooks/useFormatters', () => ({
   useFormatters: () => ({
-    formatCurrency: (v: number) => `$${v}`,
     formatToken: (v: number, s: string) => `${v} ${s}`,
   }),
 }));
 
-const makeToken = (symbol: string): BridgeToken => ({
-  symbol,
-  name: `${symbol} Token`,
-  address: `0x${symbol}`,
-  chainId: '0x1',
-  decimals: 18,
-  balance: '10',
-  tokenFiatAmount: 100,
-});
+const USDC = {
+  ...usdcSolanaAsset,
+  balanceInSelectedCurrency: '€0',
+};
 
-const USDC = makeToken('USDC');
-const ETH = makeToken('ETH');
+const ETH = {
+  id: 'eip155:1/slip44:60',
+  chainId: 'eip155:1',
+  metadata: { type: 'native', symbol: 'ETH', name: 'ETH Token', decimals: 18 },
+  balance: { amount: '0.05' },
+  price: {
+    assetPriceType: 'fungible',
+    price: 2000,
+    usdPrice: 2200,
+    lastUpdated: 1,
+  },
+  fiatValue: 100,
+  balanceInSelectedCurrency: '€100',
+} satisfies WalletPayToken;
 
-let mockTokens: BridgeToken[] = [];
+const tokens = [USDC, ETH];
 
-jest.mock('../QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: mockTokens }),
-}));
+const renderPicker: typeof render = (element, options) =>
+  render(
+    <Provider store={configureStore({ reducer: () => ({}) })}>
+      {element}
+    </Provider>,
+    options,
+  );
 
 describe('TokenPickerList', () => {
-  beforeEach(() => {
-    mockTokens = [USDC, ETH];
-  });
-
   it('renders a row for each token', () => {
-    render(<TokenPickerList selectedToken={null} onSelect={jest.fn()} />);
+    renderPicker(<TokenPickerList tokens={tokens} onSelect={jest.fn()} />);
 
-    expect(screen.getByText('USDC Token')).toBeOnTheScreen();
+    expect(screen.getByText('USD Coin')).toBeOnTheScreen();
     expect(screen.getByText('ETH Token')).toBeOnTheScreen();
+    expect(screen.getByText('€0')).toBeOnTheScreen();
+    expect(screen.getByText('€100')).toBeOnTheScreen();
   });
 
   it('marks the selected token', () => {
-    render(<TokenPickerList selectedToken={USDC} onSelect={jest.fn()} />);
+    renderPicker(
+      <TokenPickerList
+        tokens={tokens}
+        selectedAssetId={USDC.id}
+        onSelect={jest.fn()}
+      />,
+    );
 
-    expect(screen.getByTestId('row-USDC Token')).toBeSelected();
+    expect(screen.getByTestId('row-USD Coin')).toBeSelected();
     expect(screen.getByTestId('row-ETH Token')).not.toBeSelected();
   });
 
   it('calls onSelect with the pressed token', () => {
     const onSelect = jest.fn();
-    render(<TokenPickerList selectedToken={null} onSelect={onSelect} />);
+    renderPicker(<TokenPickerList tokens={tokens} onSelect={onSelect} />);
 
     fireEvent.press(screen.getByTestId('row-ETH Token'));
 
@@ -86,15 +104,15 @@ describe('TokenPickerList', () => {
   });
 
   it('filters to tokens in allowedMethods', () => {
-    render(
+    renderPicker(
       <TokenPickerList
-        selectedToken={null}
+        tokens={tokens}
         onSelect={jest.fn()}
-        allowedMethods={['0xUSDC']}
+        allowedMethods={[USDC.id]}
       />,
     );
 
-    expect(screen.getByText('USDC Token')).toBeOnTheScreen();
+    expect(screen.getByText('USD Coin')).toBeOnTheScreen();
     expect(screen.queryByText('ETH Token')).toBeNull();
   });
 });

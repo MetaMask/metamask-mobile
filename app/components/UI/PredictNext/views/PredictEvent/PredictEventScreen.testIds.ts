@@ -14,6 +14,8 @@ export const PredictEventScreenTestIds = {
   GAME_STATUS: 'predict-next-event-game-status',
   GAME_METADATA: 'predict-next-event-game-metadata',
   LIVE_DOT: 'predict-next-event-game-live-dot',
+  TENNIS_HEADER: 'predict-next-event-tennis-header',
+  TENNIS_TOURNAMENT: 'predict-next-event-tennis-tournament',
   EVENT_RULES_BUTTON: 'predict-next-event-rules-button',
   SHARE_BUTTON: 'predict-next-event-share-button',
   WINDOW_END: 'predict-next-event-window-end',
@@ -29,4 +31,16 @@ export const PredictEventScreenTestIds = {
     `predict-next-event-team-${selection}-abbreviation`,
   teamScore: (selection: 'away' | 'home') =>
     `predict-next-event-team-${selection}-score`,
+  teamName: (selection: 'away' | 'home') =>
+    `predict-next-event-team-${selection}-name`,
+  tennisSeed: (selection: 'away' | 'home') =>
+    `predict-next-event-tennis-${selection}-seed`,
+  tennisServer: (selection: 'away' | 'home') =>
+    `predict-next-event-tennis-${selection}-server`,
+  tennisPoints: (selection: 'away' | 'home') =>
+    `predict-next-event-tennis-${selection}-points`,
+  tennisSet: (selection: 'away' | 'home', index: number) =>
+    `predict-next-event-tennis-${selection}-set-${index}`,
+  tennisTiebreak: (selection: 'away' | 'home', index: number) =>
+    `predict-next-event-tennis-${selection}-set-${index}-tiebreak`,
 } as const;

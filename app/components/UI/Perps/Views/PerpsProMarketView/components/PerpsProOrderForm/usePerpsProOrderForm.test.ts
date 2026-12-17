@@ -4266,6 +4266,37 @@ describe('usePerpsProOrderForm', () => {
       expect(lastCrossEstimateParams()).toMatchObject({ size: '1' });
     });
 
+    it('exposes the exact Cross max close size to the leverage sheet', () => {
+      mockExistingPosition = {
+        size: '-1',
+        leverage: { type: 'cross', value: 5 },
+      };
+      const { result } = renderWithCrossMargin();
+
+      act(() => {
+        result.current.onMarginModeSelect('cross');
+        result.current.onReduceOnlyChange(true);
+      });
+      act(() => {
+        result.current.sizeSlider.onDragEnd(
+          result.current.sizeSlider.maximumValue,
+        );
+      });
+
+      expect(result.current.positionSize).toBe('1');
+    });
+
+    it('exposes no size for a Scale order, which has no single-order Cross estimate', () => {
+      mockOrderForm.type = 'scale';
+      const { result } = renderWithCrossMargin();
+
+      act(() => {
+        result.current.onMarginModeSelect('cross');
+      });
+
+      expect(result.current.positionSize).toBe('');
+    });
+
     it('flags a stop loss past the Cross liquidation price', () => {
       mockOrderForm.stopLossPrice = '70000';
       mockCrossLiquidationEstimate = { status: 'price', price: '75949.37' };
