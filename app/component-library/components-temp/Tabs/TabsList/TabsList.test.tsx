@@ -1,7 +1,7 @@
 // Third party dependencies.
 import React from 'react';
 import { render, fireEvent, act, screen } from '@testing-library/react-native';
-import { View, InteractionManager } from 'react-native';
+import { View } from 'react-native';
 
 // External dependencies.
 import { Text } from '@metamask/design-system-react-native';
@@ -10,32 +10,25 @@ import { Text } from '@metamask/design-system-react-native';
 import TabsList from './TabsList';
 import { TabViewProps, TabsListRef } from './TabsList.types';
 
-// Mock InteractionManager
-jest.mock('react-native/Libraries/Interaction/InteractionManager', () => {
-  const interactionManager = {
-    runAfterInteractions: jest.fn((callback) => {
-      // Execute callback immediately for tests
-      callback();
-      return { cancel: jest.fn() };
-    }),
-  };
-  return {
-    __esModule: true,
-    default: interactionManager,
-    ...interactionManager,
-  };
+// TabsList schedules its initial content load with setImmediate. Invoke
+// deferred callbacks inline, like the pre-upgrade InteractionManager test
+// mock did, so sync renders settle; fake-timer tests below still control
+// timing themselves, and cancel stays tolerant of the shimmed handle. The
+// shared test setup restores all mocks after every test, so reinstall the
+// shim before each test.
+beforeEach(() => {
+  jest.spyOn(global, 'setImmediate').mockImplementation(((
+    callback: (...args: unknown[]) => void,
+  ) => {
+    callback();
+    return {} as NodeJS.Immediate;
+  }) as unknown as typeof setImmediate);
+  jest.spyOn(global, 'clearImmediate').mockImplementation(() => undefined);
 });
 
 describe('TabsList', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Reset to default behavior that executes callbacks immediately
-    (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-      (callback) => {
-        callback();
-        return { cancel: jest.fn() };
-      },
-    );
   });
 
   it('renders correctly with multiple tabs', () => {
@@ -520,8 +513,9 @@ describe('TabsList', () => {
   });
 
   describe('Content Loading', () => {
-    it('loads active tab content via InteractionManager scheduling', () => {
+    it('loads active tab content via deferred scheduling', () => {
       // Act
+      const setImmediateSpy = jest.spyOn(global, 'setImmediate');
       const { getByText } = render(
         <TabsList initialActiveIndex={0}>
           <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
@@ -535,7 +529,7 @@ describe('TabsList', () => {
 
       // Assert
       expect(getByText('Content 1')).toBeOnTheScreen();
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+      expect(setImmediateSpy).toHaveBeenCalled();
     });
 
     it('defers loading of inactive tabs until switched to', () => {
@@ -557,6 +551,7 @@ describe('TabsList', () => {
 
     it('switches quickly while keeping loads scheduled and stable', async () => {
       // Arrange
+      const setImmediateSpy = jest.spyOn(global, 'setImmediate');
       const { getAllByText } = render(
         <TabsList initialActiveIndex={0}>
           <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
@@ -578,13 +573,12 @@ describe('TabsList', () => {
       });
 
       // Assert
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+      expect(setImmediateSpy).toHaveBeenCalled();
     });
 
     it('does not re-schedule loading for already-loaded tabs', async () => {
       // Arrange
-      const mockRunAfterInteractions =
-        InteractionManager.runAfterInteractions as jest.Mock;
+      const setImmediateSpy = jest.spyOn(global, 'setImmediate');
       const { getAllByText, getByText } = render(
         <TabsList initialActiveIndex={0}>
           <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
@@ -601,8 +595,7 @@ describe('TabsList', () => {
         fireEvent.press(getAllByText('Tab 2')[0]);
       });
 
-      const callCountAfterFirstLoad =
-        mockRunAfterInteractions.mock.calls.length;
+      const callCountAfterFirstLoad = setImmediateSpy.mock.calls.length;
 
       // Act - Switch back to Tab 1 (already loaded)
       await act(async () => {
@@ -611,24 +604,13 @@ describe('TabsList', () => {
 
       // Assert
       expect(getByText('Content 1')).toBeOnTheScreen();
-      expect(mockRunAfterInteractions).toHaveBeenCalledTimes(
-        callCountAfterFirstLoad,
-      );
+      expect(setImmediateSpy).toHaveBeenCalledTimes(callCountAfterFirstLoad);
     });
 
     it('stale callback from previous tab does not cancel current tab load', async () => {
       jest.useFakeTimers();
 
-      // Capture callbacks so we can fire them manually
-      let capturedCallbackA: (() => void) | null = null;
-
-      (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-        (cb: () => void) => {
-          // Capture only the first callback (Tab 1); don't auto-invoke any
-          if (!capturedCallbackA) capturedCallbackA = cb;
-          return { cancel: jest.fn() };
-        },
-      );
+      const setImmediateSpy = jest.spyOn(global, 'setImmediate');
 
       try {
         const { getAllByText, getByText, queryByText } = render(
@@ -642,8 +624,11 @@ describe('TabsList', () => {
           </TabsList>,
         );
 
-        // Tab 1 scheduled but not yet loaded (InteractionManager not fired)
+        // Tab 1 scheduled but not yet loaded (deferred callback not fired)
         expect(queryByText('Content 1')).toBeNull();
+        const capturedCallbackA = setImmediateSpy.mock.calls[0]?.[0] as
+          | (() => void)
+          | undefined;
 
         // Switch to Tab 2 before Tab 1's callback fires
         await act(async () => {
@@ -661,15 +646,13 @@ describe('TabsList', () => {
         });
         expect(getByText('Content 2')).toBeOnTheScreen();
       } finally {
+        setImmediateSpy.mockRestore();
         jest.useRealTimers();
       }
     });
 
-    it('uses fallback timeout if InteractionManager callback does not run', async () => {
+    it('uses fallback timeout if the deferred callback does not run', async () => {
       jest.useFakeTimers();
-      (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-        () => ({ cancel: jest.fn() }),
-      );
 
       try {
         const { getAllByText, getByText, queryByText } = render(
@@ -707,9 +690,6 @@ describe('TabsList', () => {
 
     it('does not lose scheduled load across a rerender', async () => {
       jest.useFakeTimers();
-      (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-        () => ({ cancel: jest.fn() }),
-      );
 
       try {
         const renderTabs = () => (

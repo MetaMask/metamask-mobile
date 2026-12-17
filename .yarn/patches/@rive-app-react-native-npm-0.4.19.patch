@@ -1,0 +1,11 @@
+diff --git a/nitrogen/generated/ios/c++/views/HybridRiveViewComponent.mm b/nitrogen/generated/ios/c++/views/HybridRiveViewComponent.mm
+--- a/nitrogen/generated/ios/c++/views/HybridRiveViewComponent.mm
++++ b/nitrogen/generated/ios/c++/views/HybridRiveViewComponent.mm
+@@ -43,6 +43,7 @@
+ 
+ - (instancetype) init {
+   if (self = [super init]) {
++    _props = std::make_shared<const HybridRiveViewProps>();
+     std::shared_ptr<HybridRiveViewSpec> hybridView = RNRive::RNRiveAutolinking::createRiveView();
+     _hybridView = std::dynamic_pointer_cast<HybridRiveViewSpecSwift>(hybridView);
+     [self updateView];

@@ -1,6 +1,5 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import Tabs from './';
 import { backgroundState } from '../../../util/test/initial-root-state';
@@ -49,21 +48,6 @@ jest.mock('../../../component-library/components/Buttons/ButtonIcon', () => {
       Md: 'md',
       Lg: 'lg',
     },
-  };
-});
-
-// Mock InteractionManager
-jest.mock('react-native/Libraries/Interaction/InteractionManager', () => {
-  const interactionManager = {
-    runAfterInteractions: jest.fn((callback) => {
-      callback();
-      return { cancel: jest.fn() };
-    }),
-  };
-  return {
-    __esModule: true,
-    default: interactionManager,
-    ...interactionManager,
   };
 });
 
@@ -329,6 +313,16 @@ describe('Tabs', () => {
   });
 
   describe('componentDidMount scrolling', () => {
+    let setImmediateSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      setImmediateSpy = jest.spyOn(global, 'setImmediate');
+    });
+
+    afterEach(() => {
+      setImmediateSpy.mockRestore();
+    });
+
     it('scrolls to active tab position when tabs exceed visible limit', () => {
       // Create more than TABS_VISIBLE tabs to trigger scrolling
       const manyTabs = Array.from({ length: 20 }, (_, i) => ({
@@ -352,8 +346,8 @@ describe('Tabs', () => {
         { state: mockInitialState },
       );
 
-      // InteractionManager.runAfterInteractions should be called for scrolling
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+      // The scroll is deferred to the next macrotask
+      expect(setImmediateSpy).toHaveBeenCalled();
     });
 
     it('does not scroll when tabs are within visible limit', () => {
@@ -375,8 +369,8 @@ describe('Tabs', () => {
         { state: mockInitialState },
       );
 
-      // InteractionManager should not be called when tabs are within limit
-      expect(InteractionManager.runAfterInteractions).not.toHaveBeenCalled();
+      // No deferral should be scheduled when tabs are within limit
+      expect(setImmediateSpy).not.toHaveBeenCalled();
     });
 
     it('scrolls to correct position for active tab in long list', () => {
@@ -399,7 +393,7 @@ describe('Tabs', () => {
         { state: mockInitialState },
       );
 
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+      expect(setImmediateSpy).toHaveBeenCalled();
     });
   });
 

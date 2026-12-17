@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import renderWithProvider, {
   type DeepPartial,
 } from '../../../app/util/test/renderWithProvider';
@@ -173,7 +174,13 @@ function renderActivityScreenWithFilterModals(
     ),
   );
 
-  return renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  return renderWithProvider(
+    React.createElement(GestureHandlerRootView, null, stackTree),
+    { state },
+  );
 }
 
 export function renderActivityScreenView(

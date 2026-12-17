@@ -12,12 +12,6 @@ import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { selectQrSyncNeedsProvisioning } from '../../../selectors/qrSyncController';
 
-const { InteractionManager } = jest.requireActual('react-native');
-
-InteractionManager.runAfterInteractions = jest.fn(async (callback) =>
-  callback(),
-);
-
 // Mock analytics module
 jest.mock('../../../util/analytics/analytics', () => ({
   analytics: {

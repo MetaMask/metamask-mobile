@@ -8,7 +8,6 @@ import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import AndroidBackHandler from '../AndroidBackHandler';
 import Device from '../../../util/device';
 import Routes from '../../../constants/navigation/Routes';
-import { InteractionManager } from 'react-native';
 import { LEARN_MORE_URL } from '../../../constants/urls';
 
 jest.mock('../../UI/ActionModal', () => {
@@ -39,19 +38,6 @@ jest.mock('../../../util/device', () => ({
   isIphoneX: jest.fn(),
   isIphone5S: jest.fn(),
 }));
-
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
 
 const createMockNavigation = () => ({
   navigate: jest.fn(),

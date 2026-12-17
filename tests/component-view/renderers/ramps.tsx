@@ -3,11 +3,13 @@ import React, { useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRoute } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type {
   CryptoCurrency,
   FiatCurrency,
   RegionsService,
 } from '@metamask/money-mvmt-sdk';
+import { isCaipAssetType } from '@metamask/utils';
 import renderWithProvider, {
   type DeepPartial,
 } from '../../../app/util/test/renderWithProvider';
@@ -178,6 +180,7 @@ export function wireRampsControllerForStore(store: Store) {
       paymentMethod?: { id: string } | string | null,
     ) => void;
     setSelectedToken: (assetId: string) => void;
+    getCanonicalAssetId: (assetId?: string) => string | undefined;
   };
 
   const updateRampsSlice = (
@@ -282,6 +285,65 @@ export function wireRampsControllerForStore(store: Store) {
         ) ?? null
       );
     });
+  };
+
+  // Deliberate copy of the real controller's `getCanonicalAssetId` contract,
+  // resolved against the SAME Redux catalog `useRampsTokens` reads so the
+  // unified buy gate stays consistent. Keep in sync with
+  // `@metamask/ramps-controller`'s `RampsController.getCanonicalAssetId`: reject
+  // structurally malformed ids with `isCaipAssetType` first (so a malformed
+  // `/slip44:` id returns `undefined` here exactly as the controller would,
+  // instead of resolving to the chain's native token), then exact CAIP-19
+  // match, then case-insensitive `eip155` ERC-20, then the chain's native
+  // `slip44` token by prefix. Returns the catalog token's own `assetId`
+  // (canonical spelling), or `undefined` when the id is malformed, unlisted, or
+  // the catalog has not loaded.
+  rampsController.getCanonicalAssetId = (assetId) => {
+    if (!isCaipAssetType(assetId)) {
+      return undefined;
+    }
+    const backgroundState = store.getState().engine.backgroundState as Record<
+      string,
+      unknown
+    >;
+    const data = (
+      backgroundState.RampsController as {
+        tokens?: {
+          data?: {
+            allTokens?: { assetId: string }[];
+            topTokens?: { assetId: string }[];
+          } | null;
+        };
+      }
+    ).tokens?.data;
+    if (!data) {
+      return undefined;
+    }
+    const catalog = [...(data.allTokens ?? []), ...(data.topTokens ?? [])];
+
+    const exact = catalog.find((token) => token.assetId === assetId);
+    if (exact) {
+      return exact.assetId;
+    }
+
+    const isEip155Erc20 = (id: string) => /^eip155:\d+\/erc20:/i.test(id);
+    if (isEip155Erc20(assetId)) {
+      const target = assetId.toLowerCase();
+      return catalog.find(
+        (token) =>
+          isEip155Erc20(token.assetId) &&
+          token.assetId.toLowerCase() === target,
+      )?.assetId;
+    }
+
+    const slip44Index = assetId.indexOf('/slip44:');
+    if (slip44Index !== -1) {
+      const nativePrefix = assetId.slice(0, slip44Index + '/slip44:'.length);
+      return catalog.find((token) => token.assetId.startsWith(nativePrefix))
+        ?.assetId;
+    }
+
+    return undefined;
   };
 }
 
@@ -561,7 +623,13 @@ export function renderBuildQuoteWithRoutes(
     </QueryClientProvider>
   );
 
-  const result = renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  const result = renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 
   if (multichainFixture) {
     wireAccountTreeControllerForStore(result.store, multichainFixture);
@@ -615,7 +683,13 @@ export function renderV2BuildQuoteView(
     </QueryClientProvider>
   );
 
-  return renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  return renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 }
 
 interface RenderV2BuildQuoteWithRoutesOptions
@@ -800,7 +874,13 @@ export function renderV2BuildQuoteWithRoutes(
     </QueryClientProvider>
   );
 
-  return renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  return renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 }
 
 interface RenderV2TokenSelectionWithRoutesOptions {
@@ -886,7 +966,13 @@ export function renderV2TokenSelectionWithRoutes(
     </QueryClientProvider>
   );
 
-  return renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  return renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 }
 
 /**

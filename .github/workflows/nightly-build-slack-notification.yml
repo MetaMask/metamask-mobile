@@ -7,7 +7,7 @@ name: Nightly Build Slack Notification
 #
 # nightly-build.yml itself starts at 04:00 UTC and chains ios-exp -> ios-rc
 # and android-exp -> android-rc; its own `collect-metadata` job writes
-# nightly-build-metadata.json once all four builds finish (or fail). This
+# nightly-build-metadata.json once every build finishes (or fails). This
 # workflow runs later (07:00 UTC, matching the old automation's posting
 # time), finds that run, waits for it to complete if it's still going, then
 # downloads the metadata and posts it to #nightly-builds.

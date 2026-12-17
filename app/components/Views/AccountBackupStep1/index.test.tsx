@@ -11,7 +11,7 @@ import AndroidBackHandler from '../AndroidBackHandler';
 import Device from '../../../util/device';
 import Engine from '../../../core/Engine';
 import StorageWrapper from '../../../store/storage-wrapper';
-import { InteractionManager, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { AccountType } from '../../../constants/onboarding';
 import SRPDesignDark from '../../../images/secure_wallet_dark.png';
 import SRPDesignLight from '../../../images/secure_wallet_light.png';
@@ -73,19 +73,6 @@ jest.mock('@react-navigation/native', () => {
     }),
   };
 });
-
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
 
 // Use dynamic mocking to avoid native module conflicts
 jest.doMock('react-native', () => {

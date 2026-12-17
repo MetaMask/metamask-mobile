@@ -10,7 +10,6 @@ import { throttle } from 'lodash';
 import { AppThemeKey, Theme } from './models';
 import { useSelector } from 'react-redux';
 import { lightTheme, darkTheme, brandColor } from '@metamask/design-tokens';
-import Device from '../device';
 
 /**
  * Darker success green used in light mode for better contrast on charts,
@@ -132,18 +131,10 @@ export const useAppTheme = (): Theme => {
 
   const setDarkStatusBar = () => {
     StatusBar.setBarStyle('light-content', true);
-    if (Device.isAndroid()) {
-      StatusBar.setTranslucent(true);
-      StatusBar.setBackgroundColor('transparent');
-    }
   };
 
   const setLightStatusBar = () => {
     StatusBar.setBarStyle('dark-content', true);
-    if (Device.isAndroid()) {
-      StatusBar.setTranslucent(true);
-      StatusBar.setBackgroundColor('transparent');
-    }
   };
 
   switch (appTheme) {

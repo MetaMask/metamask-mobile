@@ -12,6 +12,7 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import { formatPercentage } from '../../../../Predict/utils/format';
 import { PredictEventValues } from '../../../analytics';
+import { getEventTeamLogoVariant } from '../../../events/game';
 import { TeamLogo } from '../../../events/shared/ui';
 import type { PredictEvent } from '../../../types';
 import { PredictTrendingTestIds } from '../../PredictTrending.testIds';
@@ -59,7 +60,13 @@ export const NextTrendingSearchRow = ({
       />
     );
   } else if (topOutcome?.teamPresentation) {
-    leading = <TeamLogo {...topOutcome.teamPresentation} size="medium" />;
+    leading = (
+      <TeamLogo
+        {...topOutcome.teamPresentation}
+        size="medium"
+        variant={getEventTeamLogoVariant(event)}
+      />
+    );
   }
 
   return (

@@ -1,11 +1,11 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
 import {
   render,
   fireEvent,
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { IconColor } from '@metamask/design-system-react-native';
 import BigNumber from 'bignumber.js';
 import { Provider } from 'react-redux';
@@ -21,6 +21,7 @@ import type { RootState } from '../../../reducers';
 import configureStore from '../../../util/test/configureStore';
 import ProHub from './ProHub';
 import { ProHubTestIds } from './ProHub.testIds';
+import { ResumeMembershipSheetTestIds } from './components/ResumeMembershipSheet';
 import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import {
   ALSO_INCLUDED_ITEMS,
@@ -164,14 +165,18 @@ jest.mock('./hooks/useProHubCardEarnings', () => ({
 }));
 
 let mockResumeMembership: jest.Mock;
+let mockDismissResumedSheet: jest.Mock;
 let mockIsResuming = false;
 let mockResumeErrorMessage: string | null = null;
+let mockIsResumedSheetVisible = false;
 
 jest.mock('./hooks/useResumeMembership', () => ({
   useResumeMembership: () => ({
     resumeMembership: mockResumeMembership,
     isResuming: mockIsResuming,
     errorMessage: mockResumeErrorMessage,
+    isResumedSheetVisible: mockIsResumedSheetVisible,
+    dismissResumedSheet: mockDismissResumedSheet,
   }),
 }));
 
@@ -254,22 +259,24 @@ const renderProHub = ({
   privacyMode?: boolean;
 } = {}) =>
   render(
-    <Provider
-      store={configureStore(
-        createState({
-          status:
-            status ??
-            (isTrialing
-              ? SUBSCRIPTION_STATUSES.trialing
-              : SUBSCRIPTION_STATUSES.active),
-          trialPeriodDays,
-          subscriptions,
-          privacyMode,
-        }),
-      )}
-    >
-      <ProHub />
-    </Provider>,
+    <GestureHandlerRootView>
+      <Provider
+        store={configureStore(
+          createState({
+            status:
+              status ??
+              (isTrialing
+                ? SUBSCRIPTION_STATUSES.trialing
+                : SUBSCRIPTION_STATUSES.active),
+            trialPeriodDays,
+            subscriptions,
+            privacyMode,
+          }),
+        )}
+      >
+        <ProHub />
+      </Provider>
+    </GestureHandlerRootView>,
   );
 
 /**
@@ -311,8 +318,10 @@ describe('ProHub', () => {
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
     mockResumeMembership = jest.fn();
+    mockDismissResumedSheet = jest.fn();
     mockIsResuming = false;
     mockResumeErrorMessage = null;
+    mockIsResumedSheetVisible = false;
     mockSubscriptionsSettled = undefined;
     mockUseMoneyAccountPlusAccess.mockReturnValue(
       MoneyAccountPlusAccess.Subscriber,
@@ -1128,11 +1137,20 @@ describe('ProHub', () => {
       );
     });
 
-    it('announces resume and shows the failure on the banner', () => {
-      const announceSpy = jest.spyOn(
-        AccessibilityInfo,
-        'announceForAccessibility',
+    it('shows the resume confirmation sheet when visible and closes it on Let’s go', () => {
+      mockIsResumedSheetVisible = true;
+      const { getByTestId } = renderProHub();
+
+      expect(getByTestId(ResumeMembershipSheetTestIds.TITLE)).toHaveTextContent(
+        strings('pro_hub.membership.resume_sheet.title'),
       );
+
+      fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
+
+      expect(mockDismissResumedSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the resume failure on the banner', () => {
       mockIsResuming = true;
       mockResumeErrorMessage = strings('pro_hub.membership.resume_failed');
       mockUseMembershipBannerModel.mockReturnValue({
@@ -1151,12 +1169,6 @@ describe('ProHub', () => {
 
       const { getByTestId } = renderProHub();
 
-      expect(announceSpy).toHaveBeenCalledWith(
-        strings('pro_hub.membership.resume_in_progress'),
-      );
-      expect(announceSpy).toHaveBeenCalledWith(
-        strings('pro_hub.membership.resume_failed'),
-      );
       expect(
         getByTestId(ProHubTestIds.MEMBERSHIP_RESUME_ERROR),
       ).toHaveTextContent(strings('pro_hub.membership.resume_failed'));

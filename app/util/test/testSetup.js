@@ -5,6 +5,40 @@ import mockClipboard from '@react-native-clipboard/clipboard/jest/clipboard-mock
 import { mockTheme } from '../theme';
 import base64js from 'base64-js';
 
+// Lazy imports can load tslib 1 on first access, so keep the tslib 2 helpers
+// pinned; configurable so tests can still redefine the helpers.
+jest.mock('../../core/pinTslibHelpers', () => {
+  const actual = jest.requireActual('../../core/pinTslibHelpers');
+  const tslibHelpers = require('tslib');
+  const pinTslibHelpers = (target = globalThis) => {
+    if (target !== globalThis) {
+      actual.pinTslibHelpers(target);
+      return;
+    }
+    for (const [name, helper] of Object.entries({
+      __classPrivateFieldGet: tslibHelpers.__classPrivateFieldGet,
+      __classPrivateFieldSet: tslibHelpers.__classPrivateFieldSet,
+      __classPrivateFieldIn: tslibHelpers.__classPrivateFieldIn,
+    })) {
+      if (
+        Object.getOwnPropertyDescriptor(target, name)?.configurable === false
+      ) {
+        continue;
+      }
+      try {
+        Object.defineProperty(target, name, {
+          configurable: true,
+          get: () => helper,
+          set: () => {},
+        });
+      } catch {
+        continue;
+      }
+    }
+  };
+  return { pinTslibHelpers };
+});
+
 // Set up global polyfills for base64 functions
 global.base64FromArrayBuffer = base64js.fromByteArray;
 global.base64ToArrayBuffer = base64js.toByteArray;
@@ -653,16 +687,6 @@ NativeModules.BrazePushModule = {
   registerPush: jest.fn().mockResolvedValue(undefined),
   unregisterPush: jest.fn().mockResolvedValue({ success: true }),
 };
-
-jest.mock('react-native/Libraries/Interaction/InteractionManager', () => {
-  const manager = {
-    runAfterInteractions: jest.fn(),
-    createInteractionHandle: jest.fn(),
-    clearInteractionHandle: jest.fn(),
-    setDeadline: jest.fn(),
-  };
-  return { __esModule: true, default: manager, ...manager };
-});
 
 jest.mock('@react-native-clipboard/clipboard', () => mockClipboard);
 

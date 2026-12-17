@@ -3,15 +3,12 @@
 buildscript {
 
 	ext {
-		buildToolsVersion = "36.0.0"
+		buildToolsVersion = "37.0.0"
 		minSdkVersion = project.hasProperty('minSdkVersion') ? project.getProperty('minSdkVersion') : 24
-		compileSdkVersion = 36
+		compileSdkVersion = 37
 		targetSdkVersion = 36
 		ndkVersion = "27.1.12297006"
-		kotlin_version = "2.1.20"
-		kotlinVersion = "$kotlin_version"
 		supportLibVersion = "28.0.0"
-		kspVersion = "2.1.20-2.0.1" // Must match kotlinVersion for expo-updates KSP
 	}
 	repositories {
 		google()
@@ -39,22 +36,28 @@ buildscript {
 	}
 }
 
+// Resolve Kotlin/KSP together from the loaded Android toolchain. AGP may select
+// a newer Kotlin plugin than the version declared by React Native's catalog.
+apply plugin: "expo-root-project"
+ext.kotlin_version = rootProject.ext.kotlinVersion
+
 // Force all subprojects to use the root NDK version so library build.gradle files that
 // hardcode an older ndkVersion (e.g. @metamask/native-utils) don't trigger a failed download.
 subprojects { subproject ->
 	subproject.afterEvaluate {
 		if (subproject.extensions.findByName('android') != null) {
 			subproject.android.ndkVersion = rootProject.ext.ndkVersion
+			// AGP 9 requires explicit generation when a library declares fields.
+			if (!subproject.android.defaultConfig.buildConfigFields.isEmpty()) {
+				subproject.android.buildFeatures.buildConfig = true
+			}
 		}
 	}
 }
 
 // Pin the Kotlin stdlib that ends up in the APK to the same version as the
-// project compiler (kotlin_version, defined above). The compiler was bumped to
-// 2.1.20 alongside the RN 0.81 upgrade, so the previous 1.9.25 pin is now a
-// downgrade — code compiled against the 2.1 stdlib (e.g. expo-modules-core,
-// expo-file-system, expo-updates, expo-dev-launcher) imports `kotlin.time.*`
-// APIs that don't exist in 1.9.x and hits NoClassDefFoundError at runtime.
+// resolved project compiler (kotlin_version, defined above), keeping Braze
+// dependencies aligned with the compiler runtime.
 //
 // We apply the force on:
 //   - Braze modules : Braze 41.x transitively pulls a Kotlin 2.1-era stdlib;
@@ -85,3 +88,6 @@ subprojects { subproject ->
 		}
 	}
 }
+
+// RN evaluates the app project; register shared configuration hooks first.
+apply plugin: "com.facebook.react.rootproject"

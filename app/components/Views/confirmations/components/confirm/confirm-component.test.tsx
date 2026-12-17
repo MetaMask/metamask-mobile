@@ -347,6 +347,21 @@ describe('Confirm', () => {
       });
     }
 
+    // Gesture handler 3 also schedules a frame when its detector mounts, so
+    // the shell's two frames are not necessarily the first two callbacks in
+    // `frames`. Fire the first callback, then drain the rest of the queue
+    // (each callback may schedule the next shell frame).
+    const drainFrames = (start: number, time: number) => {
+      act(() => {
+        let index = start;
+        while (index < frames.length) {
+          const batch = frames.slice(index);
+          index = frames.length;
+          batch.forEach((callback) => callback(time));
+        }
+      });
+    };
+
     it('defers useConfirmationAlerts until after the first two frames for money deposits', () => {
       renderMoneyDepositConfirm();
 
@@ -355,7 +370,7 @@ describe('Confirm', () => {
       act(() => frames[0](16));
       expect(useConfirmationAlerts).not.toHaveBeenCalled();
 
-      act(() => frames[1](32));
+      drainFrames(1, 32);
       expect(useConfirmationAlerts).toHaveBeenCalled();
     });
 
@@ -367,7 +382,7 @@ describe('Confirm', () => {
       act(() => frames[0](16));
       expect(useConfirmationAlerts).not.toHaveBeenCalled();
 
-      act(() => frames[1](32));
+      drainFrames(1, 32);
       expect(useConfirmationAlerts).toHaveBeenCalled();
     });
 

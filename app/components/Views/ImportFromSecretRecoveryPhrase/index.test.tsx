@@ -23,7 +23,7 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { MIN_PASSWORD_LENGTH } from '../../../util/password';
 import { BIOMETRY_TYPE } from 'react-native-keychain';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
-import { Alert, InteractionManager, StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { SRP_LENGTHS } from './constant';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { FeatureFlagNames } from '../../../constants/featureFlags';
@@ -244,19 +244,6 @@ describe('ImportFromSecretRecoveryPhrase', () => {
         selector({ isVisible: false }),
     );
   });
-
-  jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation((cb) => {
-      if (cb && typeof cb === 'function') {
-        cb();
-      }
-      return {
-        then: jest.fn(),
-        done: jest.fn(),
-        cancel: jest.fn(),
-      };
-    });
 
   describe('Import a wallet UI', () => {
     it('renders SRP input screen on initial render', () => {

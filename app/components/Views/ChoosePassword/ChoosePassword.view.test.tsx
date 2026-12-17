@@ -16,7 +16,7 @@ import {
   waitFor,
   type RenderAPI,
 } from '@testing-library/react-native';
-import { AccessibilityInfo, InteractionManager, Platform } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { Button as DesignSystemButton } from '@metamask/design-system-react-native';
 import type { DeepPartial } from '../../../util/test/renderWithProvider';
 import type { RootState } from '../../../reducers';
@@ -97,22 +97,6 @@ function mockAuthenticationGetType() {
     currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
   });
 }
-
-beforeAll(() => {
-  jest.spyOn(InteractionManager, 'runAfterInteractions').mockImplementation(
-    jest.fn().mockImplementation((callback) => {
-      if (typeof callback === 'function') {
-        callback();
-      }
-      return {
-        then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-        done: (onfulfilled?: () => void, onrejected?: () => void) =>
-          Promise.resolve().then(onfulfilled, onrejected),
-        cancel: jest.fn(),
-      };
-    }),
-  );
-});
 
 afterAll(() => {
   jest.restoreAllMocks();

@@ -11,7 +11,6 @@
 import '../../../../tests/component-view/mocks';
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import { renderComponentViewScreen } from '../../../../tests/component-view/render';
 import { createStateFixture } from '../../../../tests/component-view/stateFixture';
@@ -26,22 +25,6 @@ import { defaultQrSyncControllerState } from '../../../core/QrSync/QrSyncControl
 
 const ANALYTICS_PREFERENCE_SELECTED = 'Analytics Preference Selected';
 const METRICS_OPT_OUT = 'Metrics Opt Out';
-
-beforeAll(() => {
-  jest.spyOn(InteractionManager, 'runAfterInteractions').mockImplementation(
-    jest.fn().mockImplementation((callback) => {
-      if (typeof callback === 'function') {
-        callback();
-      }
-      return {
-        then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-        done: (onfulfilled?: () => void, onrejected?: () => void) =>
-          Promise.resolve().then(onfulfilled, onrejected),
-        cancel: jest.fn(),
-      };
-    }),
-  );
-});
 
 afterAll(() => {
   jest.restoreAllMocks();

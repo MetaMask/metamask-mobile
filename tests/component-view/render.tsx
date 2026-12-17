@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import type { RenderResult } from '@testing-library/react-native';
 import { useRoute } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { CancelledError, notifyManager } from '@tanstack/query-core';
 import { createUIQueryClient } from '@metamask/react-data-query';
@@ -135,11 +136,13 @@ function withQueryClient(
 ): React.ComponentType {
   return function WrappedWithQueryClient(props) {
     return (
-      <QueryClientBoundary client={client}>
-        <ToasterBoundary>
-          <Component {...props} />
-        </ToasterBoundary>
-      </QueryClientBoundary>
+      <GestureHandlerRootView>
+        <QueryClientBoundary client={client}>
+          <ToasterBoundary>
+            <Component {...props} />
+          </ToasterBoundary>
+        </QueryClientBoundary>
+      </GestureHandlerRootView>
     );
   };
 }
@@ -235,24 +238,26 @@ export function renderScreenWithRoutes(
     () => <Text testID={getRouteProbeTestId(routeName)}>{routeName}</Text>;
 
   const stackTree = (
-    <QueryClientBoundary client={queryClient}>
-      <ToasterBoundary>
-        <Stack.Navigator>
-          <Stack.Screen
-            name={options.name}
-            component={Component}
-            initialParams={initialParams}
-          />
-          {extraRoutes.map(({ name, Component: Extra }) => (
+    <GestureHandlerRootView>
+      <QueryClientBoundary client={queryClient}>
+        <ToasterBoundary>
+          <Stack.Navigator>
             <Stack.Screen
-              key={name}
-              name={name}
-              component={Extra ?? DefaultRouteProbe(name)}
+              name={options.name}
+              component={Component}
+              initialParams={initialParams}
             />
-          ))}
-        </Stack.Navigator>
-      </ToasterBoundary>
-    </QueryClientBoundary>
+            {extraRoutes.map(({ name, Component: Extra }) => (
+              <Stack.Screen
+                key={name}
+                name={name}
+                component={Extra ?? DefaultRouteProbe(name)}
+              />
+            ))}
+          </Stack.Navigator>
+        </ToasterBoundary>
+      </QueryClientBoundary>
+    </GestureHandlerRootView>
   );
 
   return renderWithProvider(

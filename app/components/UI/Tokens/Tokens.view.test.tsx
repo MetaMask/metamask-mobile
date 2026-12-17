@@ -6,7 +6,7 @@ import { getAssetTestId } from '../../../../tests/selectors/Wallet/WalletView.se
 import { WalletViewSelectorsIDs } from '../../Views/Wallet/WalletView.testIds';
 import { strings } from '../../../../locales/i18n';
 
-/** Flushes Tokens' InteractionManager callback so its list replaces loading skeleton. */
+/** Flushes Tokens' deferred load callback so its list replaces the loading skeleton. */
 const waitForTokenListLoad = async () => {
   await act(async () => {
     await new Promise(setImmediate);

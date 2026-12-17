@@ -1,6 +1,6 @@
 import React from 'react';
 import { waitFor, fireEvent } from '@testing-library/react-native';
-import { Image, InteractionManager, TouchableOpacity } from 'react-native';
+import { Image, TouchableOpacity } from 'react-native';
 import renderWithProvider, {
   DeepPartial,
   renderScreen,
@@ -73,14 +73,6 @@ const MOCK_STATE = {
 describe('AppInformation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task) => {
-        if (typeof task === 'function') {
-          task();
-        }
-        return { then: jest.fn(), done: jest.fn(), cancel: jest.fn() };
-      });
     mockGetApplicationName.mockResolvedValue('MetaMask');
     mockGetVersion.mockResolvedValue('7.0.0');
     mockGetBuildNumber.mockResolvedValue('1000');

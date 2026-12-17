@@ -5,7 +5,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { InteractionManager } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -70,10 +69,10 @@ const CashTokensFullView = () => {
 
   const [isTokenListReady, setIsTokenListReady] = useState(false);
   useEffect(() => {
-    const handle = InteractionManager.runAfterInteractions(() => {
+    const immediateId = setImmediate(() => {
       setIsTokenListReady(true);
     });
-    return () => handle.cancel();
+    return () => clearImmediate(immediateId);
   }, []);
 
   const screenViewedRef = useRef(false);

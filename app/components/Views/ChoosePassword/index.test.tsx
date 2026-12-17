@@ -27,7 +27,7 @@ import { BIOMETRY_TYPE } from 'react-native-keychain';
 import { Authentication } from '../../../core';
 import ReduxService from '../../../core/redux';
 import type { ReduxStore } from '../../../core/redux/types';
-import { InteractionManager, Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { EVENT_NAME } from '../../../core/Analytics';
 import { passwordRequirementsMet } from '../../../util/password';
 import { UNKNOWN_LOCATION } from '@metamask/geolocation-controller';
@@ -216,16 +216,6 @@ jest.mock('react-native/Libraries/Alert/Alert', () => {
 const mockMetricsIsEnabled = jest.fn().mockReturnValue(true);
 const mockTrackEvent = jest.fn();
 const mockEnable = jest.fn().mockResolvedValue(undefined);
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-InteractionManager.runAfterInteractions = mockRunAfterInteractions;
 const mockStore = configureMockStore();
 const createInitialState = (geolocationLocation = 'GB') => ({
   user: {

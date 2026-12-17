@@ -15,12 +15,13 @@ import { ManualBackupConfirmErrorSheetSelectorsIDs } from './ManualBackupConfirm
 import Routes from '../../../constants/navigation/Routes';
 import { srpBackedUp } from '../../../actions/user';
 import Logger from '../../../util/Logger';
-import { InteractionManager, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
 import { ReactTestInstance } from 'react-test-renderer';
+import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboarding';
 
 const mockStore = configureMockStore();
 const initialState = {
@@ -50,34 +51,17 @@ jest.mock('../../../util/theme', () => {
   };
 });
 
-jest.mock('react-native', () => {
-  const RN = jest.requireActual('react-native');
-  return {
-    ...RN,
-    InteractionManager: {
-      runAfterInteractions: jest.fn((cb) => cb()),
-    },
-  };
-});
-
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
 // Mock Math.random to return deterministic values
 const mockMath = Object.create(global.Math);
 mockMath.random = () => 0.5;
 
 // mock useAnalytics
 const mockMetricsIsEnabled = jest.fn().mockReturnValue(true);
+jest.mock('../../../util/metrics/TrackOnboarding/trackOnboarding', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
   useAnalytics: () => ({
     isEnabled: mockMetricsIsEnabled,
@@ -501,6 +485,55 @@ describe('ManualBackupStep2', () => {
         StackActions.popTo('SecuritySettings'),
       );
       expect(mockToast).not.toHaveBeenCalled();
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('tags the post-onboarding create flow with the create_wallet source', () => {
+      const mockTrackOnboarding = trackOnboarding as unknown as jest.Mock;
+      mockTrackOnboarding.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      const sources = mockTrackOnboarding.mock.calls.map(
+        ([event]) => event?.properties?.source,
+      );
+      expect(sources).toContain('create_wallet');
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('does not tag settings-started backups with the create_wallet source', () => {
+      const mockTrackOnboarding = trackOnboarding as unknown as jest.Mock;
+      mockTrackOnboarding.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          settingsBackup: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      const sources = mockTrackOnboarding.mock.calls.map(
+        ([event]) => event?.properties?.source,
+      );
+      expect(sources).not.toContain('create_wallet');
 
       mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
     });

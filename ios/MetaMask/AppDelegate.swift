@@ -22,11 +22,12 @@ final class MetaMaskReactNativeDelegate: ExpoReactNativeFactoryDelegate {
 }
 
 @main
-class AppDelegate: ExpoAppDelegate {
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
   var window: UIWindow?
 
   private var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
-  private var reactNativeFactory: RCTReactNativeFactory?
+  private(set) var reactNativeFactory: RCTReactNativeFactory?
+  var reactNativeFactoryModuleName: String { "MetaMask" }
   private weak var displacedNotificationCenterDelegate: UNUserNotificationCenterDelegate?
   private var isForwardingNotificationResponse = false
 
@@ -57,9 +58,6 @@ class AppDelegate: ExpoAppDelegate {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
 
-    window = UIWindow(frame: UIScreen.main.bounds)
-    window?.makeKeyAndVisible()
-
     // Safe Firebase configuration — validates plist before configure() to prevent
     // FIRInstallations from throwing an uncatchable NSException on launch when
     // GoogleService-Info.plist is missing or contains a blank/placeholder/mock API_KEY.
@@ -72,9 +70,6 @@ class AppDelegate: ExpoAppDelegate {
        apiKey.hasPrefix("AIzaSy") {
       FirebaseApp.configure()
     }
-
-    let foxCode = (Bundle.main.object(forInfoDictionaryKey: "fox_code") as? String) ?? "debug"
-    let initialProps: [AnyHashable: Any] = ["foxCode": foxCode]
 
     RNBranch.branch.checkPasteboardOnInstall()
     RNBranch.initSession(launchOptions: launchOptions, isReferrable: true)
@@ -117,13 +112,6 @@ class AppDelegate: ExpoAppDelegate {
       AppDelegate.braze = braze
       BrazeHelperPopulateInitialPayload(launchOptions)
     }
-
-    factory.startReactNative(
-      withModuleName: "MetaMask",
-      in: window,
-      initialProperties: initialProps,
-      launchOptions: launchOptions
-    )
 
     let superResult = super.application(application, didFinishLaunchingWithOptions: launchOptions)
 
@@ -214,6 +202,16 @@ class AppDelegate: ExpoAppDelegate {
       didReceiveRemoteNotification: userInfo,
       fetchCompletionHandler: completionHandler
     )
+  }
+}
+
+// Expo creates the scene's window, mirrors it onto AppDelegate, and forwards
+// lifecycle and URL events to the existing AppDelegate overrides.
+@objc(MetaMaskSceneDelegate)
+class SceneDelegate: ExpoAppSceneDelegate {
+  override var initialProperties: [AnyHashable: Any]? {
+    let foxCode = (Bundle.main.object(forInfoDictionaryKey: "fox_code") as? String) ?? "debug"
+    return ["foxCode": foxCode]
   }
 }
 

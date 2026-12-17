@@ -2,6 +2,7 @@ import '../mocks';
 import React from 'react';
 import { Text } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import renderWithProvider, {
   type DeepPartial,
@@ -127,5 +128,11 @@ export function renderMarketInsightsViewWithNavigation(
     </QueryClientProvider>
   );
 
-  return renderWithProvider(stackTree, { state });
+  // The framework renderers mount inside a GestureHandlerRootView; keep the
+  // custom stack path under the same root so gesture detectors see the
+  // context the app provides.
+  return renderWithProvider(
+    <GestureHandlerRootView>{stackTree}</GestureHandlerRootView>,
+    { state },
+  );
 }

@@ -1,4 +1,4 @@
-import { InteractionManager, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { authenticateAsync } from 'expo-local-authentication';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../locales/i18n';
@@ -37,9 +37,7 @@ async function waitForMfaSheetDismiss(
   verifiedViaPasskey: boolean,
 ): Promise<void> {
   await new Promise<void>((resolve) => {
-    InteractionManager.runAfterInteractions(() => {
-      setTimeout(resolve, verifiedViaPasskey ? 1000 : 400);
-    });
+    setTimeout(resolve, verifiedViaPasskey ? 1000 : 400);
   });
 }
 

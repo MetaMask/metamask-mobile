@@ -1,6 +1,5 @@
 import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import CashTokensFullView from './CashTokensFullView';
 import { selectMoneyHubEnabledFlag } from '../../UI/Money/selectors/featureFlags';
@@ -87,20 +86,6 @@ jest.mock('../../UI/Tokens', () => {
 describe('CashTokensFullView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((cb) => {
-        if (typeof cb === 'function') cb();
-        const donePromise = Promise.resolve();
-        return {
-          cancel: jest.fn(),
-          done: (...args: Parameters<typeof donePromise.then>) =>
-            donePromise.then(...args),
-          then: donePromise.then.bind(donePromise),
-        } as unknown as ReturnType<
-          typeof InteractionManager.runAfterInteractions
-        >;
-      });
     mockUseMusdBalance.mockReturnValue({
       hasMusdBalanceOnAnyChain: false,
       tokenBalanceByChain: {},

@@ -77,3 +77,18 @@ index 1c332b1000000000000000000000000000000000..bccbf9b0000000000000000000000000
  				OTHER_LDFLAGS = "-ObjC";
  				PRODUCT_NAME = "$(TARGET_NAME)";
  				SKIP_INSTALL = YES;
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -16 +16 @@
+-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+diff --git a/ios/RCTAesForked.xcodeproj/project.pbxproj b/ios/RCTAesForked.xcodeproj/project.pbxproj
+--- a/ios/RCTAesForked.xcodeproj/project.pbxproj
++++ b/ios/RCTAesForked.xcodeproj/project.pbxproj
+@@ -183 +183 @@
+-				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
++				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+@@ -221 +221 @@
+-				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
++				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
