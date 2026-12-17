@@ -51,6 +51,8 @@ import PerpsWebSocketHealthToast, {
   WebSocketHealthToastProvider,
 } from '../../UI/Perps/components/PerpsWebSocketHealthToast';
 import { ControllerEventToastBridge } from './ControllerEventToastBridge';
+import CallDetectorBanner from '../../UI/CallDetectorBanner';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { usePredictToastRegistrations } from '../../UI/Predict/hooks/usePredictToastRegistrations';
 import {
   usePredictDepositToastRegistrations,
@@ -1536,7 +1538,11 @@ const App: React.FC = () => {
       <WebSocketHealthToastProvider>
         {/* TODO: Temporary fix for non-V2 Buy token selection; remove RampsBootstrap once V2 flag is on for all users. */}
         <RampsBootstrap />
-        <AppFlow />
+        <CallDetectorBanner />
+        {/* Re-measures insets below the banner so screens don't pad for the status bar twice. */}
+        <SafeAreaProvider>
+          <AppFlow />
+        </SafeAreaProvider>
         <MfaFlowLauncher />
         <Toaster testID={TOASTER_TOAST_TEST_ID} />
         <PerpsWebSocketHealthToast />
