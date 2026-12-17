@@ -23,6 +23,13 @@ jest.mock('../../../util/metrics/MultichainAPI/networkMetricUtils', () => ({
   }),
 }));
 
+// A live chain-list request resolves after this file's environment is torn
+// down and the rejection is reported on the next test in the worker.
+jest.mock('../../../core/RPCMethods/networkChecker.util', () => ({
+  __esModule: true,
+  default: async (): Promise<void> => new Promise(() => undefined),
+}));
+
 jest.mock('../../../core/Engine', () => ({
   context: {
     PreferencesController: {
