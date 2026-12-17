@@ -664,7 +664,6 @@ app/enablement/assets/                                      @MetaMask/networks
 
 # Collectibles
 app/components/UI/Collectibles/ @MetaMask/collectibles
-app/features/Collectibles/ @MetaMask/collectibles
 
 # Snapshots – no code owners assigned
 # This allows anyone with write access to approve changes to any *.snap files.
