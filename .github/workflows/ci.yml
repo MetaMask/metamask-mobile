@@ -1378,7 +1378,6 @@ jobs:
       }}
     needs:
       - get_requirements
-      - prepare-ci-js-deps
     outputs:
       mode: ${{ steps.select.outputs.mode || 'full' }}
       reason: ${{ steps.select.outputs.reason || '' }}
@@ -1394,19 +1393,6 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           fetch-depth: 2
-      # TEMP: artifact fallback for non-Namespace runners.
-      # Remove these two steps once Namespace passes the trial and becomes the default.
-      - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ci-js-deps
-          path: .
-      - name: Extract CI JS deps
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
-        run: tar --zstd -xf ci-js-deps.tar.zst && rm ci-js-deps.tar.zst
       - uses: ./.github/actions/setup-ci-js-deps
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
@@ -1448,7 +1434,6 @@ jobs:
         always() &&
         !cancelled() &&
         needs.get_requirements.result == 'success' &&
-        needs.prepare-ci-js-deps.result == 'success' &&
         needs.select-component-view-tests.result != 'cancelled' &&
         needs.get_requirements.outputs.skip_everything != 'true' &&
         (
@@ -1460,7 +1445,6 @@ jobs:
       }}
     needs:
       - get_requirements
-      - prepare-ci-js-deps
       - select-component-view-tests
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
@@ -1478,19 +1462,6 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      # TEMP: artifact fallback for non-Namespace runners.
-      # Remove these two steps once Namespace passes the trial and becomes the default.
-      - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ci-js-deps
-          path: .
-      - name: Extract CI JS deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
-        run: tar --zstd -xf ci-js-deps.tar.zst && rm ci-js-deps.tar.zst
       - uses: ./.github/actions/setup-ci-js-deps
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
