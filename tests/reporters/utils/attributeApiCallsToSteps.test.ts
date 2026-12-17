@@ -570,4 +570,103 @@ describe('summarizeApiCallsByStep', () => {
     ).toEqual({ status: 'error', error: 'boom' });
     expect(summarizeApiCallsByStep({ apiCalls: null })).toBeNull();
   });
+
+  it('attributes cold-start launch calls fired during driver setup when attributeFromTestStart is set', () => {
+    // Reproduces "Measure Cold Start To Onboarding Screen": the app boots
+    // during Appium session creation (t=+23s..+30s) before the test body
+    // starts `App launch → Onboarding screen` (t=+32.3s..+33.6s).
+    const testStartedAt = 1_797_510_561_177;
+    const testEndedAt = testStartedAt + 61_837;
+    const launchStep: MetricStep = {
+      ...step(
+        'App launch → Onboarding screen',
+        testStartedAt + 32_254,
+        testStartedAt + 33_596,
+      ),
+      duration: 534,
+      attributeFromTestStart: true,
+    };
+    const ttcStep: MetricStep = step(
+      'Onboarding landing TTC',
+      testStartedAt + 34_406,
+      testStartedAt + 34_544,
+    );
+
+    const calls: NetworkLogEntry[] = [
+      call(testStartedAt - 1_000, 'https://price.api.cx.metamask.io/pre-test'),
+      call(
+        testStartedAt + 23_323,
+        'https://phishing-detection.api.cx.metamask.io/v1/stalelist',
+      ),
+      call(
+        testStartedAt + 24_965,
+        'https://client-config.api.cx.metamask.io/v1/flags',
+      ),
+      call(
+        testStartedAt + 29_807,
+        'https://on-ramp-cache.api.cx.metamask.io/v2/regions/se/providers',
+      ),
+      call(
+        testStartedAt + 34_450,
+        'https://tokens.api.cx.metamask.io/v3/assets',
+      ),
+      call(testStartedAt + 51_619, 'https://api2.branch.io/v1/open'),
+    ];
+
+    const summary = summarizeApiCallsByStep({
+      apiCalls: calls,
+      steps: [launchStep, ttcStep],
+      testStartedAt,
+      testEndedAt,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+
+    expect(
+      summary.steps?.map(({ step: name, source, phase, total }) => [
+        name,
+        source,
+        phase,
+        total,
+      ]),
+    ).toEqual([
+      ['pre_test', 'lifecycle', 'none', 1],
+      ['App launch → Onboarding screen', 'timed', 'during', 3],
+      ['Onboarding landing TTC', 'timed', 'during', 1],
+      ['unattributed', 'none', 'none', 1],
+    ]);
+    expect(summary.stepAttribution).toMatchObject({
+      status: 'ok',
+      attributed: 4,
+      unattributed: 1,
+    });
+    // Measured step duration is untouched by attribution window extension.
+    expect(launchStep.duration).toBe(534);
+  });
+
+  it('does not extend attribution to testStartedAt when attributeFromTestStart is not set', () => {
+    const testStartedAt = 10_000;
+    const summary = summarizeApiCallsByStep({
+      apiCalls: [call(testStartedAt + 5_000)],
+      steps: [
+        step('Regular step', testStartedAt + 20_000, testStartedAt + 21_000),
+      ],
+      testStartedAt,
+      testEndedAt: testStartedAt + 30_000,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+
+    expect(
+      summary.steps?.map(({ step: name, source, total }) => [
+        name,
+        source,
+        total,
+      ]),
+    ).toEqual([['unattributed', 'none', 1]]);
+  });
 });

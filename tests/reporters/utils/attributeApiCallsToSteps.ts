@@ -38,6 +38,11 @@ export interface AttributionWindow {
   startedAt?: number;
   endedAt?: number;
   source?: ApiStepSource;
+  /**
+   * When true and a `testWindow` / `testStartedAt` is known, extends the
+   * attribution window start back to `Math.min(testStartedAt, startedAt)`.
+   */
+  attributeFromTestStart?: boolean;
 }
 
 interface StepWindow {
@@ -54,9 +59,18 @@ export interface TestWindow {
   end: number;
 }
 
-function getStepWindows(steps: AttributionWindow[]): StepWindow[] {
+function getStepWindows(
+  steps: AttributionWindow[],
+  testWindow?: TestWindow | null,
+): StepWindow[] {
   const windows: StepWindow[] = [];
-  for (const { name, startedAt, endedAt, source = 'timed' } of steps) {
+  for (const {
+    name,
+    startedAt,
+    endedAt,
+    source = 'timed',
+    attributeFromTestStart,
+  } of steps) {
     if (
       typeof startedAt === 'number' &&
       typeof endedAt === 'number' &&
@@ -64,7 +78,11 @@ function getStepWindows(steps: AttributionWindow[]): StepWindow[] {
       Number.isFinite(endedAt) &&
       endedAt >= startedAt
     ) {
-      windows.push({ name, startedAt, endedAt, source });
+      const effectiveStart =
+        attributeFromTestStart && testWindow
+          ? Math.min(testWindow.start, startedAt)
+          : startedAt;
+      windows.push({ name, startedAt: effectiveStart, endedAt, source });
     }
   }
   return windows;
@@ -323,7 +341,7 @@ export function attributeApiCallsToSteps(
   testWindow?: TestWindow | null,
   topN: number = DEFAULT_TOP_ENDPOINTS,
 ): { steps: ApiStepSummary[]; attribution: ApiStepAttribution } {
-  const windows = getStepWindows(steps);
+  const windows = getStepWindows(steps, testWindow);
   const timestamped = apiCalls.filter((call) =>
     Number.isFinite(call.startedAt),
   );
@@ -454,12 +472,27 @@ export function getTestWindow(
  */
 export function getAttributionWindows(
   metric: Partial<
-    Pick<MetricsEntry, 'steps' | 'networkWindows' | 'phaseWindows'>
+    Pick<
+      MetricsEntry,
+      'steps' | 'networkWindows' | 'phaseWindows' | 'testStartedAt'
+    >
   >,
 ): AttributionWindow[] {
+  const testStartedAt =
+    typeof metric.testStartedAt === 'number' &&
+    Number.isFinite(metric.testStartedAt)
+      ? metric.testStartedAt
+      : null;
+
   return [
     ...(metric.steps ?? []).map((step) => ({
       ...step,
+      ...(step.attributeFromTestStart &&
+        testStartedAt !== null &&
+        typeof step.startedAt === 'number' &&
+        Number.isFinite(step.startedAt) && {
+          startedAt: Math.min(testStartedAt, step.startedAt),
+        }),
       source: 'timed' as const,
     })),
     ...(metric.networkWindows ?? []).map((win) => ({
