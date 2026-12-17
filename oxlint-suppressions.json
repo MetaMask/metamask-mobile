@@ -5850,7 +5850,7 @@
   },
   "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 9
+      "count": 7
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
@@ -6034,16 +6034,6 @@
   "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProActivityFilterSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProChartPanel.test.tsx": {
-    "react-hooks/rules-of-hooks": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProChartPanel.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProOrderBookConfigSheet.tsx": {
@@ -6524,6 +6514,16 @@
       "count": 5
     },
     "typescript/prefer-nullish-coalescing": {
+      "count": 2
+    }
+  },
+  "app/components/UI/Perps/components/PerpsMarketChartSection/PerpsMarketChartSection.test.tsx": {
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Perps/components/PerpsMarketChartSection/PerpsMarketChartSection.tsx": {
+    "typescript/no-misused-promises": {
       "count": 2
     }
   },
@@ -8823,9 +8823,6 @@
     }
   },
   "app/components/UI/PredictNext/adapters/remote/KalshiOnboardingClient.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -18167,11 +18164,6 @@
   "app/components/Views/confirmations/hooks/alerts/useSendingAssetsFiatTotal.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/components/Views/confirmations/hooks/alerts/useSignedOrSubmittedAlert.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
     }
   },
   "app/components/Views/confirmations/hooks/alerts/useSuggestedGasFeeHighAlert.test.ts": {

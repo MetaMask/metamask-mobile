@@ -19,8 +19,6 @@ import {
   IconName,
   IconSize,
   SectionDivider,
-  Tag,
-  TagSeverity,
   Text,
   TextColor,
   TextVariant,
@@ -30,10 +28,7 @@ import { PAYMENT_TYPES } from '@metamask/subscription-controller';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import {
-  selectMoneyAccountPlusPricing,
-  selectMoneyAccountPlusSubscription,
-} from '../../../../../selectors/subscriptionController';
+import { selectMoneyAccountPlusSubscription } from '../../../../../selectors/subscriptionController';
 import { useOpenMembershipInvoices } from '../../hooks/useOpenMembershipInvoices';
 import { useResumeMembership } from '../../hooks/useResumeMembership';
 import {
@@ -79,7 +74,6 @@ interface InfoRowProps {
   label: string;
   value: string;
   valueColor?: TextColor;
-  accessory?: React.ReactNode;
   testID?: string;
 }
 
@@ -87,7 +81,6 @@ const InfoRow = ({
   label,
   value,
   valueColor = TextColor.TextDefault,
-  accessory,
   testID,
 }: InfoRowProps) => (
   <Box
@@ -104,20 +97,13 @@ const InfoRow = ({
     >
       {label}
     </Text>
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      className="gap-x-3"
+    <Text
+      variant={TextVariant.BodyMd}
+      fontWeight={FontWeight.Medium}
+      color={valueColor}
     >
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={valueColor}
-      >
-        {value}
-      </Text>
-      {accessory}
-    </Box>
+      {value}
+    </Text>
   </Box>
 );
 
@@ -250,10 +236,9 @@ const Membership = () => {
   const { isGlassHeader } = useProHubDeviceProfile();
   const { top } = useSafeAreaInsets();
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
-  const plusPricing = useSelector(selectMoneyAccountPlusPricing);
   const membershipDetails = useMemo(
-    () => getMembershipDetails(subscription, plusPricing),
-    [plusPricing, subscription],
+    () => getMembershipDetails(subscription),
+    [subscription],
   );
   const { amount: membershipValue } = useProHubTotalEarnings();
   // Pro Hub already observes this query. Reuse the cache and skip a second poll.
@@ -287,6 +272,10 @@ const Membership = () => {
     // eslint-disable-next-line no-void -- openInvoices handles its own errors.
     void openInvoices();
   }, [openInvoices]);
+
+  const handleWithdrawFromContract = useCallback(() => {
+    // Withdrawal flow is not implemented yet.
+  }, []);
 
   const handleCancelMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.CANCEL_MEMBERSHIP);
@@ -338,19 +327,13 @@ const Membership = () => {
             {strings('pro_hub.membership.title')}
           </SectionHeading>
           <InfoRow
+            label={strings('pro_hub.membership.status')}
+            value={membershipDetails.status}
+            testID={MembershipTestIds.STATUS_ROW}
+          />
+          <InfoRow
             label={strings('pro_hub.membership.plan')}
             value={membershipDetails.plan}
-            accessory={
-              membershipDetails.trialLabel ? (
-                <Tag
-                  severity={TagSeverity.Info}
-                  startIconName={IconName.Clock}
-                  testID={MembershipTestIds.TRIAL_TAG}
-                >
-                  {membershipDetails.trialLabel}
-                </Tag>
-              ) : null
-            }
             testID={MembershipTestIds.PLAN_ROW}
           />
           <InfoRow
@@ -373,62 +356,11 @@ const Membership = () => {
             {strings('pro_hub.membership.payment_details')}
           </SectionHeading>
 
-          {/* Total row — strikethrough original + discounted price + savings */}
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Between}
+          <InfoRow
+            label={strings('pro_hub.membership.total')}
+            value={membershipDetails.total}
             testID={MembershipTestIds.TOTAL_ROW}
-            className="py-4"
-          >
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextAlternative}
-            >
-              {strings('pro_hub.membership.total')}
-            </Text>
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              className="gap-x-3"
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={TextColor.TextDefault}
-                accessibilityLabel={
-                  membershipDetails.totalOriginal
-                    ? strings('pro_hub.membership.total_with_original_a11y', {
-                        original: membershipDetails.totalOriginal,
-                        total: membershipDetails.total,
-                      })
-                    : undefined
-                }
-              >
-                {membershipDetails.totalOriginal ? (
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    fontWeight={FontWeight.Medium}
-                    color={TextColor.TextAlternative}
-                    className="line-through"
-                  >
-                    {`${membershipDetails.totalOriginal} `}
-                  </Text>
-                ) : null}
-                {membershipDetails.total}
-              </Text>
-              {membershipDetails.savingsNote ? (
-                <Tag
-                  severity={TagSeverity.Info}
-                  startIconName={IconName.Tag}
-                  testID={MembershipTestIds.SAVINGS_TAG}
-                >
-                  {membershipDetails.savingsNote}
-                </Tag>
-              ) : null}
-            </Box>
-          </Box>
+          />
 
           {/* Paying with */}
           <Box
@@ -505,6 +437,14 @@ const Membership = () => {
               {invoicesErrorMessage}
             </Text>
           ) : null}
+          <ManageRow
+            label={strings('pro_hub.membership.withdraw_from_contract')}
+            description={strings(
+              'pro_hub.membership.withdraw_from_contract_description',
+            )}
+            onPress={handleWithdrawFromContract}
+            testID={MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW}
+          />
           <MembershipActionRow
             action={manageAction}
             isResuming={isResuming}

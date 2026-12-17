@@ -84,10 +84,6 @@
       "message": "This site is suggesting a higher network fee than necessary. Edit the network fee to pay less.",
       "edit_action": "Edit network fee"
     },
-    "signed_or_submitted_perps_deposit": {
-      "title": "Deposit in progress",
-      "message": "Wait for the last deposit to finish before making another."
-    },
     "signed_or_submitted_pay_token": {
       "title": "Pending transaction",
       "message": "You have a pending transaction on this network. Wait for it to complete or select a token on another network."
@@ -4396,14 +4392,14 @@
     "venue_selector": {
       "button_label": "Choose a prediction market",
       "title": "Choose where to trade",
-      "subtitle": "Each market has its own balance and positions.",
+      "subtitle": "Each has its own balance and positions.",
       "venues": {
         "polymarket": "Polymarket",
         "kalshi": "Kalshi"
       },
       "venue_descriptions": {
-        "polymarket": "Global market that trades in pUSD. Availability depends on your region.",
-        "kalshi": "US-regulated exchange. Trade in USDC after a quick identity check."
+        "polymarket": "Trade in USDC. Not available in all regions.",
+        "kalshi": "Regulated in the US. Trade in USD after you verify your identity."
       }
     },
     "home_sections": {
@@ -4415,6 +4411,7 @@
       "trending": "Trending",
       "football": "Football",
       "basketball": "Basketball",
+      "soccer": "Soccer",
       "tennis": "Tennis",
       "finance": "Finance",
       "politics": "Politics",
@@ -4600,7 +4597,14 @@
         "match_lines": "Match lines",
         "sets": "Sets",
         "games": "Games",
-        "match_winner": "Match winner"
+        "match_winner": "Match winner",
+        "soccer": {
+          "match_result": "Match result",
+          "total_goals": "Total goals",
+          "goal_spread": "Goal spread",
+          "both_teams_to_score": "Both teams to score",
+          "regulation": "Regulation"
+        }
       },
       "tennis": {
         "serving": "serving",
@@ -4631,6 +4635,10 @@
       "game_quote_price_unavailable_accessibility_label": "{{team}}, price unavailable",
       "card_volume_label": "${{volume}} vol.",
       "game_draw_label": "Draw",
+      "game_draw_badge": "X",
+      "soccer_period": {
+        "half_time": "Half-time"
+      },
       "game_status": {
         "scheduled": "Scheduled",
         "delayed": "Delayed",
@@ -5333,9 +5341,11 @@
     "unavailable": {
       "title": "Unavailable in your region",
       "description": "Predictions aren't available in your region due to legal restrictions.",
+      "description_with_kalshi": "Predictions on Polymarket aren't available in your region due to legal restrictions. You may be able to trade on Kalshi instead.",
       "link": "See Polymarket terms",
       "webview_title": "Polymarket Terms",
-      "button": "Got it"
+      "button": "Got it",
+      "switch_button": "Switch to Kalshi"
     },
     "market_unavailable": {
       "title": "Market unavailable",
@@ -6194,7 +6204,18 @@
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
-      "info_provided_by": "All information provided by"
+      "info_provided_by": "All information provided by",
+      "load_error": "Couldn't load this pack. Try again later.",
+      "in_this_pack": "In this pack",
+      "cards_error": "Couldn't load the cards in this pack.",
+      "cards_more_error": "Couldn't load more cards.",
+      "cards_empty": "No cards in this pack right now.",
+      "retry": "Try again",
+      "buyback_rate_info": "Sell any card back for {{rate}} of its market value. This is what you get back, not your odds.",
+      "packs_opened_since_epic": {
+        "one": "{{count}} pack opened since last Epic",
+        "other": "{{count}} packs opened since last Epic"
+      }
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -6215,6 +6236,30 @@
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
       "retry": "Try again"
+    },
+    "card_details": {
+      "more_actions": "More actions",
+      "details": "Card details",
+      "set": "Set",
+      "grading": "Grading",
+      "grading_company": "Grading company",
+      "grading_id": "Grading ID",
+      "token_details": "Token details",
+      "token_id": "Token ID",
+      "token_standard": "Token standard",
+      "copy_token_id": "Copy token ID",
+      "copied": "Copied",
+      "hours_left": "{{count}}h left to accept buyback",
+      "minutes_left": "{{count}}m left to accept buyback",
+      "replay_reveal": "Replay reveal",
+      "transfer": "Transfer",
+      "options": "Options",
+      "transfer_description": "Send item to a Solana address",
+      "redeem": "Redeem",
+      "redeem_description": "Get physical item shipped to you",
+      "marketplace": "Marketplace",
+      "marketplace_description": "List your item on secondary marketplace",
+      "replay_reveal_description": "Doesn't change your item or its value"
     },
     "sold_card": {
       "sold": "Sold",
@@ -6454,7 +6499,6 @@
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "Join MetaMask Orange",
     "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
-    "priority": "Priority",
     "buy": "Buy",
     "scan": "Scan"
   },
@@ -11809,7 +11853,6 @@
       "network_fee": "Network fee",
       "bridge_fee": "Bridge provider fee",
       "provider_fee": "Provider fee",
-      "lighter_fee": "Lighter fee",
       "sending": "Sending"
     },
     "title": {
@@ -15285,22 +15328,23 @@
     "membership": {
       "header_title": "Manage membership",
       "title": "Your plan",
+      "status": "Status",
       "plan": "Plan",
-      "membership_value": "Membership value",
+      "membership_value": "Your benefits",
       "payment_details": "Payment details",
       "total": "Total",
-      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Paying with",
       "money_account": "MetaMask Money",
       "renews_on": "Renews on",
       "billed_on": "Billed on",
       "ends_on": "Ends on",
       "ended_on": "Ended on",
-      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Manage plan",
       "invoices": "Billing history",
       "invoices_in_progress": "Opening billing history",
       "invoices_failed": "We couldn't open your billing history. Try again.",
+      "withdraw_from_contract": "Withdraw from contract",
+      "withdraw_from_contract_description": "Within 14 days of joining. Full refund.",
       "cancel_membership": "Cancel membership",
       "cancel_not_allowed": "Cancellation isn't available right now.",
       "resume_membership": "Resume membership",
