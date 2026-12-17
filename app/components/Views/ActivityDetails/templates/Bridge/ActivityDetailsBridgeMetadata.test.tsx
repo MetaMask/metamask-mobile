@@ -1,28 +1,27 @@
 import React from 'react';
-import renderWithProvider from '../../../../util/test/renderWithProvider';
-import type { ActivityListItem } from '../../../../util/activity-adapters';
+import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import type { ActivityListItem } from '../../../../../util/activity-adapters';
 import { ActivityDetailsBridgeMetadata } from './ActivityDetailsBridgeMetadata';
-import { ActivityDetailsSelectorsIDs } from '../ActivityDetails.testIds';
+import { ActivityDetailsSelectorsIDs } from '../../ActivityDetails.testIds';
 
-jest.mock('../../../../core/ClipboardManager', () => ({
+jest.mock('../../../../../core/ClipboardManager', () => ({
   setString: jest.fn(),
 }));
 
 type BridgeItem = Extract<ActivityListItem, { type: 'bridge' }>;
 
-const makeBridgeItem = (overrides: Partial<BridgeItem> = {}): BridgeItem =>
-  ({
-    type: 'bridge',
-    chainId: 'eip155:1',
-    status: 'success',
-    timestamp: 1,
-    hash: '0xabc0000000000000000000000000000000000000000000000000000000abcdef',
-    data: {
-      sourceToken: { symbol: 'ETH', amount: '0.085', direction: 'out' },
-      destinationToken: { symbol: 'ETH', amount: '0.085', direction: 'in' },
-    },
-    ...overrides,
-  }) as BridgeItem;
+const makeBridgeItem = (overrides: Partial<BridgeItem> = {}): BridgeItem => ({
+  type: 'bridge',
+  chainId: 'eip155:1',
+  status: 'success',
+  timestamp: 1,
+  hash: '0xabc0000000000000000000000000000000000000000000000000000000abcdef',
+  data: {
+    sourceToken: { symbol: 'ETH', amount: '0.085', direction: 'out' },
+    destinationToken: { symbol: 'ETH', amount: '0.085', direction: 'in' },
+  },
+  ...overrides,
+});
 
 describe('ActivityDetailsBridgeMetadata', () => {
   it('renders status, date, network route, and a copyable transaction id', () => {
@@ -53,7 +52,7 @@ describe('ActivityDetailsBridgeMetadata', () => {
   it('collapses the transaction id row when the item has no hash', () => {
     const { getByTestId, queryByTestId } = renderWithProvider(
       <ActivityDetailsBridgeMetadata
-        item={makeBridgeItem({ hash: '' } as Partial<BridgeItem>)}
+        item={makeBridgeItem({ hash: '' })}
         bridgeHistoryItem={undefined}
         destinationChainId="eip155:59144"
       />,

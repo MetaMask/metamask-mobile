@@ -13,30 +13,31 @@ const solanaChainId =
   'solana:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZ' as Transaction['chain'];
 
 describe('applyBridgeQuote', () => {
-  const makeKeyringTx = (overrides: Partial<Transaction> = {}): Transaction =>
-    ({
-      id: 'bridge-id',
-      chain: solanaChainId,
-      account: '00000000-0000-4000-8000-000000000000',
-      status: TransactionStatus.Confirmed,
-      timestamp: 1716367781,
-      type: TransactionType.Send,
-      from: [
-        {
-          address: 'from-address',
-          asset: {
-            fungible: true,
-            type: `${solanaChainId}/slip44:501`,
-            unit: 'SOL',
-            amount: '1',
-          },
+  const makeKeyringTx = (
+    overrides: Partial<Transaction> = {},
+  ): Transaction => ({
+    id: 'bridge-id',
+    chain: solanaChainId,
+    account: '00000000-0000-4000-8000-000000000000',
+    status: TransactionStatus.Confirmed,
+    timestamp: 1716367781,
+    type: TransactionType.Send,
+    from: [
+      {
+        address: 'from-address',
+        asset: {
+          fungible: true,
+          type: `${solanaChainId}/slip44:501`,
+          unit: 'SOL',
+          amount: '1',
         },
-      ],
-      to: [{ address: 'to-address', asset: null }],
-      fees: [],
-      events: [],
-      ...overrides,
-    }) as Transaction;
+      },
+    ],
+    to: [{ address: 'to-address', asset: null }],
+    fees: [],
+    events: [],
+    ...overrides,
+  });
 
   const makeBridgeHistory = ({
     destChainId = 1,
