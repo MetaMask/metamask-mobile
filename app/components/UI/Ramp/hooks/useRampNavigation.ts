@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { isCaipAssetType } from '@metamask/utils';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
 import { useSelector } from 'react-redux';
@@ -155,6 +156,16 @@ export const useRampNavigation = () => {
       }
 
       if (intent?.assetId && !overrideUnifiedRouting) {
+        // Fail closed on a structurally malformed id, independent of catalog
+        // load state: a bad CAIP-19 id must never reach BuildQuote. Mirror
+        // `handleRampUrl` and fall back to manual token selection so the user
+        // can still buy.
+        if (!isCaipAssetType(intent.assetId)) {
+          startBuyCufIfUnified();
+          navigateWithDetails(navigation, createTokenSelectionNavDetails());
+          return;
+        }
+
         // Ask the controller for the catalog's canonical spelling. Pure read:
         // `undefined` means malformed, unlisted, or the catalog has not loaded.
         const canonicalAssetId =
