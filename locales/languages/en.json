@@ -9073,6 +9073,8 @@
     "erc1155_received_title": "NFT received",
     "default_message_title": "MetaMask",
     "default_message_description": "Tap to view",
+    "switched_account_toast_title": "Switched to {{accountName}}",
+    "switched_account_toast_description": "We changed your active account to view this page.",
     "feature_gate": {
       "price_alerts": {
         "title": "Don't miss a price alert",
