@@ -431,6 +431,16 @@ jest.mock('../../app/core/Engine', () => {
       },
       RampsController: {
         setSelectedToken: jest.fn(),
+        // Pure catalog read used by the unified buy gate (useRampNavigation /
+        // handleRampUrl) to resolve an intent asset id to its canonical catalog
+        // spelling. Mirrors the real controller's contract: `undefined` means
+        // the id is malformed, unlisted, or the catalog has not loaded. The
+        // default returns `undefined` ("catalog not loaded"), which matches
+        // these view tests where the Redux ramps catalog is empty — the gate
+        // then falls back to the raw intent id. Tests that seed a catalog in
+        // Redux get a consistent resolver via `wireRampsControllerForStore`;
+        // others can override this stub to return a specific canonical id.
+        getCanonicalAssetId: jest.fn(),
         setSelectedProvider: jest.fn(),
         setSelectedProviderForAsset: jest.fn().mockReturnValue(false),
         selectProviderForAsset: jest.fn().mockReturnValue(null),

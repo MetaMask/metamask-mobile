@@ -21,6 +21,7 @@ import {
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
 import { ReactTestInstance } from 'react-test-renderer';
+import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboarding';
 
 const mockStore = configureMockStore();
 const initialState = {
@@ -56,6 +57,11 @@ mockMath.random = () => 0.5;
 
 // mock useAnalytics
 const mockMetricsIsEnabled = jest.fn().mockReturnValue(true);
+jest.mock('../../../util/metrics/TrackOnboarding/trackOnboarding', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
   useAnalytics: () => ({
     isEnabled: mockMetricsIsEnabled,
@@ -479,6 +485,55 @@ describe('ManualBackupStep2', () => {
         StackActions.popTo('SecuritySettings'),
       );
       expect(mockToast).not.toHaveBeenCalled();
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('tags the post-onboarding create flow with the create_wallet source', () => {
+      const mockTrackOnboarding = trackOnboarding as unknown as jest.Mock;
+      mockTrackOnboarding.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      const sources = mockTrackOnboarding.mock.calls.map(
+        ([event]) => event?.properties?.source,
+      );
+      expect(sources).toContain('create_wallet');
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('does not tag settings-started backups with the create_wallet source', () => {
+      const mockTrackOnboarding = trackOnboarding as unknown as jest.Mock;
+      mockTrackOnboarding.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          settingsBackup: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      const sources = mockTrackOnboarding.mock.calls.map(
+        ([event]) => event?.properties?.source,
+      );
+      expect(sources).not.toContain('create_wallet');
 
       mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
     });

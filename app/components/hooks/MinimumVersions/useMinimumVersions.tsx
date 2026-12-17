@@ -4,7 +4,6 @@ import { createUpdateNeededNavDetails } from '../../UI/UpdateNeeded/UpdateNeeded
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import { rethrowDeferredError } from '../../../util/rethrowDeferredError';
 import { RootState } from '../../../reducers';
 import { selectAppMinimumBuild } from '../../../selectors/featureFlagController/minimumAppVersion';
 import { navigateWithDetails } from '../../../util/navigation/navUtils';
@@ -18,15 +17,28 @@ const useMinimumVersions = () => {
   const shouldTriggerUpdateFlow = appMinimumBuild > currentBuildNumber;
 
   useEffect(() => {
-    if (shouldTriggerUpdateFlow) {
-      setImmediate(() => {
-        try {
-          navigateWithDetails(navigation, createUpdateNeededNavDetails());
-        } catch (error) {
-          rethrowDeferredError(error);
-        }
-      });
+    if (!shouldTriggerUpdateFlow) {
+      return undefined;
     }
+
+    let pending = true;
+    const promptId = setImmediate(() => {
+      pending = false;
+      try {
+        navigateWithDetails(navigation, createUpdateNeededNavDetails());
+      } catch (error) {
+        // Preserve React Native's separate error turn for deferred navigation.
+        setTimeout(() => {
+          throw error instanceof Error ? error : new Error(String(error));
+        }, 0);
+      }
+    });
+
+    return () => {
+      if (pending) {
+        clearImmediate(promptId);
+      }
+    };
   }, [navigation, shouldTriggerUpdateFlow]);
 };
 

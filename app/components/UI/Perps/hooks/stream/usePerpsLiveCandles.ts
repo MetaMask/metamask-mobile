@@ -158,6 +158,8 @@ export function usePerpsLiveCandles(
           }
 
           setCandleData(newCandleData);
+          // Candles resumed after a stream error; clear the stale error.
+          setError(null);
           acceptedDeliveryRef.current = true;
         },
         onDelivery: (source) => {

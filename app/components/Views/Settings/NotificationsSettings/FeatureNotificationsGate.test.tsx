@@ -4,6 +4,7 @@ import { toast as designSystemToast } from '@metamask/design-system-react-native
 // eslint-disable-next-line import-x/no-namespace
 import * as NotificationActions from '../../../../actions/notification/helpers';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { flushPromises } from '../../../../util/test/utils';
 import { FeatureNotificationsGate } from './FeatureNotificationsGate';
 import {
   FeatureNotificationsGateSheet,
@@ -377,10 +378,46 @@ describe('FeatureNotificationsGate', () => {
     it('skips the OS prompt when push is off for the feature', async () => {
       renderGate();
 
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalled();
-      });
+      await act(flushPromises);
+
+      expect(mockNavigate).toHaveBeenCalled();
       expect(isPushPermissionGranted).not.toHaveBeenCalled();
+    });
+
+    it('cancels the pending permission check on unmount', async () => {
+      mockIsMasterEnabled = true;
+      arrangePreferences({ isPushEnabled: true });
+      const { unmount } = renderGate();
+
+      unmount();
+      await act(flushPromises);
+
+      expect(isPushPermissionGranted).not.toHaveBeenCalled();
+    });
+
+    it('retries a cancelled prompt once when preferences settle', async () => {
+      mockIsMasterEnabled = true;
+      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
+      jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
+      arrangePreferences({ isPushEnabled: true });
+      const { rerender } = renderGate();
+      const updatePreferences = (change: PreferencesState): void => {
+        arrangePreferences({ isPushEnabled: true, ...change });
+        rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+      };
+
+      updatePreferences({ isLoading: true });
+      await act(flushPromises);
+      expect(isPushPermissionGranted).not.toHaveBeenCalled();
+
+      updatePreferences({ isLoading: false });
+      await act(flushPromises);
+      expect(requestPushPermissions).toHaveBeenCalledTimes(1);
+
+      updatePreferences({ isLoading: true, hasPreferences: false });
+      updatePreferences({ isLoading: false });
+      await act(flushPromises);
+      expect(requestPushPermissions).toHaveBeenCalledTimes(1);
     });
 
     it('prompts again after push is turned off and back on', async () => {

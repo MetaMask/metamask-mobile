@@ -9,6 +9,15 @@ import { KalshiUserDebugTestIds as TestIds } from './KalshiUserDebugPanel.testId
 
 const mockGetStatus = jest.fn();
 const mockClient = { getStatus: mockGetStatus };
+const mockGetStep = jest.fn();
+const mockGetIdosRelayBaseUrl = jest.fn();
+
+jest.mock(
+  '../../../../../core/Engine/controllers/kyc/kyc-service-init',
+  (): { getIdosRelayBaseUrl: () => string } => ({
+    getIdosRelayBaseUrl: (): string => mockGetIdosRelayBaseUrl(),
+  }),
+);
 
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
@@ -22,12 +31,15 @@ jest.mock('../../../../../core/Engine', () => ({
           vendors: { kalshi: { step: { id: 'terms' }, status: 'none' } },
         },
       },
+      KycService: {
+        getStep: (...args: unknown[]): unknown => mockGetStep(...args),
+      },
     },
   },
 }));
 
 jest.mock('../../walletActivation/createKalshiActivationClient', () => ({
-  createKalshiActivationClient: () => mockClient,
+  createKalshiActivationClient: (): typeof mockClient => mockClient,
 }));
 
 const kalshiOn: PredictConfig = {
@@ -39,7 +51,13 @@ const kalshiOn: PredictConfig = {
   venueSelection: { enabled: false },
 };
 
-const mockState: { config: PredictConfig } = { config: kalshiOn };
+const mockState: {
+  config: PredictConfig;
+  kalshiStatus: string | null;
+} = {
+  config: kalshiOn,
+  kalshiStatus: 'approved',
+};
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown): unknown => selector({}),
@@ -47,6 +65,14 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../../selectors/predictConfig', () => ({
   selectPredictConfig: (): PredictConfig => mockState.config,
+}));
+
+jest.mock('../../../KYC/Kalshi/kalshiFlow', () => ({
+  KALSHI_VENDOR: 'kalshi',
+  selectKalshiFlow: (): { status: string } | undefined =>
+    mockState.kalshiStatus === null
+      ? undefined
+      : { status: mockState.kalshiStatus },
 }));
 
 const messengerCall = Engine.controllerMessenger.call as jest.Mock;
@@ -62,16 +88,32 @@ const devGlobal = globalThis as Record<string, unknown>;
 
 describe('KalshiUserDebugPanel', () => {
   const originalDev = devGlobal.__DEV__;
+  const originalFetch = global.fetch;
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetStatus.mockResolvedValue({ state: 'none' });
+    mockGetStep.mockResolvedValue({
+      step: { id: 'decision' },
+      status: 'approved',
+      sessionId: 'sess-123',
+      reasons: [],
+    });
+    mockGetIdosRelayBaseUrl.mockReturnValue(
+      'https://relay.staging.idos.network',
+    );
     mockState.config = kalshiOn;
+    mockState.kalshiStatus = 'approved';
     devGlobal.__DEV__ = true;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+    });
   });
 
   afterAll(() => {
     devGlobal.__DEV__ = originalDev;
+    global.fetch = originalFetch;
   });
 
   it('renders nothing on a release build', () => {
@@ -151,5 +193,70 @@ describe('KalshiUserDebugPanel', () => {
     expect(await view.findByTestId(TestIds.VENUE_STATE)).toHaveTextContent(
       'error: boom',
     );
+  });
+
+  it('calls the staging relay kalshi_step_up endpoint on dev', async () => {
+    mockGetIdosRelayBaseUrl.mockReturnValue(
+      'https://relay.staging.idos.network',
+    );
+
+    const view = renderPanel();
+    fireEvent.press(view.getByTestId(TestIds.STEP_UP));
+
+    expect(await view.findByTestId(TestIds.STEP_UP_STATUS)).toHaveTextContent(
+      'HTTP 200 OK',
+    );
+    expect(mockGetStep).toHaveBeenCalledWith('kalshi');
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://relay.staging.idos.network/sandbox/kyc/sess-123/kalshi_step_up',
+      { method: 'POST' },
+    );
+  });
+
+  it('calls the playground relay kalshi_step_up endpoint on uat', async () => {
+    mockGetIdosRelayBaseUrl.mockReturnValue(
+      'https://relay.playground.idos.network',
+    );
+
+    const view = renderPanel();
+    fireEvent.press(view.getByTestId(TestIds.STEP_UP));
+
+    expect(await view.findByTestId(TestIds.STEP_UP_STATUS)).toHaveTextContent(
+      'HTTP 200 OK',
+    );
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://relay.playground.idos.network/sandbox/kyc/sess-123/kalshi_step_up',
+      { method: 'POST' },
+    );
+  });
+
+  it('shows no session ID when kyc-api returns null sessionId', async () => {
+    mockGetStep.mockResolvedValue({
+      step: { id: 'terms' },
+      status: 'none',
+      sessionId: null,
+      reasons: [],
+    });
+
+    const view = renderPanel();
+    fireEvent.press(view.getByTestId(TestIds.STEP_UP));
+
+    expect(await view.findByTestId(TestIds.STEP_UP_STATUS)).toHaveTextContent(
+      'no session ID',
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('disables the step-up button when Kalshi status is not approved', () => {
+    mockState.kalshiStatus = 'pending';
+
+    const view = renderPanel();
+    const button = view.getByTestId(TestIds.STEP_UP);
+
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent('Kalshi step-up (requires approved user)');
+    fireEvent.press(button);
+    expect(mockGetStep).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

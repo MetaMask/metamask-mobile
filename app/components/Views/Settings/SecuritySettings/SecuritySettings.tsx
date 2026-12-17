@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Switch, ScrollView, View, Keyboard, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import StorageWrapper from '../../../../store/storage-wrapper';
-import { rethrowDeferredError } from '../../../../util/rethrowDeferredError';
 import { useDispatch, useSelector } from 'react-redux';
 import { MAINNET } from '../../../../constants/network';
 import ActionModal from '../../../UI/ActionModal';
@@ -34,7 +33,8 @@ import { selectUseTransactionSimulations } from '../../../../selectors/preferenc
 import { SecurityPrivacyViewSelectorsIDs } from './SecurityPrivacyView.testIds';
 import createStyles from './SecuritySettings.styles';
 import { SecuritySettingsParams } from './SecuritySettings.types';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import { useDeferredSectionScroll } from '../../../hooks/useDeferredSectionScroll';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useParams } from '../../../../util/navigation/navUtils';
 import { CLEAR_BROWSER_HISTORY_SECTION } from './SecuritySettings.constants';
@@ -200,41 +200,15 @@ const Settings: React.FC = () => {
     isNotificationEnabled,
   ]);
 
-  const scrollToSection = useCallback(() => {
-    const scrollHost = scrollViewRef.current?.getNativeScrollRef();
-    if (!scrollHost) return;
-
-    const sectionRef =
-      params?.scrollToSection === 'data-collection'
+  const target = params?.scrollToSection;
+  const { onSectionLayout } = useDeferredSectionScroll({
+    scrollViewRef,
+    sectionRef:
+      target === 'data-collection'
         ? dataCollectionSectionRef
-        : metaMetricsSectionRef;
-
-    sectionRef.current?.measureLayout(
-      scrollHost,
-      (_, y) => {
-        scrollViewRef.current?.scrollTo({
-          y,
-          animated: true,
-        });
-      },
-      () => null,
-    );
-  }, [params?.scrollToSection]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!params?.scrollToSection) return undefined;
-
-      const immediateId = setImmediate(() => {
-        try {
-          scrollToSection();
-        } catch (error) {
-          rethrowDeferredError(error);
-        }
-      });
-      return () => clearImmediate(immediateId);
-    }, [scrollToSection, params?.scrollToSection]),
-  );
+        : metaMetricsSectionRef,
+    enabled: Boolean(target),
+  });
 
   const toggleHint = () => {
     setShowHint(!showHint);
@@ -483,6 +457,12 @@ const Settings: React.FC = () => {
           <MetaMetricsAndDataCollectionSection
             metaMetricsRef={metaMetricsSectionRef}
             dataCollectionRef={dataCollectionSectionRef}
+            onMetaMetricsLayout={
+              target === 'metametrics' ? onSectionLayout : undefined
+            }
+            onDataCollectionLayout={
+              target === 'data-collection' ? onSectionLayout : undefined
+            }
           />
           <DeleteMetaMetricsData metricsOptin={analyticsEnabled} />
           <View style={styles.setting}>

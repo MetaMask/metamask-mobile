@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { AppStackNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
-import { rethrowDeferredError } from '../../../../util/rethrowDeferredError';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import type { FeatureNotificationsGateFeature } from './featureNotificationsGateConfig';
 import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
@@ -97,24 +96,29 @@ function useOsPushPermissionPrompt({
   const hasPromptedRef = useRef(false);
 
   useEffect(() => {
+    // Only a settled preference can start or end a push activation.
+    if (!isPreferencesReady) {
+      return undefined;
+    }
     if (!isPushEnabled) {
       hasPromptedRef.current = false;
-      return;
+      return undefined;
     }
 
-    if (!isPreferencesReady || hasPromptedRef.current) {
-      return;
+    if (hasPromptedRef.current) {
+      return undefined;
     }
 
-    hasPromptedRef.current = true;
-    // Defer so the sheet's open animation does not swallow the OS Alert.
-    setImmediate(() => {
-      try {
-        void promptOsPushPermissionIfNeeded();
-      } catch (error) {
-        rethrowDeferredError(error);
-      }
+    // Give gate navigation the first turn. Count only checks that actually start.
+    const promptId = setImmediate(() => {
+      hasPromptedRef.current = true;
+      void promptOsPushPermissionIfNeeded();
     });
+    return (): void => {
+      if (!hasPromptedRef.current) {
+        clearImmediate(promptId);
+      }
+    };
   }, [isPushEnabled, isPreferencesReady]);
 }
 

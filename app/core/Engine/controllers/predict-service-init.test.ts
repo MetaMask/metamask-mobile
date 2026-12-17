@@ -107,6 +107,9 @@ jest.mock('../../../util/analytics/analytics', () => ({
 }));
 beforeEach(() => {
   jest.mocked(store.subscribe).mockReturnValue(jest.fn());
+  // Service registration tests use a blank Predict API URL so calls fail as
+  // unavailable before network I/O. The cluster URL has its own unit tests.
+  jest.mocked(getPredictApiUrl).mockReturnValue('');
 });
 
 /** The Redux state an Active Venue resolves from. */
@@ -335,7 +338,7 @@ describe('Predict service initialization', () => {
       'kalshi' as never,
     );
 
-    // No Predict API URL in tests: the call fails as unavailable.
+    // With a blank Predict API URL, the call fails as unavailable before I/O.
     await expect(result).rejects.toMatchObject({ code: 'VENUE_UNAVAILABLE' });
     expect(call).toHaveBeenCalledWith(
       'AuthenticationController:getBearerToken',
