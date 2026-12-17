@@ -147,7 +147,7 @@ describe('MoneySrpBackupBanner', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.SET_PASSWORD_FLOW.ROOT, {
       screen: Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1,
       params: {
-        settingsBackup: true,
+        backupFlow: true,
         backupFlowContext: {
           analytics: {
             referrer: COMPONENT_NAMES.MONEY_BACK_UP_SRP_BANNER,

@@ -307,7 +307,11 @@ describe('ManualBackupStep1', () => {
           name: Routes.HOME_TABS,
         },
       };
-      const { wrapper, navigate } = renderComponent({ backupFlowContext });
+      const { wrapper, navigate } = renderComponent({
+        backupFlow: true,
+        settingsBackup: false,
+        backupFlowContext,
+      });
 
       revealSeedPhrase(wrapper);
 
@@ -324,7 +328,7 @@ describe('ManualBackupStep1', () => {
             'Confirm Secret Recovery Phrase',
           ],
           backupFlow: true,
-          settingsBackup: true,
+          settingsBackup: false,
           isNewWallet: false,
           keyringId: undefined,
           backupFlowContext,

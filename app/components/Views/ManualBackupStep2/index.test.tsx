@@ -444,7 +444,7 @@ describe('ManualBackupStep2', () => {
       mockRoute.mockReturnValue({
         params: {
           ...defaultRouteParams,
-          settingsBackup: true,
+          backupFlow: true,
           backupFlowContext: moneyBackupFlowContext,
         },
       });
@@ -472,7 +472,7 @@ describe('ManualBackupStep2', () => {
       mockRoute.mockReturnValue({
         params: {
           ...defaultRouteParams,
-          settingsBackup: true,
+          backupFlow: true,
           backupFlowContext: moneyBackupFlowContext,
         },
       });
