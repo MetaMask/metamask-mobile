@@ -23,6 +23,9 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  type TextInput,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useStyles } from '../../../../../component-library/hooks';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
@@ -102,6 +105,7 @@ import Reanimated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 
 // Stable empty reference so the always-mounted list header doesn't churn when
 // the Recently Viewed rail has nothing to show.
@@ -176,7 +180,17 @@ const PerpsMarketListView = ({
   );
 
   const fadeAnimation = useRef(new Animated.Value(0)).current;
+  const searchInputRef = useRef<TextInput>(null);
   const [isSortFieldSheetVisible, setIsSortFieldSheetVisible] = useState(false);
+
+  // Report the Trade tab scroll offset so the floating pill nav hides on
+  // scroll down and reveals on scroll up.
+  const reportTradeScrollOffset = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      setTradeScrollOffset(event.nativeEvent.contentOffset.y);
+    },
+    [],
+  );
 
   const {
     markets: filteredMarkets,
@@ -533,6 +547,16 @@ const PerpsMarketListView = ({
     },
     [handleOptionChange, track],
   );
+
+  useEffect(() => {
+    if (!shouldPopFromCenter || isLoadingMarkets || error) {
+      return undefined;
+    }
+    const frame = requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shouldPopFromCenter, isLoadingMarkets, error]);
 
   useEffect(() => {
     if (filteredMarkets.length > 0) {
@@ -892,6 +916,8 @@ const PerpsMarketListView = ({
           style={styles.watchlistScrollContainer}
           contentContainerStyle={listContentContainerStyle}
           showsVerticalScrollIndicator={false}
+          onScroll={reportTradeScrollOffset}
+          scrollEventThrottle={16}
           // Always index 1: the rail component is the first ScrollView child
           // even when it returns null, so index 0 would pin an empty slot
           // instead of the count/sort bar.
@@ -1047,6 +1073,8 @@ const PerpsMarketListView = ({
           contentContainerStyle={listContentContainerStyle}
           ListHeaderComponent={listHeader}
           stickyHeader={sortBar}
+          onScroll={reportTradeScrollOffset}
+          scrollEventThrottle={16}
           testID={PerpsMarketListViewSelectorsIDs.MARKET_LIST}
         />
       </Animated.View>
@@ -1087,10 +1115,12 @@ const PerpsMarketListView = ({
               color={IconColor.IconDefault}
             />
             <Input
+              ref={searchInputRef}
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder={strings('perps.search_by_token_symbol')}
               accessibilityLabel={strings('perps.search_by_token_symbol')}
+              autoFocus={shouldPopFromCenter}
               autoComplete="off"
               autoCorrect={false}
               autoCapitalize="none"

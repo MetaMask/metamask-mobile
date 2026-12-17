@@ -2,7 +2,13 @@ import {
   type PerpsMarketData,
   type SortField,
 } from '@metamask/perps-controller';
-import type { RefreshControlProps, StyleProp, ViewStyle } from 'react-native';
+import {
+  type RefreshControlProps,
+  type StyleProp,
+  type ViewStyle,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import type {
   PullToRefreshRenderProps,
   PullToRefreshScrollProps,
@@ -105,6 +111,15 @@ export interface PerpsMarketListProps {
    * Optional `renderScrollComponent` from `PullToRefresh` passed through to FlashList.
    */
   renderScrollComponent?: PullToRefreshRenderProps['renderScrollComponent'];
+  /**
+   * Optional scroll handler forwarded to FlashList (e.g. to report the scroll
+   * offset for scroll-driven chrome).
+   */
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /**
+   * How often `onScroll` fires while scrolling, in ms.
+   */
+  scrollEventThrottle?: number;
   /**
    * Test ID for E2E testing
    */

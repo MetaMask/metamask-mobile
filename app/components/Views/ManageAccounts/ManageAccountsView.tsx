@@ -1,6 +1,9 @@
 import React, { useCallback } from 'react';
 import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import type { AccountGroupId, AccountWalletId } from '@metamask/account-api';
 import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -98,6 +101,7 @@ const ManageAccountsView = ({
 }: ManageAccountsViewProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
+  const insets = useSafeAreaInsets();
 
   const renderRows = useCallback(
     (section: ManageAccountsSection) =>
@@ -120,7 +124,7 @@ const ManageAccountsView = ({
 
   return (
     <SafeAreaView
-      edges={{ bottom: 'additive' }}
+      edges={hideHeader ? [] : { bottom: 'additive' }}
       style={tw.style(hideHeader ? 'flex-1' : 'flex-1 bg-default')}
       testID={testID}
     >
@@ -140,7 +144,10 @@ const ManageAccountsView = ({
         <ScrollView
           style={tw.style('flex-1')}
           testID={ManageAccountsViewSelectorsIDs.ACCOUNT_LIST}
-          contentContainerStyle={tw.style(onAddWallet ? 'pb-24' : 'pb-2')}
+          contentContainerStyle={tw.style(
+            'pt-2',
+            onAddWallet ? 'pb-24' : 'pb-2',
+          )}
         >
           {sections.map((section, sectionIndex) => (
             <Box key={`${sectionIndex}-${section.walletName}`}>
@@ -169,10 +176,15 @@ const ManageAccountsView = ({
           ))}
         </ScrollView>
         {onAddWallet ? (
-          <Box className="absolute inset-x-0 bottom-0" pointerEvents="box-none">
+          <Box
+            className="absolute inset-x-0 bottom-0"
+            style={hideHeader ? { bottom: insets.bottom } : undefined}
+            pointerEvents="box-none"
+          >
             <AddWalletButton
               onPress={onAddWallet}
               testID={ManageAccountsViewSelectorsIDs.ADD_WALLET_BUTTON}
+              containerClassName="px-4 pt-6"
             />
           </Box>
         ) : null}

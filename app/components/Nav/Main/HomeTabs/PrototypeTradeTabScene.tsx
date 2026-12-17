@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSelector } from 'react-redux';
 
@@ -18,6 +18,10 @@ import { CollectiblesLayout } from '../../../UI/Collectibles/routes/Collectibles
 import PrototypeTradePillNav, {
   type TradeSurfaceKey,
 } from './PrototypeTradePillNav';
+import {
+  resetTradeScrollOffset,
+  useTradeScrollOffset,
+} from './tradeScrollOffset';
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
@@ -44,6 +48,7 @@ const ALL_SURFACES = Object.keys(SURFACE_COMPONENTS) as TradeSurfaceKey[];
  */
 const PrototypeTradeTabScene = (): React.JSX.Element => {
   const [activeTab, setActiveTab] = useState<TradeSurfaceKey>('crypto');
+  const tradeScrollOffset = useTradeScrollOffset();
 
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const isPredictEnabled = useSelector(selectPredictAvailability);
@@ -75,6 +80,13 @@ const PrototypeTradeTabScene = (): React.JSX.Element => {
 
   const Surface = SURFACE_COMPONENTS[visibleActiveTab];
 
+  // Switching surfaces (or leaving the Trade tab) always reveals the pill nav
+  // at the top of the new surface.
+  useEffect(() => {
+    resetTradeScrollOffset();
+    return (): void => resetTradeScrollOffset();
+  }, [visibleActiveTab]);
+
   return (
     <View style={styles.container}>
       <View style={styles.surface}>
@@ -84,6 +96,7 @@ const PrototypeTradeTabScene = (): React.JSX.Element => {
         activeTab={visibleActiveTab}
         onSelectTab={onSelectTab}
         hiddenTabs={hiddenTabs}
+        scrollY={tradeScrollOffset}
       />
     </View>
   );

@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
+  manageAccountsSheet: { paddingBottom: 0 },
 });
 
 const AccountSelector = ({ route }: AccountSelectorProps) => {
@@ -380,6 +381,7 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
           shouldNavigateBack={false}
           keyboardAvoidingViewEnabled={keyboardAvoidingViewEnabled}
           isFullscreen
+          style={isManageAccounts ? styles.manageAccountsSheet : undefined}
         >
           <HeaderStandardGlass
             isGlass={isGlassHeader}

@@ -36,7 +36,7 @@ export const PROTOTYPE_SEARCH_BAR_SPACE =
   PROTOTYPE_SEARCH_BAR_HEIGHT + TAB_BAR_GAP;
 
 /** Distance from the screen bottom to the top edge of the native tab bar. */
-const useTabBarTop = (): number => {
+export const useTabBarTop = (): number => {
   const insets = useSafeAreaInsets();
   return (
     getTabBarFloatingBottomPadding(insets.bottom) + TAB_BAR_FLOATING_HEIGHT

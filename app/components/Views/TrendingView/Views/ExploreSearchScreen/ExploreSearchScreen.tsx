@@ -883,7 +883,6 @@ const ExploreSearchScreen: React.FC = () => {
             onChangeText={handleSearchChange}
             onClose={handleSearchCancel}
             autoFocus={isBasicFunctionalityEnabled}
-            startsAtSearchBar
           />
         ) : null}
       </Box>

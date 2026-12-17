@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { FlashList } from '@shopify/flash-list';
 import {
   ButtonIcon,
@@ -12,6 +12,10 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -21,6 +25,7 @@ import { useAnnounce } from '../hooks/useAnnounce';
 import { PackCategoryFilter } from '../components/PackCategoryFilter';
 import { PackListingTile } from '../components/PackListingTile';
 import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
@@ -43,6 +48,15 @@ export function PackListingsView() {
   const isEmpty = !isPending && !packs.length;
 
   useAnnounce(isEmpty, strings('collectibles.packs.empty'));
+
+  // Report the Trade tab scroll offset so the floating pill nav hides on
+  // scroll down and reveals on scroll up.
+  const reportTradeScrollOffset = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      setTradeScrollOffset(event.nativeEvent.contentOffset.y);
+    },
+    [],
+  );
 
   const renderItem = ({ item }: { item: ListedPack }) => (
     <View className="flex-1 px-2 pb-6">
@@ -115,6 +129,8 @@ export function PackListingsView() {
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
+        onScroll={reportTradeScrollOffset}
+        scrollEventThrottle={16}
         testID={collectiblesTestIds.packsGrid}
       />
     </View>

@@ -96,6 +96,7 @@ const PredictNextStack = () => {
             <Stack.Screen
               name={PredictNextRoutes.HOME}
               component={PredictHome}
+              options={{ animation: 'none' }}
             />
             <Stack.Screen
               name={PredictNextRoutes.FEED}

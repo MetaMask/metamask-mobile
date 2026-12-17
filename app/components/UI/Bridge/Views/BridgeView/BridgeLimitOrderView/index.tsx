@@ -47,6 +47,7 @@ import { SwapsInputs } from '../../../components/SwapsInputs';
 import { SwapsKeypad } from '../../../components/SwapsKeypad';
 import { GaslessQuickPickOptions } from '../../../components/GaslessQuickPickOptions';
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 import { useLimitOrderSwapInputs } from '../../../hooks/useLimitOrderSwapsInput';
 import { useLimitOrders } from '../../../hooks/useLimitOrders';
 import { BridgeLimitOrderFooterView } from './BridgeLimitOrderFooterView';
@@ -393,6 +394,7 @@ const BridgeLimitOrderViewContent = ({
   const handleOrdersScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       trackScrollOffset(event);
+      setTradeScrollOffset(event.nativeEvent.contentOffset.y);
 
       const { nativeEvent } = event;
       const distanceFromBottom =

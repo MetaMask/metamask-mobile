@@ -1,5 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Keyboard, Pressable } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Pressable, type TextInput } from 'react-native';
 import Animated, { LinearTransition, ZoomIn } from 'react-native-reanimated';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +23,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
-import { usePrototypeSearchBarBottom } from './PrototypeSearchBar';
 
 const KEYBOARD_GAP = 8;
 const CLOSE_ENTER_MS = 250;
@@ -34,13 +39,11 @@ interface PrototypeSearchComposerProps {
   inputTestID?: string;
   closeTestID?: string;
   clearTestID?: string;
-  /** Start where the bar above the tab bar sat, so opening looks like it lifts. */
-  startsAtSearchBar?: boolean;
 }
 
 /**
- * TMCU-1969 prototype: the search page's field. It starts where the bar sat
- * above the tab bar and rides up with the keyboard, like the Claude composer.
+ * TMCU-1969 prototype: the search page's field. Rests at the bottom safe area
+ * when the keyboard is closed and rides up with the keyboard when open.
  */
 const PrototypeSearchComposer = ({
   value,
@@ -52,18 +55,14 @@ const PrototypeSearchComposer = ({
   inputTestID = 'prototype-search-composer-input',
   closeTestID = 'prototype-search-composer-close',
   clearTestID = 'prototype-search-composer-clear',
-  startsAtSearchBar = false,
 }: PrototypeSearchComposerProps): React.JSX.Element => {
   const tw = useTailwind();
   const insets = useSafeAreaInsets();
   // With the keyboard down there's no tab bar here, so the field rests at the
-  // bottom of the screen.
-  const bottom = insets.bottom + KEYBOARD_GAP;
-  const searchBarBottom = usePrototypeSearchBarBottom();
-  // Until the keyboard first opens, the field holds the bar's spot, so it
-  // rises from there with the keyboard. After that it rests at the bottom.
-  const [hasRisen, setHasRisen] = useState(!startsAtSearchBar);
+  // bottom safe area of the screen.
+  const bottom = insets.bottom;
   const [isCloseShown, setIsCloseShown] = useState(false);
+  const inputRef = useRef<TextInput>(null);
 
   const handleClear = useCallback((): void => {
     onChangeText('');
@@ -71,26 +70,21 @@ const PrototypeSearchComposer = ({
 
   const keyboardOffset = useMemo(
     () => ({
-      closed: hasRisen ? 0 : bottom - searchBarBottom,
+      closed: 0,
       opened: bottom - KEYBOARD_GAP,
     }),
-    [bottom, hasRisen, searchBarBottom],
+    [bottom],
   );
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setIsCloseShown(true));
+    const frame = requestAnimationFrame(() => {
+      setIsCloseShown(true);
+      if (autoFocus) {
+        inputRef.current?.focus();
+      }
+    });
     return (): void => cancelAnimationFrame(frame);
-  }, []);
-
-  useEffect(() => {
-    if (hasRisen) {
-      return undefined;
-    }
-    const subscription = Keyboard.addListener('keyboardDidShow', () =>
-      setHasRisen(true),
-    );
-    return (): void => subscription.remove();
-  }, [hasRisen]);
+  }, [autoFocus]);
 
   return (
     <KeyboardStickyView
@@ -113,6 +107,7 @@ const PrototypeSearchComposer = ({
               color={IconColor.IconDefault}
             />
             <Input
+              ref={inputRef}
               value={value}
               onChangeText={onChangeText}
               placeholder={placeholder}

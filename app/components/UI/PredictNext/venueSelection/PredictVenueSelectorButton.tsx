@@ -10,6 +10,7 @@ import {
 import { useSelector } from 'react-redux';
 import {
   Box,
+  ButtonAnimated,
   ButtonBase,
   ButtonBaseSize,
   ButtonIcon,
@@ -41,11 +42,14 @@ import {
 } from '../implementation';
 import { PredictVenueSelectorTestIds } from './PredictVenueSelector.testIds';
 import { useVenueSelection } from './internal/useVenueSelection';
+import { VenueIcon } from './internal/VenueIcon';
 import { VENUE_LABEL_KEYS } from './internal/VenueSelectorSheet';
 
-const POPOVER_WIDTH = 180;
+const POPOVER_WIDTH = 216;
 const POPOVER_GAP = 8;
 const SCREEN_EDGE_INSET = 16;
+const HEADER_VENUE_ICON_SIZE = 32;
+const POPOVER_VENUE_ICON_SIZE = 28;
 
 interface AnchorRect {
   x: number;
@@ -176,10 +180,42 @@ export const PredictVenueSelectorButton = ({
           </CapsuleGlass>
         );
       case 'glass':
+        if (activeVenue) {
+          return (
+            <ButtonAnimated
+              onPress={handleOpen}
+              accessibilityRole="button"
+              accessibilityLabel={strings(
+                'predict_next.venue_selector.button_label',
+              )}
+              hitSlop={CAPSULE_ITEM_HIT_SLOP}
+              testID={PredictVenueSelectorTestIds.BUTTON}
+            >
+              <CapsuleGlass className="w-10 justify-center">
+                <VenueIcon venue={activeVenue} size={HEADER_VENUE_ICON_SIZE} />
+              </CapsuleGlass>
+            </ButtonAnimated>
+          );
+        }
         return <ButtonIconGlass isCapsule {...buttonProps} />;
       case 'glass-group':
         return <ButtonIcon {...buttonProps} hitSlop={CAPSULE_ITEM_HIT_SLOP} />;
       default:
+        if (activeVenue) {
+          return (
+            <ButtonAnimated
+              onPress={handleOpen}
+              accessibilityRole="button"
+              accessibilityLabel={strings(
+                'predict_next.venue_selector.button_label',
+              )}
+              hitSlop={CAPSULE_ITEM_HIT_SLOP}
+              testID={PredictVenueSelectorTestIds.BUTTON}
+            >
+              <VenueIcon venue={activeVenue} size={HEADER_VENUE_ICON_SIZE} />
+            </ButtonAnimated>
+          );
+        }
         return <ButtonIcon {...buttonProps} />;
     }
   };
@@ -205,18 +241,23 @@ export const PredictVenueSelectorButton = ({
               testID={PredictVenueSelectorTestIds.option(venue)}
               style={({ pressed }) =>
                 tw.style(
-                  'h-11 flex-row items-center justify-between px-4',
+                  'h-12 flex-row items-center justify-between px-4',
                   pressed && 'bg-pressed',
                 )
               }
             >
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={isSelected ? FontWeight.Medium : FontWeight.Regular}
-                color={TextColor.TextDefault}
-              >
-                {label}
-              </Text>
+              <Box className="flex-row items-center gap-3">
+                <VenueIcon venue={venue} size={POPOVER_VENUE_ICON_SIZE} />
+                <Text
+                  variant={TextVariant.BodyMd}
+                  fontWeight={
+                    isSelected ? FontWeight.Medium : FontWeight.Regular
+                  }
+                  color={TextColor.TextDefault}
+                >
+                  {label}
+                </Text>
+              </Box>
               {isSelected ? (
                 <Icon
                   name={IconName.Check}

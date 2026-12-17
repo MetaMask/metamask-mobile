@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, type TextInput } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -75,17 +75,22 @@ const PredictSearchOverlay: React.FC<PredictSearchOverlayProps> = ({
 }) => {
   const tw = useTailwind();
   const { colors } = useTheme();
+  const inputRef = useRef<TextInput>(null);
   const popScale = useSharedValue(0.92);
 
   useEffect(() => {
     if (!isVisible) {
       popScale.value = 0.92;
-      return;
+      return undefined;
     }
     popScale.value = withTiming(1, {
       duration: 240,
       easing: Easing.out(Easing.cubic),
     });
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [isVisible, popScale]);
 
   const popContainerStyle = useAnimatedStyle(() => ({
@@ -221,6 +226,7 @@ const PredictSearchOverlay: React.FC<PredictSearchOverlayProps> = ({
             color={IconColor.IconDefault}
           />
           <Input
+            ref={inputRef}
             value={searchQuery}
             onChangeText={onSearchChange}
             placeholder={strings('predict.search_placeholder')}

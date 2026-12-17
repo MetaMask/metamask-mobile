@@ -31,6 +31,7 @@ import { EVM_SCOPE } from '../../../../Earn/constants/networks';
 import type { TokenInputAreaRef } from '../../../components/TokenInputArea';
 import { GaslessQuickPickOptions } from '../../../components/GaslessQuickPickOptions';
 import OrdersTabs, { OrdersTabKey } from '../../../components/OrdersTabs';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 import PriceRangeRow from '../../../components/PriceRangeRow';
 import RecurringScheduleFields, {
   type RecurringScheduleFieldsRef,
@@ -371,6 +372,8 @@ const BridgeRecurringBuyViewContent = ({
 
   const handleScroll = useCallback(
     ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      setTradeScrollOffset(nativeEvent.contentOffset.y);
+
       const distanceFromBottom =
         nativeEvent.contentSize.height -
         nativeEvent.layoutMeasurement.height -

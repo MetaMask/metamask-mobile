@@ -4,6 +4,7 @@ import {
   useAnimatedScrollHandler,
   type SharedValue,
 } from 'react-native-reanimated';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 
 export interface UsePredictStackedHeaderResult {
   /** Scroll offset shared value to pass to the stacked header. */
@@ -38,6 +39,9 @@ export const usePredictStackedHeader = (): UsePredictStackedHeaderResult => {
     onScroll: (event) => {
       'worklet';
       scrollY.value = event.contentOffset.y;
+      // Report the Trade tab scroll offset so the floating pill nav hides on
+      // scroll down and reveals on scroll up.
+      setTradeScrollOffset(event.contentOffset.y);
     },
   });
 

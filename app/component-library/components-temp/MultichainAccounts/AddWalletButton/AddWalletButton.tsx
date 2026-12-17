@@ -18,9 +18,15 @@ import CapsuleGlass from '../../CapsuleGlass';
 export interface AddWalletButtonProps {
   onPress: () => void;
   testID?: string;
+  /** Optional container class override (defaults to `px-4 pb-5 pt-6`). */
+  containerClassName?: string;
 }
 
-const AddWalletButton = ({ onPress, testID }: AddWalletButtonProps) => {
+const AddWalletButton = ({
+  onPress,
+  testID,
+  containerClassName = 'px-4 pb-5 pt-6',
+}: AddWalletButtonProps) => {
   const tw = useTailwind();
   const { isAccountSyncingInProgress, loadingMessage } =
     useAccountsOperationsLoadingStates();
@@ -32,7 +38,7 @@ const AddWalletButton = ({ onPress, testID }: AddWalletButtonProps) => {
   // icons, so it matches their glass/blur/section treatment on every platform.
   // The label sits on the capsule material so it never paints a solid fill.
   return (
-    <Box className="px-4 pb-5 pt-6">
+    <Box className={containerClassName}>
       <Pressable
         onPress={onPress}
         disabled={isAccountSyncingInProgress}

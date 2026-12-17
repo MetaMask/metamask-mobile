@@ -11,7 +11,8 @@ import {
   TextVariant,
   useHeaderStandardAnimated,
 } from '@metamask/design-system-react-native';
-import Reanimated from 'react-native-reanimated';
+import Reanimated, { useAnimatedReaction } from 'react-native-reanimated';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
@@ -542,6 +543,15 @@ const PredictHomeView = ({
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const { scrollY, titleSectionHeightSv, setTitleSectionHeight, onScroll } =
     useHeaderStandardAnimated();
+
+  // Bridge the Trade tab scroll offset so the floating pill nav hides on
+  // scroll down and reveals on scroll up.
+  useAnimatedReaction(
+    () => scrollY.value,
+    (offset) => {
+      setTradeScrollOffset(offset);
+    },
+  );
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   // Glass is blur. Offline is local-only UI on every hardware tier, so Home
   // keeps the plain header; LOW hardware already gets an opaque capsule fill

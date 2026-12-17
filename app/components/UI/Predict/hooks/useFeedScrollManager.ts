@@ -8,6 +8,7 @@ import {
   Easing,
   runOnJS,
 } from 'react-native-reanimated';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 
 // =============================================================================
 // TYPES
@@ -144,6 +145,9 @@ export const useFeedScrollManager = ({
     onScroll: (event) => {
       'worklet';
       const currentY = event.contentOffset.y;
+      // Report the Trade tab scroll offset so the floating pill nav hides on
+      // scroll down and reveals on scroll up.
+      setTradeScrollOffset(Math.max(0, currentY));
 
       if (isTabSwitching.value) {
         isTabSwitching.value = false;

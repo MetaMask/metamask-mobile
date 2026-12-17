@@ -6,6 +6,11 @@ import {
   SCROLL_THRESHOLD,
 } from './useFeedScrollManager';
 
+jest.mock('#app/components/Nav/Main/HomeTabs/tradeScrollOffset', () => ({
+  setTradeScrollOffset: jest.fn(),
+  resetTradeScrollOffset: jest.fn(),
+}));
+
 const mockSharedValues: { value: unknown }[] = [];
 
 const mockRunOnJS = jest.fn(

@@ -59,18 +59,27 @@ export const useVenueSelection = (): VenueSelection => {
           { surfaceVenue: activeVenue },
         );
       }
-      // Re-enter the root route at its home, without legacy market-list
-      // parameters. Navigate before the preference lands: the change remounts
-      // this screen.
-      navigation.navigate(Routes.PREDICT.ROOT, {
-        screen: Routes.PREDICT.MARKET_LIST,
-        // The visit keeps where it came from; only how it reached this
-        // Venue's home changes.
-        predictEntry: {
-          ...(visit?.read().entry ?? { attributionSource: 'organic' }),
-          entryPoint: 'venue_picker',
-        },
-      });
+      // Only re-enter `Routes.PREDICT.ROOT` when hosted inside it. When
+      // `PredictRoot` is embedded directly in a tab (e.g. `PrototypeTradeTabScene`),
+      // navigating to `Routes.PREDICT.ROOT` pushes a new stack screen with a
+      // slide-in transition instead of remounting in place.
+      const parentState = navigation.getParent()?.getState();
+      const isOnPredictRoot =
+        parentState?.routes[parentState.index]?.name === Routes.PREDICT.ROOT;
+      if (isOnPredictRoot) {
+        // Re-enter the root route at its home, without legacy market-list
+        // parameters. Navigate before the preference lands: the change remounts
+        // this screen.
+        navigation.navigate(Routes.PREDICT.ROOT, {
+          screen: Routes.PREDICT.MARKET_LIST,
+          // The visit keeps where it came from; only how it reached this
+          // Venue's home changes.
+          predictEntry: {
+            ...(visit?.read().entry ?? { attributionSource: 'organic' }),
+            entryPoint: 'venue_picker',
+          },
+        });
+      }
       // The root route remounts on the chosen Venue's home. Order handling
       // reacts to the resolved Active Venue, not to this call.
       Engine.controllerMessenger.call(

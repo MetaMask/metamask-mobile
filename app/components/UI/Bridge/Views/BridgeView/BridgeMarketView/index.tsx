@@ -98,6 +98,7 @@ import {
   RobinhoodBannerSurface,
   useRobinhoodBanner,
 } from '../../../../RobinhoodBanner';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 import {
   SWAP_DISCOVERY_FEED_REVAMP_AB_KEY,
   SWAP_DISCOVERY_FEED_REVAMP_EXPOSURE_METADATA,
@@ -568,6 +569,16 @@ const BridgeMarketViewContent = ({
     [],
   );
 
+  const reportScrollOffset = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      setTradeScrollOffset(event.nativeEvent.contentOffset.y);
+      if (shouldTrackNearBottom) {
+        handleScroll(event);
+      }
+    },
+    [handleScroll, shouldTrackNearBottom],
+  );
+
   return (
     <ScreenView safeAreaEdges={[]} contentContainerStyle={styles.screen}>
       <Box
@@ -585,7 +596,7 @@ const BridgeMarketViewContent = ({
           onScrollBeginDrag={
             hasInteractiveDiscoverySurface ? dismissInputAndKeypad : undefined
           }
-          onScroll={shouldTrackNearBottom ? handleScroll : undefined}
+          onScroll={reportScrollOffset}
         >
           <Box style={styles.inputsContainer}>
             <Box style={styles.inputCardsWrapper}>
