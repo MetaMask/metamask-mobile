@@ -147,6 +147,8 @@ export interface PerpsMarketChartSectionProps {
     contextKey: string,
   ) => void;
   onFreshDelivery?: () => void;
+  /** Price row layout: Pro's default, or Lite's content-hugging `'large'`. */
+  summarySize?: 'prominent' | 'large';
   /** Rendered above the price summary, inside the measured summary area. */
   summaryHeader?: React.ReactNode;
   /**
@@ -179,6 +181,7 @@ const PerpsMarketChartSection = ({
   onResolvedStateChange,
   onFreshDelivery,
   marketId: marketIdProp,
+  summarySize,
   summaryHeader,
   onSummaryLayout,
 }: PerpsMarketChartSectionProps) => {
@@ -404,6 +407,7 @@ const PerpsMarketChartSection = ({
       <View onLayout={onSummaryLayout}>
         {summaryHeader}
         <PerpsMarketSummary
+          size={summarySize}
           providerId={providerId ?? marketData?.providerId}
           symbol={symbol}
           currentPrice={currentPrice}

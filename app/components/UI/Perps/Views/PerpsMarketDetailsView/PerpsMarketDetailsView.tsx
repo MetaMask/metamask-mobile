@@ -1991,6 +1991,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         />
       )}
       <PerpsMarketChartSection
+        summarySize="large"
         testIDs={LITE_CHART_TEST_IDS}
         errorBoundaryLabel="PerpsMarketDetailsChart"
         symbol={market.symbol}

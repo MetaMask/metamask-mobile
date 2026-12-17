@@ -46,6 +46,7 @@ jest.mock('../../../../../util/haptics');
 
 interface MockLivePriceHeaderProps {
   currentPrice: number;
+  size?: string;
   testIDPrice?: string;
   testIDChange?: string;
 }
@@ -720,6 +721,22 @@ describe('PerpsMarketChartSection (Pro configuration)', () => {
 
     expect(mockLivePriceHeader).toHaveBeenLastCalledWith(
       expect.objectContaining({ currentPrice: 50500 }),
+    );
+  });
+
+  it('renders the prominent price header by default', () => {
+    renderChartPanel();
+
+    expect(mockLivePriceHeader).toHaveBeenLastCalledWith(
+      expect.objectContaining({ size: 'prominent' }),
+    );
+  });
+
+  it('renders the large price header when summarySize is large', () => {
+    renderChartPanel({ summarySize: 'large' });
+
+    expect(mockLivePriceHeader).toHaveBeenLastCalledWith(
+      expect.objectContaining({ size: 'large' }),
     );
   });
 
