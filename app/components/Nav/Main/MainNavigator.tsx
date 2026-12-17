@@ -206,7 +206,7 @@ import {
 } from '../../UI/Predict';
 import { PredictRoot, selectPredictAvailability } from '../../UI/PredictNext';
 import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
-import { CollectiblesLayout } from '../../UI/Collectibles/routes/CollectiblesLayout';
+import { CollectiblesLayout } from '#app/features/Collectibles/routes/CollectiblesLayout';
 import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
 import { TrendingQuickBuySheetProvider } from '../../UI/Trending/contexts';
 import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
