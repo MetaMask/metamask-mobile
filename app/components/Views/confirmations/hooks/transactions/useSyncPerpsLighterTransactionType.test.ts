@@ -374,22 +374,52 @@ describe('useSyncPerpsLighterTransactionType', () => {
     );
   });
 
-  it('creates a draft Lighter deposit without calls or requiredAssets when entered amount is 0', async () => {
-    setEnteredAmount('tx-1', '0');
+  it.each(['0', undefined])(
+    'creates a draft Lighter deposit when the raw amount is %s',
+    async (amountRaw) => {
+      if (amountRaw === undefined) {
+        mockTransactionPayData = {};
+      } else {
+        setEnteredAmount('tx-1', amountRaw);
+      }
+      mockUseTransactionMetadataRequest.mockReturnValue(
+        hyperliquidDeposit as never,
+      );
+
+      renderSync({ destination: 'lighter', source: 'hyperliquid' });
+
+      await waitFor(() => {
+        expect(mockRejectRequest).toHaveBeenCalledWith(
+          'tx-1',
+          expect.anything(),
+        );
+      });
+
+      const [params, options] = mockAddTransaction.mock.calls[0];
+      expect(params).toStrictEqual({ from: USER, to: USER, value: '0x0' });
+      expect(options.nestedTransactions).toBeUndefined();
+      expect(options.requiredAssets).toBeUndefined();
+    },
+  );
+
+  it('keeps the open confirmation when the stored raw amount is malformed', async () => {
+    setEnteredAmount('tx-1', 'invalid');
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
 
-    renderSync({ destination: 'lighter', source: 'hyperliquid' });
-
-    await waitFor(() => {
-      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    const { result } = renderSync({
+      destination: 'lighter',
+      source: 'hyperliquid',
     });
 
-    const [params, options] = mockAddTransaction.mock.calls[0];
-    expect(params).toStrictEqual({ from: USER, to: USER, value: '0x0' });
-    expect(options.nestedTransactions).toBeUndefined();
-    expect(options.requiredAssets).toBeUndefined();
+    await waitFor(() => {
+      expect(result.current.context.lighterProviderSync?.error).toBeInstanceOf(
+        SyntaxError,
+      );
+    });
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(mockRejectRequest).not.toHaveBeenCalled();
   });
 
   it('creates a draft descriptor and records lighterDepositError when switching with a sub-minimum Hyperliquid amount', async () => {

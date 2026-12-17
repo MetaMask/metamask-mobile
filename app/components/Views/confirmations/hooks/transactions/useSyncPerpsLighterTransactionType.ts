@@ -27,6 +27,7 @@ import {
   addTransactionBatch,
 } from '../../../../../util/transaction-controller';
 import { generateTransferData } from '../../../../../util/transactions';
+import { PERPS_WITHDRAW_TYPES } from '../../../../../util/transactions/perps';
 import { MAINNET_USDC } from '../../constants/perps';
 import {
   selectPerpsExchangeAccountStatuses,
@@ -36,7 +37,7 @@ import { isPerpsErrorCode } from '../../../../UI/Perps/utils/translatePerpsError
 import type { PerpsReceiveDestination } from '../../components/rows/perps-receive-to-row';
 import type { PerpsWithdrawSource } from '../../components/rows/perps-withdraw-from-row';
 import { useConfirmationContext } from '../../context/confirmation-context';
-import { useTransactionPayRequiredTokens } from '../pay/useTransactionPayData';
+import { useTransactionPayPrimaryRequiredToken } from '../pay/useTransactionPayData';
 import {
   getPerpsWithdrawType,
   isLighterPerpsDeposit,
@@ -103,34 +104,6 @@ function snapshotHyperliquidConfirmation(
     requiredAssets: meta.requiredAssets?.map((asset) => ({ ...asset })),
     txParams: { ...meta.txParams },
   };
-}
-
-function readEnteredUsdcRawAmount(
-  token: { amountHuman?: string; amountRaw?: string } | undefined,
-): bigint {
-  if (token?.amountRaw) {
-    try {
-      const raw = BigInt(token.amountRaw);
-      if (raw > 0n) {
-        return raw;
-      }
-    } catch {
-      // Fall through to the human amount.
-    }
-  }
-
-  if (!token?.amountHuman || token.amountHuman === '0') {
-    return 0n;
-  }
-
-  const parsed = new BigNumber(token.amountHuman)
-    .shiftedBy(MAINNET_USDC.decimals)
-    .decimalPlaces(0, BigNumber.ROUND_DOWN);
-  if (!parsed.isFinite() || parsed.isNegative()) {
-    return 0n;
-  }
-
-  return BigInt(parsed.toFixed(0));
 }
 
 function formatUsdcBaseUnits(rawAmount: bigint): string {
@@ -334,11 +307,11 @@ async function replacePerpsWithdrawBatch(
       transactions: (meta.nestedTransactions ?? []).map(
         ({ data, to, type: nestedType, value }) => ({
           params: { data, to, value },
-          type:
-            nestedType === TransactionType.perpsWithdraw ||
-            nestedType === TransactionType.perpsLighterWithdraw
-              ? type
-              : nestedType,
+          type: PERPS_WITHDRAW_TYPES.some(
+            (withdrawType) => withdrawType === nestedType,
+          )
+            ? type
+            : nestedType,
         }),
       ),
     }).catch((error: unknown) => {
@@ -376,7 +349,7 @@ async function replaceWithLighterDeposit({
   transactionMeta,
 }: {
   accountExists: boolean;
-  enteredUsdcRawAmount: bigint;
+  enteredUsdcRawAmount: string | undefined;
   from: Hex;
   nextType: TransactionType;
   snapshotRef: RefObject<HyperliquidConfirmationSnapshot | undefined>;
@@ -392,7 +365,10 @@ async function replaceWithLighterDeposit({
     );
   }
 
-  const enteredAmountUsdc = formatUsdcBaseUnits(enteredUsdcRawAmount);
+  const enteredAmountUsdc =
+    enteredUsdcRawAmount === undefined
+      ? '0'
+      : formatUsdcBaseUnits(BigInt(enteredUsdcRawAmount));
 
   let descriptor: PerpsDepositDescriptor;
   let hasAmountValidationError = false;
@@ -447,7 +423,7 @@ async function replaceWithSelectedType({
   snapshot,
   transactionMeta,
 }: {
-  enteredUsdcRawAmount: bigint;
+  enteredUsdcRawAmount: string | undefined;
   nextType: TransactionType;
   snapshot: HyperliquidConfirmationSnapshot | undefined;
   transactionMeta: TransactionMeta;
@@ -471,7 +447,8 @@ async function replaceWithSelectedType({
 
   await replacePerpsTransaction(
     buildHyperliquidRestoreRequest({
-      amount: enteredUsdcRawAmount,
+      amount:
+        enteredUsdcRawAmount === undefined ? 0n : BigInt(enteredUsdcRawAmount),
       snapshot,
       type: nextType,
     }),
@@ -502,7 +479,7 @@ export function useSyncPerpsLighterTransactionType({
   const initializationState = useSelector(selectPerpsInitializationState);
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const transactionMeta = useTransactionMetadataRequest();
-  const requiredTokens = useTransactionPayRequiredTokens();
+  const requiredToken = useTransactionPayPrimaryRequiredToken();
   const { setLighterDepositError, setLighterProviderSync } =
     useConfirmationContext();
 
@@ -513,8 +490,8 @@ export function useSyncPerpsLighterTransactionType({
 
   const appliedKeyRef = useRef<string | undefined>(undefined);
   const lookupGenerationRef = useRef(0);
-  const requiredTokenRef = useRef(requiredTokens?.[0]);
-  requiredTokenRef.current = requiredTokens?.[0];
+  const requiredAmountRef = useRef(requiredToken?.amountRaw);
+  requiredAmountRef.current = requiredToken?.amountRaw;
   const hyperliquidConfirmationRef = useRef<
     HyperliquidConfirmationSnapshot | undefined
   >(undefined);
@@ -576,9 +553,7 @@ export function useSyncPerpsLighterTransactionType({
       setLighterProviderSync(undefined);
 
       replaceWithSelectedType({
-        enteredUsdcRawAmount: readEnteredUsdcRawAmount(
-          requiredTokenRef.current,
-        ),
+        enteredUsdcRawAmount: requiredAmountRef.current,
         nextType,
         snapshot: hyperliquidConfirmationRef.current,
         transactionMeta,
@@ -664,7 +639,7 @@ export function useSyncPerpsLighterTransactionType({
 
     replaceWithLighterDeposit({
       accountExists: lighterStatus.registered,
-      enteredUsdcRawAmount: readEnteredUsdcRawAmount(requiredTokenRef.current),
+      enteredUsdcRawAmount: requiredAmountRef.current,
       from,
       nextType,
       snapshotRef: hyperliquidConfirmationRef,
