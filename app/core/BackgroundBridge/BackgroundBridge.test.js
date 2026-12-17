@@ -24,6 +24,15 @@ jest.mock('../Engine', () => ({
   init: jest.fn(),
   acceptPrivacyPolicy: jest.fn(),
   rejectPrivacyPolicy: jest.fn(),
+  // TODO: Find a better approach for this.
+  wallet: {
+    connectProviderRpc: jest.fn(() => ({
+      eip1193Engine: { emit: jest.fn() },
+      caipEngine: { emit: jest.fn() },
+      destroyEip1193Engine: jest.fn(),
+      destroyCaipEngine: jest.fn(),
+    })),
+  },
   controllerMessenger: {
     call: jest.fn().mockImplementation((method) => {
       if (method === 'SelectedNetworkController:getNetworkClientIdForDomain') {
@@ -173,14 +182,6 @@ jest.mock('../../store', () => ({
   },
 }));
 
-jest.mock('pump');
-jest.mock('@metamask/eth-json-rpc-filters');
-jest.mock('@metamask/eth-json-rpc-filters/subscriptionManager', () => () => ({
-  events: {
-    on: jest.fn(),
-  },
-}));
-
 function setupBackgroundBridge(url, isMMSDK = false) {
   // Arrange
   const {
@@ -265,11 +266,6 @@ function setupBackgroundBridge(url, isMMSDK = false) {
     transportType: isMMSDK ? TransportType.SdkV1 : TransportType.Browser,
     ...defaultBridgeParams,
   });
-
-  // Setup the engine property to support sendNotificationEip1193
-  bridge.engine = {
-    emit: jest.fn(),
-  };
 
   return bridge;
 }
@@ -1775,13 +1771,13 @@ describe('BackgroundBridge', () => {
     it('does nothing if getCaveat returns falsy', () => {
       const url = 'https://www.mock.io';
       const bridge = setupBackgroundBridge(url);
-      bridge.multichainEngine = { emit: jest.fn() };
+      bridge.caipEngine = { emit: jest.fn() };
 
       PermissionController.getCaveat.mockReturnValue(undefined);
 
       bridge.handleSessionChangedFromSelectedAccountGroupChanges();
 
-      expect(bridge.multichainEngine.emit).not.toHaveBeenCalled();
+      expect(bridge.caipEngine.emit).not.toHaveBeenCalled();
     });
 
     it('calls notifyCaipAuthorizationChange with the caveat value', () => {
@@ -1832,7 +1828,7 @@ describe('BackgroundBridge', () => {
     it('emits a wallet_sessionChanged notification with session scopes and eip155 capabilities', async () => {
       const url = 'https://www.mock.io';
       const bridge = setupBackgroundBridge(url);
-      bridge.multichainEngine = { emit: jest.fn() };
+      bridge.caipEngine = { emit: jest.fn() };
 
       const authorization = {
         requiredScopes: {},
@@ -1847,8 +1843,8 @@ describe('BackgroundBridge', () => {
 
       await bridge.notifyCaipAuthorizationChange(authorization);
 
-      expect(bridge.multichainEngine.emit).toHaveBeenCalledTimes(1);
-      const [event, payload] = bridge.multichainEngine.emit.mock.calls[0];
+      expect(bridge.caipEngine.emit).toHaveBeenCalledTimes(1);
+      const [event, payload] = bridge.caipEngine.emit.mock.calls[0];
       expect(event).toBe('notification');
       expect(payload.method).toBe('wallet_sessionChanged');
       expect(payload.params.sessionScopes).toEqual(expect.any(Object));
@@ -1870,7 +1866,7 @@ describe('BackgroundBridge', () => {
     it('still emits sessionScopes when capability hydration fails', async () => {
       const url = 'https://www.mock.io';
       const bridge = setupBackgroundBridge(url);
-      bridge.multichainEngine = { emit: jest.fn() };
+      bridge.caipEngine = { emit: jest.fn() };
 
       sessionCapabilities.getCapabilities.mockImplementationOnce(() =>
         Promise.reject(new Error('capabilities boom')),
@@ -1889,8 +1885,8 @@ describe('BackgroundBridge', () => {
 
       await bridge.notifyCaipAuthorizationChange(authorization);
 
-      expect(bridge.multichainEngine.emit).toHaveBeenCalledTimes(1);
-      const [, payload] = bridge.multichainEngine.emit.mock.calls[0];
+      expect(bridge.caipEngine.emit).toHaveBeenCalledTimes(1);
+      const [, payload] = bridge.caipEngine.emit.mock.calls[0];
       expect(payload.method).toBe('wallet_sessionChanged');
       expect(payload.params.sessionScopes).toEqual(expect.any(Object));
       // getSessionProperties swallows the per-address capability error, so the
@@ -1904,7 +1900,7 @@ describe('BackgroundBridge', () => {
       const url = 'https://www.mock.io';
       const bridge = setupBackgroundBridge(url);
       const emitted = [];
-      bridge.multichainEngine = {
+      bridge.caipEngine = {
         emit: jest.fn((_event, payload) => emitted.push(payload)),
       };
 
@@ -1964,34 +1960,11 @@ describe('BackgroundBridge', () => {
       expect(emittedKey.toLowerCase()).toBe(addr2.toLowerCase());
     });
 
-    it('returns early without hydrating or emitting when multichainEngine is null', async () => {
-      const url = 'https://www.mock.io';
-      const bridge = setupBackgroundBridge(url);
-      bridge.multichainEngine = null;
-
-      const authorization = {
-        requiredScopes: {},
-        optionalScopes: {
-          'eip155:1': {
-            accounts: ['eip155:1:0x742C3cF9Af45f91B109a81EfEaf11535ECDe9571'],
-          },
-        },
-        isMultichainOrigin: true,
-        sessionProperties: {},
-      };
-
-      await expect(
-        bridge.notifyCaipAuthorizationChange(authorization),
-      ).resolves.toBeUndefined();
-
-      expect(getSessionProperties).not.toHaveBeenCalled();
-    });
-
-    it('drops the emit when multichainEngine is torn down while hydrating', async () => {
+    it('drops the emit when the bridge is disconnected while hydrating', async () => {
       const url = 'https://www.mock.io';
       const bridge = setupBackgroundBridge(url);
       const emit = jest.fn();
-      bridge.multichainEngine = { emit };
+      bridge.caipEngine = { emit };
 
       let resolveHydration;
       getSessionProperties.mockImplementationOnce(
@@ -2020,7 +1993,7 @@ describe('BackgroundBridge', () => {
       expect(resolveHydration).toBeDefined();
 
       // Tear down the bridge while hydration is still in-flight.
-      bridge.multichainEngine = null;
+      bridge.disconnected = true;
       resolveHydration({ eip155Capabilities: {} });
       await pending;
 
@@ -2030,7 +2003,7 @@ describe('BackgroundBridge', () => {
     it('emits sessionScopes only (no sessionProperties) when getSessionProperties throws', async () => {
       const url = 'https://www.mock.io';
       const bridge = setupBackgroundBridge(url);
-      bridge.multichainEngine = { emit: jest.fn() };
+      bridge.caipEngine = { emit: jest.fn() };
 
       const loggerSpy = jest
         .spyOn(Logger, 'error')
@@ -2056,8 +2029,8 @@ describe('BackgroundBridge', () => {
         expect.any(Error),
         expect.stringContaining('failed to compute session properties'),
       );
-      expect(bridge.multichainEngine.emit).toHaveBeenCalledTimes(1);
-      const [, payload] = bridge.multichainEngine.emit.mock.calls[0];
+      expect(bridge.caipEngine.emit).toHaveBeenCalledTimes(1);
+      const [, payload] = bridge.caipEngine.emit.mock.calls[0];
       expect(payload.method).toBe('wallet_sessionChanged');
       expect(payload.params.sessionScopes).toEqual(expect.any(Object));
       expect(payload.params.sessionProperties).toBeUndefined();
@@ -2071,10 +2044,13 @@ describe('BackgroundBridge', () => {
       const url = 'https://www.mock.io';
       setupBackgroundBridge(url);
 
-      expect(createMultichainApiMethodMiddleware).toHaveBeenCalled();
-      const options = createMultichainApiMethodMiddleware.mock.calls.at(-1)[0];
-
-      expect(options.getCapabilities).toBe(sessionCapabilities.getCapabilities);
+      expect(Engine.wallet.connectProviderRpc).toHaveBeenCalledWith(
+        expect.objectContaining({
+          rpcOptions: expect.objectContaining({
+            getCapabilities: sessionCapabilities.getCapabilities,
+          }),
+        }),
+      );
     });
   });
 

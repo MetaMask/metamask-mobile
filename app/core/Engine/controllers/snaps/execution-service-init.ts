@@ -2,8 +2,7 @@ import {
   ExecutionService,
   ExecutionServiceMessenger,
 } from '@metamask/snaps-controllers';
-// eslint-disable-next-line import-x/no-nodejs-modules
-import { Duplex } from 'stream';
+import type { Duplex } from 'readable-stream';
 import { MessengerClientInitFunction } from '../../types';
 import { WebViewExecutionService } from '@metamask/snaps-controllers/react-native';
 import { createWebView, removeWebView } from '../../../../lib/snaps';
@@ -43,7 +42,6 @@ export const executionServiceInit: MessengerClientInitFunction<
   return {
     controller: new WebViewExecutionService({
       messenger: controllerMessenger,
-      // @ts-expect-error The stream type doesn't match because of a version mismatch.
       setupSnapProvider,
       createWebView,
       removeWebView,
