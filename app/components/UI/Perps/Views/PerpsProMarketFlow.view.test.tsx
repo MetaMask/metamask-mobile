@@ -20,6 +20,8 @@ import {
   within,
 } from '@testing-library/react-native';
 import type { PriceUpdate } from '@metamask/perps-controller';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
 import { getRouteProbeTestId } from '../../../../../tests/component-view/render';
@@ -50,6 +52,7 @@ import {
   PerpsProOrderFormSelectorsIDs,
 } from '../Perps.testIds';
 
+const netInfo = NetInfo as unknown as typeof NetInfoMock;
 const formIds = PerpsProOrderFormSelectorsIDs;
 const panelIds = PerpsProMarketViewSelectorsIDs;
 
@@ -174,6 +177,7 @@ describeForPlatforms('Perps Pro Market Flow', () => {
     unwirePerpsControllerForStore = undefined;
     await flushAsyncSideEffects();
     cleanup();
+    netInfo.__resetMockNetInfo();
   });
 
   itForPlatforms(
@@ -261,6 +265,7 @@ describeForPlatforms('Perps Pro Market Flow', () => {
       cancelOrder.mockClear();
       cancelOrders.mockClear();
 
+      netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
       renderProMarketScenario();
       await findPositionsPanel();
       await openOrdersTab();
