@@ -19,23 +19,10 @@ import TrendingFeedSessionManager from '../../../UI/Trending/services/TrendingFe
 import { navigateToSocialTab } from '../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import { NATIVE_TAB_ICONS } from './homeTabs.icons';
-import { setTradeMenuReturnTo, toggleTradeMenu } from './tradeTabSnapshot';
 import { shouldHideRewardsTabBar } from './homeTabs.mappers';
 import type { HomeTabDefinition } from './homeTabs.types';
 
 export const TRADE_TAB_ROUTE = 'PrototypeTradeTab';
-
-// TMCU-1969 prototype: UIKit selects Trade itself, so its glass highlight
-// slides over natively; the scene opens the menu when it gains focus.
-const onTradeTabPress = (navigation: NativeTabNavigation) => {
-  if (navigation.isFocused()) {
-    toggleTradeMenu();
-    return;
-  }
-  // JS state still names the tab the user is leaving.
-  const state = navigation.getState();
-  setTradeMenuReturnTo(state.routes[state.index]?.name);
-};
 
 export interface UseHomeTabDefinitionsParams {
   isMoneyAccountVisible: boolean;
@@ -149,7 +136,8 @@ export const useHomeTabDefinitions = ({
       onPress: trackMoneyTabPress,
     };
 
-    // TMCU-1969 prototype: opens the trade menu instead of switching tabs.
+    // TMCU-1969 prototype: tapping Trade selects the tab natively; the scene
+    // renders its surfaces directly (no popover menu).
     const trade: HomeTabDefinition = {
       key: 'trade',
       name: TRADE_TAB_ROUTE,
@@ -240,9 +228,6 @@ export const useHomeTabDefinitions = ({
               break;
             case Routes.MONEY.HOME:
               navigateToMoneyHome();
-              break;
-            case Routes.MODAL.TRADE_WALLET_ACTIONS:
-              onTradeTabPress(navigation);
               break;
             case Routes.SOCIAL.TAB:
               navigateToSocialTab(navigation.navigate, {

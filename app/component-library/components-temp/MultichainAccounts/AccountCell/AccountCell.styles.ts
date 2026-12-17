@@ -8,8 +8,8 @@ const styleSheet = (params: { theme: Theme; vars: unknown }) => {
   return StyleSheet.create({
     container: {
       gap: 16,
-      paddingTop: 16,
-      paddingBottom: 16,
+      paddingTop: 12,
+      paddingBottom: 12,
       minHeight: 68,
     },
     avatar: {

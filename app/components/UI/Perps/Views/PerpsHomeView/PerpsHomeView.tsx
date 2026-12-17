@@ -160,16 +160,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
-import CapsuleGlass, {
-  CAPSULE_ITEM_HIT_SLOP,
-} from '../../../../../component-library/components-temp/CapsuleGlass';
 import { FloatingTabBarInsetContext } from '../../../../../component-library/components/Navigation/TabBarFloating';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 import { useAccountName } from '../../../../hooks/useAccountName';
 import { useAccountGroupName } from '../../../../hooks/multichainAccounts/useAccountGroupName';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import { createAccountSelectorNavDetails } from '../../../../Views/AccountSelector';
 import PerpsCompetitionBanner from '../../components/PerpsCompetitionBanner';
 import PerpsOutreachBanner from '../../components/PerpsOutreachBanner';
 import PerpsProducts from '../../components/PerpsProducts';
@@ -227,14 +222,9 @@ const PerpsHomeView = () => {
   const isGlass = useIsGlassSurfaceEnabled(selectPerpsBrandRefreshEnabled);
   const { mode: perpsMode, setMode: setPerpsMode } = usePerpsMode();
 
-  // TMCU-1969 prototype: account-selector pill that opens the account sheet.
   const accountName = useAccountName();
   const accountGroupName = useAccountGroupName();
   const displayName = accountGroupName ?? accountName;
-
-  const handleAccountSelectorPress = useCallback(() => {
-    navigation.navigate(...createAccountSelectorNavDetails({}));
-  }, [navigation]);
 
   const handleModeChange = useCallback(
     async (nextMode: PerpsMode): Promise<boolean> => {
@@ -792,6 +782,8 @@ const PerpsHomeView = () => {
       defaultMarketTypeFilter: 'all',
       source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
       fromHome: true,
+      animation: 'fade',
+      animationDuration: 180,
       button_clicked: PERPS_EVENT_VALUE.BUTTON_CLICKED.MAGNIFYING_GLASS,
       button_location: PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
       ...(transactionActiveAbTests?.length ? { transactionActiveAbTests } : {}),
@@ -1323,16 +1315,14 @@ const PerpsHomeView = () => {
 
   // No back arrow: Home is a tab destination with a profile avatar.
   const headerActions = (
-    <CapsuleGlass className="px-2">
-      <ButtonIcon
-        size={ButtonIconSize.Md}
-        iconName={IconName.Search}
-        onPress={handleSearchToggle}
-        accessibilityLabel="Search"
-        testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
-        hitSlop={CAPSULE_ITEM_HIT_SLOP}
-      />
-    </CapsuleGlass>
+    <ButtonIconGlass
+      isCapsule={isBrandRefresh}
+      size={ButtonIconSize.Md}
+      iconName={IconName.Search}
+      onPress={handleSearchToggle}
+      accessibilityLabel="Search"
+      testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
+    />
   );
 
   const header = (
@@ -1342,40 +1332,10 @@ const PerpsHomeView = () => {
       scrollY={headerScrollY}
       titleSectionHeight={titleSectionHeightSv}
       title={perpsScreenTitle}
+      titleMode="always"
       leadingItem="avatar"
       leadingAccessibilityLabel={displayName}
       leadingTestID={PerpsHomeViewSelectorsIDs.ACCOUNT_AVATAR_BUTTON}
-      startAccessory={
-        <CapsuleGlass>
-          <ButtonAnimated
-            onPress={handleAccountSelectorPress}
-            testID={PerpsHomeViewSelectorsIDs.ACCOUNT_SELECTOR}
-            accessibilityRole="button"
-            accessibilityLabel={displayName}
-          >
-            <Box
-              className="flex-row items-center gap-1 px-4"
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={TextColor.TextDefault}
-                numberOfLines={1}
-                className="max-w-28"
-              >
-                {displayName}
-              </Text>
-              <Icon
-                name={IconName.ArrowDown}
-                size={IconSize.Sm}
-                color={IconColor.IconDefault}
-              />
-            </Box>
-          </ButtonAnimated>
-        </CapsuleGlass>
-      }
       endAccessory={
         <Box
           accessible={false}
@@ -1430,7 +1390,6 @@ const PerpsHomeView = () => {
         >
           <TitleHub
             testID={PerpsHomeViewSelectorsIDs.HOME_HEADING}
-            title={perpsScreenTitle}
             titleEndAccessory={titleEndAccessory}
             titleProps={{
               testID: `${PerpsHomeViewSelectorsIDs.HOME_HEADING}-title`,

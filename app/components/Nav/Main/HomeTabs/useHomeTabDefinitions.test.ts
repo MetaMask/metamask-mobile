@@ -10,17 +10,12 @@ import initialRootState from '../../../../util/test/initial-root-state';
 import { TabBarIconKey } from '../../../../component-library/components/Navigation/TabBar/TabBar.types';
 import TrendingFeedSessionManager from '../../../UI/Trending/services/TrendingFeedSessionManager';
 import { navigateToSocialTab } from '../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
-import { setTradeMenuReturnTo, toggleTradeMenu } from './tradeTabSnapshot';
 import {
   TRADE_TAB_ROUTE,
   useHomeTabDefinitions,
 } from './useHomeTabDefinitions';
 
 jest.mock('../../../../util/haptics');
-jest.mock('./tradeTabSnapshot', () => ({
-  setTradeMenuReturnTo: jest.fn(),
-  toggleTradeMenu: jest.fn(),
-}));
 
 const mockTrackEvent = jest.fn();
 const mockBuild = jest.fn();
@@ -280,7 +275,7 @@ describe('useHomeTabDefinitions', () => {
       );
     });
 
-    it('opens the Trade menu from the center tab', () => {
+    it('selects the Trade tab natively without opening a popover menu', () => {
       const { result } = renderDefinitions();
       const trade = result.current.tabs[3];
 
@@ -288,26 +283,14 @@ describe('useHomeTabDefinitions', () => {
         .getNativeTabListeners(trade)({ navigation: mockNavigation })
         .tabPress?.();
 
-      // TMCU-1969 prototype: tapping Trade records the tab being left so the
-      // menu can return to it; UIKit performs the tab switch itself.
-      expect(setTradeMenuReturnTo).toHaveBeenCalledWith(Routes.WALLET.HOME);
-      expect(toggleTradeMenu).not.toHaveBeenCalled();
-    });
-
-    it('toggles the Trade menu when Trade is already focused', () => {
-      const { result } = renderDefinitions();
-      const trade = result.current.tabs[3];
-      const focusedNavigation = {
-        ...mockNavigation,
-        isFocused: () => true,
-      } as unknown as NativeBottomTabNavigationProp<ParamListBase>;
-
-      result.current
-        .getNativeTabListeners(trade)({ navigation: focusedNavigation })
-        .tabPress?.();
-
-      expect(toggleTradeMenu).toHaveBeenCalledTimes(1);
-      expect(setTradeMenuReturnTo).not.toHaveBeenCalled();
+      // TMCU-1969 prototype: tapping Trade only plays the haptic and tracks
+      // the press; UIKit performs the tab switch itself and the scene
+      // renders its surfaces directly.
+      expect(playImpact).toHaveBeenCalledWith(ImpactMoment.TabChange);
+      expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+        MetaMetricsEvents.NAVIGATION_DRAWER,
+      );
+      expect(mockNavigation.navigate).not.toHaveBeenCalled();
     });
 
     it('sends Money through its onboarding-aware navigation', () => {

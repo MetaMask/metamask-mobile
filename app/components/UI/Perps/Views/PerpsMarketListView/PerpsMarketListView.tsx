@@ -6,14 +6,20 @@ import React, {
   useMemo,
 } from 'react';
 import {
+  ButtonIconSize,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
+  Input,
   Text,
   TextColor,
-  TextFieldSearch,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import {
   View,
   Animated,
+  Pressable,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -86,8 +92,16 @@ import {
   selectPerpsMode,
   selectPerpsWatchlistMarkets,
 } from '../../selectors/perpsController';
-import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
+import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import Reanimated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 // Stable empty reference so the always-mounted list header doesn't churn when
 // the Recently Viewed rail has nothing to show.
@@ -110,6 +124,28 @@ const PerpsMarketListView = ({
   );
   const route =
     useRoute<RouteProp<PerpsNavigationParamList, 'PerpsMarketListView'>>();
+  const shouldPopFromCenter = route.params?.fromHome === true;
+  const popScale = useSharedValue(shouldPopFromCenter ? 0.9 : 1);
+  const popOpacity = useSharedValue(shouldPopFromCenter ? 0 : 1);
+
+  useEffect(() => {
+    if (!shouldPopFromCenter) {
+      return;
+    }
+    popScale.value = withTiming(1, {
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+    });
+    popOpacity.value = withTiming(1, {
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [popOpacity, popScale, shouldPopFromCenter]);
+
+  const popContainerStyle = useAnimatedStyle(() => ({
+    opacity: popOpacity.value,
+    transform: [{ scale: popScale.value }],
+  }));
   const { playSelection } = useHaptics();
 
   const perpsNavigation = usePerpsNavigation();
@@ -1018,16 +1054,23 @@ const PerpsMarketListView = ({
   };
 
   return (
-    <View style={styles.container}>
-      <HeaderStandardGlass
-        isGlass={isBrandRefresh}
+    <Reanimated.View style={[styles.container, popContainerStyle]}>
+      <HeaderHubGlass
         isFloating={false}
         includesTopInset
-        title={title || strings('perps.home.markets')}
-        onBack={handleBackPressed}
-        backButtonProps={{
-          testID: `${PerpsMarketListViewSelectorsIDs.CLOSE_BUTTON}-back-button`,
-        }}
+        title={title || strings('perps.title')}
+        titleMode="always"
+        leadingItem="avatar"
+        endAccessory={
+          <ButtonIconGlass
+            isCapsule={isBrandRefresh}
+            size={ButtonIconSize.Md}
+            iconName={IconName.Close}
+            onPress={handleBackPressed}
+            accessibilityLabel={strings('navigation.close')}
+            testID={`${PerpsMarketListViewSelectorsIDs.CLOSE_BUTTON}-back-button`}
+          />
+        }
         testID={PerpsMarketListViewSelectorsIDs.CLOSE_BUTTON}
       />
 
@@ -1037,22 +1080,41 @@ const PerpsMarketListView = ({
 
       {!isLoadingMarkets && !error && (
         <View style={styles.searchBarRow}>
-          <TextFieldSearch
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onPressClearButton={() => setSearchQuery('')}
-            placeholder={strings('perps.search_by_token_symbol')}
-            inputAccessibilityLabel={strings('perps.search_by_token_symbol')}
-            clearButtonProps={{
-              testID: PerpsMarketListViewSelectorsIDs.SEARCH_CLEAR_BUTTON,
-            }}
-            inputProps={{
-              autoComplete: 'off',
-              autoCorrect: false,
-              autoCapitalize: 'none',
-              testID: PerpsMarketListViewSelectorsIDs.SEARCH_BAR,
-            }}
-          />
+          <CapsuleGlass className="h-11 gap-3 px-4">
+            <Icon
+              name={IconName.Search}
+              size={IconSize.Md}
+              color={IconColor.IconDefault}
+            />
+            <Input
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder={strings('perps.search_by_token_symbol')}
+              accessibilityLabel={strings('perps.search_by_token_symbol')}
+              autoComplete="off"
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              isStateStylesDisabled
+              className="flex-1 border-0 bg-transparent px-0"
+              testID={PerpsMarketListViewSelectorsIDs.SEARCH_BAR}
+            />
+            {Boolean(searchQuery) && (
+              <Pressable
+                onPress={() => setSearchQuery('')}
+                accessibilityRole="button"
+                accessibilityLabel={strings('wallet.clear_search')}
+                hitSlop={8}
+                testID={PerpsMarketListViewSelectorsIDs.SEARCH_CLEAR_BUTTON}
+              >
+                <Icon
+                  name={IconName.CircleX}
+                  size={IconSize.Md}
+                  color={IconColor.IconDefault}
+                />
+              </Pressable>
+            )}
+          </CapsuleGlass>
         </View>
       )}
 
@@ -1113,7 +1175,7 @@ const PerpsMarketListView = ({
           )}
         />
       ) : null}
-    </View>
+    </Reanimated.View>
   );
 };
 

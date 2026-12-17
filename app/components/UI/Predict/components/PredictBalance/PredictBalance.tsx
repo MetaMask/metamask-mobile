@@ -263,7 +263,6 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
       <Box className="px-4">
         <TitleHub
           className="w-full"
-          title={strings('wallet.predict')}
           amount={
             <SensitiveText
               variant={TextVariant.AmountDisplayLg}

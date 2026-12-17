@@ -76,6 +76,7 @@ interface ExploreSearchResultsProps {
    * reflect that, not 'all'.
    */
   activeTab?: SearchFeedPill;
+  topInset?: number;
 }
 
 const ExploreSearchResults: React.FC<ExploreSearchResultsProps> = ({
@@ -85,6 +86,7 @@ const ExploreSearchResults: React.FC<ExploreSearchResultsProps> = ({
   onViewMore,
   emptyFeedTitle,
   activeTab = 'all',
+  topInset = 0,
 }) => {
   const tw = useTailwind();
   const flashListRef = useRef<FlashListRef<FlatListItem>>(null);
@@ -383,7 +385,10 @@ const ExploreSearchResults: React.FC<ExploreSearchResultsProps> = ({
         renderItem={renderFlatItem}
         getItemType={(item) => item.type}
         keyExtractor={keyExtractor}
-        contentContainerStyle={tw.style(`px-4 pb-[${floatingTabBarInset}px]`)}
+        contentContainerStyle={[
+          tw.style(`px-4 pb-[${floatingTabBarInset}px]`),
+          topInset > 0 ? { paddingTop: topInset } : undefined,
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"

@@ -8,9 +8,7 @@ import {
   IconName,
   type ButtonIconProps,
 } from '@metamask/design-system-react-native';
-import CapsuleGlass, {
-  CAPSULE_ITEM_HIT_SLOP,
-} from '../../../../../../component-library/components-temp/CapsuleGlass';
+import ButtonIconGlass from '../../../../../../component-library/components-temp/ButtonIconGlass';
 import {
   PredictVenueSelectorButton,
   useIsVenueSelectorShown,
@@ -71,14 +69,9 @@ export const HomeHeaderActions = ({
       gap={2}
       testID={PredictHomeTestIds.HEADER_ACTIONS}
     >
-      <PredictVenueSelectorButton variant="pill" />
+      <PredictVenueSelectorButton variant="glass" />
       {onSearch ? (
-        <CapsuleGlass className="px-2">
-          <ButtonIcon
-            {...searchButtonProps(onSearch)}
-            hitSlop={CAPSULE_ITEM_HIT_SLOP}
-          />
-        </CapsuleGlass>
+        <ButtonIconGlass isCapsule {...searchButtonProps(onSearch)} />
       ) : null}
     </Box>
   );

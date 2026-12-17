@@ -71,6 +71,11 @@ export interface ManageAccountsViewProps {
   avatarAccountType: AccountAvatarVariant;
   /** Back action. */
   onBack: () => void;
+  /**
+   * Suppresses the internal header (used when the view is embedded inside a
+   * sheet that already renders its own header/back control).
+   */
+  hideHeader?: boolean;
   testID?: string;
 }
 
@@ -88,6 +93,7 @@ const ManageAccountsView = ({
   onAddWallet,
   avatarAccountType,
   onBack,
+  hideHeader = false,
   testID = ManageAccountsViewSelectorsIDs.CONTAINER,
 }: ManageAccountsViewProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -115,17 +121,21 @@ const ManageAccountsView = ({
   return (
     <SafeAreaView
       edges={{ bottom: 'additive' }}
-      style={tw.style('flex-1 bg-default')}
+      style={tw.style(hideHeader ? 'flex-1' : 'flex-1 bg-default')}
       testID={testID}
     >
-      <HeaderStandardGlass
-        isGlass={isGlassHeader}
-        isFloating={false}
-        title={strings('multichain_accounts.manage_accounts.title')}
-        onBack={onBack}
-        backButtonProps={{ testID: ManageAccountsViewSelectorsIDs.BACK_BUTTON }}
-        includesTopInset
-      />
+      {hideHeader ? null : (
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
+          title={strings('multichain_accounts.manage_accounts.title')}
+          onBack={onBack}
+          backButtonProps={{
+            testID: ManageAccountsViewSelectorsIDs.BACK_BUTTON,
+          }}
+          includesTopInset
+        />
+      )}
       <Box className="flex-1">
         <ScrollView
           style={tw.style('flex-1')}

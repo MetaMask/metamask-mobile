@@ -219,20 +219,7 @@ const PredictHome: React.FC = () => {
               { paddingTop: floatingHeaderInset },
             ]}
           >
-            <Box
-              testID={PredictHomeSelectorsIDs.TITLE_SECTION}
-              onLayout={handleTitleLayout}
-              className="pb-1 pt-5"
-            >
-              <Text
-                testID={PredictHomeSelectorsIDs.TITLE}
-                variant={TextVariant.HeadingMd}
-              >
-                {strings('wallet.predict')}
-              </Text>
-            </Box>
-
-            <Box>
+            <Box className="pt-5">
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.BeforePortfolio}
               />

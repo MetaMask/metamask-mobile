@@ -752,7 +752,7 @@
     "trade": "Trade",
     "settings": "Settings",
     "rewards": "Rewards",
-    "trending": "Markets",
+    "trending": "Explore",
     "money": "Money",
     "social": "Social"
   },
@@ -3945,7 +3945,7 @@
     "failed_to_load_market_data": "Failed to load market data",
     "data_updates_automatically": "Data updates automatically every few seconds",
     "tap_to_retry": "Tap to retry",
-    "search_by_token_symbol": "Search",
+    "search_by_token_symbol": "Search Markets",
     "no_favorites_found": "No markets in watchlist",
     "no_favorites_description": "Tap the star icon on any market to add it to your watchlist",
     "watchlist": {
@@ -7142,6 +7142,7 @@
     "earn_button": "Earn",
     "perps_button": "Perps",
     "predict_button": "Predictions",
+    "collectibles_button": "Collectibles",
     "add_collectible_button": "Add",
     "info": "Info",
     "batch_sell": "Batch Sell",

@@ -42,7 +42,6 @@ import HeaderHubGlass from '../../../../../component-library/components-temp/Hea
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import { navigateToExploreSearch } from '../../../../Views/Wallet/walletSearchNavigation';
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import MoneyBalanceSummary from '../../components/MoneyBalanceSummary';
@@ -836,9 +835,6 @@ const MoneyHomeView = () => {
 
   // TMCU-1969 prototype: Home header wiring for the Money tab.
   const hasAccountsMenuAttention = useAccountsMenuAttention();
-  const handleSearchPress = useCallback(() => {
-    navigateToExploreSearch(navigation, false);
-  }, [navigation]);
 
   // Built as a whole object so each arm matches one side of the header's
   // props union; spreading a partial would widen both arms to optional.
@@ -1542,11 +1538,6 @@ const MoneyHomeView = () => {
           titleSectionHeight={titleSectionHeightSv}
           topInset={insets.top}
           endActions={[
-            {
-              iconName: IconName.Search,
-              onPress: handleSearchPress,
-              accessibilityLabel: 'Search',
-            },
             {
               iconName: IconName.MoreVertical,
               onPress: handleMenuPress,

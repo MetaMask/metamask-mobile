@@ -178,7 +178,7 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
 
   const onPressSettings = useCallback(() => {
     trackEvent(createEventBuilder(EVENT_NAME.SETTINGS_VIEWED).build());
-    navigation.navigate(Routes.SETTINGS.ROOT);
+    navigation.navigate(Routes.SETTINGS_VIEW);
   }, [navigation, trackEvent, createEventBuilder]);
 
   const onPressManageWallet = useCallback(() => {
@@ -463,19 +463,6 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
             }
             label={'MetaMask Orange'}
             labelTextProps={{ variant: TextVariant.BodyLg }}
-            endAccessory={
-              isOrangeMember ? (
-                <Box
-                  style={tw.style('flex-row items-center gap-2')}
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                >
-                  <Tag severity={TagSeverity.Neutral}>
-                    {strings('accounts_menu.membership_active')}
-                  </Tag>
-                </Box>
-              ) : undefined
-            }
             onPress={onPressMembership}
             testID={AccountsMenuSelectorsIDs.MEMBERSHIP}
           />

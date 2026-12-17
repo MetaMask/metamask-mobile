@@ -116,10 +116,6 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
   }, [isKnownNonMember, isMember, labelKey, navigation, trackButtonClicked]);
 
   const onPressMembership = useCallback(() => {
-    if (!isMember) {
-      return;
-    }
-
     trackButtonClicked({
       button_type: MONEY_BUTTON_TYPES.TEXT,
       component_name: COMPONENT_NAMES.ACCOUNTS_MENU_ORANGE,
@@ -128,9 +124,12 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
       redirect_target: SCREEN_NAMES.PRO_HUB,
     });
 
-    // ProHubMembership takes no route params, so `source` cannot be passed.
-    navigation.navigate(Routes.PRO_HUB.MEMBERSHIP);
-  }, [isMember, navigation, trackButtonClicked]);
+    // TMCU-1969 prototype: the Orange row opens the subscriptions (Pro Hub)
+    // project root for both members and non-members.
+    navigation.navigate(Routes.PRO_HUB.ROOT, {
+      source: 'accounts_menu',
+    });
+  }, [navigation, trackButtonClicked]);
 
   return {
     showOrangeEntry,

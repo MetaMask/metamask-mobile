@@ -69,12 +69,33 @@ interface AccountGroupDetailsRouteParams {
 
 const HEADER_BASE_TITLE_TEST_ID = 'header-title';
 
-export const AccountGroupDetails = () => {
+export interface AccountGroupDetailsProps {
+  /**
+   * When provided, the screen renders from this group instead of route params.
+   * Used when the screen is embedded (e.g. slid over the open account-selector
+   * sheet) rather than pushed onto a navigation stack.
+   */
+  accountGroup?: AccountGroupObject;
+  /** Back override; defaults to `navigation.goBack()`. */
+  onBack?: () => void;
+  /**
+   * Suppresses the internal header (used when embedded inside a host that
+   * already renders its own header/back control).
+   */
+  hideHeader?: boolean;
+}
+
+export const AccountGroupDetails = ({
+  accountGroup: accountGroupProp,
+  onBack,
+  hideHeader = false,
+}: AccountGroupDetailsProps = {}) => {
   const route =
     useRoute<RouteProp<{ params: AccountGroupDetailsRouteParams }, 'params'>>();
   const navigation = useNavigation<AppNavigationProp>();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { accountGroup: initialAccountGroup } = route.params;
+  const routeAccountGroup = route.params?.accountGroup;
+  const initialAccountGroup = accountGroupProp ?? routeAccountGroup;
   const { id } = initialAccountGroup;
 
   // Use selector to get current account group data from Redux store
@@ -179,38 +200,48 @@ export const AccountGroupDetails = () => {
     const backHandler = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
-        navigation.goBack();
+        (onBack ?? navigation.goBack)();
         return true;
       },
     );
 
     return () => backHandler.remove();
-  }, [navigation]);
+  }, [navigation, onBack]);
+
+  const handleBack = useCallback(() => {
+    if (onBack) {
+      onBack();
+    } else {
+      navigation.goBack();
+    }
+  }, [onBack, navigation]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-      <HeaderBaseGlass
-        isGlass={isGlassHeader}
-        isFloating={false}
-        includesTopInset
-        style={styles.header}
-        startButtonIconProps={{
-          testID: AccountDetailsIds.BACK_BUTTON,
-          iconName: IconName.ArrowLeft,
-          size: ButtonIconSize.Md,
-          onPress: () => navigation.goBack(),
-        }}
-      >
-        <Text
-          variant={TextVariant.HeadingSm}
-          numberOfLines={1}
-          ellipsizeMode="tail"
-          className="w-full min-w-0 shrink text-center"
-          testID={HEADER_BASE_TITLE_TEST_ID}
+      {hideHeader ? null : (
+        <HeaderBaseGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
+          includesTopInset
+          style={styles.header}
+          startButtonIconProps={{
+            testID: AccountDetailsIds.BACK_BUTTON,
+            iconName: IconName.ArrowLeft,
+            size: ButtonIconSize.Md,
+            onPress: handleBack,
+          }}
         >
-          {groupName}
-        </Text>
-      </HeaderBaseGlass>
+          <Text
+            variant={TextVariant.HeadingSm}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            className="w-full min-w-0 shrink text-center"
+            testID={HEADER_BASE_TITLE_TEST_ID}
+          >
+            {groupName}
+          </Text>
+        </HeaderBaseGlass>
+      )}
       <ScrollView
         style={styles.container}
         testID={AccountDetailsIds.ACCOUNT_DETAILS_CONTAINER}

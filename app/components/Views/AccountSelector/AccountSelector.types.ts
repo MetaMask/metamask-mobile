@@ -6,6 +6,8 @@ import type { AccountGroupObject } from '@metamask/account-tree-controller';
 export enum AccountSelectorScreens {
   AccountSelector = 'AccountSelector',
   MultichainAddWalletActions = 'MultichainAddWalletActions',
+  ManageAccounts = 'ManageAccounts',
+  AccountGroupDetails = 'AccountGroupDetails',
 }
 
 export interface AccountSelectorParams {

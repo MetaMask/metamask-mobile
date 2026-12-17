@@ -86,21 +86,20 @@ const PerpsModeToggle: React.FC<PerpsModeToggleProps> = ({
     <PerpsProGradientLabel>{proLabel}</PerpsProGradientLabel>
   );
 
-  // Market header: single outlined pill showing only the active mode. Pro uses
-  // the theme-specific gold treatment from Figma; Lite uses neutral tokens.
+  // Market header: single pill showing the active mode; tapping opens a popover
+  // menu to switch between Lite and Pro.
   if (variant === 'active') {
     const isPro = mode === PerpsMode.Pro;
     const nextModeLabel = isPro ? liteLabel : proLabel;
     const currentModeLabel = isPro ? proLabel : liteLabel;
     return (
       <PerpsModeSwitchPill
-        currentModeLabel={currentModeLabel}
-        isPro={isPro}
+        mode={mode}
+        liteLabel={liteLabel}
+        proLabel={proLabel}
         enableHaptics={enableHaptics}
         isCapsule={isCapsule}
-        onSwitchRequest={() =>
-          handleChange(isPro ? PerpsMode.Lite : PerpsMode.Pro)
-        }
+        onSelectMode={(nextMode) => handleChange(nextMode)}
         accessibilityLabel={strings(
           'perps.mode.active_pill_accessibility_label',
           { mode: currentModeLabel },

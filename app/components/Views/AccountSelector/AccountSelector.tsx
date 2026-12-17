@@ -8,7 +8,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Modal } from 'react-native';
+import { Modal, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,9 +52,14 @@ import {
 } from './AccountSelector.types';
 import { useDispatch, useSelector } from 'react-redux';
 import { setReloadAccounts } from '../../../actions/accounts';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import useManageAccountsView from '../ManageAccounts/useManageAccountsView';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import ManageAccountsView from '../ManageAccounts/ManageAccountsView';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import { AccountGroupDetails } from '../MultichainAccounts/AccountGroupDetails/AccountGroupDetails';
 import { RootState } from '../../../reducers';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
-import { ManageAccountsViewedSource } from '../../../core/Analytics/events/accounts';
 import {
   TraceName,
   TraceOperation,
@@ -64,6 +74,19 @@ import HeaderStandardGlass from '../../../component-library/components-temp/Head
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { setReopenAccountSelector } from '../../../hooks/prototypeProfileState';
+
+const styles = StyleSheet.create({
+  screenContent: {
+    flex: 1,
+  },
+  manageAccountsOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+});
 
 const AccountSelector = ({ route }: AccountSelectorProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -138,6 +161,35 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
   const [keyboardAvoidingViewEnabled, setKeyboardAvoidingViewEnabled] =
     useState(false);
 
+  // Slide-in animation for the in-sheet Manage Accounts screen.
+  const { width: windowWidth } = useWindowDimensions();
+  const isManageAccounts = screen === AccountSelectorScreens.ManageAccounts;
+  const isAccountGroupDetails =
+    screen === AccountSelectorScreens.AccountGroupDetails;
+  // Any pushed overlay (Manage Accounts or Wallet Details) slides over the
+  // open sheet; the account list parallax-slides left beneath it.
+  const isPushedScreen = isManageAccounts || isAccountGroupDetails;
+  const manageAccountsProgress = useSharedValue(0);
+
+  useEffect(() => {
+    manageAccountsProgress.value = withTiming(isPushedScreen ? 1 : 0, {
+      duration: 250,
+    });
+  }, [isPushedScreen, manageAccountsProgress]);
+
+  const manageAccountsSlideStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: (1 - manageAccountsProgress.value) * windowWidth },
+    ],
+  }));
+
+  // The account list parallax-slides left (and fades) as an overlay comes
+  // in, mirroring a navigation push.
+  const accountListSlideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -manageAccountsProgress.value * windowWidth }],
+    opacity: 1 - manageAccountsProgress.value,
+  }));
+
   useLayoutEffect(() => {
     if (shouldRedirectToAddWallet) {
       navigation.dispatch(StackActions.replace(Routes.SHEET.ADD_WALLET));
@@ -173,15 +225,25 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
     }
   }, []);
 
+  // TMCU-1969 prototype: the gear slides Manage Accounts in place inside the
+  // open sheet instead of closing the sheet and pushing the route.
   const handleManageAccountsPress = useCallback(() => {
-    // TMCU-1969 prototype: flag so AccountsMenu reopens the selector on return.
-    setReopenAccountSelector(true);
+    setScreen(AccountSelectorScreens.ManageAccounts);
+  }, []);
+
+  const handleBackFromManageAccounts = useCallback(() => {
+    setScreen(AccountSelectorScreens.AccountSelector);
+  }, []);
+
+  // TMCU-1969 prototype: Add Wallet lives outside this sheet, so close first
+  // and push it once the sheet is gone (same pattern as the old gear route).
+  const handleAddWalletFromManageAccounts = useCallback(() => {
     closeSheetThen(() => {
-      navigation.navigate(Routes.MANAGE_ACCOUNTS_VIEW, {
-        source: ManageAccountsViewedSource.AccountList,
-      });
+      navigation.navigate(Routes.SHEET.ADD_WALLET);
     });
   }, [closeSheetThen, navigation]);
+
+  const manageAccountsView = useManageAccountsView();
 
   const handleAccountMenuPress = useCallback(
     (accountGroup: AccountGroupObject) => {
@@ -267,7 +329,7 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
     () => (
       <Fragment>
         {selectedAccountGroup ? (
-          <Box className="shrink pt-3">
+          <Box className="flex-1 pt-3">
             {/* Rows show each group's stored balance. The homepage hero-based
                 balance provider is not mounted here, so non-selected accounts
                 are not blanked. */}
@@ -282,7 +344,6 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
               hideSectionHeaders
               contentSized
               onAccountMenuPress={handleAccountMenuPress}
-              isLinkedAccount
             />
           </Box>
         ) : null}
@@ -318,22 +379,28 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
           onClose={handleSheetClosed}
           shouldNavigateBack={false}
           keyboardAvoidingViewEnabled={keyboardAvoidingViewEnabled}
+          isFullscreen
         >
           <HeaderStandardGlass
             isGlass={isGlassHeader}
             isFloating={false}
-            title={'Select account'}
-            startButtonIconProps={{
-              iconName: IconName.Close,
-              onPress: handleClose,
-              testID: CommonSelectorsIDs.BACK_ARROW_BUTTON,
-            }}
-            endAccessory={
+            title={
+              isManageAccounts
+                ? strings('multichain_accounts.manage_accounts.title')
+                : 'Select account'
+            }
+            startAccessory={
               <ButtonIconGlass
                 isCapsule={isGlassHeader}
-                iconName={IconName.Setting}
+                iconName={
+                  isManageAccounts ? IconName.ArrowLeft : IconName.Setting
+                }
                 size={ButtonIconSize.Md}
-                onPress={handleManageAccountsPress}
+                onPress={
+                  isManageAccounts
+                    ? handleBackFromManageAccounts
+                    : handleManageAccountsPress
+                }
                 testID={
                   AccountListBottomSheetSelectorsIDs.MANAGE_ACCOUNTS_BUTTON
                 }
@@ -343,8 +410,40 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
                 accessibilityRole="button"
               />
             }
+            endAccessory={
+              isManageAccounts ? undefined : (
+                <ButtonIconGlass
+                  isCapsule={isGlassHeader}
+                  iconName={IconName.Close}
+                  size={ButtonIconSize.Md}
+                  onPress={handleClose}
+                  testID={CommonSelectorsIDs.BACK_ARROW_BUTTON}
+                  accessibilityRole="button"
+                />
+              )
+            }
           />
-          {renderAccountSelector()}
+          <Box className="flex-1">
+            <Animated.View
+              style={[styles.screenContent, accountListSlideStyle]}
+              pointerEvents={isManageAccounts ? 'none' : 'auto'}
+            >
+              {renderAccountSelector()}
+            </Animated.View>
+            <Animated.View
+              style={[styles.manageAccountsOverlay, manageAccountsSlideStyle]}
+              pointerEvents={isManageAccounts ? 'auto' : 'none'}
+            >
+              <Box className="flex-1">
+                <ManageAccountsView
+                  {...manageAccountsView}
+                  onBack={handleBackFromManageAccounts}
+                  onAddWallet={handleAddWalletFromManageAccounts}
+                  hideHeader
+                />
+              </Box>
+            </Animated.View>
+          </Box>
         </BottomSheet>
       )}
 

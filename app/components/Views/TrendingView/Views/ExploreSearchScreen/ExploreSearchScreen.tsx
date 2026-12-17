@@ -99,6 +99,7 @@ import {
 } from '../../../../../util/homepageSearchTransition';
 
 const ALL_PILL_KEY = 'all' as const;
+const PILL_ROW_INSET = 60;
 type ActivePill = typeof ALL_PILL_KEY | SearchFeedId;
 
 const SEARCH_LOADING_FEEDS: SearchFeedId[] = [
@@ -286,7 +287,10 @@ const FullFeedList: React.FC<FullFeedListProps> = ({
         data={data}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        contentContainerStyle={tw.style(`px-4 pb-[${floatingTabBarInset}px]`)}
+        contentContainerStyle={[
+          tw.style(`px-4 pb-[${floatingTabBarInset}px]`),
+          { paddingTop: PILL_ROW_INSET },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -420,12 +424,6 @@ const ExploreSearchContent: React.FC<ExploreSearchContentProps> = ({
 
   return (
     <Box className="flex-1">
-      <PillRow
-        pills={pills}
-        activeKey={activePill}
-        onSelect={handlePillSelect}
-        testIdPrefix="explore-search"
-      />
       {showFeedList ? (
         <FullFeedList
           key={activePill}
@@ -449,8 +447,17 @@ const ExploreSearchContent: React.FC<ExploreSearchContentProps> = ({
           onViewMore={handleViewMoreSelect}
           emptyFeedTitle={emptyFeedTitle}
           activeTab={activePill}
+          topInset={PILL_ROW_INSET}
         />
       )}
+      <Box pointerEvents="box-none" className="absolute inset-x-0 top-0 z-10">
+        <PillRow
+          pills={pills}
+          activeKey={activePill}
+          onSelect={handlePillSelect}
+          testIdPrefix="explore-search"
+        />
+      </Box>
     </Box>
   );
 };

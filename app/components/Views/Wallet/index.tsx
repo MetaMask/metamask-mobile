@@ -32,6 +32,7 @@ import HeaderGlass, {
 } from '../../../component-library/components-temp/HeaderGlass';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useAccountsDrawerSurfaceStyle } from '../../Nav/Main/HomeTabs/AccountsDrawerHost';
+import { setHomepageScrollOffset } from '../../Nav/Main/HomeTabs/homepageScrollOffset';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -816,6 +817,9 @@ const Wallet = ({
       // Drives the compact header, the floating header's backdrop, and the
       // HeaderHubGlass scroll-reveal title.
       homepageScrollY.value = event.nativeEvent.contentOffset.y;
+      // Bridges the offset to the floating search bar in MainNavigator, which
+      // shares no provider with this view.
+      setHomepageScrollOffset(homepageScrollY.value);
       const now = Date.now();
       if (now - lastScrollTickTimeRef.current >= 100) {
         lastScrollTickTimeRef.current = now;

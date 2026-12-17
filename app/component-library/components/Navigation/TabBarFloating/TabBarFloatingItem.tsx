@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../../../util/theme';
 import ArrowsDownUpIcon from './ArrowsDownUpIcon';
 import {
@@ -19,6 +20,9 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 import {
+  TAB_BAR_FLOATING_ACTIVE_BORDER_OPACITY,
+  TAB_BAR_FLOATING_ACTIVE_FILL_OPACITY_DARK,
+  TAB_BAR_FLOATING_ACTIVE_FILL_OPACITY_LIGHT,
   TAB_BAR_FLOATING_ICON_SIZE,
   TAB_BAR_FLOATING_LABEL_FONT_SIZE,
   TAB_BAR_FLOATING_LABEL_LINE_HEIGHT,
@@ -47,14 +51,24 @@ const TabBarFloatingItem = ({
   newBadgeTestID,
 }: TabBarFloatingItemProps) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
+  const { colors, themeAppearance } = useTheme();
+
+  // Glass, not a solid fill: the bar's chrome material should read through the
+  // active tab, so the pill is a low-alpha tint of the scheme's foreground
+  // colour (light over dark glass, dark over light glass) ringed by a hairline.
+  // The same token drives the icon, so the fill always harmonises with the
+  // glyphs it sits behind.
+  const isDark = themeAppearance === 'dark';
+  const activeFillOpacity = isDark
+    ? TAB_BAR_FLOATING_ACTIVE_FILL_OPACITY_DARK
+    : TAB_BAR_FLOATING_ACTIVE_FILL_OPACITY_LIGHT;
 
   return (
     <ButtonAnimated
       onPress={onPress}
       style={tw.style(
-        'flex-1 items-center justify-center self-stretch rounded-full py-1',
-        isActive ? 'bg-muted' : 'bg-transparent',
+        'flex-1 items-center justify-center self-stretch overflow-hidden rounded-full py-1',
+        !isActive && 'bg-transparent',
       )}
       testID={testID}
       accessibilityLabel={label}
@@ -62,6 +76,34 @@ const TabBarFloatingItem = ({
       accessibilityState={{ selected: isActive }}
       accessible
     >
+      {isActive && (
+        <>
+          {/* Translucent tint: the foreground token at low alpha lets the
+              bar's blur show through, so the pill reads as etched glass. */}
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: colors.icon.default,
+                opacity: activeFillOpacity,
+              },
+            ]}
+          />
+          {/* A faint hairline of the same token catches the capsule's edge. */}
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              tw.style('rounded-full border'),
+              {
+                borderColor: colors.icon.default,
+                opacity: TAB_BAR_FLOATING_ACTIVE_BORDER_OPACITY,
+              },
+            ]}
+          />
+        </>
+      )}
       <BadgeWrapper
         className="self-center"
         position={BadgeWrapperPosition.TopRight}

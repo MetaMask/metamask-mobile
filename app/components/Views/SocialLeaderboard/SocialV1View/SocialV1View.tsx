@@ -100,7 +100,6 @@ import {
 } from '../PostTradeShareBottomSheet';
 import { useQuoteTokensQuery } from '../PostTradeShareBottomSheet/useQuoteTokensQuery';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
-import { selectSocialTraderSearchEnabled } from '../../../../selectors/featureFlagController/socialTraderSearch';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
@@ -221,7 +220,6 @@ const SocialV1ViewContent: React.FC = () => {
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
   const isSocialV1Treatment = useSelector(selectIsSocialV1Enabled);
-  const isTraderSearchEnabled = useSelector(selectSocialTraderSearchEnabled);
   useQuoteTokensQuery(isSocialV1Treatment);
   const isFocused = useIsFocused();
   const networkTier = useNetworkTier();
@@ -439,10 +437,6 @@ const SocialV1ViewContent: React.FC = () => {
       postTrigger: SocialEvent.PostTrigger.FEED_POST_BUTTON,
     });
   }, [analyticsSource, openComposer]);
-
-  const handleOpenSearch = useCallback(() => {
-    navigation.navigate(Routes.SOCIAL.TRADER_SEARCH);
-  }, [navigation]);
 
   // Rendered outside the tab view, where a page would clip the inline sheet; null inside the home tabs host.
   const { openQuickBuy: showQuickBuy, quickBuySheet } = useQuickBuySheet();
@@ -912,18 +906,6 @@ const SocialV1ViewContent: React.FC = () => {
           leadingTestID={SocialV1ViewSelectorsIDs.AVATAR_BUTTON}
           avatarTestID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
           endActions={[
-            ...(isTraderSearchEnabled
-              ? [
-                  {
-                    iconName: IconName.Search,
-                    onPress: handleOpenSearch,
-                    accessibilityLabel: strings(
-                      'social_leaderboard.trader_search.open_search',
-                    ),
-                    testID: SocialV1ViewSelectorsIDs.SEARCH_BUTTON,
-                  },
-                ]
-              : []),
             {
               iconName: IconName.FeedPost,
               onPress: handleOpenComposer,

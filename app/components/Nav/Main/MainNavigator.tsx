@@ -136,11 +136,8 @@ import PrototypeTradeTabScene from './HomeTabs/PrototypeTradeTabScene';
 import PrototypeSearchBar, {
   PROTOTYPE_SEARCH_BAR_SPACE,
 } from './HomeTabs/PrototypeSearchBar';
-import {
-  onTradeTabSnapshotTouchEnd,
-  onTradeTabSnapshotTouchStart,
-  useTradeTabSnapshotRefresh,
-} from './HomeTabs/tradeTabSnapshot';
+import { PROTOTYPE_TRADE_PILL_NAV_SPACE } from './HomeTabs/PrototypeTradePillNav';
+import { useHomepageScrollOffset } from './HomeTabs/homepageScrollOffset';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import AccountsDrawerHost from './HomeTabs/AccountsDrawerHost';
@@ -828,9 +825,17 @@ const HomeTabs = () => {
   const [focusedNativeTab, setFocusedNativeTab] = useState<string>(
     Routes.WALLET.HOME,
   );
+  // The search bar stays off the Trade tab (it floats its pill nav there) and
+  // off the trade-heavy Markets/Explore and Browser surfaces.
   const showsPrototypeSearchBar =
     focusedNativeTab !== TRADE_TAB_ROUTE &&
+    focusedNativeTab !== Routes.TRENDING_VIEW &&
     focusedNativeTab !== Routes.BROWSER.HOME;
+  // The Trade tab floats its pill nav above the tab bar instead.
+  const showsPrototypeTradePillNav = focusedNativeTab === TRADE_TAB_ROUTE;
+  // Only the Home tab has a live homepage scroll; on other tabs the search bar
+  // stays shown (no scroll offset to hide on).
+  const homepageScrollOffset = useHomepageScrollOffset();
   const isSocialTabEnabled = useSelector(selectSocialLeaderboardEnabled);
 
   const showSocialTab =
@@ -889,8 +894,6 @@ const HomeTabs = () => {
       };
     }
   }, []);
-
-  useTradeTabSnapshotRefresh(isNativeTabBar);
 
   const renderTabBar = ({
     state,
@@ -992,17 +995,11 @@ const HomeTabs = () => {
         <FloatingTabBarInsetContext.Provider
           value={
             nativeTabBarInset +
-            (showsPrototypeSearchBar ? PROTOTYPE_SEARCH_BAR_SPACE : 0)
+            (showsPrototypeSearchBar ? PROTOTYPE_SEARCH_BAR_SPACE : 0) +
+            (showsPrototypeTradePillNav ? PROTOTYPE_TRADE_PILL_NAV_SPACE : 0)
           }
         >
-          <Box
-            className="flex-1"
-            // @ts-expect-error -- capture-phase touch props work at runtime on
-            // Box's underlying View but are missing from RN's ViewProps.
-            onTouchStartCapture={onTradeTabSnapshotTouchStart}
-            onTouchEndCapture={onTradeTabSnapshotTouchEnd}
-            onTouchCancelCapture={onTradeTabSnapshotTouchEnd}
-          >
+          <Box className="flex-1">
             <NativeTab.Navigator
               initialRouteName={Routes.WALLET.HOME}
               screenListeners={({ route }) => ({
@@ -1024,7 +1021,14 @@ const HomeTabs = () => {
               {/* TMCU-1969 prototype: five tabs and no detached trailing button. */}
               {nativeTabs.map(renderNativeTabScreen)}
             </NativeTab.Navigator>
-            <PrototypeSearchBar isVisible={showsPrototypeSearchBar} />
+            <PrototypeSearchBar
+              isVisible={showsPrototypeSearchBar}
+              scrollY={
+                focusedNativeTab === Routes.WALLET.HOME
+                  ? homepageScrollOffset
+                  : undefined
+              }
+            />
           </Box>
         </FloatingTabBarInsetContext.Provider>
       </HomeTabSheetHosts>
