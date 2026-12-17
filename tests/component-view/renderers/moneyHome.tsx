@@ -29,6 +29,8 @@ export interface RenderMoneyHomeVbaCardOptions {
 }
 
 export interface RenderMoneyHomeSrpBackupBannerOptions {
+  /** Version-gated SRP backup banner flag value. */
+  featureFlagEnabled?: boolean;
   /** Persisted dismissal value present before the screen mounts. */
   dismissed?: boolean;
   /** Primary Money account shape used by real selectors. */
@@ -142,6 +144,7 @@ const buildMoneyHomeState = (
         enabled: false,
         minimumVersion: '0.0.0',
       },
+      moneyAccountMoneySrpBackUpBannerEnabled: ENABLED_FLAG,
       ...remoteFeatureFlags,
     })
     .withOverrides({
@@ -233,7 +236,12 @@ export function renderMoneyHomeSrpBackupBanner(
   };
   const state = buildMoneyHomeState(
     backgroundState,
-    {},
+    {
+      moneyAccountMoneySrpBackUpBannerEnabled: {
+        enabled: options.featureFlagEnabled ?? true,
+        minimumVersion: '0.0.0',
+      },
+    },
     {
       seedphraseBackedUp: false,
       moneyAccountSrpBackupBannerDismissed: options.dismissed ?? false,

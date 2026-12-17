@@ -27,6 +27,7 @@ const MPC_MONEY_ACCOUNT: MoneyAccount = {
 };
 
 const eligibleInputs = {
+  isFeatureEnabled: true,
   moneyAccount: MNEMONIC_MONEY_ACCOUNT,
   isSocialLogin: false,
   isPrimarySrpBackedUp: false,
@@ -43,6 +44,7 @@ describe('isMoneySrpBackupBannerEligible', () => {
   });
 
   it.each([
+    ['the feature flag is disabled', { isFeatureEnabled: false }],
     ['no Money account', { moneyAccount: undefined }],
     ['an MPC Money account', { moneyAccount: MPC_MONEY_ACCOUNT }],
     ['a social-login wallet', { isSocialLogin: true }],

@@ -88,6 +88,19 @@ describeForPlatforms('MoneyHomeView SRP backup banner', () => {
     ).toHaveTextContent(strings('money.srp_backup_banner.cta'));
   });
 
+  it('hides the SRP backup banner when its feature flag is disabled', async () => {
+    const { getByTestId, queryByTestId } = renderMoneyHomeSrpBackupBanner({
+      featureFlagEnabled: false,
+    });
+
+    await waitFor(() =>
+      expect(getByTestId(MoneyBalanceSummaryTestIds.BALANCE)).toBeOnTheScreen(),
+    );
+    expect(
+      queryByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+    ).not.toBeOnTheScreen();
+  });
+
   it('keeps a preloaded persisted dismissal hidden after a cold boot', async () => {
     const { getByTestId, queryByTestId } = renderMoneyHomeSrpBackupBanner({
       dismissed: true,

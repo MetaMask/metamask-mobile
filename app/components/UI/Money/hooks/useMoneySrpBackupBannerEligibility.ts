@@ -7,9 +7,11 @@ import {
   selectMoneyAccountSrpBackupBannerDismissed,
   selectSeedphraseBackedUp,
 } from '../../../../reducers/user/selectors';
+import { selectIsMoneySrpBackUpBannerEnabled } from '../selectors/featureFlags';
 import type { MoneyMfaStatus } from './useMoneyMfa';
 
 interface MoneySrpBackupBannerEligibilityInputs {
+  isFeatureEnabled: boolean;
   moneyAccount?: MoneyAccount;
   isSocialLogin: boolean;
   isPrimarySrpBackedUp: boolean;
@@ -24,6 +26,7 @@ interface UseMoneySrpBackupBannerEligibilityParams {
 }
 
 export const isMoneySrpBackupBannerEligible = ({
+  isFeatureEnabled,
   moneyAccount,
   isSocialLogin,
   isPrimarySrpBackedUp,
@@ -32,7 +35,8 @@ export const isMoneySrpBackupBannerEligible = ({
   mfaStatus,
 }: MoneySrpBackupBannerEligibilityInputs): boolean =>
   Boolean(
-    moneyAccount &&
+    isFeatureEnabled &&
+      moneyAccount &&
       // SFA account derives from primary SRP.
       isMnemonicMoneyAccount(moneyAccount) &&
       !isSocialLogin &&
@@ -46,6 +50,7 @@ const useMoneySrpBackupBannerEligibility = ({
   isMoneyAccountFunded,
   mfaStatus,
 }: UseMoneySrpBackupBannerEligibilityParams): boolean => {
+  const isFeatureEnabled = useSelector(selectIsMoneySrpBackUpBannerEnabled);
   const moneyAccount = useSelector(selectPrimaryMoneyAccount);
   const isSocialLogin = useSelector(selectSeedlessOnboardingLoginFlow);
   // Primary SRP is the one used during initial app onboarding.
@@ -53,6 +58,7 @@ const useMoneySrpBackupBannerEligibility = ({
   const isDismissed = useSelector(selectMoneyAccountSrpBackupBannerDismissed);
 
   return isMoneySrpBackupBannerEligible({
+    isFeatureEnabled,
     moneyAccount,
     isSocialLogin,
     isPrimarySrpBackedUp,
