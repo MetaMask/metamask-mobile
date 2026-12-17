@@ -40,15 +40,23 @@ describe('getMarketLayoutTitle', () => {
 });
 
 describe('getMarketLayoutPeriodTitle', () => {
-  it('titles a period without a subgroup as the full game', () => {
-    expect(getMarketLayoutPeriodTitle(undefined)).toBe(
-      strings('predict_next.event.market_layout.full_game'),
-    );
+  it.each([
+    ['full_game', 'Full Game'],
+    ['first_half', '1st Half'],
+    ['second_half', '2nd Half'],
+    ['q1', '1st Quarter'],
+    ['q2', '2nd Quarter'],
+    ['q3', '3rd Quarter'],
+    ['q4', '4th Quarter'],
+  ])('titles the period %s as %p', (key, title) => {
+    expect(getMarketLayoutPeriodTitle(key)).toBe(title);
   });
 
-  it('titles a keyed period like any layout key', () => {
-    expect(getMarketLayoutPeriodTitle('second_half')).toBe(
-      strings('predict_next.event.market_layout.second_half'),
-    );
+  it('titles a period without a subgroup as the full game', () => {
+    expect(getMarketLayoutPeriodTitle(undefined)).toBe('Full Game');
+  });
+
+  it('titles an unknown period key from itself, first letter only', () => {
+    expect(getMarketLayoutPeriodTitle('1st_period')).toBe('1st period');
   });
 });
