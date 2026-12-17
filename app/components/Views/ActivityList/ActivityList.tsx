@@ -7,7 +7,7 @@ import {
 import { numberToHex, type CaipChainId } from '@metamask/utils';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useFloatingTabBarInset } from '../../../component-library/components/Navigation/TabBarFloating';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import {
   FlashList,
@@ -25,7 +25,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator } from 'react-native';
 import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import Banner, {
   BannerAlertSeverity,
@@ -231,6 +231,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     ref,
   ) => {
     const navigation = useNavigation<AppNavigationProp>();
+    const isFocused = useIsFocused();
     const { trackEvent, createEventBuilder } = useAnalytics();
     const { colors } = useTheme();
     const { styles } = useStyles(styleSheet, {});
@@ -1124,6 +1125,25 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       subFilterKinds,
       typeFilter,
     ]);
+
+    const announcedPerpsWarnings = useRef(new Set<string>());
+    useEffect(() => {
+      if (!isFocused) {
+        return;
+      }
+
+      const newTitles = perpsHistoryWarnings
+        .filter(({ key }) => !announcedPerpsWarnings.current.has(key))
+        .map(({ title }) => title);
+      announcedPerpsWarnings.current = new Set(
+        perpsHistoryWarnings.map(({ key }) => key),
+      );
+
+      if (newTitles.length > 0) {
+        // Announce together so one venue warning doesn't interrupt another.
+        AccessibilityInfo.announceForAccessibility(newTitles.join(' '));
+      }
+    }, [isFocused, perpsHistoryWarnings]);
 
     const activityListHeader = perpsHistoryWarnings.length ? (
       <>

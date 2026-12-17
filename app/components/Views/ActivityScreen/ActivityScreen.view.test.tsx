@@ -1,6 +1,6 @@
 import '../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import {
   HistoryDiscoveryError,
   PERPS_ERROR_CODES,
@@ -2075,13 +2075,18 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
 
 describeForPlatforms('ActivityScreen — perps trades', () => {
   let perpsController: PerpsControllerOverviewStubs;
+  let announce: jest.SpiedFunction<
+    typeof AccessibilityInfo.announceForAccessibility
+  >;
 
   beforeEach(() => {
     ({ perpsController } = stubPerpsOverviewEngine());
     setupAccountsTransactionsApiMock([]);
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
   });
 
   afterEach(() => {
+    announce.mockRestore();
     restorePerpsOverviewEngine(perpsController);
     clearAccountsTransactionsApiMocks();
   });
@@ -2107,8 +2112,48 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
 
       expect(await findByText(failed ? warning : empty)).toBeOnTheScreen();
       expect(queryByText(failed ? empty : warning)).not.toBeOnTheScreen();
+      if (failed) {
+        expect(announce).toHaveBeenCalledWith(warning);
+      } else {
+        expect(announce).not.toHaveBeenCalled();
+      }
     },
   );
+
+  it('announces a history warning only once while it stays visible', async () => {
+    const readError = new Error('Orders unavailable');
+    perpsController.getOrders.mockRejectedValue(readError);
+    const { findByText, getByTestId, queryByText } = renderPerpsOverview(
+      PerpsActivityFilter.Orders,
+      'aggregated',
+    );
+    const warning = strings('activity_view.perps_history_unavailable');
+    const countWarningAnnouncements = () =>
+      announce.mock.calls.filter(([message]) => message === warning).length;
+    const refresh = async () => {
+      await act(async () => {
+        await getByTestId(
+          ACTIVITY_LIST_CONTAINER,
+        ).props.refreshControl.props.onRefresh();
+      });
+    };
+
+    expect(await findByText(warning)).toBeOnTheScreen();
+    expect(countWarningAnnouncements()).toBe(1);
+
+    await refresh();
+    expect(await findByText(warning)).toBeOnTheScreen();
+    expect(countWarningAnnouncements()).toBe(1);
+
+    perpsController.getOrders.mockResolvedValue([]);
+    await refresh();
+    expect(queryByText(warning)).not.toBeOnTheScreen();
+
+    perpsController.getOrders.mockRejectedValue(readError);
+    await refresh();
+    expect(await findByText(warning)).toBeOnTheScreen();
+    expect(countWarningAnnouncements()).toBe(2);
+  });
 
   it.each([true, false])(
     'shows an incomplete history warning instead of an empty state (healthy venue has trades: %s)',
@@ -2134,14 +2179,12 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
         'aggregated',
       );
 
+      const warning = strings('activity_view.perps_venue_unavailable', {
+        venue: 'Lighter',
+      });
       await waitFor(() => {
-        expect(
-          getByText(
-            strings('activity_view.perps_venue_unavailable', {
-              venue: 'Lighter',
-            }),
-          ),
-        ).toBeOnTheScreen();
+        expect(getByText(warning)).toBeOnTheScreen();
+        expect(announce).toHaveBeenCalledWith(warning);
         if (hasTrades) {
           expect(queryByLabelText('HyperLiquid')).toBeOnTheScreen();
         }
