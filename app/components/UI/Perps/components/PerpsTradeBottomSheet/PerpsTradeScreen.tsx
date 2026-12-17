@@ -1,6 +1,4 @@
-import PerpsFeeCaption, {
-  shouldShowPerpsFeeCaption,
-} from '../PerpsFeesDisplay/PerpsFeeCaption';
+import PerpsFeeCaption from '../PerpsFeesDisplay/PerpsFeeCaption';
 import { type PerpsFeeDiscountKind } from '../../utils/feeDiscount';
 import {
   Box,
@@ -128,8 +126,6 @@ interface PerpsTradeScreenProps {
   showPayWith: boolean;
   isPayWithDisabled: boolean;
   feePercentage?: string;
-  /** Charged MetaMask rate. Zero keeps the Orange no-fee line visible. */
-  metamaskFeeRate?: number;
   /** Pre-discount combined rate, shown struck through on a promo caption. */
   originalFeePercentage?: string;
   /** Formatted fiat bridge fee, shown when the user pays with a token. */
@@ -343,7 +339,6 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
   showPayWith,
   isPayWithDisabled,
   feePercentage,
-  metamaskFeeRate,
   originalFeePercentage,
   bridgeFee,
   feeDiscountPercentage,
@@ -1092,14 +1087,9 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 height={FEE_SKELETON_HEIGHT}
                 className="self-center"
               />
-            ) : shouldShowPerpsFeeCaption({
-                feePercentage,
-                feeDiscountKind,
-                metamaskFeeRate,
-              }) ? (
+            ) : feePercentage ? (
               <PerpsFeeCaption
                 feePercentage={feePercentage}
-                metamaskFeeRate={metamaskFeeRate}
                 originalFeePercentage={originalFeePercentage}
                 bridgeFee={bridgeFee}
                 feeDiscountPercentage={feeDiscountPercentage}

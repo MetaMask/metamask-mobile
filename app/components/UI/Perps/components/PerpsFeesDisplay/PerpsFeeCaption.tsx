@@ -40,9 +40,7 @@ const promoCopyKey = (segment: string, occurrence: number): string =>
   occurrence === 0 ? segment : `${segment}\u0000${occurrence}`;
 
 interface PerpsFeeCaptionProps {
-  feePercentage?: string;
-  /** Charged MetaMask rate. Zero means the Orange allowance waived that fee. */
-  metamaskFeeRate?: number;
+  feePercentage: string;
   /** Pre-discount combined rate, shown struck through for a promo. */
   originalFeePercentage?: string;
   bridgeFee?: string;
@@ -143,23 +141,8 @@ const promoSentenceNodes = (
     });
 };
 
-export const shouldShowPerpsFeeCaption = ({
-  feePercentage,
-  feeDiscountKind,
-  metamaskFeeRate,
-}: Pick<
-  PerpsFeeCaptionProps,
-  'feePercentage' | 'feeDiscountKind' | 'metamaskFeeRate'
->): boolean =>
-  Boolean(feePercentage) ||
-  (feeDiscountKind === 'member' &&
-    metamaskFeeRate !== undefined &&
-    Number.isFinite(metamaskFeeRate) &&
-    metamaskFeeRate <= 0);
-
 const PerpsFeeCaption = ({
   feePercentage,
-  metamaskFeeRate,
   originalFeePercentage,
   bridgeFee,
   feeDiscountPercentage,
@@ -178,23 +161,10 @@ const PerpsFeeCaption = ({
     originalFeePercentage !== feePercentage;
 
   const isMemberQuote = feeDiscountKind === 'member';
-  const isMetamaskFeeWaived =
-    isMemberQuote &&
-    metamaskFeeRate !== undefined &&
-    Number.isFinite(metamaskFeeRate) &&
-    metamaskFeeRate <= 0;
-  const showOrangeFee =
-    isMemberQuote &&
-    !isMetamaskFeeWaived &&
-    (metamaskFeeRate === undefined
-      ? Boolean(feePercentage)
-      : metamaskFeeRate > 0);
   let standardCopy = strings('perps.trade_sheet.includes_fee', {
     feePercentage,
   });
-  if (isMetamaskFeeWaived) {
-    standardCopy = strings('perps.trade_sheet.no_mm_fee_with_orange');
-  } else if (showOrangeFee && bridgeFee) {
+  if (isMemberQuote && bridgeFee) {
     standardCopy = strings(
       'perps.trade_sheet.includes_fee_with_bridge_with_orange',
       {
@@ -202,7 +172,7 @@ const PerpsFeeCaption = ({
         bridgeFee,
       },
     );
-  } else if (showOrangeFee) {
+  } else if (isMemberQuote) {
     standardCopy = strings('perps.trade_sheet.includes_fee_with_orange', {
       feePercentage,
     });
@@ -260,7 +230,7 @@ const PerpsFeeCaption = ({
         >
           {promoSentenceNodes(
             promoCopy,
-            feePercentage ?? '',
+            feePercentage,
             originalFeePercentage,
             textVariant,
           )}

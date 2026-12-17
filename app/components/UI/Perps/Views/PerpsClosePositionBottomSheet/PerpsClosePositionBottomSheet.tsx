@@ -1,6 +1,4 @@
-import PerpsFeeCaption, {
-  shouldShowPerpsFeeCaption,
-} from '../../components/PerpsFeesDisplay/PerpsFeeCaption';
+import PerpsFeeCaption from '../../components/PerpsFeesDisplay/PerpsFeeCaption';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -306,16 +304,10 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             }}
             className="pt-3"
           />
-          {displayedErrors.length === 0 &&
-          shouldShowPerpsFeeCaption({
-            feePercentage,
-            feeDiscountKind: feeResults.feeDiscountKind,
-            metamaskFeeRate: feeResults.metamaskFeeRate,
-          }) ? (
+          {displayedErrors.length === 0 && feePercentage ? (
             <Box className="justify-center px-4 pb-3">
               <PerpsFeeCaption
                 feePercentage={feePercentage}
-                metamaskFeeRate={feeResults.metamaskFeeRate}
                 originalFeePercentage={originalFeePercentage}
                 feeDiscountPercentage={feeResults.feeDiscountPercentage}
                 feeDiscountKind={feeResults.feeDiscountKind}
