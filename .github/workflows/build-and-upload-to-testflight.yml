@@ -223,7 +223,13 @@ jobs:
 
   results:
     name: Report results per app
-    needs: [build, upload-ios-testflight, build-internal, upload-ios-testflight-internal]
+    needs:
+      - generate-build-version
+      - resolve-app-distribution
+      - build
+      - upload-ios-testflight
+      - build-internal
+      - upload-ios-testflight-internal
     if: always()
     runs-on: >-
       ${{
@@ -238,12 +244,29 @@ jobs:
       - name: Combine build and upload results
         id: results
         env:
+          GENERATE: ${{ needs.generate-build-version.result }}
+          RESOLVE: ${{ needs.resolve-app-distribution.result }}
           MAIN_BUILD: ${{ needs.build.result }}
           MAIN_UPLOAD: ${{ needs.upload-ios-testflight.result }}
           INTERNAL_BUILD: ${{ needs.build-internal.result }}
           INTERNAL_UPLOAD: ${{ needs.upload-ios-testflight-internal.result }}
         run: |
-          # A skipped or failed build also skips its upload, so the build result wins unless it succeeded.
-          combine() { if [ "$1" = success ]; then echo "$2"; else echo "$1"; fi; }
-          echo "main_result=$(combine "$MAIN_BUILD" "$MAIN_UPLOAD")" >> "$GITHUB_OUTPUT"
-          echo "internal_result=$(combine "$INTERNAL_BUILD" "$INTERNAL_UPLOAD")" >> "$GITHUB_OUTPUT"
+          # First failed or cancelled prerequisite, or success.
+          prerequisites() {
+            for r in "$@"; do
+              case "$r" in failure|cancelled) echo "$r"; return ;; esac
+            done
+            echo success
+          }
+          # A build skipped by a failed prerequisite reports that failure, not a skip.
+          # Otherwise a skipped or failed build also skips its upload, so the build result
+          # wins unless it succeeded.
+          combine() {
+            if [ "$1" = skipped ] && [ "$3" != success ]; then echo "$3"
+            elif [ "$1" = success ]; then echo "$2"
+            else echo "$1"; fi
+          }
+          main=$(combine "$MAIN_BUILD" "$MAIN_UPLOAD" "$(prerequisites "$GENERATE")")
+          internal=$(combine "$INTERNAL_BUILD" "$INTERNAL_UPLOAD" "$(prerequisites "$GENERATE" "$RESOLVE")")
+          echo "main_result=${main}" >> "$GITHUB_OUTPUT"
+          echo "internal_result=${internal}" >> "$GITHUB_OUTPUT"
