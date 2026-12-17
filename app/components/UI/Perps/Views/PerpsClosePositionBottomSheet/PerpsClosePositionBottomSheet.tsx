@@ -1,4 +1,6 @@
-import PerpsFeeCaption from '../../components/PerpsFeesDisplay/PerpsFeeCaption';
+import PerpsFeeCaption, {
+  shouldShowPerpsFeeCaption,
+} from '../../components/PerpsFeesDisplay/PerpsFeeCaption';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -284,27 +286,14 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
 
           <SectionDivider className="mx-4 my-3" />
 
-          {/* One BodySm line stays reserved so an error appearing while the
-              user drags the slider does not resize the sheet under them. */}
-          <Box className="min-h-[22px] justify-center px-4">
-            {displayedErrors.length > 0 ? (
+          {displayedErrors.length > 0 ? (
+            <Box className="min-h-[22px] justify-center px-4">
               <PerpsValidationErrors
                 errors={displayedErrors}
                 className="justify-center"
               />
-            ) : feePercentage ? (
-              <PerpsFeeCaption
-                feePercentage={feePercentage}
-                originalFeePercentage={originalFeePercentage}
-                feeDiscountPercentage={feeResults.feeDiscountPercentage}
-                feeDiscountKind={feeResults.feeDiscountKind}
-                testID={
-                  PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER
-                }
-                textVariant={TextVariant.BodySm}
-              />
-            ) : null}
-          </Box>
+            </Box>
+          ) : null}
 
           <BottomSheetFooter
             primaryButtonProps={{
@@ -317,6 +306,26 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             }}
             className="pt-3"
           />
+          {displayedErrors.length === 0 &&
+          shouldShowPerpsFeeCaption({
+            feePercentage,
+            feeDiscountKind: feeResults.feeDiscountKind,
+            metamaskFeeRate: feeResults.metamaskFeeRate,
+          }) ? (
+            <Box className="justify-center px-4 pb-3">
+              <PerpsFeeCaption
+                feePercentage={feePercentage}
+                metamaskFeeRate={feeResults.metamaskFeeRate}
+                originalFeePercentage={originalFeePercentage}
+                feeDiscountPercentage={feeResults.feeDiscountPercentage}
+                feeDiscountKind={feeResults.feeDiscountKind}
+                testID={
+                  PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER
+                }
+                textVariant={TextVariant.BodySm}
+              />
+            </Box>
+          ) : null}
         </>
       )}
 

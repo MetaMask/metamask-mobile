@@ -912,7 +912,7 @@ describe('PerpsClosePositionBottomSheet', () => {
   });
 
   describe('fee disclaimer', () => {
-    it('renders the combined fee rate above the CTA', () => {
+    it('renders the combined fee rate below the CTA', () => {
       const { getByTestId } = renderSheet();
 
       expect(

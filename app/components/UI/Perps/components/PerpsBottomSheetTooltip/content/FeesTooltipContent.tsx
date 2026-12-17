@@ -100,7 +100,7 @@ const FeesTooltipContent = ({ testID, data }: FeesTooltipContentProps) => {
 
   const hasDiscount =
     discountPercentage !== undefined && discountPercentage > 0;
-  const isMemberDiscount = hasDiscount && data?.feeDiscountKind === 'member';
+  const isMemberDiscount = data?.feeDiscountKind === 'member';
   const isVipDiscount = hasDiscount && data?.feeDiscountKind === 'vip';
   const isPromotionalDiscount =
     hasDiscount && data?.feeDiscountKind === 'promotional';

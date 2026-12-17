@@ -10,6 +10,7 @@ const CAPTION_TEST_ID = 'perps-fee-caption';
 
 const ENGLISH_PROMO_TEMPLATES: Record<string, string> = {
   'perps.trade_sheet.includes_fee': 'Includes {{feePercentage}}% fee',
+  'perps.trade_sheet.no_mm_fee_with_orange': 'No MetaMask fee with Orange',
   'perps.trade_sheet.includes_fee_with_orange':
     'Includes {{feePercentage}}% fee with Orange',
   'perps.trade_sheet.includes_fee_with_bridge':
@@ -197,20 +198,36 @@ describe('PerpsFeeCaption', () => {
     );
   });
 
-  it('keeps the standard fee sentence for a member quote with no discount percentage', () => {
+  it('ends a member fee sentence with Orange when the discount percent is missing', () => {
     render(
       <PerpsFeeCaption
         testID={CAPTION_TEST_ID}
         feePercentage="0.045"
+        metamaskFeeRate={0.00045}
         feeDiscountKind="member"
       />,
     );
 
     expect(screen.getByTestId(CAPTION_TEST_ID)).toHaveTextContent(
-      'Includes 0.045% fee',
+      'Includes 0.045% fee with Orange',
+    );
+  });
+
+  it('shows no MetaMask fee with Orange when the member rate is waived', () => {
+    render(
+      <PerpsFeeCaption
+        testID={CAPTION_TEST_ID}
+        metamaskFeeRate={0}
+        bridgeFee="$0.50"
+        feeDiscountKind="member"
+      />,
+    );
+
+    expect(screen.getByTestId(CAPTION_TEST_ID)).toHaveTextContent(
+      'No MetaMask fee with Orange',
     );
     expect(screen.getByTestId(CAPTION_TEST_ID)).not.toHaveTextContent(
-      'with Orange',
+      'bridge fee',
     );
   });
 

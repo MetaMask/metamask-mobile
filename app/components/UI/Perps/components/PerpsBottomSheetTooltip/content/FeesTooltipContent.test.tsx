@@ -381,7 +381,7 @@ describe('FeesTooltipContent', () => {
       ).toBeOnTheScreen();
     });
 
-    it('shows no badge, strikethrough or saving message without a discount percentage', () => {
+    it('shows the remaining member fee and allowance without a discount percentage', () => {
       mockUseMoneyAccountPlusBenefits.mockReturnValue(
         perpsAllowanceBenefits(500),
       );
@@ -391,13 +391,21 @@ describe('FeesTooltipContent', () => {
 
       expect(queryByTestId('rewards-member-badge')).toBeNull();
       expect(queryByTestId('rewards-vip-badge')).toBeNull();
-      expect(queryByText('1.000%')).toBeNull();
-      expect(getByText('0.500%')).toBeTruthy();
+      expect(getByText('1.000%')).toBeOnTheScreen();
+      expect(getByText('0.500%')).toBeOnTheScreen();
       expect(queryByText(/saving/i)).toBeNull();
       expect(queryByText(strings('perps.tooltips.fees.free'))).toBeNull();
       expect(
-        queryByText(strings('perps.tooltips.fees.orange_allowance_left')),
-      ).toBeNull();
+        getByText(strings('perps.tooltips.fees.orange_allowance_left')),
+      ).toBeOnTheScreen();
+      expect(
+        getByText(
+          strings('perps.tooltips.fees.allowance_remaining', {
+            remaining: formatCurrencyAmount(500),
+            total: formatCurrencyAmount(1000),
+          }),
+        ),
+      ).toBeOnTheScreen();
     });
 
     it('renders the VIP badge for VIP presentation', () => {

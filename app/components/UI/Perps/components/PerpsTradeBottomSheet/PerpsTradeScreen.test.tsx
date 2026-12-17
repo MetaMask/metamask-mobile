@@ -936,6 +936,36 @@ describe('PerpsTradeScreen errors', () => {
     ).toHaveTextContent('Includes 0.143% fee + $0.15 bridge fee');
   });
 
+  it('shows the Orange no-fee line when the member MetaMask rate is waived', () => {
+    render(
+      <PerpsTradeScreen
+        {...defaultProps}
+        feePercentage={undefined}
+        metamaskFeeRate={0}
+        feeDiscountKind="member"
+        bridgeFee="$0.15"
+      />,
+    );
+
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.FEE_TEXT),
+    ).toHaveTextContent('No MetaMask fee with Orange');
+  });
+
+  it('shows the Orange fee line for a member rate with no discount percent', () => {
+    render(
+      <PerpsTradeScreen
+        {...defaultProps}
+        metamaskFeeRate={0.00045}
+        feeDiscountKind="member"
+      />,
+    );
+
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.FEE_TEXT),
+    ).toHaveTextContent('Includes 0.143% fee with Orange');
+  });
+
   it('shows the fee skeleton instead of a partial fee line while fees are loading', () => {
     render(
       <PerpsTradeScreen {...defaultProps} isFeeLoading bridgeFee="$0.15" />,

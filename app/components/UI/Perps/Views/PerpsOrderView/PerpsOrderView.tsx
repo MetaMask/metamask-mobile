@@ -2957,6 +2957,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             showPayWith={isPayRowVisible}
             isPayWithDisabled={isPayWithDisabled}
             feePercentage={feePercentage}
+            metamaskFeeRate={feeResults.metamaskFeeRate}
             originalFeePercentage={originalFeePercentage}
             bridgeFee={bridgeFee}
             feeDiscountPercentage={rewardsState.feeDiscountPercentage}
