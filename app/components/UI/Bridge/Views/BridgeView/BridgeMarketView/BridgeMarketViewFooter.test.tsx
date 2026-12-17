@@ -434,13 +434,15 @@ describe('BridgeMarketViewFooter', () => {
 
         await waitFor(() => {
           if (expectedBadgeTestId) {
-            expect(getByTestId(expectedBadgeTestId)).toBeTruthy();
+            expect(getByTestId(expectedBadgeTestId)).toBeOnTheScreen();
           } else {
-            expect(queryByTestId('rewards-vip-badge')).toBeNull();
-            expect(queryByTestId('rewards-discount-badge')).toBeNull();
+            expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+            expect(
+              queryByTestId('rewards-discount-badge'),
+            ).not.toBeOnTheScreen();
           }
           if (expectedBadgeLabel) {
-            expect(getByText(expectedBadgeLabel)).toBeTruthy();
+            expect(getByText(expectedBadgeLabel)).toBeOnTheScreen();
           }
           expect(
             getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER),
@@ -478,8 +480,8 @@ describe('BridgeMarketViewFooter', () => {
         expect(
           getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER_FREE_BADGE),
         ).toHaveTextContent(strings('bridge.discount_badge_free'));
-        expect(queryByTestId('rewards-discount-badge')).toBeNull();
-        expect(queryByTestId('rewards-vip-badge')).toBeNull();
+        expect(queryByTestId('rewards-discount-badge')).not.toBeOnTheScreen();
+        expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
         expect(
           getByText(
             strings('bridge.fee_percentage_meta_mask', {
@@ -515,8 +517,8 @@ describe('BridgeMarketViewFooter', () => {
 
       await waitFor(() => {
         const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
-        expect(queryByTestId('rewards-vip-badge')).toBeNull();
-        expect(queryByTestId('rewards-discount-badge')).toBeNull();
+        expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+        expect(queryByTestId('rewards-discount-badge')).not.toBeOnTheScreen();
         expect(disclaimer).toHaveTextContent(
           strings('bridge.no_mm_fee_with_orange'),
         );
@@ -552,7 +554,7 @@ describe('BridgeMarketViewFooter', () => {
 
       await waitFor(() => {
         const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
-        expect(queryByTestId('rewards-vip-badge')).toBeNull();
+        expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
         expect(disclaimer).toHaveTextContent(
           strings('bridge.fee_with_orange', { feePercentage: 0.435 }),
         );
@@ -587,7 +589,7 @@ describe('BridgeMarketViewFooter', () => {
 
       await waitFor(() => {
         const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
-        expect(queryByTestId('rewards-vip-badge')).toBeNull();
+        expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
         expect(disclaimer).toHaveTextContent(
           strings('bridge.fee_with_orange', { feePercentage: 0.875 }),
         );

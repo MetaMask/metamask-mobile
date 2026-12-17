@@ -330,10 +330,10 @@ describe('FeesTooltipContent', () => {
       ).toBeOnTheScreen();
       expect(
         queryByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
-      ).toBeNull();
+      ).not.toBeOnTheScreen();
       expect(
         queryByTestId(MembershipVipBadgeSelectorsIDs.VIP_BADGE),
-      ).toBeNull();
+      ).not.toBeOnTheScreen();
     });
 
     it('shows a zero dollar MetaMask fee when the member rate is still charged', () => {
@@ -353,7 +353,9 @@ describe('FeesTooltipContent', () => {
         />,
       );
 
-      expect(queryByText(strings('perps.tooltips.fees.free'))).toBeNull();
+      expect(
+        queryByText(strings('perps.tooltips.fees.free')),
+      ).not.toBeOnTheScreen();
       expect(getAllByText(dollar(0))).toHaveLength(3);
       expect(
         getAllByText(strings('perps.tooltips.fees.metamask_fee')).length,
@@ -375,7 +377,7 @@ describe('FeesTooltipContent', () => {
         />,
       );
 
-      expect(queryByText('--%')).toBeNull();
+      expect(queryByText('--%')).not.toBeOnTheScreen();
       expect(getByText(formatFeeRate(0.005))).toBeOnTheScreen();
     });
 
@@ -408,8 +410,10 @@ describe('FeesTooltipContent', () => {
             rate: formatFeeRate(0.015),
           }),
         ),
-      ).toBeNull();
-      expect(queryByText(strings('perps.tooltips.fees.free'))).toBeNull();
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByText(strings('perps.tooltips.fees.free')),
+      ).not.toBeOnTheScreen();
       expect(getByText(dollar(1.5))).toBeOnTheScreen();
       expect(getByText(dollar(0.5))).toBeOnTheScreen();
       expect(getByText(dollar(2.15))).toBeOnTheScreen();
@@ -432,12 +436,14 @@ describe('FeesTooltipContent', () => {
         <FeesTooltipContent testID="fees-tooltip" data={memberData} />,
       );
 
-      expect(queryByTestId('rewards-member-badge')).toBeNull();
-      expect(queryByTestId('rewards-vip-badge')).toBeNull();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+      expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
       expect(getByText('1.000%')).toBeOnTheScreen();
       expect(getByText('0.500%')).toBeOnTheScreen();
-      expect(queryByText(/saving/i)).toBeNull();
-      expect(queryByText(strings('perps.tooltips.fees.free'))).toBeNull();
+      expect(queryByText(/saving/i)).not.toBeOnTheScreen();
+      expect(
+        queryByText(strings('perps.tooltips.fees.free')),
+      ).not.toBeOnTheScreen();
       expect(
         getByText(strings('perps.tooltips.fees.orange_allowance_left')),
       ).toBeOnTheScreen();
@@ -459,11 +465,11 @@ describe('FeesTooltipContent', () => {
         <FeesTooltipContent testID="fees-tooltip" data={mockData} />,
       );
 
-      expect(getByTestId('rewards-vip-badge')).toBeTruthy();
-      expect(queryByTestId('rewards-member-badge')).toBeNull();
+      expect(getByTestId('rewards-vip-badge')).toBeOnTheScreen();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
       expect(
         queryByText(strings('perps.tooltips.fees.orange_allowance_left')),
-      ).toBeNull();
+      ).not.toBeOnTheScreen();
     });
   });
 
