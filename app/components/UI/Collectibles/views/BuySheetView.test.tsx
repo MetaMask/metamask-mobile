@@ -146,28 +146,33 @@ describe('BuySheetView', () => {
           price: formatCurrency(25, 'USD'),
         }),
       }),
-    ).toBeEnabled();
+    ).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      strings('collectibles.buy_sheet.payment_asset_rejected'),
+    );
   });
 
-  it('disables checkout when the selected token cannot cover the total', () => {
-    const token = {
+  it('disables checkout when the selected pack token cannot cover the total', () => {
+    const devnetToken = {
       ...walletUsdc,
-      id: 'eip155:1/slip44:60' as const,
-      chainId: 'eip155:1' as const,
+      id: DEVNET_ASSET,
       balance: { amount: '1' },
       metadata: {
         ...walletUsdc.metadata,
-        type: 'native',
-        symbol: 'ETH',
-        name: 'Ether',
+        symbol: 'USDC-Dev',
+        name: 'Devnet USDC',
       },
-      price: { ...walletUsdc.price, usdPrice: 1 },
     };
-    mockWalletTokens = [walletUsdc, token];
-    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
+    mockWalletTokens = [walletUsdc, devnetToken];
+    render(
+      <BuySheetView
+        pack={{ ...cataloguePack, assetId: DEVNET_ASSET }}
+        onDismiss={jest.fn()}
+      />,
+    );
 
     fireEvent.press(screen.getByTestId(collectiblesTestIds.payWithRow));
-    fireEvent.press(screen.getByText('Ether'));
+    fireEvent.press(screen.getByText('Devnet USDC'));
 
     expect(
       screen.getByRole('button', {

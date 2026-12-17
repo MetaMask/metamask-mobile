@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 import { shallowEqual, useSelector } from 'react-redux';
-import type { RootState } from '../../../../reducers';
+import type { RootState } from '#app/reducers';
 import type { Asset } from '@metamask/assets-controller';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
@@ -29,25 +29,35 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { useBoolean } from '../../../hooks/useBoolean';
-import { useFormatters } from '../../../hooks/useFormatters';
-import { View } from '../../primitives/View';
-import { collectiblesTestIds } from '../Collectibles.testIds';
-import { QuantityStepper } from '../../QuantityStepper/QuantityStepper';
-import type { QuickBuySheetSource } from '../../QuickBuy/analytics';
-import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
-import { TokenIconAdapter } from '../../PayWith/TokenIconAdapter';
-import { PayWithSheet } from '../../PayWith/PayWithSheet';
-import { type SheetRef } from '../components/Sheet';
-import { formatPackPrice, PriceText } from '../components/PriceText';
-import { usdcSolanaAsset, usdcSolanaAssetId } from '../../PayWith/constants';
-import { InlineInfo } from '../../InlineInfo/InlineInfo';
-import { useBuyPacks } from '../hooks/useBuyPacks';
-import { selectWalletPayToken } from '../../../../selectors/payTokens';
-import { getBuyFlowState, type BuyFlowState } from './buyFlow';
-import { collectiblesRoutes } from '../routeNames';
-import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
-import { parseBaseUnits } from '../providers/pack-partner/utils/format';
+import { useBoolean } from '#app/components/hooks/useBoolean';
+import { useFormatters } from '#app/components/hooks/useFormatters';
+import { View } from '#app/components/UI/primitives/View';
+import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
+import { QuantityStepper } from '#app/components/UI/QuantityStepper/QuantityStepper';
+import type { QuickBuySheetSource } from '#app/components/UI/QuickBuy/analytics';
+import { useQuickBuySheet } from '#app/components/UI/QuickBuy/QuickBuySheetHost';
+import { TokenIconAdapter } from '#app/components/UI/PayWith/TokenIconAdapter';
+import { PayWithSheet } from '#app/components/UI/PayWith/PayWithSheet';
+import { type SheetRef } from '#app/components/UI/Collectibles/components/Sheet';
+import {
+  formatPackPrice,
+  PriceText,
+} from '#app/components/UI/Collectibles/components/PriceText';
+import {
+  usdcSolanaAsset,
+  usdcSolanaAssetId,
+} from '#app/components/UI/PayWith/constants';
+import { InlineInfo } from '#app/components/UI/InlineInfo/InlineInfo';
+import { useBuyPacks } from '#app/components/UI/Collectibles/hooks/useBuyPacks';
+import { selectWalletPayToken } from '#app/selectors/payTokens';
+import {
+  getBuyFlowState,
+  type BuyFlowState,
+} from '#app/components/UI/Collectibles/views/buyFlow';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
+import type { CataloguePack } from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
+import { parseBaseUnits } from '#app/components/UI/Collectibles/providers/pack-partner/utils/format';
+import { getCollectiblesMockPurchaseMode } from '#app/components/UI/Collectibles/utils/mockPurchase';
 
 const quantityOptions = [1, 5, 10, 15, 20];
 
@@ -89,7 +99,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
   const { openQuickBuy, quickBuySheet, isQuickBuyOpen } = useQuickBuySheet();
 
   const [selectedToken, setSelectedToken] = useState<Asset>(usdcSolanaAsset);
-  const isUsdcSolana = selectedToken.id === usdcSolanaAssetId;
+  const isUsdcSolanaPack = pack.assetId === usdcSolanaAssetId;
   const checkoutToken = useSelector(
     (state: RootState) => selectWalletPayToken(state, selectedToken.id),
     shallowEqual,
@@ -99,14 +109,17 @@ export function BuySheetView({ pack, onDismiss }: Props) {
   const { mutate: buyPacks, reset: resetPurchase } = purchase;
   const paymentAssetRejected = purchase.failure === 'unsupportedPaymentAsset';
   const tokenBalance = checkoutToken?.balance.amount;
-  const totalUsdc = parseBaseUnits(pack.priceAmount) * BigInt(quantity);
+  const totalAmount = parseBaseUnits(pack.priceAmount) * BigInt(quantity);
+  const isMockPurchase = getCollectiblesMockPurchaseMode() !== 'off';
   const flow = getBuyFlowState({
     isBuying: purchase.isPending,
     isAddingFunds: isQuickBuyOpen,
     purchaseResult: purchase.data,
     pendingMemo: purchase.pendingMemo,
     paymentToken: checkoutToken,
-    totalUsdc,
+    packAssetId: pack.assetId,
+    totalAmount,
+    isMockPurchase,
   });
   const { state } = flow;
   const partialPurchase =
@@ -196,17 +209,17 @@ export function BuySheetView({ pack, onDismiss }: Props) {
       };
     }
 
-    if (state === 'paymentTokenUnavailable') {
+    if (state === 'unsupportedPaymentToken') {
       return {
-        text: strings('collectibles.buy_sheet.payment_token_unavailable'),
+        text: strings('collectibles.buy_sheet.payment_asset_rejected'),
         isAlert: true,
       };
     }
 
-    if (state === 'insufficientFunds') {
+    if (state === 'paymentTokenUnavailable') {
       return {
-        text: strings('collectibles.buy_sheet.insufficient_funds_try_usdc'),
-        isAlert: false,
+        text: strings('collectibles.buy_sheet.payment_token_unavailable'),
+        isAlert: true,
       };
     }
 
@@ -248,7 +261,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
     >
       {getButtonLabel(state, {
         count: quantity,
-        price: formatPackPrice(totalUsdc),
+        price: formatPackPrice(totalAmount),
       })}
     </Button>
   );
@@ -284,7 +297,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
     );
   }
 
-  const totalPrice = formatPackPrice(totalUsdc);
+  const totalPrice = formatPackPrice(totalAmount);
 
   return (
     <>
@@ -292,7 +305,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
 
       <View className="gap-4 px-4">
         <PriceText
-          usdcBaseUnits={totalUsdc}
+          usdcBaseUnits={totalAmount}
           className="self-center"
           variant={TextVariant.DisplayXl}
           fontFamily={FontFamily.Hero}
@@ -470,7 +483,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
                         </View>
                       }
                       value={
-                        isUsdcSolana
+                        isUsdcSolanaPack
                           ? strings(
                               'collectibles.buy_sheet.price_details_bridge_fee_free',
                             )
@@ -491,7 +504,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
               </InlineInfo>
             }
             valueStartAccessory={
-              isUsdcSolana ? (
+              isUsdcSolanaPack ? (
                 <Tag severity={TagSeverity.Success} className="self-center">
                   {strings('collectibles.buy_sheet.no_fees')}
                 </Tag>
