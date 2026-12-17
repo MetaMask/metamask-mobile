@@ -1527,14 +1527,14 @@ jobs:
               --runTestsByPath \
               ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
               --json \
-              --outputFile=tests/results/cv-test-results-$SHARD.json \
+              "--outputFile=tests/results/cv-test-results-${SHARD}.json" \
               -- "${SHARD_FILES[@]}"
           else
             yarn test:view:ci \
-              --shard=$SHARD/$JOB_TOTAL \
+              "--shard=${SHARD}/${JOB_TOTAL}" \
               ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
               --json \
-              --outputFile=tests/results/cv-test-results-$SHARD.json
+              "--outputFile=tests/results/cv-test-results-${SHARD}.json"
           fi
         env:
           NODE_OPTIONS: --max-old-space-size=12288
@@ -1547,10 +1547,10 @@ jobs:
           mkdir -p ./tests/coverage
           # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
           if [ -f ./tests/coverage/coverage-final.json ]; then
-            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-cv-$SHARD.json
+            mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-cv-${SHARD}.json"
           fi
-          cp tests/results/cv-test-results-$SHARD.json ./tests/coverage/jest-results.json
-          count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/cv-test-results-$SHARD.json)
+          cp "tests/results/cv-test-results-${SHARD}.json" ./tests/coverage/jest-results.json
+          count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' "tests/results/cv-test-results-${SHARD}.json")
           echo "{\"count\": $count}" > ./tests/coverage/count.json
       - name: Upload coverage CV shard (artifact stores)
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
