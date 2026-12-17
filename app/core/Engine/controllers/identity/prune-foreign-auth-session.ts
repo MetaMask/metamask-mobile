@@ -3,7 +3,12 @@ import { type Env, getEnvUrls } from '@metamask/profile-sync-controller/sdk';
 
 function normalizeIssuer(value: string): string | undefined {
   try {
-    return new URL(value).toString().replace(/\/+$/u, '');
+    const normalized = new URL(value).toString();
+    let end = normalized.length;
+    while (end > 0 && normalized[end - 1] === '/') {
+      end -= 1;
+    }
+    return normalized.slice(0, end);
   } catch {
     return undefined;
   }
