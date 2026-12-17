@@ -64,7 +64,7 @@ app/core/NavigationService                                  @MetaMask/mobile-pla
 app/core/Engine/messengers/                                 @MetaMask/mobile-platform
 app/core/Engine/utils/                                      @MetaMask/mobile-platform
 app/core/Engine/constants/                                  @MetaMask/mobile-platform
-app/core/Engine/Engine.test.ts                              @MetaMask/mobile-platform @MetaMask/qa
+app/core/Engine/Engine.test.ts                              @MetaMask/mobile-platform
 app/core/Engine/Engine.ts                                   @MetaMask/mobile-platform
 app/core/Engine/index.ts                                    @MetaMask/mobile-platform
 app/core/Engine/README.md                                   @MetaMask/mobile-platform
