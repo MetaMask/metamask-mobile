@@ -123,6 +123,14 @@ const renderPullToRefreshScrollComponent = (
   props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
 ) => <PullToRefreshScrollComponent {...props} />;
 
+const renderDirectScrollComponent = (
+  props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
+) => <ScrollView {...props} />;
+
+const renderDirectAnimatedScrollComponent = (
+  props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
+) => <Animated.ScrollView {...props} />;
+
 interface RefreshAttempt {
   mode: 'rive' | 'native';
 }
@@ -650,14 +658,16 @@ const PullToRefresh = ({
 
   if (isFoxKillSwitchActive) {
     return (
-      <PullToRefreshScrollContext.Provider value={scrollComponentContextValue}>
+      <>
         {children({
           scrollProps,
           refreshControl: fallbackRefreshControl,
           isCustomGestureActive: false,
-          renderScrollComponent: renderPullToRefreshScrollComponent,
+          renderScrollComponent: externalScrollY
+            ? renderDirectAnimatedScrollComponent
+            : renderDirectScrollComponent,
         })}
-      </PullToRefreshScrollContext.Provider>
+      </>
     );
   }
 
