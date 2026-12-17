@@ -92,6 +92,7 @@ jobs:
           REASON: ${{ inputs.reason }}
           DRILL: ${{ inputs.drill }}
           ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -148,8 +149,25 @@ jobs:
               echo "::error::release_branch must be release/X.Y.Z or release/X.Y.Z-ota, got '${RELEASE_BRANCH}'."
               exit 1
             fi
-            if ! git fetch --depth=1 --no-tags origin "refs/heads/${RELEASE_BRANCH}"; then
+            # The checkout does not persist credentials, so pass the token as an
+            # http.extraheader through the environment, keeping it out of the remote URL,
+            # the process arguments, and .git/config.
+            AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+            echo "::add-mask::${AUTH}"
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+            export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH}"
+            ls_remote_status=0
+            git ls-remote --exit-code origin "refs/heads/${RELEASE_BRANCH}" > /dev/null || ls_remote_status=$?
+            if [[ "$ls_remote_status" -eq 2 ]]; then
               echo "::error::Release branch '${RELEASE_BRANCH}' not found."
+              exit 1
+            elif [[ "$ls_remote_status" -ne 0 ]]; then
+              echo "::error::Could not query release branch '${RELEASE_BRANCH}' (git ls-remote exited ${ls_remote_status})."
+              exit 1
+            fi
+            if ! git fetch --depth=1 --no-tags origin "refs/heads/${RELEASE_BRANCH}"; then
+              echo "::error::Could not fetch release branch '${RELEASE_BRANCH}'."
               exit 1
             fi
             RELEASE_COMMIT=$(git rev-parse FETCH_HEAD)
