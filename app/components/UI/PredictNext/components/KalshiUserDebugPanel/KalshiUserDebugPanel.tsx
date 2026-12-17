@@ -81,9 +81,9 @@ const getProfileId = (a2t: string | undefined): string | undefined => {
 };
 
 /**
- * TEMPORARY. Button shown outside production, beta, and Flask builds that
- * shows the Kalshi profile ID so it can be copied for support. Delete when
- * the debug surface is no longer needed.
+ * Button shown outside production, beta, and Flask builds that shows the
+ * Kalshi profile ID so it can be copied for support. Delete when the debug
+ * surface is no longer needed.
  */
 export const KalshiUserDebugPanel = (): React.ReactElement | null => {
   const config = useSelector(selectPredictConfig);
