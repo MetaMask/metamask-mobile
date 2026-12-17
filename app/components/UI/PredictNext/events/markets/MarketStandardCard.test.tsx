@@ -160,7 +160,7 @@ describe('MarketStandardCard', () => {
     const yesButton = screen.getByTestId(
       MarketStandardCardTestIds.yesButton(market.id),
     );
-    expect(yesButton).toHaveTextContent('—');
+    expect(yesButton).toHaveTextContent('-');
     expect(yesButton.props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true }),
     );
@@ -199,7 +199,7 @@ describe('MarketStandardCard', () => {
     expect(
       screen.queryByTestId(MarketStandardCardTestIds.line(market.id, 'no')),
     ).not.toBeOnTheScreen();
-    expect(screen.getAllByText('—')).toHaveLength(2);
+    expect(screen.getAllByText('-')).toHaveLength(2);
   });
 
   it('finds Outcomes by side when the backend tuple order changes', () => {

@@ -21,23 +21,21 @@ import packageJSON from '../../../../../package.json';
 import Logger from '../../../../util/Logger';
 import { analytics } from '../../../../util/analytics/analytics';
 import { applyVenueProfileCeiling } from './venueProfileCeiling';
-import { VENUE_PROFILE_ID } from './venueProfileContract';
+import {
+  getVenueSigningLaneContract,
+  VENUE_SIGNING_LANES,
+} from './venueProfileContract';
 import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
 import { getVenueProfileRegistryUrl } from './venueProfileRegistryUrl';
-import { getApiEnv } from '../../../../core/apiEnv';
 import {
   getPredictApiUrl,
-  resolvePredictCluster,
+  getPredictCluster,
 } from '../config/predictClusterUrls';
 import { PredictApiReadClient } from '../adapters/remote/PredictApiReadClient';
 import type { PredictVenueId } from '../types';
 import { VenueProfileStore } from './venueProfileStore';
 
-export {
-  SUPPORTED_DSL,
-  VENUE_PROFILE_ID,
-  type VenueIntentName,
-} from './venueProfileContract';
+export { SUPPORTED_DSL, type VenueIntentName } from './venueProfileContract';
 export type {
   BodyField,
   HttpRfc9421Payload,
@@ -82,7 +80,7 @@ const withDeadline = async <Value>(
   });
 
 /** The `Venue-Authorization` header name. Onboarding uses the same header
- * name with its own (temporary, demo-only) envelope version. */
+ * name with its own lane-pinned v2 envelope. */
 export const VENUE_AUTHORIZATION_HEADER = 'Venue-Authorization';
 
 /** Header naming the venue GET a signed read covers: `<path>` or
@@ -198,9 +196,14 @@ function patternToRegExp(pattern: string): RegExp {
 export type VenueProfileRefusal =
   | 'revoked_malformed'
   | 'profile_malformed'
+  | 'profile_lane_mismatch'
   | 'profile_revoked'
   | 'profile_below_floor'
   | 'profile_ceiling';
+
+const isOtherLaneProfileId = (id: string, profileId: string): boolean =>
+  id !== profileId &&
+  Object.values(VENUE_SIGNING_LANES).some((lane) => lane.v1ProfileId === id);
 
 /** base64url SHA-256 over the raw profile bytes, unpadded. */
 export const venueProfileSha256 = (raw: string): string => {
@@ -217,12 +220,15 @@ export const venueProfileSha256 = (raw: string): string => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const parseRevoked = (raw: string): ReadonlySet<number> | undefined => {
+const parseRevoked = (
+  raw: string,
+  profileId: string,
+): ReadonlySet<number> | undefined => {
   try {
     const value: unknown = JSON.parse(raw);
     if (
       !isRecord(value) ||
-      value.id !== VENUE_PROFILE_ID ||
+      value.id !== profileId ||
       Object.keys(value).some(
         (key) => key !== 'id' && key !== 'revokedVersions',
       ) ||
@@ -565,7 +571,8 @@ export type VenueProfileLog = (
 ) => void;
 
 export interface VenueProfileResolverOptions {
-  profileId?: string;
+  /** Exact profile id this resolver may fetch, cache and parse. */
+  profileId: string;
   client?: RemoteVenueProfileClient;
   store?: VenueProfileStore;
   getSigningProfile?: (options?: {
@@ -606,13 +613,13 @@ export class VenueProfileResolver {
   #unavailableLogged = false;
 
   constructor({
-    profileId = VENUE_PROFILE_ID,
+    profileId,
     client,
     store,
     getSigningProfile,
     now = Date.now,
     log = (message, detail) => Logger.log(message, detail),
-  }: VenueProfileResolverOptions = {}) {
+  }: VenueProfileResolverOptions) {
     this.#profileId = profileId;
     this.#client = client;
     this.#store = store;
@@ -727,6 +734,11 @@ export class VenueProfileResolver {
           target.version > 0
         ) {
           this.#targetVersion = target.version;
+        } else if (isOtherLaneProfileId(target.id, this.#profileId)) {
+          this.#log(
+            'PredictNext: venue profile refused',
+            'profile_lane_mismatch',
+          );
         } else {
           this.#log('PredictNext: venue profile refused', 'profile_malformed');
         }
@@ -748,7 +760,7 @@ export class VenueProfileResolver {
           return;
         }
         if (result.status === 'modified') {
-          const next = parseRevoked(result.raw);
+          const next = parseRevoked(result.raw, this.#profileId);
           if (
             next &&
             (!this.#revoked ||
@@ -847,7 +859,7 @@ export class VenueProfileResolver {
       }
       this.#targetVersion = persisted.targetVersion;
       if (persisted.revokedRaw) {
-        const revoked = parseRevoked(persisted.revokedRaw);
+        const revoked = parseRevoked(persisted.revokedRaw, this.#profileId);
         if (revoked) {
           this.#revoked = revoked;
           this.#revokedRaw = persisted.revokedRaw;
@@ -897,10 +909,17 @@ export class VenueProfileResolver {
       return { reason: 'profile_malformed' };
     }
     const profile = validateSigningProfile(value);
-    if (
-      profile?.version !== expectedVersion ||
-      profile.id !== this.#profileId
-    ) {
+    if (profile === undefined) {
+      return { reason: 'profile_malformed' };
+    }
+    if (profile.id !== this.#profileId) {
+      return {
+        reason: isOtherLaneProfileId(profile.id, this.#profileId)
+          ? 'profile_lane_mismatch'
+          : 'profile_malformed',
+      };
+    }
+    if (profile.version !== expectedVersion) {
       return { reason: 'profile_malformed' };
     }
     const ceiling = applyVenueProfileCeiling(profile);
@@ -992,46 +1011,38 @@ let activeResolver: VenueProfileResolver | undefined;
 const getDefaultResolver = (): VenueProfileResolver => {
   if (!defaultResolver) {
     const registryUrl = getVenueProfileRegistryUrl();
-    const environment = resolvePredictCluster({
-      rawApiEnv: process.env.MM_API_ENV,
-      apiEnv: getApiEnv(),
-      isDevelopment: __DEV__,
-    });
-    // A local API override uses its own registry target and must not raise the
-    // persisted official floor, so keep its cache in memory only.
-    const storageEnvironment =
-      environment !== undefined && !process.env.MM_PREDICT_API_URL
-        ? environment
-        : undefined;
+    const environment = getPredictCluster();
+    // A local API override does not change the registry target, but it must not
+    // raise the persisted official floor, so keep its cache in memory only.
+    const storageEnvironment = process.env.MM_PREDICT_API_URL
+      ? undefined
+      : environment;
     defaultResolver = new VenueProfileResolver({
-      getSigningProfile: registryUrl
-        ? async (options) =>
-            new PredictApiReadClient({
-              baseUrl: getPredictApiUrl(),
-              clientVersion: packageJSON.version,
-              clientPlatform: Platform.OS,
-              getAnalyticsEnabled: () => analytics.isEnabled(),
-              getBearerToken: async () => undefined,
-              fetch: globalThis.fetch.bind(globalThis),
-            }).getSigningProfile('kalshi' as PredictVenueId, {
-              signal: options?.signal,
-            })
-        : undefined,
-      client: registryUrl
-        ? new RemoteVenueProfileClient({
-            baseUrl: registryUrl,
-            clientVersion: packageJSON.version,
-            clientPlatform: Platform.OS,
-            fetch: globalThis.fetch.bind(globalThis),
-          })
-        : undefined,
+      getSigningProfile: async (options) =>
+        new PredictApiReadClient({
+          baseUrl: getPredictApiUrl(),
+          clientVersion: packageJSON.version,
+          clientPlatform: Platform.OS,
+          getAnalyticsEnabled: () => analytics.isEnabled(),
+          getBearerToken: async () => undefined,
+          fetch: globalThis.fetch.bind(globalThis),
+        }).getSigningProfile('kalshi' as PredictVenueId, {
+          signal: options?.signal,
+        }),
+      client: new RemoteVenueProfileClient({
+        baseUrl: registryUrl,
+        clientVersion: packageJSON.version,
+        clientPlatform: Platform.OS,
+        fetch: globalThis.fetch.bind(globalThis),
+      }),
       store: storageEnvironment
         ? new VenueProfileStore({
             environment: storageEnvironment,
-            profileId: VENUE_PROFILE_ID,
+            profileId: getVenueSigningLaneContract(environment).v1ProfileId,
             registryUrl,
           })
         : undefined,
+      profileId: getVenueSigningLaneContract(environment).v1ProfileId,
     });
   }
   return defaultResolver;

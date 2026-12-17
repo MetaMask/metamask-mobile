@@ -1,8 +1,8 @@
 import { waitFor } from '@testing-library/react-native';
+import { renderHookWithRedux } from '#app/util/test/renderWithRedux';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
-import type { RootState } from '../../../../../../reducers';
-import type { DeepPartial } from '../../../../../../util/test/renderWithProvider';
+import type { PackPartnerState } from '../state';
 import type {
   PackPartnerBuybackOperation,
   PackPartnerPackOperation,
@@ -12,10 +12,6 @@ import {
   createCard,
   createOperation,
 } from '../../../testUtils/packPartnerFixtures';
-import {
-  createTestState,
-  renderHookWithQueryClient,
-} from '../../../testUtils/renderPackPartnerHook';
 import {
   useAttentionOperations,
   usePackPartnerOperation,
@@ -37,6 +33,25 @@ jest.mock('../../../../../../core/Engine', () => ({
   },
 }));
 
+interface JournalRoot {
+  engine: {
+    backgroundState: {
+      CollectiblesController: { packPartner: PackPartnerState };
+    };
+  };
+}
+
+const journalReducer = (state: JournalRoot | undefined) =>
+  state ?? {
+    engine: {
+      backgroundState: {
+        CollectiblesController: {
+          packPartner: { operations: {}, sales: {} },
+        },
+      },
+    },
+  };
+
 /** Redux state with the operation journal of MOCK_ACCOUNT. */
 const createJournalState = ({
   operations = [],
@@ -44,32 +59,26 @@ const createJournalState = ({
 }: {
   operations?: PackPartnerPackOperation[];
   sales?: PackPartnerBuybackOperation[];
-}): DeepPartial<RootState> => {
-  const state = createTestState();
-  return {
-    ...state,
-    engine: {
-      ...state.engine,
-      backgroundState: {
-        ...state.engine?.backgroundState,
-        CollectiblesController: {
-          packPartner: {
-            operations: {
-              [MOCK_ACCOUNT.address]: Object.fromEntries(
-                operations.map((operation) => [operation.memo, operation]),
-              ),
-            },
-            sales: {
-              [MOCK_ACCOUNT.address]: Object.fromEntries(
-                sales.map((sale) => [sale.cardId, sale]),
-              ),
-            },
+}): JournalRoot => ({
+  engine: {
+    backgroundState: {
+      CollectiblesController: {
+        packPartner: {
+          operations: {
+            [MOCK_ACCOUNT.address]: Object.fromEntries(
+              operations.map((operation) => [operation.memo, operation]),
+            ),
+          },
+          sales: {
+            [MOCK_ACCOUNT.address]: Object.fromEntries(
+              sales.map((sale) => [sale.cardId, sale]),
+            ),
           },
         },
       },
     },
-  };
-};
+  },
+});
 
 const CARD = createCard({ cardId: 'MintA', memoId: 'memo-opened' });
 const OPENED = createOperation({
@@ -97,9 +106,12 @@ const SALE: PackPartnerBuybackOperation = {
 
 describe('usePackPartnerOperation', () => {
   it('returns the operation and its awarded card once opened', () => {
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => usePackPartnerOperation(MOCK_ACCOUNT.address, 'memo-opened'),
-      { state: createJournalState({ operations: [OPENED] }) },
+      {
+        reducer: journalReducer,
+        preloadedState: createJournalState({ operations: [OPENED] }),
+      },
     );
 
     expect(result.current.operation).toStrictEqual(OPENED);
@@ -107,9 +119,15 @@ describe('usePackPartnerOperation', () => {
   });
 
   it('shows the sale of the awarded card from the buyback journal', () => {
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => usePackPartnerOperation(MOCK_ACCOUNT.address, 'memo-opened'),
-      { state: createJournalState({ operations: [OPENED], sales: [SALE] }) },
+      {
+        reducer: journalReducer,
+        preloadedState: createJournalState({
+          operations: [OPENED],
+          sales: [SALE],
+        }),
+      },
     );
 
     expect(result.current.card).toStrictEqual({
@@ -142,19 +160,26 @@ describe('usePackPartnerOperation', () => {
       result: turboCard,
     });
 
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => usePackPartnerOperation(MOCK_ACCOUNT.address, 'memo-turbo'),
-      { state: createJournalState({ operations: [turbo] }) },
+      {
+        reducer: journalReducer,
+        preloadedState: createJournalState({ operations: [turbo] }),
+      },
     );
 
     expect(result.current.card).toStrictEqual(turboCard);
   });
 
   it('returns no card before the pack is opened', () => {
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => usePackPartnerOperation(MOCK_ACCOUNT.address, 'memo-processing'),
       {
-        state: createJournalState({ operations: [PROCESSING], sales: [SALE] }),
+        reducer: journalReducer,
+        preloadedState: createJournalState({
+          operations: [PROCESSING],
+          sales: [SALE],
+        }),
       },
     );
 
@@ -165,9 +190,12 @@ describe('usePackPartnerOperation', () => {
   it('returns no card for an opened operation without a result', () => {
     const { result: _result, ...withoutResult } = OPENED;
 
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => usePackPartnerOperation(MOCK_ACCOUNT.address, 'memo-opened'),
-      { state: createJournalState({ operations: [withoutResult] }) },
+      {
+        reducer: journalReducer,
+        preloadedState: createJournalState({ operations: [withoutResult] }),
+      },
     );
 
     expect(result.current.operation).toStrictEqual(withoutResult);
@@ -175,9 +203,12 @@ describe('usePackPartnerOperation', () => {
   });
 
   it('returns nothing for an unknown memo', () => {
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => usePackPartnerOperation(MOCK_ACCOUNT.address, 'unknown'),
-      { state: createJournalState({ operations: [PROCESSING] }) },
+      {
+        reducer: journalReducer,
+        preloadedState: createJournalState({ operations: [PROCESSING] }),
+      },
     );
 
     expect(result.current).toStrictEqual({
@@ -187,9 +218,12 @@ describe('usePackPartnerOperation', () => {
   });
 
   it('returns nothing without an address', () => {
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => usePackPartnerOperation(undefined, 'memo-opened'),
-      { state: createJournalState({ operations: [OPENED] }) },
+      {
+        reducer: journalReducer,
+        preloadedState: createJournalState({ operations: [OPENED] }),
+      },
     );
 
     expect(result.current).toStrictEqual({
@@ -209,10 +243,11 @@ describe('useAttentionOperations', () => {
         new Error('Private API response containing wallet details'),
       );
 
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => useAttentionOperations(MOCK_ACCOUNT.address),
       {
-        state: createJournalState({ operations: [PROCESSING] }),
+        reducer: journalReducer,
+        preloadedState: createJournalState({ operations: [PROCESSING] }),
       },
     );
 
@@ -230,9 +265,14 @@ describe('useAttentionOperations', () => {
   });
 
   it('returns the operations needing the user, newest first', () => {
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => useAttentionOperations(MOCK_ACCOUNT.address),
-      { state: createJournalState({ operations: [OPENED, PROCESSING] }) },
+      {
+        reducer: journalReducer,
+        preloadedState: createJournalState({
+          operations: [OPENED, PROCESSING],
+        }),
+      },
     );
 
     expect(result.current.map((operation) => operation.memo)).toStrictEqual([
@@ -242,9 +282,12 @@ describe('useAttentionOperations', () => {
   });
 
   it('returns an empty list without an address', () => {
-    const { result } = renderHookWithQueryClient(
+    const { result } = renderHookWithRedux(
       () => useAttentionOperations(undefined),
-      { state: createJournalState({ operations: [OPENED] }) },
+      {
+        reducer: journalReducer,
+        preloadedState: createJournalState({ operations: [OPENED] }),
+      },
     );
 
     expect(result.current).toStrictEqual([]);
