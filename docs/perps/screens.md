@@ -188,26 +188,26 @@ Code: `app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.tsx` `PerpsOr
 
 ## PerpsCloseAllPositionsView
 
-Bottom sheet that closes every open position. Shows the total receive and P&L, plus a margin row when a margin mode applies.
+Closes the listed positions on the selected exchange. Shows margin, P&L, fees and estimated proceeds. Close waits for that exchange’s fee quote; if its last position disappears, the sheet does not switch exchanges.
 
-| Components                        | Hooks                                                                                                                                                 |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BottomSheet`, `PerpsCloseTotals` | `usePerpsLivePositions`, `usePerpsLivePrices`, `usePerpsCloseAllCalculations`, `usePerpsCloseAllPositions`, `usePerpsToasts`, `usePerpsEventTracking` |
+| Components                                            | Hooks                                                                                                                                                 |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BottomSheet`, `PerpsExchangeSelector`, `KeyValueRow` | `usePerpsLivePositions`, `usePerpsLivePrices`, `usePerpsCloseAllCalculations`, `usePerpsCloseAllPositions`, `usePerpsToasts`, `usePerpsEventTracking` |
 
-- Confirm makes one batch call, `PerpsController.closePositions({ symbols })`.
+- Confirm makes one batch call, `PerpsController.closePositions({ providerId, symbols })`. An unconfirmed submission warns the trader to check live positions before retrying.
 - Runs embedded in Home through an external `sheetRef`, or as the `MODALS.CLOSE_ALL_POSITIONS` route.
 
 Code: `app/components/UI/Perps/Views/PerpsCloseAllPositionsView/PerpsCloseAllPositionsView.tsx`; `app/components/UI/Perps/hooks/usePerpsCloseAllPositions.ts`
 
 ## PerpsCancelAllOrdersView
 
-Bottom sheet that cancels every pending order without closing positions.
+Cancels pending orders on the selected exchange without closing positions. A filtered list cancels only its listed order IDs.
 
 | Components    | Hooks                                                                                                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | `BottomSheet` | `usePerpsLiveOrders` (`hideTpSl: true`), `usePerpsCancelAllOrders`, `usePerpsToasts`, `usePerpsEventTracking` |
 
-- Confirm makes one batch call, `PerpsController.cancelOrders`, then shows a toast and closes.
+- Confirm makes one batch call, `PerpsController.cancelOrders`, scoped by `providerId`. A confirmed success closes the sheet; an unconfirmed result shows a warning instead.
 - Embedded in Home, or the `MODALS.CANCEL_ALL_ORDERS` route.
 
 Code: `app/components/UI/Perps/Views/PerpsCancelAllOrdersView/PerpsCancelAllOrdersView.tsx`; `app/components/UI/Perps/hooks/usePerpsCancelAllOrders.ts`

@@ -13,6 +13,8 @@
  * PerpsLimitPriceBottomSheet, PerpsCrossMarginWarningBottomSheet
  */
 import '../../../../../tests/component-view/mocks';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import React from 'react';
 import { cleanup, fireEvent, screen } from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
@@ -168,6 +170,12 @@ const multipleOrders = [
     originalSize: '0.1',
   },
 ];
+
+const netInfo = NetInfo as unknown as typeof NetInfoMock;
+beforeEach(() =>
+  netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true }),
+);
+afterEach(() => netInfo.__resetMockNetInfo());
 
 describe('Active Trader Flow', () => {
   let LEVERAGE_MODAL_TITLE: string;

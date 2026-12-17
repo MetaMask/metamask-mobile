@@ -36,16 +36,18 @@ export const groupRowsByExchange = <
   TItem extends { providerId?: PerpsProviderType },
 >(
   rows: TItem[],
-  fallbackProviderId: PerpsProviderType = 'hyperliquid',
+  fallbackProviderId?: PerpsProviderType | null,
 ): PerpsExchangeGroup<TItem>[] => {
   const groups = new Map<PerpsProviderType, TItem[]>();
   for (const row of rows) {
     const providerId = row.providerId ?? fallbackProviderId;
+    if (!providerId) continue; // An untagged aggregated row has no safe write route.
+    const item = row.providerId ? row : { ...row, providerId };
     const items = groups.get(providerId);
     if (items) {
-      items.push(row);
+      items.push(item);
     } else {
-      groups.set(providerId, [row]);
+      groups.set(providerId, [item]);
     }
   }
   return Array.from(groups, ([providerId, items]) => ({

@@ -1,7 +1,9 @@
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import {
   BottomSheet,
@@ -23,7 +25,6 @@ import {
   PERPS_EVENT_VALUE,
   type CancelOrdersResult,
   type Order,
-  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { PerpsCancelAllOrdersViewSelectorsIDs } from '../../Perps.testIds';
 import {
@@ -34,11 +35,8 @@ import BottomSheetHeaderGlass from '../../../../../component-library/components-
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import PerpsExchangeSelector from '../../components/PerpsExchangeSelector';
-import {
-  PERPS_EXCHANGE_LABELS,
-  groupRowsByExchange,
-} from '../../utils/perpsExchangeGroups';
-import { selectPerpsProvider } from '../../selectors/perpsController';
+import { PERPS_EXCHANGE_LABELS } from '../../utils/perpsExchangeGroups';
+import { usePerpsBatchExchange } from '../../hooks/usePerpsBatchExchange';
 
 interface PerpsCancelAllOrdersViewProps {
   sheetRef?: React.RefObject<BottomSheetRef | null>;
@@ -55,6 +53,8 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
   orders: propOrders,
   isFiltered = false,
 }) => {
+  const isOffline = useNetworkTier() === 'NONE';
+  const lightLoading = useMemo(() => getHardwareTier() === 'LOW', []);
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const internalSheetRef = useRef<BottomSheetRef>(null);
@@ -66,29 +66,16 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
   const { orders: liveOrders } = usePerpsLiveOrders({
     throttleMs: 1000,
     hideTpSl: true,
+    enabled: !isOffline && !propOrders,
   });
   const orders = propOrders ?? liveOrders;
 
-  const [selectedExchange, setSelectedExchange] = useState<
-    PerpsProviderType | undefined
-  >(undefined);
-  const activeProvider = useSelector(selectPerpsProvider);
-  const fallbackProviderId: PerpsProviderType =
-    activeProvider === 'lighter' ? 'lighter' : 'hyperliquid';
-
-  const exchangeGroups = useMemo(
-    () => groupRowsByExchange(orders || [], fallbackProviderId),
-    [orders, fallbackProviderId],
-  );
-  const selectedProviderId =
-    exchangeGroups.find((group) => group.providerId === selectedExchange)
-      ?.providerId ?? exchangeGroups[0]?.providerId;
-  const scopedOrders = useMemo(
-    () =>
-      exchangeGroups.find((group) => group.providerId === selectedProviderId)
-        ?.items ?? [],
-    [exchangeGroups, selectedProviderId],
-  );
+  const {
+    exchangeGroups,
+    selectedProviderId,
+    setSelectedExchange,
+    scopedRows: scopedOrders,
+  } = usePerpsBatchExchange(orders);
   const hasSeveralExchanges = exchangeGroups.length > 1;
   const selectedExchangeLabel = selectedProviderId
     ? PERPS_EXCHANGE_LABELS[selectedProviderId]
@@ -107,7 +94,7 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
     properties: {
       [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
         PERPS_EVENT_VALUE.SCREEN_TYPE.CANCEL_ALL_ORDERS,
-      [PERPS_EVENT_PROPERTY.OPEN_POSITION]: orderCount,
+      [PERPS_EVENT_PROPERTY.OPEN_POSITION]: orders?.length ?? 0,
       [PERPS_EVENT_PROPERTY.SOURCE]:
         PERPS_EVENT_VALUE.SOURCE.CANCEL_ALL_ORDERS_BUTTON,
     },
@@ -166,6 +153,10 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
     usePerpsCancelAllOrders(scopedOrders, {
       onSuccess: handleSuccess,
       onError: handleError,
+      onUnconfirmed: () =>
+        showToast(
+          PerpsToastOptions.orderManagement.shared.batchSubmissionUnconfirmed,
+        ),
       navigateBackOnSuccess: !externalSheetRef,
       isFiltered: isFiltered || Boolean(propOrders),
     });
@@ -199,14 +190,18 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
 
   const primaryButtonProps = useMemo(
     () => ({
-      children: strings('perps.cancel_all_modal.confirm'),
+      children: strings(
+        isCanceling && lightLoading
+          ? 'perps.cancel_all_modal.canceling'
+          : 'perps.cancel_all_modal.confirm',
+      ),
       onPress: handleCancelAll,
       size: ButtonSize.Lg,
-      isLoading: isCanceling,
+      isLoading: isCanceling && !lightLoading,
       isDisabled: isCanceling,
       testID: PerpsCancelAllOrdersViewSelectorsIDs.CANCEL_ALL_BUTTON,
     }),
-    [handleCancelAll, isCanceling],
+    [handleCancelAll, isCanceling, lightLoading],
   );
 
   // One title and one count-based body in both states: the count already names
@@ -245,11 +240,19 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
           color={TextColor.TextAlternative}
           testID={PerpsCancelAllOrdersViewSelectorsIDs.DESCRIPTION}
         >
-          {hasOrders ? description : strings('perps.order.no_orders')}
+          {isOffline
+            ? strings('perps.cancel_all_modal.offline')
+            : hasOrders
+              ? description
+              : selectedExchangeLabel && orders.length
+                ? strings('perps.cancel_all_modal.exchange_empty', {
+                    exchange: selectedExchangeLabel,
+                  })
+                : strings('perps.order.no_orders')}
         </Text>
       </Box>
 
-      {hasOrders && hasSeveralExchanges && selectedProviderId ? (
+      {!isOffline && hasOrders && hasSeveralExchanges && selectedProviderId ? (
         <Box paddingHorizontal={4} className="mt-4">
           <PerpsExchangeSelector
             options={exchangeOptions}
@@ -260,7 +263,7 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
         </Box>
       ) : null}
 
-      {hasOrders ? (
+      {!isOffline && hasOrders ? (
         <BottomSheetFooter
           buttonsAlignment={ButtonsAlignment.Horizontal}
           secondaryButtonProps={secondaryButtonProps}

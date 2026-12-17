@@ -1,8 +1,11 @@
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { formatPnl } from '../../utils/formatUtils';
 import { buildVenueSymbolKey } from '../../providers/venueKeys';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import {
   BottomSheet,
@@ -40,27 +43,23 @@ import usePerpsToasts, {
 } from '../../hooks/usePerpsToasts';
 import PerpsRebateBanner from '../../components/PerpsRebateBanner';
 import PerpsExchangeSelector from '../../components/PerpsExchangeSelector';
-import {
-  PERPS_EXCHANGE_LABELS,
-  groupRowsByExchange,
-} from '../../utils/perpsExchangeGroups';
+import { PERPS_EXCHANGE_LABELS } from '../../utils/perpsExchangeGroups';
 import {
   formatCloseSummaryFiat,
-  formatSignedCloseSummaryFiat,
   getCloseSummaryPnlColor,
 } from '../../components/PerpsCloseSummary/closeSummaryFormat';
-import { selectPerpsProvider } from '../../selectors/perpsController';
+import { usePerpsBatchExchange } from '../../hooks/usePerpsBatchExchange';
 import { createStyles } from './PerpsCloseAllPositionsView.styles';
 import { useTheme } from '../../../../../util/theme';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import {
+  PERPS_CONSTANTS,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
   getBatchOperationStatus,
   type ClosePositionsResult,
   type WithBatchOperationStatus,
-  type PerpsProviderType,
   type Position,
 } from '@metamask/perps-controller';
 import { PerpsCloseAllPositionsViewSelectorsIDs } from '../../Perps.testIds';
@@ -85,43 +84,30 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   isFiltered = false,
   enableHaptics = false,
 }) => {
+  const isOffline = useNetworkTier() === 'NONE';
+  const lightLoading = useMemo(() => getHardwareTier() === 'LOW', []);
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const theme = useTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation<AppNavigationProp>();
   const internalSheetRef = useRef<BottomSheetRef>(null);
   const sheetRef = externalSheetRef || internalSheetRef;
-  const { showToast } = usePerpsToasts();
+  const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { playImpact } = useHaptics();
 
-  const [selectedExchange, setSelectedExchange] = useState<
-    PerpsProviderType | undefined
-  >(undefined);
-  const activeProvider = useSelector(selectPerpsProvider);
-  const fallbackProviderId: PerpsProviderType =
-    activeProvider === 'lighter' ? 'lighter' : 'hyperliquid';
-
   const liveResult = usePerpsLivePositions({
+    enabled: !isOffline && !propPositions,
     throttleMs: 1000,
   });
   const positions = propPositions ?? liveResult.positions;
   const isInitialLoading = propPositions ? false : liveResult.isInitialLoading;
 
-  // One exchange per row: the sheet confirms the venue it acts on, so the
-  // positions it prices are only the selected exchange's.
-  const exchangeGroups = useMemo(
-    () => groupRowsByExchange(positions || [], fallbackProviderId),
-    [positions, fallbackProviderId],
-  );
-  const selectedProviderId =
-    exchangeGroups.find((group) => group.providerId === selectedExchange)
-      ?.providerId ?? exchangeGroups[0]?.providerId;
-  const scopedPositions = useMemo(
-    () =>
-      exchangeGroups.find((group) => group.providerId === selectedProviderId)
-        ?.items ?? [],
-    [exchangeGroups, selectedProviderId],
-  );
+  const {
+    exchangeGroups,
+    selectedProviderId,
+    setSelectedExchange,
+    scopedRows: scopedPositions,
+  } = usePerpsBatchExchange(positions);
 
   // Fetch current prices for fee calculations (throttled to avoid excessive updates)
   const symbols = useMemo(
@@ -132,7 +118,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
     [scopedPositions],
   );
   const priceData = usePerpsLivePrices({
-    symbols,
+    symbols: isOffline ? [] : symbols,
     throttleMs: 1000,
   });
 
@@ -140,6 +126,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   const calculations = usePerpsCloseAllCalculations({
     positions: scopedPositions,
     priceData,
+    enabled: !isOffline,
   });
 
   // Track screen viewed event
@@ -237,6 +224,10 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
     usePerpsCloseAllPositions(scopedPositions, {
       onSuccess: handleSuccess,
       onError: handleError,
+      onUnconfirmed: () =>
+        showToast(
+          PerpsToastOptions.orderManagement.shared.batchSubmissionUnconfirmed,
+        ),
       navigateBackOnSuccess: !externalSheetRef, // Don't navigate if using external ref
       calculations: {
         totalMargin: String(calculations.totalMargin),
@@ -246,15 +237,26 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
       },
     });
 
+  const closeCount = scopedPositions.length;
+  const isCalculating =
+    calculations.isLoading ||
+    (!calculations.hasError && calculations.receiveAmount === undefined);
+  const cannotSubmit =
+    isClosing ||
+    isOffline ||
+    isCalculating ||
+    calculations.hasError ||
+    !closeCount;
+
   const handleCloseAllPress = useCallback(() => {
-    if (isClosing) {
+    if (cannotSubmit) {
       return;
     }
     if (enableHaptics) {
       playImpact(ImpactMoment.PrimaryCTA).catch(() => undefined);
     }
     handleCloseAll();
-  }, [enableHaptics, handleCloseAll, isClosing, playImpact]);
+  }, [enableHaptics, handleCloseAll, cannotSubmit, playImpact]);
 
   const handleClose = useCallback(() => {
     if (externalSheetRef) {
@@ -288,9 +290,6 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
     [handleKeepButtonPress, isClosing],
   );
 
-  const closeCount = scopedPositions.length;
-  const isCalculating = calculations.isLoading;
-
   const primaryButtonProps = useMemo(
     () => ({
       children: isClosing
@@ -298,12 +297,19 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
         : strings('perps.close_all_modal.close_count', { count: closeCount }),
       onPress: handleCloseAllPress,
       size: ButtonSize.Lg,
-      isDisabled: isClosing || isCalculating,
-      isLoading: isCalculating && !isClosing,
+      isDisabled: cannotSubmit,
+      isLoading: isCalculating && !isClosing && !lightLoading,
       isDanger: true,
       testID: PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
     }),
-    [closeCount, handleCloseAllPress, isClosing, isCalculating],
+    [
+      closeCount,
+      handleCloseAllPress,
+      isClosing,
+      isCalculating,
+      cannotSubmit,
+      lightLoading,
+    ],
   );
 
   const title = isFiltered
@@ -331,7 +337,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   const onClose = externalSheetRef ? onExternalClose : undefined;
 
   // Show loading state while fetching positions
-  if (isInitialLoading) {
+  if (isInitialLoading && !isOffline) {
     return (
       <BottomSheet
         ref={sheetRef}
@@ -359,7 +365,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   }
 
   // Show empty state if no positions
-  if (!positions || positions.length === 0) {
+  if (isOffline || !scopedPositions.length) {
     return (
       <BottomSheet
         ref={sheetRef}
@@ -381,7 +387,13 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
               color={TextColor.TextAlternative}
               testID={PerpsCloseAllPositionsViewSelectorsIDs.EMPTY_STATE}
             >
-              {strings('perps.position.no_positions')}
+              {isOffline
+                ? strings('perps.close_all_modal.offline')
+                : selectedExchangeLabel && positions.length
+                  ? strings('perps.close_all_modal.exchange_empty', {
+                      exchange: selectedExchangeLabel,
+                    })
+                  : strings('perps.position.no_positions')}
             </Text>
           </View>
         </Box>
@@ -446,6 +458,10 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
               </Text>
             </View>
           </Box>
+        ) : isCalculating && lightLoading ? (
+          <Text className="px-4">
+            {strings('perps.close_all_modal.loading_quote')}
+          </Text>
         ) : isCalculating ? (
           <Box
             paddingHorizontal={4}
@@ -502,6 +518,11 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
           </Box>
         ) : (
           <>
+            {calculations.hasError && (
+              <Text className="px-4">
+                {strings('perps.close_all_modal.quote_failed')}
+              </Text>
+            )}
             <Box paddingHorizontal={4} className="mt-4 gap-2">
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
@@ -534,7 +555,9 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
                   color={getCloseSummaryPnlColor(calculations.totalPnl)}
                   testID={PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE}
                 >
-                  {formatSignedCloseSummaryFiat(calculations.totalPnl)}
+                  {calculations.totalPnl === undefined
+                    ? PERPS_CONSTANTS.FallbackDataDisplay
+                    : formatPnl(calculations.totalPnl)}
                 </Text>
               </Box>
               <KeyValueRow

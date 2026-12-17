@@ -4,10 +4,15 @@
  */
 import '../../../../../../tests/component-view/mocks';
 
+import { createDeferredPromise } from '@metamask/utils';
+import { getTotalMemorySync } from 'react-native-device-info';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import React, { useRef } from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { BottomSheetRef } from '@metamask/design-system-react-native';
-import type { Position } from '@metamask/perps-controller';
+import { PERPS_ERROR_CODES, type Position } from '@metamask/perps-controller';
+import { usePerpsLivePositions } from '../../hooks/stream/usePerpsLivePositions';
 import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -52,13 +57,19 @@ const livePrices = {
   },
 };
 
+const netInfo = NetInfo as unknown as typeof NetInfoMock;
+beforeEach(() =>
+  netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true }),
+);
+afterEach(() => netInfo.__resetMockNetInfo());
+
 describe('PerpsCloseAllPositionsView', () => {
   const calculateFees = Engine.context.PerpsController
     .calculateFees as jest.Mock;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    calculateFees.mockReset().mockResolvedValue({});
+    calculateFees.mockReset().mockResolvedValue({ feeRate: 0.001 });
   });
 
   it('confirms closing all open positions from the bulk close sheet', async () => {
@@ -66,7 +77,7 @@ describe('PerpsCloseAllPositionsView', () => {
       .closePositions as jest.Mock;
 
     renderPerpsCloseAllPositionsView({
-      streamOverrides: { positions },
+      streamOverrides: { positions, prices: livePrices },
     });
 
     expect(
@@ -96,6 +107,7 @@ describe('PerpsCloseAllPositionsView', () => {
 
     await waitFor(() => {
       expect(closePositions).toHaveBeenCalledWith({
+        providerId: 'hyperliquid',
         symbols: positions.map((p) => p.symbol),
       });
     });
@@ -117,13 +129,20 @@ describe('PerpsCloseAllPositionsView', () => {
     });
     renderPerpsCloseAllPositionsView({
       includeToasts: true,
-      streamOverrides: { positions },
+      streamOverrides: { positions, prices: livePrices },
     });
 
     const closeLabel = strings('perps.close_all_modal.close_count', {
       count: 2,
     });
-    fireEvent.press(await screen.findByText(closeLabel));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+        ),
+      ).toBeEnabled(),
+    );
+    fireEvent.press(screen.getByText(closeLabel));
 
     expect(
       await screen.findByText('Closed 1 of 2 positions'),
@@ -184,7 +203,7 @@ describe('PerpsCloseAllPositionsView', () => {
     expect(
       screen.getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE),
     ).toHaveTextContent('$1,633.33');
-    expect(screen.getByText('+$250')).toBeOnTheScreen();
+    expect(screen.getByText('+$250.00')).toBeOnTheScreen();
     // Cross margin never holds P&L, so the row is labelled P&L, not "includes P&L".
     expect(
       screen.getByText(strings('perps.close_position.pnl')),
@@ -194,11 +213,33 @@ describe('PerpsCloseAllPositionsView', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('does not enable Close on a settled fee rate without the selected market price', async () => {
+    const { stream } = renderPerpsCloseAllPositionsView({
+      streamOverrides: { positions, prices: {} },
+    });
+    await waitFor(() =>
+      expect(calculateFees).toHaveBeenCalledTimes(positions.length),
+    );
+    expect(
+      screen.getByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+      ),
+    ).toBeDisabled();
+    act(() => stream.emitPrices(livePrices));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+        ),
+      ).toBeEnabled(),
+    );
+  });
+
   it('shows the loading skeleton and a disabled Close until the close fee is quoted', async () => {
     calculateFees.mockReturnValue(new Promise(() => undefined));
 
     const { stream } = renderPerpsCloseAllPositionsView({
-      streamOverrides: { positions },
+      streamOverrides: { positions, prices: livePrices },
     });
     act(() => {
       stream.emitPrices(livePrices);
@@ -221,11 +262,83 @@ describe('PerpsCloseAllPositionsView', () => {
     ).toBeDisabled();
   });
 
+  it('shows a static loading message instead of animated skeletons on low-memory hardware', async () => {
+    jest.mocked(getTotalMemorySync).mockReturnValueOnce(1024 ** 3);
+    calculateFees.mockReturnValue(new Promise(() => undefined));
+    renderPerpsCloseAllPositionsView({
+      streamOverrides: { positions, prices: livePrices },
+    });
+    expect(
+      await screen.findByText(strings('perps.close_all_modal.loading_quote')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.LOADING_SKELETON,
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+      ),
+    ).toBeDisabled();
+  });
+
+  it('stays local while offline and requests a fresh quote on reconnect', async () => {
+    netInfo.__setMockNetInfo({ type: 'none', isInternetReachable: false });
+    renderPerpsCloseAllPositionsView({
+      streamOverrides: { positions, prices: livePrices },
+    });
+    expect(
+      await screen.findByText(strings('perps.close_all_modal.offline')),
+    ).toBeOnTheScreen();
+    expect(calculateFees).not.toHaveBeenCalled();
+    expect(
+      screen.queryByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+      ),
+    ).not.toBeOnTheScreen();
+    act(() =>
+      netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+        ),
+      ).toBeEnabled(),
+    );
+    expect(calculateFees).toHaveBeenCalled();
+  });
+
+  it('reports when the confirmed batch no longer matches a position', async () => {
+    jest
+      .mocked(Engine.context.PerpsController.closePositions)
+      .mockResolvedValueOnce({
+        success: false,
+        status: 'none',
+        successCount: 0,
+        failureCount: 0,
+        results: [],
+      });
+    renderPerpsCloseAllPositionsView({
+      includeToasts: true,
+      streamOverrides: { positions, prices: livePrices },
+    });
+    const button = await screen.findByTestId(
+      PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+    );
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.press(button);
+    expect(
+      await screen.findByText(strings('perps.position.no_positions')),
+    ).toBeOnTheScreen();
+  });
+
   it('shows the receive amount as unavailable when the close fee quote fails', async () => {
     calculateFees.mockRejectedValue(new Error('fee quote failed'));
 
     const { stream } = renderPerpsCloseAllPositionsView({
-      streamOverrides: { positions },
+      streamOverrides: { positions, prices: livePrices },
     });
     act(() => {
       stream.emitPrices(livePrices);
@@ -237,10 +350,40 @@ describe('PerpsCloseAllPositionsView', () => {
       ),
     ).toHaveTextContent('--');
     expect(
+      screen.getByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+      ),
+    ).toBeDisabled();
+    expect(
       screen.queryByTestId(
         PerpsCloseAllPositionsViewSelectorsIDs.LOADING_SKELETON,
       ),
     ).not.toBeOnTheScreen();
+  });
+
+  it('settles the first quote while the Pro position list is revalued on every mark', async () => {
+    const pending = createDeferredPromise<{ feeRate: number }>();
+    calculateFees.mockReturnValue(pending.promise);
+    const ProCloseSheet = () => {
+      const live = usePerpsLivePositions({ useLivePnl: true });
+      return <PerpsCloseAllPositionsView positions={live.positions} />;
+    };
+    const { stream } = renderPerpsView(
+      ProCloseSheet,
+      Routes.PERPS.MODALS.CLOSE_ALL_POSITIONS,
+      { streamOverrides: { positions: [positions[0]] } },
+    );
+    await waitFor(() => expect(calculateFees).toHaveBeenCalledTimes(1));
+    for (const price of ['2600', '2700', '2800']) {
+      act(() => stream.emitPrices({ ETH: { ...livePrices.ETH, price } }));
+    }
+    const button = screen.getByTestId(
+      PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+    );
+    expect(button).toBeDisabled();
+    await act(async () => pending.resolve({ feeRate: 0.001 }));
+    expect(calculateFees).toHaveBeenCalledTimes(1);
+    expect(button).toBeEnabled();
   });
 
   it('keeps the receive amount when a live tick carries only one symbol', async () => {
@@ -254,7 +397,7 @@ describe('PerpsCloseAllPositionsView', () => {
     });
 
     const { stream } = renderPerpsCloseAllPositionsView({
-      streamOverrides: { positions },
+      streamOverrides: { positions, prices: livePrices },
     });
     act(() => {
       stream.emitPrices(livePrices);
@@ -268,7 +411,7 @@ describe('PerpsCloseAllPositionsView', () => {
     ).toHaveTextContent('$2,476.44');
     expect(
       screen.getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE),
-    ).toHaveTextContent('+$1,250');
+    ).toHaveTextContent('+$1,250.00');
 
     // A live WebSocket tick can carry only the symbol whose price changed.
     // The other position's price must survive so the summary does not collapse
@@ -282,7 +425,7 @@ describe('PerpsCloseAllPositionsView', () => {
     ).toHaveTextContent('$2,726.07');
     expect(
       screen.getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE),
-    ).toHaveTextContent('+$1,500');
+    ).toHaveTextContent('+$1,500.00');
   });
 
   it('drops the count and singularises the copy for a lone position', async () => {
@@ -337,7 +480,7 @@ describe('PerpsCloseAllPositionsView', () => {
     return renderPerpsView(
       FilteredCloseAll as unknown as React.ComponentType,
       Routes.PERPS.MODALS.CLOSE_ALL_POSITIONS,
-      { streamOverrides: { positions } },
+      { streamOverrides: { positions, prices: livePrices } },
     );
   };
 
@@ -378,127 +521,122 @@ describe('PerpsCloseAllPositionsView with two exchanges', () => {
     jest.clearAllMocks();
     (Engine.context.PerpsController.calculateFees as jest.Mock)
       .mockReset()
-      .mockResolvedValue({});
+      .mockResolvedValue({ feeRate: 0.001 });
   });
 
-  it('offers each exchange and closes only the selected one', async () => {
-    const closePositions = Engine.context.PerpsController
-      .closePositions as jest.Mock;
-    const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
-    const hyperliquidPosition: Position = {
-      ...positions[0],
-      providerId: 'hyperliquid',
-    };
-    const lighterPosition: Position = {
-      ...positions[1],
-      providerId: 'lighter',
-    };
-
-    renderPerpsCloseAllPositionsView({
-      ...twoVenue,
-      streamOverrides: {
-        ...twoVenue.streamOverrides,
-        positions: [hyperliquidPosition, lighterPosition],
-      },
-    });
-
-    expect(await screen.findByText('Hyperliquid (1)')).toBeOnTheScreen();
-    expect(screen.getByText('Lighter (1)')).toBeOnTheScreen();
-    expect(
-      screen.getByText(
-        strings('perps.close_all_modal.description_all_exchanges'),
-      ),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('Close (1)')).toBeOnTheScreen();
-
-    fireEvent.press(screen.getByText('Lighter (1)'));
-    fireEvent.press(await screen.findByText('Close (1)'));
-
-    await waitFor(() => {
-      expect(closePositions).toHaveBeenCalledWith({
-        providerId: 'lighter',
-        symbols: ['BTC'],
-      });
-    });
-  });
-
-  it('shows the loading skeleton and disables Close while the selected exchange is requoted', async () => {
-    const calculateFees = Engine.context.PerpsController
-      .calculateFees as jest.Mock;
-    const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
-    const hyperliquidPosition: Position = {
-      ...positions[0],
-      providerId: 'hyperliquid',
-    };
-    const lighterPosition: Position = {
-      ...positions[1],
-      providerId: 'lighter',
-    };
-    let releaseLighterQuote: (() => void) | undefined;
-    calculateFees.mockImplementation(({ symbol }: { symbol: string }) => {
-      if (symbol === 'BTC') {
-        return new Promise((resolve) => {
-          releaseLighterQuote = () =>
-            resolve({
-              feeRate: 0.00145,
-              feeAmount: 0,
-              protocolFeeRate: 0.00045,
-              protocolFeeAmount: 0,
-              metamaskFeeRate: 0.001,
-              metamaskFeeAmount: 0,
-            });
+  it.each([0, 1])(
+    'warns instead of reporting a definitive result for an unconfirmed Lighter batch with %i successes',
+    async (successCount) => {
+      const items = positions.map((item) => ({
+        ...item,
+        providerId: 'lighter' as const,
+        allocatedMargin: item.marginUsed,
+      }));
+      const results = items.map((item, index) => ({
+        ...item,
+        success: index < successCount,
+        error:
+          index < successCount
+            ? undefined
+            : PERPS_ERROR_CODES.BATCH_SUBMISSION_UNCONFIRMED,
+      }));
+      jest
+        .mocked(Engine.context.PerpsController.closePositions)
+        .mockResolvedValueOnce({
+          status: successCount ? 'partial' : 'none',
+          success: Boolean(successCount),
+          successCount,
+          failureCount: items.length - successCount,
+          results,
         });
-      }
-      return Promise.resolve({
-        feeRate: 0.00145,
-        feeAmount: 0,
-        protocolFeeRate: 0.00045,
-        protocolFeeAmount: 0,
-        metamaskFeeRate: 0.001,
-        metamaskFeeAmount: 0,
+      renderPerpsCloseAllPositionsView({
+        ...perpsTwoExchangeState('sameMarketOnBoth'),
+        includeToasts: true,
+        streamOverrides: { positions: items, prices: livePrices },
       });
-    });
+      const button = await screen.findByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+      );
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.press(button);
+      expect(
+        await screen.findByText(
+          strings('perps.errors.batchSubmissionUnconfirmed'),
+        ),
+      ).toBeOnTheScreen();
+      expect(button).toBeOnTheScreen();
+    },
+  );
 
-    renderPerpsCloseAllPositionsView({
+  it('never retargets when the selected exchange loses its last position', async () => {
+    const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
+    const other = { ...positions[0], providerId: 'hyperliquid' as const };
+    const { stream } = renderPerpsCloseAllPositionsView({
       ...twoVenue,
       streamOverrides: {
-        ...twoVenue.streamOverrides,
-        positions: [hyperliquidPosition, lighterPosition],
+        positions: [other, { ...positions[1], providerId: 'lighter' }],
       },
     });
-
+    fireEvent.press(await screen.findByText('Lighter (1)'));
+    act(() => stream.emitPositions([other]));
     expect(
       await screen.findByTestId(
-        PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
-      ),
-    ).toBeOnTheScreen();
-
-    fireEvent.press(screen.getByText('Lighter (1)'));
-
-    expect(
-      await screen.findByTestId(
-        PerpsCloseAllPositionsViewSelectorsIDs.LOADING_SKELETON,
+        PerpsCloseAllPositionsViewSelectorsIDs.EMPTY_STATE,
       ),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(
+      screen.queryByTestId(
         PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
       ),
-    ).toBeDisabled();
+    ).not.toBeOnTheScreen();
+    expect(
+      Engine.context.PerpsController.closePositions,
+    ).not.toHaveBeenCalled();
+  });
 
-    await act(async () => {
-      releaseLighterQuote?.();
+  it('waits for the selected venue quote and uses its price, margin and fee for the same symbol', async () => {
+    const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
+    const btc = {
+      ...positions[1],
+      size: '1',
+      entryPrice: '100',
+      unrealizedPnl: '0',
+      leverage: { type: 'cross' as const, value: 2 },
+    };
+    const pending = createDeferredPromise<{ feeRate: number }>();
+    jest
+      .mocked(Engine.context.PerpsController.calculateFees)
+      .mockImplementation(async ({ providerId }) =>
+        providerId === 'lighter' ? pending.promise : { feeRate: 0.01 },
+      );
+    const { stream } = renderPerpsCloseAllPositionsView({
+      ...twoVenue,
+      streamOverrides: {
+        positions: [
+          { ...btc, providerId: 'hyperliquid', marginUsed: '50' },
+          { ...btc, providerId: 'lighter', marginUsed: '80' },
+        ],
+        prices: { BTC: { ...livePrices.BTC, price: '100' } },
+      },
     });
-
-    expect(
-      await screen.findByTestId(
-        PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(
-        PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
-      ),
-    ).toBeEnabled();
+    const ids = PerpsCloseAllPositionsViewSelectorsIDs;
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.RECEIVE_VALUE)).toHaveTextContent('$49'),
+    );
+    expect(screen.getByTestId(ids.FEES_VALUE)).toHaveTextContent('$1');
+    expect(screen.getByTestId(ids.PNL_VALUE)).toHaveTextContent('+$0.00');
+    fireEvent.press(screen.getByText('Lighter (1)'));
+    expect(screen.getByTestId(ids.CLOSE_ALL_BUTTON)).toBeDisabled();
+    expect(screen.queryByTestId(ids.RECEIVE_VALUE)).not.toBeOnTheScreen();
+    act(() => stream.emitPrices({ BTC: { ...livePrices.BTC, price: '200' } }));
+    await act(async () => pending.resolve({ feeRate: 0.02 }));
+    expect(screen.getByTestId(ids.FEES_VALUE)).toHaveTextContent('$4');
+    expect(screen.getByTestId(ids.RECEIVE_VALUE)).toHaveTextContent('$176');
+    expect(screen.getByTestId(ids.CLOSE_ALL_BUTTON)).toBeEnabled();
+    fireEvent.press(screen.getByTestId(ids.CLOSE_ALL_BUTTON));
+    expect(Engine.context.PerpsController.closePositions).toHaveBeenCalledWith({
+      providerId: 'lighter',
+      symbols: ['BTC'],
+    });
   });
 });

@@ -28,11 +28,13 @@ describe('perpsExchangeGroups', () => {
     const rows = [{ id: 'a' }, { id: 'b', providerId: 'lighter' as const }];
 
     expect(groupRowsByExchange(rows)).toEqual([
-      { providerId: 'hyperliquid', items: [rows[0]] },
       { providerId: 'lighter', items: [rows[1]] },
     ]);
     expect(groupRowsByExchange(rows, 'lighter')).toEqual([
-      { providerId: 'lighter', items: [rows[0], rows[1]] },
+      {
+        providerId: 'lighter',
+        items: [{ ...rows[0], providerId: 'lighter' }, rows[1]],
+      },
     ]);
   });
 

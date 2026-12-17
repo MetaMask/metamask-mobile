@@ -1,3 +1,5 @@
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import PerpsCloseAllPositionsView from './PerpsCloseAllPositionsView';
@@ -71,9 +73,16 @@ const mockUsePerpsCloseAllPositions =
     typeof usePerpsCloseAllPositions
   >;
 
+const netInfo = NetInfo as unknown as typeof NetInfoMock;
+beforeEach(() =>
+  netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true }),
+);
+afterEach(() => netInfo.__resetMockNetInfo());
+
 describe('PerpsCloseAllPositionsView', () => {
   const mockPositions = [
     {
+      providerId: 'hyperliquid' as const,
       symbol: 'BTC',
       size: '0.5',
       entryPrice: '50000',
@@ -114,7 +123,6 @@ describe('PerpsCloseAllPositionsView', () => {
     avgProtocolFeeRate: 0.00045,
     avgOriginalMetamaskFeeRate: 0.015,
     isLoading: false,
-    isFetchingInBackground: false,
     hasError: false,
     shouldShowRewards: true,
   };

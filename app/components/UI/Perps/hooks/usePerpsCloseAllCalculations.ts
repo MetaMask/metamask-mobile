@@ -7,6 +7,7 @@ import {
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import {
+  calculateFeeNotionalUsd,
   estimateCloseReceive,
   formatAccountToCaipAccountId,
   type MarginMode,
@@ -22,7 +23,10 @@ import Engine from '../../../../core/Engine';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectChainId } from '../../../../selectors/networkController';
 import { selectPerpsCrossMarginEnabledFlag } from '../selectors/featureFlags';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import {
+  selectPerpsNetwork,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 import { resolveProviderId } from '../utils/perpsPostTradeShare';
 
 /**
@@ -62,8 +66,6 @@ export interface CloseAllCalculationsResult {
   avgOriginalMetamaskFeeRate: number | undefined;
   /** Whether initial calculation is still loading (shows spinner) */
   isLoading: boolean;
-  /** Whether background refresh is in progress (shows subtle indicator, keeps stale data visible) */
-  isFetchingInBackground: boolean;
   /** Whether there was an error in any calculation */
   hasError: boolean;
   /** Whether rewards should be shown (at least one position has valid rewards) */
@@ -84,6 +86,7 @@ const positionResultKey = (
 ): string => `${position.providerId ?? ''}:${position.symbol}`;
 
 interface UsePerpsCloseAllCalculationsParams {
+  enabled?: boolean;
   /** Array of positions to close */
   positions: Position[];
   /** Current market prices for fee calculation. Format: { [symbol]: { price: string } } */
@@ -98,8 +101,9 @@ interface PerPositionResult {
   fees: FeeCalculationResult;
   notionalUsd?: number;
   points: EstimatedPointsDto | null;
-  error?: string;
 }
+
+const EMPTY_RESULTS: PerPositionResult[] = [];
 
 type CompleteFeeResult = PerPositionResult & {
   notionalUsd: number;
@@ -113,7 +117,6 @@ function hasCompleteFeeRates(
   result: PerPositionResult,
 ): result is CompleteFeeResult {
   return (
-    !result.error &&
     result.notionalUsd !== undefined &&
     result.fees.protocolFeeRate !== undefined &&
     result.fees.metamaskFeeRate !== undefined
@@ -146,6 +149,7 @@ function hasCompleteFeeRates(
 export function usePerpsCloseAllCalculations({
   positions,
   priceData,
+  enabled = true,
 }: UsePerpsCloseAllCalculationsParams): CloseAllCalculationsResult {
   // Selectors for account and chain
   const evmAccount = useSelector(selectSelectedAccountGroupEvmInternalAccount);
@@ -154,257 +158,145 @@ export function usePerpsCloseAllCalculations({
   const activeProvider = useSelector(selectPerpsProvider);
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
 
-  // Use ref to access latest priceData without triggering re-renders
-  const priceDataRef = useRef(priceData);
-  priceDataRef.current = priceData;
-
-  // Lifecycle refs for cleanup and race condition prevention
-  const isComponentMountedRef = useRef(true);
-  const calculationCounterRef = useRef(0);
-
-  // State for per-position calculations
-  const [perPositionResults, setPerPositionResults] = useState<
-    PerPositionResult[]
-  >([]);
-  const [isCalculating, setIsCalculating] = useState(false);
-  const [isFetchingInBackground, setIsFetchingInBackground] = useState(false);
-  const [hasCalculationError, setHasCalculationError] = useState(false);
-
-  // Freeze mechanism: Prevent recalculation on WebSocket updates (price changes)
-  // Reset freeze when position or account inputs change to allow recalculation
-  const hasValidResultsRef = useRef(false);
-
-  // Per-position fee and rewards calculation
-  // This ensures accurate coin-specific rewards calculation
+  const network = useSelector(selectPerpsNetwork);
+  const targets = useMemo(
+    () =>
+      positions
+        .map(({ providerId, symbol, size }) =>
+          JSON.stringify([providerId, symbol, size]),
+        )
+        .sort(),
+    [positions],
+  );
+  const quoteKey = JSON.stringify([
+    selectedAddress,
+    currentChainId,
+    network,
+    activeProvider,
+    targets,
+  ]);
+  const snapshot = useRef({ positions, priceData });
   useEffect(() => {
-    // Increment counter to invalidate any in-flight calculations
-    const currentCalculationId = ++calculationCounterRef.current;
-    // Reset freeze when meaningful inputs change (not price updates)
-    // This MUST happen synchronously at effect start, before async function runs
-    // Allows recalculation for new positions or an account/network switch
-    hasValidResultsRef.current = false;
+    snapshot.current = { positions, priceData };
+  }, [positions, priceData]);
+  const [quote, setQuote] = useState<{
+    key: string;
+    results: PerPositionResult[];
+    hasError: boolean;
+  }>();
 
-    async function calculatePerPosition() {
-      // Skip if already frozen (prevents recalculation on WebSocket price updates)
-      // This check happens AFTER the synchronous reset above
-      if (hasValidResultsRef.current) {
-        return;
-      }
+  useEffect(() => {
+    let cancelled = false;
+    const { positions: legs, priceData: prices } = snapshot.current;
+    setQuote(undefined);
+    if (!enabled || !legs.length) return;
 
-      if (positions.length === 0) {
-        // Only update state if this is still the latest calculation and component is mounted
-        if (
-          calculationCounterRef.current === currentCalculationId &&
-          isComponentMountedRef.current
-        ) {
-          setPerPositionResults([]);
-          setHasCalculationError(false);
-        }
-        return;
-      }
-
-      if (!selectedAddress || !currentChainId) {
-        // Only update state if this is still the latest calculation and component is mounted
-        if (
-          calculationCounterRef.current === currentCalculationId &&
-          isComponentMountedRef.current
-        ) {
-          setHasCalculationError(true);
-        }
-        return;
-      }
-
-      // Determine if this is initial load or background refresh. A venue
-      // switch replaces every position key, so stale results count as no
-      // results and the sheet loads instead of showing the old venue's quote.
-      const hasResultsForPositions =
-        perPositionResults.length > 0 &&
-        positions.every((position) =>
-          perPositionResults.some(
-            (result) =>
-              positionResultKey(result.position) ===
-              positionResultKey(position),
-          ),
+    async function fetchQuote() {
+      if (!selectedAddress || !currentChainId)
+        throw new Error('Missing quote account');
+      const account = formatAccountToCaipAccountId(
+        selectedAddress,
+        currentChainId,
+      );
+      if (!account) throw new Error('Missing quote account');
+      // TradingService.closePositions resolves the builder rate against the sum
+      // of absolute position values on the venue, not each leg's remaining waiver.
+      const batchNotionals = new Map<Position['providerId'], number>();
+      for (const leg of legs) {
+        batchNotionals.set(
+          leg.providerId,
+          (batchNotionals.get(leg.providerId) ?? 0) +
+            Math.abs(parseFloat(leg.positionValue)),
         );
-      const isInitialLoad = !hasResultsForPositions;
-
-      // Only update state if this is still the latest calculation and component is mounted
-      if (
-        calculationCounterRef.current === currentCalculationId &&
-        isComponentMountedRef.current
-      ) {
-        setIsCalculating(isInitialLoad);
-        setIsFetchingInBackground(!isInitialLoad);
-        setHasCalculationError(false);
       }
-
-      try {
-        // Convert address to CAIP format for rewards API
-        const caipAccountId = formatAccountToCaipAccountId(
-          selectedAddress,
-          currentChainId,
-        );
-        if (!caipAccountId) {
-          throw new Error('Failed to format account to CAIP ID');
-        }
-
-        // Step 1: Calculate fees for all positions in parallel
-        const feeResults = await Promise.all(
-          positions.map(async (pos) => {
-            try {
-              // Calculate position value using current market price for accurate fee estimation
-              // Fees must reflect the actual USD value being closed at current market conditions
-              // Use ref to get latest price without triggering re-renders
-              const livePrice =
-                priceDataRef.current[
-                  buildVenueSymbolKey(pos.symbol, pos.providerId)
-                ]?.price;
-              const currentPrice = parseFloat(livePrice || pos.entryPrice);
-              const size = Math.abs(parseFloat(pos.size));
-              const positionValue = size * currentPrice;
-
-              // PerpsController returns the final priced quote and its fee source.
-              const resolvedFees =
-                await Engine.context.PerpsController.calculateFees({
-                  orderType: 'market',
-                  isMaker: false, // Market close orders are always taker
-                  amount: positionValue.toString(),
-                  symbol: pos.symbol,
-                  // Each venue quotes its own fee and discount schedule.
-                  ...(pos.providerId ? { providerId: pos.providerId } : {}),
-                });
-
-              return {
-                position: pos,
-                notionalUsd: positionValue,
-                fees: resolvedFees,
-                error: undefined,
-              };
-            } catch (error) {
-              return {
-                position: pos,
-                fees: {
-                  feeRate: undefined,
-                  feeAmount: undefined,
-                  protocolFeeRate: undefined,
-                  protocolFeeAmount: undefined,
-                  metamaskFeeRate: undefined,
-                  metamaskFeeAmount: undefined,
-                },
-                error: error instanceof Error ? error.message : 'Unknown error',
-              };
-            }
-          }),
-        );
-
-        // Step 2: Batch points estimation for all positions in a single API call
-        // Using batch API to improve performance (N+1 → 2 API calls)
-        let batchPoints: EstimatedPointsDto | null = null;
-        const perpsContext = feeResults.flatMap(({ fees, position }) =>
-          fees.feeAmount === undefined
-            ? []
-            : [
-                {
-                  type: 'CLOSE_POSITION' as const,
-                  usdFeeValue: fees.feeAmount.toString(),
-                  coin: position.symbol,
-                },
-              ],
-        );
-        // The response describes the whole batch, so every leg needs a quote.
-        if (perpsContext.length === feeResults.length) {
-          const batchEstimateBody: EstimatePointsDto = {
-            activityType: 'PERPS',
-            account: caipAccountId,
-            activityContext: { perpsContext },
-          };
+      const results = await Promise.all(
+        legs.map(async (position): Promise<PerPositionResult> => {
+          const price =
+            prices[buildVenueSymbolKey(position.symbol, position.providerId)]
+              ?.price || position.entryPrice;
+          const notionalUsd = calculateFeeNotionalUsd({
+            size: position.size,
+            price,
+          });
+          const batchValue = batchNotionals.get(position.providerId);
           try {
-            batchPoints =
-              await Engine.context.RewardsController.estimatePoints(
-                batchEstimateBody,
-              );
-          } catch (pointsError) {
-            console.warn('Failed to estimate batch points:', pointsError);
+            const fees = await Engine.context.PerpsController.calculateFees({
+              orderType: 'market',
+              isMaker: false,
+              symbol: position.symbol,
+              amount: Number.isFinite(batchValue)
+                ? batchValue?.toString()
+                : undefined,
+              ...(position.providerId
+                ? { providerId: position.providerId }
+                : {}),
+            });
+            return { position, notionalUsd, fees, points: null };
+          } catch {
+            return {
+              position,
+              fees: {},
+              points: null,
+            };
           }
-        }
-
-        // Step 3: Combine fee results with batch points
-        // Batch API returns ONE aggregated response for ALL positions:
-        // - pointsEstimate: Total points sum across all positions
-        // - bonusBips: Average bonus multiplier already calculated by backend
-        // All positions intentionally share the same batchPoints object reference
-        const results = feeResults.map((result) => ({
-          position: result.position,
-          notionalUsd: result.notionalUsd,
-          fees: result.fees,
-          points: batchPoints, // Same batch result for all positions (aggregated)
-          error: result.error,
-        }));
-
-        // Check if any calculation had errors
-        const hasErrors = results.some((r) => r.error);
-
-        // Only update state if this is still the latest calculation and component is mounted
-        if (
-          calculationCounterRef.current === currentCalculationId &&
-          isComponentMountedRef.current
-        ) {
-          setPerPositionResults(results);
-          setHasCalculationError(hasErrors);
-
-          // Freeze results after successful calculation to prevent WebSocket price updates
-          // from triggering expensive points API calls. Position or account
-          // dependency changes reset the freeze.
-          if (!hasErrors && results.length > 0) {
-            hasValidResultsRef.current = true;
-          }
-        }
-      } catch (error) {
-        console.error('Failed to calculate per-position fees:', error);
-        // Only update state if this is still the latest calculation and component is mounted
-        if (
-          calculationCounterRef.current === currentCalculationId &&
-          isComponentMountedRef.current
-        ) {
-          setHasCalculationError(true);
-        }
-      } finally {
-        // Only update state if this is still the latest calculation and component is mounted
-        if (
-          calculationCounterRef.current === currentCalculationId &&
-          isComponentMountedRef.current
-        ) {
-          setIsCalculating(false);
-          setIsFetchingInBackground(false);
-        }
+        }),
+      );
+      if (cancelled) return;
+      const hasError = results.some(
+        ({ fees }) =>
+          fees.feeRate === undefined || !Number.isFinite(fees.feeRate),
+      );
+      setQuote({ key: quoteKey, results, hasError });
+      if (hasError) return;
+      const perpsContext = results.flatMap(({ fees, position }) => {
+        const fee = estimateCloseReceive({
+          position,
+          providerId: position.providerId ?? resolveProviderId(activeProvider),
+          closeSize: Math.abs(Number(position.size)),
+          price:
+            prices[buildVenueSymbolKey(position.symbol, position.providerId)]
+              ?.price || position.entryPrice,
+          feeRate: fees.feeRate,
+        }).fee;
+        return fee === undefined
+          ? []
+          : [
+              {
+                type: 'CLOSE_POSITION' as const,
+                usdFeeValue: fee.toString(),
+                coin: position.symbol,
+              },
+            ];
+      });
+      if (perpsContext.length !== results.length) return;
+      const request: EstimatePointsDto = {
+        activityType: 'PERPS',
+        account,
+        activityContext: { perpsContext },
+      };
+      try {
+        const points =
+          await Engine.context.RewardsController.estimatePoints(request);
+        if (!cancelled)
+          setQuote({
+            key: quoteKey,
+            results: results.map((leg) => ({ ...leg, points })),
+            hasError,
+          });
+      } catch {
+        // Rewards are optional; the settled execution quote remains usable.
       }
     }
-
-    calculatePerPosition().catch((error) => {
-      console.error('Unhandled error in calculatePerPosition:', error);
-      // Only update state if this is still the latest calculation and component is mounted
-      if (
-        calculationCounterRef.current === currentCalculationId &&
-        isComponentMountedRef.current
-      ) {
-        setHasCalculationError(true);
-      }
+    fetchQuote().catch(() => {
+      if (!cancelled) setQuote({ key: quoteKey, results: [], hasError: true });
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [positions, selectedAddress, currentChainId]);
-  // Dependencies trigger freeze reset, allowing exactly one recalculation per change:
-  // - positions: Recalculate when user opens/closes positions
-  // - selectedAddress/currentChainId: Recalculate on account switch
-  // Price updates (priceDataRef) do NOT trigger recalculation due to freeze mechanism
+    return () => {
+      cancelled = true;
+    };
+  }, [quoteKey, enabled, selectedAddress, currentChainId, activeProvider]);
 
-  // Cleanup effect to prevent state updates after component unmounts
-  useEffect(
-    () => () => {
-      isComponentMountedRef.current = false;
-    },
-    [],
-  );
-
+  const currentQuote = enabled && quote?.key === quoteKey ? quote : undefined;
+  const perPositionResults = currentQuote?.results ?? EMPTY_RESULTS;
   // Aggregate results from per-position calculations
   const aggregatedResults = useMemo(() => {
     if (perPositionResults.length === 0) {
@@ -648,25 +540,6 @@ export function usePerpsCloseAllCalculations({
     hasSummaryCrossMargin,
   ]);
 
-  // The render before the recalculation effect runs still holds the previous
-  // venue's results: report loading until the rows have their own quote, so the
-  // confirm control cannot act on an unquoted summary.
-  const hasResultsForCurrentPositions = useMemo(
-    () =>
-      positions.length === 0 ||
-      positions.every((position) =>
-        perPositionResults.some(
-          (result) =>
-            positionResultKey(result.position) === positionResultKey(position),
-        ),
-      ),
-    [positions, perPositionResults],
-  );
-  const isQuotingCurrentPositions =
-    positions.length > 0 &&
-    !hasResultsForCurrentPositions &&
-    !hasCalculationError;
-
   return {
     totalMargin: closeTotals.totalMargin,
     totalPnl: closeTotals.totalPnl,
@@ -681,9 +554,8 @@ export function usePerpsCloseAllCalculations({
     avgMetamaskFeeRate: aggregatedResults.avgMetamaskFeeRate,
     avgProtocolFeeRate: aggregatedResults.avgProtocolFeeRate,
     avgOriginalMetamaskFeeRate: aggregatedResults.avgOriginalMetamaskFeeRate,
-    isLoading: isCalculating || isQuotingCurrentPositions,
-    isFetchingInBackground,
-    hasError: hasCalculationError,
+    isLoading: enabled && positions.length > 0 && !currentQuote,
+    hasError: currentQuote?.hasError ?? false,
     shouldShowRewards: aggregatedResults.shouldShowRewards,
     summaryMarginMode: hasSummaryCrossMargin ? 'cross' : undefined,
   };

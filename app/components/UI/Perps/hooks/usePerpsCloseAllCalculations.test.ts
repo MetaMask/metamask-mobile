@@ -1,4 +1,6 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { createDeferredPromise } from '@metamask/utils';
+import { buildVenueSymbolKey } from '../providers/venueKeys';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { usePerpsCloseAllCalculations } from './usePerpsCloseAllCalculations';
 import Engine from '../../../../core/Engine';
@@ -9,12 +11,18 @@ import {
   type FeeCalculationResult,
   type PerpsFeeSource,
 } from '@metamask/perps-controller';
-import { applyFeeResolution } from '@metamask/perps-controller/utils/subscriptionFeeWaiver';
+import {
+  applyFeeResolution,
+  resolveSubscriptionWaiverRate,
+} from '@metamask/perps-controller/utils/subscriptionFeeWaiver';
 import type { EstimatedPointsDto } from '../../../../core/Engine/controllers/rewards-controller/types';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectChainId } from '../../../../selectors/networkController';
 import { selectPerpsCrossMarginEnabledFlag } from '../selectors/featureFlags';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import {
+  selectPerpsNetwork,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 
 /**
  * Note: This test file contains act() warnings from React Testing Library.
@@ -50,11 +58,13 @@ const mockSelectors = ({
   account = { address: TEST_ADDRESS },
   chainId = '0xa4b1',
   provider = 'hyperliquid',
+  network = 'mainnet',
   crossMarginEnabled = false,
 }: {
   account?: { address: string } | null;
   chainId?: string | null;
   provider?: string;
+  network?: string;
   crossMarginEnabled?: boolean;
 } = {}) => {
   mockUseSelector.mockImplementation((selector) => {
@@ -64,6 +74,7 @@ const mockSelectors = ({
     if (selector === selectChainId) {
       return chainId;
     }
+    if (selector === selectPerpsNetwork) return network;
     if (selector === selectPerpsProvider) {
       return provider;
     }
@@ -330,6 +341,42 @@ describe('usePerpsCloseAllCalculations', () => {
       });
     });
 
+    it.each(['size', 'account', 'perps network'])(
+      'discards the old quote when the %s changes on the same symbol',
+      async (change) => {
+        const original = createMockPosition();
+        const prices = { BTC: { price: '50000' } };
+        const oldQuote = createDeferredPromise<FeeCalculationResult>();
+        const newQuote = createDeferredPromise<FeeCalculationResult>();
+        mockCalculateFees
+          .mockReturnValueOnce(oldQuote.promise)
+          .mockReturnValueOnce(newQuote.promise);
+        const { result, rerender } = renderHook(
+          ({ leg }) =>
+            usePerpsCloseAllCalculations({
+              positions: [leg],
+              priceData: prices,
+            }),
+          { initialProps: { leg: original } },
+        );
+        if (change === 'account')
+          mockSelectors({
+            account: { address: '0x0000000000000000000000000000000000000002' },
+          });
+        if (change === 'perps network') mockSelectors({ network: 'testnet' });
+        rerender({
+          leg: change === 'size' ? { ...original, size: '1' } : original,
+        });
+        await act(async () => oldQuote.resolve(createMockFeeResult()));
+        expect(result.current.isLoading).toBe(true);
+        expect(result.current.totalFees).toBeUndefined();
+        await act(async () =>
+          newQuote.resolve(createMockFeeResult({ feeRate: 0.001 })),
+        );
+        expect(result.current.totalFees).toBe(change === 'size' ? 50 : 25);
+      },
+    );
+
     it('goes back to loading when the selected exchange changes the positions', async () => {
       // Arrange
       const hyperliquidPosition: Position = {
@@ -484,7 +531,7 @@ describe('usePerpsCloseAllCalculations', () => {
   });
 
   describe('Fee Calculation', () => {
-    it('calculates fees for single position using current market price', async () => {
+    it('uses the position snapshot notional for the builder rate and live price for the fee', async () => {
       // Arrange
       const positions = [
         createMockPosition({
@@ -514,14 +561,14 @@ describe('usePerpsCloseAllCalculations', () => {
       expect(mockCalculateFees).toHaveBeenCalledWith({
         orderType: 'market',
         isMaker: false,
-        amount: (0.5 * 52000).toString(), // Uses current price, not entry price
+        amount: '25000', // Matches the notional used by Core's batch submit path
         symbol: 'BTC',
       });
       // Total recalculated from components (no discount): 261 + 25 = 286
       expect(result.current.totalFees).toBe(286);
     });
 
-    it('falls back to entry price when current price unavailable', async () => {
+    it('still requests the venue rate when a live mark is unavailable', async () => {
       // Arrange
       const positions = [
         createMockPosition({
@@ -544,7 +591,7 @@ describe('usePerpsCloseAllCalculations', () => {
       expect(mockCalculateFees).toHaveBeenCalledWith({
         orderType: 'market',
         isMaker: false,
-        amount: (0.5 * 50000).toString(), // Uses entry price as fallback
+        amount: '25000',
         symbol: 'BTC',
       });
     });
@@ -586,6 +633,65 @@ describe('usePerpsCloseAllCalculations', () => {
       });
       // Total recalculated from components: (261+25) + (305+25) = 616
       expect(result.current.totalFees).toBe(616);
+    });
+
+    it('prices two $800 legs against one $1,000 venue allowance', async () => {
+      const batch = ['BTC', 'ETH'].map((symbol) =>
+        createMockPosition({
+          symbol,
+          size: '1',
+          positionValue: '800',
+          entryPrice: '800',
+          providerId: 'hyperliquid',
+        }),
+      );
+      const priceData = Object.fromEntries(
+        batch.map((leg) => [
+          buildVenueSymbolKey(leg.symbol, leg.providerId),
+          { price: '800' },
+        ]),
+      );
+      mockCalculateFees.mockImplementation(async ({ amount, symbol }) => {
+        const subscription = {
+          eligible: true,
+          reason: 'eligible' as const,
+          remainingNotionalUsd: 1000,
+        };
+        const { feeBips } = resolveSubscriptionWaiverRate({
+          status: subscription,
+          maxFeeBips: 10,
+          orderNotionalUsd: Number(amount),
+        });
+        const protocolFeeRate = symbol === 'BTC' ? 0.0002 : 0.0004;
+        return Promise.resolve(
+          applyFeeResolution({
+            fees: {
+              protocolFeeRate,
+              protocolFeeAmount: protocolFeeRate * Number(amount),
+              metamaskFeeRate: 0.001,
+            },
+            resolution: {
+              source: 'subscription',
+              feeBips,
+              discountBips: (1 - feeBips / 10) * 10000,
+              subscription,
+            },
+            amount,
+            chargesBuilderFee: true,
+          }),
+        );
+      });
+      const { result } = renderHook(() =>
+        usePerpsCloseAllCalculations({ positions: batch, priceData }),
+      );
+      // 3.75 builder bps floors to 3.7 on the wire. Protocol rates are leg-specific.
+      await waitFor(() =>
+        expect(result.current.totalFees).toBeCloseTo(1.072, 6),
+      );
+      const [btc, eth] =
+        mockEstimatePoints.mock.calls[0][0].activityContext.perpsContext;
+      expect(Number(btc.usdFeeValue)).toBeCloseTo(0.456, 8);
+      expect(Number(eth.usdFeeValue)).toBeCloseTo(0.616, 8);
     });
 
     it('handles fee calculation errors gracefully', async () => {
@@ -1018,17 +1124,12 @@ describe('usePerpsCloseAllCalculations', () => {
             10,
           );
           expect(result.current.totalFees).toBeCloseTo(fees.feeAmount ?? 0, 6);
-          expect(mockEstimatePoints).toHaveBeenCalledWith(
-            expect.objectContaining({
-              activityContext: {
-                perpsContext: [
-                  expect.objectContaining({
-                    usdFeeValue: fees.feeAmount?.toString(),
-                  }),
-                ],
-              },
-            }),
-          );
+          expect(
+            Number(
+              mockEstimatePoints.mock.calls[0][0].activityContext
+                .perpsContext[0].usdFeeValue,
+            ),
+          ).toBeCloseTo(fees.feeAmount ?? 0, 8);
         },
       );
 
@@ -1235,7 +1336,7 @@ describe('usePerpsCloseAllCalculations', () => {
               {
                 type: 'CLOSE_POSITION',
                 coin: 'BTC', // External API uses 'coin'
-                usdFeeValue: '275',
+                usdFeeValue: '280.5',
               },
             ],
           }),
@@ -1510,6 +1611,7 @@ describe('usePerpsCloseAllCalculations', () => {
       const positions = [
         createMockPosition({
           size: '0',
+          positionValue: '0',
           marginUsed: '0',
           unrealizedPnl: '0',
         }),
@@ -1538,6 +1640,7 @@ describe('usePerpsCloseAllCalculations', () => {
       const positions = [
         createMockPosition({
           size: '-0.5',
+          positionValue: '-25000',
           entryPrice: '50000',
         }),
       ];
@@ -1555,7 +1658,7 @@ describe('usePerpsCloseAllCalculations', () => {
       expect(mockCalculateFees).toHaveBeenCalledWith({
         orderType: 'market',
         isMaker: false,
-        amount: (0.5 * 51000).toString(), // Uses absolute value
+        amount: '25000',
         symbol: 'BTC',
       });
     });
