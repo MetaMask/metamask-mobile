@@ -3,7 +3,13 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 import PerpsNotificationBottomSheet from './PerpsNotificationBottomSheet';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
-import { useEnableNotifications } from '../../../../../util/notifications/hooks/useNotifications';
+import { toast } from '@metamask/design-system-react-native';
+import { useEnableFeatureNotifications } from '../../../../Views/Settings/NotificationsSettings/hooks/useEnableFeatureNotifications';
+
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: jest.fn(),
+}));
 
 // Mock DevLogger
 jest.mock('../../../../../core/SDKConnect/utils/DevLogger', () => ({
@@ -12,19 +18,17 @@ jest.mock('../../../../../core/SDKConnect/utils/DevLogger', () => ({
   },
 }));
 
-// Mock the notification toggle hook
-jest.mock('../../../../../util/notifications/hooks/useNotifications', () => ({
-  useEnableNotifications: jest.fn(),
-}));
+jest.mock(
+  '../../../../Views/Settings/NotificationsSettings/hooks/useEnableFeatureNotifications',
+  () => ({
+    useEnableFeatureNotifications: jest.fn(),
+  }),
+);
 
 const mockEnableNotifications = jest.fn().mockResolvedValue(undefined);
-jest.mocked(useEnableNotifications).mockReturnValue({
-  enableNotifications: mockEnableNotifications,
-  data: false,
-  error: null,
-  loading: false,
-  isEnablingNotifications: false,
-  isEnablingPushNotifications: false,
+jest.mocked(useEnableFeatureNotifications).mockReturnValue({
+  enableFeatureNotifications: mockEnableNotifications,
+  isEnabling: false,
 });
 
 describe('PerpsNotificationBottomSheet', () => {
@@ -60,37 +64,24 @@ describe('PerpsNotificationBottomSheet', () => {
     ).toBeOnTheScreen();
   });
 
-  it('should call switchPerpsNotifications when Turn On button is pressed', async () => {
+  it('enables the Perps section only after Turn on is pressed', async () => {
     const { getByText } = renderWithProvider(
       <PerpsNotificationBottomSheet {...defaultProps} />,
     );
+
+    expect(useEnableFeatureNotifications).toHaveBeenCalledWith('perps');
+    expect(mockEnableNotifications).not.toHaveBeenCalled();
 
     fireEvent.press(
       getByText(strings('perps.tooltips.notifications.turn_on_button')),
     );
 
     await waitFor(() => {
-      expect(mockEnableNotifications).toHaveBeenCalledWith();
+      expect(mockEnableNotifications).toHaveBeenCalledTimes(1);
     });
   });
 
-  it('should call switchPerpsNotifications and handle success', async () => {
-    const { getByText } = renderWithProvider(
-      <PerpsNotificationBottomSheet {...defaultProps} />,
-    );
-
-    fireEvent.press(
-      getByText(strings('perps.tooltips.notifications.turn_on_button')),
-    );
-
-    await waitFor(() => {
-      expect(mockEnableNotifications).toHaveBeenCalledWith();
-      // The component would close the bottom sheet on success
-      // but we can't test that with our simplified mock
-    });
-  });
-
-  it('should handle errors when enabling notifications fails', async () => {
+  it('reports a failed save and leaves the sheet open for retry', async () => {
     const testError = new Error('Test error');
     mockEnableNotifications.mockRejectedValueOnce(testError);
 
@@ -103,10 +94,13 @@ describe('PerpsNotificationBottomSheet', () => {
     );
 
     await waitFor(() => {
-      expect(mockEnableNotifications).toHaveBeenCalledWith();
-      // When there's an error, the bottom sheet should remain open
-      // We verify this by checking that the component is still rendered
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: strings('notifications.feature_gate.error'),
+        }),
+      );
     });
+    expect(mockOnClose).not.toHaveBeenCalled();
   });
 
   it('should use custom testID for button when provided', () => {
@@ -116,14 +110,5 @@ describe('PerpsNotificationBottomSheet', () => {
     );
 
     expect(getByTestId(`${customTestID}-turn-on-button`)).toBeOnTheScreen();
-  });
-
-  it('configures unified non-blocking orchestration with dialog-or-settings and throwOnError', () => {
-    renderWithProvider(<PerpsNotificationBottomSheet {...defaultProps} />);
-
-    expect(useEnableNotifications).toHaveBeenCalledWith({
-      pushPromptMode: 'dialog-or-settings',
-      throwOnError: true,
-    });
   });
 });

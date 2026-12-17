@@ -6,7 +6,7 @@ import {
   selectIsDevicePushRegistered,
   selectIsMetaMaskPushNotificationsLoading,
 } from '../../../../selectors/notifications';
-import { isPushPermissionGranted } from '../../../../util/notifications/services/NotificationService';
+import { shouldShowFeatureNotificationNudge } from '../../../../util/notifications/utils/shouldShowFeatureNotificationNudge';
 import { selectHasPlacedFirstOrder } from '@metamask/perps-controller';
 import { usePerpsSelector } from './usePerpsSelector';
 
@@ -44,7 +44,7 @@ export interface UsePerpsNotificationTooltipResult {
  *
  * Shows tooltip to encourage notifications ONLY if:
  * - User has never placed a successful perps order
- * - Device registration or live OS permission is missing
+ * - Device push is not ready or both Perps notification channels are off
  */
 export function usePerpsNotificationTooltip(): UsePerpsNotificationTooltipResult {
   const [isVisible, setIsVisible] = useState(false);
@@ -52,21 +52,21 @@ export function usePerpsNotificationTooltip(): UsePerpsNotificationTooltipResult
   const isDevicePushRegistered = useSelector(selectIsDevicePushRegistered);
   const isUpdatingToken = useSelector(selectIsMetaMaskPushNotificationsLoading);
   const hasPlacedFirstOrder = usePerpsSelector(selectHasPlacedFirstOrder);
-  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(
-    null,
-  );
+  const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (hasPlacedFirstOrder || !isDevicePushRegistered) {
-      setPermissionGranted(null);
+      setNeedsSetup(null);
       return;
     }
     let cancelled = false;
-    void isPushPermissionGranted().then((granted) => {
-      if (!cancelled) {
-        setPermissionGranted(granted);
-      }
-    });
+    void shouldShowFeatureNotificationNudge('perps', isDevicePushRegistered)
+      .catch(() => false)
+      .then((shouldNudge) => {
+        if (!cancelled) {
+          setNeedsSetup(shouldNudge);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -74,11 +74,11 @@ export function usePerpsNotificationTooltip(): UsePerpsNotificationTooltipResult
 
   const isCheckingPush =
     !hasPlacedFirstOrder &&
-    (isDevicePushRegistered ? permissionGranted === null : isUpdatingToken);
+    (isDevicePushRegistered ? needsSetup === null : isUpdatingToken);
   const shouldShowTooltip =
     !hasPlacedFirstOrder &&
     !isCheckingPush &&
-    (!isDevicePushRegistered || !permissionGranted);
+    (!isDevicePushRegistered || needsSetup === true);
 
   /**
    * Show the tooltip

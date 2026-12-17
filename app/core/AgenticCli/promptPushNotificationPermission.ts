@@ -1,9 +1,8 @@
 import { selectIsDevicePushRegistered } from '../../selectors/notifications';
 import { store } from '../../store';
 import { isNotificationsFeatureEnabled } from '../../util/notifications/constants';
-import { getPushPermissionStatus } from '../../util/notifications/services/NotificationService';
+import { shouldShowFeatureNotificationNudge } from '../../util/notifications/utils/shouldShowFeatureNotificationNudge';
 import logger from '../SDKConnectV2/services/logger';
-import { shouldShowCliLoginPushNudge } from './cliLoginPushNudgeRouting';
 import { emitCliLoginPushNudge } from './cliLoginPushNudgeSignal';
 
 /**
@@ -14,8 +13,8 @@ import { emitCliLoginPushNudge } from './cliLoginPushNudgeSignal';
  * When we should nudge, this emits a signal that a mounted React listener
  * ({@link CliLoginPushNudgeListener}) turns into a bottom sheet with a
  * "Turn on" action. The nudge is skipped when the notifications feature is
- * disabled or when MetaMask in-app notifications, native push, and push
- * registration are all fully enabled.
+ * disabled or when device push is ready and at least one Agent wallet
+ * notification channel is enabled.
  *
  * Fire-and-forget: never rejects; failures are logged and swallowed so the CLI
  * login flow is unaffected.
@@ -26,17 +25,13 @@ export async function maybePromptPushPermissionAfterCliLogin(): Promise<void> {
       return;
     }
 
-    const nativePushStatus = await getPushPermissionStatus();
-    if (
-      !shouldShowCliLoginPushNudge({
-        isDevicePushRegistered: selectIsDevicePushRegistered(store.getState()),
-        nativePushStatus,
-      })
-    ) {
-      return;
+    const shouldNudge = await shouldShowFeatureNotificationNudge(
+      'agenticCli',
+      selectIsDevicePushRegistered(store.getState()),
+    );
+    if (shouldNudge) {
+      emitCliLoginPushNudge();
     }
-
-    emitCliLoginPushNudge();
   } catch (error) {
     logger.warn(
       'Failed to prompt push notification permission after CLI QR login',

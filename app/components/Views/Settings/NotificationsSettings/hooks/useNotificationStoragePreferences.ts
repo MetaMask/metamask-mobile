@@ -78,11 +78,17 @@ export interface UseNotificationStoragePreferencesResult {
 
 const QUERY_KEY: [typeof GET_ACTION] = [GET_ACTION];
 
-export const useNotificationStoragePreferences =
-  (): UseNotificationStoragePreferencesResult => {
+type UseNotificationStoragePreferences = (options?: {
+  /** Disable automatic reads for callers that only refetch on a user action. */
+  enabled?: boolean;
+}) => UseNotificationStoragePreferencesResult;
+
+export const useNotificationStoragePreferences: UseNotificationStoragePreferences =
+  ({ enabled = true } = {}) => {
     const { data, isLoading, error, refetch } =
       useQuery<NotificationPreferencesResult>({
         queryKey: QUERY_KEY,
+        enabled,
         refetchOnWindowFocus: false,
       });
     const isSocialCacheRefreshEnabled = useSelector(

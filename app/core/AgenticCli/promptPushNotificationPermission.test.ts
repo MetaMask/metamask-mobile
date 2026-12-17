@@ -2,6 +2,7 @@ import { maybePromptPushPermissionAfterCliLogin } from './promptPushNotification
 
 const mockIsNotificationsFeatureEnabled = jest.fn();
 const mockGetPushPermissionStatus = jest.fn();
+const mockGetPreferences = jest.fn();
 const mockEmit = jest.fn();
 const mockGetState = jest.fn();
 
@@ -10,7 +11,12 @@ jest.mock('../../util/notifications/constants', () => ({
 }));
 
 jest.mock('../../util/notifications/services/NotificationService', () => ({
-  getPushPermissionStatus: () => mockGetPushPermissionStatus(),
+  isPushPermissionGranted: async () =>
+    (await mockGetPushPermissionStatus()) === 'granted',
+}));
+
+jest.mock('../../actions/notification/helpers', () => ({
+  getNotificationPreferences: () => mockGetPreferences(),
 }));
 
 jest.mock('../../store', () => ({
@@ -44,6 +50,12 @@ describe('maybePromptPushPermissionAfterCliLogin', () => {
     jest.clearAllMocks();
     mockIsNotificationsFeatureEnabled.mockReturnValue(true);
     mockGetPushPermissionStatus.mockResolvedValue('promptable');
+    mockGetPreferences.mockResolvedValue({
+      agenticCli: {
+        pushNotificationsEnabled: true,
+        inAppNotificationsEnabled: true,
+      },
+    });
     mockGetState.mockReturnValue(registrationState(true, 'test-token'));
   });
 
@@ -56,8 +68,36 @@ describe('maybePromptPushPermissionAfterCliLogin', () => {
     expect(mockEmit).not.toHaveBeenCalled();
   });
 
-  it('does nothing when in-app, native, and push registration are all enabled', async () => {
+  it('does nothing when the device and Agent wallet channels are enabled', async () => {
     mockGetPushPermissionStatus.mockResolvedValue('granted');
+
+    await maybePromptPushPermissionAfterCliLogin();
+
+    expect(mockEmit).not.toHaveBeenCalled();
+  });
+
+  it('nudges on each eligible login when only the Agent wallet channels are off', async () => {
+    mockGetPushPermissionStatus.mockResolvedValue('granted');
+    mockGetPreferences.mockResolvedValue({
+      agenticCli: {
+        pushNotificationsEnabled: false,
+        inAppNotificationsEnabled: false,
+      },
+      perps: {
+        pushNotificationsEnabled: true,
+        inAppNotificationsEnabled: true,
+      },
+    });
+
+    await maybePromptPushPermissionAfterCliLogin();
+    await maybePromptPushPermissionAfterCliLogin();
+
+    expect(mockEmit).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not mistake an unreadable channel preference for an opt-out', async () => {
+    mockGetPushPermissionStatus.mockResolvedValue('granted');
+    mockGetPreferences.mockRejectedValue(new Error('offline'));
 
     await maybePromptPushPermissionAfterCliLogin();
 

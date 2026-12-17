@@ -81,25 +81,19 @@ export const enableNotifications = async (
   );
 };
 
-/**
- * Checks whether the authenticated user storage already has notification preferences.
- * A missing AUS row is returned as `null` by the service.
- */
-export const hasNotificationPreferences = async () => {
+/** Returns the saved AUS preferences, or null if the wallet has no row yet. */
+export const getNotificationPreferences = async () => {
   assertIsFeatureEnabled();
-  const preferences = await Engine.controllerMessenger.call(
-    GET_NOTIFICATION_PREFERENCES_ACTION,
-  );
-  return preferences != null;
+  return Engine.controllerMessenger.call(GET_NOTIFICATION_PREFERENCES_ACTION);
 };
+
+export const hasNotificationPreferences = async () =>
+  (await getNotificationPreferences()) != null;
 
 export const setMarketingNotificationPreferencesEnabled = async (
   isEnabled: boolean,
 ) => {
-  assertIsFeatureEnabled();
-  const preferences = await Engine.controllerMessenger.call(
-    GET_NOTIFICATION_PREFERENCES_ACTION,
-  );
+  const preferences = await getNotificationPreferences();
 
   if (!preferences) {
     return;

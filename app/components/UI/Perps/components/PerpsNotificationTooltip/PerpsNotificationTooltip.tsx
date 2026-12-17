@@ -30,7 +30,7 @@ export interface PerpsNotificationTooltipProps {
  *
  * Shows when:
  * - User has never placed a successful perps order before
- * - Device registration or OS push permission is missing
+ * - Device push is not ready or both Perps notification channels are off
  * - A successful order was just placed
  */
 const PerpsNotificationTooltip = ({

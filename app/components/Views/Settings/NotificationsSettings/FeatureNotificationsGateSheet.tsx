@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   useFocusEffect,
   useNavigation,
@@ -24,10 +24,8 @@ import {
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
-import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
-import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
+import { useEnableFeatureNotifications } from './hooks/useEnableFeatureNotifications';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
-import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
 import {
   FEATURE_NOTIFICATIONS_GATE_COPY,
   type FeatureNotificationsGateFeature,
@@ -72,20 +70,14 @@ export const FeatureNotificationsGateSheet = () => {
   const basicFunctionalityEnabled = useSelector(
     (state: RootState) => state.settings.basicFunctionalityEnabled,
   );
-  const { enableNotifications } = useEnableNotifications({
-    pushPromptMode: 'dialog-or-settings',
-    throwOnError: true,
-  });
-  const promptOsPushPermission = usePromptOsPushPermission();
-  const { refetch, updatePreferencesSection } =
-    useNotificationStoragePreferences();
+  const { enableFeatureNotifications, isEnabling } =
+    useEnableFeatureNotifications(feature);
   const { isMasterEnabled, isPushEnabled, isInAppEnabled } =
     useFeatureNotificationsStatus(feature);
 
   const isGateSatisfied = isMasterEnabled && (isPushEnabled || isInAppEnabled);
 
   const sheetRef = useRef<BottomSheetRef>(null);
-  const [isEnabling, setIsEnabling] = useState(false);
 
   useEffect(() => {
     sheetRef.current?.onOpenBottomSheet();
@@ -131,34 +123,8 @@ export const FeatureNotificationsGateSheet = () => {
       return;
     }
 
-    setIsEnabling(true);
     try {
-      if (!isMasterEnabled) {
-        await enableNotifications();
-      } else {
-        await promptOsPushPermission();
-      }
-
-      const { data: refreshedPreferences } = await refetch();
-      const refreshedFeaturePreferences = refreshedPreferences?.[feature];
-
-      if (!refreshedFeaturePreferences) {
-        throw new Error(
-          `No notification preferences found after enabling ${feature}`,
-        );
-      }
-
-      if (
-        !refreshedFeaturePreferences.pushNotificationsEnabled ||
-        !refreshedFeaturePreferences.inAppNotificationsEnabled
-      ) {
-        await updatePreferencesSection(feature, (section) => ({
-          ...section,
-          pushNotificationsEnabled: true,
-          inAppNotificationsEnabled: true,
-        }));
-      }
-
+      await enableFeatureNotifications();
       sheetRef.current?.onCloseBottomSheet();
     } catch (error) {
       Logger.error(error instanceof Error ? error : new Error(String(error)), {
@@ -167,19 +133,13 @@ export const FeatureNotificationsGateSheet = () => {
         feature,
       });
       showEnableErrorToast();
-    } finally {
-      setIsEnabling(false);
     }
   }, [
-    enableNotifications,
+    enableFeatureNotifications,
     basicFunctionalityEnabled,
     feature,
-    isMasterEnabled,
     navigation,
-    promptOsPushPermission,
-    refetch,
     showEnableErrorToast,
-    updatePreferencesSection,
   ]);
 
   return (

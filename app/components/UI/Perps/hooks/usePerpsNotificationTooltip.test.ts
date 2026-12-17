@@ -5,6 +5,11 @@ import Engine from '../../../../core/Engine';
 import { act, waitFor } from '@testing-library/react-native';
 import { isPushPermissionGranted } from '../../../../util/notifications/services/NotificationService';
 
+const mockGetPreferences = jest.fn();
+jest.mock('../../../../actions/notification/helpers', () => ({
+  getNotificationPreferences: () => mockGetPreferences(),
+}));
+
 jest.mock(
   '../../../../util/notifications/services/NotificationService',
   () => ({
@@ -37,6 +42,12 @@ describe('usePerpsNotificationTooltip', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(isPushPermissionGranted).mockResolvedValue(true);
+    mockGetPreferences.mockResolvedValue({
+      perps: {
+        pushNotificationsEnabled: true,
+        inAppNotificationsEnabled: true,
+      },
+    });
   });
 
   const setupHook = (
@@ -77,13 +88,47 @@ describe('usePerpsNotificationTooltip', () => {
     expect(result.current.isVisible).toBe(false);
   });
 
-  it('skips the nudge when registration and live permission are both present', async () => {
+  it('skips the nudge when device push and Perps channels are enabled', async () => {
     const { result } = setupHook(true, false);
 
     await waitFor(() => expect(result.current.isCheckingPush).toBe(false));
 
     expect(result.current.shouldShowTooltip).toBe(false);
     expect(result.current.isVisible).toBe(false);
+  });
+
+  it('nudges on the first order when both Perps channels are off on a ready device', async () => {
+    mockGetPreferences.mockResolvedValue({
+      perps: {
+        pushNotificationsEnabled: false,
+        inAppNotificationsEnabled: false,
+      },
+      agenticCli: {
+        pushNotificationsEnabled: true,
+        inAppNotificationsEnabled: true,
+      },
+    });
+
+    const { result } = setupHook(true, false);
+
+    await waitFor(() => expect(result.current.shouldShowTooltip).toBe(true));
+  });
+
+  it('does not check preferences after the first order has been consumed', () => {
+    const { result } = setupHook(true, true);
+
+    expect(result.current.shouldShowTooltip).toBe(false);
+    expect(isPushPermissionGranted).not.toHaveBeenCalled();
+    expect(mockGetPreferences).not.toHaveBeenCalled();
+  });
+
+  it('finishes the eligibility check without prompting if reading preferences fails', async () => {
+    mockGetPreferences.mockRejectedValueOnce(new Error('offline'));
+
+    const { result } = setupHook(true, false);
+
+    await waitFor(() => expect(result.current.isCheckingPush).toBe(false));
+    expect(result.current.shouldShowTooltip).toBe(false);
   });
 
   it('nudges after permission was revoked even with a cached token', async () => {

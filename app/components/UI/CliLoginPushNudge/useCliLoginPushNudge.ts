@@ -2,17 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { strings } from '../../../../locales/i18n';
 import { isNotificationsFeatureEnabled } from '../../../util/notifications/constants';
-import { useEnableNotifications } from '../../../util/notifications/hooks/useNotifications';
+import { useEnableFeatureNotifications } from '../../Views/Settings/NotificationsSettings/hooks/useEnableFeatureNotifications';
 import { subscribeCliLoginPushNudge } from '../../../core/AgenticCli/cliLoginPushNudgeSignal';
 import logger from '../../../core/SDKConnectV2/services/logger';
 
 /**
  * Drives the post-CLI-login push-permission bottom sheet (MMAI-925). Subscribes
  * to the module-level nudge signal to become visible after a successful login.
- * On "Enable notifications": delegates to the shared non-blocking notification
- * orchestrator (`dialog-or-settings`), enabling MetaMask in-app notifications
- * regardless of OS permission outcome while prompting OS permission / Settings
- * when needed.
+ * Confirming enables both Agent wallet channels, even when OS push is denied.
  */
 export function useCliLoginPushNudge(): {
   isVisible: boolean;
@@ -21,10 +18,8 @@ export function useCliLoginPushNudge(): {
   onClose: (hasPendingAction?: boolean) => void;
 } {
   const [isVisible, setIsVisible] = useState(false);
-  const { enableNotifications } = useEnableNotifications({
-    pushPromptMode: 'dialog-or-settings',
-    throwOnError: true,
-  });
+  const { enableFeatureNotifications } =
+    useEnableFeatureNotifications('agenticCli');
   const inFlightRef = useRef(false);
 
   const onYes = useCallback(async () => {
@@ -34,7 +29,7 @@ export function useCliLoginPushNudge(): {
     }
     inFlightRef.current = true;
     try {
-      await enableNotifications();
+      await enableFeatureNotifications();
     } catch (error) {
       logger.warn('Failed to run CLI login push permission flow', error);
       Alert.alert(
@@ -44,7 +39,7 @@ export function useCliLoginPushNudge(): {
     } finally {
       inFlightRef.current = false;
     }
-  }, [enableNotifications]);
+  }, [enableFeatureNotifications]);
 
   const onNotNow = useCallback(() => {
     setIsVisible(false);
@@ -63,10 +58,9 @@ export function useCliLoginPushNudge(): {
   useEffect(
     () =>
       subscribeCliLoginPushNudge(() => {
-        if (!isNotificationsFeatureEnabled()) {
+        if (!isNotificationsFeatureEnabled() || inFlightRef.current) {
           return;
         }
-        inFlightRef.current = false;
         setIsVisible(true);
       }),
     [],

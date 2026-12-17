@@ -14,6 +14,7 @@ import {
 } from '../../../../../tests/component-view/platform';
 import { buildNotificationsState } from '../../../../../tests/component-view/presets/notifications';
 import { AuthorizationStatus } from '@notifee/react-native';
+import type { NotificationPreferences } from '@metamask/authenticated-user-storage';
 import {
   mockAppResume,
   mockOpenSystemSettings,
@@ -30,6 +31,9 @@ import { strings } from '../../../../../locales/i18n';
 import NotificationSettingsSection from './NotificationSettingsSection';
 import { createNotificationsSettingsDeeplinkIntent } from '../../../../core/DeeplinkManager/handlers/intent/handleNotificationsSettingsUrl';
 import NotificationService from '../../../../util/notifications/services/NotificationService';
+import { CliLoginPushNudgeListener } from '../../../UI/CliLoginPushNudge';
+import { emitCliLoginPushNudge } from '../../../../core/AgenticCli/cliLoginPushNudgeSignal';
+import PerpsNotificationBottomSheet from '../../../UI/Perps/components/PerpsNotificationBottomSheet';
 
 const MOCK_NOTIFICATION_PREFERENCES = {
   walletActivity: {
@@ -120,7 +124,10 @@ function renderSettingsWithSectionRoute(
 }
 
 describeForPlatforms('Notifications settings (toggles + visibility)', () => {
+  let savedPreferences: NotificationPreferences;
+
   beforeEach(() => {
+    savedPreferences = MOCK_NOTIFICATION_PREFERENCES;
     setPushPermissionStatus(AuthorizationStatus.AUTHORIZED);
 
     const controllerMessengerCall = Engine.controllerMessenger.call.bind(
@@ -132,7 +139,12 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
       ...args: unknown[]
     ) => {
       if (action === GET_NOTIFICATION_PREFERENCES_ACTION) {
-        return Promise.resolve(MOCK_NOTIFICATION_PREFERENCES);
+        return Promise.resolve(savedPreferences);
+      }
+      if (
+        action === 'AuthenticatedUserStorageService:putNotificationPreferences'
+      ) {
+        return Promise.resolve();
       }
 
       return controllerMessengerCall(action, ...args);
@@ -140,12 +152,78 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
 
     jest
       .spyOn(Engine.controllerMessenger, 'call')
+      .mockClear()
       .mockImplementation(mockControllerMessengerCall);
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
   });
+
+  it.each(['perps', 'agenticCli'] as const)(
+    'enables only the requested %s channels when the user declines device Settings',
+    async (feature) => {
+      const off = {
+        pushNotificationsEnabled: false,
+        inAppNotificationsEnabled: false,
+      };
+      savedPreferences = {
+        ...MOCK_NOTIFICATION_PREFERENCES,
+        perps: {
+          ...off,
+          watchlistMarkets: { hyperliquid: { mainnet: ['ETH'], testnet: [] } },
+        },
+        agenticCli: off,
+      };
+      setPushPermissionStatus(AuthorizationStatus.DENIED);
+      const settings = jest
+        .spyOn(NotificationService, 'requestPushNotificationsPermission')
+        .mockResolvedValue(false);
+      const PerpsSheet = () => (
+        <PerpsNotificationBottomSheet isVisible onClose={jest.fn()} />
+      );
+      const { getByText } = renderComponentViewScreen(
+        feature === 'perps' ? PerpsSheet : CliLoginPushNudgeListener,
+        { name: 'FeatureNotificationNudge' },
+        {
+          state: {
+            ...buildNotificationsState(),
+            onboarding: { pushNotificationOsPromptRequested: true },
+          },
+        },
+      );
+      if (feature === 'agenticCli') {
+        act(() => emitCliLoginPushNudge());
+      }
+      expect(hasFetchedNotificationPreferences()).toBe(false);
+
+      fireEvent.press(
+        getByText(
+          strings(
+            feature === 'perps'
+              ? 'perps.tooltips.notifications.turn_on_button'
+              : 'sdk_connect_v2.push_nudge.turn_on_button',
+          ),
+        ),
+      );
+
+      await waitFor(() => {
+        expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+          'AuthenticatedUserStorageService:putNotificationPreferences',
+          {
+            ...savedPreferences,
+            [feature]: {
+              ...savedPreferences[feature],
+              inAppNotificationsEnabled: true,
+              pushNotificationsEnabled: true,
+            },
+          },
+          'mobile',
+        );
+      });
+      expect(settings).toHaveBeenCalledTimes(1);
+    },
+  );
 
   describe.each([true, false])(
     'price alert permissions with master enabled: %s',

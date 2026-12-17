@@ -1,7 +1,7 @@
 import { Alert } from 'react-native';
 import { renderHook, act } from '@testing-library/react-native';
 import { useCliLoginPushNudge } from './useCliLoginPushNudge';
-import { useEnableNotifications } from '../../../util/notifications/hooks/useNotifications';
+import { useEnableFeatureNotifications } from '../../Views/Settings/NotificationsSettings/hooks/useEnableFeatureNotifications';
 import {
   emitCliLoginPushNudge,
   __resetCliLoginPushNudgeListenersForTests,
@@ -14,11 +14,14 @@ jest.mock('../../../util/notifications/constants', () => ({
   isNotificationsFeatureEnabled: () => mockIsNotificationsFeatureEnabled(),
 }));
 
-jest.mock('../../../util/notifications/hooks/useNotifications', () => ({
-  useEnableNotifications: jest.fn(() => ({
-    enableNotifications: mockEnableNotifications,
-  })),
-}));
+jest.mock(
+  '../../Views/Settings/NotificationsSettings/hooks/useEnableFeatureNotifications',
+  () => ({
+    useEnableFeatureNotifications: jest.fn(() => ({
+      enableFeatureNotifications: mockEnableNotifications,
+    })),
+  }),
+);
 
 jest.mock('../../../core/SDKConnectV2/services/logger', () => ({
   __esModule: true,
@@ -46,13 +49,10 @@ describe('useCliLoginPushNudge', () => {
     jest.restoreAllMocks();
   });
 
-  it('configures useEnableNotifications with dialog-or-settings and throwOnError', () => {
+  it('targets the Agent wallet preference section', () => {
     renderNudge();
 
-    expect(useEnableNotifications).toHaveBeenCalledWith({
-      pushPromptMode: 'dialog-or-settings',
-      throwOnError: true,
-    });
+    expect(useEnableFeatureNotifications).toHaveBeenCalledWith('agenticCli');
   });
 
   it('is hidden initially', () => {
@@ -106,6 +106,7 @@ describe('useCliLoginPushNudge', () => {
     let firstPromise: Promise<void> | undefined;
     act(() => {
       firstPromise = result.current.onYes();
+      emitCliLoginPushNudge();
       void result.current.onYes();
     });
 
@@ -164,5 +165,6 @@ describe('useCliLoginPushNudge', () => {
       result.current.onClose(false);
     });
     expect(result.current.isVisible).toBe(false);
+    expect(mockEnableNotifications).not.toHaveBeenCalled();
   });
 });
