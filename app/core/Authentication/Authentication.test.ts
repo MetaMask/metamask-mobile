@@ -5649,21 +5649,21 @@ describe('Authentication', () => {
         }),
       } as unknown as ReduxStore);
 
-      // Call unlockWallet.
-      await Authentication.unlockWallet();
+      const outcome = await Authentication.unlockWallet();
 
-      // Verify that it navigates to the onboarding flow.
+      expect(outcome).toBe('redirected');
       expect(mockReset).toHaveBeenCalledWith({
         routes: [{ name: Routes.ONBOARDING.ROOT_NAV }],
       });
     });
 
     it('leaves the current route in place when navigationBehavior is preserve', async () => {
-      await Authentication.unlockWallet({
+      const outcome = await Authentication.unlockWallet({
         password: passwordToUse,
         navigationBehavior: 'preserve',
       });
 
+      expect(outcome).toBe('unlocked');
       expect(mockDispatch).toHaveBeenCalledWith(setExistingUser(true));
       expect(mockNavigateToPostUnlockHome).not.toHaveBeenCalled();
       expect(mockReset).not.toHaveBeenCalled();
@@ -5697,9 +5697,11 @@ describe('Authentication', () => {
     });
 
     it('navigates to the post-unlock home destination when a password is provided', async () => {
-      // Call unlockWallet with a password.
-      await Authentication.unlockWallet({ password: passwordToUse });
+      const outcome = await Authentication.unlockWallet({
+        password: passwordToUse,
+      });
 
+      expect(outcome).toBe('unlocked');
       expect(mockNavigateToPostUnlockHome).toHaveBeenCalledTimes(1);
     });
 
@@ -7044,7 +7046,7 @@ describe('Authentication', () => {
 
   describe('tryBiometricUnlock', () => {
     let checkIsSeedlessPasswordOutdatedSpy: jest.SpyInstance;
-    let unlockWalletSpy: jest.SpyInstance;
+    let unlockWalletSpy: jest.SpiedFunction<typeof Authentication.unlockWallet>;
     let storeSpy: jest.SpyInstance;
 
     beforeEach(() => {
@@ -7055,7 +7057,7 @@ describe('Authentication', () => {
         .mockResolvedValue(false);
       unlockWalletSpy = jest
         .spyOn(Authentication, 'unlockWallet')
-        .mockResolvedValue(undefined);
+        .mockResolvedValue('unlocked');
       storeSpy = jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
         getState: () => ({
           security: { allowLoginWithRememberMe: false },
@@ -7102,8 +7104,9 @@ describe('Authentication', () => {
     });
 
     it('unlocks the wallet when the seedless password is current', async () => {
-      await Authentication.tryBiometricUnlock();
+      const outcome = await Authentication.tryBiometricUnlock();
 
+      expect(outcome).toBe('unlocked');
       expect(unlockWalletSpy).toHaveBeenCalledWith();
       expect(mockReset).not.toHaveBeenCalled();
     });
@@ -7124,8 +7127,9 @@ describe('Authentication', () => {
     it('resets to the rehydrate screen without unlocking when the seedless password is outdated', async () => {
       checkIsSeedlessPasswordOutdatedSpy.mockResolvedValue(true);
 
-      await Authentication.tryBiometricUnlock();
+      const outcome = await Authentication.tryBiometricUnlock();
 
+      expect(outcome).toBe('redirected');
       expect(mockReset).toHaveBeenCalledWith({
         routes: [
           {
@@ -7140,10 +7144,11 @@ describe('Authentication', () => {
     it('resets to the rehydrate screen without unlocking when resume finds an outdated seedless password', async () => {
       checkIsSeedlessPasswordOutdatedSpy.mockResolvedValue(true);
 
-      await Authentication.tryBiometricUnlock({
+      const outcome = await Authentication.tryBiometricUnlock({
         navigationBehavior: 'preserve',
       });
 
+      expect(outcome).toBe('redirected');
       expect(mockReset).toHaveBeenCalledWith({
         routes: [
           {

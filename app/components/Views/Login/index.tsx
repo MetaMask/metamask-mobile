@@ -407,7 +407,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
               : { password, handBackAt },
           );
           const unlocked =
-            unlockOutcome !== 'no_credentials' &&
+            unlockOutcome === 'unlocked' &&
             Engine.context.KeyringController.isUnlocked();
           if (resumeOverlay && unlocked) {
             dismissResumeOverlay();
@@ -440,6 +440,8 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
           unlockType: UNLOCK_TYPE.PASSWORD,
           saveOnboardingEvent,
         });
+      } else {
+        cancelUnlockTraces(unlockTraceTokens);
       }
     } catch (loginErr) {
       cancelUnlockTraces(unlockTraceTokens);
@@ -488,7 +490,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
             resumeOverlay ? { navigationBehavior: 'preserve' } : undefined,
           );
           const unlocked =
-            unlockOutcome !== 'no_credentials' &&
+            unlockOutcome === 'unlocked' &&
             Engine.context.KeyringController.isUnlocked();
           if (resumeOverlay && unlocked) {
             dismissResumeOverlay();
@@ -501,6 +503,8 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
           unlockType: UNLOCK_TYPE.BIOMETRIC,
           saveOnboardingEvent,
         });
+      } else {
+        cancelUnlockTraces(unlockTraceTokens);
       }
     } catch (loginerror) {
       cancelUnlockTraces(unlockTraceTokens);

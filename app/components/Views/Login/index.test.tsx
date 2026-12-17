@@ -46,6 +46,7 @@ import { trackVaultCorruption } from '../../../util/analytics/vaultCorruptionTra
 import { downloadStateLogs } from '../../../util/logs';
 import { getVaultFromBackup } from '../../../core/BackupVault';
 import { parseVaultValue } from '../../../util/validators';
+import type Authentication from '../../../core/Authentication';
 import { AuthCapabilities } from '../../../core/Authentication/types';
 import { IconName } from '@metamask/design-system-react-native';
 import Logger from '../../../util/Logger';
@@ -73,7 +74,9 @@ const mockRoute = jest.fn().mockReturnValue({
 
 const mockGetAuthType = jest.fn();
 const mockComponentAuthenticationType = jest.fn();
-const mockUnlockWallet = jest.fn();
+const mockUnlockWallet: jest.MockedFunction<
+  typeof Authentication.unlockWallet
+> = jest.fn();
 const mockLockApp = jest.fn();
 const mockReauthenticate = jest.fn();
 const mockRevealSRP = jest.fn();
@@ -396,7 +399,7 @@ describe('Login', () => {
 
     BackHandler.addEventListener = mockBackHandlerAddEventListener;
 
-    mockUnlockWallet.mockResolvedValue(true);
+    mockUnlockWallet.mockReset().mockResolvedValue('unlocked');
     (passwordRequirementsMet as jest.Mock).mockReturnValue(true);
     mockComponentAuthenticationType.mockResolvedValue({
       currentAuthType: 'password',
@@ -703,14 +706,14 @@ describe('Login', () => {
     });
 
     it('authenticates with biometrics and navigates to home', async () => {
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
       (StorageWrapper.getItem as jest.Mock).mockReturnValueOnce(null);
       (passcodeType as jest.Mock).mockReturnValueOnce('device_passcode');
       mockGetAuthType.mockResolvedValueOnce({
         currentAuthType: AUTHENTICATION_TYPE.PASSCODE,
         availableBiometryType: 'TouchID',
       });
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
 
       const { getByTestId } = renderWithProvider(<Login />);
 
@@ -839,7 +842,7 @@ describe('Login', () => {
         .mocked(Engine.context.KeyringController.isUnlocked)
         .mockReturnValue(true);
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
 
       await submitPassword();
 
@@ -855,6 +858,7 @@ describe('Login', () => {
       expect(mockTrackAppUnlocked).toHaveBeenCalledWith(
         expect.objectContaining({ unlockType: 'password' }),
       );
+      expect(mockCancelUnlockTraces).not.toHaveBeenCalled();
     });
 
     it('dismisses Login after a biometric unlock and checks for a deeplink', async () => {
@@ -863,7 +867,7 @@ describe('Login', () => {
         .mocked(Engine.context.KeyringController.isUnlocked)
         .mockReturnValue(true);
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
       const { getByTestId } = renderWithProvider(<Login />);
       await waitForDeviceAuthIcon();
 
@@ -883,18 +887,24 @@ describe('Login', () => {
       expect(mockTrackAppUnlocked).toHaveBeenCalledWith(
         expect.objectContaining({ unlockType: 'biometric' }),
       );
+      expect(mockCancelUnlockTraces).not.toHaveBeenCalled();
     });
 
     const unsuccessfulUnlocks = [
       {
         reason: 'the keyring stays locked',
         isUnlocked: false,
-        outcome: undefined,
+        outcome: 'unlocked',
       },
       {
         reason: 'there are no credentials',
         isUnlocked: true,
         outcome: 'no_credentials',
+      },
+      {
+        reason: 'authentication redirects',
+        isUnlocked: true,
+        outcome: 'redirected',
       },
     ] as const;
 
@@ -914,6 +924,9 @@ describe('Login', () => {
           checkForDeeplink(),
         );
         expect(mockTrackAppUnlocked).not.toHaveBeenCalled();
+        expect(mockCancelUnlockTraces).toHaveBeenCalledWith(
+          UNLOCK_TRACE_TOKENS,
+        );
       },
     );
 
@@ -939,6 +952,9 @@ describe('Login', () => {
           checkForDeeplink(),
         );
         expect(mockTrackAppUnlocked).not.toHaveBeenCalled();
+        expect(mockCancelUnlockTraces).toHaveBeenCalledWith(
+          UNLOCK_TRACE_TOKENS,
+        );
       },
     );
 
@@ -1020,7 +1036,7 @@ describe('Login', () => {
       // Isolate auth mocks so previous tests cannot leave stale implementations
       // (e.g. mockRejectedValue or mockResolvedValueOnce from other describe blocks).
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
       mockGetAuthType.mockReset();
       mockGetAuthType.mockResolvedValue({
         currentAuthType: 'password',
@@ -1483,18 +1499,18 @@ describe('Login', () => {
       (StorageWrapper.getItem as jest.Mock).mockReset();
 
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
     });
 
     it('authenticates with biometrics successfully', async () => {
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
       (StorageWrapper.getItem as jest.Mock).mockReturnValueOnce(null);
       (passcodeType as jest.Mock).mockReturnValueOnce('device_passcode');
       mockGetAuthType.mockResolvedValueOnce({
         currentAuthType: AUTHENTICATION_TYPE.PASSCODE,
         availableBiometryType: 'TouchID',
       });
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
 
       const { getByTestId } = renderWithProvider(<Login />);
       await waitForDeviceAuthIcon();
@@ -1780,7 +1796,7 @@ describe('Login', () => {
         params: { locked: false, oauthLoginSuccess: false },
       });
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
       mockGetAuthType.mockReset();
       mockGetAuthType.mockResolvedValue({
         currentAuthType: 'password',
@@ -2369,7 +2385,7 @@ describe('Login', () => {
         currentAuthType: AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION,
         availableBiometryType: 'TouchID',
       });
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
 
       const { getByTestId } = renderWithProvider(<Login />);
 

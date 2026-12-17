@@ -75,7 +75,7 @@ const mockSetLocked = Engine.context.KeyringController.setLocked as jest.Mock;
 const mockIsUnlocked = Engine.context.KeyringController.isUnlocked as jest.Mock;
 const mockClearRequests = Engine.context.ApprovalController
   .clearRequests as jest.Mock;
-const mockTryBiometricUnlock = Authentication.tryBiometricUnlock as jest.Mock;
+const mockTryBiometricUnlock = jest.mocked(Authentication.tryBiometricUnlock);
 const mockGetInstance = SecureKeychain.getInstance as jest.Mock;
 const mockHidePrivacyCover = jest.fn();
 
@@ -147,6 +147,7 @@ describe('AppLockService', () => {
     mockSetLocked.mockResolvedValue(undefined);
     mockTryBiometricUnlock.mockImplementation(async () => {
       mockIsUnlocked.mockReturnValue(true);
+      return 'unlocked';
     });
     currentTime = START_TIME;
     nowSpy = jest.spyOn(Date, 'now').mockReturnValue(currentTime);
@@ -381,20 +382,23 @@ describe('AppLockService', () => {
       expectPrivacyCoverDismissed();
     });
 
-    it('rejects pending approvals when biometric unlock leaves the vault locked', async () => {
-      mockTryBiometricUnlock.mockResolvedValue(undefined);
-      emitAppState('background');
-      await settle();
+    it.each(['redirected', 'unlocked'] as const)(
+      'rejects pending approvals without showing Login when unlock returns %s but the vault is locked',
+      async (outcome) => {
+        mockTryBiometricUnlock.mockResolvedValue(outcome);
+        emitAppState('background');
+        await settle();
 
-      emitAppState('active');
-      await settle();
+        emitAppState('active');
+        await settle();
 
-      expect(mockClearRequests).toHaveBeenCalledWith(
-        providerErrors.userRejectedRequest(),
-      );
-      expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockReset).not.toHaveBeenCalled();
-    });
+        expect(mockClearRequests).toHaveBeenCalledWith(
+          providerErrors.userRejectedRequest(),
+        );
+        expect(mockNavigate).not.toHaveBeenCalled();
+        expect(mockReset).not.toHaveBeenCalled();
+      },
+    );
 
     it('does not present another Login when it is already showing', async () => {
       mockGetCurrentRoute.mockReturnValue({ name: Routes.ONBOARDING.LOGIN });
@@ -415,10 +419,10 @@ describe('AppLockService', () => {
       let resolveUnlock: () => void = () => undefined;
       mockTryBiometricUnlock.mockImplementation(
         () =>
-          new Promise<void>((resolve) => {
+          new Promise<'unlocked'>((resolve) => {
             resolveUnlock = () => {
               mockIsUnlocked.mockReturnValue(true);
-              resolve();
+              resolve('unlocked');
             };
           }),
       );
@@ -651,8 +655,8 @@ describe('AppLockService', () => {
       lockKeyringOnSetLocked();
       mockTryBiometricUnlock.mockImplementation(
         () =>
-          new Promise<void>((resolve, reject) => {
-            resolveUnlock = resolve;
+          new Promise<'unlocked'>((resolve, reject) => {
+            resolveUnlock = () => resolve('unlocked');
             rejectUnlock = reject;
           }),
       );
@@ -722,7 +726,7 @@ describe('AppLockService', () => {
       expect(mockHidePrivacyCover).not.toHaveBeenCalled();
 
       // The wallet is still locked when the user comes back.
-      mockTryBiometricUnlock.mockResolvedValue(undefined);
+      mockTryBiometricUnlock.mockResolvedValue('unlocked');
       emitAppState('active');
       await settle();
 
