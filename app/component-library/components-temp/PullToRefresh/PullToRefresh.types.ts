@@ -26,6 +26,8 @@ export interface PullToRefreshScrollProps {
   scrollEventThrottle?: number;
   bounces?: boolean;
   overScrollMode?: ScrollViewProps['overScrollMode'];
+  onScrollBeginDrag?: ScrollViewProps['onScrollBeginDrag'];
+  onScrollEndDrag?: ScrollViewProps['onScrollEndDrag'];
   accessibilityActions?: ScrollViewProps['accessibilityActions'];
   accessibilityState?: ScrollViewProps['accessibilityState'];
   onAccessibilityAction?: ScrollViewProps['onAccessibilityAction'];

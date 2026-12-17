@@ -37,6 +37,7 @@ jest.mock('./usePullToRefreshFoxKillSwitch', () => ({
 }));
 import {
   getResistedPullDistance,
+  IOS_REFRESH_CONTROL_HEIGHT,
   RIVE_HEIGHT,
   RIVE_WIDTH,
 } from './pullToRefreshConstants';
@@ -83,6 +84,8 @@ interface MockPanGesture {
   onTouchesMove: jest.Mock;
   onUpdate: jest.Mock;
   onEnd: jest.Mock;
+  onTouchesUp: jest.Mock;
+  onTouchesCancelled: jest.Mock;
   onFinalize: jest.Mock;
 }
 
@@ -91,6 +94,8 @@ const mockGestureCallbacks: {
   onTouchesMove?: GestureCallback;
   onUpdate?: GestureCallback;
   onEnd?: GestureCallback;
+  onTouchesUp?: GestureCallback;
+  onTouchesCancelled?: GestureCallback;
 } = {};
 
 const mockPanGesture: MockPanGesture = {
@@ -110,6 +115,14 @@ const mockPanGesture: MockPanGesture = {
   }),
   onEnd: jest.fn((callback: GestureCallback) => {
     mockGestureCallbacks.onEnd = callback;
+    return mockPanGesture;
+  }),
+  onTouchesUp: jest.fn((callback: GestureCallback) => {
+    mockGestureCallbacks.onTouchesUp = callback;
+    return mockPanGesture;
+  }),
+  onTouchesCancelled: jest.fn((callback: GestureCallback) => {
+    mockGestureCallbacks.onTouchesCancelled = callback;
     return mockPanGesture;
   }),
   onFinalize: jest.fn(() => mockPanGesture),
@@ -226,6 +239,8 @@ describe('PullToRefresh', () => {
     mockGestureCallbacks.onTouchesMove = undefined;
     mockGestureCallbacks.onUpdate = undefined;
     mockGestureCallbacks.onEnd = undefined;
+    mockGestureCallbacks.onTouchesUp = undefined;
+    mockGestureCallbacks.onTouchesCancelled = undefined;
   });
 
   afterEach(() => {
@@ -239,177 +254,197 @@ describe('PullToRefresh', () => {
   });
 
   it('supports container-agnostic virtualized lists via render prop', async () => {
-    const onRefresh = jest.fn();
-    let capturedIsCustomActive = false;
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const onRefresh = jest.fn();
+      let capturedIsCustomActive = false;
 
-    const { getByTestId } = render(
-      <PullToRefresh refreshing={false} onRefresh={onRefresh}>
-        {({ scrollProps, refreshControl, isCustomGestureActive }) => {
-          capturedIsCustomActive = isCustomGestureActive;
-          return (
-            <FlatList
-              testID="pull-refresh-flat-list"
-              data={[{ id: '1' }]}
-              keyExtractor={(item) => item.id}
-              renderItem={() => <View testID="flat-list-item" />}
-              {...scrollProps}
-              refreshControl={refreshControl}
-            />
-          );
-        }}
-      </PullToRefresh>,
-    );
-
-    const flatList = getByTestId('pull-refresh-flat-list');
-    expect(capturedIsCustomActive).toBe(true);
-    expect(flatList.props.bounces).toBe(false);
-    expect(flatList.props.overScrollMode).toBe('never');
-    expect(flatList.props.scrollEventThrottle).toBe(16);
-
-    const stateManager = createStateManager();
-    await act(async () => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD),
-        stateManager,
-      );
-      mockGestureCallbacks.onEnd?.({ translationY: PULL_REFRESH_THRESHOLD });
-      await Promise.resolve();
-    });
-
-    expect(onRefresh).toHaveBeenCalledTimes(1);
-  });
-
-  it('omits scrollProps.onScroll and reads external scrollY shared value when provided', () => {
-    let externalScrollY!: SharedValue<number>;
-    let receivedOnScroll: unknown;
-
-    const ExternalScrollHarness = (): React.JSX.Element => {
-      const scrollY = useSharedValue(0);
-      externalScrollY = scrollY;
-
-      return (
-        <PullToRefresh
-          refreshing={false}
-          onRefresh={jest.fn()}
-          scrollY={scrollY}
-        >
-          {({ scrollProps, refreshControl }) => {
-            receivedOnScroll = scrollProps.onScroll;
+      const { getByTestId } = render(
+        <PullToRefresh refreshing={false} onRefresh={onRefresh}>
+          {({ scrollProps, refreshControl, isCustomGestureActive }) => {
+            capturedIsCustomActive = isCustomGestureActive;
             return (
               <FlatList
-                testID="external-scroll-list"
-                data={[]}
-                renderItem={() => null}
+                testID="pull-refresh-flat-list"
+                data={[{ id: '1' }]}
+                keyExtractor={(item) => item.id}
+                renderItem={() => <View testID="flat-list-item" />}
                 {...scrollProps}
                 refreshControl={refreshControl}
               />
             );
           }}
-        </PullToRefresh>
+        </PullToRefresh>,
       );
-    };
 
-    render(<ExternalScrollHarness />);
+      const flatList = getByTestId('pull-refresh-flat-list');
+      expect(capturedIsCustomActive).toBe(true);
+      expect(flatList.props.bounces).toBe(false);
+      expect(flatList.props.overScrollMode).toBe('never');
+      expect(flatList.props.scrollEventThrottle).toBe(16);
 
-    expect(receivedOnScroll).toBeUndefined();
+      const stateManager = createStateManager();
+      await act(async () => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD),
+          stateManager,
+        );
+        mockGestureCallbacks.onEnd?.({ translationY: PULL_REFRESH_THRESHOLD });
+        await Promise.resolve();
+      });
 
-    const scrolledStateManager = createStateManager();
-    act(() => {
-      externalScrollY.value = 120;
-      mockGestureCallbacks.onTouchesDown?.(
-        createTouchEvent(0),
-        scrolledStateManager,
-      );
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
-        scrolledStateManager,
-      );
-    });
-    expect(scrolledStateManager.activate).not.toHaveBeenCalled();
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+    } finally {
+      platform.restore();
+    }
+  });
 
-    const atTopStateManager = createStateManager();
-    act(() => {
-      externalScrollY.value = 0;
-      mockGestureCallbacks.onTouchesDown?.(
-        createTouchEvent(0),
-        atTopStateManager,
-      );
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
-        atTopStateManager,
-      );
-    });
-    expect(atTopStateManager.activate).toHaveBeenCalled();
+  it('omits scrollProps.onScroll and reads external scrollY shared value when provided', () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      let externalScrollY!: SharedValue<number>;
+      let receivedOnScroll: unknown;
+
+      const ExternalScrollHarness = (): React.JSX.Element => {
+        const scrollY = useSharedValue(0);
+        externalScrollY = scrollY;
+
+        return (
+          <PullToRefresh
+            refreshing={false}
+            onRefresh={jest.fn()}
+            scrollY={scrollY}
+          >
+            {({ scrollProps, refreshControl }) => {
+              receivedOnScroll = scrollProps.onScroll;
+              return (
+                <FlatList
+                  testID="external-scroll-list"
+                  data={[]}
+                  renderItem={() => null}
+                  {...scrollProps}
+                  refreshControl={refreshControl}
+                />
+              );
+            }}
+          </PullToRefresh>
+        );
+      };
+
+      render(<ExternalScrollHarness />);
+
+      expect(receivedOnScroll).toBeUndefined();
+
+      const scrolledStateManager = createStateManager();
+      act(() => {
+        externalScrollY.value = 120;
+        mockGestureCallbacks.onTouchesDown?.(
+          createTouchEvent(0),
+          scrolledStateManager,
+        );
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
+          scrolledStateManager,
+        );
+      });
+      expect(scrolledStateManager.activate).not.toHaveBeenCalled();
+
+      const atTopStateManager = createStateManager();
+      act(() => {
+        externalScrollY.value = 0;
+        mockGestureCallbacks.onTouchesDown?.(
+          createTouchEvent(0),
+          atTopStateManager,
+        );
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
+          atTopStateManager,
+        );
+      });
+      expect(atTopStateManager.activate).toHaveBeenCalled();
+    } finally {
+      platform.restore();
+    }
   });
 
   it('respects topScrollOffset for scrollables with negative top contentInset', () => {
-    const { getByTestId } = renderPullToRefreshScrollView({
-      topScrollOffset: -120,
-    });
-    const scrollView = getByTestId('pull-refresh-scroll-view');
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const { getByTestId } = renderPullToRefreshScrollView({
+        topScrollOffset: -120,
+      });
+      const scrollView = getByTestId('pull-refresh-scroll-view');
 
-    const atRestStateManager = createStateManager();
-    act(() => {
-      mockGestureCallbacks.onTouchesDown?.(
-        createTouchEvent(0),
-        atRestStateManager,
-      );
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
-        atRestStateManager,
-      );
-    });
-    expect(atRestStateManager.activate).toHaveBeenCalled();
+      const atRestStateManager = createStateManager();
+      act(() => {
+        mockGestureCallbacks.onTouchesDown?.(
+          createTouchEvent(0),
+          atRestStateManager,
+        );
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
+          atRestStateManager,
+        );
+      });
+      expect(atRestStateManager.activate).toHaveBeenCalled();
 
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: -100 } },
-    });
-    const scrolledDownStateManager = createStateManager();
-    act(() => {
-      mockGestureCallbacks.onTouchesDown?.(
-        createTouchEvent(0),
-        scrolledDownStateManager,
-      );
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
-        scrolledDownStateManager,
-      );
-    });
-    expect(scrolledDownStateManager.activate).not.toHaveBeenCalled();
+      fireEvent.scroll(scrollView, {
+        nativeEvent: { contentOffset: { y: -100 } },
+      });
+      const scrolledDownStateManager = createStateManager();
+      act(() => {
+        mockGestureCallbacks.onTouchesDown?.(
+          createTouchEvent(0),
+          scrolledDownStateManager,
+        );
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
+          scrolledDownStateManager,
+        );
+      });
+      expect(scrolledDownStateManager.activate).not.toHaveBeenCalled();
+    } finally {
+      platform.restore();
+    }
   });
 
   it('updates the top scroll baseline when the inset changes after mount', () => {
-    const onRefresh = jest.fn();
-    const { rerender } = renderPullToRefreshScrollView({
-      onRefresh,
-      topScrollOffset: 0,
-    });
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const onRefresh = jest.fn();
+      const { rerender } = renderPullToRefreshScrollView({
+        onRefresh,
+        topScrollOffset: 0,
+      });
 
-    act(() => {
-      rerender(
-        <PullToRefreshScrollView
-          refreshing={false}
-          onRefresh={onRefresh}
-          topScrollOffset={-120}
-          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
-        >
-          <View testID="pull-refresh-content" />
-        </PullToRefreshScrollView>,
-      );
-    });
+      act(() => {
+        rerender(
+          <PullToRefreshScrollView
+            refreshing={false}
+            onRefresh={onRefresh}
+            topScrollOffset={-120}
+            scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+          >
+            <View testID="pull-refresh-content" />
+          </PullToRefreshScrollView>,
+        );
+      });
 
-    const stateManager = createStateManager();
-    act(() => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
-        stateManager,
-      );
-    });
+      const stateManager = createStateManager();
+      act(() => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
+          stateManager,
+        );
+      });
 
-    expect(stateManager.activate).toHaveBeenCalled();
-    expect(stateManager.fail).not.toHaveBeenCalled();
+      expect(stateManager.activate).toHaveBeenCalled();
+      expect(stateManager.fail).not.toHaveBeenCalled();
+    } finally {
+      platform.restore();
+    }
   });
 
   it('unmounts Rive and disables custom gesture when isActive is false', () => {
@@ -477,19 +512,24 @@ describe('PullToRefresh', () => {
   });
 
   it('adds an accessibility action for the custom gesture', () => {
-    const { getByTestId } = renderPullToRefreshScrollView();
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const { getByTestId } = renderPullToRefreshScrollView();
 
-    expect(getByTestId('pull-refresh-scroll-view').props.bounces).toBe(false);
-    expect(getByTestId('pull-refresh-scroll-view').props.overScrollMode).toBe(
-      'never',
-    );
-    expect(
-      getByTestId('pull-refresh-scroll-view').props.accessibilityActions,
-    ).toEqual(expect.arrayContaining([{ name: 'activate' }]));
+      expect(getByTestId('pull-refresh-scroll-view').props.bounces).toBe(false);
+      expect(getByTestId('pull-refresh-scroll-view').props.overScrollMode).toBe(
+        'never',
+      );
+      expect(
+        getByTestId('pull-refresh-scroll-view').props.accessibilityActions,
+      ).toEqual(expect.arrayContaining([{ name: 'activate' }]));
+    } finally {
+      platform.restore();
+    }
   });
 
   it.each(['binding', 'inactive'] as const)(
-    'prevents iOS bounce while the native control is disabled and Rive is %s',
+    'preserves iOS bounce while the native control is disabled and Rive is %s',
     (phase) => {
       const platform = jest.replaceProperty(Platform, 'OS', 'ios');
       try {
@@ -505,7 +545,7 @@ describe('PullToRefresh', () => {
         });
 
         const scroll = getByTestId('pull-refresh-scroll-view');
-        expect(scroll.props.bounces).toBe(false);
+        expect(scroll.props.bounces).toBe(true);
         expect(scroll.props.refreshControl.props.onRefresh).toBeUndefined();
       } finally {
         platform.restore();
@@ -514,49 +554,59 @@ describe('PullToRefresh', () => {
   );
 
   it('keeps the Rive animation in a bounded slot below the header inset', () => {
-    const { getByTestId } = renderPullToRefreshScrollView({
-      indicatorTopInset: 72,
-      indicatorBottomInset: 16,
-    });
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const { getByTestId } = renderPullToRefreshScrollView({
+        indicatorTopInset: 72,
+        indicatorBottomInset: 16,
+      });
 
-    expect(
-      StyleSheet.flatten(
-        getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
-      ),
-    ).toEqual(
-      expect.objectContaining({
-        top: 72,
-        height: PULL_REFRESH_THRESHOLD + 16,
-        justifyContent: 'center',
-        overflow: 'hidden',
-      }),
-    );
-    expect(
-      StyleSheet.flatten(getByTestId(PullToRefreshTestIds.RIVE).props.style),
-    ).toEqual(
-      expect.objectContaining({
-        height: RIVE_HEIGHT,
-        width: RIVE_WIDTH,
-      }),
-    );
+      expect(
+        StyleSheet.flatten(
+          getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          top: 72,
+          height: PULL_REFRESH_THRESHOLD + 16,
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }),
+      );
+      expect(
+        StyleSheet.flatten(getByTestId(PullToRefreshTestIds.RIVE).props.style),
+      ).toEqual(
+        expect.objectContaining({
+          height: RIVE_HEIGHT,
+          width: RIVE_WIDTH,
+        }),
+      );
+    } finally {
+      platform.restore();
+    }
   });
 
   it('matches the homepage 96px slot height when indicatorBottomInset is 0', () => {
-    const { getByTestId } = renderPullToRefreshScrollView({
-      indicatorTopInset: 0,
-      indicatorBottomInset: 0,
-    });
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const { getByTestId } = renderPullToRefreshScrollView({
+        indicatorTopInset: 0,
+        indicatorBottomInset: 0,
+      });
 
-    expect(
-      StyleSheet.flatten(
-        getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
-      ),
-    ).toEqual(
-      expect.objectContaining({
-        top: 0,
-        height: PULL_REFRESH_THRESHOLD + 16,
-      }),
-    );
+      expect(
+        StyleSheet.flatten(
+          getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          top: 0,
+          height: PULL_REFRESH_THRESHOLD + 16,
+        }),
+      );
+    } finally {
+      platform.restore();
+    }
   });
 
   it('commits refresh from the accessibility activate action', async () => {
@@ -736,291 +786,325 @@ describe('PullToRefresh', () => {
     expect(announce).not.toHaveBeenCalledWith(strings('common.updated'));
   });
 
-  it('writes pull progress during an active gesture', async () => {
-    renderPullToRefreshScrollView();
+  describe('Android pan-gesture pull-to-refresh', () => {
+    let platform: ReturnType<typeof jest.replaceProperty>;
 
-    const stateManager = createStateManager();
-    await act(async () => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
-        stateManager,
-      );
-      mockGestureCallbacks.onUpdate?.({
-        translationY: PULL_REFRESH_THRESHOLD / 2,
+    beforeEach(() => {
+      platform = jest.replaceProperty(Platform, 'OS', 'android');
+    });
+
+    afterEach(() => {
+      platform.restore();
+    });
+
+    it('writes pull progress during an active gesture', async () => {
+      renderPullToRefreshScrollView();
+
+      const stateManager = createStateManager();
+      await act(async () => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
+          stateManager,
+        );
+        mockGestureCallbacks.onUpdate?.({
+          translationY: PULL_REFRESH_THRESHOLD / 2,
+        });
+        await Promise.resolve();
       });
-      await Promise.resolve();
+
+      expect(stateManager.activate).toHaveBeenCalled();
+      expect(__getRivePropertySetter('isPulling')).toHaveBeenCalledWith(true);
+      expect(__getRivePropertySetter('pullProgress')).toHaveBeenCalledWith(50);
     });
 
-    expect(stateManager.activate).toHaveBeenCalled();
-    expect(__getRivePropertySetter('isPulling')).toHaveBeenCalledWith(true);
-    expect(__getRivePropertySetter('pullProgress')).toHaveBeenCalledWith(50);
-  });
-
-  it('commits refresh after a threshold release', async () => {
-    const onRefresh = jest.fn().mockResolvedValue(undefined);
-    renderPullToRefreshScrollView({ onRefresh });
-
-    const stateManager = createStateManager();
-    await act(async () => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD),
-        stateManager,
-      );
-      mockGestureCallbacks.onEnd?.({
-        translationY: PULL_REFRESH_THRESHOLD,
-      });
-      await Promise.resolve();
-    });
-
-    expect(onRefresh).toHaveBeenCalledTimes(1);
-    expect(mockFireImpact).toHaveBeenNthCalledWith(
-      1,
-      ImpactMoment.PullToRefreshEngage,
-    );
-    expect(mockFireImpact).toHaveBeenNthCalledWith(
-      2,
-      ImpactMoment.PullToRefresh,
-    );
-    expect(__getRivePropertySetter('isRefreshing')).toHaveBeenCalledWith(true);
-  });
-
-  it('clamps pull progress before writing it to Rive', async () => {
-    renderPullToRefreshScrollView();
-
-    const stateManager = createStateManager();
-    await act(async () => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD * 2),
-        stateManager,
-      );
-      mockGestureCallbacks.onUpdate?.({
-        translationY: PULL_REFRESH_THRESHOLD * 2,
-      });
-      await Promise.resolve();
-    });
-
-    expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(
-      100,
-    );
-  });
-
-  it('applies resistance after the pull threshold', () => {
-    const translationY = PULL_REFRESH_THRESHOLD * 2;
-
-    expect(getResistedPullDistance(translationY)).toBe(
-      PULL_REFRESH_THRESHOLD * 1.2,
-    );
-  });
-
-  it('resets Rive bindings after a sub-threshold release', async () => {
-    const onRefresh = jest.fn();
-    renderPullToRefreshScrollView({ onRefresh });
-
-    const stateManager = createStateManager();
-    await act(async () => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(20), stateManager);
-      mockGestureCallbacks.onUpdate?.({ translationY: 20 });
-      mockGestureCallbacks.onEnd?.({ translationY: 20 });
-      await Promise.resolve();
-    });
-
-    expect(onRefresh).not.toHaveBeenCalled();
-    expect(__getRivePropertySetter('isPulling')).toHaveBeenLastCalledWith(
-      false,
-    );
-    expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(0);
-  });
-
-  it('does not activate while the scroll view stays below the top', () => {
-    const onRefresh = jest.fn();
-    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
-    const scrollView = getByTestId('pull-refresh-scroll-view');
-    const stateManager = createStateManager();
-
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: 100 } },
-    });
-    act(() => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD),
-        stateManager,
-      );
-      mockGestureCallbacks.onEnd?.({ translationY: PULL_REFRESH_THRESHOLD });
-    });
-
-    expect(stateManager.activate).not.toHaveBeenCalled();
-    expect(onRefresh).not.toHaveBeenCalled();
-  });
-
-  it.each(['internal', 'animated'] as const)(
-    'continues a single drag into refresh with %s scroll tracking',
-    async (scrollTracking) => {
+    it('commits refresh after a threshold release', async () => {
       const onRefresh = jest.fn().mockResolvedValue(undefined);
-      const { getByTestId } =
-        scrollTracking === 'animated'
-          ? render(<AnimatedScrollHarness onRefresh={onRefresh} />)
-          : renderPullToRefreshScrollView({ onRefresh });
+      renderPullToRefreshScrollView({ onRefresh });
+
+      const stateManager = createStateManager();
+      await act(async () => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD),
+          stateManager,
+        );
+        mockGestureCallbacks.onEnd?.({
+          translationY: PULL_REFRESH_THRESHOLD,
+        });
+        await Promise.resolve();
+      });
+
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+      expect(mockFireImpact).toHaveBeenNthCalledWith(
+        1,
+        ImpactMoment.PullToRefreshEngage,
+      );
+      expect(mockFireImpact).toHaveBeenNthCalledWith(
+        2,
+        ImpactMoment.PullToRefresh,
+      );
+      expect(__getRivePropertySetter('isRefreshing')).toHaveBeenCalledWith(
+        true,
+      );
+    });
+
+    it('clamps pull progress before writing it to Rive', async () => {
+      renderPullToRefreshScrollView();
+
+      const stateManager = createStateManager();
+      await act(async () => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD * 2),
+          stateManager,
+        );
+        mockGestureCallbacks.onUpdate?.({
+          translationY: PULL_REFRESH_THRESHOLD * 2,
+        });
+        await Promise.resolve();
+      });
+
+      expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(
+        100,
+      );
+    });
+
+    it('applies resistance after the pull threshold', () => {
+      const translationY = PULL_REFRESH_THRESHOLD * 2;
+
+      expect(getResistedPullDistance(translationY)).toBe(
+        PULL_REFRESH_THRESHOLD * 1.2,
+      );
+    });
+
+    it('resets Rive bindings after a sub-threshold release', async () => {
+      const onRefresh = jest.fn();
+      renderPullToRefreshScrollView({ onRefresh });
+
+      const stateManager = createStateManager();
+      await act(async () => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(20),
+          stateManager,
+        );
+        mockGestureCallbacks.onUpdate?.({ translationY: 20 });
+        mockGestureCallbacks.onEnd?.({ translationY: 20 });
+        await Promise.resolve();
+      });
+
+      expect(onRefresh).not.toHaveBeenCalled();
+      expect(__getRivePropertySetter('isPulling')).toHaveBeenLastCalledWith(
+        false,
+      );
+      expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(
+        0,
+      );
+    });
+
+    it('does not activate while the scroll view stays below the top', () => {
+      const onRefresh = jest.fn();
+      const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
       const scrollView = getByTestId('pull-refresh-scroll-view');
       const stateManager = createStateManager();
 
-      // Start scrolled partway down the page.
+      fireEvent.scroll(scrollView, {
+        nativeEvent: { contentOffset: { y: 100 } },
+      });
+      act(() => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(PULL_REFRESH_THRESHOLD),
+          stateManager,
+        );
+        mockGestureCallbacks.onEnd?.({ translationY: PULL_REFRESH_THRESHOLD });
+      });
+
+      expect(stateManager.activate).not.toHaveBeenCalled();
+      expect(onRefresh).not.toHaveBeenCalled();
+    });
+
+    it.each(['internal', 'animated'] as const)(
+      'continues a single drag into refresh with %s scroll tracking',
+      async (scrollTracking) => {
+        const onRefresh = jest.fn().mockResolvedValue(undefined);
+        const { getByTestId } =
+          scrollTracking === 'animated'
+            ? render(<AnimatedScrollHarness onRefresh={onRefresh} />)
+            : renderPullToRefreshScrollView({ onRefresh });
+        const scrollView = getByTestId('pull-refresh-scroll-view');
+        const stateManager = createStateManager();
+
+        // Start scrolled partway down the page.
+        fireEvent.scroll(scrollView, {
+          nativeEvent: { contentOffset: { y: 200 } },
+        });
+        await act(async () => {
+          mockGestureCallbacks.onTouchesDown?.(
+            createTouchEvent(0),
+            stateManager,
+          );
+          mockGestureCallbacks.onTouchesMove?.(
+            createTouchEvent(150),
+            stateManager,
+          );
+          await Promise.resolve();
+        });
+        expect(stateManager.activate).not.toHaveBeenCalled();
+        expect(stateManager.fail).not.toHaveBeenCalled();
+
+        // Scroll view reaches top during the same drag.
+        fireEvent.scroll(scrollView, {
+          nativeEvent: { contentOffset: { y: 0 } },
+        });
+        await act(async () => {
+          mockGestureCallbacks.onTouchesMove?.(
+            createTouchEvent(220),
+            stateManager,
+          );
+          await Promise.resolve();
+        });
+        expect(stateManager.activate).toHaveBeenCalledTimes(1);
+
+        // Pre-top travel is subtracted so progress starts at 0.
+        await act(async () => {
+          mockGestureCallbacks.onUpdate?.({ translationY: 220 });
+          await Promise.resolve();
+        });
+        expect(__getRivePropertySetter('isPulling')).toHaveBeenLastCalledWith(
+          true,
+        );
+        expect(
+          __getRivePropertySetter('pullProgress'),
+        ).toHaveBeenLastCalledWith(0);
+
+        // Pulling halfway past the activation point yields 50% progress.
+        await act(async () => {
+          mockGestureCallbacks.onUpdate?.({
+            translationY: 220 + PULL_REFRESH_THRESHOLD / 2,
+          });
+          await Promise.resolve();
+        });
+        expect(
+          __getRivePropertySetter('pullProgress'),
+        ).toHaveBeenLastCalledWith(50);
+
+        await act(async () => {
+          mockGestureCallbacks.onEnd?.({
+            translationY: 220 + PULL_REFRESH_THRESHOLD,
+          });
+          await Promise.resolve();
+        });
+        expect(onRefresh).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('activates immediately once a drag from below reaches the top without an extra dead-zone', async () => {
+      const onRefresh = jest.fn().mockResolvedValue(undefined);
+      const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
+      const scrollView = getByTestId('pull-refresh-scroll-view');
+      const stateManager = createStateManager();
+
+      fireEvent.scroll(scrollView, {
+        nativeEvent: { contentOffset: { y: 20 } },
+      });
+      await act(async () => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(18),
+          stateManager,
+        );
+        await Promise.resolve();
+      });
+      expect(stateManager.activate).not.toHaveBeenCalled();
+
+      // Reaching top during the drag activates on the first downward frame (deltaY = 2 < PULL_MOVE_ACTIVATION)
+      fireEvent.scroll(scrollView, {
+        nativeEvent: { contentOffset: { y: 0 } },
+      });
+      await act(async () => {
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(20),
+          stateManager,
+        );
+        await Promise.resolve();
+      });
+      expect(stateManager.activate).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not commit refresh when released shortly after reaching the top', async () => {
+      const onRefresh = jest.fn().mockResolvedValue(undefined);
+      const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
+      const scrollView = getByTestId('pull-refresh-scroll-view');
+      const stateManager = createStateManager();
+
       fireEvent.scroll(scrollView, {
         nativeEvent: { contentOffset: { y: 200 } },
       });
       await act(async () => {
         mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
         mockGestureCallbacks.onTouchesMove?.(
-          createTouchEvent(150),
+          createTouchEvent(190),
           stateManager,
         );
         await Promise.resolve();
       });
-      expect(stateManager.activate).not.toHaveBeenCalled();
-      expect(stateManager.fail).not.toHaveBeenCalled();
 
-      // Scroll view reaches top during the same drag.
       fireEvent.scroll(scrollView, {
         nativeEvent: { contentOffset: { y: 0 } },
       });
       await act(async () => {
         mockGestureCallbacks.onTouchesMove?.(
-          createTouchEvent(220),
+          createTouchEvent(210),
           stateManager,
         );
+        mockGestureCallbacks.onUpdate?.({ translationY: 210 });
+        // Only pulled 20px past top (well below PULL_REFRESH_THRESHOLD), even though total translationY is 230
+        mockGestureCallbacks.onEnd?.({ translationY: 230 });
         await Promise.resolve();
       });
+
       expect(stateManager.activate).toHaveBeenCalledTimes(1);
+      expect(onRefresh).not.toHaveBeenCalled();
+    });
 
-      // Pre-top travel is subtracted so progress starts at 0.
-      await act(async () => {
-        mockGestureCallbacks.onUpdate?.({ translationY: 220 });
-        await Promise.resolve();
+    it('fails the gesture when scrolling deeper down or swiping horizontally while below the top', () => {
+      const { getByTestId } = renderPullToRefreshScrollView();
+      const scrollView = getByTestId('pull-refresh-scroll-view');
+
+      fireEvent.scroll(scrollView, {
+        nativeEvent: { contentOffset: { y: 150 } },
       });
-      expect(__getRivePropertySetter('isPulling')).toHaveBeenLastCalledWith(
-        true,
-      );
-      expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(
-        0,
-      );
 
-      // Pulling halfway past the activation point yields 50% progress.
-      await act(async () => {
-        mockGestureCallbacks.onUpdate?.({
-          translationY: 220 + PULL_REFRESH_THRESHOLD / 2,
-        });
-        await Promise.resolve();
+      const scrollDeeperManager = createStateManager();
+      act(() => {
+        mockGestureCallbacks.onTouchesDown?.(
+          createTouchEvent(100),
+          scrollDeeperManager,
+        );
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(80),
+          scrollDeeperManager,
+        );
       });
-      expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(
-        50,
-      );
+      expect(scrollDeeperManager.fail).toHaveBeenCalled();
+      expect(scrollDeeperManager.activate).not.toHaveBeenCalled();
 
-      await act(async () => {
-        mockGestureCallbacks.onEnd?.({
-          translationY: 220 + PULL_REFRESH_THRESHOLD,
-        });
-        await Promise.resolve();
+      const horizontalSwipeManager = createStateManager();
+      act(() => {
+        mockGestureCallbacks.onTouchesDown?.(
+          createTouchEvent(100, 100),
+          horizontalSwipeManager,
+        );
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(102, 130),
+          horizontalSwipeManager,
+        );
       });
-      expect(onRefresh).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('activates immediately once a drag from below reaches the top without an extra dead-zone', async () => {
-    const onRefresh = jest.fn().mockResolvedValue(undefined);
-    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
-    const scrollView = getByTestId('pull-refresh-scroll-view');
-    const stateManager = createStateManager();
-
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: 20 } },
+      expect(horizontalSwipeManager.fail).toHaveBeenCalled();
+      expect(horizontalSwipeManager.activate).not.toHaveBeenCalled();
     });
-    await act(async () => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(18), stateManager);
-      await Promise.resolve();
-    });
-    expect(stateManager.activate).not.toHaveBeenCalled();
-
-    // Reaching top during the drag activates on the first downward frame (deltaY = 2 < PULL_MOVE_ACTIVATION)
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: 0 } },
-    });
-    await act(async () => {
-      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(20), stateManager);
-      await Promise.resolve();
-    });
-    expect(stateManager.activate).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not commit refresh when released shortly after reaching the top', async () => {
-    const onRefresh = jest.fn().mockResolvedValue(undefined);
-    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
-    const scrollView = getByTestId('pull-refresh-scroll-view');
-    const stateManager = createStateManager();
-
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: 200 } },
-    });
-    await act(async () => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(190), stateManager);
-      await Promise.resolve();
-    });
-
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: 0 } },
-    });
-    await act(async () => {
-      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(210), stateManager);
-      mockGestureCallbacks.onUpdate?.({ translationY: 210 });
-      // Only pulled 20px past top (well below PULL_REFRESH_THRESHOLD), even though total translationY is 230
-      mockGestureCallbacks.onEnd?.({ translationY: 230 });
-      await Promise.resolve();
-    });
-
-    expect(stateManager.activate).toHaveBeenCalledTimes(1);
-    expect(onRefresh).not.toHaveBeenCalled();
-  });
-
-  it('fails the gesture when scrolling deeper down or swiping horizontally while below the top', () => {
-    const { getByTestId } = renderPullToRefreshScrollView();
-    const scrollView = getByTestId('pull-refresh-scroll-view');
-
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: 150 } },
-    });
-
-    const scrollDeeperManager = createStateManager();
-    act(() => {
-      mockGestureCallbacks.onTouchesDown?.(
-        createTouchEvent(100),
-        scrollDeeperManager,
-      );
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(80),
-        scrollDeeperManager,
-      );
-    });
-    expect(scrollDeeperManager.fail).toHaveBeenCalled();
-    expect(scrollDeeperManager.activate).not.toHaveBeenCalled();
-
-    const horizontalSwipeManager = createStateManager();
-    act(() => {
-      mockGestureCallbacks.onTouchesDown?.(
-        createTouchEvent(100, 100),
-        horizontalSwipeManager,
-      );
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(102, 130),
-        horizontalSwipeManager,
-      );
-    });
-    expect(horizontalSwipeManager.fail).toHaveBeenCalled();
-    expect(horizontalSwipeManager.activate).not.toHaveBeenCalled();
   });
 
   it('maps a programmatic refresh to the Rive refresh lifecycle', () => {
@@ -1575,5 +1659,148 @@ describe('PullToRefresh', () => {
     } finally {
       riveModule.useRiveFile = originalUseRiveFile;
     }
+  });
+
+  describe('iOS native-bounce pull-to-refresh', () => {
+    let platform: ReturnType<typeof jest.replaceProperty>;
+
+    beforeEach(() => {
+      platform = jest.replaceProperty(Platform, 'OS', 'ios');
+    });
+
+    afterEach(() => {
+      platform.restore();
+    });
+
+    it('preserves native bounces on iOS when the custom Rive gesture is active', () => {
+      const { getByTestId } = renderPullToRefreshScrollView({
+        scrollViewProps: {
+          testID: 'pull-refresh-scroll-view',
+          bounces: true,
+        },
+      });
+
+      expect(getByTestId('pull-refresh-scroll-view').props.bounces).toBe(true);
+    });
+
+    it('aligns the indicator slot height with UIRefreshControl plus bottom inset on iOS', () => {
+      const { getByTestId } = renderPullToRefreshScrollView({
+        indicatorTopInset: 72,
+        indicatorBottomInset: 16,
+      });
+
+      expect(
+        StyleSheet.flatten(
+          getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          top: 72,
+          height: IOS_REFRESH_CONTROL_HEIGHT + 16,
+        }),
+      );
+    });
+
+    it('drives Rive progress from negative scrollY overscroll and commits via transparent RefreshControl', async () => {
+      const onRefresh = jest.fn().mockResolvedValue(undefined);
+      let scrollY!: SharedValue<number>;
+      const Harness = (): React.JSX.Element => {
+        const value = useSharedValue(-20);
+        scrollY = value;
+        return (
+          <PullToRefreshScrollView
+            refreshing={false}
+            onRefresh={onRefresh}
+            topScrollOffset={-20}
+            scrollY={value}
+            scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+          >
+            <View testID="pull-refresh-content" />
+          </PullToRefreshScrollView>
+        );
+      };
+      const { getByTestId } = render(<Harness />);
+      const scrollView = getByTestId('pull-refresh-scroll-view');
+
+      expect(scrollView.props.refreshControl.props.enabled).toBe(true);
+      expect(scrollView.props.refreshControl.props.tintColor).toBe(
+        'transparent',
+      );
+      expect(scrollView.props.refreshControl.props.testID).toBeUndefined();
+
+      await act(async () => {
+        // Momentum overscroll while not dragging must not start pulling.
+        scrollY.value = -60;
+        await Promise.resolve();
+      });
+      expect(__getRivePropertySetter('isPulling')).not.toHaveBeenCalled();
+
+      await act(async () => {
+        // Native bounce settles back to resting topScrollOffset before user pulls.
+        scrollY.value = -20;
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        fireEvent(scrollView, 'scrollBeginDrag');
+        scrollY.value = -60;
+        await Promise.resolve();
+      });
+      expect(__getRivePropertySetter('isPulling')).toHaveBeenCalledWith(true);
+      expect(__getRivePropertySetter('pullProgress')).toHaveBeenCalledWith(50);
+
+      await act(async () => {
+        scrollY.value = -20 - PULL_REFRESH_THRESHOLD;
+        await Promise.resolve();
+      });
+      expect(fireImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefreshEngage);
+      expect(__getRivePropertySetter('pullProgress')).toHaveBeenCalledWith(100);
+
+      await act(async () => {
+        scrollView.props.refreshControl.props.onRefresh();
+        fireEvent(scrollView, 'scrollEndDrag');
+        await Promise.resolve();
+      });
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+      expect(__getRivePropertySetter('isRefreshing')).toHaveBeenCalledWith(
+        true,
+      );
+    });
+
+    it('resets Rive bindings when iOS drag ends below threshold', async () => {
+      const onRefresh = jest.fn();
+      let scrollY!: SharedValue<number>;
+      const Harness = (): React.JSX.Element => {
+        const value = useSharedValue(0);
+        scrollY = value;
+        return (
+          <PullToRefreshScrollView
+            refreshing={false}
+            onRefresh={onRefresh}
+            scrollY={value}
+            scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+          >
+            <View testID="pull-refresh-content" />
+          </PullToRefreshScrollView>
+        );
+      };
+      const { getByTestId } = render(<Harness />);
+      const scrollView = getByTestId('pull-refresh-scroll-view');
+
+      await act(async () => {
+        fireEvent(scrollView, 'scrollBeginDrag');
+        scrollY.value = -40;
+        await Promise.resolve();
+      });
+      expect(__getRivePropertySetter('isPulling')).toHaveBeenCalledWith(true);
+
+      await act(async () => {
+        fireEvent(scrollView, 'scrollEndDrag');
+        await Promise.resolve();
+      });
+      expect(onRefresh).not.toHaveBeenCalled();
+      expect(__getRivePropertySetter('isPulling')).toHaveBeenCalledWith(false);
+      expect(__getRivePropertySetter('pullProgress')).toHaveBeenCalledWith(0);
+    });
   });
 });

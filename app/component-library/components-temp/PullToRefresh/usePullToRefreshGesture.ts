@@ -56,16 +56,22 @@ export const usePullToRefreshGesture = ({
 }: UsePullToRefreshGestureOptions): UsePullToRefreshGestureResult => {
   const gestureState = { ...state };
   const scrollViewNativeGesture = useMemo(() => Gesture.Native(), []);
+  const isIos = Platform.OS === 'ios';
 
   // Not wrapped in useMemo: the React Compiler memoizes this gesture, and a
   // manual useMemo could not be preserved because its worklets capture shared
   // values tracked by the compiler.
+  //
+  // On iOS, UIScrollView + transparent UIRefreshControl handle scrolling,
+  // native rubber-band bounce, and refresh commits; fail immediately so the
+  // Pan gesture never competes with UIScrollView.
   const pullGesture = Gesture.Pan()
     .manualActivation(true)
     .simultaneousWithExternalGesture(scrollViewNativeGesture)
     .onTouchesDown((event, stateManager) => {
       'worklet';
       if (
+        isIos ||
         !gestureState.riveReady.value ||
         gestureState.refreshing.value ||
         gestureState.refreshLock.value
@@ -97,7 +103,10 @@ export const usePullToRefreshGesture = ({
     })
     .onTouchesMove((event, stateManager) => {
       'worklet';
-      if (gestureState.gestureType.value !== 'pending') {
+      if (
+        Platform.OS === 'ios' ||
+        gestureState.gestureType.value !== 'pending'
+      ) {
         return;
       }
 
@@ -234,6 +243,9 @@ export const usePullToRefreshGesture = ({
     })
     .onFinalize(() => {
       'worklet';
+      if (isIos) {
+        return;
+      }
       gestureState.gestureType.value = null;
       gestureState.pullingStateSent.value = false;
       gestureState.thresholdHapticSent.value = false;

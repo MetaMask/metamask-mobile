@@ -6,6 +6,8 @@ export const RIVE_PULL_PROGRESS_PATH = 'pullProgress';
 
 export const PULL_REFRESH_THRESHOLD = 80;
 export const PULL_REFRESH_INDICATOR_HEIGHT = PULL_REFRESH_THRESHOLD;
+/** Intrinsic height UIKit's `UIRefreshControl` expands `contentInset.top` by while refreshing. */
+export const IOS_REFRESH_CONTROL_HEIGHT = 60;
 /**
  * Minimum vertical slot height around the Fox indicator while refreshing
  * (matches Homepage: 80px pull + 16px top gap = 96px -> 18px top/bottom

@@ -20,6 +20,7 @@ import {
 import { type Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   type SharedValue,
+  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedStyle,
   useReducedMotion,
@@ -28,6 +29,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import {
   NavigationContext,
   type NavigationProp,
@@ -48,7 +50,9 @@ import type {
 } from './PullToRefresh.types';
 import {
   getRefreshHoldDistance,
+  IOS_REFRESH_CONTROL_HEIGHT,
   PULL_REFRESH_OUTRO_SPRING,
+  PULL_REFRESH_THRESHOLD,
   REFRESH_OUTRO_DURATION_MS,
   REFRESH_OUTRO_LEAD_IN_DURATION_MS,
 } from './pullToRefreshConstants';
@@ -67,6 +71,8 @@ const SafeNavigationContext = NavigationContext ?? FallbackNavigationContext;
 interface PullToRefreshScrollContextValue {
   scrollViewNativeGesture?: ReturnType<typeof Gesture.Native>;
   internalScrollY?: SharedValue<number>;
+  onScrollBeginDrag?: NonNullable<ScrollViewProps['onScrollBeginDrag']>;
+  onScrollEndDrag?: NonNullable<ScrollViewProps['onScrollEndDrag']>;
 }
 
 const PullToRefreshScrollContext =
@@ -90,6 +96,54 @@ const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
       scrollContext?.internalScrollY,
     );
 
+    const {
+      onScrollBeginDrag: callerOnScrollBeginDrag,
+      onScrollEndDrag: callerOnScrollEndDrag,
+      ...restProps
+    } = props;
+    const contextOnScrollBeginDrag = scrollContext?.onScrollBeginDrag;
+    const contextOnScrollEndDrag = scrollContext?.onScrollEndDrag;
+
+    const handleScrollBeginDrag = useCallback<
+      NonNullable<ScrollViewProps['onScrollBeginDrag']>
+    >(
+      (event) => {
+        if (
+          contextOnScrollBeginDrag &&
+          callerOnScrollBeginDrag !== contextOnScrollBeginDrag
+        ) {
+          contextOnScrollBeginDrag(event);
+        }
+        callerOnScrollBeginDrag?.(event);
+      },
+      [callerOnScrollBeginDrag, contextOnScrollBeginDrag],
+    );
+
+    const handleScrollEndDrag = useCallback<
+      NonNullable<ScrollViewProps['onScrollEndDrag']>
+    >(
+      (event) => {
+        if (
+          contextOnScrollEndDrag &&
+          callerOnScrollEndDrag !== contextOnScrollEndDrag
+        ) {
+          contextOnScrollEndDrag(event);
+        }
+        callerOnScrollEndDrag?.(event);
+      },
+      [callerOnScrollEndDrag, contextOnScrollEndDrag],
+    );
+
+    const mergedScrollProps: ScrollViewProps = {
+      ...restProps,
+      ...(contextOnScrollBeginDrag || callerOnScrollBeginDrag
+        ? { onScrollBeginDrag: handleScrollBeginDrag }
+        : {}),
+      ...(contextOnScrollEndDrag || callerOnScrollEndDrag
+        ? { onScrollEndDrag: handleScrollEndDrag }
+        : {}),
+    };
+
     const mergedRef = useCallback(
       (node: ScrollView | null) => {
         if (typeof animatedScrollRef === 'function') {
@@ -106,12 +160,12 @@ const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
     );
 
     if (!scrollContext?.scrollViewNativeGesture) {
-      return <ScrollComponent ref={mergedRef} {...props} />;
+      return <ScrollComponent ref={mergedRef} {...mergedScrollProps} />;
     }
 
     return (
       <GestureDetector gesture={scrollContext.scrollViewNativeGesture}>
-        <ScrollComponent ref={mergedRef} {...props} />
+        <ScrollComponent ref={mergedRef} {...mergedScrollProps} />
       </GestureDetector>
     );
   },
@@ -161,7 +215,10 @@ const PullToRefresh = ({
 }: PullToRefreshProps): React.JSX.Element => {
   const tw = useTailwind();
   const { colors } = useTheme();
-  const refreshHoldDistance = getRefreshHoldDistance(indicatorBottomInset);
+  const isIos = Platform.OS === 'ios';
+  const refreshHoldDistance = isIos
+    ? IOS_REFRESH_CONTROL_HEIGHT
+    : getRefreshHoldDistance(indicatorBottomInset);
   const hardwareTier = useMemo(() => getHardwareTier(), []);
   const networkTier = useNetworkTier();
   const prefersReducedMotion = useReducedMotion();
@@ -217,6 +274,7 @@ const PullToRefresh = ({
   const activeRefreshRef = useRef<RefreshAttempt | null>(null);
   const [controlledAttempt, setControlledAttempt] =
     useState<RefreshAttempt | null>(null);
+  const [iosRiveRefreshing, setIosRiveRefreshing] = useState(false);
   const outroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousTopScrollOffsetRef = useRef(topScrollOffset);
 
@@ -230,6 +288,7 @@ const PullToRefresh = ({
   const activationTranslationY = useSharedValue<number | null>(null);
   const gestureType = useSharedValue<'pending' | 'active' | null>(null);
   const pullingStateSent = useSharedValue(false);
+  const isDragging = useSharedValue(false);
   const refreshingShared = useSharedValue(refreshing);
   const refreshLock = useSharedValue(false);
   const indicatorOutroActive = useSharedValue(false);
@@ -331,6 +390,9 @@ const PullToRefresh = ({
     refreshCommitRequested.value = false;
     cancelOutroTimer();
     outroTimerRef.current = setTimeout(() => {
+      if (Platform.OS === 'ios') {
+        setIosRiveRefreshing(false);
+      }
       pullDistance.value = withSpring(0, PULL_REFRESH_OUTRO_SPRING);
       outroTimerRef.current = setTimeout(() => {
         refreshLock.value = false;
@@ -366,6 +428,8 @@ const PullToRefresh = ({
     writeRiveProgress(0);
     if (riveViewRef || refreshCommitRequested.value) {
       startOutroLock();
+    } else if (Platform.OS === 'ios') {
+      setIosRiveRefreshing(false);
     }
   }, [
     refreshCommitRequested,
@@ -413,6 +477,9 @@ const PullToRefresh = ({
       refreshingShared.value = true;
 
       if (mode === 'rive') {
+        if (Platform.OS === 'ios') {
+          setIosRiveRefreshing(true);
+        }
         pullDistance.value = withTiming(refreshHoldDistance, {
           duration: 200,
         });
@@ -491,6 +558,9 @@ const PullToRefresh = ({
       refreshLock.value = false;
       indicatorOutroActive.value = false;
       refreshCommitRequested.value = false;
+      if (Platform.OS === 'ios') {
+        setIosRiveRefreshing(true);
+      }
       pullDistance.value = withTiming(refreshHoldDistance, {
         duration: 200,
       });
@@ -547,6 +617,118 @@ const PullToRefresh = ({
     topScrollOffset: topScrollOffsetShared,
   };
 
+  const handleScrollBeginDrag = useCallback(() => {
+    if (
+      !isIos ||
+      !riveReadyShared.value ||
+      refreshingShared.value ||
+      refreshLock.value
+    ) {
+      return;
+    }
+
+    isDragging.value = true;
+    indicatorOutroActive.value = false;
+    thresholdHapticSent.value = false;
+  }, [
+    indicatorOutroActive,
+    isDragging,
+    isIos,
+    refreshLock,
+    refreshingShared,
+    riveReadyShared,
+    thresholdHapticSent,
+  ]);
+
+  const handleScrollEndDrag = useCallback(() => {
+    if (!isIos || !isDragging.value) {
+      return;
+    }
+
+    isDragging.value = false;
+    thresholdHapticSent.value = false;
+
+    if (
+      !refreshingShared.value &&
+      !refreshLock.value &&
+      pullingStateSent.value
+    ) {
+      pullingStateSent.value = false;
+      cancelPull();
+    }
+  }, [
+    cancelPull,
+    isDragging,
+    isIos,
+    pullingStateSent,
+    refreshLock,
+    refreshingShared,
+    thresholdHapticSent,
+  ]);
+
+  useAnimatedReaction(
+    () => {
+      if (!isIos || (!isDragging.value && pullDistance.value === 0)) {
+        return topScrollOffsetShared.value;
+      }
+
+      return activeScrollY.value;
+    },
+    (currentScrollY) => {
+      if (!isIos) {
+        return;
+      }
+      if (
+        !riveReadyShared.value ||
+        refreshingShared.value ||
+        refreshLock.value ||
+        refreshCommitRequested.value
+      ) {
+        return;
+      }
+
+      const overscroll = Math.max(
+        topScrollOffsetShared.value - currentScrollY,
+        0,
+      );
+
+      if (isDragging.value) {
+        pullDistance.value = overscroll;
+        const nextProgress = Math.min(
+          Math.max((overscroll / PULL_REFRESH_THRESHOLD) * 100, 0),
+          100,
+        );
+        pullProgress.value = nextProgress;
+
+        if (overscroll > 0) {
+          if (!pullingStateSent.value) {
+            pullingStateSent.value = true;
+            scheduleOnRN(writeRivePulling, true);
+          }
+          scheduleOnRN(writeRiveProgress, nextProgress);
+          if (nextProgress >= 100 && !thresholdHapticSent.value) {
+            thresholdHapticSent.value = true;
+            scheduleOnRN(triggerThresholdHaptic);
+          }
+        } else if (pullingStateSent.value) {
+          pullingStateSent.value = false;
+          scheduleOnRN(cancelPull);
+        }
+      } else if (pullDistance.value > 0) {
+        // Follow UIScrollView's native spring-back after a cancelled pull.
+        pullDistance.value = overscroll;
+        const nextProgress = Math.min(
+          Math.max((overscroll / PULL_REFRESH_THRESHOLD) * 100, 0),
+          100,
+        );
+        pullProgress.value = nextProgress;
+        if (overscroll === 0) {
+          pullingStateSent.value = false;
+        }
+      }
+    },
+  );
+
   const { combinedGesture, scrollViewNativeGesture } = usePullToRefreshGesture({
     state: gestureState,
     refreshHoldDistance,
@@ -557,23 +739,27 @@ const PullToRefresh = ({
     writeRiveProgress,
   });
 
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      internalScrollY.value = event.nativeEvent.contentOffset.y;
-      onScroll?.(event);
-    },
-    [internalScrollY, onScroll],
-  );
-
   const contentAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        translateY: Math.max(pullDistance.value, 0),
+        translateY: isIos ? 0 : Math.max(pullDistance.value, 0),
       },
     ],
   }));
 
   const useCustomGesture = canRenderRive && bindingReady;
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      // On iOS with the custom indicator, `useScrollOffset` updates `internalScrollY`
+      // synchronously on the UI thread; writing stale JS `onScroll` events would
+      // fight the UI-thread value during native spring-back and cause wobble.
+      if (!(isIos && useCustomGesture)) {
+        internalScrollY.value = event.nativeEvent.contentOffset.y;
+      }
+      onScroll?.(event);
+    },
+    [internalScrollY, isIos, onScroll, useCustomGesture],
+  );
   const accessibilityActions = useMemo(() => {
     if (!useCustomGesture) {
       return callerAccessibilityActions;
@@ -606,10 +792,27 @@ const PullToRefresh = ({
   );
 
   // Keep the same ScrollView subtree when fallback eligibility changes. On
-  // Android honors `enabled`; iOS needs bouncing disabled whenever the
-  // native control is inactive, including before Rive binds and on blur.
+  // iOS with Rive active, a transparent UIRefreshControl owns the native
+  // rubber-band bounce, refresh hold inset, and smooth spring-back so we never
+  // translate the ScrollView on a second layer.
   const nativeRefreshEnabled =
     isActive && isScreenFocused && (!isRiveEligible || hasRiveError);
+  const iosRiveRefreshEnabled =
+    isIos &&
+    isActive &&
+    isScreenFocused &&
+    useCustomGesture &&
+    !nativeRefreshEnabled;
+  const refreshControlEnabled = nativeRefreshEnabled || iosRiveRefreshEnabled;
+  const refreshControlRefreshing = nativeRefreshEnabled
+    ? refreshing
+    : iosRiveRefreshEnabled
+      ? refreshing || iosRiveRefreshing
+      : false;
+
+  const handleNativeRefresh = useCallback(() => {
+    startRefresh('native');
+  }, [startRefresh]);
 
   const handleNativeRefresh = useCallback(() => {
     startRefresh('native');
@@ -617,10 +820,16 @@ const PullToRefresh = ({
 
   const fallbackRefreshControl = (
     <RefreshControl
-      enabled={nativeRefreshEnabled}
+      enabled={refreshControlEnabled}
       progressViewOffset={refreshControlTopInset}
-      refreshing={nativeRefreshEnabled && refreshing}
-      onRefresh={nativeRefreshEnabled ? handleNativeRefresh : undefined}
+      refreshing={refreshControlRefreshing}
+      onRefresh={
+        nativeRefreshEnabled
+          ? handleNativeRefresh
+          : iosRiveRefreshEnabled
+            ? commitRefresh
+            : undefined
+      }
       tintColor={nativeRefreshEnabled ? colors.icon.default : 'transparent'}
       colors={[colors.primary.default]}
       testID={nativeRefreshEnabled ? PullToRefreshTestIds.FALLBACK : undefined}
@@ -635,10 +844,13 @@ const PullToRefresh = ({
           ? { onScroll, scrollEventThrottle: 16 }
           : {}
         : { onScroll: handleScroll, scrollEventThrottle: 16 }),
-    bounces:
-      useCustomGesture || (Platform.OS === 'ios' && !nativeRefreshEnabled)
-        ? false
-        : bounces,
+    ...(isIos && !isFoxKillSwitchActive
+      ? {
+          onScrollBeginDrag: handleScrollBeginDrag,
+          onScrollEndDrag: handleScrollEndDrag,
+        }
+      : {}),
+    bounces: !isIos && useCustomGesture ? false : bounces,
     overScrollMode: useCustomGesture ? 'never' : overScrollMode,
     accessibilityActions,
     accessibilityState,
@@ -653,11 +865,16 @@ const PullToRefresh = ({
           : {
               scrollViewNativeGesture,
               internalScrollY: externalScrollY ? undefined : internalScrollY,
+              onScrollBeginDrag: isIos ? handleScrollBeginDrag : undefined,
+              onScrollEndDrag: isIos ? handleScrollEndDrag : undefined,
             },
       [
         externalScrollY,
+        handleScrollBeginDrag,
+        handleScrollEndDrag,
         internalScrollY,
         isFoxKillSwitchActive,
+        isIos,
         scrollViewNativeGesture,
       ],
     );

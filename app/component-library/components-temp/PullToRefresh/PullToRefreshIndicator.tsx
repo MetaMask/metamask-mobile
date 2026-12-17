@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { RiveView, Alignment, Fit } from '@rive-app/react-native';
 import Animated, {
   type SharedValue,
@@ -7,6 +8,7 @@ import Animated, {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   getRefreshHoldDistance,
+  IOS_REFRESH_CONTROL_HEIGHT,
   RIVE_ARTBOARD_NAME,
   RIVE_HEIGHT,
   RIVE_STATE_MACHINE_NAME,
@@ -44,23 +46,32 @@ const PullToRefreshIndicator = ({
   indicatorBottomInset,
 }: PullToRefreshIndicatorProps): React.JSX.Element => {
   const tw = useTailwind();
-  const refreshHoldDistance = getRefreshHoldDistance(indicatorBottomInset);
+  const isIos = Platform.OS === 'ios';
+  const refreshHoldDistance = isIos
+    ? IOS_REFRESH_CONTROL_HEIGHT
+    : getRefreshHoldDistance(indicatorBottomInset);
   const indicatorSlotHeight = refreshHoldDistance + indicatorBottomInset;
   const riveStyle = tw.style('flex-grow-0 flex-shrink-0');
-  const indicatorAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: indicatorOutroActive.value
-      ? 1
-      : refreshingShared.value || refreshCommitRequested.value
+  const indicatorAnimatedStyle = useAnimatedStyle(() => {
+    const clampedPull = Math.min(
+      Math.max(pullDistance.value, 0),
+      refreshHoldDistance,
+    );
+
+    return {
+      opacity: indicatorOutroActive.value
         ? 1
-        : Math.min(Math.max(pullProgress.value / 20, 0), 1),
-    transform: [
-      {
-        translateY:
-          Math.min(Math.max(pullDistance.value, 0), refreshHoldDistance) -
-          refreshHoldDistance,
-      },
-    ],
-  }));
+        : refreshingShared.value || refreshCommitRequested.value
+          ? 1
+          : Math.min(Math.max(pullProgress.value / 20, 0), 1),
+      transform: [
+        {
+          translateY:
+            (clampedPull / refreshHoldDistance - 1) * indicatorSlotHeight,
+        },
+      ],
+    };
+  });
 
   return (
     <Animated.View
