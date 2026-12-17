@@ -42,6 +42,8 @@ import Icon, {
   IconSize,
 } from '../../../../../../component-library/components/Icons/Icon';
 import { resolveTransactionType } from '../../../utils/transaction';
+import { getNetworkFeeUsdBN } from '../../../utils/transaction-pay';
+import { useIsDirectRouteUnavailable } from '../../../hooks/pay/useIsDirectRouteUnavailable';
 import {
   Text,
   TextVariant,
@@ -75,6 +77,7 @@ export function BridgeFeeRow() {
   const { isHeadlessBuyInProgress } = useConfirmationContext();
   const fiatPayment = useTransactionPayFiatPayment();
   const isFiatPayment = Boolean(fiatPayment?.selectedPaymentMethodId);
+  const { isUnavailable } = useIsDirectRouteUnavailable();
 
   return (
     <TransactionFeeRow
@@ -85,6 +88,7 @@ export function BridgeFeeRow() {
       hasAlert={hasAlert}
       isLoading={isLoading}
       isFiatPayment={isFiatPayment}
+      isUnavailable={isUnavailable}
       paidByMetaMask={paidByMetaMask}
       tooltipDisabled={isHeadlessBuyInProgress}
       isDisabled={isHeadlessBuyInProgress}
@@ -100,6 +104,7 @@ function TransactionFeeRow({
   totals,
   isLoading,
   isFiatPayment,
+  isUnavailable,
   paidByMetaMask,
   tooltipDisabled,
   isDisabled,
@@ -111,6 +116,7 @@ function TransactionFeeRow({
   totals?: TransactionPayTotals;
   isLoading: boolean;
   isFiatPayment: boolean;
+  isUnavailable: boolean;
   paidByMetaMask: boolean;
   tooltipDisabled?: boolean;
   isDisabled?: boolean;
@@ -150,30 +156,29 @@ function TransactionFeeRow({
       return formatFiat(new BigNumber(0));
     }
 
-    if (!totals?.fees) return '';
+    const networkFeeUsdBN = getNetworkFeeUsdBN(totals);
+    if (!totals?.fees || !networkFeeUsdBN) {
+      return '';
+    }
 
     const metaMask = totals.fees.metaMask.usd ?? 0;
     const provider = totals.fees.provider.usd;
-    const sourceNetwork = totals.fees.sourceNetwork.estimate.usd;
-    const targetNetwork = totals.fees.targetNetwork.usd;
     const lighter = getLighterFee(totals.fees)?.usd ?? 0;
 
     return formatFiat(
-      new BigNumber(metaMask)
-        .plus(lighter)
-        .plus(provider)
-        .plus(sourceNetwork)
-        .plus(targetNetwork),
+      networkFeeUsdBN.plus(metaMask).plus(lighter).plus(provider),
     );
   }, [
-    totals,
     formatFiat,
-    transactionMeta?.isGasFeeSponsored,
     hasSourceAmounts,
     isFiatPayment,
+    totals,
+    transactionMeta?.isGasFeeSponsored,
   ]);
 
   if (isLoading) return <InfoRowSkeleton testId="bridge-fee-row-skeleton" />;
+
+  if (isUnavailable) return null;
 
   const labelColor = isDisabled ? TextColor.TextMuted : undefined;
   const valueColor = isDisabled
@@ -273,19 +278,6 @@ function PaidByLabel() {
       </Text>
     </Box>
   );
-}
-
-function getNetworkFeeUsdBN({
-  totals,
-}: {
-  totals?: TransactionPayTotals;
-}): BigNumber | undefined {
-  const sourceNetworkUsd = totals?.fees?.sourceNetwork?.estimate?.usd;
-  const targetNetworkUsd = totals?.fees?.targetNetwork?.usd;
-
-  if (sourceNetworkUsd == null || targetNetworkUsd == null) return undefined;
-
-  return new BigNumber(sourceNetworkUsd).plus(targetNetworkUsd);
 }
 
 const TOOLTIP_MESSAGE_KEY: Partial<Record<TransactionType, string>> = {
@@ -397,18 +389,7 @@ function FeesTooltip({
     transactionMeta,
   });
 
-  const networkFeeUsdBN = useMemo(
-    () => getNetworkFeeUsdBN({ totals }),
-    [totals],
-  );
-
-  const networkFeeUsd = useMemo(
-    () => (networkFeeUsdBN ? formatFiat(networkFeeUsdBN) : ''),
-    [networkFeeUsdBN, formatFiat],
-  );
-
-  // No token is paid when there is no fee, so the icon would be misleading.
-  const showNetworkFeeToken = Boolean(networkFeeUsdBN?.isGreaterThan(0));
+  const networkFeeUsdBN = useMemo(() => getNetworkFeeUsdBN(totals), [totals]);
 
   const providerFeeUsd = useMemo(
     () => formatFiat(new BigNumber(totals.fees.provider.usd)),
@@ -424,6 +405,15 @@ function FeesTooltip({
     const lighterFee = getLighterFee(totals.fees);
     return lighterFee ? formatFiat(new BigNumber(lighterFee.usd)) : undefined;
   }, [totals, formatFiat]);
+
+  if (!networkFeeUsdBN) {
+    return null;
+  }
+
+  const networkFeeUsd = formatFiat(networkFeeUsdBN);
+
+  // No token is paid when there is no fee, so the icon would be misleading.
+  const showNetworkFeeToken = networkFeeUsdBN.isGreaterThan(0);
 
   return (
     <Box gap={14}>

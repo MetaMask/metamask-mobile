@@ -1,3 +1,4 @@
+import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import {
   CHAIN_IDS,
   NestedTransactionMetadata,
@@ -31,7 +32,10 @@ import {
   PERPS_DEPOSIT_TYPES,
   PERPS_WITHDRAW_TYPES,
 } from '../constants/confirmations';
-import { isTransactionPayWithdraw } from './transaction';
+import {
+  isTransactionPayWithdraw,
+  parseStandardTokenTransactionData,
+} from './transaction';
 import { isSameAssetId } from '../../../../util/transactions/payment-token';
 
 interface ResolvedPayTokenRequest {
@@ -468,4 +472,153 @@ export function formatAmountForDisplay(amountFiat: string): string {
   const value = new BigNumber(amountFiat.replace(',', '.'));
 
   return value.isFinite() ? value.toFixed(2, BigNumber.ROUND_DOWN) : amountFiat;
+}
+
+/**
+ * Whether a transaction requires a non-zero token or native value transfer.
+ */
+export function hasNonZeroRequiredAsset(
+  transactionMeta: TransactionMeta | undefined,
+): boolean {
+  if (!transactionMeta) {
+    return false;
+  }
+
+  if (transactionMeta.requiredAssets?.length) {
+    return transactionMeta.requiredAssets.some((asset) =>
+      new BigNumber(asset.amount).gt(0),
+    );
+  }
+
+  const transfer = getTokenTransferData(transactionMeta);
+  if (transfer) {
+    const transferAmount = parseStandardTokenTransactionData(transfer.data)
+      ?.args?._value;
+    return (
+      transferAmount !== undefined &&
+      new BigNumber(transferAmount.toString()).gt(0)
+    );
+  }
+
+  return Boolean(
+    transactionMeta.txParams?.value &&
+      new BigNumber(transactionMeta.txParams.value).gt(0),
+  );
+}
+
+/**
+ * Whether a transaction has a non-zero required asset whose fiat value is
+ * missing from `TransactionPayController`'s priced `requiredTokens`.
+ */
+export function hasUnpricedRequiredAsset({
+  nativeUsdRate,
+  requiredTokens,
+  transactionMeta,
+}: {
+  nativeUsdRate?: number | null;
+  requiredTokens: TransactionPayRequiredToken[] | undefined;
+  transactionMeta: TransactionMeta | undefined;
+}): boolean {
+  if (!transactionMeta) {
+    return false;
+  }
+
+  const chainIdLower = transactionMeta.chainId?.toLowerCase();
+  const hasPricedToken = (address: string): boolean =>
+    (requiredTokens ?? []).some(
+      (token) =>
+        token.address?.toLowerCase() === address.toLowerCase() &&
+        (!chainIdLower || token.chainId?.toLowerCase() === chainIdLower) &&
+        token.amountUsd != null,
+    );
+
+  if (transactionMeta.requiredAssets?.length) {
+    return transactionMeta.requiredAssets.some(
+      (asset) =>
+        new BigNumber(asset.amount).gt(0) && !hasPricedToken(asset.address),
+    );
+  }
+
+  const transfer = getTokenTransferData(transactionMeta);
+  if (transfer) {
+    const transferAmount = parseStandardTokenTransactionData(transfer.data)
+      ?.args?._value;
+    if (
+      transferAmount === undefined ||
+      !new BigNumber(transferAmount.toString()).gt(0)
+    ) {
+      return false;
+    }
+
+    return !hasPricedToken(transfer.to);
+  }
+
+  if (
+    transactionMeta.txParams?.value &&
+    new BigNumber(transactionMeta.txParams.value).gt(0)
+  ) {
+    const nativeAddress = transactionMeta.chainId
+      ? getNativeTokenAddress(transactionMeta.chainId)
+      : undefined;
+    return (
+      (!nativeAddress || !hasPricedToken(nativeAddress)) &&
+      !(nativeUsdRate && nativeUsdRate > 0)
+    );
+  }
+
+  return false;
+}
+
+/**
+ * Combined source and target network fee in USD, or `undefined` if either is
+ * missing.
+ */
+export function getNetworkFeeUsdBN(
+  totals: TransactionPayTotals | undefined,
+): BigNumber | undefined {
+  const sourceNetworkUsd = totals?.fees?.sourceNetwork?.estimate?.usd;
+  const targetNetworkUsd = totals?.fees?.targetNetwork?.usd;
+
+  if (sourceNetworkUsd == null || targetNetworkUsd == null) {
+    return undefined;
+  }
+
+  return new BigNumber(sourceNetworkUsd).plus(targetNetworkUsd);
+}
+
+/**
+ * Whether the network fee is unavailable and the route cannot display a valid
+ * fee or total.
+ */
+export function isNetworkFeeUnavailable({
+  hasQuotes,
+  hasSourceAmounts,
+  isFiatPayment,
+  paidByMetaMask,
+  totals,
+  transactionMeta,
+}: {
+  hasQuotes: boolean;
+  hasSourceAmounts: boolean;
+  isFiatPayment: boolean;
+  paidByMetaMask: boolean;
+  totals: TransactionPayTotals | undefined;
+  transactionMeta: TransactionMeta | undefined;
+}): boolean {
+  if (
+    transactionMeta?.isGasFeeSponsored &&
+    !hasSourceAmounts &&
+    !isFiatPayment
+  ) {
+    return false;
+  }
+
+  const networkFeeUsdBN = getNetworkFeeUsdBN(totals);
+  if (!networkFeeUsdBN) {
+    return true;
+  }
+
+  return (
+    !hasQuotes && !isFiatPayment && !paidByMetaMask && networkFeeUsdBN.lte(0)
+  );
 }

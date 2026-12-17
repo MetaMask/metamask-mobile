@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { BigNumber } from 'bignumber.js';
+import { hasNonZeroRequiredAsset } from '../../utils/transaction-pay';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayPrimaryRequiredToken,
@@ -14,6 +15,7 @@ import {
   useTransactionPayQuotesLastUpdated,
   useTransactionPayQuotesRaw,
 } from '../pay/useTransactionPayData';
+import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 
 /** Mutually-exclusive UI stages of the custom amount info screen. */
 export enum CustomAmountStage {
@@ -88,6 +90,7 @@ export function useCustomAmountStage({
       : CustomAmountStage.Loading,
   );
 
+  const transactionMeta = useTransactionMetadataRequest();
   const isQuotesLoading = useIsTransactionPayQuoteLoading();
   const quotesLastUpdated = useTransactionPayQuotesLastUpdated();
   const quotes = useTransactionPayQuotesRaw();
@@ -95,7 +98,8 @@ export function useCustomAmountStage({
   const hasQuotes = Boolean(quotes?.length);
   const requiredToken = useTransactionPayPrimaryRequiredToken();
   const hasAmount = Boolean(
-    requiredToken?.amountRaw && requiredToken.amountRaw !== '0',
+    (requiredToken?.amountRaw && requiredToken.amountRaw !== '0') ||
+      (!requiredToken && hasNonZeroRequiredAsset(transactionMeta)),
   );
 
   // Quote timestamp when Loading began, so we only leave on a genuinely newer

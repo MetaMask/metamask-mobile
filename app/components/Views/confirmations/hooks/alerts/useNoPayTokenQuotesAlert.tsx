@@ -19,9 +19,12 @@ import {
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import {
   PAY_TOKEN_REQUIRED_TRANSACTION_TYPES,
+  PAY_TRANSACTION_TYPES,
   QUOTE_REQUIRED_TRANSACTION_TYPES,
 } from '../../constants/confirmations';
+import { useIsDirectRouteUnavailable } from '../pay/useIsDirectRouteUnavailable';
 import { useTransactionPayWithdraw } from '../pay/useTransactionPayWithdraw';
+import { hasNonZeroRequiredAsset } from '../../utils/transaction-pay';
 
 export function useNoPayTokenQuotesAlert() {
   const { payToken } = useTransactionPayToken();
@@ -32,8 +35,9 @@ export function useNoPayTokenQuotesAlert() {
   const isPostQuote = useTransactionPayIsPostQuote();
   const isMaxAmount = useTransactionPayIsMaxAmount();
   const transactionMeta = useTransactionMetadataRequest();
-  const { canSelectWithdrawToken } = useTransactionPayWithdraw();
+  const { canSelectWithdrawToken, isWithdraw } = useTransactionPayWithdraw();
   const quoteError = useTransactionPayQuoteError();
+  const { isDirectRouteUnavailable } = useIsDirectRouteUnavailable();
 
   const fiatAmount = Number(fiatPayment?.amountFiat);
   const hasValidFiatAmount = Number.isFinite(fiatAmount) && fiatAmount > 0;
@@ -125,6 +129,23 @@ export function useNoPayTokenQuotesAlert() {
   // surfaces the structured reason and detail rows provided by core.
   const shouldShowQuoteErrorAlert = Boolean(quoteError);
 
+  const hasPositiveDirectRouteAmount =
+    (isPostQuote
+      ? hasPositiveRequiredAmount
+      : hasPositiveRequiredTokenAmount) ||
+    hasNonZeroRequiredAsset(transactionMeta);
+
+  // Direct routes store a no-op quote (or unset payToken for post-quote
+  // withdraws) so empty-quote checks stay quiet. Surface the standard route
+  // error whenever direct-route fees or token rates are missing, matching the
+  // fee and total rows.
+  const shouldShowDirectRouteUnavailableAlert =
+    hasTransactionType(transactionMeta, PAY_TRANSACTION_TYPES) &&
+    !(isWithdraw && !canSelectWithdrawToken) &&
+    !isQuotesLoading &&
+    hasPositiveDirectRouteAmount &&
+    isDirectRouteUnavailable;
+
   const showAlert =
     shouldShowNonFiatNoQuotesAlert ||
     shouldShowFiatNoQuotesAlert ||
@@ -132,7 +153,8 @@ export function useNoPayTokenQuotesAlert() {
     shouldShowQuoteRequiredNoQuotesAlert ||
     shouldShowWithdrawNotInitialisedAlert ||
     shouldShowPayTokenNotSelectedAlert ||
-    shouldShowQuoteErrorAlert;
+    shouldShowQuoteErrorAlert ||
+    shouldShowDirectRouteUnavailableAlert;
 
   return useMemo(() => {
     if (!showAlert) {

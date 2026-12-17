@@ -13,6 +13,7 @@ import {
   useTransactionPayTotals,
 } from '../../../hooks/pay/useTransactionPayData';
 import { isNoOpQuote } from '../../../../../../selectors/transactionPayController';
+import { useIsDirectRouteUnavailable } from '../../../hooks/pay/useIsDirectRouteUnavailable';
 import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
 import { useTransactionPayWithdraw } from '../../../hooks/pay/useTransactionPayWithdraw';
 import { isTransactionPayWithdraw } from '../../../utils/transaction';
@@ -71,16 +72,24 @@ function TotalFeesRow() {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const isLoading = useIsTransactionPayLoading();
   const totals = useTransactionPayTotals();
+  const { canSelectWithdrawToken, isWithdraw } = useTransactionPayWithdraw();
+  const { isUnavailable } = useIsDirectRouteUnavailable();
   const { isHeadlessBuyInProgress } = useConfirmationContext();
-
-  const totalUsd = useMemo(() => {
-    if (!totals?.total) return '';
-    return formatFiat(new BigNumber(totals.total.usd));
-  }, [totals, formatFiat]);
 
   if (isLoading) {
     return <InfoRowSkeleton testId="total-row-skeleton" />;
   }
+
+  // Legacy withdraw (`disablePay`) flows mount TotalRow without Pay totals.
+  const isPayDisabledWithdraw = isWithdraw && !canSelectWithdrawToken;
+
+  if (!isPayDisabledWithdraw && (isUnavailable || !totals?.total)) {
+    return null;
+  }
+
+  const totalUsd = totals?.total
+    ? formatFiat(new BigNumber(totals.total.usd))
+    : '';
 
   const textColor = isHeadlessBuyInProgress
     ? TextColor.TextMuted
@@ -130,6 +139,12 @@ function ReceiveRow({
   const totals = useTransactionPayTotals();
   const requiredTokens = useTransactionPayRequiredTokens();
   const rawQuotes = useTransactionPayQuotesRaw();
+  const { isUnavailable } = useIsDirectRouteUnavailable();
+
+  const isNoOpRoute = (rawQuotes ?? []).some(isNoOpQuote);
+  const requiredAmountUsd = (requiredTokens ?? []).find(
+    (token) => !token.skipIfBalance,
+  )?.amountUsd;
 
   const receiveBn = useMemo(() => {
     const targetAmountUsd = totals?.targetAmount?.usd;
@@ -139,12 +154,6 @@ function ReceiveRow({
     if (targetBn?.gt(0)) {
       return targetBn;
     }
-
-    const isNoOpRoute = (rawQuotes ?? []).some(isNoOpQuote);
-
-    const requiredAmountUsd = (requiredTokens ?? []).find(
-      (token) => !token.skipIfBalance,
-    )?.amountUsd;
 
     if (
       (isNoOpRoute || isMoneyAccountDeposit) &&
@@ -157,15 +166,10 @@ function ReceiveRow({
     return targetBn;
   }, [
     isMoneyAccountDeposit,
-    rawQuotes,
-    requiredTokens,
+    isNoOpRoute,
+    requiredAmountUsd,
     totals?.targetAmount?.usd,
   ]);
-
-  const receiveUsd = useMemo(
-    () => (receiveBn == null ? '' : formatFiat(receiveBn)),
-    [formatFiat, receiveBn],
-  );
 
   const receiveSheetUsd = useMemo(
     () => (receiveBn == null ? '' : formatSheetFiat(receiveBn)),
@@ -187,6 +191,11 @@ function ReceiveRow({
     return <InfoRowSkeleton testId="receive-row-skeleton" />;
   }
 
+  if (isUnavailable || receiveBn == null) {
+    return null;
+  }
+
+  const receiveUsd = formatFiat(receiveBn);
   const labelText = strings('confirm.label.you_receive');
 
   return (

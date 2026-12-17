@@ -1,6 +1,7 @@
 import {
   CHAIN_IDS,
   TransactionMeta,
+  TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
 import {
@@ -8,13 +9,17 @@ import {
   formatAmountForDisplay,
   getAvailableTokens,
   getBlockedTokensForTransactionType,
-  payBalanceUsd,
+  getNetworkFeeUsdBN,
   getRequiredBalance,
   getTokenAddress,
   getTokenTransferData,
+  hasNonZeroRequiredAsset,
+  hasUnpricedRequiredAsset,
   isEvmRequiredToken,
   isMatchingPayToken,
+  isNetworkFeeUnavailable,
   isTokenBlocked,
+  payBalanceUsd,
   replaceAccountInNestedTransactions,
   resolvePreferredPayToken,
 } from './transaction-pay';
@@ -27,8 +32,9 @@ import { NATIVE_TOKEN_ADDRESS } from '../constants/tokens';
 import { EthAccountType, SolAccountType } from '@metamask/keyring-api';
 import { AssetType, TokenStandard } from '../types/token';
 import {
-  TransactionPayRequiredToken,
   PaymentOverride,
+  TransactionPayRequiredToken,
+  TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { CaipAssetType, Hex } from '@metamask/utils';
 import type {
@@ -1375,6 +1381,359 @@ describe('Transaction Pay Utils', () => {
 
     it('returns 0 when the amount is not finite', () => {
       expect(payBalanceUsd(Number.NaN)).toBe('0');
+    });
+  });
+
+  function buildTransactionMetaMock(
+    overrides: Partial<TransactionMeta> = {},
+  ): TransactionMeta {
+    return {
+      chainId: CHAIN_ID_MOCK,
+      id: 'tx-1',
+      networkClientId: 'mainnet',
+      status: TransactionStatus.unapproved,
+      time: 0,
+      txParams: { from: '0x1234' },
+      ...overrides,
+    };
+  }
+
+  describe('hasNonZeroRequiredAsset', () => {
+    it('returns false when transactionMeta is undefined', () => {
+      expect(hasNonZeroRequiredAsset(undefined)).toBe(false);
+    });
+
+    it('returns true when requiredAssets has a positive amount', () => {
+      expect(
+        hasNonZeroRequiredAsset(
+          buildTransactionMetaMock({
+            requiredAssets: [
+              { address: TO_MOCK, amount: '0x1', standard: 'erc20' },
+            ],
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('returns false when requiredAssets has only zero amounts', () => {
+      expect(
+        hasNonZeroRequiredAsset(
+          buildTransactionMetaMock({
+            requiredAssets: [
+              { address: TO_MOCK, amount: '0x0', standard: 'erc20' },
+            ],
+          }),
+        ),
+      ).toBe(false);
+    });
+
+    it('detects non-zero ERC-20 transfer calldata', () => {
+      expect(
+        hasNonZeroRequiredAsset(
+          buildTransactionMetaMock({
+            txParams: {
+              data: TOKEN_TRANSFER_DATA_MOCK.replace(';', ''),
+              from: '0x1234',
+              to: TO_MOCK,
+            },
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('detects non-zero native txParams.value', () => {
+      expect(
+        hasNonZeroRequiredAsset(
+          buildTransactionMetaMock({
+            txParams: { from: '0x1234', value: '0xde0b6b3a7640000' },
+          }),
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe('hasUnpricedRequiredAsset', () => {
+    function buildRequiredTokenMock(
+      overrides: Partial<TransactionPayRequiredToken> = {},
+    ): TransactionPayRequiredToken {
+      return {
+        address: TO_MOCK,
+        allowUnderMinimum: false,
+        amountFiat: '0',
+        amountHuman: '0',
+        amountRaw: '0',
+        amountUsd: '0',
+        balanceFiat: '0',
+        balanceHuman: '0',
+        balanceRaw: '0',
+        balanceUsd: '0',
+        chainId: CHAIN_ID_MOCK,
+        decimals: 6,
+        skipIfBalance: false,
+        symbol: 'USDC',
+        ...overrides,
+      };
+    }
+
+    it('returns false when transactionMeta is undefined', () => {
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [],
+          transactionMeta: undefined,
+        }),
+      ).toBe(false);
+    });
+
+    it('returns true when a non-zero requiredAsset has no priced requiredToken entry', () => {
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [],
+          transactionMeta: buildTransactionMetaMock({
+            requiredAssets: [
+              {
+                address: TO_MOCK,
+                amount: '0x989680',
+                standard: 'erc20',
+              },
+            ],
+          }),
+        }),
+      ).toBe(true);
+    });
+
+    it('returns false when requiredAsset matches a priced requiredToken', () => {
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [
+            buildRequiredTokenMock({
+              address: TO_MOCK.toUpperCase() as Hex,
+              amountUsd: '10',
+            }),
+          ],
+          transactionMeta: buildTransactionMetaMock({
+            requiredAssets: [
+              {
+                address: TO_MOCK,
+                amount: '0x989680',
+                standard: 'erc20',
+              },
+            ],
+          }),
+        }),
+      ).toBe(false);
+    });
+
+    it('returns true when ERC-20 transfer calldata has no priced requiredToken', () => {
+      const txMeta = buildTransactionMetaMock({
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK.replace(';', ''),
+          from: '0x1234',
+          to: TO_MOCK,
+        },
+      });
+
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [],
+          transactionMeta: txMeta,
+        }),
+      ).toBe(true);
+    });
+
+    it('returns false when ERC-20 transfer calldata matches a priced requiredToken', () => {
+      const txMeta = buildTransactionMetaMock({
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK.replace(';', ''),
+          from: '0x1234',
+          to: TO_MOCK,
+        },
+      });
+
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [buildRequiredTokenMock({ amountUsd: '1' })],
+          transactionMeta: txMeta,
+        }),
+      ).toBe(false);
+    });
+
+    it('returns true for native value transfer when nativeUsdRate and requiredTokens are missing', () => {
+      const txMeta = buildTransactionMetaMock({
+        txParams: { from: '0x1234', value: '0x1' },
+      });
+
+      expect(
+        hasUnpricedRequiredAsset({
+          nativeUsdRate: undefined,
+          requiredTokens: [],
+          transactionMeta: txMeta,
+        }),
+      ).toBe(true);
+    });
+
+    it('returns false for native value transfer when nativeUsdRate is positive', () => {
+      const txMeta = buildTransactionMetaMock({
+        txParams: { from: '0x1234', value: '0x1' },
+      });
+
+      expect(
+        hasUnpricedRequiredAsset({
+          nativeUsdRate: 2000,
+          requiredTokens: [],
+          transactionMeta: txMeta,
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe('getNetworkFeeUsdBN', () => {
+    function buildTotalsMock(
+      overrides: {
+        sourceNetworkUsd?: string;
+        targetNetworkUsd?: string;
+      } = {},
+    ): TransactionPayTotals {
+      return {
+        estimatedDuration: 30,
+        fees: {
+          metaMask: { fiat: '0', usd: '0' },
+          provider: { fiat: '0', usd: '0' },
+          sourceNetwork: {
+            estimate: {
+              fiat: '0',
+              human: '0',
+              raw: '0',
+              usd: overrides.sourceNetworkUsd as string,
+            },
+            max: { fiat: '0', human: '0', raw: '0', usd: '0' },
+          },
+          targetNetwork: {
+            fiat: '0',
+            usd: overrides.targetNetworkUsd as string,
+          },
+        },
+        sourceAmount: { fiat: '0', human: '0', raw: '0', usd: '0' },
+        targetAmount: { fiat: '0', usd: '0' },
+        total: { fiat: '0', usd: '0' },
+      };
+    }
+
+    it('sums source and target network fees in USD', () => {
+      const result = getNetworkFeeUsdBN(
+        buildTotalsMock({
+          sourceNetworkUsd: '0.20',
+          targetNetworkUsd: '0.03',
+        }),
+      );
+
+      expect(result?.toNumber()).toBeCloseTo(0.23);
+    });
+
+    it('returns undefined when totals are missing', () => {
+      expect(getNetworkFeeUsdBN(undefined)).toBeUndefined();
+    });
+
+    it('returns undefined when sourceNetwork fee is missing', () => {
+      expect(
+        getNetworkFeeUsdBN(buildTotalsMock({ targetNetworkUsd: '0' })),
+      ).toBeUndefined();
+    });
+
+    it('returns undefined when targetNetwork fee is missing', () => {
+      expect(
+        getNetworkFeeUsdBN(buildTotalsMock({ sourceNetworkUsd: '0' })),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('isNetworkFeeUnavailable', () => {
+    function setupUnavailable(
+      overrides: Partial<Parameters<typeof isNetworkFeeUnavailable>[0]> = {},
+    ): boolean {
+      const totals: TransactionPayTotals = {
+        estimatedDuration: 30,
+        fees: {
+          metaMask: { fiat: '0', usd: '0' },
+          provider: { fiat: '0', usd: '0' },
+          sourceNetwork: {
+            estimate: { fiat: '0', human: '0', raw: '0', usd: '0' },
+            max: { fiat: '0', human: '0', raw: '0', usd: '0' },
+          },
+          targetNetwork: { fiat: '0', usd: '0' },
+        },
+        sourceAmount: { fiat: '0', human: '0', raw: '0', usd: '0' },
+        targetAmount: { fiat: '0', usd: '0' },
+        total: { fiat: '0', usd: '0' },
+      };
+
+      return isNetworkFeeUnavailable({
+        hasQuotes: false,
+        hasSourceAmounts: false,
+        isFiatPayment: false,
+        paidByMetaMask: false,
+        totals,
+        transactionMeta: buildTransactionMetaMock(),
+        ...overrides,
+      });
+    }
+
+    it('returns true on a direct route when network fee is zero', () => {
+      expect(setupUnavailable()).toBe(true);
+    });
+
+    it('returns true when totals are undefined', () => {
+      expect(setupUnavailable({ totals: undefined })).toBe(true);
+    });
+
+    it('returns false on a direct route when network fee is positive', () => {
+      const result = setupUnavailable({
+        totals: {
+          estimatedDuration: 30,
+          fees: {
+            metaMask: { fiat: '0', usd: '0' },
+            provider: { fiat: '0', usd: '0' },
+            sourceNetwork: {
+              estimate: { fiat: '0', human: '0', raw: '0', usd: '0.20' },
+              max: { fiat: '0', human: '0', raw: '0', usd: '0' },
+            },
+            targetNetwork: { fiat: '0', usd: '0' },
+          },
+          sourceAmount: { fiat: '0', human: '0', raw: '0', usd: '0' },
+          targetAmount: { fiat: '0', usd: '0' },
+          total: { fiat: '0', usd: '0' },
+        },
+      });
+
+      expect(result).toBe(false);
+    });
+
+    it.each([
+      { label: 'quoted', overrides: { hasQuotes: true } },
+      { label: 'fiat', overrides: { isFiatPayment: true } },
+      { label: 'paidByMetaMask', overrides: { paidByMetaMask: true } },
+    ])('returns false for $label flows', ({ overrides }) => {
+      expect(setupUnavailable(overrides)).toBe(false);
+    });
+
+    it('returns false when gas is sponsored without source amounts', () => {
+      const result = setupUnavailable({
+        transactionMeta: buildTransactionMetaMock({
+          isGasFeeSponsored: true,
+        }),
+      });
+
+      expect(result).toBe(false);
+    });
+
+    it('returns true when gas is sponsored with source amounts and fee is zero on a direct route', () => {
+      const result = setupUnavailable({
+        hasSourceAmounts: true,
+        transactionMeta: buildTransactionMetaMock({
+          isGasFeeSponsored: true,
+        }),
+      });
+
+      expect(result).toBe(true);
     });
   });
 });
