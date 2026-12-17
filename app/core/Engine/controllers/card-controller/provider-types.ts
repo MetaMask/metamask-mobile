@@ -150,6 +150,11 @@ export type CardSignInResolution =
     }
   | { kind: 'email'; option: CardSignInOption }
   | {
+      kind: 'migration';
+      option: CardSignInOption;
+      market: 'us';
+    }
+  | {
       kind: 'unresolved';
       options: CardSignInOption[];
       reason: 'no_match' | 'check_failed';

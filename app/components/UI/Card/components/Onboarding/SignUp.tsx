@@ -101,6 +101,7 @@ const matchPhoneRegionByCallingCode = (
   getRegionByCode: (code: string | null | undefined) => Region | null,
   options: {
     fromMigration: boolean;
+    migrationCountry?: 'GB' | 'US' | null;
     selectedCountryKey?: string;
   },
 ): Region | null => {
@@ -108,9 +109,11 @@ const matchPhoneRegionByCallingCode = (
     return null;
   }
 
-  const preferredCountryKey = options.fromMigration
-    ? UK_MIGRATION_COUNTRY_CODE
-    : options.selectedCountryKey;
+  const preferredCountryKey = options.migrationCountry
+    ? options.migrationCountry
+    : options.fromMigration
+      ? UK_MIGRATION_COUNTRY_CODE
+      : options.selectedCountryKey;
 
   if (preferredCountryKey) {
     const preferredRegion = getRegionByCode(preferredCountryKey);
@@ -178,7 +181,15 @@ const SignUp = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const route =
     useRoute<RouteProp<CardOnboardingStackParamList, 'CardOnboardingSignUp'>>();
-  const fromMigration = Boolean(route.params?.fromMigration);
+  const fromMigration =
+    Boolean(route.params?.fromMigration) ||
+    route.params?.migrationCountry === 'US';
+  const migrationCountry =
+    route.params?.migrationCountry === 'US'
+      ? 'US'
+      : fromMigration
+        ? 'GB'
+        : null;
   const dispatch = useDispatch();
   const [email, setEmail] = useState('');
   const [isEmailError, setIsEmailError] = useState(false);
@@ -266,6 +277,7 @@ const SignUp = () => {
 
   useSignUpCountryPrefill({
     fromMigration,
+    migrationCountry,
     allRegions,
     getRegionByCode,
     isRegistrationSettingsFetched,
@@ -318,7 +330,7 @@ const SignUp = () => {
             callingCode,
             allRegions,
             getRegionByCode,
-            { fromMigration },
+            { fromMigration, migrationCountry },
           );
           if (matchedPhoneRegion) {
             setPhoneRegion(matchedPhoneRegion);
@@ -344,7 +356,7 @@ const SignUp = () => {
     };
     // Intentionally omit selectedCountry: migration prefers GB via fromMigration,
     // and depending on selectedCountry re-fires this effect after UK auto-select.
-  }, [allRegions, fromMigration, getRegionByCode]);
+  }, [allRegions, fromMigration, getRegionByCode, migrationCountry]);
 
   useEffect(() => {
     if (!debouncedEmail) {
@@ -486,10 +498,13 @@ const SignUp = () => {
     setIsImmersveSubmitting(true);
     try {
       if (fromMigration) {
-        Engine.context.CardController.requestLegacyAccountClosure().catch(
-          () => undefined,
-        );
-        Engine.context.CardController.beginMigration();
+        // UK still asks Baanx to close on Continue. US waits until a card exists.
+        if (migrationCountry !== 'US') {
+          Engine.context.CardController.requestLegacyAccountClosure().catch(
+            () => undefined,
+          );
+        }
+        Engine.context.CardController.beginMigration(selectedCountry.key);
       }
       await resumeImmersveOnboarding({
         country: selectedCountry.key,
@@ -513,6 +528,7 @@ const SignUp = () => {
     phoneNumber,
     phoneRegion?.areaCode,
     fromMigration,
+    migrationCountry,
     migrationAnalyticsProps,
     resumeImmersveOnboarding,
     trackEvent,

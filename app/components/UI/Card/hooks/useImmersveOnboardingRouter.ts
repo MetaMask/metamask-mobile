@@ -227,14 +227,27 @@ export const useImmersveOnboardingRouter = () => {
           }
           break;
         }
-        case 'active':
-          Engine.context.CardController.markMigrationCompleted().catch(
-            () => undefined,
-          );
-          Engine.context.CardController.recordCardActivated({
-            provider: CardProviderIds.Immersve,
-            address: fundingAddress,
-          }).catch(() => undefined);
+        case 'active': {
+          const controller = Engine.context.CardController;
+          const deferCompletion =
+            controller.shouldDeferUsMigrationCompletion?.(
+              Boolean(hasExistingCard),
+            ) ?? false;
+          if (!deferCompletion) {
+            if (controller.isUsMigrationAwaitingCompletion?.()) {
+              controller
+                .completeMigrationAfterCardConfirmed()
+                .catch(() => undefined);
+            } else {
+              controller.markMigrationCompleted().catch(() => undefined);
+              controller
+                .recordCardActivated({
+                  provider: CardProviderIds.Immersve,
+                  address: fundingAddress,
+                })
+                .catch(() => undefined);
+            }
+          }
           if (showAccountExistsToast !== false) {
             toast({
               title: strings(
@@ -247,6 +260,7 @@ export const useImmersveOnboardingRouter = () => {
           }
           goToCardHome();
           break;
+        }
         default:
           break;
       }

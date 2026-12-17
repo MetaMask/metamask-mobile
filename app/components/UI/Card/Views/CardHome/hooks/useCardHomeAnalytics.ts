@@ -37,7 +37,7 @@ export function useCardHomeAnalytics({
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const cardHomeDataError = useSelector(selectCardHomeDataError);
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const hasTrackedView = useRef(false);
+  const lastTrackedState = useRef<string | null>(null);
   const hasTrackedError = useRef(false);
 
   useEffect(() => {
@@ -64,8 +64,6 @@ export function useCardHomeAnalytics({
     // Re-armed on recovery so a later failure in the same visit is reported.
     hasTrackedError.current = false;
 
-    if (hasTrackedView.current) return;
-
     const hasValidBalance =
       balanceFormatted !== undefined &&
       balanceFormatted !== TOKEN_BALANCE_LOADING &&
@@ -75,8 +73,6 @@ export function useCardHomeAnalytics({
     const isLoaded = hasPrimaryAsset ? hasValidBalance : !isLoading;
 
     if (isLoaded) {
-      hasTrackedView.current = true;
-
       let cardHomeState = 'VERIFIED';
       // The only logged-out render left is identity review, which has no session.
       if (!isAuthenticated) {
@@ -90,6 +86,11 @@ export function useCardHomeAnalytics({
       } else if (!rawTokenBalance || rawTokenBalance <= 0) {
         cardHomeState = 'UNFUNDED';
       }
+
+      if (lastTrackedState.current === cardHomeState) {
+        return;
+      }
+      lastTrackedState.current = cardHomeState;
 
       trackEvent(
         createEventBuilder(MetaMetricsEvents.CARD_HOME_VIEWED)

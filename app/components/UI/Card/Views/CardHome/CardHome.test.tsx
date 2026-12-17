@@ -722,6 +722,17 @@ jest.mock('../../hooks/useCardUkMigrationState', () => ({
   })),
 }));
 
+jest.mock('../../hooks/useCardUsMigrationState', () => ({
+  useCardUsMigrationState: jest.fn(() => ({
+    state: {
+      phase: 'off',
+      isActive: false,
+      deadline: null,
+    },
+    refresh: jest.fn(),
+  })),
+}));
+
 jest.mock('../../hooks/useCardUkMigrationUpdateBadge', () => ({
   useCardUkMigrationUpdateBadge: jest.fn(() => null),
 }));

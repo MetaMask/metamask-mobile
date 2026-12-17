@@ -48,6 +48,17 @@ jest.mock('../../hooks/useCardUkMigrationUpdateBadge', () => ({
   useCardUkMigrationUpdateBadge: jest.fn(() => 'warning'),
 }));
 
+jest.mock('../../hooks/useCardUsMigrationState', () => ({
+  useCardUsMigrationState: jest.fn(() => ({
+    state: {
+      phase: 'off',
+      isActive: false,
+      deadline: null,
+    },
+    refresh: jest.fn(),
+  })),
+}));
+
 const mockUseCardUkMigrationState = jest.mocked(useCardUkMigrationState);
 
 jest.mock('@react-navigation/native', () => {
@@ -58,6 +69,7 @@ jest.mock('@react-navigation/native', () => {
       goBack: mockGoBack,
       navigate: mockNavigate,
     }),
+    useRoute: () => ({ params: undefined }),
   };
 });
 

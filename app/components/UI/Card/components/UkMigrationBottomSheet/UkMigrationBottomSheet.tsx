@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
   Text,
@@ -20,6 +21,8 @@ import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { CardProviderIds } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
+import { useCardUsMigrationState } from '../../hooks/useCardUsMigrationState';
+import type { CardModalsNavigationParamList } from '../../types/navigation';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
 import {
   buildCardMigrationBadgeReasons,
@@ -33,10 +36,16 @@ import BottomSheetHeaderGlass from '../../../../../component-library/components-
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
-const MIGRATION_STEP_KEYS = [
+const UK_MIGRATION_STEP_KEYS = [
   'card.uk_migration_bottom_sheet.steps.reverify_identity',
   'card.uk_migration_bottom_sheet.steps.get_new_card_number',
   'card.uk_migration_bottom_sheet.steps.convert_funds_usdc_base',
+] as const;
+
+const US_MIGRATION_STEP_KEYS = [
+  'card.us_migration_bottom_sheet.steps.reverify_identity',
+  'card.us_migration_bottom_sheet.steps.get_new_card_number',
+  'card.us_migration_bottom_sheet.steps.fund_money_account',
 ] as const;
 
 /**
@@ -51,10 +60,17 @@ const UkMigrationBottomSheet = () => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const hasTrackedView = useRef(false);
   const navigation = useNavigation<AppNavigationProp>();
+  const route =
+    useRoute<
+      RouteProp<CardModalsNavigationParamList, 'CardUkMigrationModal'>
+    >();
+  const market = route.params?.market === 'us' ? 'us' : 'uk';
   const { trackEvent, createEventBuilder } = useAnalytics();
+  const ukMigration = useCardUkMigrationState();
+  const usMigration = useCardUsMigrationState();
   const {
     state: { deadline, phase },
-  } = useCardUkMigrationState();
+  } = market === 'us' ? usMigration : ukMigration;
   const cardUpdateBadgeSeverity = useCardUkMigrationUpdateBadge();
   const migrationPhase = mapUkMigrationPhaseToAnalytics(phase);
   const badgeReasons = buildCardMigrationBadgeReasons(
@@ -72,13 +88,16 @@ const UkMigrationBottomSheet = () => {
   );
 
   const description = useMemo(() => {
+    if (market === 'us') {
+      return strings('card.us_migration_bottom_sheet.description');
+    }
     if (!deadline) {
       return strings('card.uk_migration_bottom_sheet.description_no_deadline');
     }
     return strings('card.uk_migration_bottom_sheet.description', {
       deadline: formatUkMigrationDeadline(deadline, { includeYear: true }),
     });
-  }, [deadline]);
+  }, [deadline, market]);
 
   useEffect(() => {
     if (hasTrackedView.current) {
@@ -123,10 +142,13 @@ const UkMigrationBottomSheet = () => {
     sheetRef.current?.onCloseBottomSheet(() => {
       navigation.navigate(Routes.CARD.ONBOARDING.ROOT, {
         screen: Routes.CARD.ONBOARDING.SIGN_UP,
-        params: { fromMigration: true },
+        params:
+          market === 'us'
+            ? { fromMigration: true, migrationCountry: 'US' }
+            : { fromMigration: true },
       });
     });
-  }, [navigation, trackMigrationButton]);
+  }, [market, navigation, trackMigrationButton]);
 
   const handleRemindLater = useCallback(() => {
     trackMigrationButton(CardActions.MIGRATION_SHEET_REMIND_ME_LATER_BUTTON);
@@ -135,11 +157,13 @@ const UkMigrationBottomSheet = () => {
 
   const steps = useMemo(
     () =>
-      MIGRATION_STEP_KEYS.map((key, index) => ({
-        number: index + 1,
-        label: strings(key),
-      })),
-    [],
+      (market === 'us' ? US_MIGRATION_STEP_KEYS : UK_MIGRATION_STEP_KEYS).map(
+        (key, index) => ({
+          number: index + 1,
+          label: strings(key),
+        }),
+      ),
+    [market],
   );
 
   return (
@@ -160,7 +184,11 @@ const UkMigrationBottomSheet = () => {
           variant={TextVariant.HeadingSm}
           testID={UkMigrationBottomSheetSelectors.TITLE}
         >
-          {strings('card.uk_migration_bottom_sheet.title')}
+          {strings(
+            market === 'us'
+              ? 'card.us_migration_bottom_sheet.title'
+              : 'card.uk_migration_bottom_sheet.title',
+          )}
         </Text>
       </BottomSheetHeaderGlass>
 
@@ -209,7 +237,11 @@ const UkMigrationBottomSheet = () => {
             isFullWidth
             testID={UkMigrationBottomSheetSelectors.GET_STARTED_BUTTON}
           >
-            {strings('card.uk_migration_bottom_sheet.get_started')}
+            {strings(
+              market === 'us'
+                ? 'card.us_migration_bottom_sheet.get_started'
+                : 'card.uk_migration_bottom_sheet.get_started',
+            )}
           </Button>
 
           <Button
@@ -219,7 +251,11 @@ const UkMigrationBottomSheet = () => {
             isFullWidth
             testID={UkMigrationBottomSheetSelectors.REMIND_LATER_BUTTON}
           >
-            {strings('card.uk_migration_bottom_sheet.remind_me_later')}
+            {strings(
+              market === 'us'
+                ? 'card.us_migration_bottom_sheet.remind_me_later'
+                : 'card.uk_migration_bottom_sheet.remind_me_later',
+            )}
           </Button>
         </Box>
       </Box>

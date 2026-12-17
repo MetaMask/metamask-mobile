@@ -348,6 +348,9 @@ const ImmersveFundingApproval = () => {
   }, [isSettling, refresh, isReapprove]);
 
   const goToCardHome = useCallback(async () => {
+    await Engine.context.CardController.completeMigrationAfterCardConfirmed?.().catch(
+      () => undefined,
+    );
     await Engine.context.CardController.markMigrationCompleted().catch(
       () => undefined,
     );

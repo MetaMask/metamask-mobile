@@ -118,6 +118,21 @@ describe('buildCountryPrefillAnalytics', () => {
     });
   });
 
+  it('reports skipped US migration when the visit is locked to US', () => {
+    const result = buildCountryPrefillAnalytics({
+      ...settled,
+      fromMigration: true,
+      migrationCountry: 'US',
+      geolocation: 'US',
+      matchedCountry: true,
+    });
+
+    expect(result).toEqual({
+      country_prefill_status: 'skipped_us_migration',
+      location_format: 'country',
+    });
+  });
+
   it('reports skipped UK migration without a failure reason', () => {
     const result = buildCountryPrefillAnalytics({
       ...settled,

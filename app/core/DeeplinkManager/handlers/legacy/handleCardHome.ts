@@ -38,6 +38,20 @@ import { selectInternalAccounts } from '../../../../selectors/accountsController
 export const handleCardHome = () => {
   DevLogger.log('[handleCardHome] Starting card home deeplink handling');
 
+  let refresh: Promise<void> | undefined;
+  try {
+    refresh = Engine.context?.CardController?.fetchCardLinks?.({ force: true });
+  } catch {
+    refresh = undefined;
+  }
+  if (refresh) {
+    void Promise.resolve(refresh).then(routeCardHome, routeCardHome);
+    return;
+  }
+  routeCardHome();
+};
+
+function routeCardHome(): void {
   try {
     const state = ReduxService.store.getState();
     const isAuthenticated = selectIsCardAuthenticated(state);
@@ -101,7 +115,7 @@ export const handleCardHome = () => {
       );
     }
   }
-};
+}
 
 function navigateToCardEntry(isAuthenticated: boolean): void {
   setTimeout(() => {
