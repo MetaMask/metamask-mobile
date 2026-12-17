@@ -12,8 +12,8 @@ import {
 import { strings } from '../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { View } from '#app/components/UI/primitives/View';
-import { usdcSolanaAssetId } from '#app/components/UI/PayWith/constants';
-import { usePayWithTokens } from '#app/components/UI/QuickBuy/hooks/usePayWithTokens';
+import { usdcSolana } from '#app/components/UI/PayWith/constants';
+import { getPackPartnerSettlement } from '../providers/pack-partner/utils/network';
 import QuickBuyTokenIcon from '#app/components/UI/QuickBuy/components/QuickBuyTokenIcon';
 import { receivedAmountMarker } from '../Collectibles.constants';
 import {
@@ -22,27 +22,36 @@ import {
 } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import { useUsdcBalance } from '../providers/pack-partner/hooks/useUsdcBalance';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 
 interface Props {
   card: Omit<ApiCard, 'external_id'>;
 }
 
-export function SoldBalancePill() {
+export function SoldBalancePill({ assetId }: { assetId: string }) {
   const { formatNumber } = useFormatters();
-  const { options } = usePayWithTokens();
-  const usdc = options.find((token) => token.address === usdcSolanaAssetId);
+  const settlement = getPackPartnerSettlement(assetId);
+  const usdcBalance = useUsdcBalance(assetId);
 
-  if (!usdc?.balance) return null;
+  if (
+    !settlement ||
+    usdcBalance.status !== 'ready' ||
+    usdcBalance.baseUnits === undefined
+  )
+    return null;
 
   return (
     <View
       className="flex-row items-center gap-2 rounded-full bg-muted px-3 py-1.5"
       testID={collectiblesTestIds.soldCardBalance}
     >
-      <QuickBuyTokenIcon token={usdc} size={AvatarTokenSize.Xs} />
+      <QuickBuyTokenIcon
+        token={{ ...usdcSolana, address: assetId, chainId: settlement.chainId }}
+        size={AvatarTokenSize.Xs}
+      />
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-        {formatNumber(Number(usdc.balance), {
+        {formatNumber(usdFromBaseUnits(usdcBalance.baseUnits), {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         })}

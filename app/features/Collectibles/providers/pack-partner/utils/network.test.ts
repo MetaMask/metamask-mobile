@@ -30,7 +30,11 @@ describe('getPackPartnerSettlement', () => {
     (chainId) => {
       const result = getPackPartnerSettlement(`${chainId}/token:${mint}`);
 
-      expect(result).toEqual({ chainId, mint });
+      expect(result).toEqual({
+        assetId: `${chainId}/token:${mint}`,
+        chainId,
+        mint,
+      });
     },
   );
 

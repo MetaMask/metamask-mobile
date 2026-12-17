@@ -1,6 +1,9 @@
 import { useSelector, useStore } from 'react-redux';
 import Engine from '../../../core/Engine';
 import type { RootState } from '../../../reducers';
+import { selectIsUnlocked } from '../../../selectors/keyringController';
+import type { UsdcBalance } from '../providers/pack-partner/hooks/useUsdcBalance';
+import { parseBaseUnits } from '../providers/pack-partner/utils/format';
 import { usePackPartnerCommand } from '../providers/pack-partner/hooks/usePackPartnerCommands';
 import { selectPackPartnerInternalAccount } from '../providers/pack-partner/selectors/account';
 import { selectPackPartnerOperations } from '../providers/pack-partner/selectors/packPartner';
@@ -62,7 +65,11 @@ function findPendingOperation(
   );
 }
 
-export function useBuyPacks(pack: CataloguePack, paymentAssetId?: string) {
+export function useBuyPacks(
+  pack: CataloguePack,
+  paymentAssetId: string | undefined,
+  refreshBalance: UsdcBalance['refresh'],
+) {
   const store = useStore<RootState>();
   const settlement = getPackPartnerSettlement(pack.assetId);
   const selectedAccount = useSelector((state: RootState) =>
@@ -82,7 +89,7 @@ export function useBuyPacks(pack: CataloguePack, paymentAssetId?: string) {
     const internalAccount = settlement
       ? selectPackPartnerInternalAccount(store.getState(), settlement.chainId)
       : undefined;
-    if (!internalAccount) {
+    if (!internalAccount || !settlement) {
       throw createPackPartnerError({ code: 'CONFIGURATION_ERROR' });
     }
 
@@ -137,6 +144,30 @@ export function useBuyPacks(pack: CataloguePack, paymentAssetId?: string) {
         // The prepare request cannot pass a source asset to Pack Partner.
         if (paymentAssetId !== pack.assetId) {
           throw new UnsupportedPaymentAssetError();
+        }
+
+        // Never block recovery of an already-submitted purchase on a new balance read.
+        const balance = await refreshBalance();
+        const state = store.getState();
+        const current = selectPackPartnerInternalAccount(
+          state,
+          settlement.chainId,
+        );
+        if (
+          !selectIsUnlocked(state) ||
+          selectedAccount?.id !== id ||
+          selectedAccount.address !== address ||
+          current?.id !== id ||
+          current.address !== address
+        ) {
+          throw createPackPartnerError({ code: 'CONFIGURATION_ERROR' });
+        }
+        if (
+          balance.status !== 'ready' ||
+          balance.baseUnits <
+            parseBaseUnits(pack.priceAmount) * BigInt(request.quantity)
+        ) {
+          throw new Error('Insufficient or unavailable USDC balance');
         }
 
         memo = await controller.generatePack({

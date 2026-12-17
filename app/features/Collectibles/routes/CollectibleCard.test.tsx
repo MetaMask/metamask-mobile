@@ -12,7 +12,7 @@ import { createUIQueryClient } from '@metamask/react-data-query';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
-import { usdcSolana } from '#app/components/UI/PayWith/constants';
+import { DEVNET_ASSET } from '../testUtils/settlement';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { mockRevealedCard } from '../mocks/revealedCard';
 import { collectiblesRoutes, type CardParams } from '../routeNames';
@@ -23,7 +23,11 @@ const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
 const mockPopTo = jest.fn();
 const mockGetRevealedCard = jest.fn();
-const mockPayWithOptions = [{ ...usdcSolana, balance: '932.97' }];
+const mockBalance = jest.fn();
+const devnetCard = {
+  ...mockRevealedCard,
+  buyback: { ...mockRevealedCard.buyback, assetId: DEVNET_ASSET },
+};
 let mockParams: CardParams | undefined;
 let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | null;
 
@@ -45,8 +49,11 @@ jest.mock('../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => mockNetworkTier,
 }));
 
-jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: mockPayWithOptions }),
+jest.mock('../providers/pack-partner/hooks/useUsdcBalance', () => ({
+  useUsdcBalance: (assetId: string) => {
+    mockBalance(assetId);
+    return { status: 'ready', baseUnits: 932_970_000n };
+  },
 }));
 
 jest.mock('#app/components/UI/primitives/Image', () => ({
@@ -72,7 +79,7 @@ function render(component: React.ReactElement) {
       mockRevealedCard.cardId,
       true,
     ],
-    mockRevealedCard,
+    devnetCard,
   );
 
   return renderWithProvider(
@@ -84,7 +91,8 @@ describe('CollectibleCard', () => {
   beforeEach(() => {
     mockParams = { cardId: mockRevealedCard.cardId };
     mockNetworkTier = null;
-    mockGetRevealedCard.mockReset().mockResolvedValue(mockRevealedCard);
+    mockBalance.mockClear();
+    mockGetRevealedCard.mockReset().mockResolvedValue(devnetCard);
     mockGoBack.mockClear();
     mockDispatch.mockClear();
   });
@@ -306,6 +314,7 @@ describe('CollectibleCard', () => {
         }),
       }),
     );
+    expect(mockBalance).toHaveBeenCalledWith(DEVNET_ASSET);
     expect(
       screen.getByTestId(collectiblesTestIds.soldCardBalance),
     ).toHaveTextContent(

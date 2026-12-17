@@ -1,6 +1,6 @@
 import React from 'react';
-import type { CaipAssetType } from '@metamask/utils';
-import type { RootState } from '#app/reducers';
+import type { UsdcBalance } from '../providers/pack-partner/hooks/useUsdcBalance';
+import { formatUsdcAmount as mockFormatUsdcAmount } from '../providers/pack-partner/utils/format';
 import { View } from 'react-native';
 import type { WalletPayToken } from '#app/selectors/payTokens';
 import { fireEvent, screen } from '@testing-library/react-native';
@@ -33,23 +33,32 @@ let mockBuyState: typeof idleBuyState & {
   };
 } = idleBuyState;
 
+const mockBuyPacks = jest.fn();
+const mockUseBuyPacks = jest.fn();
+const mockRefresh = jest.fn();
+let mockBalance: Pick<UsdcBalance, 'status' | 'baseUnits'>;
+
 jest.mock('../hooks/useBuyPacks', () => ({
-  useBuyPacks: () => ({
-    mutate: jest.fn(),
-    reset: jest.fn(),
-    ...mockBuyState,
+  useBuyPacks: (...args: unknown[]) => {
+    mockUseBuyPacks(...args);
+    return { mutate: mockBuyPacks, reset: jest.fn(), ...mockBuyState };
+  },
+}));
+
+jest.mock('../providers/pack-partner/hooks/useUsdcBalance', () => ({
+  useUsdcBalance: () => ({
+    ...mockBalance,
+    formatted:
+      mockBalance.baseUnits === undefined
+        ? undefined
+        : mockFormatUsdcAmount(mockBalance.baseUnits),
+    refresh: mockRefresh,
   }),
 }));
 
-jest.mock('#app/selectors/payTokens', () => {
-  const actual = jest.requireActual('#app/selectors/payTokens');
-  return {
-    selectWalletPayTokens: () => mockWalletTokens,
-    selectWalletPayToken: (state: RootState, id: CaipAssetType) =>
-      mockWalletTokens.find((token) => token.id === id) ??
-      actual.selectWalletPayToken(state, id),
-  };
-});
+jest.mock('#app/selectors/payTokens', () => ({
+  selectWalletPayTokens: () => mockWalletTokens,
+}));
 
 let mockQuickBuySheet: React.ReactNode = null;
 
@@ -68,6 +77,7 @@ describe('BuySheetView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockWalletTokens = [{ ...walletUsdc, balance: { amount: '600' } }];
+    mockBalance = { status: 'ready', baseUnits: 600_000_000n };
     mockBuyState = idleBuyState;
     mockQuickBuySheet = null;
   });
@@ -119,23 +129,21 @@ describe('BuySheetView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('defaults to wallet USDC by asset ID regardless of the pack and other USDC tickers', () => {
+  it('uses the settlement balance even when the wallet reports zero for hidden USDC', () => {
     mockWalletTokens = [
-      { ...walletUsdc, id: DEVNET_ASSET, fiatValue: 99 },
-      walletUsdc,
+      {
+        ...walletUsdc,
+        balance: { amount: '0' },
+        balanceInSelectedCurrency: formatCurrency(0, 'USD'),
+      },
     ];
-    render(
-      <BuySheetView
-        pack={{ ...cataloguePack, assetId: DEVNET_ASSET }}
-        onDismiss={jest.fn()}
-      />,
-    );
-
+    mockBalance = { status: 'ready', baseUnits: 30_000_000n };
+    render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
     expect(
       screen.getByText(
         strings('collectibles.buy_sheet.pay_with_balance', {
           symbol: 'USDC',
-          balance: walletUsdc.balanceInSelectedCurrency,
+          balance: '30',
         }),
       ),
     ).toBeOnTheScreen();
@@ -147,6 +155,67 @@ describe('BuySheetView', () => {
         }),
       }),
     ).toBeEnabled();
+  });
+
+  it('uses the Devnet settlement asset to buy a Devnet pack', () => {
+    const pack = { ...cataloguePack, assetId: DEVNET_ASSET };
+    mockBalance = { status: 'ready', baseUnits: 25_000_000n };
+    render(<BuySheetView pack={pack} onDismiss={jest.fn()} />);
+    expect(mockUseBuyPacks).toHaveBeenCalledWith(
+      pack,
+      DEVNET_ASSET,
+      mockRefresh,
+    );
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.open_packs', {
+          count: 1,
+          price: formatCurrency(25, 'USD'),
+        }),
+      }),
+    );
+    expect(mockBuyPacks).toHaveBeenCalledWith(
+      { quantity: 1 },
+      expect.any(Object),
+    );
+  });
+
+  it('disables checkout without offering Mainnet funding for a Devnet shortfall', () => {
+    mockBalance = { status: 'ready', baseUnits: 24_999_999n };
+    render(
+      <BuySheetView
+        pack={{ ...cataloguePack, assetId: DEVNET_ASSET }}
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.insufficient_funds'),
+      }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByText(strings('collectibles.buy_sheet.add_funds')),
+    ).toBeNull();
+  });
+
+  it('blocks purchase without an alert while loading and shows an alert after failure', () => {
+    mockBalance = { status: 'loading', baseUnits: 100_000_000n };
+    const props = { pack: cataloguePack, onDismiss: jest.fn() };
+    render(<BuySheetView {...props} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.open_packs', {
+          count: 1,
+          price: formatCurrency(25, 'USD'),
+        }),
+      }),
+    ).toBeDisabled();
+    mockBalance = { status: 'unavailable', baseUnits: 100_000_000n };
+    screen.rerender(<BuySheetView {...props} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      strings('collectibles.buy_sheet.payment_token_unavailable'),
+    );
   });
 
   it('disables checkout when the selected token cannot cover the total', () => {
@@ -260,7 +329,7 @@ describe('BuySheetView', () => {
   });
 
   it('offers Add Funds when the selected USDC on Solana balance is insufficient', () => {
-    mockWalletTokens = [{ ...walletUsdc, balance: { amount: '24' } }];
+    mockBalance = { status: 'ready', baseUnits: 24_000_000n };
     render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     expect(
@@ -279,6 +348,7 @@ describe('BuySheetView', () => {
 
   it('defaults to USDC on Solana with a zero balance when no token is held', () => {
     mockWalletTokens = [];
+    mockBalance = { status: 'ready', baseUnits: 0n };
     render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />, {
       state: {
         engine: {

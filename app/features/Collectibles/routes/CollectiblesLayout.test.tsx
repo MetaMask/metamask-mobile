@@ -26,7 +26,7 @@ jest.mock('#app/features/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
 }));
 
-const mockWalletToken = { ...usdcSolanaAsset, balance: { amount: '10000' } };
+const mockWalletTokens = [usdcSolanaAsset];
 const mockPack = {
   code: 'fixture-pack',
   name: 'Fixture pack',
@@ -75,8 +75,17 @@ jest.mock(
   }),
 );
 
+jest.mock('../providers/pack-partner/hooks/useUsdcBalance', () => ({
+  useUsdcBalance: () => ({
+    status: 'ready',
+    baseUnits: 10_000_000_000n,
+    formatted: '10000.00',
+    refresh: jest.fn(),
+  }),
+}));
+
 jest.mock('#app/selectors/payTokens', () => ({
-  selectWalletPayToken: () => mockWalletToken,
+  selectWalletPayTokens: () => mockWalletTokens,
 }));
 
 jest.mock('#app/features/Collectibles/hooks/useBuyPacks', () => ({
