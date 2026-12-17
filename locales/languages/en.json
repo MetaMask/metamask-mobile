@@ -4392,14 +4392,14 @@
     "venue_selector": {
       "button_label": "Choose a prediction market",
       "title": "Choose where to trade",
-      "subtitle": "Each market has its own balance and positions.",
+      "subtitle": "Each has its own balance and positions.",
       "venues": {
         "polymarket": "Polymarket",
         "kalshi": "Kalshi"
       },
       "venue_descriptions": {
-        "polymarket": "Global market that trades in pUSD. Availability depends on your region.",
-        "kalshi": "US-regulated exchange. Trade in USDC after a quick identity check."
+        "polymarket": "Trade in USDC. Not available in all regions.",
+        "kalshi": "Regulated in the US. Trade in USD after you verify your identity."
       }
     },
     "home_sections": {
