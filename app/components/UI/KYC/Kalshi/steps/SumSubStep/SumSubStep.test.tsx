@@ -26,6 +26,11 @@ jest.mock(
   }),
 );
 
+jest.mock('../../../../../../core/EngineService', () => ({
+  __esModule: true,
+  default: { flushState: jest.fn() },
+}));
+
 jest.mock('../../../../../../core/Engine', () => ({
   __esModule: true,
   default: {
