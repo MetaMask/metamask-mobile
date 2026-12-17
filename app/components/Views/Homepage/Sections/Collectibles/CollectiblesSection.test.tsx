@@ -3,14 +3,14 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import { collectiblesTestIds } from '../../../../UI/Collectibles/Collectibles.testIds';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { strings } from '../../../../../../locales/i18n';
-import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { homepageSectionTitleTestId } from '#app/components/Views/Homepage/Homepage.testIds';
 import { HomeSectionNames } from '#app/components/Views/Homepage/hooks/useHomeViewedEvent';
-import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
-import { homePackFrom } from '#app/components/UI/Collectibles/utils/packTypes';
+import { createPackTypeItem } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
+import { homePackFrom } from '#app/features/Collectibles/utils/packTypes';
 import { CollectiblesSection } from './CollectiblesSection';
 
 let mockQuery: {
