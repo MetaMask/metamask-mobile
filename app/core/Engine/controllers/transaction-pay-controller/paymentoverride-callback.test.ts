@@ -247,31 +247,6 @@ describe('getPaymentOverrideData', () => {
     expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['zero amount', '0', '0'],
-    ['dust amount rounding down to 0n', '0.0000001', '0'],
-    ['negative amount', '-1', '-1000000'],
-  ])(
-    'returns empty array for %s without calling Core builder',
-    async (_, amount, rawRounded) => {
-      calcTokenValueMock.mockReturnValueOnce({
-        decimalPlaces: jest.fn().mockReturnValue({
-          toFixed: jest.fn().mockReturnValue(rawRounded),
-        }),
-      } as never);
-
-      const result = await getPaymentOverrideData(
-        buildRequest({ amount }),
-        mockMessenger,
-      );
-
-      expect(result).toStrictEqual({ calls: [] });
-      expect(
-        buildMoneyAccountMultiVaultWithdrawBatchMock,
-      ).not.toHaveBeenCalled();
-    },
-  );
-
   it('returns empty array when transaction has no from', async () => {
     const result = await getPaymentOverrideData(
       buildRequest({

@@ -62,7 +62,6 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
       .decimalPlaces(0, BigNumber.ROUND_DOWN)
       .toFixed(0),
   );
-  if (amount <= 0n) return [];
 
   const { withdrawTxs, transferTx } =
     await buildMoneyAccountMultiVaultWithdrawBatch({
