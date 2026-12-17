@@ -81,11 +81,15 @@ const originalMetamaskFeeAmount = (
 };
 
 const isChargedMetamaskFeeWaived = (data: FeesTooltipData): boolean => {
+  if (data.metamaskFeeRate !== undefined) {
+    return Number.isFinite(data.metamaskFeeRate) && data.metamaskFeeRate <= 0;
+  }
+
   if (data.metamaskFee !== undefined) {
     return data.metamaskFee <= 0;
   }
 
-  return (data.metamaskFeeRate ?? 0) <= 0;
+  return false;
 };
 
 const FeesTooltipContent = ({ testID, data }: FeesTooltipContentProps) => {

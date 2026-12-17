@@ -336,6 +336,30 @@ describe('FeesTooltipContent', () => {
       ).toBeNull();
     });
 
+    it('shows a zero dollar MetaMask fee when the member rate is still charged', () => {
+      mockUseMoneyAccountPlusBenefits.mockReturnValue(
+        perpsAllowanceBenefits(500),
+      );
+      const { getAllByText, queryByText } = render(
+        <FeesTooltipContent
+          testID="fees-tooltip"
+          data={{
+            ...memberData,
+            metamaskFee: 0,
+            protocolFee: 0,
+            totalFee: 0,
+            undiscountedTotalFee: 0,
+          }}
+        />,
+      );
+
+      expect(queryByText(strings('perps.tooltips.fees.free'))).toBeNull();
+      expect(getAllByText(dollar(0)).length).toBeGreaterThan(0);
+      expect(
+        getAllByText(strings('perps.tooltips.fees.metamask_fee')).length,
+      ).toBeGreaterThan(0);
+    });
+
     it('shows the remaining MetaMask fee when the allowance is spent', () => {
       mockUseMoneyAccountPlusBenefits.mockReturnValue(
         perpsAllowanceBenefits(1000),
