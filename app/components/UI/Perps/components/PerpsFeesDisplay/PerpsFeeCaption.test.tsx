@@ -1,14 +1,36 @@
 import React from 'react';
+import { View } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { Text, TextColor } from '@metamask/design-system-react-native';
 import Svg from 'react-native-svg';
+import { MembershipVipBadgeSelectorsIDs } from '../../../shared/MembershipVipBadge/MembershipVipBadge';
 import { PerpsFeeDiscountLabelSelectorsIDs } from '../../Perps.testIds';
 import PerpsFeeCaption from './PerpsFeeCaption';
 import { SEAL_PERCENT_ICON_SIZE } from './SealPercentIcon';
 
+jest.mock('../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
+  const actual = jest.requireActual<
+    typeof import('../../../shared/MembershipVipBadge/MembershipVipBadge')
+  >('../../../shared/MembershipVipBadge/MembershipVipBadge');
+  const MockReact = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+
+  return {
+    ...actual,
+    __esModule: true,
+    default: ({ hasProEntitlement }: { hasProEntitlement?: boolean }) =>
+      MockReact.createElement(View, {
+        testID: hasProEntitlement
+          ? actual.MembershipVipBadgeSelectorsIDs.MEMBER_BADGE
+          : actual.MembershipVipBadgeSelectorsIDs.VIP_BADGE,
+      }),
+  };
+});
+
 const CAPTION_TEST_ID = 'perps-fee-caption';
 
 const ENGLISH_PROMO_TEMPLATES: Record<string, string> = {
+  'perps.trade_sheet.includes_fee': 'Includes {{feePercentage}}% fee',
   'perps.trade_sheet.includes_fee_after_promo':
     'Includes {{originalFeePercentage}}% {{feePercentage}}% fee after promo',
   'perps.trade_sheet.includes_fee_after_promo_with_bridge':
@@ -173,5 +195,29 @@ describe('PerpsFeeCaption', () => {
       'Includes 0.063% fee after promo + $0.15 bridge fee',
     );
     expect(screen.queryByLabelText(/was/)).not.toBeOnTheScreen();
+  });
+
+  it('places the Orange badge after the fee sentence', () => {
+    render(
+      <PerpsFeeCaption
+        testID={CAPTION_TEST_ID}
+        feePercentage="0.063"
+        feeDiscountPercentage={80}
+        feeDiscountKind="member"
+      />,
+    );
+
+    const caption = screen.getByTestId(CAPTION_TEST_ID);
+    const orangeRow = screen.UNSAFE_getAllByType(View).find((node) => {
+      const style = node.props.style;
+      const styles = Array.isArray(style) ? style : [style];
+      return styles.some((item) => item?.flexDirection === 'row-reverse');
+    });
+
+    expect(caption).toHaveTextContent('Includes 0.063% fee');
+    expect(
+      screen.getByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
+    ).toBeOnTheScreen();
+    expect(orangeRow).toBeTruthy();
   });
 });

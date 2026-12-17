@@ -147,6 +147,10 @@ const PerpsFeeCaption = ({
   testID,
   className,
 }: PerpsFeeCaptionProps) => {
+  const isOrangeDiscount =
+    feeDiscountKind === 'member' &&
+    feeDiscountPercentage !== undefined &&
+    feeDiscountPercentage > 0;
   const isPromotionalDiscount =
     feeDiscountKind === 'promotional' &&
     feeDiscountPercentage !== undefined &&
@@ -189,7 +193,9 @@ const PerpsFeeCaption = ({
   return (
     <Box
       accessible={false}
-      flexDirection={BoxFlexDirection.Row}
+      flexDirection={
+        isOrangeDiscount ? BoxFlexDirection.RowReverse : BoxFlexDirection.Row
+      }
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
       gap={2}
