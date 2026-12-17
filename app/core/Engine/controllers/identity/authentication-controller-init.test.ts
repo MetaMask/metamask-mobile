@@ -120,6 +120,47 @@ describe('AuthenticationControllerInit', () => {
     expect(jest.mocked(getVersion)).toHaveBeenCalled();
   });
 
+  it('drops a persisted prod session when starting in a uat build', () => {
+    process.env.MM_API_ENV = 'uat';
+    try {
+      const requestMock = getInitRequestMock();
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256' })).toString(
+        'base64url',
+      );
+      const payload = Buffer.from(
+        JSON.stringify({ iss: 'https://oidc.api.cx.metamask.io' }),
+      ).toString('base64url');
+      requestMock.persistedState = {
+        AuthenticationController: {
+          isSignedIn: true,
+          srpSessionData: {
+            'entropy-source-id': {
+              token: {
+                accessToken: `${header}.${payload}.sig`,
+                expiresIn: 3600,
+                obtainedAt: Date.now(),
+              },
+              profile: {
+                identifierId: 'identifier',
+                profileId: 'profile',
+                canonicalProfileId: 'profile',
+                metaMetricsId: 'metrics',
+              },
+            },
+          },
+        },
+      } as unknown as typeof requestMock.persistedState;
+
+      authenticationControllerInit(requestMock);
+
+      expect(
+        jest.mocked(AuthenticationController).mock.calls[0][0].state,
+      ).toBeUndefined();
+    } finally {
+      delete process.env.MM_API_ENV;
+    }
+  });
+
   describe('when MM_API_ENV=dev', () => {
     beforeEach(() => {
       process.env.MM_API_ENV = 'dev';
