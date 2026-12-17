@@ -18,6 +18,7 @@ import {
   TrxScope,
 } from '@metamask/keyring-api';
 import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
+import { TransportType } from '../RPC/BaseBridge';
 
 jest.mock('../Engine', () => ({
   init: jest.fn(),
@@ -261,8 +262,7 @@ function setupBackgroundBridge(url, isMMSDK = false) {
     webview: null,
     channelId: 'clientId',
     url,
-    isRemoteConn: true,
-    isMMSDK,
+    transportType: isMMSDK ? TransportType.SdkV1 : TransportType.Browser,
     ...defaultBridgeParams,
   });
 
