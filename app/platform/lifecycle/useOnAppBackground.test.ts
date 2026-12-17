@@ -35,6 +35,19 @@ describe('useOnAppBackground', () => {
     expect(handler).toHaveBeenCalledTimes(2);
   });
 
+  it('runs once across iOS background -> inactive -> background', () => {
+    const handler = jest.fn();
+    renderHook(() => useOnAppBackground(handler));
+
+    act(() => {
+      lifecycle.background();
+      lifecycle.inactive();
+      lifecycle.background();
+    });
+
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
   it('runs on Android active -> background', () => {
     const handler = jest.fn();
     renderHook(() => useOnAppBackground(handler));

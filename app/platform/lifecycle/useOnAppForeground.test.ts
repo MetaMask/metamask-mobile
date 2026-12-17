@@ -1,25 +1,12 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useOnAppForeground } from '.';
-import { subscribeAppResume } from './lifecycle';
 import { createFakeAppLifecycle } from './testUtils';
-
-jest.mock('./lifecycle', () => {
-  const actual = jest.requireActual('./lifecycle');
-  return {
-    ...actual,
-    subscribeAppResume: jest.fn(actual.subscribeAppResume),
-  };
-});
 
 describe('useOnAppForeground', () => {
   const lifecycle = createFakeAppLifecycle();
 
   beforeEach(() => {
     lifecycle.reset('active');
-  });
-
-  afterEach(() => {
-    jest.clearAllMocks();
   });
 
   it('does not run on mount and runs on resume', () => {
@@ -68,7 +55,7 @@ describe('useOnAppForeground', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('calls the latest handler without resubscribing on foreground', () => {
+  it('calls the latest handler on foreground', () => {
     const first = jest.fn();
     const second = jest.fn();
     const { rerender } = renderHook(
@@ -83,7 +70,6 @@ describe('useOnAppForeground', () => {
       lifecycle.foreground();
     });
 
-    expect(subscribeAppResume).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
   });

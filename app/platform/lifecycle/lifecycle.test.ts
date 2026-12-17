@@ -155,6 +155,18 @@ describe('app lifecycle capability', () => {
     unsubscribeHealthy();
   });
 
+  it('keeps independent subscriptions when the same listener is registered twice', () => {
+    const listener = jest.fn();
+    const unsubscribeFirst = subscribeAppLifecycle(listener);
+    const unsubscribeSecond = subscribeAppLifecycle(listener);
+
+    unsubscribeFirst();
+    emitNative('background');
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribeSecond();
+  });
+
   it('stops notifying a listener after it unsubscribes', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeAppLifecycle(listener);

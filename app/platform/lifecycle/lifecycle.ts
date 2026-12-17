@@ -9,7 +9,9 @@ import type {
 
 type NormalizableAppState = AppStateStatus | null | undefined;
 
-type LifecycleEvent = 'transition' | 'resume';
+type ListenerEntry =
+  | { event: 'transition'; listener: AppLifecycleListener }
+  | { event: 'resume' | 'background'; listener: () => void };
 
 const normalizedStates: Record<AppStateStatus, AppLifecycleState> = {
   active: 'active',
@@ -19,7 +21,7 @@ const normalizedStates: Record<AppStateStatus, AppLifecycleState> = {
   extension: 'active',
 };
 
-const listeners = new Map<AppLifecycleListener, LifecycleEvent>();
+const listeners = new Set<ListenerEntry>();
 
 function normalizeAppLifecycleState(
   rawState: NormalizableAppState,
@@ -34,15 +36,39 @@ function normalizeAppLifecycleState(
 let state = normalizeAppLifecycleState(AppState.currentState);
 let wasBackgrounded = state === 'background';
 
-function notifyListeners(change: AppLifecycleChange, isResume: boolean): void {
+function shouldNotify(
+  event: ListenerEntry['event'],
+  isResume: boolean,
+  isBackgroundEntry: boolean,
+): boolean {
+  if (event === 'resume') {
+    return isResume;
+  }
+  if (event === 'background') {
+    return isBackgroundEntry;
+  }
+  return true;
+}
+
+function notifyListeners(
+  change: AppLifecycleChange,
+  isResume: boolean,
+  isBackgroundEntry: boolean,
+): void {
   // Snapshot: a listener added during this notification must not receive a change that predates it.
-  for (const listener of [...listeners.keys()]) {
-    const event = listeners.get(listener);
-    if (!event || (event === 'resume' && !isResume)) {
+  for (const entry of [...listeners]) {
+    if (
+      !listeners.has(entry) ||
+      !shouldNotify(entry.event, isResume, isBackgroundEntry)
+    ) {
       continue;
     }
     try {
-      listener(change);
+      if (entry.event === 'transition') {
+        entry.listener(change);
+      } else {
+        entry.listener();
+      }
     } catch (error) {
       Logger.error(ensureError(error), 'app lifecycle: listener threw');
     }
@@ -55,21 +81,23 @@ function applyState(nextState: AppLifecycleState): void {
     return;
   }
   const isResume = nextState === 'active' && wasBackgrounded;
-  // On iOS, inactive can be an intermediate state on the way back to active.
+  const isBackgroundEntry = nextState === 'background' && !wasBackgrounded;
+  // On iOS, inactive can be an intermediate state on the way to or from background.
   if (nextState !== 'inactive') {
     wasBackgrounded = nextState === 'background';
   }
   state = nextState;
-  notifyListeners({ previous, current: nextState }, isResume);
+  notifyListeners(
+    { previous, current: nextState },
+    isResume,
+    isBackgroundEntry,
+  );
 }
 
-function subscribe(
-  listener: AppLifecycleListener,
-  event: LifecycleEvent,
-): () => void {
-  listeners.set(listener, event);
+function subscribe(entry: ListenerEntry): () => void {
+  listeners.add(entry);
   return () => {
-    listeners.delete(listener);
+    listeners.delete(entry);
   };
 }
 
@@ -92,25 +120,21 @@ export function getAppLifecycleState(): AppLifecycleState {
 export function subscribeAppLifecycle(
   listener: AppLifecycleListener,
 ): () => void {
-  return subscribe(listener, 'transition');
+  return subscribe({ event: 'transition', listener });
 }
 
 /**
  * Subscribes to active transitions after the app has been in background.
  */
 export function subscribeAppResume(listener: () => void): () => void {
-  return subscribe(() => listener(), 'resume');
+  return subscribe({ event: 'resume', listener });
 }
 
 /**
- * Subscribes to entry into background from any other state.
+ * Subscribes to entry into background from foreground (including via inactive).
  */
 export function subscribeAppBackground(listener: () => void): () => void {
-  return subscribeAppLifecycle(({ current }) => {
-    if (current === 'background') {
-      listener();
-    }
-  });
+  return subscribe({ event: 'background', listener });
 }
 
 /**

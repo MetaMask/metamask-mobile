@@ -50,7 +50,7 @@ useOnAppBackground(() => {
 
 - `useAppLifecycleState()` returns the normalized state and re-renders on change. The snapshot is always available from first render.
 - `useOnAppForeground(handler)` runs when the app becomes `active` after being in `background`, including through an intermediate `inactive`. It does not run on mount or after an interruption that never entered `background`.
-- `useOnAppBackground(handler)` runs when entering `background` from `active` or `inactive`. Repeated `background` reports are ignored.
+- `useOnAppBackground(handler)` runs once when entering `background` from `active` (including through an intermediate `inactive`). Repeated `background` reports and `background -> inactive -> background` without returning to `active` are ignored.
 
 ## Normalized states
 
@@ -66,17 +66,18 @@ useOnAppBackground(() => {
 
 ## Transition table
 
-| Platform    | Event                                | Change                             | `useOnAppForeground` | `useOnAppBackground` |
-| ----------- | ------------------------------------ | ---------------------------------- | -------------------- | -------------------- |
-| iOS         | Control Center / system alert        | `active -> inactive`               | no                   | no                   |
-| iOS         | app leaves foreground                | `inactive -> background`           | no                   | yes                  |
-| iOS         | interruption ends without background | `inactive -> active`               | no                   | no                   |
-| iOS         | app returns via inactive             | `background -> inactive -> active` | once, on `active`    | no                   |
-| iOS/Android | app returns directly from background | `background -> active`             | yes                  | no                   |
-| Android     | app leaves foreground                | `active -> background`             | no                   | yes                  |
-| both        | duplicate state report               | no event                           | no                   | no                   |
+| Platform    | Event                                | Change                                 | `useOnAppForeground` | `useOnAppBackground` |
+| ----------- | ------------------------------------ | -------------------------------------- | -------------------- | -------------------- |
+| iOS         | Control Center / system alert        | `active -> inactive`                   | no                   | no                   |
+| iOS         | app leaves foreground                | `inactive -> background`               | no                   | yes                  |
+| iOS         | interruption ends without background | `inactive -> active`                   | no                   | no                   |
+| iOS         | app returns via inactive             | `background -> inactive -> active`     | once, on `active`    | no                   |
+| iOS/Android | app returns directly from background | `background -> active`                 | yes                  | no                   |
+| Android     | app leaves foreground                | `active -> background`                 | no                   | yes                  |
+| iOS         | app peeks and returns to background  | `background -> inactive -> background` | no                   | no                   |
+| both        | duplicate state report               | no event                               | no                   | no                   |
 
-Entering `inactive` does not fire either hook. A subsequent `active` fires the foreground hook only if the app entered `background` since it was last `active`. Entering `background` from either `active` or `inactive` is a background event.
+Entering `inactive` does not fire either hook. A subsequent `active` fires the foreground hook only if the app entered `background` since it was last `active`. Symmetrically, entering `background` fires the background hook only once until the app returns to `active`.
 
 ## Testing
 
