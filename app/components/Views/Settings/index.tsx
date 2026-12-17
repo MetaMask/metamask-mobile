@@ -1,9 +1,16 @@
 import React, { useCallback } from 'react';
 
-import { StyleSheet, ScrollView } from 'react-native';
+import { StyleSheet } from 'react-native';
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import SettingsDrawer from '../../UI/SettingsDrawer';
 import { strings } from '../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -22,6 +29,7 @@ import { isNotificationsFeatureEnabled } from '../../../util/notifications';
 import { isTestEnvironment } from '../../../util/test/utils';
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -54,6 +62,13 @@ const Settings = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+  const { inset: headerInset, onLayout: handleHeaderLayout } =
+    useHeaderGlassInset(isGlassHeader, insets.top);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const styles = createStyles(colors);
   const navigation = useNavigation<AppNavigationProp>();
@@ -161,16 +176,23 @@ const Settings = () => {
     <SafeAreaView style={styles.wrapper} edges={['left', 'right']}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
-        isFloating={false}
+        isFloating={isGlassHeader}
+        scrollY={scrollY}
+        onLayout={isGlassHeader ? handleHeaderLayout : undefined}
         title={strings('app_settings.title')}
         onBack={handleBack}
         backButtonProps={{ testID: SettingsViewSelectorsIDs.BACK_BUTTON }}
         testID={SettingsViewSelectorsIDs.SETTINGS_HEADER}
         includesTopInset
       />
-      <ScrollView
-        style={styles.wrapper}
-        contentInsetAdjustmentBehavior="automatic"
+      <Animated.ScrollView
+        style={tw.style('flex-1')}
+        contentContainerStyle={{
+          paddingTop: headerInset,
+          paddingBottom: insets.bottom,
+        }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         testID={SettingsViewSelectorsIDs.SETTINGS_SCROLL_ID}
       >
         <Box
@@ -349,7 +371,7 @@ const Settings = () => {
             startAccessory={renderIcon(IconName.Details)}
           />
         )}
-      </ScrollView>
+      </Animated.ScrollView>
     </SafeAreaView>
   );
 };
