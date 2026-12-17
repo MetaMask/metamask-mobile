@@ -30,11 +30,6 @@ jest.mock('../../../../util/deviceCapability', () => ({
   getHardwareTier: () => 'HIGH',
 }));
 
-jest.mock('react-redux', () => ({
-  ...jest.requireActual('react-redux'),
-  useSelector: () => true,
-}));
-
 describe('ExploreScroll', () => {
   it('does not apply horizontal padding on the scroll view', () => {
     const { UNSAFE_getByType } = render(

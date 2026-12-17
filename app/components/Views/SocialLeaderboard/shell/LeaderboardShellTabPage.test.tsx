@@ -10,13 +10,6 @@ import { getTypeFilterOptionTestId } from '../components/Filters';
 import type { SocialTabPageHandle } from '../shared/tabPageScroll';
 import { PullToRefreshTestIds } from '../../../../component-library/components-temp/PullToRefresh';
 
-jest.mock(
-  '../../../../selectors/featureFlagController/pullToRefreshFoxEnabled',
-  () => ({
-    selectPullToRefreshFoxEnabled: (): boolean => true,
-  }),
-);
-
 const LEADERBOARD_TEST_ID = 'social-leaderboard-mock';
 
 const mockLeaderboardProps = jest.fn();

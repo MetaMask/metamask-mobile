@@ -1,10 +1,5 @@
 import React from 'react';
 import { AccessibilityInfo, SectionList, Text } from 'react-native';
-
-jest.mock('react-redux', () => ({
-  ...jest.requireActual('react-redux'),
-  useSelector: () => true,
-}));
 import {
   act,
   render,

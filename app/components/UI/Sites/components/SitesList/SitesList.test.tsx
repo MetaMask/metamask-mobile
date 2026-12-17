@@ -6,11 +6,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { SiteData } from '../SiteRowItem/SiteRowItem';
 import Routes from '../../../../../constants/navigation/Routes';
 
-jest.mock('react-redux', () => ({
-  ...jest.requireActual('react-redux'),
-  useSelector: () => true,
-}));
-
 // Records the props FlashList receives so the pull-to-refresh wiring can be
 // asserted without rendering a virtualized list.
 const mockFlashListProps: { current: Record<string, unknown> } = {

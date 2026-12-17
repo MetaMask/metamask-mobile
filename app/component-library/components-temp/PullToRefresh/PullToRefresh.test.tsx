@@ -30,10 +30,10 @@ import PullToRefresh, {
   PullToRefreshTestIds,
 } from './index';
 
-const mockUseSelector = jest.fn(() => true);
-jest.mock('react-redux', () => ({
-  ...jest.requireActual('react-redux'),
-  useSelector: (selector: unknown): unknown => mockUseSelector(selector),
+const mockUsePullToRefreshFoxKillSwitch = jest.fn(() => false);
+jest.mock('./usePullToRefreshFoxKillSwitch', () => ({
+  usePullToRefreshFoxKillSwitch: (): boolean =>
+    mockUsePullToRefreshFoxKillSwitch(),
 }));
 import {
   getResistedPullDistance,
@@ -218,7 +218,7 @@ describe('PullToRefresh', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     __resetRiveMocks();
-    mockUseSelector.mockReturnValue(true);
+    mockUsePullToRefreshFoxKillSwitch.mockReturnValue(false);
     mockUseNetworkTier.mockReturnValue('WIFI');
     mockGetHardwareTier.mockReturnValue('HIGH');
     mockIsScreenReaderEnabled.mockResolvedValue(false);
@@ -1434,8 +1434,8 @@ describe('PullToRefresh', () => {
     }
   });
 
-  it('falls back to native RefreshControl when pullToRefreshFoxEnabled is false', () => {
-    mockUseSelector.mockReturnValue(false);
+  it('falls back to native RefreshControl when pullToRefreshFoxKillSwitch is active', () => {
+    mockUsePullToRefreshFoxKillSwitch.mockReturnValue(true);
 
     const { getByTestId, queryByTestId } = renderPullToRefreshScrollView();
 

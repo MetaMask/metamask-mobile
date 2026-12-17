@@ -33,11 +33,9 @@ import {
   type NavigationProp,
   type ParamListBase,
 } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../locales/i18n';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
-import { selectPullToRefreshFoxEnabled } from '../../../selectors/featureFlagController/pullToRefreshFoxEnabled';
 import { getHardwareTier } from '../../../util/deviceCapability';
 import { fireImpact, ImpactMoment } from '../../../util/haptics';
 import Logger from '../../../util/Logger';
@@ -58,6 +56,7 @@ import {
   type PullToRefreshGestureState,
   usePullToRefreshGesture,
 } from './usePullToRefreshGesture';
+import { usePullToRefreshFoxKillSwitch } from './usePullToRefreshFoxKillSwitch';
 import { usePullToRefreshRive } from './usePullToRefreshRive';
 
 const FallbackNavigationContext = createContext<
@@ -189,10 +188,10 @@ const PullToRefresh = ({
     };
   }, [navigation]);
 
-  const isFoxEnabled = useSelector(selectPullToRefreshFoxEnabled);
+  const isFoxKillSwitchActive = usePullToRefreshFoxKillSwitch();
 
   const isRiveEligible =
-    isFoxEnabled &&
+    !isFoxKillSwitchActive &&
     !prefersReducedMotion &&
     !screenReaderEnabled &&
     networkTier !== 'NONE' &&
