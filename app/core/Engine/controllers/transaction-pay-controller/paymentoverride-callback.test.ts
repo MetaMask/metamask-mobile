@@ -247,6 +247,31 @@ describe('getPaymentOverrideData', () => {
     expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['zero amount', '0', '0'],
+    ['dust amount rounding down to 0n', '0.0000001', '0'],
+    ['negative amount', '-1', '-1000000'],
+  ])(
+    'rejects for %s when Core builder throws',
+    async (_, amount, rawRounded) => {
+      const coreError = new Error(
+        'Cannot encode a zero-amount Money Account vault call — use buildMoneyAccountWithdrawPlaceholderBatch for placeholder batches',
+      );
+      calcTokenValueMock.mockReturnValueOnce({
+        decimalPlaces: jest.fn().mockReturnValue({
+          toFixed: jest.fn().mockReturnValue(rawRounded),
+        }),
+      } as never);
+      buildMoneyAccountMultiVaultWithdrawBatchMock.mockRejectedValueOnce(
+        coreError,
+      );
+
+      await expect(
+        getPaymentOverrideData(buildRequest({ amount }), mockMessenger),
+      ).rejects.toThrow(coreError);
+    },
+  );
+
   it('returns empty array when transaction has no from', async () => {
     const result = await getPaymentOverrideData(
       buildRequest({
