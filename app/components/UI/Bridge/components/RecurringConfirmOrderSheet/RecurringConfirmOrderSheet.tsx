@@ -51,7 +51,6 @@ import {
 } from '../../utils/priceRange';
 import { parsePositiveInteger } from '../../utils/recurringSchedule';
 import { getNativeSourceToken } from '../../utils/tokenUtils';
-import MembershipVipBadge from '../../../shared/MembershipVipBadge';
 import { RewardsDiscountBadge } from '../../../Rewards/components/RewardsDiscountBadge';
 import { RecurringConfirmOrderSheetSelectorsIDs } from './RecurringConfirmOrderSheet.testIds';
 import type { RecurringConfirmOrderSheetProps } from './RecurringConfirmOrderSheet.types';
@@ -62,6 +61,8 @@ import { selectBridgeRecurringBuyDefaultPriceTolerance } from '../../../../../se
 
 const QUOTE_VALUE_SKELETON_WIDTH = 72;
 const QUOTE_VALUE_SKELETON_HEIGHT = 20;
+/** Charged fees below this percent are treated as no MetaMask fee. */
+const ORANGE_NO_FEE_BELOW_PERCENT = 0.01;
 
 const NETWORK_BADGE_SIZE = 10;
 
@@ -245,11 +246,23 @@ const RecurringConfirmOrderSheet = ({
     : hasInsufficientGas
       ? strings('bridge.insufficient_gas')
       : strings('bridge.recurring.confirm');
-  const { discountBadge, infoText, infoSuffix, baseFeePercentage } =
-    useFeeDisclaimer({ activeQuote });
+  const {
+    discountBadge,
+    infoText,
+    infoSuffix,
+    baseFeePercentage,
+    feePercentage,
+  } = useFeeDisclaimer({ activeQuote });
   const isRewardsTierBadge =
     discountBadge?.type === DiscountType.VIP ||
     discountBadge?.type === DiscountType.SUBSCRIPTION;
+  const isSubscriptionDiscount =
+    discountBadge?.type === DiscountType.SUBSCRIPTION;
+  const subscriptionFeeText = isSubscriptionDiscount
+    ? feePercentage < ORANGE_NO_FEE_BELOW_PERCENT
+      ? strings('bridge.no_mm_fee_with_orange')
+      : strings('bridge.fee_with_orange', { feePercentage })
+    : undefined;
   const showQuoteSkeletons = isLoading;
   const hasFeeDisclaimer =
     Boolean(infoText) || Boolean(infoSuffix) || Boolean(discountBadge);
@@ -538,43 +551,47 @@ const RecurringConfirmOrderSheet = ({
           className="flex-wrap"
           testID={RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER}
         >
-          {discountBadge ? (
-            isRewardsTierBadge ? (
-              <MembershipVipBadge
-                hasProEntitlement={
-                  discountBadge.type === DiscountType.SUBSCRIPTION
-                }
-              />
-            ) : (
-              <RewardsDiscountBadge label={discountBadge.label} />
-            )
+          {discountBadge && !isRewardsTierBadge ? (
+            <RewardsDiscountBadge label={discountBadge.label} />
           ) : null}
-          {infoText ? (
+          {isSubscriptionDiscount ? (
             <Text
               variant={TextVariant.BodyXs}
               color={TextColor.TextAlternative}
               className="text-center"
             >
-              {infoText}
+              {subscriptionFeeText}
             </Text>
-          ) : null}
-          {baseFeePercentage ? (
-            <Text
-              variant={TextVariant.BodyXs}
-              color={TextColor.TextAlternative}
-              className="line-through"
-            >
-              {baseFeePercentage}
-            </Text>
-          ) : null}
-          {infoSuffix ? (
-            <Text
-              variant={TextVariant.BodyXs}
-              color={TextColor.TextAlternative}
-            >
-              {infoSuffix}
-            </Text>
-          ) : null}
+          ) : (
+            <>
+              {infoText ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  color={TextColor.TextAlternative}
+                  className="text-center"
+                >
+                  {infoText}
+                </Text>
+              ) : null}
+              {baseFeePercentage ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  color={TextColor.TextAlternative}
+                  className="line-through"
+                >
+                  {baseFeePercentage}
+                </Text>
+              ) : null}
+              {infoSuffix ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  color={TextColor.TextAlternative}
+                >
+                  {infoSuffix}
+                </Text>
+              ) : null}
+            </>
+          )}
         </Box>
       ) : null}
     </BottomSheet>

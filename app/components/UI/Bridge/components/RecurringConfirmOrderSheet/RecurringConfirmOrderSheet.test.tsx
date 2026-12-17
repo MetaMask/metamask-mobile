@@ -64,10 +64,6 @@ jest.mock('../../hooks/useBridgeSession', () => ({
   useBridgeSession: jest.fn(),
 }));
 
-jest.mock('../../../Rewards/hooks/useVipTier', () => ({
-  useVipTier: () => null,
-}));
-
 function buildState(
   bridgeReducerOverrides: Record<string, unknown> = {},
 ): DeepPartial<RootState> {
@@ -168,6 +164,34 @@ function renderSheet({
 
 const flattenStyle = (node: { props: Record<string, unknown> }) =>
   StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+
+function mockSubscriptionQuote(quoteBpsFee: number, baseBpsFee = 87.5) {
+  jest
+    .mocked(useBridgeQuoteDataContext as unknown as jest.Mock)
+    .mockImplementation(() => ({
+      ...mockUseBridgeQuoteData,
+      destTokenAmount: '24.44',
+      formattedQuoteData: {
+        ...mockUseBridgeQuoteData.formattedQuoteData,
+        networkFee: '$1.23',
+      },
+      activeQuote: {
+        ...mockQuoteWithMetadata,
+        quote: {
+          ...mockQuoteWithMetadata.quote,
+          feeData: {
+            metabridge: [
+              {
+                quoteBpsFee,
+                baseBpsFee,
+                discountType: 'subscription',
+              },
+            ],
+          },
+        },
+      },
+    }));
+}
 
 describe('RecurringConfirmOrderSheet', () => {
   beforeEach(() => {
@@ -755,47 +779,57 @@ describe('RecurringConfirmOrderSheet', () => {
     );
   });
 
-  it('shows the Member badge and no-fee copy for a subscription discount', () => {
-    jest
-      .mocked(useBridgeQuoteDataContext as unknown as jest.Mock)
-      .mockImplementation(() => ({
-        ...mockUseBridgeQuoteData,
-        destTokenAmount: '24.44',
-        formattedQuoteData: {
-          ...mockUseBridgeQuoteData.formattedQuoteData,
-          networkFee: '$1.23',
-        },
-        activeQuote: {
-          ...mockQuoteWithMetadata,
-          quote: {
-            ...mockQuoteWithMetadata.quote,
-            feeData: {
-              metabridge: [
-                {
-                  quoteBpsFee: 0.004156,
-                  baseBpsFee: 87.5,
-                  discountType: 'subscription',
-                },
-              ],
-            },
-          },
-        },
-      }));
+  it('shows the no-fee Orange line and no badge when the subscription fee is fully discounted', () => {
+    mockSubscriptionQuote(0.004156);
 
     const { getByTestId, queryByTestId } = renderSheet();
+    const disclaimer = getByTestId(
+      RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER,
+    );
 
-    expect(getByTestId('rewards-member-badge')).toHaveTextContent(
-      strings('rewards.pro_member_badge_label'),
-    );
+    expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
     expect(queryByTestId('rewards-discount-badge')).not.toBeOnTheScreen();
-    expect(
-      getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),
-    ).toHaveTextContent(
-      `${strings('rewards.pro_member_badge_label')}${strings('bridge.fee_percentage', { feePercentage: 0.875 })}${strings('bridge.no_fees_with_orange')}`,
+    expect(disclaimer).toHaveTextContent(
+      strings('bridge.no_mm_fee_with_orange'),
     );
-    expect(
-      getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),
-    ).not.toHaveTextContent('MetaMask fee');
+    expect(disclaimer).not.toHaveTextContent(
+      strings('bridge.fee_percentage', { feePercentage: 0.875 }),
+    );
+    expect(disclaimer).not.toHaveTextContent(
+      strings('bridge.no_fees_with_orange'),
+    );
+  });
+
+  it('shows the remaining Orange fee and no badge when the subscription fee is partial', () => {
+    mockSubscriptionQuote(43.5);
+
+    const { getByTestId, queryByTestId } = renderSheet();
+    const disclaimer = getByTestId(
+      RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER,
+    );
+
+    expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(disclaimer).toHaveTextContent(
+      strings('bridge.fee_with_orange', { feePercentage: 0.435 }),
+    );
+    expect(disclaimer).not.toHaveTextContent(
+      strings('bridge.fee_percentage', { feePercentage: 0.875 }),
+    );
+  });
+
+  it('shows the remaining Orange fee and no badge when the subscription fee has no cut', () => {
+    mockSubscriptionQuote(87.5);
+
+    const { getByTestId, queryByTestId } = renderSheet();
+    const disclaimer = getByTestId(
+      RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER,
+    );
+
+    expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(disclaimer).toHaveTextContent(
+      strings('bridge.fee_with_orange', { feePercentage: 0.875 }),
+    );
+    expect(disclaimer).not.toHaveTextContent('MetaMask fee');
   });
 
   it('shows the no MetaMask fee disclaimer when dest fee is zero', () => {
