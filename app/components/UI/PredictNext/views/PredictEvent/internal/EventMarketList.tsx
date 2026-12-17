@@ -22,7 +22,7 @@ import { selectPrivacyMode } from '../../../../../../selectors/preferencesContro
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { strings } from '../../../../../../../locales/i18n';
 import { PREDICT_MARKET_TYPES } from '../../../constants';
-import { getEventGame } from '../../../events/game';
+import { getEventGame, getEventTeamLogoVariant } from '../../../events/game';
 import {
   MarketList,
   MarketStandardCard,
@@ -823,6 +823,7 @@ const EventMarketListContent = ({
     [],
   );
   const game = getEventGame(event);
+  const logoVariant = getEventTeamLogoVariant(event);
   const renderMarket = useCallback(
     (projection: Exclude<ContentRow, { type: 'position' }>) => {
       if (projection.type === 'sectionHeader') {
@@ -875,6 +876,7 @@ const EventMarketListContent = ({
             <EventMarketLayoutCard
               card={card}
               game={game}
+              logoVariant={logoVariant}
               selectedMarketId={
                 card.type === 'standard'
                   ? undefined
@@ -913,6 +915,7 @@ const EventMarketListContent = ({
         onSelectMarket: onSelectMarketInGroup(projection.key),
         onOrder,
         onRulesPress,
+        onOutcomeRulesPress: game ? onRulesPress : undefined,
       };
 
       return projection.marketType === PREDICT_MARKET_TYPES.TOTAL ? (
@@ -930,6 +933,7 @@ const EventMarketListContent = ({
     },
     [
       game,
+      logoVariant,
       handleGroupMarketSelect,
       handlePeriodSelect,
       handleSectionToggle,
@@ -947,6 +951,7 @@ const EventMarketListContent = ({
           position={row.position}
           market={row.market}
           game={game}
+          logoVariant={logoVariant}
           isPrivacyMode={isPrivacyMode}
           onOrder={onOrder}
           onCashOut={onCashOut}
@@ -955,7 +960,7 @@ const EventMarketListContent = ({
       ) : (
         renderMarket(row)
       ),
-    [game, isPrivacyMode, onCashOut, onOrder, renderMarket],
+    [game, isPrivacyMode, logoVariant, onCashOut, onOrder, renderMarket],
   );
 
   return (

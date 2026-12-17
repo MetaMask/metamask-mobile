@@ -58,6 +58,23 @@ on:
       ios_version_code:
         description: 'ios/MetaMask.xcodeproj/project.pbxproj CURRENT_PROJECT_VERSION at the built commit; from build.yml ios_version_code output'
         value: ${{ jobs.build.outputs.ios_version_code || jobs.build-internal.outputs.ios_version_code }}
+      main_result:
+        description: >-
+          MetaMask build + upload result (success, failure, cancelled, skipped). The job result of
+          a caller covers both apps, so a MetaMask Internal failure alone also fails it.
+        value: ${{ jobs.results.outputs.main_result }}
+      internal_result:
+        description: 'MetaMask Internal build + upload result (success, failure, cancelled, skipped)'
+        value: ${{ jobs.results.outputs.internal_result }}
+      internal_built_commit_sha:
+        description: 'Commit SHA the MetaMask Internal build used; from build.yml built_commit_sha output'
+        value: ${{ jobs.build-internal.outputs.built_commit_sha }}
+      internal_semantic_version:
+        description: 'package.json version of the MetaMask Internal build; from build.yml semantic_version output'
+        value: ${{ jobs.build-internal.outputs.semantic_version }}
+      internal_ios_version_code:
+        description: 'iOS build number of the MetaMask Internal build; from build.yml ios_version_code output'
+        value: ${{ jobs.build-internal.outputs.ios_version_code }}
   workflow_dispatch:
     inputs:
       source_branch:
@@ -213,3 +230,30 @@ jobs:
       distribute_external: false
       runner_provider: ${{ inputs.runner_provider }}
     secrets: inherit
+
+  results:
+    name: Report results per app
+    needs: [build, upload-ios-testflight, build-internal, upload-ios-testflight-internal]
+    if: always()
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    outputs:
+      main_result: ${{ steps.results.outputs.main_result }}
+      internal_result: ${{ steps.results.outputs.internal_result }}
+    steps:
+      - name: Combine build and upload results
+        id: results
+        env:
+          MAIN_BUILD: ${{ needs.build.result }}
+          MAIN_UPLOAD: ${{ needs.upload-ios-testflight.result }}
+          INTERNAL_BUILD: ${{ needs.build-internal.result }}
+          INTERNAL_UPLOAD: ${{ needs.upload-ios-testflight-internal.result }}
+        run: |
+          # A skipped or failed build also skips its upload, so the build result wins unless it succeeded.
+          combine() { if [ "$1" = success ]; then echo "$2"; else echo "$1"; fi; }
+          echo "main_result=$(combine "$MAIN_BUILD" "$MAIN_UPLOAD")" >> "$GITHUB_OUTPUT"
+          echo "internal_result=$(combine "$INTERNAL_BUILD" "$INTERNAL_UPLOAD")" >> "$GITHUB_OUTPUT"
