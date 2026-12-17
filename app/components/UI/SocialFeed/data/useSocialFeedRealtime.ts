@@ -17,6 +17,7 @@ import { toSocialFeedPosts } from '../utils/toSocialFeedPosts';
 import {
   pruneStableFeedPosts,
   retainStableFeedPost,
+  retainStableFeedPosts,
   type StableFeedPostEntry,
 } from './stableFeedPost';
 import {
@@ -94,7 +95,7 @@ interface RealtimeStore {
   socketRows: SocialFeedRow[];
   /** Socket revisions of server-loaded posts, by feed item id. */
   revisedRows: Map<string, SocialFeedRow>;
-  /** Held-back events, by feed item id, in arrival order. */
+  /** Held-back events, by feed item id, in arrival order. Never mutated. */
   pending: Map<string, PendingRealtimeEvent>;
   /** Socket-only posts dropped from the list, with their last revision. */
   evicted: Map<string, number>;
@@ -204,7 +205,7 @@ export const useSocialFeedRealtime = (
     setView({
       socketRows,
       revisedRows,
-      pending: new Map(pending),
+      pending,
       stream: streamRef.current,
     });
   }, []);
@@ -212,6 +213,9 @@ export const useSocialFeedRealtime = (
   const catchUpPendingRef = useRef(false);
   const refreshingRef = useRef(false);
   const markCatchUp = useCallback(() => {
+    if (catchUpPendingRef.current) {
+      return;
+    }
     catchUpPendingRef.current = true;
     setCatchUpVersion((version) => version + 1);
   }, []);
@@ -315,13 +319,15 @@ export const useSocialFeedRealtime = (
     [markCatchUp],
   );
 
+  const pendingNewCountRef = useRef(0);
   const queuePending = useCallback(
     (event: SocialFeedEvent, isNew: boolean) => {
-      const { pending } = storeRef.current;
-      const previous = pending.get(event.feedItemId);
+      const store = storeRef.current;
+      const previous = store.pending.get(event.feedItemId);
       if (previous && previous.event.revision >= event.revision) {
         return;
       }
+      const pending = new Map(store.pending);
       pending.set(event.feedItemId, {
         event,
         isNew: previous?.isNew === true || isNew,
@@ -337,7 +343,17 @@ export const useSocialFeedRealtime = (
           .forEach((feedItemId) => pending.delete(feedItemId));
         markCatchUp();
       }
-      publish();
+      store.pending = pending;
+
+      // The list does not show a held post, so only the pill can change.
+      const pendingNewCount = countPendingNewPosts(
+        pending,
+        filterPostRef.current,
+        dataUpdatedAtRef.current ?? Date.now(),
+      );
+      if (pendingNewCount !== pendingNewCountRef.current) {
+        publish();
+      }
     },
     [markCatchUp, publish],
   );
@@ -511,10 +527,10 @@ export const useSocialFeedRealtime = (
   }, [publish, realtimeScope, serverRowsById]);
 
   useEffect(() => {
-    const { pending } = storeRef.current;
     if (!realtimeScope) {
       return undefined;
     }
+    const pending = new Map(storeRef.current.pending);
     const canDrain = revealRequested || (!paused && nearTop);
     const drainNew = revealRequested || !holdNewPosts;
     const drainable = canDrain
@@ -546,6 +562,7 @@ export const useSocialFeedRealtime = (
       );
       pending.delete(feedItemId);
     });
+    storeRef.current.pending = pending;
 
     if (revealRequested) {
       // Both updates share the transition: clearing the request before the
@@ -592,6 +609,11 @@ export const useSocialFeedRealtime = (
     entrances.retain(eventIds);
   }, [entrances, view.revisedRows, view.socketRows]);
 
+  // Held events that leave the pill unchanged are not published, so a render
+  // for another reason reads them from the store.
+  const heldPending =
+    view === publishedView ? storeRef.current.pending : view.pending;
+
   // Pinning is idempotent for the same rows, so a repeated render (strict
   // mode, a discarded concurrent render) recomputes the same placement.
   const placementRef = useRef<RowPlacement>({ stream, placed: new Map() });
@@ -603,7 +625,7 @@ export const useSocialFeedRealtime = (
       serverRows: rows,
       socketRows: view.socketRows,
       revisedRows: view.revisedRows,
-      pending: view.pending,
+      pending: heldPending,
     });
     const previous = placementRef.current;
     const pinned = pinRealtimeRows(
@@ -614,15 +636,16 @@ export const useSocialFeedRealtime = (
     placementRef.current = { stream, placed: pinned.placed };
     return pinned.rows;
   }, [
+    heldPending,
     realtimeScope,
     rows,
     serverRowsById,
     stream,
-    view.pending,
     view.revisedRows,
     view.socketRows,
   ]);
 
+  const postsRef = useRef(EMPTY_POSTS);
   const posts = useMemo(() => {
     if (!realtimeScope) {
       return EMPTY_POSTS;
@@ -646,18 +669,24 @@ export const useSocialFeedRealtime = (
     );
     pruneStableFeedPosts(postCache.current, activeIds);
 
-    return filterPost ? nextPosts.filter(filterPost) : nextPosts;
+    // A new array re-renders the whole list, even with the same posts in it.
+    postsRef.current = retainStableFeedPosts(
+      postsRef.current,
+      filterPost ? nextPosts.filter(filterPost) : nextPosts,
+    );
+    return postsRef.current;
   }, [filterPost, mergedRows, realtimeScope]);
 
   const pendingNewCount = useMemo(
     () =>
       countPendingNewPosts(
-        view.pending,
+        heldPending,
         filterPost,
         dataUpdatedAt ?? Date.now(),
       ),
-    [dataUpdatedAt, filterPost, view.pending],
+    [dataUpdatedAt, filterPost, heldPending],
   );
+  pendingNewCountRef.current = pendingNewCount;
   const visiblePendingNewCount = getVisiblePendingNewCount(
     pendingNewCount,
     paused || holdNewPosts,
