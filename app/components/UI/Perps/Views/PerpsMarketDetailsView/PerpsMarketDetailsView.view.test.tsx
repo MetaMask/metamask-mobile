@@ -15,7 +15,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { PERPS_ERROR_CODES, type Position } from '@metamask/perps-controller';
+import {
+  PERPS_ERROR_CODES,
+  type PerpsMarketData,
+  type Position,
+} from '@metamask/perps-controller';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import { PROVIDER_DISPLAY_INFO } from '../../components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import {
@@ -232,6 +236,20 @@ describe('PerpsMarketDetailsView', () => {
       ...overrides,
     });
 
+  const anthropic = (
+    providerId: 'hyperliquid' | 'lighter',
+    overrides: Parameters<typeof createEthMarketForViews>[0] = {},
+  ): PerpsMarketData =>
+    createEthMarketForViews({
+      providerId,
+      symbol: providerId === 'hyperliquid' ? 'xyz:ANT' : 'ANT',
+      name: 'Anthropic',
+      marketKey: 'xyz:ANT',
+      priceScale: 1,
+      ...(providerId === 'hyperliquid' && { marketSource: 'xyz' }),
+      ...overrides,
+    });
+
   const eligibleOverrides = (
     overrides: DeepPartial<RootState>,
   ): DeepPartial<RootState> => ({
@@ -251,7 +269,7 @@ describe('PerpsMarketDetailsView', () => {
   describe('Trade on sheet', () => {
     withLighterBuildEnabled();
 
-    it('stays closed when a second venue returns after the selector disappears', async () => {
+    it('stays closed and keeps a read-only row while the second venue is gone', async () => {
       const hyperliquidMarket = twoVenueEth('hyperliquid');
       const lighterMarket = twoVenueEth('lighter');
       const scenario = perpsTwoExchangeState('sameMarketOnBoth');
@@ -274,15 +292,22 @@ describe('PerpsMarketDetailsView', () => {
       act(() => {
         stream.emitMarketData([hyperliquidMarket]);
       });
-      expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.ROW)).toBeNull();
+      expect(
+        screen.getByTestId(PerpsTradeOnSelectorsIDs.ROW),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(`${PerpsTradeOnSelectorsIDs.ROW}-chevron`),
+      ).toBeNull();
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
 
       act(() => {
         stream.emitMarketData([hyperliquidMarket, lighterMarket]);
       });
-      expect(
-        await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
-      ).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(`${PerpsTradeOnSelectorsIDs.ROW}-chevron`),
+        ).toBeOnTheScreen(),
+      );
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
     });
 
@@ -635,7 +660,7 @@ describe('PerpsMarketDetailsView', () => {
       ).toBeOnTheScreen();
     });
 
-    it('shows no row for a market listed on one venue only', async () => {
+    it('shows a read-only row for a market listed on one venue only', async () => {
       const hyperliquidMarket = twoVenueEth('hyperliquid');
       const scenario = perpsTwoExchangeState('sameMarketOnBoth');
       renderPerpsMarketDetailsView({
@@ -654,8 +679,121 @@ describe('PerpsMarketDetailsView', () => {
           PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
         ),
       ).toBeOnTheScreen();
-      expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.ROW)).toBeNull();
+      const row = screen.getByTestId(PerpsTradeOnSelectorsIDs.ROW);
+      expect(
+        within(row).getByText(PROVIDER_DISPLAY_INFO.hyperliquid.name),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(`${PerpsTradeOnSelectorsIDs.ROW}-chevron`),
+      ).toBeNull();
+      fireEvent.press(row);
+      expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
     });
+
+    describe('Anthropic', () => {
+      it('switches from Hyperliquid to Lighter when both venues list it', async () => {
+        const hyperliquidMarket = anthropic('hyperliquid');
+        const lighterMarket = anthropic('lighter');
+        const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: eligibleOverrides(scenario.overrides),
+          initialParams: { market: hyperliquidMarket },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            positions: [],
+            marketData: [hyperliquidMarket, lighterMarket],
+          },
+        });
+
+        fireEvent.press(
+          await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
+        );
+        fireEvent.press(
+          screen.getByTestId(
+            `${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`,
+          ),
+        );
+
+        await waitFor(() =>
+          expect(
+            within(screen.getByTestId(PerpsTradeOnSelectorsIDs.ROW)).getByText(
+              PROVIDER_DISPLAY_INFO.lighter.name,
+            ),
+          ).toBeOnTheScreen(),
+        );
+      });
+
+      it('offers Hyperliquid from the Lighter market when both venues list it', async () => {
+        const hyperliquidMarket = anthropic('hyperliquid');
+        const lighterMarket = anthropic('lighter');
+        const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: eligibleOverrides(scenario.overrides),
+          initialParams: { market: lighterMarket, providerId: 'lighter' },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            positions: [],
+            marketData: [hyperliquidMarket, lighterMarket],
+          },
+        });
+
+        fireEvent.press(
+          await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
+        );
+
+        expect(
+          screen.getByTestId(
+            `${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-hyperliquid`,
+          ),
+        ).toBeOnTheScreen();
+      });
+
+      it('shows a read-only Lighter row when Hyperliquid has no paired market', async () => {
+        const hyperliquidMarket = anthropic('hyperliquid');
+        const lighterMarket = anthropic('lighter', { marketKey: undefined });
+        const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: eligibleOverrides(scenario.overrides),
+          initialParams: { market: lighterMarket, providerId: 'lighter' },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            positions: [],
+            marketData: [hyperliquidMarket, lighterMarket],
+          },
+        });
+
+        const row = await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
+        expect(
+          within(row).getByText(PROVIDER_DISPLAY_INFO.lighter.name),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(`${PerpsTradeOnSelectorsIDs.ROW}-chevron`),
+        ).toBeNull();
+        fireEvent.press(row);
+        expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
+      });
+    });
+  });
+
+  it('shows no Trade on row when multi-provider mode is off', async () => {
+    const hyperliquidMarket = twoVenueEth('hyperliquid');
+    const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+    renderPerpsMarketDetailsView({
+      ...scenario,
+      overrides: eligibleOverrides(scenario.overrides),
+      initialParams: { market: hyperliquidMarket },
+      streamOverrides: {
+        ...scenario.streamOverrides,
+        positions: [],
+        marketData: [hyperliquidMarket],
+      },
+    });
+
+    await screen.findByTestId(PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON);
+    expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.ROW)).toBeNull();
   });
 
   describe('other exchange position banner', () => {

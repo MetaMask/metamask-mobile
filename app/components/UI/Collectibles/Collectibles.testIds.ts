@@ -1,5 +1,6 @@
 export const collectiblesTestIds = {
   homeBackButton: 'collectibles-home-back',
+  historyIcon: 'collectibles-history-icon',
   homeSection: 'collectibles-home-section',
   carousel: 'collectibles-home-section-carousel',
   skeleton: 'collectibles-home-section-skeleton',

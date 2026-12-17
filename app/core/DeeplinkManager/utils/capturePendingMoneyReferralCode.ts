@@ -1,10 +1,7 @@
 import ReduxService from '../../redux';
 import DevLogger from '../../SDKConnect/utils/DevLogger';
 import { setPendingReferralCode } from '../../../reducers/rewardsMoney';
-import {
-  MONEY_REFERRAL_CODE_QUERY_PARAM,
-  parseMoneyReferralCode,
-} from '../../../components/UI/Rewards/utils/moneyReferralCode';
+import { parseMoneyReferralCodeFromUrl } from '../../../components/UI/Rewards/utils/moneyReferralCode';
 
 /**
  * Stores the Money referral code carried by `ref` on a deeplink the user chose
@@ -18,9 +15,7 @@ import {
  * @param url - The deeplink URL being handled.
  */
 export function capturePendingMoneyReferralCode(url: URL): void {
-  const referralCode = parseMoneyReferralCode(
-    url.searchParams.get(MONEY_REFERRAL_CODE_QUERY_PARAM),
-  );
+  const referralCode = parseMoneyReferralCodeFromUrl(url);
   if (!referralCode) {
     return;
   }
