@@ -27,8 +27,8 @@ interface UnlockMoreValueProps {
   showBannerBackground?: boolean;
 }
 
-// The banner is a 361 x 288 Figma group: a gradient shape (361 x 161, flipped
-// across the vertical axis, 53 below the group top) with the card (288 x 288)
+// The banner is a 361 x 288 Figma group: a gradient shape (361 x 161, 53
+// below the group top, exported unflipped as a PNG) with the card (288 x 288)
 // on top. Every offset is a share of the group width, so the art scales with
 // the card width. Margin percentages resolve against the parent width, also
 // for the vertical offsets. The card offset of -12 matches the render of the
@@ -90,7 +90,7 @@ const UnlockMoreValue = ({
                 style={tw.style('h-full w-full')}
                 resizeMode="stretch"
                 accessible={false}
-                testID="orange-card-background"
+                testID={ProHubTestIds.UNLOCK_MORE_VALUE_BACKGROUND}
               />
             </Box>
           )}

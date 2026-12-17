@@ -572,7 +572,7 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub();
 
       expect(
-        queryByTestId('orange-card-background', {
+        queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_BACKGROUND, {
           includeHiddenElements: true,
         }),
       ).toBeNull();
