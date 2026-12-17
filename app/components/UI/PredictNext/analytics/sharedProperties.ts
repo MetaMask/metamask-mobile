@@ -92,6 +92,7 @@ export const PREDICT_ANALYTICS_COMPONENTS = [
   'window_settlement_sheet',
   'get_started_banner',
   'venue_picker',
+  'region_block',
   'deposit_in_progress_sheet',
   'deposit_status_line',
   'portfolio_summary_card',
@@ -107,14 +108,16 @@ type LegacyEntryPointValue =
 
 /**
  * How the user reached Predict: the legacy surfaces, plus `deeplink` for every
- * link, `notification`, `venue_picker`, and the reserved `step_up_prompt`.
- * Never free text: a link's origin goes in `attribution_source` instead.
+ * link, `notification`, `venue_picker`, `region_block`, and the reserved
+ * `step_up_prompt`. Never free text: a link's origin goes in
+ * `attribution_source` instead.
  */
 export type PredictAnalyticsEntryPoint =
   | LegacyEntryPointValue
   | 'deeplink'
   | 'notification'
   | 'venue_picker'
+  | 'region_block'
   | 'step_up_prompt';
 
 export const PREDICT_ANALYTICS_ENTRY_POINTS: readonly PredictAnalyticsEntryPoint[] =
@@ -123,6 +126,7 @@ export const PREDICT_ANALYTICS_ENTRY_POINTS: readonly PredictAnalyticsEntryPoint
     'deeplink',
     'notification',
     'venue_picker',
+    'region_block',
     'step_up_prompt',
   ];
 

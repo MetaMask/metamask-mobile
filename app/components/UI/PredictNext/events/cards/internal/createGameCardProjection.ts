@@ -5,7 +5,12 @@ import {
   createGamePresentation,
   findGameTradingQuote,
   formatGameStartShort,
+  getEventTeamLogoVariant,
+  getGameLiveParts,
   getGameTeamOrder,
+  getTennisSetCells,
+  isTennisEvent,
+  type TennisSetCell,
   type GameSelection,
   type GameSelectionQuote,
   type GameTeamOrder,
@@ -17,6 +22,7 @@ import {
   parseAskPrice,
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
+import type { TeamLogoVariant } from '../../shared/ui';
 import { formatMultiplier } from './formatMultiplier';
 
 export type { GameSelection };
@@ -57,6 +63,13 @@ export interface GameCardProjection {
   hiddenMarketCount: number;
   /** The order the card lists Teams in, from the Game. */
   teamOrder: GameTeamOrder;
+  /** Flags for tennis Players, logos for Teams. */
+  logoVariant: TeamLogoVariant;
+  /**
+   * A tennis match's games per set, shown in place of `score` (sets won).
+   * Undefined for other sports and before the first set.
+   */
+  tennisSets?: Record<GameSelection, TennisSetCell[]>;
   /** The first Team's share of the two Team prices, as a percent. */
   firstTeamProbabilityPercent?: number;
 }
@@ -213,6 +226,10 @@ const createTeamProjection = (
   // The Team control's quote trades the Yes side of the selection's winner
   // Market; the Game Selection tag itself is chart association only.
   const quote = findGameTradingQuote(event, selection);
+  // A Player's name reads in full; the mascot rules are for Team names.
+  const label = isTennisEvent(event)
+    ? team.name.trim() || abbreviation
+    : formatGameTeamLabel(team, abbreviation);
   const formattedPrice = formatAskPrice(quote?.outcome.askPrice);
   const percent = getAskPricePercent(quote?.outcome.askPrice);
 
@@ -220,7 +237,7 @@ const createTeamProjection = (
     team,
     quote,
     abbreviation,
-    label: formatGameTeamLabel(team, abbreviation),
+    label,
     formattedPrice,
     multiplier: formatMultiplier(quote?.outcome.askPrice),
     percent,
@@ -263,11 +280,7 @@ const createCardStatus = (
       : undefined;
 
   if (game.status === 'in_progress') {
-    const liveText =
-      [game.period, game.clock]
-        .map((part) => part?.trim())
-        .filter(Boolean)
-        .join(' ') || undefined;
+    const liveText = getGameLiveParts(event, game).join(' ') || undefined;
     return { isLive: true, liveText, competition };
   }
 
@@ -293,6 +306,19 @@ const createCardStatus = (
       ? undefined
       : strings('predict_next.event.game_status.scheduled'),
     competition,
+  };
+};
+
+const getCardTennisSets = (
+  event: PredictEvent,
+  game: PredictGame,
+): GameCardProjection['tennisSets'] => {
+  if (!isTennisEvent(event) || !game.tennis?.sets.length) {
+    return undefined;
+  }
+  return {
+    away: getTennisSetCells(game, 'away'),
+    home: getTennisSetCells(game, 'home'),
   };
 };
 
@@ -340,6 +366,8 @@ export const createGameCardProjection = (
       (market) => !representedMarkets.has(market.id),
     ).length,
     teamOrder,
+    logoVariant: getEventTeamLogoVariant(event),
+    tennisSets: getCardTennisSets(event, game),
     firstTeamProbabilityPercent,
   };
 };

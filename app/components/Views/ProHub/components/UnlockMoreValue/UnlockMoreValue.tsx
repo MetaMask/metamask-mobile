@@ -13,7 +13,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
-import OrangeCardBackground from '../../../../../images/orange-card-background.svg';
+import orangeCardBackground from '../../../../../images/orange-card-background.png';
 import orangeCard from '../../../../../images/orange-card.png';
 import { ProHubTestIds } from '../../ProHub.testIds';
 
@@ -27,8 +27,8 @@ interface UnlockMoreValueProps {
   showBannerBackground?: boolean;
 }
 
-// The banner is a 361 x 288 Figma group: a gradient shape (361 x 161, flipped
-// across the vertical axis, 53 below the group top) with the card (288 x 288)
+// The banner is a 361 x 288 Figma group: a gradient shape (361 x 161, 53
+// below the group top, exported unflipped as a PNG) with the card (288 x 288)
 // on top. Every offset is a share of the group width, so the art scales with
 // the card width. Margin percentages resolve against the parent width, also
 // for the vertical offsets. The card offset of -12 matches the render of the
@@ -82,13 +82,15 @@ const UnlockMoreValue = ({
         >
           {showBannerBackground && (
             <Box
-              className="absolute left-0 top-0 mt-[14.68%] w-full -scale-x-100"
+              className="absolute left-0 top-0 mt-[14.68%] w-full"
               style={BANNER_BACKGROUND_ASPECT}
             >
-              <OrangeCardBackground
-                name="orange-card-background"
-                width="100%"
-                height="100%"
+              <Image
+                source={orangeCardBackground}
+                style={tw.style('h-full w-full')}
+                resizeMode="stretch"
+                accessible={false}
+                testID={ProHubTestIds.UNLOCK_MORE_VALUE_BACKGROUND}
               />
             </Box>
           )}

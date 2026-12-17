@@ -116,6 +116,7 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
   realtime = false,
   refreshRef,
   onListStateChange,
+  userLanguage,
   testID,
 }) => {
   const query = useMemo(
@@ -180,9 +181,16 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
         onCopyTrade={onCopyTrade}
         onPositionPress={post.position ? onPositionPress : undefined}
         showCopyTrade={post.item.author.id !== viewerProfileId}
+        userLanguage={userLanguage}
       />
     ),
-    [onAuthorPress, onCopyTrade, onPositionPress, viewerProfileId],
+    [
+      onAuthorPress,
+      onCopyTrade,
+      onPositionPress,
+      userLanguage,
+      viewerProfileId,
+    ],
   );
 
   return (
