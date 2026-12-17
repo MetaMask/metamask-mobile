@@ -20,9 +20,26 @@ jest.mock('../../../WalletHomeFundingList/WalletHomeZeroBalanceEntry', () => {
   return ({ testID }: { testID?: string }) => <V testID={testID} />;
 });
 
+const mockStepsProps = jest.fn();
 jest.mock('../../../WalletHomeOnboardingSteps', () => {
   const { View: V } = jest.requireActual('react-native');
-  return ({ testID }: { testID?: string }) => <V testID={testID} />;
+  return (props: { testID?: string }) => {
+    mockStepsProps(props);
+    return <V testID={props.testID} />;
+  };
+});
+
+let mockMoneyFunded = false;
+jest.mock('../../../Money/hooks/useMoneyAccountFunded', () => {
+  const useMoneyAccountFunded = () => ({
+    isMoneyFunded: mockMoneyFunded,
+    isMoneyBalanceLoading: false,
+  });
+  return {
+    __esModule: true,
+    default: useMoneyAccountFunded,
+    useMoneyAccountFunded,
+  };
 });
 
 jest.mock('../../../../../selectors/assets/balances', () => ({
@@ -121,6 +138,7 @@ describe('AccountGroupBalance / wallet home onboarding', () => {
     (selectBalanceChangeBySelectedAccountGroup as jest.Mock).mockImplementation(
       () => () => null,
     );
+    mockMoneyFunded = false;
     jest.useFakeTimers();
   });
 
@@ -180,6 +198,38 @@ describe('AccountGroupBalance / wallet home onboarding', () => {
       (call) => call[0]?.type === SUPPRESS_WALLET_HOME_ONBOARDING_STEPS,
     );
     expect(suppressCalls).toHaveLength(0);
+  });
+
+  it('opens the fund-step gate when the account is funded only in Money', () => {
+    const {
+      selectUnifiedBalanceBySelectedAccountGroup,
+      selectAccountGroupBalanceForEmptyState,
+    } = jest.requireMock('../../../../../selectors/assets/balances');
+
+    (
+      selectUnifiedBalanceBySelectedAccountGroup as jest.Mock
+    ).mockImplementation(() => () => ({
+      walletId: 'wallet-1',
+      groupId: 'wallet-1/group-1',
+      totalBalanceInUserCurrency: 0,
+      userCurrency: 'usd',
+    }));
+    (selectAccountGroupBalanceForEmptyState as jest.Mock).mockImplementation(
+      () => ({
+        totalBalanceInUserCurrency: 0,
+        userCurrency: 'usd',
+      }),
+    );
+    mockMoneyFunded = true;
+
+    renderWithProvider(<AccountGroupBalance />, { state: testState });
+
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+
+    const lastProps = mockStepsProps.mock.calls.at(-1)?.[0];
+    expect(lastProps?.canAdvanceFundStepAfterBalance).toBe(true);
   });
 
   it('does not dispatch account_funded when fund step advances to trade with positive balance', () => {

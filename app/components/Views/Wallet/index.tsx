@@ -212,6 +212,7 @@ import { InitSendLocation } from '../confirmations/constants/send';
 import { useSendNavigation } from '../confirmations/hooks/useSendNavigation';
 import { Carousel } from '../../UI/Carousel';
 import { useMoneyMfaHomePrompt } from '../../UI/Money/hooks/useMoneyMfaHomePrompt';
+import { useMoneyAccountFunded } from '../../UI/Money/hooks/useMoneyAccountFunded';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { navigateToReceiveAddressList } from '../../Views/MultichainAccounts/AddressList/navigateToReceiveAddressList';
 import { selectIsSocialV1Enabled } from '../../../selectors/featureFlagController/socialV1';
@@ -747,10 +748,21 @@ const Wallet = ({
   // Wait for the latched load (same signal as AccountGroupBalance) so treatment
   // does not hide actions while the balance row is still a loading skeleton.
   const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedEvmChainId);
+  // Money lives outside the account group: a Money-funded account is not empty,
+  // so it must not lose the Money card and main actions to the zero-balance
+  // funding list.
+  const { isMoneyFunded, isMoneyBalanceLoading } = useMoneyAccountFunded({
+    enabled:
+      !isBalanceBreakdownEnabled &&
+      !isCurrentNetworkTestnet &&
+      accountGroupBalanceForEmptyState?.totalBalanceInUserCurrency === 0,
+  });
   const shouldShowZeroBalanceEmpty =
     assetsHaveLoaded &&
     accountGroupBalanceForEmptyState?.totalBalanceInUserCurrency === 0 &&
-    !isCurrentNetworkTestnet;
+    !isCurrentNetworkTestnet &&
+    !isMoneyFunded &&
+    !isMoneyBalanceLoading;
   const hideChromeForZeroBalanceFundingList =
     !inWalletHomePostOnboardingFlow &&
     !isBalanceBreakdownEnabled &&

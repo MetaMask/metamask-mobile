@@ -13,6 +13,12 @@ export interface UseWalletHomeOnboardingFundStepBalanceGateParams {
   accountGroupBalance: AccountGroupBalanceSnapshot | null;
   /** Selected account group; gate state resets when this changes. */
   groupId: string | null;
+  /**
+   * Money value also counts as funded. Money sits outside the account group, so
+   * a wallet funded only through Money has a zero account-group balance and
+   * would otherwise never complete the fund step.
+   */
+  isMoneyFunded?: boolean;
 }
 
 function clearTimeoutRef(
@@ -35,6 +41,7 @@ export function useWalletHomeOnboardingFundStepBalanceGate({
   enabled,
   accountGroupBalance,
   groupId,
+  isMoneyFunded = false,
 }: UseWalletHomeOnboardingFundStepBalanceGateParams): boolean {
   const [canAdvanceFundStepAfterBalance, setCanAdvanceFundStepAfterBalance] =
     useState(false);
@@ -44,6 +51,8 @@ export function useWalletHomeOnboardingFundStepBalanceGate({
   const trackedGroupIdRef = useRef<string | null>(null);
   const accountGroupBalanceRef = useRef(accountGroupBalance);
   accountGroupBalanceRef.current = accountGroupBalance;
+  const isMoneyFundedRef = useRef(isMoneyFunded);
+  isMoneyFundedRef.current = isMoneyFunded;
 
   useEffect(
     () => () => {
@@ -67,7 +76,7 @@ export function useWalletHomeOnboardingFundStepBalanceGate({
     }
 
     const balance = accountGroupBalance?.totalBalanceInUserCurrency ?? null;
-    const isPositive = balance !== null && balance > 0;
+    const isPositive = (balance !== null && balance > 0) || isMoneyFunded;
 
     if (isPositive) {
       if (positiveDebounceRef.current !== null) {
@@ -78,7 +87,10 @@ export function useWalletHomeOnboardingFundStepBalanceGate({
         positiveDebounceRef.current = null;
         const latestBalance =
           accountGroupBalanceRef.current?.totalBalanceInUserCurrency ?? null;
-        if (latestBalance !== null && latestBalance > 0) {
+        if (
+          (latestBalance !== null && latestBalance > 0) ||
+          isMoneyFundedRef.current
+        ) {
           setCanAdvanceFundStepAfterBalance(true);
         }
       }, WALLET_HOME_ONBOARDING_FUND_STEP_POSITIVE_BALANCE_DEBOUNCE_MS);
@@ -94,7 +106,7 @@ export function useWalletHomeOnboardingFundStepBalanceGate({
     return () => {
       clearTimeoutRef(positiveDebounceRef);
     };
-  }, [accountGroupBalance, enabled, groupId]);
+  }, [accountGroupBalance, enabled, groupId, isMoneyFunded]);
 
   return canAdvanceFundStepAfterBalance;
 }

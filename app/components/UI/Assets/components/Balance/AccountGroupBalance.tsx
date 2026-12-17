@@ -35,6 +35,7 @@ import AccountGroupBalanceChange from '../../components/BalanceChange/AccountGro
 import WalletHomePostOnboardingEntry from '../../../WalletHomeFundingList/WalletHomePostOnboardingEntry';
 import WalletHomeZeroBalanceEntry from '../../../WalletHomeFundingList/WalletHomeZeroBalanceEntry';
 import { useRampNavigation } from '../../../Ramp/hooks/useRampNavigation';
+import { useMoneyAccountFunded } from '../../../Money/hooks/useMoneyAccountFunded';
 import { useWalletHomeOnboardingChecklistFundPress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistFundPress';
 import { useWalletHomeOnboardingChecklistReceivePress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress';
 import { useAccountGroupBalanceFetchState } from './useAccountGroupBalanceFetchState';
@@ -137,16 +138,6 @@ const AccountGroupBalance = ({
   const zeroBalance = formatCurrency(0, userCurrency);
   const skipBalanceAnimation = Boolean(previousPrivacyMode) && !privacyMode;
 
-  // Soft-gate like extension: keep a non-zero balance visible while the
-  // latched load is still settling so returning users are not blanked by
-  // background Snap/RPC work.
-  const isLoading =
-    !groupBalance ||
-    (!hasBalanceFetched &&
-      (groupBalance.totalBalanceInUserCurrency ?? 0) === 0);
-  const awaitBalanceForPostOnboardingSteps =
-    isLoading && !walletHomeOnboardingSkipInitialBalanceWait;
-
   // Check if account group balance (across all mainnet networks) is zero for empty state
   const hasZeroAccountGroupBalance =
     accountGroupBalance != null &&
@@ -155,14 +146,38 @@ const AccountGroupBalance = ({
   // Check if current network is a testnet
   const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedChainId);
 
-  // Show empty state on accounts with an aggregated mainnet balance of zero
-  const shouldShowEmptyState =
-    hasZeroAccountGroupBalance && !isCurrentNetworkTestnet;
-
   const inWalletHomePostOnboardingFlow = shouldShowWalletHomeOnboardingSteps;
 
   const isWalletHomeOnboardingFundStep =
     inWalletHomePostOnboardingFlow && walletHomeOnboardingStepIndex === 0;
+
+  /**
+   * Money lives outside the account group, so its balance is only read when
+   * the empty state or the checklist fund step would otherwise claim the
+   * wallet is empty. Shares the Money balance query cache; no polling here.
+   */
+  const { isMoneyFunded, isMoneyBalanceLoading } = useMoneyAccountFunded({
+    enabled:
+      isWalletHomeOnboardingFundStep ||
+      (hasZeroAccountGroupBalance && !isCurrentNetworkTestnet),
+  });
+
+  // Soft-gate like extension: keep a non-zero balance visible while the
+  // latched load is still settling so returning users are not blanked by
+  // background Snap/RPC work. A pending Money read also blocks the empty
+  // state so a Money-funded wallet never flashes "fund your wallet".
+  const isLoading =
+    !groupBalance ||
+    (!hasBalanceFetched &&
+      (groupBalance.totalBalanceInUserCurrency ?? 0) === 0) ||
+    isMoneyBalanceLoading;
+  const awaitBalanceForPostOnboardingSteps =
+    isLoading && !walletHomeOnboardingSkipInitialBalanceWait;
+
+  // Show empty state on accounts with an aggregated mainnet balance of zero
+  // and no Money balance — a Money-funded account is not empty.
+  const shouldShowEmptyState =
+    hasZeroAccountGroupBalance && !isCurrentNetworkTestnet && !isMoneyFunded;
 
   /** While the flow is active, always use the checklist surface — never the balance row (avoids a flash before loading/empty state is known). */
   const showWalletHomeOnboardingStepsTile = inWalletHomePostOnboardingFlow;
@@ -172,6 +187,7 @@ const AccountGroupBalance = ({
       enabled: isWalletHomeOnboardingFundStep,
       accountGroupBalance,
       groupId: groupBalance?.groupId ?? null,
+      isMoneyFunded,
     });
 
   useWalletHomeOnboardingBalanceRefreshEffect({
