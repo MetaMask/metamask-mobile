@@ -68,16 +68,6 @@ import {
   getPriceRegistrationKey,
 } from '../providers/priceRowSource';
 
-/**
- * UI-facing params for fetching markets.
- *
- * `useTerminalApi` is source-selection policy, not market-query intent, so it is
- * intentionally hidden from callers. The hook always requests the Terminal
- * source, and the controller owns Terminal-first fetching with HyperLiquid fallback. Callers
- * should only describe query intent (symbols, dex, standalone, filters, etc.).
- */
-export type MobileGetMarketsParams = Omit<GetMarketsParams, 'useTerminalApi'>;
-
 /** A controller edit result, with a refused edit's outcome normalized for the UI. */
 export type EditOrderResult = OrderResult & { rejection?: OrderEditRejection };
 
@@ -288,12 +278,9 @@ export function usePerpsTrading() {
   );
 
   const getMarkets = useCallback(
-    async (params?: MobileGetMarketsParams): Promise<MarketInfo[]> => {
+    async (params?: GetMarketsParams): Promise<MarketInfo[]> => {
       const controller = Engine.context.PerpsController;
-      return controller.getMarkets({
-        ...params,
-        useTerminalApi: true,
-      });
+      return controller.getMarkets(params);
     },
     [],
   );
