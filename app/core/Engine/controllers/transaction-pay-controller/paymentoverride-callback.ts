@@ -42,17 +42,17 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
   const baseVaultConfig = selectMoneyAccountVaultConfig(state);
   const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
-  const chainId = CHAIN_IDS.MONAD as Hex;
+  const monadChainId = CHAIN_IDS.MONAD as Hex;
   if (
     !primaryMoneyAccount?.address ||
     !baseVaultConfig ||
-    baseVaultConfig.chainId.toLowerCase() !== chainId.toLowerCase()
+    baseVaultConfig.chainId.toLowerCase() !== monadChainId.toLowerCase()
   )
     return [];
 
   const moneyAccountAddress = primaryMoneyAccount.address as Hex;
 
-  const provider = getProviderByChainId(chainId);
+  const provider = getProviderByChainId(monadChainId);
   if (!provider) return [];
 
   // ROUND_DOWN so Max / near-Max never requests more atomic units than the
@@ -96,11 +96,11 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
 
   const { NetworkController } = Engine.context;
   const networkClientId =
-    NetworkController.findNetworkClientIdByChainId(chainId);
+    NetworkController.findNetworkClientIdByChainId(monadChainId);
 
   const transactionMeta = {
     id: `money-account-withdraw-${Date.now()}`,
-    chainId,
+    chainId: monadChainId,
     networkClientId,
     status: TransactionStatus.unapproved,
     time: Date.now(),
