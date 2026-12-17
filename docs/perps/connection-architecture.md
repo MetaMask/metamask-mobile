@@ -63,7 +63,7 @@ Code: `app/components/Views/Wallet/index.tsx`; `app/components/UI/Perps/provider
 
 - Props are `isEnabled` (polling on), `isFullScreen` and `suppressErrorView`.
 - Turns the manager's state into React state by polling every 100 ms. E2E builds (`hasTestOverrides`) skip polling and use a connected mock state.
-- Context value: `{ isConnected, isConnecting, isInitialized, error, connect, disconnect, reconnectWithNewContext, resetError }`. The callbacks are stable, delegate to the manager and report failures with `Logger.error`.
+- Context value: `{ isConnected, isConnecting, isInitialized, error, connect, disconnect, reconnectWithNewContext, resetError }`. The callbacks are stable, delegate to the manager and report failures with `Logger.error`, except that `connect` logs expected aborts with `DevLogger` (see [instrumentation.md](instrumentation.md#error-reporting)).
 - Renders `PerpsConnectionErrorView` on error only without `suppressErrorView`. Every instance passes it, so the Perps error screen comes from `PerpsGlobalErrorGate`.
 
 Code: `app/components/UI/Perps/providers/PerpsConnectionProvider.tsx` `PerpsConnectionProvider`, `PerpsConnectionContextValue`; `app/components/UI/Perps/routes/index.tsx`; `app/components/UI/Perps/components/PerpsConnectionErrorView/PerpsConnectionErrorView.tsx`.
