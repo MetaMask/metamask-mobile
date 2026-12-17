@@ -244,9 +244,8 @@ const getLegacyMarkets = Engine.context.PredictController
 const getLegacyPositions = Engine.context.PredictController
   .getPositions as jest.Mock;
 
-/** Settles the Positions read, the catalog and every Feed read, so absence
- * is asserted after the phase that could have rendered the section. */
-const waitForDiscoveryReads = async (view: View, feedCount: number) => {
+/** A request can start before React commits the empty discovery state. */
+const waitForHiddenDiscovery = async (view: View, feedCount: number) => {
   await waitFor(() => {
     expect(
       view.getByTestId(PredictHomeSectionTestIds.DISCOVERY_SECTION),
@@ -255,8 +254,11 @@ const waitForDiscoveryReads = async (view: View, feedCount: number) => {
       actionCalls('PredictMarketDataService:getVenueCatalog').length,
     ).toBeGreaterThan(0);
     expect(distinctFeedReads()).toHaveLength(feedCount);
+    expect(
+      view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY),
+    ).not.toBeOnTheScreen();
+    expect(view.queryByText(TITLE)).not.toBeOnTheScreen();
   });
-  await act(async () => undefined);
 };
 
 /** Serves every other read as configured but never settles `action`, or
@@ -471,12 +473,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
         configurePredictNextCatalog(catalog);
 
         const view = renderSection();
-        await waitForDiscoveryReads(view, 0);
-
-        expect(
-          view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY),
-        ).not.toBeOnTheScreen();
-        expect(view.queryByText(TITLE)).not.toBeOnTheScreen();
+        await waitForHiddenDiscovery(view, 0);
         expect(getLegacyMarkets).not.toHaveBeenCalled();
       },
     );
@@ -538,12 +535,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
       configurePredictNextFeeds({ positions: [], nfl: [], ncaa: [] });
 
       const view = renderSection();
-      await waitForDiscoveryReads(view, 2);
-
-      expect(
-        view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY),
-      ).not.toBeOnTheScreen();
-      expect(view.queryByText(TITLE)).not.toBeOnTheScreen();
+      await waitForHiddenDiscovery(view, 2);
     });
 
     it('renders nothing when every Feed fails', async () => {
@@ -554,11 +546,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
       });
 
       const view = renderSection();
-      await waitForDiscoveryReads(view, 2);
-
-      expect(
-        view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY),
-      ).not.toBeOnTheScreen();
+      await waitForHiddenDiscovery(view, 2);
     });
 
     it('keeps the slots that loaded when one Feed fails', async () => {
@@ -756,17 +744,15 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
       });
 
       const view = renderSection({ uiSlot: discoveryUiSlot('btc') });
-      await waitFor(() =>
+      // The fixture serves the NCAAF Events for any Feed but NFL Games.
+      await waitFor(() => {
         expect(feedReads().map(({ feedId }) => feedId)).toContain(
           CRYPTO_FEED_ID,
-        ),
-      );
-      await act(async () => undefined);
-
-      // The fixture serves the NCAAF Events for any Feed but NFL Games.
-      expect(
-        view.getByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1')),
-      ).toBeOnTheScreen();
+        );
+        expect(
+          view.getByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1')),
+        ).toBeOnTheScreen();
+      });
       expect(
         view.queryByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
       ).not.toBeOnTheScreen();

@@ -80,7 +80,7 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
       needsCheck ? owner : null,
       step?.id,
     ],
-    queryFn: ({ signal }) => readKalshiAccount(signal),
+    queryFn: async ({ signal }) => readKalshiAccount(signal),
     enabled: needsCheck,
     retry: false,
     staleTime: 60_000,
