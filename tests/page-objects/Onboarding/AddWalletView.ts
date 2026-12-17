@@ -9,6 +9,10 @@ class AddWalletView {
     return Matchers.getElementByID(AddWalletTestIds.SCREEN);
   }
 
+  get createWalletButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(AddWalletTestIds.CREATE_WALLET_BUTTON);
+  }
+
   get importWalletButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(AddWalletTestIds.IMPORT_WALLET_BUTTON);
   }
@@ -23,6 +27,13 @@ class AddWalletView {
     await Assertions.expectElementToBeVisible(this.container, {
       description: 'Add Wallet screen should be visible',
       timeout,
+    });
+  }
+
+  async tapCreateWallet(): Promise<void> {
+    await Gestures.waitAndTap(this.createWalletButton, {
+      elemDescription: 'Create a new wallet button',
+      timeout: 15_000,
     });
   }
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
+import { brandColor } from '@metamask/design-tokens';
 import { mockTheme } from '#app/util/theme';
 import { FlameCounter } from '#app/features/Collectibles/components/FlameCounter';
 import {
@@ -38,7 +39,7 @@ describe('FlameCounter', () => {
 
     expect(screen.getByText('0')).toBeOnTheScreen();
     expect(screen.getByText('0')).toHaveStyle({
-      color: mockTheme.colors.warning.default,
+      color: brandColor.orange200,
     });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
@@ -55,7 +56,7 @@ describe('FlameCounter', () => {
 
     expect(screen.getByText('+16')).toBeOnTheScreen();
     expect(screen.getByText('+16')).toHaveStyle({
-      color: mockTheme.colors.error.default,
+      color: brandColor.orange500,
     });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
@@ -88,7 +89,7 @@ describe('FlameCounter', () => {
 
     expect(screen.getByText('+16')).toBeOnTheScreen();
     expect(screen.getByText('+16')).toHaveStyle({
-      color: mockTheme.colors.warning.default,
+      color: brandColor.orange300,
     });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
