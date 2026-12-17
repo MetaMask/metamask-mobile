@@ -16,7 +16,6 @@ import {
 import { createTokenSelectionNavDetails } from '../Views/TokenSelection/TokenSelection';
 import {
   selectCountries,
-  selectTokens,
   selectUserRegion,
 } from '../../../../selectors/rampsController';
 import { selectGeolocationLocation } from '../../../../selectors/geolocationController';
@@ -25,7 +24,7 @@ import { isRampRegionDefinitivelyUnsupported } from '../utils/rampRegionEligibil
 import { isRampsServiceDisruptionActive } from '../utils/rampsServiceDisruption';
 import { createRampsServiceDisruptionModalNavigationDetails } from '../components/RampsServiceDisruptionModal/RampsServiceDisruptionModal';
 import { selectRampsServiceDisruptionRegions } from '../../../../selectors/featureFlagController/rampsServiceDisruption';
-import { resolveRampControllerAssetId } from '../utils/resolveRampControllerAssetId';
+import { isCaipAssetType } from '@metamask/utils';
 import { startRampsBuyCufTrace } from '../utils/rampsBuyCufTrace';
 import { RAMPS_BUY_CUF_SURFACE } from '../constants/rampsBuyCufTags';
 import Engine from '../../../../core/Engine';
@@ -102,18 +101,36 @@ async function navigateUnifiedV2Buy(
   startRampsBuyCufTrace({ surface: RAMPS_BUY_CUF_SURFACE.DEEP_LINK });
 
   if (rampIntent?.assetId) {
-    const allTokens = selectTokens(state).data?.allTokens ?? [];
-    const controllerAssetId = resolveRampControllerAssetId(
-      rampIntent.assetId,
-      allTokens,
-    );
+    const rawAssetId = rampIntent.assetId;
+
+    // Fail closed on a structurally malformed deep-link id, independent of
+    // whether the catalog has loaded: a bad CAIP-19 id must never reach
+    // BuildQuote. Fall back to manual token selection so the user can still buy.
+    if (!isCaipAssetType(rawAssetId)) {
+      navigateWithDetails(
+        NavigationService.navigation,
+        createTokenSelectionNavDetails(),
+      );
+      return;
+    }
+
+    // Resolve to the catalog's canonical spelling. `undefined` means the
+    // catalog is still loading (or the id is unlisted); tolerate that by
+    // forwarding the valid raw id, since BuildQuote reads `params.assetId`
+    // directly and does not re-canonicalize a raw `slip44:.` placeholder.
+    const canonicalAssetId =
+      Engine.context.RampsController.getCanonicalAssetId(rawAssetId) ??
+      rawAssetId;
+
+    // Pass the raw id to the controller; it validates and canonicalizes at its
+    // own boundary.
     try {
-      Engine.context.RampsController.setSelectedToken(controllerAssetId);
+      Engine.context.RampsController.setSelectedToken(rawAssetId);
     } catch {
       // Token may not be in controller's list yet; navigate anyway
     }
     const buildQuoteParams: BuildQuoteParams = {
-      assetId: controllerAssetId,
+      assetId: canonicalAssetId,
     };
     const amount = parseBuildQuoteAmount(rampIntent.amount);
     if (amount !== undefined) {

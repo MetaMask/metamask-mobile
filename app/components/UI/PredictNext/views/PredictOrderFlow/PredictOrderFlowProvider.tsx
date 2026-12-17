@@ -23,6 +23,7 @@ import {
   canPerformVenueAction,
   useVenueCapabilities,
 } from '../../capabilities';
+import { getGameOutcomeLabel } from '../../events/game';
 import { formatThresholdLine } from '../../events/shared/formatting';
 import { PredictError, PredictErrorCode } from '../../errors';
 import { usePredictNextDepositAvailable } from '../../funding';
@@ -38,6 +39,7 @@ import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 import {
   isVenueBlocked,
   useVenueRestriction,
+  useVenueSwitchOffer,
   VenueUnavailableSheet,
 } from '../../venueRestrictions';
 
@@ -149,13 +151,14 @@ const orderOutcomeLabel = (
   market: PredictMarket,
   outcome: PredictOutcome,
 ): string => {
+  const label = getGameOutcomeLabel(outcome);
   const line = formatThresholdLine(market);
   return line
     ? strings('predict.market_groups.threshold_order_outcome', {
-        outcome: outcome.label,
+        outcome: label,
         line,
       })
-    : outcome.label;
+    : label;
 };
 
 /** The Outcome label the opposite-side note names a side with: the same
@@ -283,6 +286,11 @@ const SupportedOrderFlowSheet = ({
   }
   const rejected =
     admission.status === 'pending' && capabilities.status !== 'loading';
+  const { switchVenue } = useVenueSwitchOffer(intent.venueId);
+  const canSwitchVenue =
+    admission.status === 'regionBlocked' &&
+    admission.category === undefined &&
+    switchVenue !== undefined;
   const { reportBlocked } = useReportBlockedAction(intent.venueId);
   const trackedBlockRef = useRef(false);
   useEffect(() => {
@@ -291,10 +299,10 @@ const SupportedOrderFlowSheet = ({
       reportBlocked(
         PredictError.from(PredictErrorCode.GEO_BLOCKED),
         admission.attemptedAction,
-        { resolutionOffered: 'none' },
+        { resolutionOffered: canSwitchVenue ? 'switch_venue' : 'none' },
       );
     }
-  }, [admission, reportBlocked]);
+  }, [admission, canSwitchVenue, reportBlocked]);
   // The provider wraps the PredictNext stack, so the deposit is reached
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();

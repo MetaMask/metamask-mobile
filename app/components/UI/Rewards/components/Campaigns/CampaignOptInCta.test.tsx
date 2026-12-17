@@ -23,9 +23,12 @@ jest.mock('react-redux', () => ({
   useSelector: (selector: () => unknown) => selector(),
 }));
 
-jest.mock('../../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: () => mockIsSocialV1Enabled,
-}));
+jest.mock(
+  '../../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: () => mockIsSocialV1Enabled,
+  }),
+);
 
 jest.mock('../../../../../selectors/profileController', () => ({
   selectProfileControllerProfile: () => mockProfile,

@@ -10,8 +10,10 @@ import {
   createGamePresentation,
   formatGameStartShort,
   getEventGame,
+  getGameOutcomeLabel,
   getGameTeamOrder,
   getTeamAbbreviation,
+  isDrawOutcome,
 } from './createGamePresentation';
 
 const game: PredictGame = {
@@ -191,6 +193,24 @@ describe('createGamePresentation', () => {
     });
   });
 
+  it('projects a soccer minute and half for compact and Event Screen variants', () => {
+    const soccerGame: PredictGame = { ...game, period: '1H', clock: '15' };
+    const event = createEvent(
+      {
+        sports: {
+          sport: { id: 'soccer' as PredictEntityId, label: 'Soccer' },
+          game: soccerGame,
+        },
+      },
+      soccerGame,
+    );
+
+    const result = createGamePresentation(event, soccerGame);
+
+    expect(result.status.compact.metadata).toBe("15' · 1H");
+    expect(result.status.detail.metadata).toBe("15' · 1H");
+  });
+
   it('keeps completed Game period and clock on the Event Screen', () => {
     const completedGame: PredictGame = { ...game, status: 'completed' };
     const event = createEvent({}, completedGame);
@@ -236,5 +256,24 @@ describe('formatGameStartShort', () => {
     expect(formatGameStartShort('2026-09-15T01:00:00Z', now)).toMatch(
       /^Mon · 9:00\sPM$/,
     );
+  });
+});
+
+describe('getGameOutcomeLabel', () => {
+  it('localizes a 3-way draw outcome as Draw', () => {
+    const drawOutcome = { label: 'Tie', gameSelection: 'draw' as const };
+
+    expect(isDrawOutcome(drawOutcome)).toBe(true);
+    expect(getGameOutcomeLabel(drawOutcome)).toBe(
+      strings('predict_next.event.game_draw_label'),
+    );
+  });
+
+  it('keeps the Venue label for team and non-draw outcomes', () => {
+    expect(isDrawOutcome({ gameSelection: 'home' })).toBe(false);
+    expect(
+      getGameOutcomeLabel({ label: 'Arsenal', gameSelection: 'home' }),
+    ).toBe('Arsenal');
+    expect(getGameOutcomeLabel({ label: 'Tie' })).toBe('Tie');
   });
 });
