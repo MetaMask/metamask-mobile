@@ -12489,6 +12489,8 @@
     "quote_stream_complete_retry": "Unable to get a quote right now. Try again.",
     "quote_stream_complete_amount_too_high": "No quotes available. Try a smaller amount.",
     "quote_stream_complete_amount_too_low": "No quotes available. Try a larger amount.",
+    "quote_stream_complete_money_account_operation": "Use MetaMask Money to add funds or withdraw {{symbol}} on {{networkName}}.",
+    "quote_stream_complete_money_account_operation_cta": "Go to MetaMask Money",
     "quote_stream_complete_slippage_too_high": "Slippage is too high. Try lowering your slippage setting.",
     "quote_stream_complete_slippage_too_low": "Slippage is too low. Try increasing your slippage setting.",
     "quote_stream_complete_token_not_supported": "This token isn't supported. Try using a different token.",
