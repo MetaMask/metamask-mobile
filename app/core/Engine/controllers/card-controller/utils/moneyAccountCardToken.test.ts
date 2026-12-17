@@ -336,6 +336,23 @@ describe('isMoneyAccountDelegatedForCard', () => {
     ).toBe(true);
   });
 
+  it('does not count a standard token on another chain', () => {
+    const premium = '0x2222222222222222222222222222222222222222';
+
+    expect(
+      areBothMoneyAccountVaultsApproved({
+        fundingTokens: [
+          createFundingToken({ caipChainId: 'eip155:1' }),
+          createFundingToken({ address: premium, symbol: 'pvmUSD' }),
+        ],
+        moneyAccountAddress: MA_ADDRESS,
+        vedaConfig,
+        premiumTokenAddress: premium,
+        premiumCaipChainId: 'eip155:143',
+      }),
+    ).toBe(false);
+  });
+
   it('returns false when the matching row is not Veda', () => {
     expect(
       isMoneyAccountDelegatedForCard({

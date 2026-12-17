@@ -6,7 +6,9 @@ import {
   matchMoneyAccountVaultChannels,
   observeApprovalTransaction,
   partitionMoneyAccountApprovals,
+  bothVaultAllowancesAreReady,
   planAdmittedMoneyAccountLink,
+  readMoneyAccountPositions,
   resolveAdmittedDualLink,
   validateMoneyAccountApprovalTargets,
   type MoneyAccountApprovalTarget,
@@ -35,14 +37,14 @@ const targets = (): MoneyAccountApprovalTarget[] => [
 ];
 
 describe('planAdmittedMoneyAccountLink', () => {
-  it('keeps the ordinary link when positions have not loaded', () => {
+  it('defers when positions have not been confirmed', () => {
     expect(
       planAdmittedMoneyAccountLink({
         positions: undefined,
         baseVaultAddress: STANDARD,
         premiumVaultAddress: PREMIUM,
       }),
-    ).toEqual({ kind: 'single' });
+    ).toEqual({ kind: 'defer' });
   });
 
   it('defers when both vaults hold funds', () => {
@@ -92,6 +94,85 @@ describe('planAdmittedMoneyAccountLink', () => {
         premiumVaultAddress: PREMIUM,
       }),
     ).toEqual({ kind: 'both', fundedVault: MoneyAccountVault.Standard });
+  });
+});
+
+describe('readMoneyAccountPositions', () => {
+  it('keeps a confirmed cache, including an empty account', async () => {
+    const fetchPositions = jest.fn();
+
+    await expect(
+      readMoneyAccountPositions({
+        cached: [],
+        fetchPositions,
+      }),
+    ).resolves.toEqual({ kind: 'ready', positions: [] });
+    expect(fetchPositions).not.toHaveBeenCalled();
+  });
+
+  it('fetches a missing or stale cache', async () => {
+    const positions = [{ vault_address: PREMIUM, current_value_usd: '4' }];
+    const fetchPositions = jest.fn().mockResolvedValue(positions);
+
+    await expect(
+      readMoneyAccountPositions({
+        cached: undefined,
+        fetchPositions,
+      }),
+    ).resolves.toEqual({ kind: 'ready', positions });
+    await expect(
+      readMoneyAccountPositions({
+        cached: [],
+        stale: true,
+        fetchPositions,
+      }),
+    ).resolves.toEqual({ kind: 'ready', positions });
+  });
+
+  it('is unavailable when the fetch fails or returns nothing', async () => {
+    await expect(
+      readMoneyAccountPositions({
+        cached: undefined,
+        fetchPositions: async () => undefined,
+      }),
+    ).resolves.toEqual({ kind: 'unavailable' });
+    await expect(
+      readMoneyAccountPositions({
+        cached: undefined,
+        fetchPositions: async () => {
+          throw new Error('offline');
+        },
+      }),
+    ).resolves.toEqual({ kind: 'unavailable' });
+  });
+});
+
+describe('bothVaultAllowancesAreReady', () => {
+  const reading = (tokenAddress: string, allowance: string) => ({
+    tokenAddress,
+    spender: SPENDER,
+    allowance,
+  });
+
+  it('is ready only when both owner, token and spender readings are positive', () => {
+    expect(
+      bothVaultAllowancesAreReady({
+        targets: targets(),
+        allowances: [reading(STANDARD, '1'), reading(PREMIUM, '2')],
+      }),
+    ).toBe(true);
+    expect(
+      bothVaultAllowancesAreReady({
+        targets: targets(),
+        allowances: [reading(STANDARD, '1'), reading(PREMIUM, '0')],
+      }),
+    ).toBe(false);
+    expect(
+      bothVaultAllowancesAreReady({
+        targets: targets(),
+        allowances: [reading(STANDARD, '1')],
+      }),
+    ).toBe(false);
   });
 });
 
@@ -370,6 +451,17 @@ describe('resolveAdmittedDualLink', () => {
         premiumVaultAddress: PREMIUM,
       }),
     ).resolves.toEqual({ kind: 'single' });
+  });
+
+  it('defers an admitted link until positions are confirmed', async () => {
+    await expect(
+      resolveAdmittedDualLink({
+        resolveCardOrangeWork: async () => true,
+        positions: undefined,
+        baseVaultAddress: STANDARD,
+        premiumVaultAddress: PREMIUM,
+      }),
+    ).resolves.toEqual({ kind: 'defer' });
   });
 
   it('plans both vaults only after admission', async () => {
