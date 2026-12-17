@@ -11,6 +11,8 @@ const CATEGORY_ICONS: Readonly<Record<string, IconName>> = {
   trending: IconName.TrendUp,
   football: IconName.Football,
   basketball: IconName.Basketball,
+  soccer: IconName.SoccerBall,
+  tennis: IconName.TennisBall,
   politics: IconName.Global,
   sports: IconName.Trophy,
   crypto: IconName.MoneyBag,

@@ -37,15 +37,24 @@ export function isLighterDepositAccountCreation(
     return false;
   }
 
+  const nestedCalls = toPerpsEvmCalls(transactionMeta.nestedTransactions);
+  if (!nestedCalls) {
+    return false;
+  }
+
   try {
     return Engine.controllerMessenger.call(
       'PerpsController:isDepositAccountCreation',
       {
-        nestedCalls: toPerpsEvmCalls(transactionMeta.nestedTransactions),
+        nestedCalls,
         providerId: 'lighter',
       },
     ).isDepositAccountCreation;
-  } catch {
+  } catch (error) {
+    Logger.error(
+      error instanceof Error ? error : new Error(String(error)),
+      'Failed to identify Lighter account creation',
+    );
     return false;
   }
 }

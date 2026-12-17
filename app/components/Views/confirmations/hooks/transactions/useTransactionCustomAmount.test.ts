@@ -2,6 +2,11 @@ import { merge } from 'lodash';
 import { BigNumber } from 'bignumber.js';
 import { toHex } from '@metamask/controller-utils';
 import { InitializationState } from '@metamask/perps-controller';
+import {
+  ERC20_APPROVE_SELECTOR,
+  LIGHTER_BRIDGE_CONFIG,
+  LIGHTER_L1_DEPOSIT_SELECTOR,
+} from '@metamask/perps-controller/constants/lighterConfig';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useTransactionCustomAmount } from './useTransactionCustomAmount';
 import {
@@ -128,6 +133,18 @@ const TOKEN_TRANSFER_DATA =
   '0xa9059cbb0000000000000000000000005a52e96bacdabb82fd05763e25335261b270efcb0000000000000000000000000000000000000000000000004563918244f40000';
 const MONEY_ACCOUNT_ADDRESS_MOCK = '0xabc123';
 const MONEY_ACCOUNT_KEYRING_ID_MOCK = 'mock-money-keyring-id';
+const LIGHTER_CREATION_CALLS = [
+  {
+    data: ERC20_APPROVE_SELECTOR,
+    to: LIGHTER_BRIDGE_CONFIG.mainnet.usdcContract,
+    value: '0x0',
+  },
+  {
+    data: LIGHTER_L1_DEPOSIT_SELECTOR,
+    to: LIGHTER_BRIDGE_CONFIG.mainnet.bridgeContract,
+    value: '0x0',
+  },
+] satisfies NonNullable<TransactionMeta['nestedTransactions']>;
 
 function getMoneyAccountState(balanceRaw?: string) {
   return {
@@ -275,7 +292,7 @@ describe('useTransactionCustomAmount', () => {
         const nestedCalls = (params.nestedCalls ?? []) as { data?: string }[];
         return {
           isDepositAccountCreation: nestedCalls.some((call) =>
-            call.data?.startsWith('0x8a857083'),
+            call.data?.startsWith(LIGHTER_L1_DEPOSIT_SELECTOR),
           ),
         } as never;
       }
@@ -3113,10 +3130,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [
-            { data: '0x095ea7b3' }, // approve
-            { data: '0x8a857083' }, // deposit
-          ],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3167,10 +3181,7 @@ describe('useTransactionCustomAmount', () => {
             ...actualHook(),
             id: 'replacement-lighter-deposit',
             type: TransactionType.perpsLighterDeposit,
-            nestedTransactions: [
-              { data: '0x095ea7b3' },
-              { data: '0x8a857083' },
-            ],
+            nestedTransactions: LIGHTER_CREATION_CALLS,
           }) as TransactionMeta,
       );
       mockPayToken(undefined);
@@ -3220,7 +3231,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3273,7 +3284,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'first-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3330,7 +3341,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'second-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3383,7 +3394,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3458,10 +3469,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [
-            { data: '0x095ea7b3' }, // approve
-            { data: '0x8a857083' }, // deposit
-          ],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3533,10 +3541,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [
-            { data: '0x095ea7b3' }, // approve
-            { data: '0x8a857083' }, // deposit
-          ],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3629,10 +3634,7 @@ describe('useTransactionCustomAmount', () => {
             ...current,
             id: transactionId,
             type: TransactionType.perpsLighterDeposit,
-            nestedTransactions: [
-              { data: '0x095ea7b3' },
-              { data: '0x8a857083' },
-            ],
+            nestedTransactions: LIGHTER_CREATION_CALLS,
           } as TransactionMeta;
         });
         mockPayToken(undefined);
@@ -3736,7 +3738,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3848,10 +3850,7 @@ describe('useTransactionCustomAmount', () => {
             ...current,
             id: 'replacement-lighter-deposit',
             type: TransactionType.perpsLighterDeposit,
-            nestedTransactions: [
-              { data: '0x095ea7b3' },
-              { data: '0x8a857083' },
-            ],
+            nestedTransactions: LIGHTER_CREATION_CALLS,
           } as TransactionMeta;
         });
         mockPayToken(undefined);
@@ -3921,7 +3920,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3990,7 +3989,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -4026,7 +4025,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'second-replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
 
@@ -4667,7 +4666,7 @@ describe('useTransactionCustomAmount', () => {
         hookOptions: { resetOnZero: true },
         transactionMeta: {
           id: transactionIdMock,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
           type: TransactionType.perpsLighterDeposit,
         },
       });
@@ -4724,7 +4723,7 @@ describe('useTransactionCustomAmount', () => {
         return {
           ...current,
           id: 'replacement-lighter-deposit',
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
           type: TransactionType.perpsLighterDeposit,
         } as TransactionMeta;
       });

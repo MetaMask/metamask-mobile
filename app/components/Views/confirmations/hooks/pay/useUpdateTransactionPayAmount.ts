@@ -19,6 +19,7 @@ import {
 import { Hex } from '@metamask/utils';
 import { isAddress } from 'viem';
 
+import { PERPS_LIGHTER_WITHDRAW_TYPES } from '../../../../../util/transactions/perps';
 import Engine from '../../../../../core/Engine';
 import {
   selectPerpsExchangeAccountStatuses,
@@ -219,18 +220,24 @@ export function useUpdateTransactionPayAmount() {
         }
 
         const nestedCalls = toPerpsEvmCalls(transactionMeta.nestedTransactions);
-        const result = Engine.controllerMessenger.call(
-          'PerpsController:updateDepositAmount',
-          {
-            accountAddress: from,
-            amountUsdc: trimmedAmount,
-            descriptorKind: currentKind,
-            nestedCalls,
-            providerId: 'lighter',
-          },
-        );
+        const result =
+          nestedCalls &&
+          Engine.controllerMessenger.call(
+            'PerpsController:updateDepositAmount',
+            {
+              accountAddress: from,
+              amountUsdc: trimmedAmount,
+              descriptorKind: currentKind,
+              nestedCalls,
+              providerId: 'lighter',
+            },
+          );
 
-        if (!result.matched) {
+        if (!result?.matched) {
+          setLighterDepositError({
+            errorCode: PERPS_ERROR_CODES.DEPOSIT_INVALID_CALLDATA,
+            transactionId: transactionMeta.id,
+          });
           throw new Error(
             translatePerpsError(PERPS_ERROR_CODES.DEPOSIT_INVALID_CALLDATA),
           );
@@ -262,9 +269,10 @@ export function useUpdateTransactionPayAmount() {
         return true;
       }
 
-      const isLighterWithdraw = hasTransactionType(transactionMeta, [
-        TransactionType.perpsLighterWithdraw,
-      ]);
+      const isLighterWithdraw = hasTransactionType(
+        transactionMeta,
+        PERPS_LIGHTER_WITHDRAW_TYPES,
+      );
 
       // Lighter charges a flat fee when funds leave it, on a withdraw or a
       // Perps deposit paid from the Lighter balance, which Pay adds on top of
@@ -432,15 +440,8 @@ function commitLighterDepositDescriptor({
     skipResimulate: true,
     callback: (meta) => {
       if (descriptor.kind === 'accountCreation') {
-        const nestedTransactions = descriptor.calls.map((call) => ({
-          data: call.data,
-          to: call.to,
-          value: call.value ?? '0x0',
-        }));
-        const batch = generateEIP7702BatchTransaction(
-          from,
-          toPerpsEvmCalls(nestedTransactions),
-        );
+        const nestedTransactions = [...descriptor.calls];
+        const batch = generateEIP7702BatchTransaction(from, nestedTransactions);
 
         meta.isInternal = true;
         meta.nestedTransactions = nestedTransactions;

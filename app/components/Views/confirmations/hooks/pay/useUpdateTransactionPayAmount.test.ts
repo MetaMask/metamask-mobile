@@ -116,7 +116,7 @@ const CALLS_MOCK = [
 const requiredAssetMock = {
   address: TOKEN_ADDRESS_MOCK,
   amount: '0x0' as Hex,
-  standard: 'erc20',
+  standard: 'erc20' as const,
 };
 
 function runHook({
@@ -155,8 +155,11 @@ function runHook({
     },
   );
   const store = configureStore(state);
-  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
-  require('../../../../../store')._updateMockState(state);
+  jest
+    .requireMock<{
+      _updateMockState: (value: typeof state) => void;
+    }>('../../../../../store')
+    ._updateMockState(state);
 
   return {
     ...renderHook(
@@ -252,8 +255,8 @@ describe('useUpdateTransactionPayAmount', () => {
       const draftMeta = {
         id: transactionIdMock,
         txParams: { from: USER_ADDRESS_MOCK, to: USER_ADDRESS_MOCK },
-        type: 'perpsLighterDeposit',
-      } as unknown as Partial<TransactionMeta>;
+        type: TransactionType.perpsLighterDeposit,
+      } satisfies Partial<TransactionMeta>;
 
       const accountCreationMeta = {
         id: transactionIdMock,
@@ -273,8 +276,8 @@ describe('useUpdateTransactionPayAmount', () => {
           from: USER_ADDRESS_MOCK,
           to: USER_ADDRESS_MOCK,
         },
-        type: 'perpsLighterDeposit',
-      } as unknown as Partial<TransactionMeta>;
+        type: TransactionType.perpsLighterDeposit,
+      } satisfies Partial<TransactionMeta>;
 
       const existingAccountMeta = {
         id: transactionIdMock,
@@ -287,8 +290,8 @@ describe('useUpdateTransactionPayAmount', () => {
           },
         ],
         txParams: { from: USER_ADDRESS_MOCK, to: USER_ADDRESS_MOCK },
-        type: 'perpsLighterDeposit',
-      } as unknown as Partial<TransactionMeta>;
+        type: TransactionType.perpsLighterDeposit,
+      } satisfies Partial<TransactionMeta>;
 
       it('rebuilds a draft into an account-creation deposit when a valid amount is entered', async () => {
         controllerCallMock.mockReturnValue({
@@ -472,6 +475,30 @@ describe('useUpdateTransactionPayAmount', () => {
         expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
       });
 
+      it('blocks an edit when a deposit confirmation is missing calldata', async () => {
+        const { result } = runHook({
+          transactionMeta: {
+            ...accountCreationMeta,
+            nestedTransactions: [{ to: USDC_ADDRESS_MOCK, value: '0x0' }],
+          },
+        });
+
+        await act(async () => {
+          await expect(
+            result.current.updateTransactionPayAmount('12'),
+          ).rejects.toThrow(
+            strings('perps.errors.depositValidation.invalidConfirmation'),
+          );
+        });
+
+        expect(result.current.context.lighterDepositError).toStrictEqual({
+          errorCode: PERPS_ERROR_CODES.DEPOSIT_INVALID_CALLDATA,
+          transactionId: transactionIdMock,
+        });
+        expect(controllerCallMock).not.toHaveBeenCalled();
+        expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
+      });
+
       it('updates an existing-account deposit via updateDepositAmount without nested calls', async () => {
         controllerCallMock.mockReturnValue({
           amount: '0xb71b00',
@@ -541,8 +568,8 @@ describe('useUpdateTransactionPayAmount', () => {
     describe('for a Lighter withdraw', () => {
       const lighterWithdrawMeta = {
         requiredAssets: [requiredAssetMock],
-        type: 'perpsLighterWithdraw',
-      } as unknown as Partial<TransactionMeta>;
+        type: TransactionType.perpsLighterWithdraw,
+      } satisfies Partial<TransactionMeta>;
 
       it('subtracts the Lighter withdraw fee and commits getWithdrawRequiredAsset', async () => {
         controllerCallMock.mockReturnValue({

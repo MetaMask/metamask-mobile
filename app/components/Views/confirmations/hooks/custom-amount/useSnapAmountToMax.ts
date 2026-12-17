@@ -33,7 +33,7 @@ export function useSnapAmountToMax({
 
   const isSnapToMax = useCallback(
     (amountFiat: string) => {
-      if (!isMaxAvailable || isMaxAmount) {
+      if (!isMaxAvailable || isMaxAmount || balanceUsd === undefined) {
         return false;
       }
 
@@ -55,7 +55,7 @@ export function useSnapAmountToMax({
 
   const resolveAmountFiat = useCallback(
     (amountFiat: string) =>
-      isSnapToMax(amountFiat)
+      balanceUsd !== undefined && isSnapToMax(amountFiat)
         ? new BigNumber(balanceUsd).toFixed()
         : amountFiat,
     [balanceUsd, isSnapToMax],

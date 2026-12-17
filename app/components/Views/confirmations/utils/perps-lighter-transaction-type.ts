@@ -6,6 +6,7 @@ import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
+import { PERPS_LIGHTER_DEPOSIT_TYPES } from '../../../../util/transactions/perps';
 
 export type PerpsProviderSelection = PerpsProviderType;
 
@@ -124,9 +125,8 @@ export function getPerpsWithdrawType(
 export function isLighterPerpsDeposit(
   type: TransactionType | string | undefined,
 ): boolean {
-  return (
-    type === TransactionType.perpsLighterDeposit ||
-    type === TransactionType.perpsLighterDepositAndOrder
+  return PERPS_LIGHTER_DEPOSIT_TYPES.some(
+    (depositType) => depositType === type,
   );
 }
 
@@ -155,14 +155,18 @@ export function isLighterPerpsTransaction(
  * `PerpsController` deposit builders.
  *
  * @param nestedTransactions - Nested calls on the confirmation.
- * @returns Normalized EVM calls.
+ * @returns EVM calls, or undefined if an existing call is incomplete.
  */
 export function toPerpsEvmCalls(
   nestedTransactions: TransactionMeta['nestedTransactions'],
-): PerpsEvmCall[] {
-  return (nestedTransactions ?? []).map(({ data, to, value }) => ({
-    data: data ?? '0x',
-    to: to ?? '0x',
-    value: value ?? '0x0',
-  }));
+): PerpsEvmCall[] | undefined {
+  const calls: PerpsEvmCall[] = [];
+  for (const { data, to, value } of nestedTransactions ?? []) {
+    if (!data || !to) {
+      return undefined;
+    }
+    // An omitted EVM value sends no native currency.
+    calls.push({ data, to, value: value ?? '0x0' });
+  }
+  return calls;
 }

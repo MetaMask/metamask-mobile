@@ -41,7 +41,6 @@ import {
   getPerpsWithdrawType,
   isLighterPerpsDeposit,
   perpsTransactionTypeForSelection,
-  toPerpsEvmCalls,
 } from '../../utils/perps-lighter-transaction-type';
 import { parseStandardTokenTransactionData } from '../../utils/transaction';
 import { getTokenTransferData } from '../../utils/transaction-pay';
@@ -158,15 +157,8 @@ function buildLighterDepositRequestFromDescriptor({
     : undefined;
 
   if (descriptor.kind === 'accountCreation') {
-    const nestedTransactions = descriptor.calls.map((call) => ({
-      data: call.data,
-      to: call.to,
-      value: call.value ?? '0x0',
-    }));
-    const batch = generateEIP7702BatchTransaction(
-      from,
-      toPerpsEvmCalls(nestedTransactions),
-    );
+    const nestedTransactions = [...descriptor.calls];
+    const batch = generateEIP7702BatchTransaction(from, nestedTransactions);
 
     return {
       options: {

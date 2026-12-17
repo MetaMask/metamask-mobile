@@ -139,7 +139,7 @@ describe('useTransactionPayBalance', () => {
     });
   });
 
-  it('returns zero for a Lighter withdraw when confirmed withdrawableBalance is absent', () => {
+  it('leaves a Lighter withdrawal balance unavailable until confirmed', () => {
     mockTransaction({
       type: TransactionType.perpsLighterWithdraw,
     });
@@ -157,15 +157,15 @@ describe('useTransactionPayBalance', () => {
     });
 
     expect(result.current).toStrictEqual({
-      balanceRaw: '0',
-      balanceUsd: 0,
+      balanceRaw: undefined,
+      balanceUsd: undefined,
     });
   });
 
-  it('returns zero for a Lighter withdraw when transaction from does not match selected account', () => {
+  it('does not use a confirmed balance belonging to another account', () => {
     mockTransaction({
       type: TransactionType.perpsLighterWithdraw,
-      txParams: { from: '0xdeadbeef' },
+      txParams: { from: '0x2222222222222222222222222222222222222222' },
     });
 
     const { result } = runHook({
@@ -181,8 +181,8 @@ describe('useTransactionPayBalance', () => {
     });
 
     expect(result.current).toStrictEqual({
-      balanceRaw: '0',
-      balanceUsd: 0,
+      balanceRaw: undefined,
+      balanceUsd: undefined,
     });
   });
 

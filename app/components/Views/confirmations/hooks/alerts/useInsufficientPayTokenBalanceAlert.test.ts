@@ -165,6 +165,23 @@ describe('useInsufficientPayTokenBalanceAlert', () => {
   });
 
   describe('for input', () => {
+    it('blocks payment when the source balance is unavailable', () => {
+      jest.mocked(useTransactionPayBalance).mockReturnValue({
+        balanceRaw: undefined,
+        balanceUsd: undefined,
+      });
+
+      const { result } = runHook();
+
+      expect(result.current).toEqual([
+        expect.objectContaining({
+          isBlocking: true,
+          key: AlertKeys.InsufficientPayTokenBalance,
+          message: strings('transactions.unavailable'),
+        }),
+      ]);
+    });
+
     it('waits for updated transaction data before comparing required amounts', () => {
       useIsTransactionPayLoadingMock.mockReturnValue(true);
       useTransactionPayRequiredTokensMock.mockReturnValue([

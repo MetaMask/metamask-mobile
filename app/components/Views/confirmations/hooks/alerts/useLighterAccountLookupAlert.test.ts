@@ -70,6 +70,18 @@ describe('useLighterAccountLookupAlert', () => {
   );
   const mockUseConfirmationContext = jest.mocked(useConfirmationContext);
 
+  function mockContext(
+    overrides: Partial<ReturnType<typeof useConfirmationContext>> = {},
+  ) {
+    const actual = jest.requireActual<
+      typeof import('../../context/confirmation-context')
+    >('../../context/confirmation-context');
+    function useMockContext() {
+      return { ...actual.useConfirmationContext(), ...overrides };
+    }
+    mockUseConfirmationContext.mockImplementation(useMockContext);
+  }
+
   beforeEach(() => {
     jest.resetAllMocks();
     mockUseTransactionMetadataRequest.mockReturnValue({
@@ -77,10 +89,7 @@ describe('useLighterAccountLookupAlert', () => {
       txParams: { from: ADDRESS_MOCK },
       type: TransactionType.perpsDeposit,
     } as never);
-    mockUseConfirmationContext.mockReturnValue({
-      lighterDepositError: undefined,
-      lighterProviderSync: undefined,
-    } as unknown as ReturnType<typeof useConfirmationContext>);
+    mockContext();
   });
 
   it('returns no alerts when lookup is idle', () => {
@@ -90,12 +99,12 @@ describe('useLighterAccountLookupAlert', () => {
   });
 
   it('returns a blocking info alert while exchangeAccountStatuses.lighter is loading', () => {
-    mockUseConfirmationContext.mockReturnValue({
+    mockContext({
       lighterProviderSync: {
         isSwitchingToLighter: true,
         transactionId: 'tx-1',
       },
-    } as unknown as ReturnType<typeof useConfirmationContext>);
+    });
 
     const { result } = runHook({
       exchangeAccountStatuses: {
@@ -114,12 +123,12 @@ describe('useLighterAccountLookupAlert', () => {
   });
 
   it('returns a provider-unavailable danger alert when exchangeAccountStatuses.lighter errors with PROVIDER_NOT_FOUND', () => {
-    mockUseConfirmationContext.mockReturnValue({
+    mockContext({
       lighterProviderSync: {
         isSwitchingToLighter: true,
         transactionId: 'tx-1',
       },
-    } as unknown as ReturnType<typeof useConfirmationContext>);
+    });
 
     const { result } = runHook({
       exchangeAccountStatuses: {
@@ -144,13 +153,13 @@ describe('useLighterAccountLookupAlert', () => {
   });
 
   it('returns a generic danger alert for unexpected sync errors', () => {
-    mockUseConfirmationContext.mockReturnValue({
+    mockContext({
       lighterProviderSync: {
         error: new Error('network down'),
         isSwitchingToLighter: true,
         transactionId: 'tx-1',
       },
-    } as unknown as ReturnType<typeof useConfirmationContext>);
+    });
 
     const { result } = runHook();
 
@@ -170,12 +179,12 @@ describe('useLighterAccountLookupAlert', () => {
       txParams: { from: ADDRESS_MOCK },
       type: TransactionType.perpsLighterDeposit,
     } as never);
-    mockUseConfirmationContext.mockReturnValue({
+    mockContext({
       lighterDepositError: {
         errorCode: PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
         transactionId: 'tx-1',
       },
-    } as unknown as ReturnType<typeof useConfirmationContext>);
+    });
 
     const { result } = runHook();
 

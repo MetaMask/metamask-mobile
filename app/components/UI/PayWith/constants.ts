@@ -1,3 +1,4 @@
+import type { Asset } from '@metamask/assets-controller';
 import { SolScope } from '@metamask/keyring-api';
 import type { BridgeToken } from '../Bridge/types';
 
@@ -13,3 +14,17 @@ export const usdcSolana: BridgeToken = {
   chainId: SolScope.Mainnet,
   tokenFiatAmount: 0,
 };
+
+export const usdcSolanaAsset = {
+  id: usdcSolanaAssetId,
+  chainId: SolScope.Mainnet,
+  metadata: {
+    type: 'spl',
+    symbol: usdcSolana.symbol,
+    name: usdcSolana.name ?? usdcSolana.symbol,
+    decimals: usdcSolana.decimals,
+  },
+  balance: { amount: '0' },
+  price: { assetPriceType: 'fungible', price: 0, usdPrice: 0, lastUpdated: 0 },
+  fiatValue: 0,
+} satisfies Asset;

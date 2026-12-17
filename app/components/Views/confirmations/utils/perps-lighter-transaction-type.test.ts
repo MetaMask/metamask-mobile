@@ -178,15 +178,19 @@ describe('isLighterPerpsTransaction', () => {
 });
 
 describe('toPerpsEvmCalls', () => {
-  it('normalizes optional nested transaction fields into PerpsEvmCall objects', () => {
+  it('preserves the input order for indexed controller updates', () => {
     expect(
       toPerpsEvmCalls([
-        { to: '0x1', data: '0x2' },
-        { to: '0x3', value: '0x4' },
+        { data: '0x02', to: '0x01', value: '0x0' },
+        { data: '0x04', to: '0x03', value: '0x0' },
       ]),
     ).toStrictEqual([
-      { to: '0x1', data: '0x2', value: '0x0' },
-      { to: '0x3', data: '0x', value: '0x4' },
+      { data: '0x02', to: '0x01', value: '0x0' },
+      { data: '0x04', to: '0x03', value: '0x0' },
     ]);
+  });
+
+  it('rejects a nested call without calldata', () => {
+    expect(toPerpsEvmCalls([{ to: '0x03', value: '0x0' }])).toBeUndefined();
   });
 });

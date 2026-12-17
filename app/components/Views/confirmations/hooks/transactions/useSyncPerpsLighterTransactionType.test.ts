@@ -185,8 +185,11 @@ function renderSync(
   let currentProps = initialProps;
   const state = createState(options);
   const store = configureStore(state);
-  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
-  require('../../../../../store')._updateMockState(state);
+  jest
+    .requireMock<{
+      _updateMockState: (value: typeof state) => void;
+    }>('../../../../../store')
+    ._updateMockState(state);
 
   const view = renderHook(
     () => {
