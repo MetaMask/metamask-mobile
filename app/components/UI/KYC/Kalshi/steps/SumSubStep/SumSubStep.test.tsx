@@ -55,15 +55,17 @@ const launch = (
   skipRetryScreen?: boolean,
 ) => {
   const onBack = jest.fn();
+  const onSubmitted = jest.fn();
   const screen = renderWithProvider(
     <SumSubStep
       onBack={onBack}
+      onSubmitted={onSubmitted}
       status={status}
       reasons={reasons}
       skipRetryScreen={skipRetryScreen}
     />,
   );
-  return { ...screen, onBack };
+  return { ...screen, onBack, onSubmitted };
 };
 
 const pendingLaunch = () => {
@@ -143,6 +145,28 @@ describe('SumSubStep', () => {
     await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
     expect(flow.refreshStep).not.toHaveBeenCalled();
   });
+
+  it('hands a submission back to the router', async () => {
+    const screen = launch();
+
+    await waitFor(() => expect(screen.onSubmitted).toHaveBeenCalledTimes(1));
+    expect(screen.onBack).not.toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['closed early', 'abandoned'],
+    ['unable to open', 'failed'],
+  ])(
+    'does not hand back to the router when SumSub is %s',
+    async (_name, outcome) => {
+      flow.launchProviderFlow.mockResolvedValue(outcome);
+      const screen = launch();
+
+      await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
+      expect(screen.onSubmitted).not.toHaveBeenCalled();
+    },
+  );
 
   it('offers another try when SumSub cannot open', async () => {
     flow.launchProviderFlow.mockResolvedValue('failed');
@@ -253,7 +277,9 @@ describe('SumSubStep', () => {
     await waitFor(() =>
       expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1),
     );
-    screen.rerender(<SumSubStep onBack={jest.fn()} />);
+    screen.rerender(
+      <SumSubStep onBack={jest.fn()} onSubmitted={screen.onSubmitted} />,
+    );
 
     expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
   });
@@ -321,25 +347,34 @@ describe('SumSubStep', () => {
       expect(screen.onBack).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the retry screen when SumSub still wants something after a submission', async () => {
+    it('hands a submission back to the router without showing the retry screen', async () => {
       const screen = launch('retry', ['document_resubmit'], true);
 
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
-        ).toBeOnTheScreen(),
-      );
+      await waitFor(() => expect(screen.onSubmitted).toHaveBeenCalledTimes(1));
       expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
       expect(screen.onBack).not.toHaveBeenCalled();
-      expect(visibleText(screen)).toMatchInlineSnapshot(`
-[
-  "One more step to verify",
-  "Retake the photo of your ID and your selfie to finish verifying.",
-  "Continue",
-  "Not now",
-]
-`);
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeNull();
     });
+
+    it('shows the retry screen, without a second launch, once the router stops skipping it', async () => {
+      const screen = launch('retry', ['document_resubmit'], true);
+
+      await waitFor(() => expect(screen.onSubmitted).toHaveBeenCalledTimes(1));
+      screen.rerender(
+        <SumSubStep
+          onBack={screen.onBack}
+          onSubmitted={screen.onSubmitted}
+          status="retry"
+          reasons={['document_resubmit']}
+        />,
+      );
+
+      expect(
+        screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+      ).toBeOnTheScreen();
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+    });
+
     it('does not open SumSub by itself once the retry screen has shown', async () => {
       const screen = launch('retry', ['document_resubmit', 'invalid_address']);
 
@@ -352,6 +387,7 @@ describe('SumSubStep', () => {
       screen.rerender(
         <SumSubStep
           onBack={screen.onBack}
+          onSubmitted={screen.onSubmitted}
           status="retry"
           reasons={['document_resubmit']}
           skipRetryScreen
@@ -475,19 +511,16 @@ describe('SumSubStep', () => {
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
     });
 
-    it('shows the retry screen again, without a second launch, when SumSub still wants something after a submission', async () => {
+    it('hands a submission from Continue back to the router without a second launch', async () => {
       const screen = launch('retry', ['document_resubmit']);
 
       fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
-        ).toBeOnTheScreen(),
-      );
+      await waitFor(() => expect(screen.onSubmitted).toHaveBeenCalledTimes(1));
       screen.rerender(
         <SumSubStep
           onBack={screen.onBack}
+          onSubmitted={screen.onSubmitted}
           status="retry"
           reasons={['document_resubmit']}
         />,
