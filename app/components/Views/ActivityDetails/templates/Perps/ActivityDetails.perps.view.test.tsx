@@ -240,7 +240,7 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
     ).toBeOnTheScreen();
 
     expect(getByTestId(TOTAL_ROW)).toHaveTextContent(/\$/);
-    expect(queryByTestId(BLOCK_EXPLORER_BUTTON)).toBeNull();
+    expect(getByTestId(BLOCK_EXPLORER_BUTTON)).toBeOnTheScreen();
 
     expect(
       getByText(
@@ -334,7 +334,7 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
       within(bridgeFeeRow).getByTestId(FEE_TOKEN_AVATAR),
     ).toBeOnTheScreen();
     expect(getByTestId(TOTAL_ROW)).toHaveTextContent(/\$/);
-    expect(queryByTestId(BLOCK_EXPLORER_BUTTON)).toBeNull();
+    expect(getByTestId(BLOCK_EXPLORER_BUTTON)).toBeOnTheScreen();
 
     expect(
       getByText(
@@ -456,7 +456,7 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
       within(bridgeFeeRow).getByTestId(FEE_TOKEN_AVATAR),
     ).toBeOnTheScreen();
     expect(getByTestId(TOTAL_ROW)).toHaveTextContent(/\$/);
-    expect(queryByTestId(BLOCK_EXPLORER_BUTTON)).toBeNull();
+    expect(getByTestId(BLOCK_EXPLORER_BUTTON)).toBeOnTheScreen();
 
     expect(
       getByText(
