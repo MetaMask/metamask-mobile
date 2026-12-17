@@ -733,6 +733,11 @@ describe('usePerpsCloseAllCalculations', () => {
             positionValue: value,
           });
         const prices = (value: string) => ({ BTC: { price: value } });
+        mockEstimatePoints
+          .mockResolvedValueOnce(createMockPointsResult({ pointsEstimate: 50 }))
+          .mockResolvedValueOnce(
+            createMockPointsResult({ pointsEstimate: 120 }),
+          );
         const flush = async () => {
           await act(async () => {
             for (let i = 0; i < 12; i += 1) {
@@ -753,6 +758,7 @@ describe('usePerpsCloseAllCalculations', () => {
         await flush();
         expect(result.current.isLoading).toBe(false);
         expect(result.current.avgMetamaskFeeRate).toBe(0);
+        expect(result.current.totalEstimatedPoints).toBe(50);
         expect(mockCalculateFees).toHaveBeenCalledWith(
           expect.objectContaining({ amount: '950' }),
         );
@@ -773,6 +779,16 @@ describe('usePerpsCloseAllCalculations', () => {
         );
         expect(result.current.avgMetamaskFeeRate).toBeGreaterThan(0);
         expect(result.current.isLoading).toBe(false);
+        // Points were priced from the waived fee, so the refresh re-estimates
+        // them against the charged fee instead of reusing stale points.
+        expect(mockEstimatePoints).toHaveBeenCalledTimes(2);
+        expect(
+          Number(
+            mockEstimatePoints.mock.calls[1][0].activityContext.perpsContext[0]
+              .usdFeeValue,
+          ),
+        ).toBeGreaterThan(0);
+        expect(result.current.totalEstimatedPoints).toBe(120);
         unmount();
       } finally {
         jest.useRealTimers();
@@ -798,6 +814,40 @@ describe('usePerpsCloseAllCalculations', () => {
       // A fee that could not be quoted stays unknown rather than 0.
       expect(result.current.totalFees).toBeUndefined();
       expect(result.current.receiveAmount).toBeUndefined();
+    });
+
+    it('does not poll for fee refreshes after the initial quote failed', async () => {
+      jest.useFakeTimers();
+      try {
+        const positions = [createMockPosition()];
+        const priceData = { BTC: { price: '51000' } };
+        mockCalculateFees.mockRejectedValue(
+          new Error('Fee calculation failed'),
+        );
+        const { result, unmount } = renderHook(() =>
+          usePerpsCloseAllCalculations({ positions, priceData }),
+        );
+        await act(async () => {
+          for (let i = 0; i < 12; i += 1) {
+            await Promise.resolve();
+          }
+        });
+        expect(result.current.hasError).toBe(true);
+        expect(mockCalculateFees).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          jest.advanceTimersByTime(CLOSE_ALL_FEE_QUOTE_REFRESH_MS * 3);
+          for (let i = 0; i < 12; i += 1) {
+            await Promise.resolve();
+          }
+        });
+        // A failed quote keeps its error instead of polling against the venue.
+        expect(mockCalculateFees).toHaveBeenCalledTimes(1);
+        expect(result.current.hasError).toBe(true);
+        unmount();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('omits aggregate discount attribution when one fee calculation fails', async () => {

@@ -13,6 +13,7 @@ import {
   type MarginMode,
   type Position,
   type FeeCalculationResult,
+  type PerpsActiveProviderMode,
   type PerpsFeeSource,
 } from '@metamask/perps-controller';
 import type {
@@ -160,7 +161,12 @@ async function quoteCloseFees(
             : undefined,
           ...(position.providerId ? { providerId: position.providerId } : {}),
         });
-        return { position, notionalUsd, fees, points: null };
+        return {
+          position,
+          notionalUsd,
+          fees: scaleFeeAmountsToNotional(fees, notionalUsd),
+          points: null,
+        };
       } catch {
         return {
           position,
@@ -174,6 +180,99 @@ async function quoteCloseFees(
     ({ fees }) => fees.feeRate === undefined || !Number.isFinite(fees.feeRate),
   );
   return { results, hasError };
+}
+
+/**
+ * Per-leg monetary fields from a venue fee quote.
+ *
+ * `calculateFees` prices its `*FeeAmount` fields against the `amount` it was
+ * given — the venue batch notional here, needed to resolve the builder rate —
+ * so re-base them on the leg's own notional before storing them per position.
+ */
+const scaleFeeAmountsToNotional = (
+  fees: FeeCalculationResult,
+  notionalUsd: number | undefined,
+): FeeCalculationResult => {
+  if (notionalUsd === undefined || !Number.isFinite(notionalUsd)) return fees;
+  const scaledAmount = (
+    amount: number | undefined,
+    rate: number | undefined,
+  ): number | undefined =>
+    amount === undefined || rate === undefined ? undefined : notionalUsd * rate;
+  return {
+    ...fees,
+    feeAmount: scaledAmount(fees.feeAmount, fees.feeRate),
+    protocolFeeAmount: scaledAmount(
+      fees.protocolFeeAmount,
+      fees.protocolFeeRate,
+    ),
+    metamaskFeeAmount: scaledAmount(
+      fees.metamaskFeeAmount,
+      fees.metamaskFeeRate,
+    ),
+  };
+};
+
+/**
+ * Identity of a quote's fee pricing. Rewards points are estimated from those
+ * fees, so a refresh that changes this signature must re-estimate them.
+ */
+const quoteFeeSignature = (results: PerPositionResult[]): string =>
+  results
+    .map(({ position, fees }) =>
+      JSON.stringify([
+        positionResultKey(position),
+        fees.feeRate,
+        fees.protocolFeeRate,
+        fees.metamaskFeeRate,
+        fees.metamaskFeeDiscountBips,
+        fees.undiscountedMetamaskFeeRate,
+      ]),
+    )
+    .sort()
+    .join('|');
+
+/**
+ * Batch-estimate rewards points for a set of settled fee quotes. Returns null
+ * when any leg's fee cannot be priced or the estimate fails; rewards are
+ * optional and the execution quote remains usable.
+ */
+async function estimateQuotePoints(
+  results: PerPositionResult[],
+  prices: Record<string, { price: string }>,
+  account: EstimatePointsDto['account'],
+  activeProvider: PerpsActiveProviderMode | undefined,
+): Promise<EstimatedPointsDto | null> {
+  const perpsContext = results.flatMap(({ fees, position }) => {
+    const fee = estimateCloseReceive({
+      position,
+      providerId: position.providerId ?? resolveProviderId(activeProvider),
+      closeSize: Math.abs(Number(position.size)),
+      price:
+        prices[buildVenueSymbolKey(position.symbol, position.providerId)]
+          ?.price || position.entryPrice,
+      feeRate: fees.feeRate,
+    }).fee;
+    return fee === undefined
+      ? []
+      : [
+          {
+            type: 'CLOSE_POSITION' as const,
+            usdFeeValue: fee.toString(),
+            coin: position.symbol,
+          },
+        ];
+  });
+  if (perpsContext.length !== results.length) return null;
+  try {
+    return await Engine.context.RewardsController.estimatePoints({
+      activityType: 'PERPS',
+      account,
+      activityContext: { perpsContext },
+    });
+  } catch {
+    return null;
+  }
 }
 
 function hasCompleteFeeRates(
@@ -252,6 +351,7 @@ export function usePerpsCloseAllCalculations({
     let cancelled = false;
     let refreshTimer: ReturnType<typeof setInterval> | undefined;
     let refreshing = false;
+    let appliedFeeSignature = '';
     const { positions: legs, priceData: prices } = snapshot.current;
     setQuote(undefined);
     if (!enabled || !legs.length) return;
@@ -259,7 +359,9 @@ export function usePerpsCloseAllCalculations({
     // Keep a settled quote's fee rate close to the rate Core charges at
     // submission as marks move the batch notional across a waiver allowance.
     // Runs in place, so a price tick never restarts the pending quote.
-    const refreshRates = async () => {
+    // `account` comes from the settled initial quote, so the missing-account
+    // precondition is never bypassed.
+    const refreshRates = async (account: EstimatePointsDto['account']) => {
       if (refreshing) return;
       refreshing = true;
       try {
@@ -269,9 +371,20 @@ export function usePerpsCloseAllCalculations({
           latest.priceData,
         );
         if (cancelled || hasError) return;
+        const signature = quoteFeeSignature(results);
+        if (signature === appliedFeeSignature) return;
+        // Points were priced from the settled fees, so re-estimate them when
+        // the refreshed rates differ rather than reusing stale points.
+        const points = await estimateQuotePoints(
+          results,
+          latest.priceData,
+          account,
+          activeProvider,
+        );
+        if (cancelled) return;
+        appliedFeeSignature = signature;
         setQuote((previous) => {
-          if (previous?.key !== quoteKey) return previous;
-          const points = previous.results[0]?.points ?? null;
+          if (previous?.key !== quoteKey || previous.hasError) return previous;
           return {
             key: quoteKey,
             results: results.map((leg) => ({ ...leg, points })),
@@ -285,7 +398,9 @@ export function usePerpsCloseAllCalculations({
       }
     };
 
-    async function fetchQuote() {
+    async function fetchQuote(): Promise<
+      EstimatePointsDto['account'] | undefined
+    > {
       if (!selectedAddress || !currentChainId)
         throw new Error('Missing quote account');
       const account = formatAccountToCaipAccountId(
@@ -294,58 +409,38 @@ export function usePerpsCloseAllCalculations({
       );
       if (!account) throw new Error('Missing quote account');
       const { results, hasError } = await quoteCloseFees(legs, prices);
-      if (cancelled) return;
+      if (cancelled) return undefined;
       setQuote({ key: quoteKey, results, hasError });
-      if (hasError) return;
-      const perpsContext = results.flatMap(({ fees, position }) => {
-        const fee = estimateCloseReceive({
-          position,
-          providerId: position.providerId ?? resolveProviderId(activeProvider),
-          closeSize: Math.abs(Number(position.size)),
-          price:
-            prices[buildVenueSymbolKey(position.symbol, position.providerId)]
-              ?.price || position.entryPrice,
-          feeRate: fees.feeRate,
-        }).fee;
-        return fee === undefined
-          ? []
-          : [
-              {
-                type: 'CLOSE_POSITION' as const,
-                usdFeeValue: fee.toString(),
-                coin: position.symbol,
-              },
-            ];
-      });
-      if (perpsContext.length !== results.length) return;
-      const request: EstimatePointsDto = {
-        activityType: 'PERPS',
+      if (hasError) return undefined;
+      appliedFeeSignature = quoteFeeSignature(results);
+      const points = await estimateQuotePoints(
+        results,
+        prices,
         account,
-        activityContext: { perpsContext },
-      };
-      try {
-        const points =
-          await Engine.context.RewardsController.estimatePoints(request);
-        if (!cancelled)
-          setQuote({
-            key: quoteKey,
-            results: results.map((leg) => ({ ...leg, points })),
-            hasError,
-          });
-      } catch {
-        // Rewards are optional; the settled execution quote remains usable.
+        activeProvider,
+      );
+      if (cancelled) return undefined;
+      if (points) {
+        setQuote({
+          key: quoteKey,
+          results: results.map((leg) => ({ ...leg, points })),
+          hasError,
+        });
       }
+      return account;
     }
     fetchQuote()
+      .then((account) => {
+        // Only a settled, error-free quote is polled: a failed quote keeps its
+        // error until the sheet re-quotes instead of polling against the venue.
+        if (cancelled || !account) return;
+        refreshTimer = setInterval(() => {
+          refreshRates(account).catch(() => undefined);
+        }, CLOSE_ALL_FEE_QUOTE_REFRESH_MS);
+      })
       .catch(() => {
         if (!cancelled)
           setQuote({ key: quoteKey, results: [], hasError: true });
-      })
-      .finally(() => {
-        if (cancelled) return;
-        refreshTimer = setInterval(() => {
-          refreshRates().catch(() => undefined);
-        }, CLOSE_ALL_FEE_QUOTE_REFRESH_MS);
       });
     return () => {
       cancelled = true;
