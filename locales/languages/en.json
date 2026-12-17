@@ -6186,7 +6186,20 @@
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
-      "info_provided_by": "All information provided by"
+      "info_provided_by": "All information provided by",
+      "load_error": "Couldn't load this pack. Try again later.",
+      "just_opened_error": "Couldn't load the latest pulls.",
+      "just_opened_empty": "No pulls from this pack yet.",
+      "in_this_pack": "In this pack",
+      "cards_error": "Couldn't load the cards in this pack.",
+      "cards_more_error": "Couldn't load more cards.",
+      "cards_empty": "No cards in this pack right now.",
+      "retry": "Try again",
+      "buyback_rate_info": "Sell any card back for {{rate}} of its market value. This is what you get back, not your odds.",
+      "packs_opened_since_epic": {
+        "one": "{{count}} pack opened since last Epic",
+        "other": "{{count}} packs opened since last Epic"
+      }
     },
     "revealed_card": {
       "unnamed": "Collectible card",

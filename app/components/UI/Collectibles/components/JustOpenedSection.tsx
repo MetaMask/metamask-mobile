@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Box } from '@metamask/design-system-react-native';
+import { Box, TabEmptyState } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
@@ -28,8 +28,10 @@ const justOpenedCardsLimit = 10;
 /** Present the existing bounded queue; scrolling pauses insertion, never polling. */
 export const JustOpenedSection = ({
   isActive = true,
+  packType,
 }: Readonly<{
   isActive?: boolean;
+  packType?: string;
 }>): React.JSX.Element => {
   const focused = useIsFocused();
   const navigation =
@@ -59,8 +61,8 @@ export const JustOpenedSection = ({
 
   // Unknown tiers retain the one-second default.
   const slowPollIntervalMs = hardware === 'LOW' ? 10_000 : 5_000;
-  const { data, pause, resume } = useJustOpened(
-    {},
+  const { data, isError, pause, resume } = useJustOpened(
+    packType ? { packType } : {},
     {
       // All Collectibles tabs share a route, so focus alone cannot identify Popular.
       enabled: isActive && focused,
@@ -98,6 +100,30 @@ export const JustOpenedSection = ({
     </Box>
   );
 
+  function renderFallback() {
+    if (packType && isError) {
+      return (
+        <TabEmptyState
+          description={strings('collectibles.pack_detail.just_opened_error')}
+          className="px-4 py-6"
+          testID={collectiblesTestIds.justOpenedError}
+        />
+      );
+    }
+
+    if (packType && data?.length === 0) {
+      return (
+        <TabEmptyState
+          description={strings('collectibles.pack_detail.just_opened_empty')}
+          className="px-4 py-6"
+          testID={collectiblesTestIds.justOpenedEmpty}
+        />
+      );
+    }
+
+    return <CollectiblesCarouselSkeleton />;
+  }
+
   return (
     <LandingSection
       name="just-opened"
@@ -132,7 +158,7 @@ export const JustOpenedSection = ({
           scrollEventThrottle={16}
         />
       ) : (
-        <CollectiblesCarouselSkeleton />
+        renderFallback()
       )}
     </LandingSection>
   );
