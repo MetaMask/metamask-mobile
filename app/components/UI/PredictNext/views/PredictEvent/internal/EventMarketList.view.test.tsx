@@ -260,51 +260,6 @@ describe('EventMarketList', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows the tab bar when Positions arrive after load and keeps the selected tab', async () => {
-      const event = makePredictNextMultiMarketEvent();
-      const position = makePredictNextPosition({
-        marketId: event.markets[0].id,
-      });
-      let resolvePositions: (page: PredictPositionsPage) => void = () =>
-        undefined;
-      const pending = new Promise<PredictPositionsPage>((resolve) => {
-        resolvePositions = resolve;
-      });
-      mockPredictNextMessenger(async () => pending);
-      const view = renderEventMarketList({
-        event,
-        onOrder: jest.fn(),
-        onRulesPress: jest.fn(),
-        onCashOut: jest.fn(),
-      });
-
-      await view.findByTestId(
-        MarketStandardCardTestIds.card(event.markets[0].id),
-      );
-      expect(
-        view.queryByTestId(EventMarketListTestIds.TABS),
-      ).not.toBeOnTheScreen();
-
-      await act(async () =>
-        resolvePositions({ venueId: event.venueId, positions: [position] }),
-      );
-
-      await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB);
-      expect(view.getByTestId(EventMarketListTestIds.TABS)).toBeOnTheScreen();
-      expect(
-        view.queryByTestId(EventMarketListTestIds.TABS_GAP),
-      ).not.toBeOnTheScreen();
-      // The Market tab stays selected: the Positions tab is there, its rows are not.
-      expect(
-        view.getByTestId(MarketStandardCardTestIds.card(event.markets[0].id)),
-      ).toBeOnTheScreen();
-      expect(
-        view.queryByTestId(
-          EventMarketListTestIds.positionRow(position.marketId, position.side),
-        ),
-      ).not.toBeOnTheScreen();
-    });
-
     it('shows the tab bar when a live update adds a second tab', async () => {
       // A laid-out Game on one tab, then a player-props Market arrives.
       const singleTab = makePredictNextLaidOutGameEvent();
@@ -439,6 +394,7 @@ describe('EventMarketList', () => {
     expect(
       view.queryByTestId(EventMarketListTestIds.TABS),
     ).not.toBeOnTheScreen();
+    expect(view.getByTestId(EventMarketListTestIds.TABS_GAP)).toBeOnTheScreen();
     expect(
       view.queryByTestId(EventMarketListTestIds.POSITIONS_TAB),
     ).not.toBeOnTheScreen();
@@ -447,6 +403,10 @@ describe('EventMarketList', () => {
     );
     await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB);
 
+    expect(view.getByTestId(EventMarketListTestIds.TABS)).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS_GAP),
+    ).not.toBeOnTheScreen();
     expect(
       view.getByTestId(MarketStandardCardTestIds.card(event.markets[0].id)),
     ).toBeOnTheScreen();
