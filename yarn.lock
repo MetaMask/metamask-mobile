@@ -19542,6 +19542,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@tanstack/query-persist-client-core@npm:5.103.2":
+  version: 5.103.2
+  resolution: "@tanstack/query-persist-client-core@npm:5.103.2"
+  dependencies:
+    "@tanstack/query-core": "npm:5.103.2"
+  checksum: 10/58dbd2c21443d1845e1e7a39de6120d7f343c31afdb75940ebe8a3b3c4690362b4c8c0b68ee381e6ac76f869c19af8ed4143f1e8953e04fbbd480af668817c6b
+  languageName: node
+  linkType: hard
+
+"@tanstack/react-query-persist-client@npm:5.103.2":
+  version: 5.103.2
+  resolution: "@tanstack/react-query-persist-client@npm:5.103.2"
+  dependencies:
+    "@tanstack/query-persist-client-core": "npm:5.103.2"
+  peerDependencies:
+    "@tanstack/react-query": ^5.103.2
+    react: ^18 || ^19
+  checksum: 10/ce43f0eca0f59446b49ef189600dc2e84518a723702974d7ffc58fbd1811405ed7488d437aa80f93c2bf273b0ae76e723fc4029ccaa796174f207a33dcd5dfd0
+  languageName: node
+  linkType: hard
+
 "@tanstack/react-query@npm:5.103.2":
   version: 5.103.2
   resolution: "@tanstack/react-query@npm:5.103.2"
@@ -37879,6 +37900,7 @@ __metadata:
     "@sumsub/react-native-mobilesdk-module": "npm:^1.45.1"
     "@tanstack/query-core": "npm:^5.103.2"
     "@tanstack/react-query": "npm:5.103.2"
+    "@tanstack/react-query-persist-client": "npm:5.103.2"
     "@testing-library/react": "npm:14.0.0"
     "@testing-library/react-hooks": "npm:^8.0.1"
     "@testing-library/react-native": "npm:^13.2.0"

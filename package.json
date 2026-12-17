@@ -554,6 +554,7 @@
     "@solana/addresses": "2.0.0",
     "@sumsub/react-native-mobilesdk-module": "^1.45.1",
     "@tanstack/react-query": "5.103.2",
+    "@tanstack/react-query-persist-client": "5.103.2",
     "@tommasini/react-native-scrollable-tab-view": "patch:@tommasini/react-native-scrollable-tab-view@npm%3A1.1.1#~/.yarn/patches/@tommasini-react-native-scrollable-tab-view-npm-1.1.1-153a9df479.patch",
     "@tradle/react-native-http": "2.0.1",
     "@types/he": "^1.2.3",

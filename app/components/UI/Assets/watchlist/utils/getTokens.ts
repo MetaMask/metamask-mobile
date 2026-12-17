@@ -3,6 +3,18 @@ import type {
   TokenSecurityData,
 } from '@metamask/assets-controllers';
 import { handleFetch } from '@metamask/controller-utils';
+import {
+  array,
+  create,
+  define,
+  is,
+  nonempty,
+  number,
+  optional,
+  refine,
+  string,
+  type,
+} from '@metamask/superstruct';
 import type { CaipAssetType } from '@metamask/utils';
 
 export const TOKEN_API_BASE_URL = 'https://token.api.cx.metamask.io';
@@ -148,8 +160,29 @@ export const getTokens = async (
   return normalised;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const PlainRecordStruct = define<Record<string, unknown>>(
+  'plainRecord',
+  (value) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value),
+);
+
+const PersistedWatchlistTokenStruct = refine(
+  type({
+    assetId: nonempty(string()),
+    symbol: string(),
+    name: string(),
+    decimals: refine(number(), 'finite', Number.isFinite),
+    iconUrl: optional(string()),
+    marketData: optional(PlainRecordStruct),
+    rwaData: optional(PlainRecordStruct),
+    securityData: optional(PlainRecordStruct),
+  }),
+  'plainRecord',
+  (value) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value),
+);
+
+const PersistedWatchlistTokensStruct = array(PersistedWatchlistTokenStruct);
 
 /**
  * Allowlists token metadata fields for on-device query persistence so wallet
@@ -159,41 +192,24 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const toPersistedWatchlistTokens = (
   value: unknown,
 ): WatchlistTokenMetadata[] | undefined => {
-  if (!Array.isArray(value)) {
+  if (!is(value, PersistedWatchlistTokensStruct)) {
     return undefined;
   }
-  const tokens: WatchlistTokenMetadata[] = [];
-  for (const item of value) {
-    if (
-      !isRecord(item) ||
-      typeof item.assetId !== 'string' ||
-      item.assetId.length === 0 ||
-      typeof item.symbol !== 'string' ||
-      typeof item.name !== 'string' ||
-      typeof item.decimals !== 'number' ||
-      !Number.isFinite(item.decimals) ||
-      (item.iconUrl !== undefined && typeof item.iconUrl !== 'string') ||
-      (item.marketData !== undefined && !isRecord(item.marketData)) ||
-      (item.rwaData !== undefined && !isRecord(item.rwaData)) ||
-      (item.securityData !== undefined && !isRecord(item.securityData))
-    ) {
-      return undefined;
-    }
-    tokens.push({
-      assetId: item.assetId,
-      symbol: item.symbol,
-      name: item.name,
-      decimals: item.decimals,
-      ...(item.iconUrl !== undefined ? { iconUrl: item.iconUrl } : {}),
-      ...(item.marketData !== undefined ? { marketData: item.marketData } : {}),
-      ...(item.rwaData !== undefined ? { rwaData: item.rwaData } : {}),
-      ...(item.securityData !== undefined
-        ? {
-            securityData:
-              item.securityData as WatchlistTokenMetadata['securityData'],
-          }
-        : {}),
-    });
-  }
-  return tokens;
+
+  return create(value, PersistedWatchlistTokensStruct).map((token) => ({
+    assetId: token.assetId,
+    symbol: token.symbol,
+    name: token.name,
+    decimals: token.decimals,
+    ...(token.iconUrl !== undefined ? { iconUrl: token.iconUrl } : {}),
+    ...(token.marketData !== undefined
+      ? { marketData: token.marketData as WatchlistTokenMarketData }
+      : {}),
+    ...(token.rwaData !== undefined
+      ? { rwaData: token.rwaData as TokenRwaData }
+      : {}),
+    ...(token.securityData !== undefined
+      ? { securityData: token.securityData as TokenSecurityData }
+      : {}),
+  }));
 };
