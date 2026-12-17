@@ -158,7 +158,6 @@ jest.mock('../../UI/Perps/selectors/perpsController', () => {
   return {
     selectIsFirstTimePerpsUser: jest.fn(),
     selectPerpsMode: jest.fn(() => MockedPerpsMode.Lite),
-    selectPerpsLastViewedMarketSymbol: jest.fn(() => 'BTC'),
     selectPerpsWatchlistMarkets: jest.fn(() => []),
   };
 });
@@ -1497,7 +1496,7 @@ describe('TradeWalletActions', () => {
       });
     });
 
-    it('navigates to the default Pro market instead of Perps home when Pro mode is already active', async () => {
+    it('navigates to the market list instead of Perps home when Pro mode is already active', async () => {
       (
         selectPerpsEnabledFlag as jest.MockedFunction<
           typeof selectPerpsEnabledFlag
@@ -1530,10 +1529,11 @@ describe('TradeWalletActions', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-        screen: Routes.PERPS.MARKET_DETAILS,
-        params: expect.objectContaining({
-          market: expect.objectContaining({ symbol: 'BTC' }),
-        }),
+        screen: Routes.PERPS.MARKET_LIST,
+        params: {
+          showWatchlistOnly: false,
+          defaultMarketTypeFilter: 'all',
+        },
       });
     });
 

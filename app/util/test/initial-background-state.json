@@ -471,6 +471,7 @@
     "activeProvider": "hyperliquid",
     "defaultProvider": "hyperliquid",
     "effectiveProvider": null,
+    "exchangeAccountStatuses": {},
     "hasExplicitDefaultProviderSelection": false,
     "hasExplicitProviderSelection": false,
     "hasMigratedToMultiProvider": false,

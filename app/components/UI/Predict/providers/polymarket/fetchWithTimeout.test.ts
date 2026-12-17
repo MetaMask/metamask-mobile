@@ -6,6 +6,10 @@ import {
 } from './fetchWithTimeout';
 import {
   isPolymarketEdgeBlocked,
+  setPolymarketUnavailable,
+  setPredictWalletLocked,
+  beginPolymarketSession,
+  PolymarketUnavailableError,
   PolymarketEdgeBlockedError,
   resetPolymarketEdgeBlockedForTesting,
 } from './edgeBlock';
@@ -22,6 +26,50 @@ describe('fetchWithTimeout', () => {
   afterEach(() => {
     jest.useRealTimers();
     resetPolymarketEdgeBlockedForTesting();
+  });
+
+  it('only allows the recovery probe and non-Polymarket hosts during an outage', async () => {
+    setPolymarketUnavailable(true);
+    jest.advanceTimersByTime(30 * 60_000);
+    mockFetch.mockResolvedValue({ ok: true, status: 200 });
+    for (const url of [
+      'https://data-api.polymarket.com/positions',
+      'https://gamma-api.polymarket.com/public-search',
+      'https://clob.polymarket.com/prices',
+      'https://polymarket.com/api/homepage/carousel',
+    ]) {
+      await expect(fetchWithTimeout(url)).rejects.toBeInstanceOf(
+        PolymarketUnavailableError,
+      );
+    }
+    expect(mockFetch).not.toHaveBeenCalled();
+    await fetchWithTimeout('https://predict.api.cx.metamask.io');
+    await fetchWithTimeout('https://polymarket.com/api/geoblock');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    setPolymarketUnavailable(false);
+    await fetchWithTimeout('https://data-api.polymarket.com/positions');
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits for the first probe before sending a concurrent read', async () => {
+    beginPolymarketSession();
+    mockFetch.mockResolvedValue({ ok: true, status: 200 });
+    const positions = fetchWithTimeout(
+      'https://data-api.polymarket.com/positions',
+    );
+    expect(mockFetch).not.toHaveBeenCalled();
+    await fetchWithTimeout('https://polymarket.com/api/geoblock');
+    setPolymarketUnavailable(false);
+    await positions;
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('blocks even the recovery probe while locked', async () => {
+    setPredictWalletLocked(true);
+    await expect(
+      fetchWithTimeout('https://polymarket.com/api/geoblock'),
+    ).rejects.toBeInstanceOf(PolymarketUnavailableError);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('uses a caller-provided timeout', async () => {

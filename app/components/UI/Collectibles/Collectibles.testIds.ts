@@ -1,5 +1,6 @@
 export const collectiblesTestIds = {
   homeBackButton: 'collectibles-home-back',
+  historyIcon: 'collectibles-history-icon',
   homeSection: 'collectibles-home-section',
   carousel: 'collectibles-home-section-carousel',
   skeleton: 'collectibles-home-section-skeleton',
@@ -12,6 +13,8 @@ export const collectiblesTestIds = {
   landingHero: 'collectibles-landing-hero',
   landingSection: (name: string) => `collectibles-landing-section-${name}`,
   popularView: 'collectibles-popular-view',
+  justOpenedList: 'collectibles-just-opened-list',
+  openingTile: (packId: string) => `collectibles-opening-${packId}`,
   packCarousel: 'collectibles-pack-carousel',
   packCarouselCarousel: 'collectibles-pack-carousel-carousel',
   packCarouselName: 'collectibles-pack-carousel-name',

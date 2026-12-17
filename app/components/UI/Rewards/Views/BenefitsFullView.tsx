@@ -4,7 +4,7 @@ import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
 import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants.ts';
 import { useSelector } from 'react-redux';
-import { FlatList, ListRenderItem, RefreshControl } from 'react-native';
+import { FlatList, type ListRenderItem } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { selectBenefits } from '../../../../reducers/rewards/selectors.ts';
@@ -18,6 +18,7 @@ import ErrorBoundary from '../../../Views/ErrorBoundary';
 import TheMiracleFooter from '../components/Benefits/TheMiracleFooter.tsx';
 import BenefitEmptyList from '../components/Benefits/BenefitEmptyList.tsx';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const BenefitsFullView = () => {
@@ -70,20 +71,24 @@ const BenefitsFullView = () => {
           backButtonProps={{ testID: 'header-back-button' }}
           includesTopInset
         />
-        <FlatList
-          data={benefits}
-          renderItem={renderBenefitItem}
-          keyExtractor={(item) => item.id.toString()}
-          ListFooterComponent={renderListFooter}
-          ListEmptyComponent={<BenefitEmptyList />}
-          ListHeaderComponent={renderListHeader}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('px-4 gap-3 pb-4')}
-          style={tw.style('flex-1')}
-        />
+        <PullToRefresh refreshing={refreshing} onRefresh={onRefresh}>
+          {({ scrollProps, refreshControl, renderScrollComponent }) => (
+            <FlatList
+              data={benefits}
+              renderItem={renderBenefitItem}
+              keyExtractor={(item) => item.id.toString()}
+              ListFooterComponent={renderListFooter}
+              ListEmptyComponent={<BenefitEmptyList />}
+              ListHeaderComponent={renderListHeader}
+              {...scrollProps}
+              renderScrollComponent={renderScrollComponent}
+              refreshControl={refreshControl}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={tw.style('px-4 gap-3 pb-4')}
+              style={tw.style('flex-1')}
+            />
+          )}
+        </PullToRefresh>
       </SafeAreaView>
     </ErrorBoundary>
   );

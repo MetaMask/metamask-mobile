@@ -340,7 +340,7 @@ describe('PredictHome', () => {
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
     fireEvent(view.getByTestId(PredictHomeTestIds.TITLE_SECTION), 'layout', {
-      nativeEvent: { layout: { height: 48 } },
+      nativeEvent: { layout: { height: 68 } },
     });
 
     expect(view.getByTestId(PredictHomeTestIds.HEADER_TITLE)).toBeOnTheScreen();
@@ -386,6 +386,28 @@ describe('PredictHome', () => {
       netInfoMock.__resetMockNetInfo();
     });
 
+    it.each([
+      { enabled: true, offline: false, variant: 'glass' },
+      { enabled: false, offline: false, variant: 'standard' },
+      { enabled: true, offline: true, variant: 'standard' },
+    ])(
+      'keeps portfolio tiles $variant with brand refresh enabled=$enabled and offline=$offline',
+      async ({ enabled, offline, variant }) => {
+        if (offline) {
+          netInfoMock.__resetMockNetInfo();
+        }
+        const actions = jest.spyOn(PortfolioActionsModule, 'PortfolioActions');
+        const view = renderPredictNext(false, {
+          remoteFeatureFlags: {
+            predictBrandRefresh: { enabled, minimumVersion: '0.0.0' },
+          },
+        });
+        await view.findByTestId(PredictHomeTestIds.POSITIONS);
+
+        expect(actions.mock.calls.at(-1)?.[0].variant).toBe(variant);
+      },
+    );
+
     it('floats the header over the content when the Predict brand refresh is on', async () => {
       const view = renderPredictNext(false, {
         remoteFeatureFlags: BRAND_REFRESH,
@@ -422,6 +444,9 @@ describe('PredictHome', () => {
         PredictVenueSelectorTestIds.BUTTON,
         PredictHomeTestIds.SEARCH,
       ]);
+      for (const button of headerActions(view).getAllByRole('button')) {
+        expect(button).toHaveProp('hitSlop', { top: 4, bottom: 4 });
+      }
       expect(
         headerActions(view).getByLabelText(
           strings('predict_next.venue_selector.button_label'),
@@ -484,6 +509,13 @@ describe('PredictHome', () => {
           .getAllByRole('button')
           .map((button) => button.props.testID),
       ).toEqual([PredictVenueSelectorTestIds.BUTTON]);
+      await waitFor(() => {
+        const capsule = view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS);
+        expect(capsule).toHaveStyle({ width: 40, height: 40 });
+        expect(
+          within(capsule).getByTestId(PredictVenueSelectorTestIds.BUTTON),
+        ).toHaveProp('hitSlop', 4);
+      });
       expect(
         view.queryByTestId(PredictHomeTestIds.SEARCH),
       ).not.toBeOnTheScreen();
@@ -529,36 +561,31 @@ describe('PredictHome', () => {
         remoteFeatureFlags: BRAND_REFRESH,
       });
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-      await view.findByTestId(PredictHomeTestIds.HEADER_ACTIONS);
+      await view.findByTestId(PredictHomeTestIds.SEARCH);
 
       expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
-      expect(
-        view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS),
-      ).toBeOnTheScreen();
+      await waitFor(() => {
+        const capsule = view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS);
+        expect(capsule).toHaveStyle({ width: 40, height: 40 });
+        expect(
+          within(capsule).getByTestId(PredictHomeTestIds.SEARCH),
+        ).toHaveProp('hitSlop', 4);
+      });
     });
 
-    it('keeps the solid header with plain icons when the Predict brand refresh is off', async () => {
+    it('groups both actions in glass without the Predict brand refresh', async () => {
       const view = renderPredictNext(false, {
         remoteFeatureFlags: BOTH_VENUES,
       });
-      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-      // Search is gated on the Venue catalog read.
-      expect(
-        await view.findByTestId(PredictHomeTestIds.SEARCH),
-      ).toBeOnTheScreen();
+      await view.findByTestId(PredictHomeTestIds.SEARCH);
 
-      expect(view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeNull();
+      expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
       expect(
-        view.getByTestId(PredictHomeTestIds.SCROLL).props.contentContainerStyle
-          .paddingTop,
-      ).toBe(0);
-      expect(
-        view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
-      ).not.toBeOnTheScreen();
-      expect(
-        view.getByTestId(PredictVenueSelectorTestIds.BUTTON),
+        headerActions(view).getByTestId(PredictVenueSelectorTestIds.BUTTON),
       ).toBeOnTheScreen();
-      expect(view.getByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
+      expect(
+        headerActions(view).getByTestId(PredictHomeTestIds.SEARCH),
+      ).toBeOnTheScreen();
     });
   });
 
@@ -2958,6 +2985,15 @@ describe('PredictHome', () => {
         expect(
           messengerCall.mock.calls.filter(([, id]) => id === 'kalshi'),
         ).toEqual([]);
+      });
+
+      it('shows no Kalshi onboarding banner', async () => {
+        const view = renderPredictNext(false, { venueId });
+        await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+        expect(
+          view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+        ).not.toBeOnTheScreen();
       });
 
       it('opens Portfolio for the Active Venue', async () => {

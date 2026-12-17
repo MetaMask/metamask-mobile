@@ -45,14 +45,37 @@ const KalshiOnboarding = () => {
     >();
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
+  const [stepReadFailed, setStepReadFailed] = useState(false);
+  // kyc-api has no step before the vendor MFA code to go back to, so Back on
+  // it shows the email step here until the user checks an email code again.
+  const [emailReopened, setEmailReopened] = useState(false);
   const step = flow?.step;
-  const screen = deriveKalshiScreen(step, flow?.status ?? 'none');
+  const stepScreen = deriveKalshiScreen(
+    step,
+    flow?.status ?? 'none',
+    stepReadFailed,
+  );
+  const screen =
+    stepScreen === 'vendorMfa' && emailReopened ? 'email' : stepScreen;
   const skipRetryScreen =
     params?.skipRetryScreen === true &&
     planKalshiRetry(flow?.reasons).screen !== 'list';
 
+  const retryStepRead = useCallback(async () => {
+    const nextStep = await refreshKalshiStep();
+    setStepReadFailed(nextStep === undefined);
+  }, []);
+
   useEffect(() => {
-    void refreshKalshiStep();
+    let cancelled = false;
+    void refreshKalshiStep().then((nextStep) => {
+      if (!cancelled) {
+        setStepReadFailed(nextStep === undefined);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // The "code sent" flag only matters on the email step, so clear it once the
@@ -64,6 +87,23 @@ const KalshiOnboarding = () => {
   }, [screen]);
 
   const exit = useCallback(() => navigation.goBack(), [navigation]);
+  const backToEmail = useCallback(() => setEmailReopened(true), []);
+
+  // System back (Android hardware back, iOS swipe) would otherwise leave the
+  // flow from the vendor MFA page without reaching its Back button.
+  useEffect(() => {
+    if (screen !== 'vendorMfa') {
+      return undefined;
+    }
+    return navigation.addListener('beforeRemove', (event) => {
+      const { type } = event.data.action;
+      if (type !== 'GO_BACK' && type !== 'POP') {
+        return;
+      }
+      event.preventDefault();
+      backToEmail();
+    });
+  }, [navigation, screen, backToEmail]);
 
   switch (screen) {
     case 'loading':
@@ -79,11 +119,18 @@ const KalshiOnboarding = () => {
     case 'terms':
       return <TermsStep onBack={exit} />;
     case 'email':
-      return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
+      return (
+        <EmailLinkStep
+          mfaSession={mfaSession}
+          onBack={exit}
+          onVerified={() => setEmailReopened(false)}
+          reopened={emailReopened}
+        />
+      );
     case 'vendorMfa':
       return (
         <VendorMfaStep
-          onBack={exit}
+          onBack={backToEmail}
           metadata={getStepMetadata(step, 'kalshi_mfa_challenge')}
         />
       );
@@ -111,7 +158,7 @@ const KalshiOnboarding = () => {
     case 'done':
       return <KycIdentityVerifiedV2 onExit={exit} onContinue={exit} />;
     case 'error':
-      return <ErrorStep onBack={exit} />;
+      return <ErrorStep onBack={exit} onRetry={retryStepRead} />;
   }
 };
 
