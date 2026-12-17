@@ -29,6 +29,12 @@ import PullToRefresh, {
   PullToRefreshScrollView,
   PullToRefreshTestIds,
 } from './index';
+
+const mockUseSelector = jest.fn(() => false);
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: (selector: unknown): unknown => mockUseSelector(selector),
+}));
 import {
   getResistedPullDistance,
   RIVE_HEIGHT,
@@ -212,6 +218,7 @@ describe('PullToRefresh', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     __resetRiveMocks();
+    mockUseSelector.mockReturnValue(false);
     mockUseNetworkTier.mockReturnValue('WIFI');
     mockGetHardwareTier.mockReturnValue('HIGH');
     mockIsScreenReaderEnabled.mockResolvedValue(false);
@@ -1425,6 +1432,17 @@ describe('PullToRefresh', () => {
         value: originalOS,
       });
     }
+  });
+
+  it('falls back to native RefreshControl when pullToRefreshFoxKillSwitch is active', () => {
+    mockUseSelector.mockReturnValue(true);
+
+    const { getByTestId, queryByTestId } = renderPullToRefreshScrollView();
+
+    expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
+    expect(
+      getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
+    ).toBe(PullToRefreshTestIds.FALLBACK);
   });
 
   it('unmounts Rive when the hosting navigation screen blurs and remounts on focus', () => {

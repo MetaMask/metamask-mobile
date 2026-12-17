@@ -33,9 +33,11 @@ import {
   type NavigationProp,
   type ParamListBase,
 } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../locales/i18n';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
+import { selectPullToRefreshFoxKillSwitch } from '../../../selectors/featureFlagController/pullToRefreshFoxKillSwitch';
 import { getHardwareTier } from '../../../util/deviceCapability';
 import { fireImpact, ImpactMoment } from '../../../util/haptics';
 import Logger from '../../../util/Logger';
@@ -187,7 +189,10 @@ const PullToRefresh = ({
     };
   }, [navigation]);
 
+  const isFoxKillSwitchActive = useSelector(selectPullToRefreshFoxKillSwitch);
+
   const isRiveEligible =
+    !isFoxKillSwitchActive &&
     !prefersReducedMotion &&
     !screenReaderEnabled &&
     networkTier !== 'NONE' &&
