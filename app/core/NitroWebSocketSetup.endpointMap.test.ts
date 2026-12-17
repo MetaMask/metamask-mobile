@@ -1,4 +1,6 @@
 import { NitroWebSocket } from 'react-native-nitro-websockets';
+import { endpointMapService } from './EndpointMap';
+import { installProductionNitroWebSocket } from './NitroWebSocketSetup';
 
 jest.mock('react-native-nitro-websockets', () => ({
   NitroWebSocket: jest.fn().mockImplementation((url: string) => ({
@@ -13,21 +15,19 @@ jest.mock('react-native-nitro-websockets', () => ({
   })),
 }));
 
-const mockRewrite = jest.fn((url: string) =>
-  url.replace('.cx.metamask.io', '.cx.edge.example.com'),
-);
-
-jest.mock('./EndpointMap', () => ({
-  endpointMapService: { rewrite: (url: string) => mockRewrite(url) },
+jest.mock('./EndpointMap/config', () => ({
+  ...jest.requireActual('./EndpointMap/config'),
+  CIRRUSWAY_KEY: 'test-filter',
+  readEndpointMapEnv: (): { force: string } => ({ force: 'china' }),
 }));
-
-import { installProductionNitroWebSocket } from './NitroWebSocketSetup';
 
 const MockNitroWebSocket = jest.mocked(NitroWebSocket);
 const originalGlobalWebSocket = global.WebSocket;
 
 describe('NitroWebSocketSetup — endpoint map', () => {
   let MockBuiltInWebSocket: jest.Mock;
+
+  beforeAll(() => endpointMapService.start());
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -37,20 +37,34 @@ describe('NitroWebSocketSetup — endpoint map', () => {
   });
 
   afterAll(() => {
+    endpointMapService.stop();
     global.WebSocket = originalGlobalWebSocket;
   });
 
   it('connects the Nitro socket to the rewritten gateway URL', () => {
-    new global.WebSocket('wss://gateway.api.cx.metamask.io/v1');
+    new global.WebSocket(
+      'wss://gateway.api.cx.metamask.io/v1?client=mobile',
+      'v1',
+    );
 
-    expect(mockRewrite).toHaveBeenCalledWith(
-      'wss://gateway.api.cx.metamask.io/v1',
-    );
     expect(MockNitroWebSocket).toHaveBeenCalledWith(
-      'wss://gateway.api.cx.edge.example.com/v1',
-      undefined,
+      'wss://gateway-cx.cirrusway.com/v1?client=mobile&cw_key=test-filter',
+      'v1',
       undefined,
     );
+  });
+
+  it('keys a direct URL object on the built-in transport without mutating it', () => {
+    const url = new URL('wss://gateway-cx.cirrusway.com/v1?client=mobile');
+
+    new global.WebSocket(url, ['v1']);
+
+    expect(MockBuiltInWebSocket).toHaveBeenCalledWith(
+      'wss://gateway-cx.cirrusway.com/v1?client=mobile&cw_key=test-filter',
+      ['v1'],
+      undefined,
+    );
+    expect(url.search).toBe('?client=mobile');
   });
 
   it('leaves unrelated hosts unchanged', () => {

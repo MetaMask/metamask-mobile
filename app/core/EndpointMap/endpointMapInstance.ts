@@ -7,6 +7,7 @@ import Logger from '../../util/Logger';
 import StorageWrapper from '../../store/storage-wrapper';
 import bundledChinaMap from './bundledChinaMap.json';
 import {
+  CIRRUSWAY_KEY,
   isEndpointMapRemoteStubEnabled,
   PERSISTENCE_KEY,
   REMOTE_CACHE_PERSISTENCE_KEY,
@@ -35,6 +36,7 @@ const probeFetchWithOptionalRemoteStub = wrapProbeFetchWithRemoteStub(
 /** App-wide endpoint map. Inert until `start()` and when the feature is off. */
 export const endpointMapService = new EndpointMapService({
   config: buildEndpointMapConfig(readEndpointMapEnv()),
+  cirruswayKey: CIRRUSWAY_KEY,
   bundledRemoteMap: bundledChinaMap,
   resolveHost,
   probeFetch: probeFetchWithOptionalRemoteStub,

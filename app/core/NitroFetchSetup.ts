@@ -254,7 +254,9 @@ function installProductionNitroFetch(): void {
   for (const { url, key } of STARTUP_PREFETCHES) {
     // Non-fatal: a registration failure means the cache is cold on next launch,
     // not that the request fails — swallow so it never becomes an unhandled rejection.
-    prefetchOnAppStart(endpointMapService.rewrite(url), {
+    const target = endpointMapService.rewrite(url);
+    prefetchOnAppStart(target, {
+      ...endpointMapService.withCirruswayHeaders(target),
       prefetchKey: key,
     }).catch(() => undefined);
   }

@@ -1,5 +1,6 @@
 import type { EndpointMapEnv } from '@metamask/config-registry-controller/endpoint-map';
 
+export const CIRRUSWAY_KEY = process.env.MM_CIRRUSWAY_KEY;
 export const PERSISTENCE_KEY = 'MM_ENDPOINT_MAP_CHOICE';
 export const REMOTE_CACHE_PERSISTENCE_KEY = 'MM_ENDPOINT_MAP_REMOTE_CACHE';
 

@@ -108,7 +108,11 @@ class NitroWebSocketAdapter {
     protocols?: string | string[],
     headers?: Record<string, string>,
   ) {
-    this._ws = new NitroWebSocket(url, protocols, headers);
+    this._ws = new NitroWebSocket(
+      endpointMapService.withCirruswayWebSocketKey(url),
+      protocols,
+      headers,
+    );
 
     this._ws.onopen = () => {
       this.dispatchEvent(new Event('open'));
@@ -338,7 +342,7 @@ function isNitroIncompatibleUrl(url: string): boolean {
 }
 
 type RNWebSocketConstructor = new (
-  url: string,
+  url: string | URL,
   protocols?: string | string[],
   options?: unknown,
 ) => WebSocket;
@@ -371,7 +375,7 @@ function createRoutingWebSocket(
   shouldUseNitro: (url: string) => boolean,
 ): typeof WebSocket {
   function RoutingWebSocket(
-    url: string,
+    url: string | URL,
     protocols?: string | string[],
     optionsOrHeaders?: unknown,
   ) {
@@ -387,7 +391,13 @@ function createRoutingWebSocket(
         optionsOrHeaders as Record<string, string> | undefined,
       );
     }
-    return new BuiltInWebSocket(target, protocols, optionsOrHeaders);
+    const href = typeof target === 'string' ? target : target.href;
+    const keyed = endpointMapService.withCirruswayWebSocketKey(href);
+    return new BuiltInWebSocket(
+      keyed === href ? target : keyed,
+      protocols,
+      optionsOrHeaders,
+    );
   }
   Object.assign(RoutingWebSocket, {
     CONNECTING: 0,

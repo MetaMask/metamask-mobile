@@ -38,6 +38,10 @@ jest.mock('@metamask/controller-utils', () => ({
   ...jest.requireActual('@metamask/controller-utils'),
   handleFetch: jest.fn(),
 }));
+jest.mock('../../../EndpointMap/config', () => ({
+  ...jest.requireActual('../../../EndpointMap/config'),
+  CIRRUSWAY_KEY: 'test-filter',
+}));
 jest.mock('expo/fetch', () => ({
   fetch: jest.fn(),
 }));
@@ -380,6 +384,21 @@ describe('BridgeController Init', () => {
   });
 
   describe('handleBridgeFetch', () => {
+    it('keys Cirrusway streams without losing the caller headers', async () => {
+      const url = 'https://bridge-cx.cirrusway.com/getBatchQuoteStream';
+
+      await handleBridgeFetch(url, {
+        headers: { Accept: 'text/event-stream' },
+      });
+
+      const call = jest
+        .mocked(expoFetch)
+        .mock.calls.find(([input]) => input === url);
+      const headers = new Headers(call?.[1]?.headers);
+      expect(headers.get('X-Cirrusway-Key')).toBe('test-filter');
+      expect(headers.get('Accept')).toBe('text/event-stream');
+    });
+
     it('should use expoFetch if the url includes Stream', async () => {
       const url = new URL('http://localhost:3000/getBatchQuoteStream');
       const options = { headers: { 'Content-Type': 'application/json' } };
@@ -468,7 +487,10 @@ describe('BridgeController Init', () => {
 
       warmUpBridgeConnection();
 
-      expect(expoFetch).toHaveBeenCalledWith(`${BRIDGE_API_BASE_URL}/health`);
+      expect(expoFetch).toHaveBeenCalledWith(
+        `${BRIDGE_API_BASE_URL}/health`,
+        undefined,
+      );
     });
   });
 });

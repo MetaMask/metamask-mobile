@@ -42,6 +42,7 @@ let mockEndpointMapEnv: Record<string, string | undefined> = {
 
 jest.mock('./EndpointMap/config', () => ({
   ...jest.requireActual('./EndpointMap/config'),
+  CIRRUSWAY_KEY: 'test-filter',
   readEndpointMapEnv: () => mockEndpointMapEnv,
 }));
 
@@ -106,6 +107,25 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
   afterEach(() => {
     delete (NativeModules as Record<string, unknown>).DnsResolver;
     global.fetch = originalFetch;
+  });
+
+  it('keys direct Cirrusway requests even with mapping disabled', async () => {
+    mockEndpointMapEnv = { disabled: 'true' };
+    await installWith({ dns: CLEAN });
+
+    await global.fetch(PRICE_URL_CHINA);
+    await global.fetch(PRICE_URL);
+
+    const headersFor = (url: string): Headers =>
+      new Headers(
+        mockNitroFetch.mock.calls.find(
+          ([input]) => input === url,
+        )?.[1]?.headers,
+      );
+    expect(headersFor(PRICE_URL_CHINA).get('X-Cirrusway-Key')).toBe(
+      'test-filter',
+    );
+    expect(headersFor(PRICE_URL).has('X-Cirrusway-Key')).toBe(false);
   });
 
   it('sends CX requests to the China host when DNS is forged', async () => {
@@ -188,6 +208,9 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
         'https://phishing-detection-cx.cirrusway.com/v1/stalelist',
     );
     expect(call).toBeDefined();
+    expect(new Headers(call?.[1]?.headers).get('X-Cirrusway-Key')).toBe(
+      'test-filter',
+    );
     expect((call?.[1]?.headers as Headers).get('prefetchKey')).toBe(
       'phishing-stalelist',
     );
@@ -205,12 +228,18 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
 
     expect(mockPrefetchOnAppStart).toHaveBeenCalledWith(
       `https://client-config-cx.cirrusway.com/v1/flags?client=mobile&distribution=main&environment=production`,
-      { prefetchKey: 'feature-flags' },
+      expect.objectContaining({ prefetchKey: 'feature-flags' }),
     );
     expect(mockPrefetchOnAppStart).toHaveBeenCalledWith(
       'https://phishing-detection-cx.cirrusway.com/v1/stalelist',
-      { prefetchKey: 'phishing-stalelist' },
+      expect.objectContaining({ prefetchKey: 'phishing-stalelist' }),
     );
+    for (const [, init] of mockPrefetchOnAppStart.mock.calls) {
+      expect(init?.redirect).toBe('error');
+      expect(new Headers(init?.headers).get('X-Cirrusway-Key')).toBe(
+        'test-filter',
+      );
+    }
   });
 
   it('persists the chosen map', async () => {

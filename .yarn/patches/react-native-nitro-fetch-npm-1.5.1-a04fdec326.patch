@@ -1,3 +1,16 @@
+diff --git a/ios/NitroFetchClient.swift b/ios/NitroFetchClient.swift
+--- a/ios/NitroFetchClient.swift
++++ b/ios/NitroFetchClient.swift
+@@ -300,7 +300,8 @@
+     Task.detached {
+       do {
+         let (urlRequest, finalURL) = try await buildURLRequest(req, bodyData: bodyData)
+-        let (data, response) = try await session.data(for: urlRequest)
++        let delegate: URLSessionTaskDelegate? = req.followRedirects == false ? NoRedirectDelegate() : nil
++        let (data, response) = try await session.data(for: urlRequest, delegate: delegate)
+         guard let http = response as? HTTPURLResponse else {
+           throw NSError(domain: "NitroFetch", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid response"])
+         }
 diff --git a/lib/module/fetch.js b/lib/module/fetch.js
 index 0d91c71368388fa1eed6c1b97993539657ac086c..9571df2b1a277327b1a07b491e2c218e99075fb3 100644
 --- a/lib/module/fetch.js
