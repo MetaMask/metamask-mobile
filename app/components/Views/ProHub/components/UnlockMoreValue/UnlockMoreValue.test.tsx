@@ -57,17 +57,17 @@ describe('UnlockMoreValue', () => {
   });
 
   it('shows the gradient behind the card by default', () => {
-    const { UNSAFE_queryByProps } = render(
+    const { queryByTestId } = render(
       <UnlockMoreValue onPress={jest.fn()} cashbackRate="3%" />,
     );
 
     expect(
-      UNSAFE_queryByProps({ name: 'orange-card-background' }),
+      queryByTestId('orange-card-background', { includeHiddenElements: true }),
     ).not.toBeNull();
   });
 
   it('hides the gradient when the banner background is off', () => {
-    const { UNSAFE_queryByProps } = render(
+    const { queryByTestId } = render(
       <UnlockMoreValue
         onPress={jest.fn()}
         cashbackRate="3%"
@@ -75,6 +75,8 @@ describe('UnlockMoreValue', () => {
       />,
     );
 
-    expect(UNSAFE_queryByProps({ name: 'orange-card-background' })).toBeNull();
+    expect(
+      queryByTestId('orange-card-background', { includeHiddenElements: true }),
+    ).toBeNull();
   });
 });

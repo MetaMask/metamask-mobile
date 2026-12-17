@@ -13,7 +13,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
-import OrangeCardBackground from '../../../../../images/orange-card-background.svg';
+import orangeCardBackground from '../../../../../images/orange-card-background.png';
 import orangeCard from '../../../../../images/orange-card.png';
 import { ProHubTestIds } from '../../ProHub.testIds';
 
@@ -82,13 +82,15 @@ const UnlockMoreValue = ({
         >
           {showBannerBackground && (
             <Box
-              className="absolute left-0 top-0 mt-[14.68%] w-full -scale-x-100"
+              className="absolute left-0 top-0 mt-[14.68%] w-full"
               style={BANNER_BACKGROUND_ASPECT}
             >
-              <OrangeCardBackground
-                name="orange-card-background"
-                width="100%"
-                height="100%"
+              <Image
+                source={orangeCardBackground}
+                style={tw.style('h-full w-full')}
+                resizeMode="stretch"
+                accessible={false}
+                testID="orange-card-background"
               />
             </Box>
           )}
