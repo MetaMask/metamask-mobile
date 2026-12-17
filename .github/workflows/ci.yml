@@ -1422,6 +1422,7 @@ jobs:
       }}
     needs:
       - get_requirements
+      - prepare-ci-js-deps
     outputs:
       mode: ${{ steps.select.outputs.mode || 'full' }}
       reason: ${{ steps.select.outputs.reason || '' }}
@@ -1437,6 +1438,17 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           fetch-depth: 2
+      - name: Download CI JS deps artifact
+        id: download-ci-js-deps
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: .
+      - name: Extract CI JS deps
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
+        run: tar --zstd -xf ci-js-deps.tar.zst && rm ci-js-deps.tar.zst
       - uses: ./.github/actions/setup-ci-js-deps
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
@@ -1480,6 +1492,7 @@ jobs:
         always() &&
         !cancelled() &&
         needs.get_requirements.result == 'success' &&
+        needs.prepare-ci-js-deps.result == 'success' &&
         needs.select-component-view-tests.result != 'cancelled' &&
         needs.get_requirements.outputs.skip_everything != 'true' &&
         (
@@ -1491,6 +1504,7 @@ jobs:
       }}
     needs:
       - get_requirements
+      - prepare-ci-js-deps
       - select-component-view-tests
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
@@ -1508,6 +1522,17 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+      - name: Download CI JS deps artifact
+        id: download-ci-js-deps
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: .
+      - name: Extract CI JS deps
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
+        run: tar --zstd -xf ci-js-deps.tar.zst && rm ci-js-deps.tar.zst
       - uses: ./.github/actions/setup-ci-js-deps
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
@@ -1520,8 +1545,8 @@ jobs:
         shell: bash
         run: |
           if [ "$CV_SELECTION_MODE" = "selective" ]; then
-            mapfile -t SHARD_FILES < <(jq -r --arg s "$SHARD_INDEX" '.[$s][]? // empty' <<< "$CV_SHARDS_JSON")
-            echo "Selective CV shard ${SHARD_INDEX}: running ${#SHARD_FILES[@]} test file(s)"
+            mapfile -t SHARD_FILES < <(jq -r --arg s "$SHARD" '.[$s][]? // empty' <<< "$CV_SHARDS_JSON")
+            echo "Selective CV shard ${SHARD}: running ${#SHARD_FILES[@]} test file(s)"
             yarn test:view:ci \
               --passWithNoTests \
               --runTestsByPath \
@@ -1539,7 +1564,6 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=12288
           CV_SHARDS_JSON: ${{ needs.select-component-view-tests.outputs.shards_json }}
-          SHARD_INDEX: ${{ matrix.shard }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash

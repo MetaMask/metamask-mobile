@@ -334,8 +334,11 @@ export function selectComponentViewTests(options = {}) {
     fileExists = (absPath) => fs.existsSync(absPath),
   } = options;
 
+  const full = (reason, count = 0, match = null) =>
+    fullRunResult(reason, count, match, shardCount);
+
   if (eventName !== 'pull_request') {
-    return fullRunResult(`Non-pull_request event (${eventName})`);
+    return full(`Non-pull_request event (${eventName})`);
   }
 
   let changedFiles;
@@ -351,16 +354,16 @@ export function selectComponentViewTests(options = {}) {
       }));
     }
   } catch (error) {
-    return fullRunResult(`Failed to compute changed files: ${error.message}`);
+    return full(`Failed to compute changed files: ${error.message}`);
   }
 
   if (changedFiles.length === 0) {
-    return fullRunResult('No changed files detected (failing safe to full run)');
+    return full('No changed files detected (failing safe to full run)');
   }
 
   const fallbackMatch = findFullRunFallbackMatch(changedFiles);
   if (fallbackMatch) {
-    return fullRunResult(
+    return full(
       `${fallbackMatch.rule.reason} (${fallbackMatch.file})`,
       changedFiles.length,
       fallbackMatch,
@@ -371,7 +374,7 @@ export function selectComponentViewTests(options = {}) {
     .map(normalizeRelativePath)
     .find((file) => isDeleteOrRenameFullSuiteTrigger(file));
   if (deletedSourceFile) {
-    return fullRunResult(
+    return full(
       `Deleted or renamed module cannot be resolved by the dependency graph (${deletedSourceFile})`,
       changedFiles.length,
     );
@@ -388,7 +391,7 @@ export function selectComponentViewTests(options = {}) {
       nodePath,
     });
   } catch (error) {
-    return fullRunResult(
+    return full(
       `Jest dependency-graph selection failed: ${error.message}`,
       changedFiles.length,
     );
