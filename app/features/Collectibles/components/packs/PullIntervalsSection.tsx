@@ -12,7 +12,7 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { InlineInfo } from '#app/components/UI/InlineInfo/InlineInfo';
 import FireSvg from '#app/features/Collectibles/assets/fire.svg';
-import { EpicHuntInfoContent } from '#app/features/Collectibles/components/EpicHuntInfoSheet';
+import { EpicHuntInfoContent } from '#app/features/Collectibles/components/EpicHuntInfoContent';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { useCollectiblesPacks } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesPacks';
 import { useCollectiblesPackTypeEpicIntervals } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesPackTypeEpicIntervals';

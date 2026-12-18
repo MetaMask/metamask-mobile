@@ -3,7 +3,7 @@ import {
   buybackWindowMs,
   hourMs,
   minuteMs,
-  rarityRank,
+  rarities,
 } from '#app/features/Collectibles/Collectibles.constants';
 import {
   parseBaseUnits,
@@ -66,6 +66,11 @@ const getGrade = (card: CollectiblesCard) => {
   return grade ? Number(grade) : null;
 };
 
+function getRarityRank(rarity: CollectiblesCard['rarity']) {
+  const index = rarity ? rarities.indexOf(rarity) : -1;
+  return index === -1 ? Infinity : index;
+}
+
 function compareValues(
   a: number | null,
   b: number | null,
@@ -110,10 +115,7 @@ export function getVisibleCollectionCards(
           sort === 'highest_value',
         );
       case 'rarity':
-        return (
-          (a.rarity ? rarityRank[a.rarity] : Infinity) -
-          (b.rarity ? rarityRank[b.rarity] : Infinity)
-        );
+        return getRarityRank(a.rarity) - getRarityRank(b.rarity);
       case 'grade':
         return compareValues(getGrade(a), getGrade(b), true);
       case 'name':
