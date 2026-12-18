@@ -19,7 +19,7 @@ import {
   type TraderPositionsInfiniteData,
   type TraderPositionsStatus,
 } from '#app/core/Social';
-import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
+import { ensureError } from '#app/util/errorUtils';
 
 const EMPTY_POSITIONS: Position[] = [];
 
@@ -177,7 +177,7 @@ function usePositionsTab(
 
   return {
     positions: unavailable ? EMPTY_POSITIONS : positions,
-    error: formatSocialQueryErrorMessage(error),
+    error: error ? ensureError(error).message : null,
     isLoading: paginated ? list.isLoading : single.isLoading,
     hasMore: paginated && !unavailable && hasNextPage,
     isFetchingMore: paginated && isFetchingNextPage,

@@ -10,7 +10,7 @@ import {
   useSocialReady,
   useSocialScope,
 } from '#app/core/Social';
-import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
+import { ensureError } from '#app/util/errorUtils';
 import { useFeedChains } from '../../SocialFeed/data/supportedNetworks';
 import { assetChainScope, isOpenPositionChain } from './openPositionWallet';
 import { toOpenPositionPnl } from './positionProjection';
@@ -100,7 +100,7 @@ export const useOpenPositionForAsset = (
       enabled && !isTraderDataUnavailable(error) ? (data ?? null) : null,
     sharePosition: null,
     isLoading: enabled && isLoading,
-    error: formatSocialQueryErrorMessage(error),
+    error: error ? ensureError(error).message : null,
     refetch: refetchPosition,
   };
 };

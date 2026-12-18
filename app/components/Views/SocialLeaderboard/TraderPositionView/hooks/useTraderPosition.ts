@@ -7,7 +7,7 @@ import {
   useSocialScope,
   type Position,
 } from '#app/core/Social';
-import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
+import { ensureError } from '#app/util/errorUtils';
 
 export interface UseTraderPositionResult {
   position: Position | undefined;
@@ -52,8 +52,11 @@ export const useTraderPosition = (
         : undefined,
     isLoading: canFetch && enabled && isLoading,
     error: canFetch
-      ? (formatSocialQueryErrorMessage(error) ??
-        (data === null ? POSITION_NOT_FOUND : null))
+      ? error
+        ? ensureError(error).message
+        : data === null
+          ? POSITION_NOT_FOUND
+          : null
       : null,
     refetch: refetchPosition,
   };
