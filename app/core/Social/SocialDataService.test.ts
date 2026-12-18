@@ -16,16 +16,18 @@ describe('SocialDataService HTTP', () => {
   let service: ReturnType<typeof buildTestService>['service'];
   let request: ReturnType<typeof buildTestService>['request'];
   let getBearerToken: ReturnType<typeof buildTestService>['getBearerToken'];
-  let onAttempt: ReturnType<typeof buildTestService>['onAttempt'];
+
   beforeEach(() => {
     jest.useFakeTimers();
-    ({ service, request, getBearerToken, onAttempt } = buildTestService());
+    ({ service, request, getBearerToken } = buildTestService());
   });
+
   afterEach(() => {
     service.destroy();
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
+
   it.each([200, 201])(
     'encodes and decodes a copy intent with HTTP %i',
     async (status) => {
@@ -52,24 +54,11 @@ describe('SocialDataService HTTP', () => {
           }),
         }),
       );
-      expect(onAttempt.mock.calls).toEqual([
-        [
-          {
-            operation: 'createCopyTradeIntent',
-            outcome: 'success',
-            durationMs: 0,
-            httpStatus: status,
-          },
-        ],
-      ]);
     },
   );
 
-  it('accepts bodyless 204 responses even if reporting fails', async () => {
+  it('accepts bodyless 204 responses', async () => {
     request.mockResolvedValue(new Response(null, { status: 204 }));
-    onAttempt.mockImplementation(() => {
-      throw new Error('Reporting unavailable');
-    });
 
     const result = service.refreshNotificationPreferencesCache(viewer);
 
@@ -91,12 +80,8 @@ describe('SocialDataService HTTP', () => {
       await expect(result).rejects.toMatchObject({
         kind: 'auth',
         dispatched: false,
-        socialAttempt: true,
       });
       expect(request).not.toHaveBeenCalled();
-      expect(onAttempt.mock.calls).toEqual([
-        [{ operation: 'createSwapComment', outcome: 'auth', durationMs: 0 }],
-      ]);
     },
   );
 
@@ -115,6 +100,20 @@ describe('SocialDataService HTTP', () => {
     });
   });
 
+  it('skips bearer lookup for explicitly anonymous holder reads', async () => {
+    request.mockResolvedValue(new Response(JSON.stringify({ items: [] })));
+
+    await service.fetchTokenHoldersPage(viewer, {
+      assetId: 'chain/asset',
+      anonymous: true,
+    });
+
+    expect(getBearerToken).not.toHaveBeenCalled();
+    expect(request.mock.calls[0][1]?.headers).toEqual({
+      Accept: 'application/json',
+    });
+  });
+
   it('retains HTTP status without reading or exposing the error response', async () => {
     const response = new Response(
       JSON.stringify(createErrorResponse('private details')),
@@ -127,20 +126,9 @@ describe('SocialDataService HTTP', () => {
     await expect(result).rejects.toBeInstanceOf(HttpError);
     await expect(result).rejects.toMatchObject({
       httpStatus: 409,
-      socialAttempt: true,
     });
     expect(response.bodyUsed).toBe(false);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(onAttempt.mock.calls).toEqual([
-      [
-        {
-          operation: 'fetchFeed',
-          outcome: 'http',
-          durationMs: 0,
-          httpStatus: 409,
-        },
-      ],
-    ]);
   });
 
   it('lets the position endpoint interpret 404 as an absent position', async () => {
@@ -149,6 +137,21 @@ describe('SocialDataService HTTP', () => {
     const result = await service.fetchPositionById(viewer, lookup);
 
     expect(result).toBeNull();
+  });
+
+  it('distinguishes a serialization failure from an unconfirmed write', async () => {
+    const body = {
+      ...comment,
+      toJSON: () => {
+        throw new Error('private draft');
+      },
+    };
+
+    const result = service.createSwapComment(viewer, body);
+
+    await expect(result).rejects.toMatchObject({ dispatched: false });
+    await expect(result).rejects.not.toThrow(/private/u);
+    expect(request).not.toHaveBeenCalled();
   });
 
   it.each(['transport', 'decode'])(
@@ -166,44 +169,28 @@ describe('SocialDataService HTTP', () => {
       await expect(result).rejects.toMatchObject({
         kind,
         dispatched: true,
-        socialAttempt: true,
       });
       await expect(result).rejects.not.toThrow(/private/u);
       expect(request).toHaveBeenCalledTimes(1);
-      expect(onAttempt.mock.calls).toEqual([
-        [
-          {
-            operation: 'createSwapComment',
-            outcome: kind,
-            durationMs: 0,
-            ...(kind === 'decode' && { httpStatus: 200 }),
-          },
-        ],
-      ]);
     },
   );
 
-  it.each(['timeout', 'cancellation'])(
-    'prevents late dispatch after %s during auth',
-    async (kind) => {
-      const token = createDeferredPromise<string>();
-      getBearerToken.mockReturnValue(token.promise);
+  it('prevents late dispatch when a viewer retires during authentication', async () => {
+    const token = createDeferredPromise<string>();
+    getBearerToken.mockReturnValueOnce(token.promise);
 
-      const result = service.createSwapComment(viewer, comment);
-      await jest.advanceTimersByTimeAsync(0);
-      if (kind === 'timeout') {
-        jest.advanceTimersByTime(15000);
-      } else {
-        service.clearViewer();
-      }
-      await expect(result).rejects.toMatchObject({ kind, dispatched: false });
-      token.resolve('too late');
-      await jest.advanceTimersByTimeAsync(0);
-      expect(request).not.toHaveBeenCalled();
-      expect(onAttempt).toHaveBeenCalledTimes(1);
-      expect(onAttempt.mock.calls[0][0].outcome).toBe(kind);
-    },
-  );
+    const result = service.createSwapComment(viewer, comment);
+    await jest.advanceTimersByTimeAsync(0);
+    service.clearViewer();
+    token.resolve('too late');
+
+    await expect(result).rejects.toMatchObject({
+      kind: 'cancellation',
+      dispatched: false,
+    });
+    expect(getBearerToken).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalled();
+  });
 
   it('rejects a retired viewer before starting auth', async () => {
     const retired = { ...viewer, generation: 0 };
@@ -216,38 +203,39 @@ describe('SocialDataService HTTP', () => {
     });
     expect(getBearerToken).not.toHaveBeenCalled();
   });
-  it.each(['fetch', 'json'])(
-    'marks a comment as dispatched when %s stalls past the deadline',
-    async (stage) => {
-      if (stage === 'fetch') {
-        request.mockReturnValue(createDeferredPromise<Response>().promise);
-      } else {
-        const response = new Response();
-        jest
-          .spyOn(response, 'json')
-          .mockReturnValue(createDeferredPromise().promise);
-        request.mockResolvedValue(response);
-      }
 
-      const result = service.createSwapComment(viewer, comment);
-      await jest.advanceTimersByTimeAsync(0);
-      jest.advanceTimersByTime(15000);
+  it('aborts an in-flight write on viewer retirement without replay', async () => {
+    const pending = createDeferredPromise<Response>();
+    request.mockReturnValueOnce(pending.promise);
 
-      await expect(result).rejects.toMatchObject({
-        kind: 'timeout',
-        dispatched: true,
-      });
-      expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
-      expect(onAttempt.mock.calls).toEqual([
-        [
-          {
-            operation: 'createSwapComment',
-            outcome: 'timeout',
-            durationMs: 15000,
-            ...(stage === 'json' && { httpStatus: 200 }),
-          },
-        ],
-      ]);
-    },
-  );
+    const result = service.createSwapComment(viewer, comment);
+    await jest.advanceTimersByTimeAsync(0);
+    service.clearViewer();
+    pending.reject(new Error('aborted'));
+
+    await expect(result).rejects.toMatchObject({
+      kind: 'cancellation',
+      dispatched: true,
+    });
+    expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards a write response that finishes decoding after sign-out', async () => {
+    const body = createDeferredPromise<unknown>();
+    const response = new Response();
+    jest.spyOn(response, 'json').mockReturnValue(body.promise);
+    request.mockResolvedValueOnce(response);
+
+    const result = service.createSwapComment(viewer, comment);
+    await jest.advanceTimersByTimeAsync(0);
+    service.clearViewer();
+    body.resolve({ uid: 'previous-viewer' });
+
+    await expect(result).rejects.toMatchObject({
+      kind: 'cancellation',
+      dispatched: true,
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
 });

@@ -4,10 +4,11 @@ import {
   handleWhen,
   type DataServiceActions,
   type DataServiceEvents,
+  type QueryKey,
 } from '@metamask/base-data-service';
 import type { Messenger } from '@metamask/messenger';
 import type { AuthenticationController } from '@metamask/profile-sync-controller';
-import { createDeferredPromise, type Json } from '@metamask/utils';
+import type { Json } from '@metamask/utils';
 import { QueryCache } from '@tanstack/query-core';
 import { SocialApiError, SocialHttpError } from './errors';
 import type {
@@ -64,7 +65,6 @@ import type {
 import { cachePolicy } from './queries/cachePolicy';
 import {
   SOCIAL_DATA_SERVICE_NAME,
-  SOCIAL_REQUEST_TIMEOUT_MS,
   socialReads,
   socialQueryKey,
   type SocialRead,
@@ -72,7 +72,6 @@ import {
 } from './queries/socialQuery';
 import type { SocialScope } from './session';
 
-const READ_BACKOFF_MS = 1_000;
 const commands = [
   'reactToComment',
   'removeCommentReaction',
@@ -103,26 +102,17 @@ export type SocialDataServiceMessenger = Messenger<
   SocialDataServiceEvents
 >;
 
-export interface SocialAttempt {
-  operation: string;
-  durationMs: number;
-  outcome: 'success' | 'http' | SocialApiError['kind'];
-  httpStatus?: number;
-  retry?: true;
-}
-
 interface ServiceOptions {
   messenger: SocialDataServiceMessenger;
   baseUrl: string;
   getScope: () => SocialScope;
   fetch?: typeof fetch;
-  onAttempt?: (attempt: SocialAttempt) => void;
 }
+
 interface RequestOptions {
   signal: AbortSignal;
-  deadline: number;
   auth?: 'none' | 'optional' | 'required';
-  method?: 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   response?: 'void';
 }
@@ -145,7 +135,19 @@ function withQuery(path: string, query: Record<string, QueryValue>): string {
   return encoded ? `${path}?${encoded}` : path;
 }
 
-function validatePnl(pnl: OpenPositionPnl | null): OpenPositionPnl {
+function absentOn(...statuses: number[]): (error: unknown) => null {
+  return (error: unknown): null => {
+    if (
+      error instanceof SocialHttpError &&
+      statuses.includes(error.httpStatus)
+    ) {
+      return null;
+    }
+    throw error;
+  };
+}
+
+function validatePnl(pnl: OpenPositionPnl & Json): OpenPositionPnl & Json {
   if (
     (pnl?.pnlStatus !== 'ready' && pnl?.pnlStatus !== 'in-progress') ||
     typeof pnl.isOpen !== 'boolean' ||
@@ -165,9 +167,7 @@ function validatePnl(pnl: OpenPositionPnl | null): OpenPositionPnl {
   return pnl;
 }
 
-const isTransient = (
-  error: unknown,
-): error is SocialApiError | SocialHttpError =>
+const isTransient = (error: unknown): boolean =>
   (error instanceof SocialApiError && error.kind === 'transport') ||
   (error instanceof SocialHttpError &&
     [500, 502, 503, 504].includes(error.httpStatus));
@@ -180,7 +180,6 @@ export class SocialDataService extends BaseDataService<
   readonly #baseUrl: string;
   readonly #fetch: typeof fetch;
   readonly #getScope: ServiceOptions['getScope'];
-  readonly #onAttempt: ServiceOptions['onAttempt'];
   readonly #cache: QueryCache;
   #writes = new AbortController();
 
@@ -189,7 +188,6 @@ export class SocialDataService extends BaseDataService<
     baseUrl,
     getScope,
     fetch: fetchResponse = globalThis.fetch,
-    onAttempt,
   }: ServiceOptions) {
     const queryCache = new QueryCache();
     super({
@@ -205,18 +203,14 @@ export class SocialDataService extends BaseDataService<
       policyOptions: {
         maxRetries: 1,
         // Avoid the default 30-minute lockout on a mobile network change (TSA-1552).
-        circuitBreakDuration: SOCIAL_REQUEST_TIMEOUT_MS,
-        backoff: new ConstantBackoff(READ_BACKOFF_MS),
-        retryFilterPolicy: handleWhen(
-          (error) =>
-            isTransient(error) && Date.now() + READ_BACKOFF_MS < error.deadline,
-        ),
+        circuitBreakDuration: 15_000,
+        backoff: new ConstantBackoff(1_000),
+        retryFilterPolicy: handleWhen(isTransient),
         isServiceFailure: isTransient,
       },
     });
     this.#baseUrl = baseUrl.replace(/\/+$/u, '');
     this.#fetch = fetchResponse;
-    this.#onAttempt = onAttempt;
     this.#getScope = getScope;
     this.#cache = queryCache;
     messenger.registerMethodActionHandlers(this, [
@@ -246,13 +240,15 @@ export class SocialDataService extends BaseDataService<
     viewer: SocialViewer,
     input: FetchPositionByIdOptions,
   ): Promise<Position | null> {
-    return this.#read<Position | null>(
-      'fetchPositionById',
-      viewer,
-      input,
-      `/api/v1/traders/position/${encodeURIComponent(input.positionId)}`,
-      { absent: { statuses: [404], value: null } },
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchPositionById', viewer, input),
+      ...cachePolicy.position,
+      queryFn: async ({ signal }) =>
+        this.#request<Position>(
+          `/api/v1/traders/position/${encodeURIComponent(input.positionId)}`,
+          { signal },
+        ).catch(absentOn(404)),
+    });
   }
 
   async fetchOpenPositionForAsset(
@@ -260,13 +256,17 @@ export class SocialDataService extends BaseDataService<
     input: FetchOpenPositionForAssetOptions,
   ): Promise<OpenPositionPnl | null> {
     const { walletAddress, assetId } = input;
-    return this.#read<OpenPositionPnl | null>(
-      'fetchOpenPositionForAsset',
-      viewer,
-      input,
-      `/api/v2/traders/${encodeURIComponent(walletAddress)}/${encodeURIComponent(assetId)}/open`,
-      { absent: { statuses: [403, 404], value: null }, validate: validatePnl },
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchOpenPositionForAsset', viewer, input),
+      ...cachePolicy.position,
+      queryFn: async ({ signal }) =>
+        this.#request<OpenPositionPnl>(
+          `/api/v2/traders/${encodeURIComponent(walletAddress)}/${encodeURIComponent(assetId)}/open`,
+          { signal },
+        )
+          .then(validatePnl)
+          .catch(absentOn(403, 404)),
+    });
   }
 
   async fetchOpenPositions(
@@ -274,15 +274,18 @@ export class SocialDataService extends BaseDataService<
     input: FetchPositionsOptions,
   ): Promise<PositionsResponse> {
     const { addressOrId, chain, limit, page } = input;
-    return this.#read(
-      'fetchOpenPositions',
-      viewer,
-      input,
-      withQuery(
-        `/api/v2/traders/${encodeURIComponent(addressOrId)}/positions/open`,
-        { chain, limit, page },
-      ),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchOpenPositions', viewer, input),
+      ...cachePolicy.openPositions,
+      queryFn: async ({ signal }) =>
+        this.#request<PositionsResponse>(
+          withQuery(
+            `/api/v2/traders/${encodeURIComponent(addressOrId)}/positions/open`,
+            { chain, limit, page },
+          ),
+          { signal },
+        ),
+    });
   }
 
   async fetchClosedPositions(
@@ -290,67 +293,63 @@ export class SocialDataService extends BaseDataService<
     input: FetchPositionsOptions,
   ): Promise<PositionsResponse> {
     const { addressOrId, chain, sort, limit, page } = input;
-    return this.#read(
-      'fetchClosedPositions',
-      viewer,
-      input,
-      withQuery(
-        `/api/v1/traders/${encodeURIComponent(addressOrId)}/positions/closed`,
-        { chain, sort, limit, page },
-      ),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchClosedPositions', viewer, input),
+      ...cachePolicy.closedPositions,
+      queryFn: async ({ signal }) =>
+        this.#request<PositionsResponse>(
+          withQuery(
+            `/api/v1/traders/${encodeURIComponent(addressOrId)}/positions/closed`,
+            { chain, sort, limit, page },
+          ),
+          { signal },
+        ),
+    });
   }
 
   async fetchTokenHoldersPage(
     viewer: SocialViewer,
     input: FetchTokenPositionsOptions & { anonymous?: boolean },
   ): Promise<LargestPositionsResponse> {
-    return this.#ranking(
-      'fetchTokenHoldersPage',
-      viewer,
-      input,
-      input.anonymous ? 'none' : 'optional',
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey(
+        'fetchTokenHoldersPage',
+        viewer,
+        input,
+        input.anonymous,
+      ),
+      ...cachePolicy.holders,
+      queryFn: async ({ signal }) =>
+        this.#ranking(input, signal, input.anonymous ? 'none' : 'optional'),
+    });
   }
 
   async fetchFollowingTokenPositions(
     viewer: SocialViewer,
     input: FetchTokenPositionsOptions,
   ): Promise<LargestPositionsResponse> {
-    return this.#ranking(
-      'fetchFollowingTokenPositions',
-      viewer,
-      input,
-      'required',
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchFollowingTokenPositions', viewer, input),
+      ...cachePolicy.markers,
+      queryFn: async ({ signal }) => this.#ranking(input, signal, 'required'),
+    });
   }
 
   async #ranking(
-    method: 'fetchTokenHoldersPage' | 'fetchFollowingTokenPositions',
-    viewer: SocialViewer,
-    input: FetchTokenPositionsOptions,
-    auth: RequestOptions['auth'],
-  ): Promise<LargestPositionsResponse> {
-    const followed = method === 'fetchFollowingTokenPositions';
-    const { assetId, page } = input;
+    { assetId, page }: FetchTokenPositionsOptions,
+    signal: AbortSignal,
+    auth: 'required' | 'optional' | 'none',
+  ): Promise<LargestPositionsResponse & Json> {
+    const followed = auth === 'required';
     const path = `/api/v1/positions/${encodeURIComponent(assetId)}${followed ? '/followed-by-me' : ''}`;
-    return this.#read<LargestPositionsResponse>(
-      method,
-      viewer,
-      input,
+    const result = await this.#request<LargestPositionsResponse>(
       withQuery(path, { page: page && page > 1 ? page : undefined }),
-      {
-        auth,
-        absent: {
-          statuses: followed ? [400, 404] : [404],
-          value: { items: [], pagination: { hasMore: false } },
-        },
-        validate: (result) => ({
-          items: Array.isArray(result?.items) ? result.items : [],
-          pagination: result?.pagination ?? { hasMore: false },
-        }),
-      },
-    );
+      { signal, auth },
+    ).catch(followed ? absentOn(400, 404) : absentOn(404));
+    return {
+      items: Array.isArray(result?.items) ? result.items : [],
+      pagination: result?.pagination ?? { hasMore: false },
+    } as LargestPositionsResponse & Json;
   }
 
   async fetchLeaderboard(
@@ -358,24 +357,30 @@ export class SocialDataService extends BaseDataService<
     input: FetchLeaderboardOptions,
   ): Promise<LeaderboardResponse> {
     const { sort, chains, limit } = input;
-    return this.#read(
-      'fetchLeaderboard',
-      viewer,
-      input,
-      withQuery('/api/v1/leaderboard', { sort, chains, limit }),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchLeaderboard', viewer, input),
+      ...cachePolicy.leaderboard,
+      queryFn: async ({ signal }) =>
+        this.#request<LeaderboardResponse>(
+          withQuery('/api/v1/leaderboard', { sort, chains, limit }),
+          { signal },
+        ),
+    });
   }
 
   async fetchTraderProfile(
     viewer: SocialViewer,
     input: FetchTraderProfileOptions,
   ): Promise<TraderProfileResponse> {
-    return this.#read(
-      'fetchTraderProfile',
-      viewer,
-      input,
-      `/api/v1/traders/${encodeURIComponent(input.addressOrId)}/profile`,
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchTraderProfile', viewer, input),
+      ...cachePolicy.traderProfile,
+      queryFn: async ({ signal }) =>
+        this.#request<TraderProfileResponse>(
+          `/api/v1/traders/${encodeURIComponent(input.addressOrId)}/profile`,
+          { signal },
+        ),
+    });
   }
 
   async fetchFeed(
@@ -392,22 +397,25 @@ export class SocialDataService extends BaseDataService<
       olderThan,
       newerThan,
     } = input;
-    return this.#read(
-      'fetchFeed',
-      viewer,
-      input,
-      withQuery('/api/v1/feed', {
-        scope,
-        chains,
-        assetIds,
-        profileId,
-        // Trending rejects explicit false.
-        commentedOnly: commentedOnly ? true : undefined,
-        limit,
-        olderThan,
-        newerThan,
-      }),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchFeed', viewer, input),
+      ...cachePolicy.feed,
+      queryFn: async ({ signal }) =>
+        this.#request<FeedResponse>(
+          withQuery('/api/v1/feed', {
+            scope,
+            chains,
+            assetIds,
+            profileId,
+            // Trending rejects explicit false.
+            commentedOnly: commentedOnly ? true : undefined,
+            limit,
+            olderThan,
+            newerThan,
+          }),
+          { signal },
+        ),
+    });
   }
 
   async fetchTraderFeed(
@@ -415,17 +423,20 @@ export class SocialDataService extends BaseDataService<
     input: FetchTraderFeedOptions,
   ): Promise<FeedResponse> {
     const { addressOrId, commentedOnly, limit, olderThan, newerThan } = input;
-    return this.#read(
-      'fetchTraderFeed',
-      viewer,
-      input,
-      withQuery(`/api/v1/traders/${encodeURIComponent(addressOrId)}/feed`, {
-        commentedOnly: commentedOnly ? true : undefined,
-        limit,
-        olderThan,
-        newerThan,
-      }),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchTraderFeed', viewer, input),
+      ...cachePolicy.feed,
+      queryFn: async ({ signal }) =>
+        this.#request<FeedResponse>(
+          withQuery(`/api/v1/traders/${encodeURIComponent(addressOrId)}/feed`, {
+            commentedOnly: commentedOnly ? true : undefined,
+            limit,
+            olderThan,
+            newerThan,
+          }),
+          { signal },
+        ),
+    });
   }
 
   async fetchTokenFeed(
@@ -434,160 +445,204 @@ export class SocialDataService extends BaseDataService<
   ): Promise<FeedResponse> {
     const { chain, contractAddress, status, limit, olderThan, newerThan } =
       input;
-    return this.#read(
-      'fetchTokenFeed',
-      viewer,
-      input,
-      withQuery(
-        `/api/v1/tokens/${encodeURIComponent(chain)}/${encodeURIComponent(contractAddress)}/feed`,
-        { status, limit, olderThan, newerThan },
-      ),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchTokenFeed', viewer, input),
+      ...cachePolicy.feed,
+      queryFn: async ({ signal }) =>
+        this.#request<FeedResponse>(
+          withQuery(
+            `/api/v1/tokens/${encodeURIComponent(chain)}/${encodeURIComponent(contractAddress)}/feed`,
+            { status, limit, olderThan, newerThan },
+          ),
+          { signal },
+        ),
+    });
   }
 
   async fetchFeedItemByCommentId(
     viewer: SocialViewer,
     input: FetchFeedItemByCommentIdOptions,
   ): Promise<FeedItem> {
-    return this.#read(
-      'fetchFeedItemByCommentId',
-      viewer,
-      input,
-      `/api/v1/feed/items/by-comment/${encodeURIComponent(input.commentId)}`,
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchFeedItemByCommentId', viewer, input),
+      ...cachePolicy.sharedPost,
+      queryFn: async ({ signal }) =>
+        this.#request<FeedItem>(
+          `/api/v1/feed/items/by-comment/${encodeURIComponent(input.commentId)}`,
+          { signal },
+        ),
+    });
   }
 
   async fetchFollowing(viewer: SocialViewer): Promise<FollowingResponse> {
-    return this.#read(
-      'fetchFollowing',
-      viewer,
-      undefined,
-      '/api/v1/users/me/following',
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchFollowing', viewer),
+      ...cachePolicy.following,
+      queryFn: async ({ signal }) =>
+        this.#request<FollowingResponse>('/api/v1/users/me/following', {
+          signal,
+        }),
+    });
   }
 
   async fetchMyFollowers(viewer: SocialViewer): Promise<FollowersResponse> {
-    return this.#read(
-      'fetchMyFollowers',
-      viewer,
-      undefined,
-      '/api/v1/users/me/followers',
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchMyFollowers', viewer),
+      ...cachePolicy.followers,
+      queryFn: async ({ signal }) =>
+        this.#request<FollowersResponse>('/api/v1/users/me/followers', {
+          signal,
+        }),
+    });
   }
 
   async fetchFollowers(
     viewer: SocialViewer,
     input: FetchFollowersOptions,
   ): Promise<FollowersResponse> {
-    return this.#read(
-      'fetchFollowers',
-      viewer,
-      input,
-      withQuery(
-        `/api/v1/traders/${encodeURIComponent(input.addressOrId)}/followers`,
-        { mutuals: input.mutuals ? true : undefined },
-      ),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchFollowers', viewer, input),
+      ...cachePolicy.followers,
+      queryFn: async ({ signal }) =>
+        this.#request<FollowersResponse>(
+          withQuery(
+            `/api/v1/traders/${encodeURIComponent(input.addressOrId)}/followers`,
+            { mutuals: input.mutuals ? true : undefined },
+          ),
+          { signal },
+        ),
+    });
   }
 
   async fetchTraderFollowing(
     viewer: SocialViewer,
     input: FetchTraderFollowingOptions,
   ): Promise<FollowingResponse> {
-    return this.#read(
-      'fetchTraderFollowing',
-      viewer,
-      input,
-      `/api/v1/traders/${encodeURIComponent(input.addressOrId)}/following`,
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchTraderFollowing', viewer, input),
+      ...cachePolicy.following,
+      queryFn: async ({ signal }) =>
+        this.#request<FollowingResponse>(
+          `/api/v1/traders/${encodeURIComponent(input.addressOrId)}/following`,
+          { signal },
+        ),
+    });
   }
 
   async fetchBlockedProfiles(
     viewer: SocialViewer,
     input: FetchBlockedListOptions,
   ): Promise<BlockedProfilesResponse> {
-    return this.#read(
-      'fetchBlockedProfiles',
-      viewer,
-      input,
-      withQuery('/api/v1/moderation/blocks/profiles', { cursor: input.cursor }),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchBlockedProfiles', viewer, input),
+      ...cachePolicy.moderation,
+      queryFn: async ({ signal }) =>
+        this.#request<BlockedProfilesResponse>(
+          withQuery('/api/v1/moderation/blocks/profiles', {
+            cursor: input.cursor,
+          }),
+          { signal },
+        ),
+    });
   }
 
   async fetchBlockedContent(
     viewer: SocialViewer,
     input: FetchBlockedListOptions,
   ): Promise<BlockedContentResponse> {
-    return this.#read(
-      'fetchBlockedContent',
-      viewer,
-      input,
-      withQuery('/api/v1/moderation/blocks/content', { cursor: input.cursor }),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchBlockedContent', viewer, input),
+      ...cachePolicy.moderation,
+      queryFn: async ({ signal }) =>
+        this.#request<BlockedContentResponse>(
+          withQuery('/api/v1/moderation/blocks/content', {
+            cursor: input.cursor,
+          }),
+          { signal },
+        ),
+    });
   }
 
   async fetchModerationStatus(
     viewer: SocialViewer,
   ): Promise<ModerationStatusResponse> {
-    return this.#read(
-      'fetchModerationStatus',
-      viewer,
-      undefined,
-      '/api/v1/moderation/status',
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchModerationStatus', viewer),
+      ...cachePolicy.moderation,
+      queryFn: async ({ signal }) =>
+        this.#request<ModerationStatusResponse>('/api/v1/moderation/status', {
+          signal,
+        }),
+    });
   }
 
   async fetchQuoteTokens(viewer: SocialViewer): Promise<QuoteTokensResponse> {
-    return this.#read(
-      'fetchQuoteTokens',
-      viewer,
-      undefined,
-      '/api/v1/tokens/quote-tokens',
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchQuoteTokens', viewer),
+      ...cachePolicy.quoteTokens,
+      queryFn: async ({ signal }) =>
+        this.#request<QuoteTokensResponse>('/api/v1/tokens/quote-tokens', {
+          signal,
+        }),
+    });
   }
 
   async fetchSupportedNetworks(
     viewer: SocialViewer,
   ): Promise<SupportedNetworksResponse> {
-    return this.#read(
-      'fetchSupportedNetworks',
-      viewer,
-      undefined,
-      '/api/v1/supportedNetworks',
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchSupportedNetworks', viewer),
+      ...cachePolicy.supportedNetworks,
+      queryFn: async ({ signal }) =>
+        this.#request<SupportedNetworksResponse>('/api/v1/supportedNetworks', {
+          signal,
+        }),
+    });
   }
 
   async fetchTrendingGifs(
     viewer: SocialViewer,
     input: GifQueryParams,
   ): Promise<GifPageResponse> {
-    return this.#read(
-      'fetchTrendingGifs',
-      viewer,
-      input,
-      withQuery('/api/v1/gifs/trending', input),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('fetchTrendingGifs', viewer, input),
+      ...cachePolicy.gifs,
+      queryFn: async ({ signal }) =>
+        this.#request<GifPageResponse>(
+          withQuery('/api/v1/gifs/trending', input),
+          { signal },
+        ),
+    });
   }
 
   async searchGifs(
     viewer: SocialViewer,
     input: GifQueryParams,
   ): Promise<GifPageResponse> {
-    return this.#read(
-      'searchGifs',
-      viewer,
-      input,
-      withQuery('/api/v1/gifs/search', input),
-    );
+    return this.fetchQuery({
+      queryKey: this.#queryKey('searchGifs', viewer, input),
+      ...cachePolicy.gifs,
+      queryFn: async ({ signal }) =>
+        this.#request<GifPageResponse>(
+          withQuery('/api/v1/gifs/search', input),
+          { signal },
+        ),
+    });
   }
 
   async follow(
     viewer: SocialViewer,
     { targets }: FollowOptions,
   ): Promise<FollowResponse> {
-    return this.#write('follow', viewer, '/api/v1/users/me/follows', {
-      method: 'PUT',
-      body: { targets },
+    const signal = this.#writeSignal(viewer);
+    return this.executeMutation({
+      mutationKey: [`${this.name}:follow`],
+      mutationFn: async () =>
+        this.#request<FollowResponse>('/api/v1/users/me/follows', {
+          signal,
+          method: 'PUT',
+          body: { targets },
+        }),
     });
   }
 
@@ -595,30 +650,43 @@ export class SocialDataService extends BaseDataService<
     viewer: SocialViewer,
     { targets }: UnfollowOptions,
   ): Promise<UnfollowResponse> {
-    return this.#write(
-      'unfollow',
-      viewer,
-      withQuery('/api/v1/users/me/follows', { targets }),
-      { method: 'DELETE' },
-    );
+    const signal = this.#writeSignal(viewer);
+    return this.executeMutation({
+      mutationKey: [`${this.name}:unfollow`],
+      mutationFn: async () =>
+        this.#request<UnfollowResponse>(
+          withQuery('/api/v1/users/me/follows', { targets }),
+          { signal, method: 'DELETE' },
+        ),
+    });
   }
 
   async refreshNotificationPreferencesCache(
     viewer: SocialViewer,
   ): Promise<void> {
-    return this.#write(
-      'refreshNotificationPreferencesCache',
-      viewer,
-      '/api/v1/notifications/preferences/cache-refresh',
-      { method: 'POST', response: 'void' },
-    );
+    const signal = this.#writeSignal(viewer);
+    await this.executeMutation({
+      mutationKey: [`${this.name}:refreshNotificationPreferencesCache`],
+      mutationFn: async () =>
+        this.#request<null>('/api/v1/notifications/preferences/cache-refresh', {
+          signal,
+          method: 'POST',
+          response: 'void',
+        }),
+    });
   }
 
   async block(viewer: SocialViewer, body: BlockOptions): Promise<void> {
-    return this.#write('block', viewer, '/api/v1/moderation/block', {
-      method: 'PUT',
-      body,
-      response: 'void',
+    const signal = this.#writeSignal(viewer);
+    await this.executeMutation({
+      mutationKey: [`${this.name}:block`],
+      mutationFn: async () =>
+        this.#request<null>('/api/v1/moderation/block', {
+          signal,
+          method: 'PUT',
+          body,
+          response: 'void',
+        }),
     });
   }
 
@@ -626,45 +694,60 @@ export class SocialDataService extends BaseDataService<
     viewer: SocialViewer,
     { profileId }: UnblockProfileOptions,
   ): Promise<void> {
-    return this.#write(
-      'unblockProfile',
-      viewer,
-      `/api/v1/moderation/blocks/profiles/${encodeURIComponent(profileId)}`,
-      { method: 'DELETE', response: 'void' },
-    );
+    const signal = this.#writeSignal(viewer);
+    await this.executeMutation({
+      mutationKey: [`${this.name}:unblockProfile`],
+      mutationFn: async () =>
+        this.#request<null>(
+          `/api/v1/moderation/blocks/profiles/${encodeURIComponent(profileId)}`,
+          { signal, method: 'DELETE', response: 'void' },
+        ),
+    });
   }
 
   async reactToComment(
     viewer: SocialViewer,
     { commentId, emotion }: ReactToCommentOptions,
   ): Promise<CommentEngagement> {
-    return this.#write(
-      'reactToComment',
-      viewer,
-      `/api/v1/swap-comment/${encodeURIComponent(commentId)}/reaction`,
-      { method: 'PUT', body: { emotion } },
-    );
+    const signal = this.#writeSignal(viewer);
+    return this.executeMutation({
+      mutationKey: [`${this.name}:reactToComment`],
+      mutationFn: async () =>
+        this.#request<CommentEngagement>(
+          `/api/v1/swap-comment/${encodeURIComponent(commentId)}/reaction`,
+          { signal, method: 'PUT', body: { emotion } },
+        ),
+    });
   }
 
   async removeCommentReaction(
     viewer: SocialViewer,
     { commentId }: RemoveCommentReactionOptions,
   ): Promise<CommentEngagement> {
-    return this.#write(
-      'removeCommentReaction',
-      viewer,
-      `/api/v1/swap-comment/${encodeURIComponent(commentId)}/reaction`,
-      { method: 'DELETE' },
-    );
+    const signal = this.#writeSignal(viewer);
+    return this.executeMutation({
+      mutationKey: [`${this.name}:removeCommentReaction`],
+      mutationFn: async () =>
+        this.#request<CommentEngagement>(
+          `/api/v1/swap-comment/${encodeURIComponent(commentId)}/reaction`,
+          { signal, method: 'DELETE' },
+        ),
+    });
   }
 
   async createSwapComment(
     viewer: SocialViewer,
     body: CreateSwapCommentOptions,
   ): Promise<SwapCommentResponse> {
-    return this.#write('createSwapComment', viewer, '/api/v1/swap-comments', {
-      method: 'POST',
-      body,
+    const signal = this.#writeSignal(viewer);
+    return this.executeMutation({
+      mutationKey: [`${this.name}:createSwapComment`],
+      mutationFn: async () =>
+        this.#request<SwapCommentResponse>('/api/v1/swap-comments', {
+          signal,
+          method: 'POST',
+          body,
+        }),
     });
   }
 
@@ -672,36 +755,47 @@ export class SocialDataService extends BaseDataService<
     viewer: SocialViewer,
     { commentId, targetLanguage }: TranslateCommentOptions,
   ): Promise<CommentTranslation> {
-    return this.#write(
-      'translateComment',
-      viewer,
-      `/api/v1/swap-comment/${encodeURIComponent(commentId)}/translate`,
-      { method: 'POST', body: { targetLanguage } },
-    );
+    const signal = this.#writeSignal(viewer);
+    return this.executeMutation({
+      mutationKey: [`${this.name}:translateComment`],
+      mutationFn: async () =>
+        this.#request<CommentTranslation>(
+          `/api/v1/swap-comment/${encodeURIComponent(commentId)}/translate`,
+          { signal, method: 'POST', body: { targetLanguage } },
+        ),
+    });
   }
 
   async createCopyTradeIntent(
     viewer: SocialViewer,
     body: CreateCopyTradeIntentOptions,
   ): Promise<CopyTradeIntentResponse> {
-    return this.#write(
-      'createCopyTradeIntent',
-      viewer,
-      '/api/v1/copy-trade-intents',
-      { method: 'POST', body },
-    );
+    const signal = this.#writeSignal(viewer);
+    return this.executeMutation({
+      mutationKey: [`${this.name}:createCopyTradeIntent`],
+      mutationFn: async () =>
+        this.#request<CopyTradeIntentResponse>('/api/v1/copy-trade-intents', {
+          signal,
+          method: 'POST',
+          body,
+        }),
+    });
   }
 
   async submitSocialAppeal(
     viewer: SocialViewer,
     body: SocialAppealRequest,
   ): Promise<SocialAppealResponse> {
-    const result = await this.#write<SocialAppealResponse>(
-      'submitSocialAppeal',
-      viewer,
-      '/api/v1/appeal',
-      { method: 'POST', body },
-    );
+    const signal = this.#writeSignal(viewer);
+    const result = await this.executeMutation({
+      mutationKey: [`${this.name}:submitSocialAppeal`],
+      mutationFn: async () =>
+        this.#request<SocialAppealResponse>('/api/v1/appeal', {
+          signal,
+          method: 'POST',
+          body,
+        }),
+    });
     if (typeof result?.ticketId !== 'string' || !result.ticketId.trim()) {
       throw new TypeError('Missing Social appeal ticket ID');
     }
@@ -712,12 +806,16 @@ export class SocialDataService extends BaseDataService<
     viewer: SocialViewer,
     body: SocialOgImageRequest,
   ): Promise<string> {
-    const result = await this.#write<SocialOgImageResponse>(
-      'createSocialOgImage',
-      viewer,
-      '/api/v1/og-images',
-      { method: 'POST', body },
-    );
+    const signal = this.#writeSignal(viewer);
+    const result = await this.executeMutation({
+      mutationKey: [`${this.name}:createSocialOgImage`],
+      mutationFn: async () =>
+        this.#request<SocialOgImageResponse>('/api/v1/og-images', {
+          signal,
+          method: 'POST',
+          body,
+        }),
+    });
     const imageUrl = result?.imageUrl;
     try {
       if (
@@ -739,189 +837,100 @@ export class SocialDataService extends BaseDataService<
       viewer.generation !== scope.generation ||
       viewer.profileId !== scope.profileId
     ) {
-      throw new SocialApiError('cancellation', false, Date.now());
+      throw new SocialApiError('cancellation', false);
     }
   }
 
-  async #read<Result>(
+  // Check ownership before fetchQuery can return a cached response.
+  #queryKey(
     method: SocialRead,
     viewer: SocialViewer,
-    input: object | undefined,
-    path: string,
-    options: {
-      auth?: RequestOptions['auth'];
-      absent?: { statuses: number[]; value: Result };
-      validate?: (result: Result) => Result;
-    } = {},
-  ): Promise<Result> {
-    this.#assertViewer(viewer, options.auth === 'none');
-    const deadline = Date.now() + SOCIAL_REQUEST_TIMEOUT_MS;
-    let attempts = 0;
-    return this.fetchQuery({
-      queryKey: socialQueryKey(method, viewer, ...(input ? [input] : [])),
-      ...cachePolicy[socialReads[method]],
-      queryFn: async ({ signal }): Promise<Result & Json> => {
-        if (signal.aborted || Date.now() >= deadline) {
-          throw new SocialApiError(
-            signal.aborted ? 'cancellation' : 'timeout',
-            false,
-            deadline,
-          );
-        }
-        try {
-          const result = await this.#request<Result>(
-            method,
-            path,
-            { signal, deadline, auth: options.auth },
-            attempts++ > 0,
-          );
-          return (
-            options.validate ? options.validate(result) : result
-          ) as Result & Json;
-        } catch (error) {
-          if (
-            error instanceof SocialHttpError &&
-            options.absent?.statuses.includes(error.httpStatus)
-          ) {
-            return options.absent.value as Result & Json;
-          }
-          throw error;
-        }
-      },
-    });
+    input?: object,
+    anonymous = false,
+  ): QueryKey {
+    this.#assertViewer(viewer, anonymous);
+    return socialQueryKey(method, viewer, ...(input ? [input] : []));
   }
 
-  async #write<Result>(
-    operation: Command,
-    viewer: SocialViewer,
-    path: string,
-    options: Pick<RequestOptions, 'method' | 'body' | 'response'>,
-  ): Promise<Result> {
+  // Mutations do not receive a TanStack signal. Capture the viewer's signal before scheduling.
+  #writeSignal(viewer: SocialViewer): AbortSignal {
     this.#assertViewer(viewer);
-    const { signal } = this.#writes;
-    const deadline = Date.now() + SOCIAL_REQUEST_TIMEOUT_MS;
-    // A mutation key identifies the action, never a draft or other private body.
-    const result = await this.executeMutation({
-      mutationKey: [`${this.name}:${operation}`],
-      mutationFn: async () =>
-        this.#request<Result & Json>(operation, path, {
-          ...options,
-          deadline,
-          signal,
-        }),
-    });
-    return options.response === 'void' ? (undefined as Result) : result;
+    return this.#writes.signal;
   }
 
-  async #request<TResult>(
-    operation: Method,
+  async #request<T>(
     path: string,
-    options: RequestOptions,
-    retry = false,
-  ): Promise<TResult> {
-    const { signal, auth = 'required', method = 'GET', body } = options;
-    const start = Date.now();
-    const { deadline } = options;
-    const controller = new AbortController();
-    const interrupted = createDeferredPromise<never>();
-    let dispatched = false;
-    let httpStatus: number | undefined;
-    let outcome: SocialAttempt['outcome'] = 'success';
-
-    // Token providers and response readers need not honor an AbortSignal.
-    const stop = (): void => {
-      interrupted.reject(
-        new SocialApiError(
-          signal.aborted ? 'cancellation' : 'timeout',
-          dispatched,
-          deadline,
-        ),
-      );
-      controller.abort();
-    };
-    const timer = setTimeout(stop, deadline - start);
-    signal.addEventListener('abort', stop);
-
-    function checkBudget(): void {
-      if (signal.aborted) {
-        throw new SocialApiError('cancellation', dispatched, deadline);
+    {
+      signal,
+      auth = 'required',
+      method = 'GET',
+      body,
+      response,
+    }: RequestOptions,
+  ): Promise<T & Json> {
+    // The retry policy can resume after the query was cancelled during backoff.
+    if (signal.aborted) {
+      throw new SocialApiError('cancellation', false);
+    }
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (auth !== 'none') {
+      let token: string | null | undefined;
+      try {
+        token = await this.messenger.call(
+          'AuthenticationController:getBearerToken',
+        );
+      } catch {
+        // Only public holder reads can proceed without a bearer.
       }
-      if (controller.signal.aborted || Date.now() >= deadline) {
-        throw new SocialApiError('timeout', dispatched, deadline);
+      // Auth ignores AbortSignal and can complete after a viewer change.
+      if (signal.aborted) {
+        throw new SocialApiError('cancellation', false);
+      }
+      if (token?.trim()) {
+        headers.Authorization = `Bearer ${token}`;
+      } else if (auth === 'required') {
+        throw new SocialApiError('auth', false);
+      }
+    }
+    let payload: string | undefined;
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      try {
+        payload = JSON.stringify(body);
+      } catch {
+        throw new SocialApiError('encode', false);
       }
     }
 
-    const send = async (): Promise<TResult> => {
-      checkBudget();
-      const headers: Record<string, string> = { Accept: 'application/json' };
-      if (auth !== 'none') {
-        let token: string | null | undefined;
-        try {
-          token = await this.messenger.call(
-            'AuthenticationController:getBearerToken',
-          );
-        } catch {
-          // Only explicitly optional endpoints can continue without a token.
-        }
-        // An auth lookup can settle after the race has already ended.
-        checkBudget();
-        if (token?.trim()) {
-          headers.Authorization = `Bearer ${token}`;
-        } else if (auth === 'required') {
-          throw new SocialApiError('auth', false, deadline);
-        }
-      }
-
-      const payload = JSON.stringify(body);
-      if (payload !== undefined) {
-        headers['Content-Type'] = 'application/json';
-      }
-      checkBudget();
-      dispatched = true;
-      const response = await this.#fetch(`${this.#baseUrl}${path}`, {
+    let result: Response | undefined;
+    let data: T & Json;
+    try {
+      result = await this.#fetch(`${this.#baseUrl}${path}`, {
         method,
         headers,
         body: payload,
-        signal: controller.signal,
+        signal,
         credentials: 'omit',
         redirect: 'error',
       });
-      httpStatus = response.status;
-      checkBudget();
-      if (!response.ok) {
-        throw new SocialHttpError(response.status, deadline);
+      if (!result.ok) {
+        throw new SocialHttpError(result.status);
       }
-      if (options.response === 'void' || response.status === 204) {
-        return null as TResult;
-      }
-      return response.json() as Promise<TResult>;
-    };
-
-    try {
-      const result = await Promise.race([send(), interrupted.promise]);
-      checkBudget();
-      return result;
+      data =
+        response === 'void' || result.status === 204
+          ? null
+          : await result.json();
     } catch (error) {
-      if (error instanceof SocialHttpError || error instanceof SocialApiError) {
-        outcome = error.kind;
+      if (error instanceof SocialHttpError) {
         throw error;
       }
-      outcome = dispatched && httpStatus === undefined ? 'transport' : 'decode';
-      throw new SocialApiError(outcome, dispatched, deadline);
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', stop);
-      try {
-        this.#onAttempt?.({
-          operation,
-          durationMs: Math.max(0, Date.now() - start),
-          outcome,
-          ...(httpStatus !== undefined && { httpStatus }),
-          ...(retry && { retry: true }),
-        });
-      } catch {
-        // Reporting must never change the result of a request.
-      }
+      const kind = result ? 'decode' : 'transport';
+      throw new SocialApiError(signal.aborted ? 'cancellation' : kind, true);
     }
+    // A response reader may finish after the original viewer has signed out.
+    if (signal.aborted) {
+      throw new SocialApiError('cancellation', true);
+    }
+    return data;
   }
 }

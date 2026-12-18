@@ -26,12 +26,12 @@ See [AGENTS.md](AGENTS.md) for the coding checklist.
 
 ## Where code belongs
 
-- `SocialDataService.ts` implements the HTTP requests, including request-time
-  auth, cancellation, a 15-second deadline, one transient GET retry, circuit
-  breaking and never-retried commands. `fetchQuery` shares viewer-scoped results
-  in memory; `executeMutation` never reuses a command result. Keep URL encoding
-  and response validation in this file. Engine supplies the base URL, viewer,
-  Messenger and telemetry sink.
+- `SocialDataService.ts` calls `fetchQuery` for reads and `executeMutation` for
+  commands. `BaseDataService` handles caching, deduplication, one transient GET
+  retry and circuit breaking. Commands never retry. Pass the query's `signal`
+  directly to `fetch`; commands use the viewer's signal. Engine supplies the
+  base URL, viewer and Messenger. Keep auth, URL encoding and response validation
+  in the service.
 - `types/` contains request and response contracts grouped by domain.
   `errors.ts` defines sanitized errors and the predicates used to handle them.
 - `domain/` holds pure decisions: position attribution, address verification
@@ -45,7 +45,8 @@ See [AGENTS.md](AGENTS.md) for the coding checklist.
   deletion. `resolveSocialProfileId` is pure. Passive readers use the shared
   `useSocialProfileId` hook; only explicit onboarding or X actions may call
   `getSocialProfileId`, which can sign in and returns `undefined` on failure.
-- `telemetry/` records bounded request and query metadata. Do not pass raw
+- `telemetry/` records operation failures and query cache state, not individual
+  HTTP attempts. Do not pass raw
   errors, payloads, addresses or query keys to reporting sinks.
 - `testUtils/` exposes synthetic fixtures and test-only helpers. Keep
   behavioral tests next to their implementation.
@@ -61,8 +62,9 @@ presentation nor wallet reset is a dependency of this module.
 ## Example: position by ID
 
 Check the backend guard, DTO and serialized response. Implement the request in
-`SocialDataService` and register its [cache policy](queries/cachePolicy.ts) in
-`socialReads`. `fetchPositionById` encodes the ID and maps 404 to `null`
+`SocialDataService` and register the read in `socialReads`. Use the matching
+[cache policy](queries/cachePolicy.ts) in `fetchQuery`.
+`fetchPositionById` encodes the ID and maps 404 to `null`
 before caching. A shared post's 404 remains an error. Only explicitly public
 holder requests can omit authentication.
 

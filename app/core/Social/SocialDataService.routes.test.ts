@@ -281,8 +281,8 @@ describe('SocialDataService routes', () => {
     ],
   ])(
     'sends %s exactly once (case %#)',
-    async (...[operation, invoke, path, overrides]: RouteCase) => {
-      const { request, service, onAttempt } = harness;
+    async (...[, invoke, path, overrides]: RouteCase) => {
+      const { request, service } = harness;
       request.mockResolvedValueOnce(jsonResponse({}));
 
       const result = await invoke(service);
@@ -295,9 +295,6 @@ describe('SocialDataService routes', () => {
           method: overrides?.method ?? 'GET',
           body: JSON.stringify(overrides?.body),
         }),
-      );
-      expect(onAttempt).toHaveBeenCalledWith(
-        expect.objectContaining({ operation }),
       );
     },
   );

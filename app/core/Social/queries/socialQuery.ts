@@ -4,7 +4,6 @@ import type { SocialScope } from '../session';
 import { cachePolicy } from './cachePolicy';
 
 export const SOCIAL_DATA_SERVICE_NAME = 'SocialDataService';
-export const SOCIAL_REQUEST_TIMEOUT_MS = 15_000;
 
 /** Readiness gates execution but doesn't change ownership on lock/unlock. */
 export type SocialViewer = Pick<SocialScope, 'generation' | 'profileId'>;

@@ -20,14 +20,13 @@ describe('Social request policy', () => {
   let service: ReturnType<typeof buildTestService>['service'];
   let request: ReturnType<typeof buildTestService>['request'];
   let getBearerToken: ReturnType<typeof buildTestService>['getBearerToken'];
-  let onAttempt: ReturnType<typeof buildTestService>['onAttempt'];
   const options = socialQuery('fetchPositionById', viewer, lookup);
   let queryClient: ReturnType<typeof createUIQueryClient>;
 
   beforeEach(() => {
     jest.useFakeTimers();
     const harness = buildTestService();
-    ({ service, request, getBearerToken, onAttempt } = harness);
+    ({ service, request, getBearerToken } = harness);
     queryClient = createUIQueryClient(
       [SOCIAL_DATA_SERVICE_NAME] as const,
       harness.root,
@@ -60,7 +59,6 @@ describe('Social request policy', () => {
     expect(result).toEqual(position);
     expect(observer.getCurrentResult().data).toEqual(position);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(onAttempt).toHaveBeenCalledTimes(1);
   });
 
   it('backs off once for a network failure even with two retries configured globally', async () => {
@@ -73,7 +71,6 @@ describe('Social request policy', () => {
 
     await expect(result).resolves.toMatchObject({ kind: 'transport' });
     expect(request).toHaveBeenCalledTimes(2);
-    expect(onAttempt).toHaveBeenCalledTimes(2);
   });
 
   it.each([500, 502, 503, 504])(
@@ -87,16 +84,7 @@ describe('Social request policy', () => {
       await jest.advanceTimersByTimeAsync(1000);
 
       await expect(result).resolves.toEqual(position);
-      expect(onAttempt.mock.calls).toEqual([
-        [expect.objectContaining({ outcome: 'http', httpStatus: status })],
-        [
-          expect.objectContaining({
-            outcome: 'success',
-            httpStatus: 200,
-            retry: true,
-          }),
-        ],
-      ]);
+      expect(request).toHaveBeenCalledTimes(2);
     },
   );
 
@@ -122,72 +110,32 @@ describe('Social request policy', () => {
     expect(getBearerToken).toHaveBeenCalledTimes(1);
   });
 
-  it('charges auth, the first request and backoff against the retry deadline', async () => {
-    const token = createDeferredPromise<string>();
-    getBearerToken.mockReturnValueOnce(token.promise);
-    const first = createDeferredPromise<Response>();
+  it('uses a fresh bearer when the service retries a read', async () => {
+    getBearerToken
+      .mockResolvedValueOnce('first')
+      .mockResolvedValueOnce('second');
     request
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(createDeferredPromise<Response>().promise);
-
-    const result = queryClient.query(options).catch((error: unknown) => error);
-    await jest.advanceTimersByTimeAsync(3000);
-    token.resolve('viewer-token');
-    await jest.advanceTimersByTimeAsync(9000);
-    first.resolve(new Response(null, { status: 503 }));
-    await jest.advanceTimersByTimeAsync(2999);
-    expect(request.mock.calls[1][1]?.signal?.aborted).toBe(false);
-    await jest.advanceTimersByTimeAsync(1);
-
-    await expect(result).resolves.toMatchObject({
-      kind: 'timeout',
-      dispatched: true,
-    });
-    expect(request.mock.calls[1][1]?.signal?.aborted).toBe(true);
-    expect(onAttempt.mock.calls).toEqual([
-      [expect.objectContaining({ outcome: 'http', durationMs: 12_000 })],
-      [expect.objectContaining({ outcome: 'timeout', durationMs: 2000 })],
-    ]);
-  });
-
-  it('skips a retry when its backoff would exhaust the remaining time', async () => {
-    const first = createDeferredPromise<Response>();
-    request.mockReturnValue(first.promise);
-
-    const result = queryClient.query(options);
-    await jest.advanceTimersByTimeAsync(14_000);
-    first.resolve(new Response(null, { status: 503 }));
-
-    await expect(result).rejects.toMatchObject({ httpStatus: 503 });
-    expect(request).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not dispatch a delayed retry after expiry and gives a new fetch its own budget', async () => {
-    request
-      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(position)));
 
-    const first = queryClient.query(options).catch((error: unknown) => error);
-    await jest.advanceTimersByTimeAsync(0);
-    jest.setSystemTime(Date.now() + 15_000);
+    const pending = queryClient.query(options);
     await jest.advanceTimersByTimeAsync(1000);
-    await expect(first).resolves.toMatchObject({
-      kind: 'timeout',
-      dispatched: false,
-    });
-    const refreshed = await queryClient.query(options);
 
-    expect(refreshed).toEqual(position);
-    expect(getBearerToken).toHaveBeenCalledTimes(2);
-    expect(request).toHaveBeenCalledTimes(2);
-    expect(onAttempt).toHaveBeenCalledTimes(2);
+    await expect(pending).resolves.toEqual(position);
+    expect(request.mock.calls.map(([, init]) => init?.headers)).toEqual([
+      expect.objectContaining({ Authorization: 'Bearer first' }),
+      expect.objectContaining({ Authorization: 'Bearer second' }),
+    ]);
   });
 
   it.each(['backoff', 'fetch'])(
     'cancels service reads during %s without another HTTP attempt',
     async (phase) => {
-      if (phase === 'backoff') request.mockRejectedValue(new Error('offline'));
-      else request.mockReturnValue(createDeferredPromise<Response>().promise);
+      if (phase === 'backoff') {
+        request.mockRejectedValue(new Error('offline'));
+      } else {
+        request.mockReturnValue(createDeferredPromise<Response>().promise);
+      }
       const pending = service
         .fetchPositionById(viewer, lookup)
         .catch((error: unknown) => error);
@@ -195,13 +143,14 @@ describe('Social request policy', () => {
       await jest.advanceTimersByTimeAsync(0);
       await service.cancelReads();
       const result = await pending;
-      await jest.advanceTimersByTimeAsync(15000);
+      await jest.advanceTimersByTimeAsync(1000);
 
       expect(result).toBeInstanceOf(CancelledError);
       expect(request).toHaveBeenCalledTimes(1);
-      expect(onAttempt).toHaveBeenCalledTimes(1);
-      if (phase === 'fetch')
+      expect(getBearerToken).toHaveBeenCalledTimes(1);
+      if (phase === 'fetch') {
         expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
+      }
     },
   );
 

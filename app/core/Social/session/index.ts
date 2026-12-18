@@ -4,12 +4,11 @@ import { selectPrimaryHdKeyringEntropySourceId } from '@metamask/keyring-control
 import { createDeferredPromise } from '@metamask/utils';
 import type { EngineContext } from '#app/core/Engine';
 import { resolveSocialProfileId } from './resolveSocialProfileId';
-import {
-  SOCIAL_DATA_SERVICE_NAME,
-  SOCIAL_REQUEST_TIMEOUT_MS,
-} from '../queries/socialQuery';
+import { SOCIAL_DATA_SERVICE_NAME } from '../queries/socialQuery';
 import { cachePolicy } from '../queries/cachePolicy';
 import { observeSocialQueries } from '../telemetry/queries';
+
+const IDENTITY_TIMEOUT_MS = 15_000;
 
 export interface SocialScope {
   readonly generation: number;
@@ -201,7 +200,7 @@ async function resolveIdentity({
     interrupted.reject(new Error('Social sign-in cancelled'));
   const timer = setTimeout(
     () => interrupted.reject(new Error('Social sign-in timed out')),
-    SOCIAL_REQUEST_TIMEOUT_MS,
+    IDENTITY_TIMEOUT_MS,
   );
   signal.addEventListener('abort', cancel);
   try {

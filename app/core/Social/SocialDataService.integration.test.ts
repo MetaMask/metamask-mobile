@@ -20,7 +20,7 @@ describe('Mobile Social data service', () => {
 
   afterEach(() => harness.destroy());
 
-  it('reports a failed bearer lookup once without exposing the error or query inputs', async () => {
+  it('rejects failed authentication without exposing the error or query inputs', async () => {
     const { auth, queryClient, fetchMock, breadcrumb } = harness;
     auth.getBearerToken.mockRejectedValueOnce(new Error('private auth error'));
     const options = socialQuery('fetchPositionById', getSocialScope(), {
@@ -34,18 +34,9 @@ describe('Mobile Social data service', () => {
       dispatched: false,
     });
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(breadcrumb.mock.calls).toEqual([
-      [
-        {
-          category: 'social_service',
-          data: {
-            operation: 'fetchPositionById',
-            outcome: 'auth',
-            durationMs: expect.any(Number),
-          },
-        },
-      ],
-    ]);
+    await expect(result).rejects.not.toThrow(/private/u);
+    expect(auth.getBearerToken).toHaveBeenCalledTimes(1);
+    expect(breadcrumb).not.toHaveBeenCalled();
   });
 
   it('shares the same cached position between a UI hook and a Messenger caller', async () => {

@@ -8,7 +8,6 @@ import {
 import { getSocialDataServiceMessenger } from '#app/core/Engine/messengers/social-data-service-messenger';
 import {
   SocialDataService,
-  type SocialAttempt,
   type SocialDataServiceMessenger,
 } from '../SocialDataService';
 import type { SocialScope } from '../session';
@@ -20,7 +19,6 @@ interface TestService {
   service: SocialDataService;
   request: jest.Mock<Promise<Response>, Parameters<typeof fetch>>;
   getBearerToken: jest.Mock<Promise<string>, []>;
-  onAttempt: jest.Mock<void, [SocialAttempt]>;
 }
 
 /** Real action delegation with synthetic auth and HTTP boundaries. */
@@ -32,7 +30,6 @@ export function buildTestService(): TestService {
   const getBearerToken = jest
     .fn<Promise<string>, []>()
     .mockResolvedValue('viewer-token');
-  const onAttempt = jest.fn<void, [SocialAttempt]>();
   // The UI bridge dispatches dynamic keys; service wiring checks concrete actions.
   const serviceRoot: Messenger<
     MockAnyNamespace,
@@ -48,7 +45,6 @@ export function buildTestService(): TestService {
     baseUrl: 'https://social.example.invalid/',
     fetch: request,
     getScope: (): SocialScope => ({ ...viewer, ready: true }),
-    onAttempt,
   });
-  return { root, service, request, getBearerToken, onAttempt };
+  return { root, service, request, getBearerToken };
 }
