@@ -1,5 +1,4 @@
 import React from 'react';
-import { Platform } from 'react-native';
 import { RiveView, Alignment, Fit } from '@rive-app/react-native';
 import Animated, {
   type SharedValue,
@@ -8,7 +7,6 @@ import Animated, {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   getRefreshHoldDistance,
-  IOS_REFRESH_CONTROL_HEIGHT,
   RIVE_ARTBOARD_NAME,
   RIVE_HEIGHT,
   RIVE_STATE_MACHINE_NAME,
@@ -23,55 +21,42 @@ export interface PullToRefreshIndicatorProps {
   instance: NonNullable<RiveViewProps['dataBind']>;
   setHybridRef: RiveViewProps['hybridRef'];
   onError: RiveViewProps['onError'];
-  pullDistance: SharedValue<number>;
   pullProgress: SharedValue<number>;
   refreshingShared: SharedValue<boolean>;
   indicatorOutroActive: SharedValue<boolean>;
   refreshCommitRequested: SharedValue<boolean>;
-  indicatorTopInset: number;
   indicatorBottomInset: number;
 }
 
+/**
+ * Fox Rive indicator hosted inside the native Fabric `FoxRefreshControl`
+ * container. Native owns vertical translation/positioning in lockstep with
+ * the scrollable; this component only handles layout sizing and fade-in.
+ */
 const PullToRefreshIndicator = ({
   riveFile,
   instance,
   setHybridRef,
   onError,
-  pullDistance,
   pullProgress,
   refreshingShared,
   indicatorOutroActive,
   refreshCommitRequested,
-  indicatorTopInset,
   indicatorBottomInset,
 }: PullToRefreshIndicatorProps): React.JSX.Element => {
   const tw = useTailwind();
-  const isIos = Platform.OS === 'ios';
-  const refreshHoldDistance = isIos
-    ? IOS_REFRESH_CONTROL_HEIGHT
-    : getRefreshHoldDistance(indicatorBottomInset);
-  const indicatorSlotHeight = refreshHoldDistance + indicatorBottomInset;
+  const refreshHoldDistance = getRefreshHoldDistance(indicatorBottomInset);
+  const indicatorSlotHeight = refreshHoldDistance;
   const riveStyle = tw.style('flex-grow-0 flex-shrink-0');
-  const indicatorAnimatedStyle = useAnimatedStyle(() => {
-    const clampedPull = Math.min(
-      Math.max(pullDistance.value, 0),
-      refreshHoldDistance,
-    );
 
-    return {
-      opacity: indicatorOutroActive.value
+  const indicatorAnimatedStyle = useAnimatedStyle(() => ({
+    opacity:
+      indicatorOutroActive.value ||
+      refreshingShared.value ||
+      refreshCommitRequested.value
         ? 1
-        : refreshingShared.value || refreshCommitRequested.value
-          ? 1
-          : Math.min(Math.max(pullProgress.value / 20, 0), 1),
-      transform: [
-        {
-          translateY:
-            (clampedPull / refreshHoldDistance - 1) * indicatorSlotHeight,
-        },
-      ],
-    };
-  });
+        : Math.min(Math.max((pullProgress.value - 15) / 25, 0), 1),
+  }));
 
   return (
     <Animated.View
@@ -79,47 +64,34 @@ const PullToRefreshIndicator = ({
       testID={PullToRefreshTestIds.INDICATOR}
       style={[
         tw.style(
-          'items-center self-center flex-grow-0 flex-shrink-0 justify-center overflow-hidden absolute z-0',
+          'items-center self-center flex-grow-0 flex-shrink-0 justify-center overflow-hidden',
         ),
         {
-          top: indicatorTopInset,
           height: indicatorSlotHeight,
           width: RIVE_WIDTH,
         },
+        indicatorAnimatedStyle,
       ]}
     >
-      <Animated.View
+      <RiveView
+        hybridRef={setHybridRef}
+        file={riveFile}
+        artboardName={RIVE_ARTBOARD_NAME}
+        stateMachineName={RIVE_STATE_MACHINE_NAME}
+        dataBind={instance}
+        autoPlay
+        fit={Fit.Contain}
+        alignment={Alignment.Center}
         style={[
-          tw.style(
-            'items-center self-center flex-grow-0 flex-shrink-0 justify-center',
-          ),
+          riveStyle,
           {
-            height: indicatorSlotHeight,
+            height: RIVE_HEIGHT,
             width: RIVE_WIDTH,
           },
-          indicatorAnimatedStyle,
         ]}
-      >
-        <RiveView
-          hybridRef={setHybridRef}
-          file={riveFile}
-          artboardName={RIVE_ARTBOARD_NAME}
-          stateMachineName={RIVE_STATE_MACHINE_NAME}
-          dataBind={instance}
-          autoPlay
-          fit={Fit.Contain}
-          alignment={Alignment.Center}
-          style={[
-            riveStyle,
-            {
-              height: RIVE_HEIGHT,
-              width: RIVE_WIDTH,
-            },
-          ]}
-          onError={onError}
-          testID={PullToRefreshTestIds.RIVE}
-        />
-      </Animated.View>
+        onError={onError}
+        testID={PullToRefreshTestIds.RIVE}
+      />
     </Animated.View>
   );
 };

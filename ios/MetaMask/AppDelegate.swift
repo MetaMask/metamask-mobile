@@ -53,6 +53,7 @@ class AppDelegate: ExpoAppDelegate {
     let delegate = MetaMaskReactNativeDelegate()
     let factory = ExpoReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
+    RCTRegisterFoxRefreshControlComponentView()
 
     reactNativeDelegate = delegate
     reactNativeFactory = factory

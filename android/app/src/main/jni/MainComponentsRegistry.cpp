@@ -5,6 +5,9 @@
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/rncore/ComponentDescriptors.h>
 #include <rncli.h>
+#ifdef REACT_NATIVE_APP_COMPONENT_DESCRIPTORS_HEADER
+#include REACT_NATIVE_APP_COMPONENT_DESCRIPTORS_HEADER
+#endif
 
 namespace facebook {
 namespace react {
@@ -17,6 +20,10 @@ MainComponentsRegistry::sharedProviderRegistry() {
 
   // Autolinked providers registered by RN CLI
   rncli_registerProviders(providerRegistry);
+
+#ifdef REACT_NATIVE_APP_COMPONENT_REGISTRATION
+  REACT_NATIVE_APP_COMPONENT_REGISTRATION(providerRegistry);
+#endif
 
   // Custom Fabric Components go here. You can register custom
   // components coming from your App or from 3rd party libraries here.

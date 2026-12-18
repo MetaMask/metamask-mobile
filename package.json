@@ -2,6 +2,19 @@
   "name": "metamask",
   "version": "8.25.0",
   "private": true,
+  "codegenConfig": {
+    "name": "MetaMaskSpecs",
+    "type": "components",
+    "jsSrcsDir": "app/component-library/components-temp/PullToRefresh/specs",
+    "ios": {
+      "componentProvider": {
+        "FoxRefreshControl": "RCTFoxRefreshControlComponentView"
+      }
+    },
+    "android": {
+      "javaPackageName": "io.metamask.specs"
+    }
+  },
   "imports": {
     "#app/*": [
       "./app/*",
