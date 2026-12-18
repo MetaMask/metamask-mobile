@@ -117,7 +117,7 @@ import { predictControllerInit } from './controllers/predict-controller';
 import {
   collectiblesApiDataServiceInit,
   collectiblesSocialApiDataServiceInit,
-} from '../../components/UI/Collectibles/services/data-services/collectibles-data-services-init';
+} from '#app/features/Collectibles/services/data-services/collectibles-data-services-init';
 import { collectiblesControllerInit } from './controllers/collectibles-controller';
 import {
   predictLiveDataServiceInit,

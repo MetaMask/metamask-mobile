@@ -3,6 +3,7 @@ import { Alert, type AlertButton } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { KycApiError } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
+import EngineService from '../../../../../../core/EngineService';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
 import { KalshiPhoneEntrySelectorsIDs } from '../../KalshiPhoneEntry';
@@ -12,6 +13,11 @@ import PhoneLinkStep from './PhoneLinkStep';
 jest.mock('../../../../../../util/Logger', () => ({
   __esModule: true,
   default: { log: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../../../../core/EngineService', () => ({
+  __esModule: true,
+  default: { flushState: jest.fn() },
 }));
 
 jest.mock('../../../../../../core/Engine', () => ({
@@ -26,6 +32,8 @@ jest.mock('../../../../../../core/Engine', () => ({
     },
   },
 }));
+
+const mockFlushState = EngineService.flushState as jest.Mock;
 
 const flow = Engine.context.VendorOnboardingController as unknown as Record<
   string,
@@ -161,6 +169,14 @@ describe('PhoneLinkStep', () => {
     expect(flow.verifyPhoneOtp).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the saved step to the router once Kalshi accepts the code', async () => {
+    const screen = await reachPhoneCode();
+
+    typeCode(screen, '888888');
+
+    await waitFor(() => expect(mockFlushState).toHaveBeenCalledTimes(1));
+  });
+
   it('shows what Kalshi said under the boxes when it refuses the code', async () => {
     flow.verifyPhoneOtp.mockRejectedValue(
       new KycApiError(400, 'bad', 'otp_incorrect'),
@@ -188,6 +204,21 @@ describe('PhoneLinkStep', () => {
       expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
     );
     expect(screen.queryByTestId(MfaFlowSelectorsIDs.ERROR)).toBeNull();
+    expect(mockFlushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands nothing to the router when Kalshi refuses the code', async () => {
+    flow.verifyPhoneOtp.mockRejectedValue(
+      new KycApiError(400, 'bad', 'otp_incorrect'),
+    );
+    const screen = await reachPhoneCode();
+
+    typeCode(screen, '000000');
+
+    expect(
+      await screen.findByText(/That code is wrong or has expired/u),
+    ).toBeOnTheScreen();
+    expect(mockFlushState).not.toHaveBeenCalled();
   });
 
   describe('resend', () => {
