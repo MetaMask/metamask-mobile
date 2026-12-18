@@ -294,6 +294,23 @@ describe('attributeApiCallsToSteps', () => {
         ['phase:p', 'phase'],
       ]);
     });
+
+    it('keeps measured startedAt for attributeFromTestStart steps', () => {
+      const launch = {
+        ...step('App launch → Onboarding screen', 32_254, 33_596),
+        attributeFromTestStart: true,
+      };
+
+      expect(getAttributionWindows({ steps: [launch] })).toEqual([
+        expect.objectContaining({
+          name: 'App launch → Onboarding screen',
+          startedAt: 32_254,
+          endedAt: 33_596,
+          attributeFromTestStart: true,
+          source: 'timed',
+        }),
+      ]);
+    });
   });
 
   it('picks the shortest window for overlapping timers regardless of order', () => {
@@ -668,5 +685,94 @@ describe('summarizeApiCallsByStep', () => {
         total,
       ]),
     ).toEqual([['unattributed', 'none', 1]]);
+  });
+
+  it('keeps attributeFromTestStart timed steps ahead of a shorter overlapping phase:test_body', () => {
+    // Bugbot: extending startedAt to testStartedAt for ownership length made
+    // phase:test_body (shorter than the extended timed window) steal calls
+    // from the timed step during both setup and the original measure interval.
+    const testStartedAt = 0;
+    const testEndedAt = 60_000;
+    const launchStep: MetricStep = {
+      ...step(
+        'App launch → Onboarding screen',
+        testStartedAt + 32_254,
+        testStartedAt + 33_596,
+      ),
+      attributeFromTestStart: true,
+    };
+    // Shorter than the extended timed window [0, 33596], longer than the
+    // measured timed interval [32254, 33596].
+    const testBodyPhase = {
+      name: 'phase:test_body',
+      startedAt: testStartedAt + 30_000,
+      endedAt: testStartedAt + 55_000,
+    };
+
+    const summary = summarizeApiCallsByStep({
+      apiCalls: [
+        call(testStartedAt + 25_000), // setup (before measure, inside extended window)
+        call(testStartedAt + 31_000), // setup overlapping phase:test_body
+        call(testStartedAt + 32_800), // original measure interval
+        call(testStartedAt + 40_000), // after measure, still in phase:test_body
+      ],
+      steps: [launchStep],
+      phaseWindows: [testBodyPhase],
+      testStartedAt,
+      testEndedAt,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+
+    expect(
+      summary.steps?.map(({ step: name, source, phase, total }) => [
+        name,
+        source,
+        phase,
+        total,
+      ]),
+    ).toEqual([
+      ['App launch → Onboarding screen', 'timed', 'during', 3],
+      ['phase:test_body', 'phase', 'during', 1],
+    ]);
+  });
+
+  it('still lets a nested interrupting phase beat an attributeFromTestStart timed step', () => {
+    const testStartedAt = 0;
+    const launchStep: MetricStep = {
+      ...step('App launch → Onboarding screen', 32_000, 40_000),
+      attributeFromTestStart: true,
+    };
+
+    const summary = summarizeApiCallsByStep({
+      apiCalls: [call(25_000), call(35_200), call(36_000)],
+      steps: [launchStep],
+      phaseWindows: [
+        {
+          name: 'phase:interrupting_screens_recovery',
+          startedAt: 35_000,
+          endedAt: 35_500,
+        },
+      ],
+      testStartedAt,
+      testEndedAt: 60_000,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+
+    expect(
+      summary.steps?.map(({ step: name, source, total }) => [
+        name,
+        source,
+        total,
+      ]),
+    ).toEqual([
+      ['App launch → Onboarding screen', 'timed', 2],
+      ['phase:interrupting_screens_recovery', 'phase', 1],
+    ]);
   });
 });
