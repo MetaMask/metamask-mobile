@@ -11,7 +11,6 @@ import {
   getRampsOrderStatusDescription,
   valueOrUnavailable,
 } from './rampDetailsUtils';
-import { formatTimestampToDateTime } from '../../../../util/date';
 
 describe('rampDetailsUtils', () => {
   describe('formatShortRampOrderId', () => {
@@ -151,11 +150,26 @@ describe('rampDetailsUtils', () => {
   });
 
   describe('formatRampActivityDate', () => {
-    it('matches the date format of the other activity details', () => {
-      const createdAt = Date.UTC(2025, 11, 10, 10, 34);
+    const originalLocale = I18n.locale;
+    const createdAt = Date.UTC(2025, 11, 10, 15, 34);
+
+    afterEach(() => {
+      I18n.locale = originalLocale;
+    });
+
+    it('formats the date and time in the app language', () => {
+      I18n.locale = 'en';
 
       expect(formatRampActivityDate(createdAt)).toBe(
-        formatTimestampToDateTime(createdAt),
+        'Dec 10, 2025 at 10:34 AM',
+      );
+    });
+
+    it('falls back to English when the app has no translation for the device language', () => {
+      I18n.locale = 'fa-IR';
+
+      expect(formatRampActivityDate(createdAt)).toBe(
+        'Dec 10, 2025 at 10:34 AM',
       );
     });
   });

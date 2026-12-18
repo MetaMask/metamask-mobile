@@ -1,6 +1,6 @@
 import type { FiatOrder } from '../../../../reducers/fiatOrders/types';
 import type { RampsOrder } from '@metamask/ramps-controller';
-import { getFormatters } from '../../../hooks/useFormatters';
+import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
 import { formatTimestampToDateTime } from '../../../../util/date';
 import {
   getRampOrderTransactionHash,
@@ -101,7 +101,7 @@ export function mapRampsOrderActivityStatus(order: RampsOrder) {
 }
 
 export function formatRampActivityDate(timestamp: number): string {
-  return formatTimestampToDateTime(timestamp) ?? '';
+  return formatTimestampToDateTime(timestamp, getAppLocale()) ?? '';
 }
 
 /** Matches OrderContent short id: `...` + last 6 chars when longer than 8. */
