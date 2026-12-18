@@ -68,7 +68,6 @@ import { usePerpsProOrderBookExpanded } from '../../hooks/usePerpsProOrderBookEx
 import { usePerpsProOrderBookPosition } from '../../hooks/usePerpsProOrderBookPosition';
 import { usePerpsRecordMarketViewed } from '../../hooks/usePerpsRecordMarketViewed';
 import { usePerpsMarketContext } from '../../hooks/usePerpsMarketContext';
-import { usePerpsMarketPrice } from '../../hooks/usePerpsMarketPrice';
 import { usePerpsSyncedChartPrice } from '../../hooks/usePerpsSyncedChartPrice';
 import {
   PerpsOrderProvider,
@@ -450,10 +449,6 @@ const PerpsProMarketView = ({
   const marketSectionContextKey = `${currentMarketIdentityKey}|${marketContextKey}`;
   const userSectionContextKey = `${marketContextKey}|${selectedAddress ?? ''}`;
 
-  const livePrice = usePerpsMarketPrice({
-    symbol: market?.symbol,
-    providerId: market?.providerId,
-  });
   // Same parent-owned merge as Lite: last candle close, overridden by the
   // Advanced Chart latest-bar close while that chart is reporting. The live
   // price fills in until the first candle arrives.
@@ -467,7 +462,7 @@ const PerpsProMarketView = ({
     marketContextKey: marketSectionContextKey,
     isMarketContextReady,
     providerId: market?.providerId,
-    fallbackPrice: livePrice,
+    useLiveFallback: true,
   });
   const {
     account,

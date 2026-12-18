@@ -72,4 +72,40 @@ describe('usePerpsMarketPrice', () => {
       expect.objectContaining({ providerId: 'lighter', symbol: 'BTC' }),
     );
   });
+
+  it.each([
+    ['zero', '0'],
+    ['NaN', 'NaN'],
+  ])('ignores a %s mark price and uses the mid price', (_label, mark) => {
+    mockLivePrices.mockReturnValue({ BTC: { markPrice: mark, price: '89' } });
+
+    const { result } = renderHook(() => usePerpsMarketPrice({ symbol: 'BTC' }));
+
+    expect(result.current).toBe(89);
+  });
+
+  it('returns 0 when neither price is usable', () => {
+    mockLivePrices.mockReturnValue({ BTC: { markPrice: 'NaN', price: '0' } });
+
+    const { result } = renderHook(() => usePerpsMarketPrice({ symbol: 'BTC' }));
+
+    expect(result.current).toBe(0);
+  });
+
+  it('drops both subscriptions and returns 0 when disabled', () => {
+    mockFocusedPrice.mockReturnValue({ markPrice: '101' });
+    mockLivePrices.mockReturnValue({ BTC: { markPrice: '90' } });
+
+    const { result } = renderHook(() =>
+      usePerpsMarketPrice({ symbol: 'BTC', enabled: false }),
+    );
+
+    expect(result.current).toBe(0);
+    expect(mockLivePrices).toHaveBeenCalledWith(
+      expect.objectContaining({ symbols: [] }),
+    );
+    expect(mockFocusedPrice).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
+  });
 });

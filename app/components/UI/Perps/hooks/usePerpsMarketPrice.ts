@@ -6,6 +6,8 @@ export interface UsePerpsMarketPriceParams {
   symbol?: string;
   /** Exchange the price comes from; default exchange when omitted. */
   providerId?: PerpsProviderType;
+  /** Set to false to drop both subscriptions and return 0. Defaults to true. */
+  enabled?: boolean;
 }
 
 /**
@@ -20,28 +22,29 @@ export interface UsePerpsMarketPriceParams {
 export const usePerpsMarketPrice = ({
   symbol,
   providerId,
+  enabled = true,
 }: UsePerpsMarketPriceParams): number => {
+  const isActive = Boolean(symbol) && enabled;
   const livePrices = usePerpsLivePrices({
     providerId,
-    symbols: symbol ? [symbol] : [],
+    symbols: symbol && enabled ? [symbol] : [],
     throttleMs: 1000,
   });
 
   const focusedPrice = usePerpsLiveFocusedPrice({
     providerId,
     symbol: symbol ?? '',
-    enabled: Boolean(symbol),
+    enabled: isActive,
   });
 
   return useMemo(() => {
-    if (!symbol) return 0;
+    if (!symbol || !enabled) return 0;
     const priceData = focusedPrice ?? livePrices[symbol];
-    if (priceData?.markPrice) {
-      return parseFloat(priceData.markPrice);
-    }
-    if (priceData?.price) {
-      return parseFloat(priceData.price);
-    }
+    // Parse first: '0' and 'NaN' are truthy strings but not usable prices.
+    const markPrice = Number.parseFloat(priceData?.markPrice ?? '');
+    if (Number.isFinite(markPrice) && markPrice > 0) return markPrice;
+    const price = Number.parseFloat(priceData?.price ?? '');
+    if (Number.isFinite(price) && price > 0) return price;
     return 0;
-  }, [focusedPrice, livePrices, symbol]);
+  }, [enabled, focusedPrice, livePrices, symbol]);
 };
