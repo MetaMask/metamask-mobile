@@ -9108,16 +9108,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/abi-utils@npm:^2.0.4":
-  version: 2.0.4
-  resolution: "@metamask/abi-utils@npm:2.0.4"
-  dependencies:
-    "@metamask/superstruct": "npm:^3.1.0"
-    "@metamask/utils": "npm:^9.0.0"
-  checksum: 10/3d32d42c6e98fc4719b2b53597e573764b80936c7cc31d884c87729c4c4f74a30e93096db87aaa7cbcec9d3bb7d22b1adfc98a8bcb4c7c2f17bfbddaa4367d34
-  languageName: node
-  linkType: hard
-
 "@metamask/abi-utils@npm:^3.0.0":
   version: 3.0.0
   resolution: "@metamask/abi-utils@npm:3.0.0"
@@ -9128,18 +9118,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/account-api@npm:^2.0.0, @metamask/account-api@npm:^2.1.0, @metamask/account-api@npm:^2.2.0":
-  version: 2.2.0
-  resolution: "@metamask/account-api@npm:2.2.0"
-  dependencies:
-    "@metamask/keyring-api": "npm:^24.3.0"
-    "@metamask/keyring-utils": "npm:^5.0.0"
-    uuid: "npm:^9.0.1"
-  checksum: 10/3fbc4fd55c6b9aadb53bb7a8cdd9f2f9850b3f7a9e4024bb5e00c706dad20529fedf5a98f7e8365d431f5e1664203d0db1d148fa405b3b24523d02bfc84f981a
-  languageName: node
-  linkType: hard
-
-"@metamask/account-api@npm:^2.2.2, @metamask/account-api@npm:^2.2.3":
+"@metamask/account-api@npm:^2.0.0, @metamask/account-api@npm:^2.1.0, @metamask/account-api@npm:^2.2.0, @metamask/account-api@npm:^2.2.2, @metamask/account-api@npm:^2.2.3":
   version: 2.2.3
   resolution: "@metamask/account-api@npm:2.2.3"
   dependencies:
@@ -10294,21 +10273,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/eth-money-keyring@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "@metamask/eth-money-keyring@npm:5.0.0"
-  dependencies:
-    "@metamask/eth-hd-keyring": "npm:^16.0.0"
-    "@metamask/keyring-api": "npm:^24.3.0"
-    "@metamask/keyring-sdk": "npm:^4.2.1"
-    "@metamask/keyring-utils": "npm:^5.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    async-mutex: "npm:^0.5.0"
-  checksum: 10/7a24557a74b65d73a1b100c76f9f0c40b06e5f91e0697513e68cfc76eed2da49292c613b08502d7cca7d4c83d49ff87e1306e5a4005bd19e0023330f11c77ba5
-  languageName: node
-  linkType: hard
-
-"@metamask/eth-money-keyring@npm:^5.0.3":
+"@metamask/eth-money-keyring@npm:^5.0.0, @metamask/eth-money-keyring@npm:^5.0.3":
   version: 5.0.3
   resolution: "@metamask/eth-money-keyring@npm:5.0.3"
   dependencies:
@@ -10321,27 +10286,6 @@ __metadata:
     "@metamask/type-utils": "npm:^0.1.0"
     async-mutex: "npm:^0.5.0"
   checksum: 10/49aa3268d2839d22b41a155ad9b2b17a66ddf5088c990086778e6a13891ce89e962ec11e5c42236f9ddeb90a8da540526eea3a4e48a79b0c30fb476d604dbcc8
-  languageName: node
-  linkType: hard
-
-"@metamask/eth-money-mpc-keyring@npm:^0.3.1":
-  version: 0.3.1
-  resolution: "@metamask/eth-money-mpc-keyring@npm:0.3.1"
-  dependencies:
-    "@ethereumjs/util": "npm:^9.1.0"
-    "@metamask/account-api": "npm:^2.2.0"
-    "@metamask/cryptography": "npm:^1.1.2"
-    "@metamask/eth-sig-util": "npm:^10.0.0"
-    "@metamask/keyring-api": "npm:^24.3.0"
-    "@metamask/keyring-sdk": "npm:^4.2.1"
-    "@metamask/keyring-utils": "npm:^5.0.0"
-    "@metamask/mfa-wallet-cl24": "npm:^0.2.0"
-    "@metamask/mfa-wallet-dkls23": "npm:^0.1.0"
-    "@metamask/mfa-wallet-network": "npm:^0.2.0"
-    "@metamask/money-account-mfa-whitelist": "npm:^0.1.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^11.11.0"
-  checksum: 10/47870ef6c6a693d53f40a1e6b5f746940b6cd2db8a19501993414016f01528d6c9074d203d7568f81aab83f815f12682239b6593c6934124065a248073567dc5
   languageName: node
   linkType: hard
 
@@ -10858,18 +10802,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/keyring-internal-api@npm:^12.0.0, @metamask/keyring-internal-api@npm:^12.1.2, @metamask/keyring-internal-api@npm:^12.2.0":
-  version: 12.2.0
-  resolution: "@metamask/keyring-internal-api@npm:12.2.0"
-  dependencies:
-    "@metamask/keyring-api": "npm:^24.4.0"
-    "@metamask/keyring-utils": "npm:^5.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-  checksum: 10/6d369278a1497f28808a2b9e1dc6377006f6942218e474cbf03894d581ea6c4944c975dc8c3232947ff9753d384ff8ee7449ee162e81423c954919457b10362a
-  languageName: node
-  linkType: hard
-
-"@metamask/keyring-internal-api@npm:^12.2.2":
+"@metamask/keyring-internal-api@npm:^12.0.0, @metamask/keyring-internal-api@npm:^12.1.2, @metamask/keyring-internal-api@npm:^12.2.0, @metamask/keyring-internal-api@npm:^12.2.2":
   version: 12.2.2
   resolution: "@metamask/keyring-internal-api@npm:12.2.2"
   dependencies:
@@ -10894,7 +10827,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/keyring-sdk@npm:^4.0.0, @metamask/keyring-sdk@npm:^4.1.0, @metamask/keyring-sdk@npm:^4.2.1, @metamask/keyring-sdk@npm:^4.3.0, @metamask/keyring-sdk@npm:^4.3.1":
+"@metamask/keyring-sdk@npm:^4.0.0, @metamask/keyring-sdk@npm:^4.1.0, @metamask/keyring-sdk@npm:^4.3.0, @metamask/keyring-sdk@npm:^4.3.1":
   version: 4.3.1
   resolution: "@metamask/keyring-sdk@npm:4.3.1"
   dependencies:
@@ -11210,22 +11143,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/money-account-controller@npm:^3.0.1":
-  version: 3.0.1
-  resolution: "@metamask/money-account-controller@npm:3.0.1"
-  dependencies:
-    "@metamask/accounts-controller": "npm:^40.2.0"
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/eth-money-keyring": "npm:^5.0.0"
-    "@metamask/eth-money-mpc-keyring": "npm:^0.3.1"
-    "@metamask/keyring-api": "npm:^24.3.0"
-    "@metamask/keyring-controller": "npm:^28.2.2"
-    "@metamask/messenger": "npm:^3.0.0"
-  checksum: 10/3bff11210b8c80b1be37aa587afcc05e4a7215a12843f638676e4b102ee7c1b05652bc43f36990aa8d25ff949036a64a5a218ec347204950e11f01cdfbe41327
-  languageName: node
-  linkType: hard
-
-"@metamask/money-account-controller@npm:^3.0.2":
+"@metamask/money-account-controller@npm:^3.0.1, @metamask/money-account-controller@npm:^3.0.2":
   version: 3.0.3
   resolution: "@metamask/money-account-controller@npm:3.0.3"
   dependencies:
@@ -11261,18 +11179,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/money-account-mfa-whitelist@npm:^0.2.0":
-  version: 0.2.0
-  resolution: "@metamask/money-account-mfa-whitelist@npm:0.2.0"
-  dependencies:
-    "@metamask/abi-utils": "npm:^2.0.4"
-    "@metamask/delegation-core": "npm:^2.2.1"
-    "@metamask/utils": "npm:^12.0.1"
-    "@noble/hashes": "npm:^1.8.0"
-  checksum: 10/431140cb5abaa56c2d60ed290e6805ed8d261919f12518044779d3e57fc01ca57282ef375e6240d2875c9b0f1334b02018898e2b42e8f0b29ce69a2dce4a9ed8
-  languageName: node
-  linkType: hard
-
 "@metamask/money-account-upgrade-controller@npm:^8.0.0":
   version: 8.0.0
   resolution: "@metamask/money-account-upgrade-controller@npm:8.0.0"
@@ -11295,21 +11201,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/money-account-utils@npm:^2.3.0":
-  version: 2.4.0
-  resolution: "@metamask/money-account-utils@npm:2.4.0"
-  dependencies:
-    "@ethersproject/abi": "npm:^5.8.0"
-    "@ethersproject/abstract-provider": "npm:^5.8.0"
-    "@ethersproject/contracts": "npm:^5.8.0"
-    "@metamask/chomp-api-service": "npm:^8.0.0"
-    "@metamask/transaction-controller": "npm:^74.9.0"
-    "@metamask/utils": "npm:^12.1.0"
-  checksum: 10/d0c47a1a0adabc65dc2d84612f71b3984724ffba6fa1a4b5a57d2206c6aa6e408af993eb50eaf316b7709e80ee2c6f273a18808ee1aa23a3afe59514d8ade48c
-  languageName: node
-  linkType: hard
-
-"@metamask/money-account-utils@npm:^2.4.1":
+"@metamask/money-account-utils@npm:^2.3.0, @metamask/money-account-utils@npm:^2.4.1":
   version: 2.4.1
   resolution: "@metamask/money-account-utils@npm:2.4.1"
   dependencies:
