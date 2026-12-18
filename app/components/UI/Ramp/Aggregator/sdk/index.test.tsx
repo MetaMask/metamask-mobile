@@ -1,4 +1,5 @@
 import React from 'react';
+import { Environment } from '@metamask/money-mvmt-sdk';
 import { Text } from 'react-native';
 import { act, screen } from '@testing-library/react-native';
 import { RampSDKProvider, useRampSDK, SDK } from './index';
@@ -162,4 +163,27 @@ describe('RampSDKProvider', () => {
 
     removeListenerSpy.mockRestore();
   });
+});
+
+describe('SDK hosts', () => {
+  it.each([Environment.Staging, Environment.Production])(
+    'resolves %s to the .cx.metamask.io hosts',
+    (environment) => {
+      jest.isolateModules(() => {
+        jest.doMock('./getSdkEnvironment', () => ({
+          getSdkEnvironment: () => environment,
+        }));
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { SDK: isolatedSdk } = require('./index');
+        const { regions, orders, reports } =
+          isolatedSdk.sdkParameters.environment;
+
+        expect([regions, orders, reports]).toStrictEqual([
+          expect.stringMatching(/\.cx\.metamask\.io$/),
+          expect.stringMatching(/\.cx\.metamask\.io$/),
+          expect.stringMatching(/\.cx\.metamask\.io$/),
+        ]);
+      });
+    },
+  );
 });
