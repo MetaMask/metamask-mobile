@@ -814,10 +814,6 @@ const PullToRefresh = ({
     startRefresh('native');
   }, [startRefresh]);
 
-  const handleNativeRefresh = useCallback(() => {
-    startRefresh('native');
-  }, [startRefresh]);
-
   const fallbackRefreshControl = (
     <RefreshControl
       enabled={refreshControlEnabled}
