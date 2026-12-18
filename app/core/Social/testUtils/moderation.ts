@@ -2,7 +2,7 @@ import type {
   BlockedContentResponse,
   BlockedProfilesResponse,
   ModerationStatusResponse,
-} from '../client/types';
+} from '../types';
 import { createAuthorComment } from './positions';
 import { createProfileSummary } from './profiles';
 

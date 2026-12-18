@@ -8,11 +8,11 @@ export {
 } from './session';
 
 // Errors and reporting
-export { isTraderDataUnavailable } from './client/SocialApiError';
+export { isTraderDataUnavailable } from './errors';
 
 // Positions
-export type { Position, Trade } from './client/types/positions';
-export type { OpenPositionPnl } from './client/endpoints/positions';
+export type { Position, Trade } from './types/positions';
+export type { OpenPositionPnl } from './types';
 export { resolvePositionAuthorProfileId } from './domain/positionOwnership';
 export {
   openPositionForAssetOptions,
