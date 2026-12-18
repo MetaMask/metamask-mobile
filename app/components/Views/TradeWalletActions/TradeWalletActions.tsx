@@ -34,9 +34,6 @@ import { useParams } from '../../../util/navigation/navUtils';
 
 import {
   ActionListItem,
-  Box,
-  BoxAlignItems,
-  BoxJustifyContent,
   FontWeight,
   IconColor,
   IconName,
@@ -510,17 +507,11 @@ function TradeWalletActions() {
           label={strings('collectibles.title')}
           description={strings('collectibles.trade_menu.description')}
           startAccessory={
-            <Box
-              alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.Center}
-              className="h-6"
-            >
-              <CollectiblesMenuIcon
-                name="collectibles-menu"
-                fill="currentColor"
-                style={tw.style(IconColor.IconDefault, 'h-5 w-5')}
-              />
-            </Box>
+            <CollectiblesMenuIcon
+              name="collectibles-menu"
+              fill="currentColor"
+              style={tw.style(IconColor.IconDefault, 'h-5 w-5 mt-0.5')}
+            />
           }
           onPress={onCollectibles}
           testID={collectiblesTestIds.tradeMenuItem}
