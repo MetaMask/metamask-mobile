@@ -20,6 +20,16 @@ import type {
 } from '@metamask/social-controllers';
 import Engine from '../../../app/core/Engine';
 import { DEFAULT_SOCIAL_AI_PREFERENCES } from '@metamask/notification-services-controller/notification-services';
+import AppConstants from '#app/core/AppConstants';
+import {
+  createClosedPositionsResponse,
+  createLeaderboardEntry,
+  createLeaderboardResponse,
+  createPositionsResponse,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
+import { stubFetchOrigin } from './fetchStub';
+import './socialSession';
 
 // ---------------------------------------------------------------------------
 // Fixture data
@@ -145,6 +155,9 @@ function buildNotificationPrefsResponse(opts: NotificationPrefsOptions = {}) {
 // ---------------------------------------------------------------------------
 
 let messengerSpy: jest.SpyInstance | undefined;
+const requests = jest.fn<void, [{ method: string; url: string }]>();
+export const getSocialRequestSpy = (): typeof requests => requests;
+let restoreFetch: (() => void) | undefined;
 
 /**
  * Options to configure the leaderboard API mock.
@@ -263,6 +276,56 @@ export function setupLeaderboardApiMock(
   );
 
   clearLeaderboardApiMock();
+
+  // Profiles, positions and rankings use HTTP; other domains still use the messenger.
+  requests.mockClear();
+  restoreFetch = stubFetchOrigin(
+    AppConstants.SOCIAL_API_URL,
+    ({ method, url }): Promise<Response> | undefined => {
+      requests({ method, url });
+      const { pathname, searchParams } = new URL(url);
+      if (pathname === '/api/v1/leaderboard') {
+        if (remainingLeaderboardFailures-- > 0) {
+          return Promise.resolve(jsonResponse({}, 429));
+        }
+        const chains = searchParams.getAll('chains');
+        let traders = spotTraders;
+        if (chains.includes(PERP_CHAIN)) {
+          traders = chains.length === 1 ? perpsTraders : allTraders;
+        }
+        return Promise.resolve(
+          jsonResponse(
+            createLeaderboardResponse({
+              traders: traders.map(createLeaderboardEntry),
+            }),
+          ),
+        );
+      }
+      if (pathname.endsWith('/positions/open')) {
+        const index = Math.min(
+          openPositionFetchCount++,
+          (openPositionsByFetch?.length ?? 0) - 1,
+        );
+        const positions = openPositionsByFetch?.[index] ?? openPositions ?? [];
+        return Promise.resolve(
+          jsonResponse({ ...createPositionsResponse(), positions }),
+        );
+      }
+      if (pathname.endsWith('/positions/closed')) {
+        return Promise.resolve(
+          jsonResponse(createClosedPositionsResponse({ positions: [] })),
+        );
+      }
+      if (pathname.endsWith('/profile')) {
+        return Promise.resolve(
+          remainingTraderProfileFailures-- > 0
+            ? jsonResponse({}, 429)
+            : jsonResponse(traderProfile ?? {}, traderProfile ? 200 : 404),
+        );
+      }
+      return undefined;
+    },
+  );
 
   // The CV Engine mock's `controllerMessenger.call` is already a `jest.fn`, so
   // `spyOn` returns that shared mock rather than a fresh spy. A previous
@@ -474,6 +537,8 @@ export function setupLeaderboardApiMock(
  * `setupLeaderboardApiMock`. Call in `afterEach`.
  */
 export function clearLeaderboardApiMock(): void {
+  restoreFetch?.();
+  restoreFetch = undefined;
   if (messengerSpy) {
     messengerSpy.mockRestore();
     messengerSpy = undefined;
