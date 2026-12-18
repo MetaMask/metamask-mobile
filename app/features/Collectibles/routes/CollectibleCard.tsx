@@ -16,10 +16,7 @@ import {
   ButtonIcon,
   ButtonIconSize,
   ButtonVariant,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   Skeleton,
   Text,
   TextColor,
@@ -33,7 +30,11 @@ import { useBoolean } from '#app/components/hooks/useBoolean';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { View } from '#app/components/UI/primitives/View';
 import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
-import { CardDetails, CardDetailsSkeleton } from '../components/CardDetails';
+import {
+  CardSummary,
+  CardSummarySkeleton,
+} from '#app/features/Collectibles/components/cards/CardSummary';
+import { CardLoadError } from '#app/features/Collectibles/components/cards/CardLoadError';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useRevealedCard } from '../hooks/useRevealedCard';
 import { useShareCard } from '../hooks/useShareCard';
@@ -41,7 +42,7 @@ import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '../routeNames';
-import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/buyback';
 import { SoldBalancePill, SoldCardFooter } from '../components/SoldCard';
 
 export function CollectibleCard() {
@@ -82,22 +83,20 @@ export function CollectibleCard() {
     return () => clearTimeout(timer);
   }, [expiresAt]);
 
-  const isOfferActive = () =>
-    expiresAt === undefined ||
-    (expiredAt !== expiresAt && Date.now() < expiresAt);
+  const buybackUsd =
+    expiresAt !== undefined && expiredAt === expiresAt
+      ? undefined
+      : getActiveBuybackUsd(offer);
   const amount =
-    offer?.status === 'available' &&
-    offer.amount !== undefined &&
-    isOfferActive()
-      ? formatCurrency(usdFromBaseUnits(offer.amount), 'USD')
-      : undefined;
+    buybackUsd === undefined ? undefined : formatCurrency(buybackUsd, 'USD');
 
-  const openBuyback = () => {
-    if (!amount || !isOfferActive()) return;
+  function openBuyback() {
+    if (getActiveBuybackUsd(offer) === undefined) {
+      return;
+    }
 
-    // Buyback will be implemented here
     setSold();
-  };
+  }
 
   return (
     <SafeAreaView
@@ -141,40 +140,18 @@ export function CollectibleCard() {
           { paddingTop: headerInset },
         ]}
       >
-        {card && <CardDetails card={card} isSold={isSold} />}
+        {card && <CardSummary card={card} isSold={isSold} />}
 
-        {isLoading && <CardDetailsSkeleton />}
+        {isLoading && <CardSummarySkeleton />}
 
         {!card && !isLoading && (
-          <View
-            className="items-center gap-3 rounded-xl bg-muted p-5"
+          <CardLoadError
+            onRetry={() => {
+              refetch().catch(() => undefined);
+            }}
+            isDisabled={!isEnabled || isPaused}
             testID={collectiblesTestIds.revealedCardError}
-          >
-            <Icon
-              name={IconName.Danger}
-              size={IconSize.Lg}
-              color={IconColor.IconAlternative}
-            />
-            <Text variant={TextVariant.BodyMd} className="text-center">
-              {strings('collectibles.revealed_card.load_error')}
-            </Text>
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.TextAlternative}
-              className="text-center"
-            >
-              {strings('collectibles.revealed_card.card_safe')}
-            </Text>
-            <Button
-              variant={ButtonVariant.Secondary}
-              onPress={() => {
-                refetch().catch(() => undefined);
-              }}
-              isDisabled={!isEnabled || isPaused}
-            >
-              {strings('collectibles.revealed_card.retry')}
-            </Button>
-          </View>
+          />
         )}
       </ScrollView>
 
