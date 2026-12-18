@@ -102,12 +102,15 @@ jest.mock(
     usePostTradePromptResolver: () => () => ({ kind: 'none' }),
   }),
 );
-jest.mock('../../../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual(
-    '../../../../../selectors/featureFlagController/socialV1',
-  ),
-  selectIsSocialV1Enabled: () => false,
-}));
+jest.mock(
+  '../../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    ...jest.requireActual(
+      '../../../../../selectors/featureFlagController/socialLeaderboard',
+    ),
+    selectSocialLeaderboardEnabled: () => false,
+  }),
+);
 
 jest.mock('../../../HardwareWallet/Swaps/useHwConnectionMonitoring', () => ({
   useHwConnectionMonitoring: jest.fn(() => ({

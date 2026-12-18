@@ -28,7 +28,7 @@ export const shouldPrefetchA2t = (
   ((networkTier === 'FAST_CELLULAR' || networkTier === 'WIFI') &&
     hardwareTier !== 'LOW');
 
-/** Skip a registry refresh only on a known offline tier. `null` is unknown,
+/** Skip a profile refresh only on a known offline tier. `null` is unknown,
  * not offline, and follows the product-default path. */
 export const canRefreshVenueProfiles = (
   networkTier: NetworkTier | null,
@@ -57,7 +57,7 @@ export const PredictDeviceAuthBootstrap = ({
     if (!isUnlocked || !isPredictEnabled || !canRefresh) {
       return;
     }
-    refreshVenueProfile(true).catch((error: unknown) => {
+    refreshVenueProfile().catch((error: unknown) => {
       Logger.error(
         error instanceof Error
           ? error

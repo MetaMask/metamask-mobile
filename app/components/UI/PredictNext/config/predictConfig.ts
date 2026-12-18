@@ -2,6 +2,10 @@ import {
   boolean,
   coerce,
   is,
+  integer,
+  pattern,
+  refine,
+  type Infer,
   mask,
   object,
   optional,
@@ -17,6 +21,18 @@ import {
   nonBlankString,
   type KalshiDepositSigningKey,
 } from './kalshiDepositSigningKeys';
+
+const signingProfileSchema = object({
+  id: pattern(string(), /^kalshi-(?:demo|prod)-signing$/u),
+  version: refine(
+    integer(),
+    'positive safe version',
+    (value) => Number.isSafeInteger(value) && value > 0,
+  ),
+  // SHA-256 has 256 bits: the last base64url character carries four bits.
+  sha256: pattern(string(), /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/u),
+});
+export type SigningProfilePin = Infer<typeof signingProfileSchema>;
 
 export const DEFAULT_KALSHI_AUTH_PROFILE_ID = 'kalshi-a2t-v1';
 
@@ -43,6 +59,7 @@ export interface PredictConfig {
     kalshi: {
       enabled: boolean;
       authProfileId?: string;
+      signingProfile?: SigningProfilePin;
       /** Kalshi's deposit response keys, separate from device authentication. */
       allowedKeys?: readonly KalshiDepositSigningKey[];
       /** Expected audience of a signed deposit response in this environment. */
@@ -72,6 +89,11 @@ const enabledSchema = object({ enabled: boolean() });
 const kalshiSchema = object({
   enabled: boolean(),
   authProfileId: optional(string()),
+  // Validate before mask can remove unknown tuple fields. A bad pin must
+  // not disable browsing or discard the independent deposit keys.
+  signingProfile: coerce(optional(signingProfileSchema), unknown(), (value) =>
+    is(value, signingProfileSchema) ? value : undefined,
+  ),
   allowedKeys: allowedKeysSchema,
   aud: coerce(optional(nonBlankString), unknown(), (value) =>
     is(value, nonBlankString) ? value : undefined,

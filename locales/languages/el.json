@@ -11547,7 +11547,6 @@
       "network_fee": "Τέλη δικτύου",
       "bridge_fee": "Τέλος παρόχου για την μεταφορά",
       "provider_fee": "Τέλη παρόχου",
-      "lighter_fee": "Χρέωση λογαριασμού Lighter",
       "sending": "Αποστολή"
     },
     "title": {
