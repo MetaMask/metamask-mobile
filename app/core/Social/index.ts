@@ -3,6 +3,7 @@ export {
   ensureSocialSession,
   getSocialScope,
   isSocialReady,
+  onSocialSessionReset,
   startSocialSession,
   useSocialReady,
   useSocialScope,
@@ -115,5 +116,29 @@ export type { PendingRealtimeEvent } from './queries/socialFeedRealtime';
 export { observeRealtimeFeed } from './queries/socialFeedRealtimeObserver';
 
 // Comments and reactions
-export type { AuthorComment } from './types/engagement';
+export type { TranslateCommentOptions } from './types/comments';
+export type {
+  AuthorComment,
+  CommentReaction,
+  CommentTranslation,
+} from './types/engagement';
 export { pendingPostsOptions } from './queries/comments';
+export {
+  changeCommentReaction,
+  keepReactionOrder,
+  optimisticCommentReaction,
+  requestCommentTranslation,
+} from './queries/engagement';
+
+// Moderation
+export type { BlockOptions } from './types/moderation';
+export {
+  SOCIAL_APPEAL_DESCRIPTION_MAX_LENGTH,
+  SOCIAL_APPEAL_EMAIL_MAX_LENGTH,
+  blockListOptions,
+  blockedIds,
+  changeSocialBlock,
+  invalidateModerationStatus,
+  moderationStatusOptions,
+  submitSocialAppeal,
+} from './queries/moderation';

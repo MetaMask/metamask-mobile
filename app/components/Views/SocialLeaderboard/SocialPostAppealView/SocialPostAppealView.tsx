@@ -38,6 +38,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { SOCIAL_APPEAL_EMAIL_MAX_LENGTH } from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import Routes from '../../../../constants/navigation/Routes';
@@ -116,7 +117,10 @@ const SocialPostAppealView: React.FC = () => {
   });
 
   const handleSubmit = useCallback(() => {
-    if (!validateEmail(trimmedEmail)) {
+    if (
+      trimmedEmail.length > SOCIAL_APPEAL_EMAIL_MAX_LENGTH ||
+      !validateEmail(trimmedEmail)
+    ) {
       setHasEmailError(true);
       AccessibilityInfo.announceForAccessibility(
         strings('social_leaderboard.post_appeal.email_error'),

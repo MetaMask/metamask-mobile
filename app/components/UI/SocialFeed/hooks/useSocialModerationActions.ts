@@ -1,7 +1,14 @@
 import { useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import {
+  type BlockOptions,
+  changeSocialBlock,
+  getSocialScope,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
-import { reportSocialServiceFailure } from '../../../../util/social/socialServiceTelemetry';
 import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderboard/hooks/useRequireSocialProfileOnboarding';
 import {
@@ -9,11 +16,6 @@ import {
   useTrackSocialActionBlocked,
 } from '../../../Views/SocialLeaderboard/analytics';
 import type { SocialGate } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
-import {
-  blockComment,
-  blockProfile,
-  invalidateBlockLists,
-} from '../moderationApi';
 import { SocialEntryReportReason } from '../reportReasons';
 import { isViewerSocialAuthor } from '../utils/isViewerSocialAuthor';
 
@@ -59,7 +61,7 @@ export interface SocialModerationActions {
 /**
  * The moderation actions behind the post options sheet. Each one asks for
  * social profile onboarding first, hides the post at once with a toast, and
- * sends `SocialService:block` in the background. Self-targeting block and
+ * submits the block in the background. Self-targeting block and
  * report actions are ignored before their optimistic updates. On failure the
  * post comes back with an error toast.
  */
@@ -71,48 +73,48 @@ export const useSocialModerationActions = (): SocialModerationActions => {
     onBlocked,
   });
   const { profileId, isLoading: isViewerProfileLoading } = useSocialProfileId();
+  const client = useQueryClient();
+  const scope = useSocialScope();
+  const ready = useSocialReady();
 
   const run = useCallback(
     (
       update: SocialModerationOptimisticUpdate,
       confirmation: string,
-      operation: string,
-      request?: () => Promise<void>,
+      block?: BlockOptions,
     ) => {
-      if (!ensureSocialProfileOnboarding(MODERATION_GATE)) {
+      if (
+        !ensureSocialProfileOnboarding(MODERATION_GATE) ||
+        !ready ||
+        scope !== getSocialScope()
+      ) {
         return;
       }
       update.apply();
       toast({ title: confirmation, showCloseButton: false });
-      if (!request) {
+      if (!block) {
         return;
       }
-      // Through a resolved promise, so a synchronous throw (an unregistered
-      // messenger action) also reverts the post.
-      Promise.resolve()
-        .then(request)
-        .then(
-          () => {
-            invalidateBlockLists().catch(() => undefined);
-          },
-          (error: unknown) => {
+      changeSocialBlock(client, { block }, scope).then(
+        (applied) => {
+          if (!applied && scope === getSocialScope()) {
             update.revert();
-            toast({
-              severity: ToastSeverity.Danger,
-              title: strings('social_leaderboard.entry_options.action_failed'),
-              showCloseButton: false,
-            });
-            reportSocialServiceFailure(error, {
-              surface: 'moderation',
-              operation,
-              extraMessage: 'Social moderation action failed',
-              source: 'useSocialModerationActions',
-              endpoint: 'moderation_block',
-            });
-          },
-        );
+          }
+        },
+        () => {
+          if (scope !== getSocialScope()) {
+            return;
+          }
+          update.revert();
+          toast({
+            severity: ToastSeverity.Danger,
+            title: strings('social_leaderboard.entry_options.action_failed'),
+            showCloseButton: false,
+          });
+        },
+      );
     },
-    [ensureSocialProfileOnboarding],
+    [client, ensureSocialProfileOnboarding, ready, scope],
   );
 
   const hidePost = useCallback<SocialModerationActions['hidePost']>(
@@ -121,8 +123,7 @@ export const useSocialModerationActions = (): SocialModerationActions => {
       run(
         update,
         strings('social_leaderboard.entry_options.post_hidden_confirmation'),
-        'hide_post',
-        commentId ? () => blockComment(commentId) : undefined,
+        commentId ? { commentId } : undefined,
       );
     },
     [run],
@@ -142,8 +143,7 @@ export const useSocialModerationActions = (): SocialModerationActions => {
         strings('social_leaderboard.entry_options.user_blocked_confirmation', {
           username: target.authorHandle,
         }),
-        'block_user',
-        () => blockProfile(target.authorId),
+        { profileId: target.authorId },
       );
     },
     [isViewerProfileLoading, profileId, run],
@@ -163,8 +163,7 @@ export const useSocialModerationActions = (): SocialModerationActions => {
       run(
         update,
         strings('social_leaderboard.entry_options.report_confirmation'),
-        'report',
-        () => blockComment(commentId, reason),
+        { commentId, reason },
       );
     },
     [isViewerProfileLoading, profileId, run],

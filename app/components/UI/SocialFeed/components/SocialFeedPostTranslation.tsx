@@ -13,6 +13,7 @@ import {
   type TextLayoutEvent,
 } from 'react-native';
 import { useSelector } from 'react-redux';
+import { getSocialScope, useSocialScope } from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
 import { selectAiSocialCommentTranslationEnabled } from '../../../../selectors/featureFlagController/socialCommentTranslation';
 import { normalizeLanguageCode } from '../../../../selectors/preferencesController';
@@ -279,14 +280,20 @@ const SocialFeedPostTranslation = ({
     normalizeLanguageCode(userLanguage ?? selectedUserLanguage) ??
     DEFAULT_LANGUAGE;
   const comment = post.item.comment ?? '';
-  const identity = JSON.stringify([post.commentId, comment, targetLanguage]);
+  const scope = useSocialScope();
+  const identity = JSON.stringify([
+    scope,
+    post.commentId,
+    comment,
+    targetLanguage,
+  ]);
   const [translation, setTranslation] = useState<TranslationState>({
     identity,
     phase: 'idle',
     translatedText: null,
     showsOriginal: false,
   });
-  const requestId = useRef(0);
+  const activeRequest = useRef<{ identity: string } | null>(null);
   const currentIdentity = useRef(identity);
   currentIdentity.current = identity;
   const isCurrentTranslation = translation.identity === identity;
@@ -318,9 +325,13 @@ const SocialFeedPostTranslation = ({
     AccessibilityInfo.announceForAccessibility(announcement);
   }, [phase, showsOriginal, visibleComment]);
 
-  const onTranslate = () => {
+  const onTranslate = (): void => {
     const { commentId } = post;
-    if (!commentId || phase === 'pending') {
+    if (
+      !commentId ||
+      activeRequest.current?.identity === identity ||
+      getSocialScope() !== scope
+    ) {
       return;
     }
     if (
@@ -345,8 +356,8 @@ const SocialFeedPostTranslation = ({
       return;
     }
 
-    const id = requestId.current + 1;
-    requestId.current = id;
+    const request = { identity };
+    activeRequest.current = request;
     setTranslation({
       identity,
       phase: 'pending',
@@ -355,7 +366,10 @@ const SocialFeedPostTranslation = ({
     });
     translateComment({ commentId, targetLanguage })
       .then((result) => {
-        if (requestId.current !== id || currentIdentity.current !== identity) {
+        if (
+          activeRequest.current !== request ||
+          currentIdentity.current !== identity
+        ) {
           return;
         }
         if (result.state !== 'translated') {
@@ -404,7 +418,10 @@ const SocialFeedPostTranslation = ({
         });
       })
       .catch(() => {
-        if (requestId.current === id && currentIdentity.current === identity) {
+        if (
+          activeRequest.current === request &&
+          currentIdentity.current === identity
+        ) {
           setTranslation({
             identity,
             phase: 'failed',
@@ -412,10 +429,15 @@ const SocialFeedPostTranslation = ({
             showsOriginal: false,
           });
         }
+      })
+      .finally(() => {
+        if (activeRequest.current === request) {
+          activeRequest.current = null;
+        }
       });
   };
 
-  const onShowOriginal = () => {
+  const onShowOriginal = (): void => {
     setTranslation((current) =>
       current.identity === identity
         ? { ...current, showsOriginal: true }

@@ -269,8 +269,8 @@ jest.mock('../../../../util/social/socialServiceTelemetry', () => ({
 
 const mockInvalidateModerationStatus = jest.fn().mockResolvedValue(undefined);
 
-jest.mock('../../../UI/SocialFeed/moderationApi', () => ({
-  ...jest.requireActual('../../../UI/SocialFeed/moderationApi'),
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
   invalidateModerationStatus: () => mockInvalidateModerationStatus(),
 }));
 

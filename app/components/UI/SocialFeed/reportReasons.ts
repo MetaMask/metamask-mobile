@@ -1,6 +1,6 @@
 /**
  * Report categories for a post or a profile. The value is what
- * `SocialService:block` stores. Impersonation is never sent: that claim
+ * the block endpoint stores. Impersonation is never sent: that claim
  * goes to customer support instead.
  */
 export enum SocialEntryReportReason {

@@ -19,6 +19,7 @@ import { Modal, Platform, Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
+import { useSocialScope } from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
 import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { useTheme } from '../../../../util/theme';
@@ -336,6 +337,8 @@ const SocialEntryOptionsHost: React.FC<{
 }> = ({ children }) => {
   const { hidePost, blockUser, report } = useSocialModerationActions();
   const { blockedProfileIds, blockedCommentIds } = useSocialBlockLists();
+  const scope = useSocialScope();
+  const [localScope, setLocalScope] = useState(scope);
   const { profileId, isLoading: isViewerProfileLoading } = useSocialProfileId();
   const [target, setTarget] = useState<SocialEntryOptionsTarget | null>(null);
   // Hidden at once on the viewer's action, before the block lists refetch.
@@ -345,6 +348,24 @@ const SocialEntryOptionsHost: React.FC<{
   const [blockedAuthorIds, setBlockedAuthorIds] = useState<Set<string>>(
     () => new Set(),
   );
+  if (scope !== localScope) {
+    setLocalScope(scope);
+    setTarget(null);
+    setHiddenPostIds(new Set());
+    setBlockedAuthorIds(new Set());
+  }
+  // Bridge only the synchronous press → query notification gap. Once the
+  // shared list takes over, an unblock on a stacked profile must be visible.
+  useEffect(() => {
+    if (blockedAuthorIds.size > 0) {
+      const remaining = [...blockedAuthorIds].filter(
+        (id) => !blockedProfileIds.has(id),
+      );
+      if (remaining.length !== blockedAuthorIds.size) {
+        setBlockedAuthorIds(new Set(remaining));
+      }
+    }
+  }, [blockedAuthorIds, blockedProfileIds]);
   const open = useCallback((nextTarget: SocialEntryOptionsTarget) => {
     setTarget(nextTarget);
   }, []);
@@ -455,16 +476,17 @@ export const useSocialEntryOptions = (
   const hosted = useContext(SocialEntryOptionsContext);
   const { hidePost, blockUser, report } = useSocialModerationActions();
   const { profileId, isLoading: isViewerProfileLoading } = useSocialProfileId();
+  const scope = useSocialScope();
   const [localOpen, setLocalOpen] = useState(false);
-  const [isLocallyHidden, setIsLocallyHidden] = useState(false);
+  const [hiddenScope, setHiddenScope] = useState<typeof scope>();
   const openLocal = useCallback(() => setLocalOpen(true), []);
   const closeLocal = useCallback(() => setLocalOpen(false), []);
   const hideLocally = useMemo(
     () => ({
-      apply: () => setIsLocallyHidden(true),
-      revert: () => setIsLocallyHidden(false),
+      apply: () => setHiddenScope(scope),
+      revert: () => setHiddenScope(undefined),
     }),
-    [],
+    [scope],
   );
 
   if (hosted) {
@@ -481,7 +503,7 @@ export const useSocialEntryOptions = (
 
   return {
     open: openLocal,
-    isHidden: isLocallyHidden,
+    isHidden: hiddenScope === scope,
     sheet: (
       <SocialEntryOptionsBottomSheet
         isOpen={localOpen}
