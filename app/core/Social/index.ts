@@ -3,6 +3,7 @@ export {
   ensureSocialSession,
   getSocialScope,
   isSocialReady,
+  onSocialSessionReset,
   startSocialSession,
   useSocialReady,
   useSocialScope,
@@ -12,7 +13,7 @@ export type { SocialScope } from './session';
 export { getSocialProfileId } from './session/getSocialProfileId';
 
 // Errors and reporting
-export { isTraderDataUnavailable } from './errors';
+export { isSocialCancellation, isTraderDataUnavailable } from './errors';
 export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
 export type { SocialFailureContext } from './telemetry/requests';
 
@@ -113,6 +114,21 @@ export {
 } from './queries/socialFeedRealtime';
 export type { PendingRealtimeEvent } from './queries/socialFeedRealtime';
 export { observeRealtimeFeed } from './queries/socialFeedRealtimeObserver';
+
+// Following
+export type { FollowersResponse, FollowingResponse } from './types/following';
+export {
+  followMutationKey,
+  followMutationOptions,
+  followersOptions,
+  followingKey,
+  followingOptions,
+  isFollowPending,
+  isFollowingComplete,
+  refreshNotificationPreferencesCache,
+  traderFollowingOptions,
+} from './queries/following';
+export type { FollowIntent } from './queries/following';
 
 // Comments and reactions
 export type { AuthorComment } from './types/engagement';

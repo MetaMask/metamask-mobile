@@ -1,4 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
+import { CancelledError } from '@tanstack/react-query';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { SocialApiError } from '#app/core/Social/testUtils';
 import { useFollowWithNotificationSetup } from './useFollowWithNotificationSetup';
 import { useOpenTradingSignalsSetup } from './useOpenTradingSignalsSetup';
 
@@ -9,6 +12,10 @@ const mockEnsureSocialTermsAccepted = jest.fn<
 const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
 const mockTermsGateOptions = jest.fn();
 const mockProfileGateOptions = jest.fn();
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: jest.fn(),
+}));
 jest.mock('../terms/useSocialTermsGate', () => ({
   useSocialTermsGate: (
     options: unknown,
@@ -209,18 +216,37 @@ describe('useFollowWithNotificationSetup', () => {
     expect(openSetupIfNeeded).toHaveBeenCalledWith();
   });
 
-  it('skips notification setup when the follow rejects', async () => {
-    const openSetupIfNeeded = setGate(true);
-    const performFollow = jest.fn().mockRejectedValue(new Error('fail'));
+  it.each([new SocialApiError('transport', true), { kind: 'cancellation' }])(
+    'propagates %p without opening notification setup',
+    async (failure) => {
+      const openSetupIfNeeded = setGate(true);
+      const performFollow = jest.fn().mockRejectedValue(failure);
+      const { result } = renderHook(() => useFollowWithNotificationSetup());
 
-    const { result } = renderHook(() => useFollowWithNotificationSetup());
+      await expect(
+        result.current.followWithSetup(false, performFollow),
+      ).rejects.toBe(failure);
 
-    await expect(
-      result.current.followWithSetup(false, performFollow),
-    ).rejects.toThrow('fail');
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: ToastSeverity.Danger }),
+      );
+      expect(openSetupIfNeeded).not.toHaveBeenCalled();
+    },
+  );
 
-    expect(openSetupIfNeeded).not.toHaveBeenCalled();
-  });
+  it.each([new CancelledError(), new SocialApiError('cancellation', true)])(
+    'ignores %s without opening notification setup',
+    async (error) => {
+      const openSetupIfNeeded = setGate(true);
+      const performFollow = jest.fn().mockRejectedValue(error);
+      const { result } = renderHook(() => useFollowWithNotificationSetup());
+
+      await result.current.followWithSetup(false, performFollow);
+
+      expect(toast).not.toHaveBeenCalled();
+      expect(openSetupIfNeeded).not.toHaveBeenCalled();
+    },
+  );
 
   it('never gates an unfollow, even when setup would be needed', async () => {
     const openSetupIfNeeded = setGate(true);

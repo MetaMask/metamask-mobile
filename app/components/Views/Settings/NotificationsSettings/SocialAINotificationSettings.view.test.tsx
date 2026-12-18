@@ -3,7 +3,7 @@
  *
  * The section unit test replaces this content with null, and the content unit
  * test mocks `useNotificationPreferences`. These cases drive the AUS
- * preferences read/write and `SocialService:fetchFollowing` through the
+ * preferences read/write and the viewer's following request through the
  * rendered switches.
  *
  * Run with:
@@ -11,13 +11,16 @@
  */
 
 import '../../../../../tests/component-view/mocks';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '#app/__mocks__/@react-native-community/netinfo';
 import {
+  act,
   fireEvent,
   screen,
   waitFor,
   within,
 } from '@testing-library/react-native';
-import type { FollowingResponse } from '@metamask/social-controllers';
+import type { FollowingResponse } from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
 import {
   clearLeaderboardApiMock,
@@ -49,8 +52,6 @@ const FOLLOWED: FollowingResponse['following'] = [
   },
 ];
 
-const FOLLOWED_IDS = FOLLOWED.map((trader) => trader.profileId);
-
 const threshold = (amount: number) =>
   NotificationPreferencesSelectorsIDs.THRESHOLD_OPTION(amount);
 
@@ -71,29 +72,25 @@ const isThresholdDisabled = (amount: number): boolean =>
 
 const renderSection = () => {
   setupLeaderboardApiMock({ following: FOLLOWED });
-  return renderSocialAINotificationSettingsSection({
-    presetOptions: { followingProfileIds: FOLLOWED_IDS },
-  });
+  return renderSocialAINotificationSettingsSection();
 };
 
 describeForPlatforms('Social AI notification settings', () => {
+  const network = NetInfo as unknown as typeof NetInfoMock;
+  beforeEach(() => {
+    network.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+  });
   afterEach(() => {
+    network.__resetMockNetInfo();
     clearLeaderboardApiMock();
   });
 
   it('lists every followed trader and the saved trade threshold', async () => {
     renderSection();
 
-    expect(
-      await screen.findByTestId(
-        NotificationPreferencesSelectorsIDs.TRADER_ROW('trader-1'),
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      await screen.findByTestId(
-        NotificationPreferencesSelectorsIDs.TRADER_ROW('trader-2'),
-      ),
-    ).toBeOnTheScreen();
+    await screen.findByTestId(
+      NotificationPreferencesSelectorsIDs.TRADER_ROW('trader-1'),
+    );
 
     expect(
       within(
@@ -230,22 +227,39 @@ describeForPlatforms('Social AI notification settings', () => {
     ).toHaveLength(0);
   });
 
+  it('shows offline instead of an error or empty list until reconnect', async () => {
+    network.__setMockNetInfo({ type: 'none', isInternetReachable: false });
+    renderSection();
+    await screen.findByText(strings('offline_mode.title'));
+    expect(
+      screen.queryByTestId(NotificationPreferencesSelectorsIDs.TRADERS_ERROR),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(NotificationPreferencesSelectorsIDs.TRADERS_EMPTY),
+    ).not.toBeOnTheScreen();
+
+    act(() => {
+      network.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+
+    await screen.findByText('alpha.eth');
+    expect(
+      screen.queryByText(strings('offline_mode.title')),
+    ).not.toBeOnTheScreen();
+  });
+
   it('loads followed traders after the list error is retried', async () => {
     setupLeaderboardApiMock({
       following: FOLLOWED,
       followingFailuresBeforeSuccess: 1,
     });
-    renderSocialAINotificationSettingsSection({
-      presetOptions: { followingProfileIds: FOLLOWED_IDS },
-    });
+    renderSocialAINotificationSettingsSection();
 
-    expect(
-      await screen.findByText(
-        strings(
-          'social_leaderboard.notification_preferences.error_loading_followed',
-        ),
+    await screen.findByText(
+      strings(
+        'social_leaderboard.notification_preferences.error_loading_followed',
       ),
-    ).toBeOnTheScreen();
+    );
     expect(
       screen.queryByTestId(
         NotificationPreferencesSelectorsIDs.TRADER_ROW('trader-1'),
@@ -254,11 +268,9 @@ describeForPlatforms('Social AI notification settings', () => {
 
     fireEvent.press(screen.getByText(strings('homepage.error.retry')));
 
-    expect(
-      await screen.findByTestId(
-        NotificationPreferencesSelectorsIDs.TRADER_ROW('trader-1'),
-      ),
-    ).toBeOnTheScreen();
+    await screen.findByTestId(
+      NotificationPreferencesSelectorsIDs.TRADER_ROW('trader-1'),
+    );
     expect(screen.getByText('alpha.eth')).toBeOnTheScreen();
     expect(screen.getByText('beta.eth')).toBeOnTheScreen();
     expect(

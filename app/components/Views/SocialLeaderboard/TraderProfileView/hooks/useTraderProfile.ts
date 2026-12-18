@@ -1,7 +1,3 @@
-import {
-  publishServerFollowerCount,
-  useDisplayedFollowerCount,
-} from '#app/components/hooks/optimisticFollowerCount';
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -52,9 +48,6 @@ export const useTraderProfile = (
     profile?.profile.profileId ?? '',
   );
 
-  const target = profile?.profile.profileId ?? '';
-  publishServerFollowerCount(target, profile?.followerCount);
-  const displayed = useDisplayedFollowerCount(target, profile?.followerCount);
   const refresh = useCallback(async () => {
     if (addressOrId && isSocialReady() && scope === getSocialScope()) {
       await client.invalidateQueries({
@@ -65,10 +58,7 @@ export const useTraderProfile = (
   }, [addressOrId, client, scope]);
 
   return {
-    profile:
-      profile && displayed != null && displayed !== profile.followerCount
-        ? { ...profile, followerCount: displayed }
-        : profile,
+    profile,
     isLoading,
     error: error ? ensureError(error).message : null,
     isFollowing,

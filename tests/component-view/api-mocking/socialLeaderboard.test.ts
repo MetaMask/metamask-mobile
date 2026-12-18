@@ -21,13 +21,13 @@ describe('Social HTTP fixtures', () => {
     restoreFetchPath(origin, followingPath);
   });
 
-  it('shares following failures across the messenger and HTTP without seeded follows', async () => {
+  it('fails only the configured number of following reads without seeded follows', async () => {
     setupLeaderboardApiMock({ followingFailuresBeforeSuccess: 1 });
 
-    const first = getLeaderboardMessengerSpy()('SocialService:fetchFollowing');
-    await expect(first).rejects.toThrow('Following unavailable');
+    const first = await fetch(origin + followingPath);
     const second = await fetch(origin + followingPath);
 
+    expect(first.status).toBe(429);
     expect(second.status).toBe(200);
   });
 

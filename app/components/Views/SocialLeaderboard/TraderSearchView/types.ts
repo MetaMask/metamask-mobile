@@ -10,6 +10,7 @@ export interface TraderSearchItem {
   displayName: string;
   avatarUrl: string | null;
   isFollowing: boolean;
+  isFollowReady: boolean;
 }
 
 /**

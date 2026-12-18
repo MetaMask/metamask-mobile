@@ -10,6 +10,20 @@ const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockNavigate = jest.fn();
 const mockPlayErrorNotification = jest.fn(() => Promise.resolve());
 let mockHasFetched = true;
+let mockNetworkTier: string | null = null;
+let mockHardwareTier: string | null = null;
+
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  useSocialReady: () => true,
+}));
+jest.mock('#app/hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockNetworkTier,
+}));
+jest.mock('#app/util/deviceCapability', () => ({
+  ...jest.requireActual('#app/util/deviceCapability'),
+  getHardwareTier: () => mockHardwareTier,
+}));
 
 jest.mock('../../../../../util/haptics', () => ({
   playErrorNotification: () => mockPlayErrorNotification(),
@@ -239,6 +253,8 @@ const channelsDisabledPreferences = {
 describe('TopTradersSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockNetworkTier = null;
+    mockHardwareTier = null;
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockSelectSocialLeaderboardEnabled.mockImplementation(() => true);
@@ -1088,6 +1104,26 @@ describe('TopTradersSection', () => {
 
     expect(mockOnLayout).toHaveBeenCalled();
   });
+
+  it.each([
+    ['LOW', 'WIFI', false],
+    ['HIGH', 'NONE', false],
+    ['HIGH', 'SLOW_CELLULAR', false],
+    [null, null, true],
+  ] as const)(
+    'gates profile prefetch for %s hardware and %s network',
+    (hardware, network, enabled) => {
+      mockHardwareTier = hardware;
+      mockNetworkTier = network;
+
+      renderWithProvider(<TopTradersSection {...defaultProps} />);
+
+      expect(mockUsePrefetchTraderProfiles).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.objectContaining({ enabled }),
+      );
+    },
+  );
 
   it('disables profile prefetch when prefetchProfiles is false', () => {
     renderWithProvider(
