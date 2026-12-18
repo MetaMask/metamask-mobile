@@ -101,7 +101,7 @@ export function FlameCounter({
   const iconSize = compact ? compactIconSize : regularIconSize;
   const textVariant = compact ? TextVariant.BodyXs : TextVariant.BodySm;
 
-  const { color: twColor } = useTailwind();
+  const tw = useTailwind();
   const theme = useTheme();
   const { formatNumber } = useFormatters();
 
@@ -111,7 +111,7 @@ export function FlameCounter({
     intensity === 'default' || intensity === 'muted'
       ? undefined
       : flameColors[theme][intensity];
-  const color = flameColor ?? twColor(colorClass);
+  const color = flameColor ?? tw.color(colorClass);
   const spokenLabel = accessibilityLabel?.(label);
 
   return (
