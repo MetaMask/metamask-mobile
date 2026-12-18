@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import { CancelledError } from '@tanstack/react-query';
-import { SocialApiError } from '#app/core/Social';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { getSocialScope, SocialApiError } from '#app/core/Social';
+import { strings } from '../../../../../locales/i18n';
 import { SocialEvent, useTrackSocialActionBlocked } from '../analytics';
 import type { SocialScreenName } from '../analytics/socialEvents';
 import { useSocialTermsGate } from '../terms/useSocialTermsGate';
@@ -106,15 +108,22 @@ export const useFollowWithNotificationSetup = ({
       ) {
         return;
       }
+      const scope = getSocialScope();
       try {
         await performFollow();
       } catch (error) {
         if (
+          scope !== getSocialScope() ||
           error instanceof CancelledError ||
           (error instanceof SocialApiError && error.kind === 'cancellation')
         ) {
           return;
         }
+        toast({
+          severity: ToastSeverity.Danger,
+          title: strings('social_leaderboard.entry_options.action_failed'),
+          showCloseButton: false,
+        });
         throw error;
       }
       // Setup has no deferred follow. Passing `performFollow` would toggle

@@ -1,5 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { CancelledError } from '@tanstack/react-query';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { SocialApiError } from '#app/core/Social';
 import { useFollowWithNotificationSetup } from './useFollowWithNotificationSetup';
 import { useOpenTradingSignalsSetup } from './useOpenTradingSignalsSetup';
@@ -11,6 +12,10 @@ const mockEnsureSocialTermsAccepted = jest.fn<
 const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
 const mockTermsGateOptions = jest.fn();
 const mockProfileGateOptions = jest.fn();
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: jest.fn(),
+}));
 jest.mock('../terms/useSocialTermsGate', () => ({
   useSocialTermsGate: (
     options: unknown,
@@ -221,6 +226,9 @@ describe('useFollowWithNotificationSetup', () => {
       result.current.followWithSetup(false, performFollow),
     ).rejects.toBe(failure);
 
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: ToastSeverity.Danger }),
+    );
     expect(openSetupIfNeeded).not.toHaveBeenCalled();
   });
 
@@ -233,6 +241,7 @@ describe('useFollowWithNotificationSetup', () => {
 
       await result.current.followWithSetup(false, performFollow);
 
+      expect(toast).not.toHaveBeenCalled();
       expect(openSetupIfNeeded).not.toHaveBeenCalled();
     },
   );
