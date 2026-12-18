@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { DiscountType } from '@metamask/bridge-controller';
 import Routes from '../../../constants/navigation/Routes';
+import { MembershipVipBadgeSelectorsIDs } from '../shared/MembershipVipBadge/MembershipVipBadge';
 import QuickBuyQuoteDetailsScreen from './QuickBuyQuoteDetailsScreen';
 import { useQuickBuyContext } from './useQuickBuyContext';
 
@@ -10,7 +11,7 @@ jest.mock('./useQuickBuyContext', () => ({
 }));
 
 jest.mock('../Rewards/hooks/useVipTier', () => ({
-  useVipTier: () => null,
+  useVipTier: () => 1,
 }));
 
 const mockNavigate = jest.fn();
@@ -212,7 +213,7 @@ describe('QuickBuyQuoteDetailsScreen', () => {
     expect(screen.getByText('25.00%')).toBeOnTheScreen();
   });
 
-  it('shows the Member badge for a subscription discount', () => {
+  it('hides the Member badge for a subscription discount', () => {
     (useQuickBuyContext as jest.Mock).mockReturnValue(
       buildContext({
         discountBadge: { type: DiscountType.SUBSCRIPTION },
@@ -223,13 +224,39 @@ describe('QuickBuyQuoteDetailsScreen', () => {
 
     render(<QuickBuyQuoteDetailsScreen />);
 
-    expect(screen.getByTestId('rewards-member-badge')).toHaveTextContent(
-      'rewards.pro_member_badge_label',
-    );
+    expect(
+      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.VIP_BADGE),
+    ).not.toBeOnTheScreen();
     expect(
       screen.queryByTestId('rewards-discount-badge'),
     ).not.toBeOnTheScreen();
     expect(screen.getByText('0.875%')).toBeOnTheScreen();
+    expect(screen.getByText('0%')).toBeOnTheScreen();
+  });
+
+  it('shows the VIP badge for a VIP discount', () => {
+    (useQuickBuyContext as jest.Mock).mockReturnValue(
+      buildContext({
+        discountBadge: { type: DiscountType.VIP },
+        baseFeePercentage: '0.875%',
+        metamaskFeePercent: 0.435,
+      }),
+    );
+
+    render(<QuickBuyQuoteDetailsScreen />);
+
+    expect(
+      screen.getByTestId(MembershipVipBadgeSelectorsIDs.VIP_BADGE),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId('rewards-discount-badge'),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows the promo discount badge label', () => {
@@ -247,7 +274,9 @@ describe('QuickBuyQuoteDetailsScreen', () => {
     expect(screen.getByTestId('rewards-discount-badge')).toHaveTextContent(
       'bridge.discount_badge_promo',
     );
-    expect(screen.queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows the "enter an amount" empty state when there is no quote and no committed amount', () => {

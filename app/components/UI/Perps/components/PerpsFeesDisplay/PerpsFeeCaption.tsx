@@ -160,12 +160,28 @@ const PerpsFeeCaption = ({
     originalFeePercentage !== undefined &&
     originalFeePercentage !== feePercentage;
 
-  const standardCopy = bridgeFee
-    ? strings('perps.trade_sheet.includes_fee_with_bridge', {
+  const isMemberQuote = feeDiscountKind === 'member';
+  let standardCopy = strings('perps.trade_sheet.includes_fee', {
+    feePercentage,
+  });
+  if (isMemberQuote && bridgeFee) {
+    standardCopy = strings(
+      'perps.trade_sheet.includes_fee_with_bridge_with_orange',
+      {
         feePercentage,
         bridgeFee,
-      })
-    : strings('perps.trade_sheet.includes_fee', { feePercentage });
+      },
+    );
+  } else if (isMemberQuote) {
+    standardCopy = strings('perps.trade_sheet.includes_fee_with_orange', {
+      feePercentage,
+    });
+  } else if (bridgeFee) {
+    standardCopy = strings('perps.trade_sheet.includes_fee_with_bridge', {
+      feePercentage,
+      bridgeFee,
+    });
+  }
 
   const promoCopy = strings(
     promoSentenceKey(showOriginalRate, Boolean(bridgeFee)),

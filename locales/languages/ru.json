@@ -12125,7 +12125,6 @@
     "fee_includes": "Включает",
     "fee_percentage": "{{feePercentage}}%",
     "fee_percentage_meta_mask": "Комиссия MetaMask в размере {{feePercentage}}%",
-    "no_fees_with_orange": "No fees with Orange",
     "fee_disclaimer": "Включает {{feePercentage}}% комиссии MetaMask",
     "discount_badge_promo": "Промо",
     "discount_badge_free": "Бесплатно",

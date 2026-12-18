@@ -1278,6 +1278,7 @@ export const PerpsClosePositionBottomSheetSelectorsIDs = {
   TOTAL_PNL_ROW: 'close-position-bottom-sheet-total-pnl-row',
   TOTAL_TOOLTIP_BUTTON: 'close-position-bottom-sheet-total-tooltip-button',
   CONFIRM_BUTTON: 'close-position-bottom-sheet-confirm-button',
+  ERROR_SLOT: 'close-position-bottom-sheet-error-slot',
   FEE_DISCLAIMER: 'close-position-bottom-sheet-fee-disclaimer',
 };
 
