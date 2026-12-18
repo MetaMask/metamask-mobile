@@ -19,7 +19,7 @@ import { receivedAmountMarker } from '#app/features/Collectibles/Collectibles.co
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '#app/features/Collectibles/providers/pack-partner/utils/format';

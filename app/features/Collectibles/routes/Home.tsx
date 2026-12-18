@@ -17,7 +17,7 @@ import { HomeView } from '../views/HomeView';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '../routeNames';
+} from '#app/features/Collectibles/navigation';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function CollectiblesHomeScreen() {

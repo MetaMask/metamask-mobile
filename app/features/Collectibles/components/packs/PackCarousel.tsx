@@ -50,7 +50,7 @@ import {
   collectiblesRoutes,
   type CollectiblesParamList,
   type CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { BuySheet } from '#app/features/Collectibles/routes/BuySheet';
 import type { SheetRef } from '#app/features/Collectibles/components/Sheet';

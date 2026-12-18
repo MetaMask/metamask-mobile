@@ -40,7 +40,7 @@ import TradeWalletActions, {
 import { springboardEnter } from './TradeWalletActions.animations';
 import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import {
   TRADE_TRAY_GLASS_FILL_OPACITY,
   TRADE_TRAY_GLASS_RADIUS,

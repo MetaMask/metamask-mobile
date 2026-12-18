@@ -4,7 +4,7 @@ import { PackDetailView } from '#app/features/Collectibles/views/PackDetailView'
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 
 export function PackDetail() {
   const { params } =
