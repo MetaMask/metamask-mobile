@@ -1,5 +1,6 @@
 /** Offline-only, deterministic examples. Each factory creates fresh data. */
 export * from './comments';
+export * from './copyTrade';
 export * from './feed';
 export * from './holders';
 export * from './moderation';
