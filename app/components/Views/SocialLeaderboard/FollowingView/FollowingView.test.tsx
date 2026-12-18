@@ -87,7 +87,8 @@ const mockUsePopularTraders = jest.fn(
   }),
 );
 
-jest.mock('../../../UI/SocialFeed/data/socialFeedQueries', () => ({
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
   invalidateFollowingFeed: (options?: { refetchType?: 'none' }) =>
     mockInvalidateFollowingFeed(options),
 }));

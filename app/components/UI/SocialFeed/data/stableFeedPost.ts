@@ -1,4 +1,4 @@
-import type { FeedItem as CoreFeedItem } from '@metamask/social-controllers';
+import type { FeedItem as CoreFeedItem } from '#app/core/Social';
 import isEqual from 'lodash/isEqual';
 import type { SocialV1FeedPost } from '../types';
 

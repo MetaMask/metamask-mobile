@@ -1,8 +1,4 @@
-import type {
-  AuthorComment,
-  Position,
-  Trade,
-} from '@metamask/social-controllers';
+import type { AuthorComment, Position, Trade } from '#app/core/Social';
 import {
   formatTradeDayLabel,
   getTradeDayKey,

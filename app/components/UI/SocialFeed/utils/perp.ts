@@ -1,15 +1,14 @@
-import type { Position, Trade } from '@metamask/social-controllers';
+import {
+  type Position,
+  type Trade,
+  HYPERLIQUID_CHAIN_NAME,
+} from '#app/core/Social';
 import {
   getPerpsDexFromSymbol,
   getPerpsDisplaySymbol,
 } from '@metamask/perps-controller';
 
-/**
- * Chain name the social API uses for Hyperliquid perps. Hyperliquid is
- * perp-only, so a position on this chain is always a perp even when the
- * explicit `perpPositionType` marker is absent.
- */
-export const HYPERLIQUID_CHAIN_NAME = 'hyperliquid';
+export { HYPERLIQUID_CHAIN_NAME };
 
 /**
  * The only HIP-3 DEX we support trading on. HIP-3 perp symbols are namespaced

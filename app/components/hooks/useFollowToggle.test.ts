@@ -236,7 +236,7 @@ describe('useFollowToggle', () => {
       expect(mockTrack).toHaveBeenCalledTimes(1);
     });
 
-    it('refreshes the older following feed and leaves the v1 feed cached', async () => {
+    it('refreshes both following feed scopes', async () => {
       const { result } = renderHook(() => useFollowToggle('trader-1'));
 
       await act(async () => {
@@ -244,12 +244,25 @@ describe('useFollowToggle', () => {
       });
 
       expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchFeed', { scope: 'following' }],
+        queryKey: [
+          'social',
+          expect.any(Number),
+          null,
+          'feed',
+          'fetchFeed',
+          { scope: 'following' },
+        ],
       });
-      const v1FeedInvalidated = mockInvalidateQueries.mock.calls.some(
-        ([query]) => query?.queryKey?.[1]?.scope === 'following_v1',
-      );
-      expect(v1FeedInvalidated).toBe(false);
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: [
+          'social',
+          expect.any(Number),
+          null,
+          'feed',
+          'fetchFeed',
+          { scope: 'following_v1' },
+        ],
+      });
     });
 
     it('does not invalidate the fetchFollowing query when the API call rejects', async () => {

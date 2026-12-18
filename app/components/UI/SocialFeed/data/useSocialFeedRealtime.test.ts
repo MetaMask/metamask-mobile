@@ -1,40 +1,57 @@
-import { act, renderHook, waitFor } from '@testing-library/react-native';
-import type {
-  AuthorComment,
-  FeedItem as CoreFeedItem,
-  SocialFeedEvent,
-  SocialFeedEventListener,
-  SocialFeedRealtimeScope,
-} from '@metamask/social-controllers';
+import {
+  act,
+  cleanup,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
+import {
+  type AuthorComment,
+  type FeedItem as CoreFeedItem,
+  type FeedWindow,
+  type SocialFeedEvent,
+  type SocialFeedEventListener,
+  type SocialFeedRealtimeScope,
+  type SocialRealtimeCallbacks,
+  type SocialScope,
+  SOCIAL_FEED_REALTIME_BUFFER_SIZE,
+} from '#app/core/Social';
 import { mockSpotFeedItem } from '../mocks/coreFeed.mock';
+import { mockOpenPerpsFeedItem } from '../mocks/socialV1Feed.mock';
+import {
+  addPendingPost,
+  getPendingPostsSnapshot,
+} from '#app/components/Views/SocialLeaderboard/pendingPosts/pendingPostsStore';
 import type { SocialV1FeedPost, TraderFeedRow } from '../types';
 import { mapFeedItem } from '../utils/mapFeedItem';
-import { SOCIAL_FEED_REALTIME_BUFFER_SIZE } from './socialFeedRealtime';
-import { resetSocialRealtimeLeases } from './socialRealtimeLease';
+import {
+  hashKey,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import React from 'react';
 import { useSocialFeedRealtime } from './useSocialFeedRealtime';
 
-const mockAddListener = jest.fn();
-const mockAddReconnectListener = jest.fn();
-const mockSetScopes = jest.fn();
-const mockSetActive = jest.fn();
+let client: QueryClient;
+const wrapper = ({ children }: { children: React.ReactNode }) =>
+  React.createElement(QueryClientProvider, { client }, children);
 
-jest.mock('../../../../core/Engine', () => ({
-  __esModule: true,
-  default: {
-    context: {
-      SocialRealtimeService: {
-        addListener: (...args: unknown[]) => mockAddListener(...args),
-        addReconnectListener: (...args: unknown[]) =>
-          mockAddReconnectListener(...args),
-        setScopes: (...args: unknown[]) => mockSetScopes(...args),
-        setActive: (...args: unknown[]) => mockSetActive(...args),
-      },
-    },
-  },
+const mockAcquire = jest.fn();
+const mockRelease = jest.fn();
+let mockAvailable = true;
+let mockScope: SocialScope = ['social', 1, 'viewer'];
+
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  acquireSocialRealtime: (...args: unknown[]): (() => void) =>
+    mockAcquire(...args),
+  useSocialRealtimeActive: (): boolean => mockAvailable,
+  useSocialScope: (): SocialScope => mockScope,
+  getSocialScope: (): SocialScope => mockScope,
 }));
 
 interface HookProps {
   rows?: TraderFeedRow[];
+  newest?: FeedWindow;
   dataUpdatedAt?: number;
   realtimeScope?: SocialFeedRealtimeScope | null;
   active?: boolean;
@@ -95,6 +112,7 @@ describe('useSocialFeedRealtime', () => {
     renderHook(
       ({
         rows = NO_ROWS,
+        newest,
         dataUpdatedAt,
         realtimeScope = 'all',
         active = true,
@@ -106,7 +124,7 @@ describe('useSocialFeedRealtime', () => {
         streamKey,
       }: HookProps) =>
         useSocialFeedRealtime(
-          { rows, dataUpdatedAt, refresh },
+          { rows, newest, dataUpdatedAt, refresh },
           {
             realtimeScope,
             active,
@@ -118,7 +136,7 @@ describe('useSocialFeedRealtime', () => {
             streamKey,
           },
         ),
-      { initialProps },
+      { initialProps, wrapper },
     );
 
   const emit = (
@@ -139,47 +157,198 @@ describe('useSocialFeedRealtime', () => {
   };
 
   beforeEach(() => {
+    client = new QueryClient();
     jest.clearAllMocks();
-    resetSocialRealtimeLeases();
+    mockAvailable = true;
+    mockScope = ['social', 1, 'viewer'];
     listener = undefined;
     reconnectListener = undefined;
     refresh = jest.fn().mockResolvedValue(undefined);
-    mockAddListener.mockImplementation((next: SocialFeedEventListener) => {
-      listener = next;
-      return jest.fn();
-    });
-    mockAddReconnectListener.mockImplementation((next: () => void) => {
-      reconnectListener = next;
-      return jest.fn();
-    });
-    mockSetScopes.mockResolvedValue(undefined);
-    mockSetActive.mockResolvedValue(undefined);
+    mockAcquire.mockImplementation(
+      (_scope, callbacks: SocialRealtimeCallbacks) => {
+        listener = callbacks.onEvent;
+        reconnectListener = callbacks.onReconnect;
+        return mockRelease;
+      },
+    );
   });
+
+  afterEach(() => {
+    cleanup();
+    client.clear();
+  });
+
+  it.each(['before', 'after'])(
+    'confirms a composer pin when the POST resolves %s a held Trending event',
+    (order) => {
+      const acknowledge = (): void =>
+        addPendingPost(client, {
+          ownerProfileId: 'viewer',
+          post: {
+            id: 'pending-comment',
+            commentId: 'mine',
+            item: mockOpenPerpsFeedItem(),
+            authorHandle: 'Viewer',
+            timestampMs: 1,
+            reactions: [],
+          },
+        });
+      const { result } = renderRealtime({
+        paused: true,
+        realtimeScope: 'trending',
+      });
+
+      if (order === 'before') act(acknowledge);
+      emit(
+        buildEvent('another', { data: { authorComment: buildCall('other') } }),
+        'trending',
+      );
+      emit(
+        buildEvent('own', { data: { authorComment: buildCall('mine') } }),
+        'trending',
+      );
+      if (order === 'after') act(acknowledge);
+
+      expect(getPendingPostsSnapshot(client)[0]).toMatchObject({
+        confirmedOnTrending: true,
+        confirmedPost: { commentId: 'mine' },
+      });
+      expect(result.current?.posts).toEqual([]);
+      expect(result.current?.realtime.pendingNewCount).toBe(2);
+    },
+  );
 
   it('returns null and stays idle without a realtime scope', () => {
     const { result } = renderRealtime({ realtimeScope: null });
 
     expect(result.current).toBeNull();
-    expect(mockAddListener).not.toHaveBeenCalled();
-    expect(mockSetActive).not.toHaveBeenCalled();
+    expect(mockAcquire).not.toHaveBeenCalled();
   });
 
-  it('subscribes to the scope while active and deactivates on unmount', async () => {
+  it('retains held events across remount and ignores the old lease callback', () => {
+    const first = renderRealtime({ paused: true });
+    const stale = listener;
+    emit(buildEvent('held'));
+    first.unmount();
+
+    const { result } = renderRealtime({ paused: true });
+    act(() => stale?.(buildEvent('late'), 'all'));
+    expect(result.current?.realtime.pendingNewCount).toBe(1);
+    expect(result.current?.posts).toEqual([]);
+    act(() => result.current?.realtime.revealPending());
+
+    expect(positionIds(result.current?.posts ?? [])).toEqual(['held']);
+  });
+
+  it('removes missing rows only inside a newly reconciled HTTP window', () => {
+    const rowAt = (second: number) =>
+      buildRow({
+        positionId: `http-${second}`,
+        occurredAt: `2026-01-01T00:00:0${second}.000Z`,
+      });
+    const rows = [rowAt(5), rowAt(2)];
+    const newest = {
+      items: rows.map(({ core }) => core),
+      pagination: { olderCursor: 'older', newerCursor: null },
+      reconciledAt: 1,
+    };
+    const { result, rerender } = renderRealtime({ rows, newest });
+    for (const second of [1, 3, 6]) {
+      emit(
+        buildEvent(`live-${second}`, {
+          occurredAt: `2026-01-01T00:00:0${second}.000Z`,
+        }),
+      );
+    }
+
+    rerender({ rows: [...rows, rowAt(0)], newest: { ...newest } });
+    expect(positionIds(result.current?.posts ?? [])).toContain('live-3');
+    rerender({ rows, newest: { ...newest, reconciledAt: 2 } });
+    emit(buildEvent('live-3', { revision: 2 }));
+
+    const ids = positionIds(result.current?.posts ?? []);
+    expect(ids).toEqual(expect.arrayContaining(['live-1', 'live-6']));
+    expect(ids).not.toContain('live-3');
+  });
+
+  it('subscribes to the scope while active and deactivates on unmount', () => {
     const { unmount } = renderRealtime({ realtimeScope: 'trending' });
-    await waitFor(() => expect(mockSetActive).toHaveBeenCalledWith(true));
 
     unmount();
 
-    expect(mockSetScopes).toHaveBeenCalledWith(['trending']);
-    expect(mockAddReconnectListener).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(mockSetActive).toHaveBeenLastCalledWith(false));
+    expect(mockAcquire).toHaveBeenCalledWith('trending', expect.any(Object));
+    expect(mockRelease).toHaveBeenCalledTimes(1);
   });
 
   it('does not subscribe while inactive', () => {
     renderRealtime({ active: false });
 
-    expect(mockAddListener).not.toHaveBeenCalled();
-    expect(mockSetActive).not.toHaveBeenCalled();
+    expect(mockAcquire).not.toHaveBeenCalled();
+  });
+
+  it('releases the background lease and coalesces a reconnect with foreground catch-up', async () => {
+    mockAvailable = false;
+    const { rerender } = renderRealtime({ dataUpdatedAt: 1 });
+    expect(mockAcquire).not.toHaveBeenCalled();
+
+    mockAvailable = true;
+    rerender({ dataUpdatedAt: 1 });
+    await act(async () => reconnectListener?.());
+    mockAvailable = false;
+    rerender({ dataUpdatedAt: 1 });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(mockRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps newer eligible revisions during catch-up without marking HTTP fresh', () => {
+    const key = [
+      ...mockScope,
+      'feed',
+      'fetchFeed',
+      { scope: 'all' },
+      'infinite',
+    ];
+    const rows = [buildRow({ positionId: 'one', revision: 1, copyCount: 1 })];
+    client.setQueryData(
+      key,
+      { pages: [{ items: [rows[0].core] }], pageParams: [undefined] },
+      { updatedAt: 100 },
+    );
+    const streamKey = hashKey(key);
+    const { result, rerender } = renderRealtime({
+      rows,
+      dataUpdatedAt: 100,
+      streamKey,
+    });
+
+    emit(buildEvent('one', { revision: 3, data: { copyCount: 3 } }));
+    expect(client.getQueryState(key)?.dataUpdatedAt).toBe(100);
+    rerender({
+      rows: [buildRow({ positionId: 'one', revision: 2, copyCount: 2 })],
+      dataUpdatedAt: 200,
+      streamKey,
+    });
+
+    expect(result.current?.posts[0].copyCount).toBe(3);
+    rerender({
+      rows: [buildRow({ positionId: 'one', revision: 4, copyCount: 4 })],
+      dataUpdatedAt: 300,
+      streamKey,
+    });
+    expect(result.current?.posts[0].copyCount).toBe(4);
+  });
+
+  it('drops socket rows when the same viewer starts a new session', () => {
+    const { result, rerender } = renderRealtime();
+    emit(buildEvent('old-session'));
+
+    mockScope = ['social', 2, 'viewer'];
+    rerender({});
+
+    expect(result.current?.posts).toEqual([]);
+    expect(mockAcquire).toHaveBeenCalledTimes(2);
+    expect(mockRelease).toHaveBeenCalledTimes(1);
   });
 
   it('keeps unchanged posts when a refresh returns them as new objects', () => {
@@ -242,6 +411,43 @@ describe('useSocialFeedRealtime', () => {
       'pos-b',
       'pos-a',
     ]);
+  });
+
+  it('keeps the card key and placement when HTTP catches up to a live revision', () => {
+    const other = buildRow({
+      feedItemId: 'other',
+      occurredAt: '2026-01-01T00:00:02Z',
+    });
+    const card = {
+      feedItemId: 'card',
+      occurredAt: '2026-01-01T00:00:01Z',
+      revision: 1,
+    };
+    const { result, rerender } = renderRealtime({
+      rows: [other, buildRow(card)],
+    });
+    emit(buildEvent('card', { revision: 2, data: { copyCount: 7 } }));
+    expect(result.current?.posts[1]).toMatchObject({
+      id: 'card',
+      copyCount: 7,
+    });
+
+    rerender({
+      rows: [
+        buildRow({
+          ...card,
+          occurredAt: '2026-01-01T00:00:03Z',
+          revision: 2,
+          copyCount: 8,
+        }),
+        other,
+      ],
+    });
+
+    expect(result.current?.posts[1]).toMatchObject({
+      id: 'card',
+      copyCount: 8,
+    });
   });
 
   it('adds a late post at the top instead of between shown posts', () => {
@@ -511,13 +717,13 @@ describe('useSocialFeedRealtime', () => {
     expect(positionIds(result.current?.posts ?? [])).toEqual(['pos-in']);
   });
 
-  it("applies revisions to loaded posts without checking the request's slice", () => {
+  it("rejects revisions outside the request's slice even for loaded posts", () => {
     const rows = [buildRow({ positionId: 'pos-a', revision: 1, copyCount: 8 })];
     const { result } = renderRealtime({ rows, matchesItem: () => false });
 
     emit(buildEvent('pos-a', { revision: 2, data: { copyCount: 9 } }));
 
-    expect(result.current?.posts[0]?.copyCount).toBe(9);
+    expect(result.current?.posts[0]?.copyCount).toBe(8);
   });
 
   it('drops socket posts and catches up when the streamed request changes', async () => {
@@ -557,7 +763,7 @@ describe('useSocialFeedRealtime', () => {
         renderedPosts.push(positionIds(realtime?.posts ?? []));
         return realtime;
       },
-      { initialProps: { streamKey: 'token-a' } },
+      { initialProps: { streamKey: 'token-a' }, wrapper },
     );
     emit(buildEvent('pos-b'));
     const rendersBeforeChange = renderedPosts.length;
@@ -745,13 +951,13 @@ describe('useSocialFeedRealtime', () => {
     expect(result.current?.posts[0]?.commentId).toBeUndefined();
   });
 
-  it('keeps socket posts while inactive', async () => {
+  it('keeps socket posts while inactive', () => {
     const { result, rerender } = renderRealtime();
     emit(buildEvent('pos-a'));
 
     rerender({ active: false });
 
     expect(positionIds(result.current?.posts ?? [])).toEqual(['pos-a']);
-    await waitFor(() => expect(mockSetActive).toHaveBeenLastCalledWith(false));
+    expect(mockRelease).toHaveBeenCalledTimes(1);
   });
 });

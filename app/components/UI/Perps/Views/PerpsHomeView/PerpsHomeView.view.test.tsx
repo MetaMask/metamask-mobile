@@ -77,7 +77,6 @@ import {
 } from '../../../../../../tests/component-view/api-mocking/perpsOutreach';
 import {
   clearLeaderboardApiMock,
-  getLeaderboardMessengerSpy,
   getSocialRequestSpy,
   mockLeaderboardTraders,
   setupLeaderboardApiMock,
@@ -1428,6 +1427,15 @@ describe('PerpsHomeView', () => {
       'trader-4',
       'trader-5',
     ];
+    const feedRequests = () =>
+      getSocialRequestSpy()
+        .mock.calls.map(([{ url }]) => new URL(url))
+        .filter(({ pathname }) => pathname === '/api/v1/feed')
+        .map(({ searchParams }) => ({
+          scope: searchParams.get('scope'),
+          chains: searchParams.getAll('chains'),
+          limit: Number(searchParams.get('limit')),
+        }));
     const feedItems = ['a', 'b', 'c', 'd'].map((id, index) =>
       mockPerpFeedItem({
         positionId: `perp-post-${id}`,
@@ -1484,8 +1492,7 @@ describe('PerpsHomeView', () => {
           `${SocialFeedPostShellSelectorsIDs.CONTAINER}-${trendingPostIds[3]}`,
         ),
       ).not.toBeOnTheScreen();
-      expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-        'SocialService:fetchFeed',
+      expect(feedRequests()).toContainEqual(
         expect.objectContaining({
           scope: 'trending',
           chains: ['eip155:999'],
@@ -1586,8 +1593,7 @@ describe('PerpsHomeView', () => {
         ).map((node) => node.props.testID);
         expect([...new Set(orderedPillIds)]).toEqual(pillIds);
 
-        expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-          'SocialService:fetchFeed',
+        expect(feedRequests()).toContainEqual(
           expect.objectContaining({
             scope: 'all',
             chains: ['eip155:999'],
@@ -1687,8 +1693,7 @@ describe('PerpsHomeView', () => {
         await act(async () => {
           await new Promise((resolve) => setTimeout(resolve, 0));
         });
-        expect(getLeaderboardMessengerSpy()).not.toHaveBeenCalledWith(
-          'SocialService:fetchFeed',
+        expect(feedRequests()).not.toContainEqual(
           expect.objectContaining({ scope: 'all' }),
         );
         expect(
@@ -1822,10 +1827,7 @@ describe('PerpsHomeView', () => {
       expect(
         screen.queryByTestId(PerpsHomeViewSelectorsIDs.SOCIAL_FEED_SECTION),
       ).not.toBeOnTheScreen();
-      expect(getLeaderboardMessengerSpy()).not.toHaveBeenCalledWith(
-        'SocialService:fetchFeed',
-        expect.anything(),
-      );
+      expect(feedRequests()).toHaveLength(0);
     });
 
     it('shows the Top traders error state and recovers on retry', async () => {
@@ -1872,18 +1874,12 @@ describe('PerpsHomeView', () => {
         screen.queryByTestId(SOCIAL_FEED_EMPTY_TEST_ID),
       ).not.toBeOnTheScreen();
 
-      fireEvent.press(screen.getByTestId(SOCIAL_FEED_RETRY_TEST_ID));
+      await userEvent.press(screen.getByTestId(SOCIAL_FEED_RETRY_TEST_ID));
 
-      expect(
-        await screen.findByTestId(
-          `${SocialFeedPostShellSelectorsIDs.CONTAINER}-${trendingPostIds[0]}`,
-        ),
-      ).toBeOnTheScreen();
-      expect(
-        getLeaderboardMessengerSpy().mock.calls.filter(
-          ([action]) => action === 'SocialService:fetchFeed',
-        ),
-      ).toHaveLength(2);
+      await screen.findByTestId(
+        `${SocialFeedPostShellSelectorsIDs.CONTAINER}-${trendingPostIds[0]}`,
+      );
+      expect(feedRequests()).toHaveLength(2);
     });
 
     it('places the Social feed section above Explore crypto', async () => {

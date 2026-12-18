@@ -6,7 +6,7 @@
  * to read it off the network.
  */
 
-import type { FeedItem } from '@metamask/social-controllers';
+import type { FeedItem } from '#app/core/Social';
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import nock from 'nock';
 import AppConstants from '../../../app/core/AppConstants';

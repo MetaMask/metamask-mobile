@@ -21,6 +21,7 @@ import {
 import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import {
   clearLeaderboardApiMock,
+  getLeaderboardMessengerSpy,
   setupLeaderboardApiMock,
 } from '../../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import { PerpsSharePositionSheetSelectorsIDs } from '../../Perps.testIds';
@@ -291,7 +292,7 @@ describe('PerpsSharePositionView', () => {
       isAppUserComment: true,
       metrics: { reactions: [], userReaction: null },
     };
-    const messengerSpy = setupLeaderboardApiMock({
+    setupLeaderboardApiMock({
       openPositions: [socialEthLong],
       swapComment,
     });
@@ -316,7 +317,7 @@ describe('PerpsSharePositionView', () => {
       screen: Routes.SOCIAL.TAB,
       params: { initialTab: 'trending' },
     });
-    expect(messengerSpy).toHaveBeenCalledWith(
+    expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
       'SocialService:createSwapComment',
       expect.objectContaining({ positionUid: socialEthLong.positionId }),
     );

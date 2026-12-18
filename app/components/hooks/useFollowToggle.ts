@@ -188,9 +188,7 @@ const invalidateFollowingQuery = async (): Promise<void> => {
     '../../core/ReactQueryService'
   );
   await Promise.all([
-    ReactQueryService.queryClient.invalidateQueries({
-      queryKey: ['SocialService:fetchFeed', { scope: 'following' }],
-    }),
+    (await import('#app/core/Social')).invalidateFollowingFeed(),
     ReactQueryService.queryClient.invalidateQueries({
       queryKey: FOLLOWING_QUERY_KEY,
     }),

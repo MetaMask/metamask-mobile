@@ -1,5 +1,5 @@
 import type { CaipAssetType } from '@metamask/utils';
-import { toFeedAssetId } from '../../../../../UI/SocialFeed/data/socialFeedSource';
+import { toFeedAssetId } from '#app/core/Social';
 import type {
   SocialV1FeedItem,
   SocialV1FeedPost,

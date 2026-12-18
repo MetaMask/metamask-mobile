@@ -12464,26 +12464,6 @@
       "count": 2
     }
   },
-  "app/components/UI/SocialFeed/data/socialFeedQueries.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/components/UI/SocialFeed/data/socialFeedRealtime.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 4
-    }
-  },
-  "app/components/UI/SocialFeed/data/socialFeedSource.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "app/components/UI/SocialFeed/data/socialRealtimeLease.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/SocialFeed/data/stableFeedPost.ts": {
     "typescript/prefer-optional-chain": {
       "count": 1
@@ -12536,11 +12516,6 @@
     },
     "typescript/promise-function-async": {
       "count": 8
-    }
-  },
-  "app/components/UI/SocialFeed/mocks/coreFeed.mock.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/UI/SocialFeed/moderationApi.ts": {
@@ -16527,11 +16502,6 @@
       "count": 2
     }
   },
-  "app/components/Views/SocialLeaderboard/PositionDetailsSheet/hooks/useLivePosition.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/PositionDetailsSheet/hooks/usePerpsSheetPrices.test.ts": {
     "typescript/promise-function-async": {
       "count": 2
@@ -16544,7 +16514,7 @@
   },
   "app/components/Views/SocialLeaderboard/PositionDetailsSheet/positionDetailsSheet.fixtures.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/PostTradeShareBottomSheet.tsx": {

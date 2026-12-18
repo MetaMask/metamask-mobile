@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   HYPERLIQUID_CAIP2_CHAIN_ID,
-  useSocialFeed,
   type SocialFeedQuery,
-  type SocialV1FeedPost,
-} from '../../../SocialFeed';
+} from '#app/core/Social';
+import { useSocialFeed, type SocialV1FeedPost } from '../../../SocialFeed';
 import { feedItemAssetClass } from '../../../../Views/SocialLeaderboard/shell/filters/filterSocialV1FeedPosts';
 import { PERPS_LIVE_TRADES_CONFIG } from '../../constants/perpsConfig';
 

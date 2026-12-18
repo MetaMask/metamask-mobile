@@ -9,29 +9,18 @@ import {
   selectSocialLeaderboardEnabled,
   selectSocialLeaderboardPerpsEnabled,
 } from '../../../../selectors/featureFlagController/socialLeaderboard';
-import { HYPERLIQUID_CAIP2_CHAIN_ID } from '../../SocialFeed/data/feed-constants';
 import {
-  FEED_PAGE_LIMIT,
-  buildSocialFeedQueryKey,
-  fetchSocialFeedPage,
-  getSocialFeedNextPageParam,
-} from '../../SocialFeed/data/socialFeedQueries';
-import { toSocialFeedRequest } from '../../SocialFeed/data/socialFeedSource';
-import { resolveSocialLeaderboardSource } from '../../SocialLeaderboard/data/socialLeaderboardSource';
-import {
-  tokenHoldersOptions,
+  HYPERLIQUID_CAIP2_CHAIN_ID,
   useSocialScope,
-  useSocialReady,
+  useSocialRealtimeActive,
+  socialFeedOptions,
+  tokenHoldersOptions,
+  toSocialFeedRequest,
 } from '#app/core/Social';
+import { resolveSocialLeaderboardSource } from '../../SocialLeaderboard/data/socialLeaderboardSource';
 
 /** Chains of the Perps Feed query, shared by the tab and this prefetch. */
 export const PERPS_FEED_CHAINS = [HYPERLIQUID_CAIP2_CHAIN_ID];
-
-/**
- * How long a prefetched page stays fresh. The tabs' observers use the default
- * `staleTime` of 0, so without this they would refetch as soon as they mount.
- */
-const PREFETCH_STALE_TIME_MS = 60_000;
 
 interface UsePerpsSocialTabsPrefetchParams {
   symbol: string | undefined;
@@ -59,7 +48,7 @@ export const usePerpsSocialTabsPrefetch = ({
 }: UsePerpsSocialTabsPrefetchParams): void => {
   const queryClient = useQueryClient();
   const scope = useSocialScope();
-  const ready = useSocialReady();
+  const active = useSocialRealtimeActive();
   const isUnlocked = useSelector(selectIsUnlocked);
   const isLeaderboardEnabled = useSelector(selectSocialLeaderboardEnabled);
   const isLeaderboardPerpsEnabled = useSelector(
@@ -70,6 +59,7 @@ export const usePerpsSocialTabsPrefetch = ({
   useEffect(() => {
     if (
       !enabled ||
+      !active ||
       !isUnlocked ||
       !symbol ||
       getHardwareTier() === 'LOW' ||
@@ -87,21 +77,8 @@ export const usePerpsSocialTabsPrefetch = ({
         })
       : null;
     if (feedRequest) {
-      const queryKey = buildSocialFeedQueryKey(feedRequest, FEED_PAGE_LIMIT);
-      queryClient.setQueryDefaults(queryKey, {
-        staleTime: PREFETCH_STALE_TIME_MS,
-      });
       queryClient
-        .infiniteQuery({
-          queryKey,
-          queryFn: async ({ pageParam }: { pageParam?: string }) =>
-            fetchSocialFeedPage(feedRequest, FEED_PAGE_LIMIT, pageParam),
-          initialPageParam: undefined as string | undefined,
-          getNextPageParam: getSocialFeedNextPageParam,
-          staleTime: PREFETCH_STALE_TIME_MS,
-          retry: false,
-          pages: 1,
-        })
+        .infiniteQuery(socialFeedOptions(feedRequest, undefined, scope))
         .catch(() => undefined);
     }
 
@@ -113,7 +90,7 @@ export const usePerpsSocialTabsPrefetch = ({
       isLeaderboardEnabled && holders.status === 'holders'
         ? holders.assetId
         : null;
-    if (holdersAssetId && ready) {
+    if (holdersAssetId) {
       queryClient
         .infiniteQuery({
           ...tokenHoldersOptions(holdersAssetId, scope),
@@ -122,8 +99,8 @@ export const usePerpsSocialTabsPrefetch = ({
         .catch(() => undefined);
     }
   }, [
+    active,
     scope,
-    ready,
     enabled,
     feedAssetIds,
     isLeaderboardEnabled,

@@ -3,7 +3,7 @@ import type {
   TraderFeedRow,
   SocialV1FeedPost,
 } from '../../../../UI/SocialFeed/types';
-import type { SocialFeedSource } from '../../../../UI/SocialFeed/data/socialFeedSource';
+import type { SocialFeedSource } from '#app/core/Social';
 import { useSocialFeed } from '../../../../UI/SocialFeed/data/useSocialFeed';
 import { readAuthorComment } from '../../../../UI/SocialFeed/reactions';
 import { usePendingPostsOverlay } from '../../pendingPosts/usePendingPostsOverlay';
@@ -52,7 +52,7 @@ export const useMyProfilePosts = (
     loadMore,
     error,
     refresh: refetch,
-  } = useSocialFeed(source);
+  } = useSocialFeed(source, { enabled: isActive });
 
   const serverPosts = useMemo(
     () =>

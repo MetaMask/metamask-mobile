@@ -7,8 +7,11 @@ import React, {
   useRef,
 } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { getHardwareTier } from '#app/util/deviceCapability';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
-import type { SocialFeedQuery } from '../data/socialFeedSource';
+import type { SocialFeedQuery } from '#app/core/Social';
 import { useSocialFeed } from '../data/useSocialFeed';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';
 import { useSocialFeedScreenView } from '../socialFeedTracking';
@@ -119,6 +122,10 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
   userLanguage,
   testID,
 }) => {
+  const focused = useIsFocused();
+  const network = useNetworkTier();
+  const lowHardware = getHardwareTier() === 'LOW';
+  const enabled = isActive !== false && focused && network !== 'NONE';
   const query = useMemo(
     (): SocialFeedQuery => ({
       scope,
@@ -131,13 +138,14 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
   );
   const {
     posts,
+    dataUpdatedAt,
     isLoading,
     isFetchingNextPage,
     hasNextPage,
     loadMore,
     error,
     refresh,
-  } = useSocialFeed(query, { filterPost, realtime });
+  } = useSocialFeed(query, { enabled, filterPost, realtime });
   useImperativeHandle(refreshRef, () => ({ refresh }), [refresh]);
   const { profileId: viewerProfileId } = useSocialProfileId();
   const { isEntryHidden } = useSocialEntryModeration();
@@ -158,10 +166,10 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
     () =>
       getSocialFeedListState({
         postCount: visiblePosts.length,
-        isLoading,
-        error,
+        isLoading: network !== 'NONE' && isLoading,
+        error: network === 'NONE' ? null : error,
       }),
-    [error, isLoading, visiblePosts.length],
+    [error, isLoading, network, visiblePosts.length],
   );
   useEffect(() => {
     onListStateChange?.(state);
@@ -203,7 +211,14 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
       <Box className="gap-4" testID={testID}>
         {title ? <Text variant={TextVariant.HeadingSm}>{title}</Text> : null}
         {renderHeader?.()}
-        <SocialFeedPlaceholder state={state} emptyState={emptyState} />
+        <SocialFeedPlaceholder
+          state={state}
+          offline={network === 'NONE' && dataUpdatedAt === undefined}
+          skeletonCount={
+            lowHardware || network === 'SLOW_CELLULAR' ? 2 : undefined
+          }
+          emptyState={emptyState}
+        />
         {visiblePosts.length > 0 ? (
           <SocialV1FeedPostList
             posts={visiblePosts}
@@ -217,7 +232,7 @@ const SocialFeedContent: React.FC<SocialFeedContentProps> = ({
           onRetry={() => refresh()}
         />
         <LoadMoreSentinel
-          enabled={isActive !== false && hasNextPage && !isFetchingNextPage}
+          enabled={enabled && hasNextPage && !isFetchingNextPage}
           onVisible={loadMore}
         />
       </Box>

@@ -1,4 +1,9 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
@@ -10,14 +15,11 @@ import {
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Routes from '../../../../constants/navigation/Routes';
-import SocialV1View from './SocialV1View';
+import SocialV1Screen from './SocialV1View';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import { getSocialFeedPositionCardTestId } from '../../../UI/SocialFeed/components/SocialFeedPositionCard.testIds';
-import {
-  addPendingPost,
-  resetPendingPosts,
-} from '../pendingPosts/pendingPostsStore';
+import { addPendingPost } from '../pendingPosts/pendingPostsStore';
 import { LiveViewSelectorsIDs } from '../LiveView/LiveView.testIds';
 import { SocialEvent } from '../analytics/socialEvents';
 import { SocialFeedRealtimeSelectorsIDs } from '../../../UI/SocialFeed/components/SocialFeedRealtime';
@@ -26,6 +28,13 @@ import type { SocialShellTab } from '../shell/types';
 import { getFilterChipTestId } from '../shell/filters/SocialFiltersBottomSheet.testIds';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../component-library/components-temp/HeaderGlass';
 import { backdropFadeOpacity } from '../../../../component-library/components-temp/HeaderGlass/test-utils';
+
+let queryClient: QueryClient;
+const SocialV1View = () => (
+  <QueryClientProvider client={queryClient}>
+    <SocialV1Screen />
+  </QueryClientProvider>
+);
 
 const mockPlaySelection = jest.fn().mockResolvedValue(undefined);
 const mockOpenComposer = jest.fn();
@@ -509,15 +518,14 @@ jest.mock('../hooks/useRequireSocialProfileOnboarding', () => ({
 }));
 
 describe('SocialV1View', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    queryClient = new QueryClient();
+    await setupSocialTestSession();
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockUseScreenTransitionComplete.mockReturnValue(true);
     mockRouteParams = {};
     mockIsFocused = true;
-    act(() => {
-      resetPendingPosts();
-    });
     mockUseMyProfile.mockReturnValue({
       profile: null,
       isLoading: false,
@@ -528,7 +536,8 @@ describe('SocialV1View', () => {
 
   afterEach(() => {
     act(() => {
-      resetPendingPosts();
+      clearSocialTestSession();
+      queryClient.clear();
     });
   });
 
@@ -1085,7 +1094,7 @@ describe('SocialV1View', () => {
         refresh: mockRefreshMyProfile,
       });
       act(() => {
-        addPendingPost({
+        addPendingPost(queryClient, {
           ownerProfileId: 'viewer-profile',
           post: {
             id: 'pending-comment-1',
