@@ -1,7 +1,7 @@
 # Social integration harness
 
 Use `await buildSocialIntegrationHarness(profileId?)` for reads across the
-production session, HTTP client and Mobile `ReactQueryService`. The returned
+production session, `SocialDataService` and Mobile `ReactQueryService`. The returned
 `wrapper` mounts hooks on the same `queryClient` used for imperative reads.
 Only Engine auth/keyring state, `fetchMock` and the Sentry `breadcrumb` sink
 are synthetic. Supply fresh responses via `jsonResponse` and the factories in

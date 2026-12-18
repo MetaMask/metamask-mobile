@@ -18,8 +18,10 @@ example as the pattern for adding an endpoint.
 - Keep presentation, screen hooks, navigation, and product analytics in the
   consuming features. Keep `domain/` independent of Engine, Redux, React, React
   Native, and the I/O adapters.
-- Keep the client stateless. Put API response caching, deduplication, and retry
-  policy in React Query. Define cache lifetimes in `queries/cachePolicy.ts`.
+- Keep the HTTP adapter stateless. `SocialDataService` owns request retry and
+  circuit breaking; Mobile React Query owns viewer-scoped response caching and
+  deduplication. Never enable retries at both layers. Define reusable response
+  lifetimes in `queries/cachePolicy.ts`.
 - Scope queries and mutations to the viewer. Passive reads must not initiate
   sign-in; reserve authentication for explicit user actions. Reuse the shared
   WebSocket controller.

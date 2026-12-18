@@ -1,8 +1,9 @@
 # Social data in Mobile
 
-`@MetaMask/social-ai` owns this module and its tests. New endpoints need no
-Engine registration, messenger action, shared platform client or package
-release.
+`@MetaMask/social-ai` owns this module and its tests. API operations run through
+the Mobile-owned `SocialDataService`, which extends `@metamask/base-data-service`.
+New endpoints used by Social query options do not require a separate package
+release or a Messenger action per route.
 
 ## Import boundary
 
@@ -25,14 +26,20 @@ See [AGENTS.md](AGENTS.md) for the coding checklist.
 
 ## Where code belongs
 
-- `client/` owns HTTP contracts and the stateless client. `client/instance.ts`
-  wires Mobile fetch, authentication and request telemetry. No response cache,
-  in-flight map or automatic retry lives in the client.
+- `SocialDataService.ts` owns execution policy: one transient GET retry, circuit
+  breaking and never-retried commands. Its internal query and mutation entries
+  use unique, non-identifying keys and expire immediately after execution; they
+  are not shared across calls or persisted.
+- `client/` owns the endpoint contracts and one HTTP attempt, including encoding,
+  authentication, cancellation, the deadline and sanitized telemetry.
+  `client/instance.ts` composes the service with Mobile dependencies and exposes
+  its internal endpoint facade. The foundation doesn't register the service in
+  Engine or switch on any production consumers.
 - `domain/` holds pure decisions: position attribution, address verification
   and copy-trade payloads. No Engine, Redux, React or React Native. Export a
   new helper through `index.ts` only if a caller outside Social needs it.
 - `queries/` owns reads, pagination, writes and reconciliation. React Query
-  is the only Social API response cache. All TTLs and page limits live in
+  owns reusable Social API responses and in-flight deduplication. All TTLs and page limits live in
   [cachePolicy.ts](queries/cachePolicy.ts). `realtime/` manages subscriptions
   on the shared socket and reconciles events with that same cache.
 - `session/` owns viewer identity, readiness, cancellation and legacy cache
@@ -58,14 +65,15 @@ presentation nor wallet reset is a dependency of this module.
    the wire contract in `client/types/`. `client/endpoints/positions.ts` encodes
    the ID and maps this endpoint's 404 to `null`; shared posts do not treat
    a 404 as a successful empty response. Register new groups in `client/endpoints/index.ts`.
-2. The internal `socialApiClient` injects Mobile fetch, the build URL and a
-   request-time token lookup. Required authentication fails before dispatch.
+2. The internal `socialApiClient` calls `SocialDataService` with Mobile fetch,
+   the build URL and a request-time token lookup. Required authentication fails before dispatch.
    Only opt into optional auth when the route and UI both allow anonymous use.
    Never log request data, identifiers or raw errors. Check `httpStatus` and
    `SocialApiError.kind` inside Social instead of parsing messages. Features
    use predicates such as `isSocialCancellation` and `isSocialTimeout`.
 3. Define options in `queries/`, using a named [cache policy](queries/cachePolicy.ts)
-   and `socialRead` for the cancellation signal and shared retry deadline. Keep
+   and `socialRead` for the cancellation signal and shared retry deadline.
+   Never enable TanStack retries on top of the service's retry. Keep
    single and infinite keys distinct. Include every input affecting the response.
    Expose options through `index.ts`, never the client. Examples:
 
@@ -90,8 +98,9 @@ presentation nor wallet reset is a dependency of this module.
    `scope` is a read-only snapshot of `generation`, `profileId` and `ready`.
    Pass it intact. Locking pauses reads without changing cache ownership.
    Token Details projects the enriched result without replacing it. Use
-   `prefetchQuery` only to warm data. React Query owns deduplication, retention
-   and the one transient retry within 15 seconds. Passive prefetch requires
+   `prefetchQuery` only to warm data. React Query owns deduplication and
+   retention. The service retries only the failing GET within the 15-second
+   deadline, not the whole infinite query. Passive prefetch requires
    `isSocialReady()`; never initiate login from background work.
 
 ## Writes and live data

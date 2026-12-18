@@ -7,6 +7,7 @@ export function reportSocialAttempt({
   durationMs,
   outcome,
   httpStatus,
+  retry,
 }: SocialAttempt): void {
   addBreadcrumb({
     category: 'social_service',
@@ -15,6 +16,7 @@ export function reportSocialAttempt({
       durationMs,
       outcome,
       ...(httpStatus !== undefined && { httpStatus }),
+      ...(retry && { retry }),
     },
   });
 }

@@ -15,27 +15,30 @@ export interface SocialAttempt {
   durationMs: number;
   outcome: 'success' | 'http' | SocialApiError['kind'];
   httpStatus?: number;
+  retry?: true;
 }
 
-interface ClientDependencies {
+export interface SocialHttpDependencies {
   baseUrl: string;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   getBearerToken: () => Promise<string | null | undefined>;
   onAttempt?: (attempt: SocialAttempt) => void;
 }
 
-export function createSocialApiClient({
+/** Send one HTTP attempt; the data service controls whether to try again. */
+export function createSocialHttpRequest({
   baseUrl,
   fetch: fetchResponse,
   getBearerToken,
   onAttempt,
-}: ClientDependencies): SocialApiClient {
+}: SocialHttpDependencies) {
   const root = baseUrl.replace(/\/+$/u, '');
 
-  async function request<TResult>(
+  return async function request<TResult>(
     operation: string,
     path: string,
     options: NonNullable<Parameters<SocialRequest>[2]> = {},
+    retry = false,
   ): Promise<TResult> {
     const { signal, auth = 'required', method = 'GET', body } = options;
     const start = Date.now();
@@ -136,12 +139,18 @@ export function createSocialApiClient({
           durationMs: Math.max(0, Date.now() - start),
           outcome,
           ...(httpStatus !== undefined && { httpStatus }),
+          ...(retry && { retry: true }),
         });
       } catch {
         // Reporting must never change the result of a request.
       }
     }
-  }
+  };
+}
 
-  return createEndpoints(request);
+/** Exercise endpoint contracts on a single attempt without service policy. */
+export function createSocialApiClient(
+  dependencies: SocialHttpDependencies,
+): SocialApiClient {
+  return createEndpoints(createSocialHttpRequest(dependencies));
 }

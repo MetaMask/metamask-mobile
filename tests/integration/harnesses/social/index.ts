@@ -1,5 +1,5 @@
 /**
- * REAL: Mobile ReactQueryService, Social session, query options and HTTP client.
+ * REAL: Mobile ReactQueryService, Social session, query options and data service.
  * MOCKED: Engine auth/keyring I/O, fetch and Sentry. Both Engine import paths
  * use the same mock; no Social query or client method is stubbed.
  *
@@ -19,8 +19,10 @@ import {
   clearSocialTestSession,
   setupSocialTestSession,
 } from '#app/core/Social/testUtils';
+import { socialApiClient } from '#app/core/Social/client/instance';
 
 interface SocialIntegrationHarness {
+  api: typeof socialApiClient;
   queryClient: typeof ReactQueryService.queryClient;
   fetchMock: jest.SpiedFunction<typeof fetch>;
   auth: jest.MockedObjectDeep<typeof Engine.context.AuthenticationController>;
@@ -48,5 +50,13 @@ export async function buildSocialIntegrationHarness(
     fetchMock.mockRestore();
   };
 
-  return { queryClient, fetchMock, auth, breadcrumb, wrapper, destroy };
+  return {
+    api: socialApiClient,
+    queryClient,
+    fetchMock,
+    auth,
+    breadcrumb,
+    wrapper,
+    destroy,
+  };
 }
