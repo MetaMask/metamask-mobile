@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { type LayoutChangeEvent, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -8,7 +8,10 @@ import {
   type CarouselRef,
   type CarouselRenderItemInfo,
 } from 'react-native-reanimated-carousel';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
@@ -20,6 +23,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
+import { useHeaderGlassInset } from '#app/component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '#app/component-library/components-temp/HeaderStandardGlass';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { useNetworkTier } from '#app/hooks/useNetworkTier';
@@ -151,16 +155,17 @@ function PacksSinceLastEpic({ packType }: { packType: string }) {
 }
 
 interface HeaderProps {
+  onLayout?: (event: LayoutChangeEvent) => void;
   onOpenOdds?: () => void;
 }
 
-function PackDetailHeader({ onOpenOdds }: HeaderProps) {
+function PackDetailHeader({ onLayout, onOpenOdds }: HeaderProps) {
   const { goBack } = useNavigation();
 
   return (
     <HeaderStandardGlass
-      isFloating={false}
-      backdrop="none"
+      onLayout={onLayout}
+      includesTopInset
       onBack={goBack}
       backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
       endAccessory={
@@ -182,9 +187,13 @@ function PackDetailHeader({ onOpenOdds }: HeaderProps) {
 function PackDetailContent({
   packs,
   initialPackType,
+  headerInset,
+  onHeaderLayout,
 }: {
   packs: HomePack[];
   initialPackType: string;
+  headerInset: number;
+  onHeaderLayout: (event: LayoutChangeEvent) => void;
 }) {
   const { style } = useTailwind();
   const { width } = useWindowDimensions();
@@ -419,7 +428,7 @@ function PackDetailContent({
 
   return (
     <View className="flex-1">
-      <PackDetailHeader onOpenOdds={openOddsSheet} />
+      <PackDetailHeader onLayout={onHeaderLayout} onOpenOdds={openOddsSheet} />
 
       <FlashList
         data={cards}
@@ -431,7 +440,7 @@ function PackDetailContent({
         onEndReached={loadMoreCards}
         onEndReachedThreshold={0.5}
         maintainVisibleContentPosition={{ disabled: true }}
-        contentContainerClassName="pb-6"
+        contentContainerStyle={{ ...style('pb-6'), paddingTop: headerInset }}
         testID={collectiblesTestIds.packDetailList}
       />
 
@@ -469,6 +478,11 @@ function PackDetailContent({
 
 export function PackDetailView({ packType }: Props) {
   const { style } = useTailwind();
+  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
+    true,
+    safeAreaTop,
+  );
 
   const {
     data: catalogue,
@@ -511,15 +525,25 @@ export function PackDetailView({ packType }: Props) {
 
   return (
     <SafeAreaView
+      edges={['bottom', 'left', 'right']}
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.packDetail}
     >
       {packs?.length && requestedPack ? (
-        <PackDetailContent packs={packs} initialPackType={packType} />
+        <PackDetailContent
+          packs={packs}
+          initialPackType={packType}
+          headerInset={headerInset}
+          onHeaderLayout={onHeaderLayout}
+        />
       ) : (
         <>
-          <PackDetailHeader />
-          {catalogue && !isLoading && !isError ? null : renderFallback()}
+          <PackDetailHeader onLayout={onHeaderLayout} />
+          {catalogue && !isLoading && !isError ? null : (
+            <View className="flex-1" style={{ paddingTop: headerInset }}>
+              {renderFallback()}
+            </View>
+          )}
         </>
       )}
     </SafeAreaView>
