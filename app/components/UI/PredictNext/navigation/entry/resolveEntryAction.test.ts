@@ -1,5 +1,6 @@
 import Routes from '../../../../../constants/navigation/Routes';
 import ReduxService from '../../../../../core/redux';
+import type { RootState } from '../../../../../reducers';
 import { DEFAULT_PREDICT_SPORTS_FEED_FLAG } from '../../../Predict/constants/flags';
 import {
   selectPredictHomeRedesignEnabledFlag,
@@ -24,7 +25,8 @@ const intent = {
 } as const;
 const legacy = { status: 'ready', implementation: 'legacy' } as const;
 beforeEach(() => {
-  jest.clearAllMocks();
+  jest.resetAllMocks();
+  jest.mocked(ReduxService.store.getState).mockReturnValue({} as RootState);
 });
 it.each([
   ['football', Routes.PREDICT.FEED],
