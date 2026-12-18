@@ -8,18 +8,21 @@ import { createUIQueryClient } from '@metamask/react-data-query';
 import { createDeferredPromise } from '@metamask/utils';
 import { createElement, type ReactNode } from 'react';
 import { CancelledError, QueryClientProvider } from '@tanstack/react-query';
+import { assertCurrentScope } from './assertCurrentScope';
 import {
-  socialScopeKey,
+  scopeKey,
   ensureSocialSession,
   getSocialScope,
   isSocialReady,
   onSocialSessionReset,
   resetSocialSession,
   startSocialSession,
+} from './lifecycle';
+import {
   useSocialReady,
   useSocialScope,
   useSocialSessionPending,
-} from './index';
+} from './hooks';
 
 // This contract is below a screen: synchronous retirement during an auth
 // event, before Redux flushes, isn't observable via a rendered route.
@@ -122,6 +125,35 @@ describe('Social session', () => {
     jest.useRealTimers();
   });
 
+  it('accepts a captured scope while its viewer is ready', () => {
+    signIn();
+    const captured = getSocialScope();
+
+    const check = (): void => assertCurrentScope(captured);
+
+    expect(check).not.toThrow();
+  });
+
+  it('cancels work while the same viewer is locked', () => {
+    signIn();
+    const captured = getSocialScope();
+
+    changeKeyring();
+
+    expect(() => assertCurrentScope(captured)).toThrow(CancelledError);
+    expect(() => assertCurrentScope(getSocialScope())).toThrow(CancelledError);
+  });
+
+  it('cancels a captured scope after sign-out and same-profile sign-in', () => {
+    signIn();
+    const captured = getSocialScope();
+
+    signOut();
+    signIn();
+
+    expect(() => assertCurrentScope(captured)).toThrow(CancelledError);
+  });
+
   it('keeps passive readers anonymous without signing in or reading a stale session', () => {
     const anonymous = getSocialScope();
 
@@ -165,10 +197,7 @@ describe('Social session', () => {
   it('preserves same-profile data through lock, unlock and a wallet switch', () => {
     signIn();
     const scope = getSocialScope();
-    mockClient.setQueryData(
-      [...socialScopeKey(scope), 'following'],
-      ['trader'],
-    );
+    mockClient.setQueryData([...scopeKey(scope), 'following'], ['trader']);
     const { result } = renderHook(useSocialReady);
 
     act(() => changeKeyring());
@@ -181,9 +210,9 @@ describe('Social session', () => {
     expect(scope.ready).toBe(true);
     expect(result.current).toBe(true);
     expect(getSocialScope()).toBe(scope);
-    expect(
-      mockClient.getQueryData([...socialScopeKey(scope), 'following']),
-    ).toEqual(['trader']);
+    expect(mockClient.getQueryData([...scopeKey(scope), 'following'])).toEqual([
+      'trader',
+    ]);
   });
 
   it('retires before aborting HTTP and releasing leases, even on same-user reentry', async () => {
@@ -196,10 +225,10 @@ describe('Social session', () => {
     const release = jest.fn(getSocialScope);
     const detach = onSocialSessionReset(release);
     mockClient.setQueryData(['other'], 'unrelated');
-    mockClient.setQueryData([...socialScopeKey(old), 'following'], 'old');
+    mockClient.setQueryData([...scopeKey(old), 'following'], 'old');
     const read = mockClient
       .query({
-        queryKey: [...socialScopeKey(old), 'feed'],
+        queryKey: [...scopeKey(old), 'feed'],
         queryFn: async ({ signal }) => {
           signal.addEventListener('abort', onAbort);
           return data.promise;
@@ -238,7 +267,7 @@ describe('Social session', () => {
     const detach = onSocialSessionReset(release);
     detach();
     mockClient.setQueryData(
-      [...socialScopeKey(getSocialScope()), 'holders'],
+      [...scopeKey(getSocialScope()), 'holders'],
       ['holder'],
     );
 

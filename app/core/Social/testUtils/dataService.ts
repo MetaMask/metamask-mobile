@@ -10,7 +10,7 @@ import {
   SocialDataService,
   type SocialDataServiceMessenger,
 } from '../SocialDataService';
-import type { SocialScope } from '../session';
+import type { SocialScope } from '../session/viewer';
 
 export const viewer = { generation: 1, profileId: 'viewer' };
 

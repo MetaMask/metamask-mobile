@@ -14,9 +14,7 @@ export type {
   QuoteTokensResponse,
   SwapCommentResponse,
 } from '../types';
-export { cachePolicy } from '../queries/cachePolicy';
-export { FEED_CAIP2_CHAINS } from '../queries/feedConstants';
-export { getSocialScope, resetSocialSession } from '../session';
+export { getSocialScope, resetSocialSession } from '../session/lifecycle';
 
 /** A fresh response per request, including bodyless mutation responses. */
 export const jsonResponse = (body?: unknown, status = 200): Response =>

@@ -7,10 +7,11 @@ New endpoints are named Messenger actions and need no separate Core release.
 
 ## Import boundary
 
-Feature consumers import from `#app/core/Social`. That entry point keeps query options,
-domain helpers and public types stable while their implementation can move
-within Social. For example, a feature hook imports `positionByIdOptions` from
-`#app/core/Social`, not `#app/core/Social/queries/positions`.
+Engine and feature consumers import from `#app/core/Social`. The foundation
+entry point exports Engine wiring and the profile ID resolver shared with
+legacy callers. ESLint rejects deep imports. As features migrate, their
+public query options, domain helpers and types can be added here without
+exposing their implementation files.
 
 Add a named export to the relevant domain in `index.ts` with its first
 production caller. Use `export type` for types. Remove it with its last caller.
@@ -31,23 +32,24 @@ See [AGENTS.md](AGENTS.md) for the coding checklist.
   retry and circuit breaking. Commands never retry. Pass the query's `signal`
   directly to `fetch`; commands use the viewer's signal. Engine supplies the
   base URL, viewer and Messenger. Keep auth, URL encoding and response validation
-  in the service.
+  in the service. `serviceCachePolicy.ts` registers reads and owns freshness
+  and retention for individual API responses.
 - `types/` contains request and response contracts grouped by domain.
   `errors.ts` defines sanitized errors and the predicates used to handle them.
-- `domain/` holds pure decisions: position attribution, address verification
-  and copy-trade payloads. No Engine, Redux, React or React Native. Export a
+- `domain/` holds pure decisions: feed networks, position attribution, address
+  verification and copy-trade payloads. No Engine, Redux, React or React Native. Export a
   new helper through `index.ts` only if a caller outside Social needs it.
-- `queries/` owns query options, pagination and reconciliation. The UI bridge
-  dispatches action keys and subscribes to service cache updates. All TTLs and page limits live in
-  [cachePolicy.ts](queries/cachePolicy.ts). `realtime/` manages subscriptions
-  on the shared socket and reconciles events with that same cache.
-- `session/` owns viewer identity, readiness, cancellation and legacy cache
-  deletion. `resolveSocialProfileId` is pure. Passive readers use the shared
-  `useSocialProfileId` hook; only explicit onboarding or X actions may call
-  `getSocialProfileId`, which can sign in and returns `undefined` on failure.
-- `telemetry/` records operation failures and query cache state, not individual
-  HTTP attempts. Do not pass raw
-  errors, payloads, addresses or query keys to reporting sinks.
+- `queries/queryKeys.ts` defines the internal action-key contract used by both
+  caches. `queries/queryOptions.ts` adapts it to the UI client. Keep assembled
+  lists, page limits and pending-post state with their consuming adapters.
+  `realtime/` manages subscriptions on the shared socket and reconciles events
+  with that same UI cache.
+- `session/lifecycle.ts` owns viewer readiness, cancellation and cache
+  retirement. `session/hooks.ts` exposes its React subscriptions. The pure
+  `session/resolveSocialProfileId.ts` prefers canonical IDs and falls back
+  to legacy IDs. The explicit auth lookup stays in `app/util/social` until
+  Profiles migrates its callers; migrated passive readers use the session
+  snapshot. Cutover startup owns legacy cache deletion.
 - `testUtils/` exposes synthetic fixtures and test-only helpers. Keep
   behavioral tests next to their implementation.
 
@@ -62,14 +64,14 @@ presentation nor wallet reset is a dependency of this module.
 ## Example: position by ID
 
 Check the backend guard, DTO and serialized response. Implement the request in
-`SocialDataService` and register the read in `socialReads`. Use the matching
-[cache policy](queries/cachePolicy.ts) in `fetchQuery`.
+`SocialDataService` and register its cache policy in
+[`serviceCachePolicy.ts`](serviceCachePolicy.ts).
 `fetchPositionById` encodes the ID and maps 404 to `null`
 before caching. A shared post's 404 remains an error. Only explicitly public
 holder requests can omit authentication.
 
 Follow [Core's UI integration pattern](https://github.com/MetaMask/core/blob/main/docs/legacy/data-services-announcement.md#ui-integration).
-Inside Social, build domain options with `socialQuery('fetchPositionById', scope, { positionId })`.
+Inside Social, build domain options with `readQueryOptions('fetchPositionById', scope, { positionId })`.
 The key is the action followed by its arguments. For example, this is the
 equivalent hook with the key expanded:
 
@@ -101,7 +103,7 @@ background work.
 
 Register writes in `commands` and call them through Messenger, e.g.
 `messenger.call('SocialDataService:follow', scope, { targets })`.
-Use `socialWritePolicy` for UI mutations. Guard duplicate user intents, cancel
+Disable retry and offline replay in UI mutation options. Guard duplicate user intents, cancel
 conflicting reads and roll back only the affected target in the original
 session. Reconcile dependent keys on success even when fresh: e.g. following
 changes affect profile counts, connections, Following feeds and chart markers.

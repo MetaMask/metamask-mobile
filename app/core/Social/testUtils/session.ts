@@ -17,7 +17,10 @@ export async function setupSocialTestSession(
 ): Promise<void> {
   clearSocialTestSession();
   const [{ default: Engine }, { startSocialSession, resetSocialSession }] =
-    await Promise.all([import('#app/core/Engine'), import('../session')]);
+    await Promise.all([
+      import('#app/core/Engine'),
+      import('../session/lifecycle'),
+    ]);
   const { context, controllerMessenger } = Engine;
   const profile = { profileId, canonicalProfileId: profileId };
   const keyring = context?.KeyringController;

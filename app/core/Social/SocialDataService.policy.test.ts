@@ -9,22 +9,24 @@ import {
   onlineManager,
   QueryObserver,
 } from '@tanstack/react-query';
-import { socialQuery, SOCIAL_DATA_SERVICE_NAME } from './socialQuery';
-import { createPosition } from '../testUtils';
-import { buildTestService, viewer } from '../testUtils/dataService';
+import { SOCIAL_DATA_SERVICE_NAME } from '#app/constants/data-services';
+import { readQueryOptions } from './queries/queryOptions';
+import { createPosition } from './testUtils';
+import { buildTestService, viewer } from './testUtils/dataService';
 
 const position = createPosition();
 const lookup = { positionId: position.positionId };
 
-describe('Social request policy', () => {
+describe('Social data service policy', () => {
   let service: ReturnType<typeof buildTestService>['service'];
   let request: ReturnType<typeof buildTestService>['request'];
   let getBearerToken: ReturnType<typeof buildTestService>['getBearerToken'];
-  const options = socialQuery('fetchPositionById', viewer, lookup);
+  const options = readQueryOptions('fetchPositionById', viewer, lookup);
   let queryClient: ReturnType<typeof createUIQueryClient>;
 
   beforeEach(() => {
     jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const harness = buildTestService();
     ({ service, request, getBearerToken } = harness);
     queryClient = createUIQueryClient(
@@ -179,8 +181,8 @@ describe('Social request policy', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(first)))
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(second)));
-    const page = (number: number): ReturnType<typeof socialQuery> =>
-      socialQuery('fetchTokenHoldersPage', viewer, {
+    const page = (number: number): ReturnType<typeof readQueryOptions> =>
+      readQueryOptions('fetchTokenHoldersPage', viewer, {
         assetId: 'chain/asset',
         page: number,
       });

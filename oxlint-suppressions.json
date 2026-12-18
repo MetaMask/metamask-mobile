@@ -23265,11 +23265,6 @@
       "count": 1
     }
   },
-  "app/util/social/getSocialProfileId.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
   "app/util/social/postTradePromptStorage.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
