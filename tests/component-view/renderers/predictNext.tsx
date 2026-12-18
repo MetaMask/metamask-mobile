@@ -307,7 +307,7 @@ export const recordKalshiOnboardingFor = (
 export const withOrderAccount = (
   fixture: StateFixtureBuilder,
   account = readyKalshiAccount,
-) => {
+): ReturnType<StateFixtureBuilder['build']> => {
   const state = fixture
     .withOverrides(homeKalshiAccountOverrides(account))
     .build();
@@ -342,7 +342,7 @@ export const renderPredictOrderFlow = (
     queryClient?: QueryClient;
     geolocation?: PredictNextGeolocation;
   } = {},
-) =>
+): ReturnType<typeof renderScreenWithRoutes> =>
   renderScreenWithRoutes(
     withOrderFlow(Component),
     { name: PredictNextRoutes.HOME },

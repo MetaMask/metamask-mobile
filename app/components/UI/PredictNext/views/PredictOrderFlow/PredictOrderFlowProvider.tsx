@@ -244,6 +244,7 @@ const createCashOutIntent = (
 type OrderFlowAdmission =
   | { status: 'pending' }
   | { status: 'admitted' }
+  | { status: 'refreshing' }
   | { status: 'setup' }
   | {
       status: 'regionBlocked';
@@ -299,7 +300,10 @@ const SupportedOrderFlowSheet = ({
   const [admission, setAdmission] = useState<OrderFlowAdmission>(() =>
     supported ? admit() : { status: 'pending' },
   );
-  if (supported && admission.status === 'pending') {
+  if (
+    (supported && admission.status === 'pending') ||
+    admission.status === 'refreshing'
+  ) {
     const next = admit();
     if (next.status !== 'pending') {
       setAdmission(next);
@@ -391,7 +395,9 @@ const SupportedOrderFlowSheet = ({
     if (next.status === 'admitted') {
       return true;
     }
-    setAdmission(next);
+    // Keep the quote mounted while we wait. A successful refresh only
+    // re-enables submission; it never replays the user's tap.
+    setAdmission(next.status === 'pending' ? { status: 'refreshing' } : next);
     return false;
   };
 
@@ -410,7 +416,8 @@ const SupportedOrderFlowSheet = ({
       />
     );
   }
-  return admission.status === 'admitted' ? (
+  return admission.status === 'admitted' ||
+    admission.status === 'refreshing' ? (
     <PredictOrderFlowSheet
       intent={intent}
       analytics={analytics}

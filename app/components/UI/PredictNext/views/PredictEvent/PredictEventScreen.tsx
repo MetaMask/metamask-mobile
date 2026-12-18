@@ -505,7 +505,7 @@ const PredictEventRoute = (): React.ReactElement => {
         navigation.setParams({ resumeBuy: undefined });
       }
     });
-    return () => {
+    return (): void => {
       cancelled = true;
     };
   }, [

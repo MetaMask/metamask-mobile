@@ -113,7 +113,7 @@ const renderExplore = ({
   ready?: boolean;
   predictConfig: PredictConfig;
   venueSelectionPreference?: PredictVenueControllerState['venueSelectionPreference'];
-}) => {
+}): ReturnType<typeof renderTrendingViewWithRoutes> => {
   const account = ready ? readyKalshiAccountOverrides() : {};
   if (ready) recordKalshiOnboardingFor(account);
   return renderTrendingViewWithRoutes({

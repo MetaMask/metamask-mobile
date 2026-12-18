@@ -199,7 +199,9 @@ const renderSection = (
 
 type View = ReturnType<typeof renderSection>;
 
-const renderWithRoutes = (ready = true) =>
+const renderWithRoutes = (
+  ready = true,
+): ReturnType<typeof renderScreenWithRoutes> =>
   renderScreenWithRoutes(
     sectionProbe(),
     { name: 'PredictHomeSectionProbe' },

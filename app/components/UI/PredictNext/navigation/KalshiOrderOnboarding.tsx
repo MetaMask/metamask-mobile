@@ -98,7 +98,7 @@ const CompleteBuySetup = ({
           }
         : {
             label: strings('predict_next.account_status_unavailable.retry'),
-            onPress: () => {
+            onPress: (): void => {
               activation.refresh().catch(() => undefined);
             },
           };

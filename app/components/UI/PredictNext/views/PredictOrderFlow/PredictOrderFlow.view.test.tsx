@@ -51,6 +51,7 @@ import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCa
 import { PredictNextRoutes } from '../../navigation/routes';
 import { PredictVenueSelectorTestIds } from '../../venueSelection/PredictVenueSelector.testIds';
 import { PredictDepositScreenTestIds } from '../PredictDeposit/PredictDepositScreen.testIds';
+import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.testIds';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { marketDataQueries } from '../../queries/marketDataQueries';
@@ -2348,35 +2349,62 @@ describe('PredictOrderFlow', () => {
     ).toBeOnTheScreen();
   });
 
-  it('does not submit a quoted Buy while the cached active status is refreshing', async () => {
+  const pressBuyDuringRefresh = async (): Promise<void> => {
     stubFetch(() => ({ body: makePreview() }));
+    await openSheet();
+    await typeAndQuote('20');
+    act(() => recordKalshiOnboardingRead(PREDICT_KALSHI_KEYRING_ID, 'reading'));
+    const buy = screen.getByTestId(PredictOrderFlowTestIds.REVIEW);
+    expect(buy).toBeEnabled();
+    fireEvent.press(buy);
+  };
+
+  it('blocks a quoted Buy while the cached active status is refreshing', async () => {
     const commit = jest.spyOn(
       Engine.context.PredictOrderService,
       'commitPreview',
     );
-    await openSheet();
-    await typeAndQuote('20');
 
-    act(() => recordKalshiOnboardingRead(PREDICT_KALSHI_KEYRING_ID, 'reading'));
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+    await pressBuyDuringRefresh();
 
     expect(commit).not.toHaveBeenCalled();
-    act(() =>
-      recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'approved'),
+    expect(screen.getByTestId(PredictOrderFlowTestIds.SHEET)).toBeOnTheScreen();
+  });
+
+  it('keeps the amount and quote without submitting when the refresh confirms active', async () => {
+    const commit = jest.spyOn(
+      Engine.context.PredictOrderService,
+      'commitPreview',
     );
-    await screen.findByTestId(getRouteParamsProbeTestId(Routes.PREDICT.ROOT));
+    await pressBuyDuringRefresh();
+
+    act(() =>
+      recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'active'),
+    );
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+    ).toHaveTextContent('$20');
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.TO_WIN),
+    ).toHaveTextContent('To win $41.00');
+    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled();
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it('stops a quoted Buy when readiness changes before submission', async () => {
-    stubFetch(() => ({ body: makePreview() }));
-    await openSheet();
-    await typeAndQuote('20');
+  it('routes to setup when the refresh reports approval without activation', async () => {
+    await pressBuyDuringRefresh();
+
     act(() =>
       recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'approved'),
     );
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-    await screen.findByTestId(getRouteParamsProbeTestId(Routes.PREDICT.ROOT));
+
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PREDICT.ROOT),
+    );
+    expect(JSON.parse(probe.props.children).screen).toBe(
+      PredictNextRoutes.KALSHI_ONBOARDING,
+    );
     expect(commitCalls()).toHaveLength(0);
   });
 
@@ -2507,7 +2535,7 @@ describe('PredictOrderFlow', () => {
     const renderAt = (
       entry: 'home' | 'event' | 'deeplink',
       account: Parameters<typeof withOrderAccount>[1],
-    ) => {
+    ): ReturnType<typeof renderPredictRoot> => {
       const orderReads = messengerCall.getMockImplementation();
       configurePredictNextFeeds({ details: [orderEvent] });
       const fixture = messengerCall.getMockImplementation();
@@ -2600,30 +2628,42 @@ describe('PredictOrderFlow', () => {
         MarketStandardCardTestIds.yesButton(orderMarket.id),
       );
       const fixture = messengerCall.getMockImplementation();
-      const freshRead = jest.fn().mockResolvedValue({
+      if (!fixture) throw new Error('Expected the event fixture');
+      const closedEvent = {
         ...orderEvent,
         title: 'Closed during setup',
         markets: [{ ...orderMarket, status: 'closed' }],
-      });
+      } satisfies PredictEvent;
+      const freshRead = jest.fn().mockResolvedValue(closedEvent);
       messengerCall.mockImplementation((action: string, ...args: unknown[]) =>
         action === 'PredictMarketDataService:getEvent'
           ? freshRead()
-          : fixture?.(action, ...args),
+          : fixture(action, ...args),
       );
+      try {
+        fireEvent.press(outcome);
 
-      fireEvent.press(outcome);
-
-      await view.findByText('Closed during setup');
-      expect(messengerCall).toHaveBeenCalledWith(
-        'PredictMarketDataService:invalidateQueries',
-        {
-          queryKey: marketDataQueries.getEvent(KALSHI_VENUE_ID, orderEvent.id)
-            .queryKey,
-          refetchType: 'none',
-        },
-        undefined,
-      );
-      expect(view.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictEventScreenTestIds.TITLE),
+          ).toHaveTextContent(closedEvent.title),
+        );
+        expect(freshRead).toHaveBeenCalled();
+        expect(messengerCall).toHaveBeenCalledWith(
+          'PredictMarketDataService:invalidateQueries',
+          {
+            queryKey: marketDataQueries.getEvent(KALSHI_VENUE_ID, orderEvent.id)
+              .queryKey,
+            refetchType: 'none',
+          },
+          undefined,
+        );
+        expect(
+          view.queryByTestId(PredictOrderFlowTestIds.SHEET),
+        ).not.toBeOnTheScreen();
+      } finally {
+        messengerCall.mockImplementation(fixture);
+      }
     });
 
     it('returns from pending review to the picked market after KYC and activation', async () => {
@@ -2685,7 +2725,11 @@ describe('PredictOrderFlow', () => {
       expect(view.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
     });
 
-    const openApprovedSetup = () => {
+    const openApprovedSetup = (): {
+      view: ReturnType<typeof renderPredictRoot>;
+      queryClient: ReturnType<typeof createComponentViewQueryClient>;
+      status: jest.SpyInstance;
+    } => {
       const status = jest
         .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
         .mockResolvedValue({ state: 'approved' });

@@ -299,7 +299,7 @@ const watchedEventIds = () =>
     ([, , ids]: [string, string, PredictEntityId[]]) => ids,
   );
 
-const renderTradingHome = () => {
+const renderTradingHome = (): ReturnType<typeof renderPredictNext> => {
   jest
     .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
     .mockResolvedValue({ state: 'active' });
