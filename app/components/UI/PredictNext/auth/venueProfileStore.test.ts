@@ -1,15 +1,10 @@
 import {
-  emptyVenueProfiles,
   venueProfileCacheKey,
   VenueProfileStore,
   type PersistedVenueProfiles,
   type VenueProfileStorage,
 } from './venueProfileStore';
-import {
-  TEST_VENUE_PROFILE_RAW,
-  TEST_VENUE_REVOKED_RAW,
-} from '../../../../../tests/fixtures/predict/venueProfiles';
-import { VENUE_PROFILE_REGISTRY_URL } from './venueProfileRegistryUrl';
+import { TEST_VENUE_PROFILE_RAW } from '../../../../../tests/fixtures/predict/venueProfiles';
 
 const PROFILE_ID = 'kalshi-demo-signing';
 const KEY = 'predict.venue-profiles.dev.kalshi-demo-signing';
@@ -50,18 +45,28 @@ describe('venueProfileStore', () => {
   it('round-trips a saved snapshot', async () => {
     const storage = memoryStorage();
     const saved: PersistedVenueProfiles = {
-      targetVersion: 1,
-      revokedRaw: TEST_VENUE_REVOKED_RAW,
-      revokedEtag: '"revoked"',
-      profiles: { '1': TEST_VENUE_PROFILE_RAW },
+      raw: TEST_VENUE_PROFILE_RAW,
       floor: 1,
-      fetchedAt: 1_700_000_000,
     };
 
     await storeWith(storage).save(saved);
 
     expect(storage.setItem).toHaveBeenCalledWith(KEY, JSON.stringify(saved));
     await expect(storeWith(storage).load()).resolves.toEqual(saved);
+  });
+
+  it('keeps the floor but ignores old profile and revocation fields when raw is absent', async () => {
+    const storage = memoryStorage(
+      JSON.stringify({
+        floor: 2,
+        profiles: { 1: TEST_VENUE_PROFILE_RAW },
+        revokedRaw: '{}',
+      }),
+    );
+
+    const saved = await storeWith(storage).load();
+
+    expect(saved).toEqual({ floor: 2 });
   });
 
   it('returns undefined for a missing or corrupt cache entry', async () => {
@@ -76,16 +81,11 @@ describe('venueProfileStore', () => {
 
   it('drops fields that are not the expected type', async () => {
     const raw = JSON.stringify({
-      targetVersion: 1.5,
-      revokedRaw: 7,
-      revokedEtag: null,
-      profiles: { '1': '{"version":1}', '2': 7, bad: 'x' },
+      raw: 7,
       floor: -3,
-      fetchedAt: 'yesterday',
     });
 
     await expect(storeWith(memoryStorage(raw)).load()).resolves.toEqual({
-      profiles: { '1': '{"version":1}' },
       floor: 0,
     });
   });
@@ -109,7 +109,7 @@ describe('venueProfileStore', () => {
     });
     const store = storeWith(storage);
 
-    await expect(store.save(emptyVenueProfiles())).resolves.toBeUndefined();
+    await expect(store.save({ floor: 0 })).resolves.toBeUndefined();
     await expect(store.clear()).resolves.toBeUndefined();
   });
 
@@ -121,41 +121,5 @@ describe('venueProfileStore', () => {
 
     expect(storage.removeItem).toHaveBeenCalledWith(KEY);
     expect(storage.value()).toBeNull();
-  });
-
-  it('does not read, write or clear official storage for an override URL', async () => {
-    const storage = memoryStorage('official cache');
-    const store = new VenueProfileStore({
-      environment: 'dev',
-      profileId: PROFILE_ID,
-      registryUrl: 'http://localhost:8787/profiles',
-      storage,
-    });
-
-    await expect(store.load()).resolves.toBeUndefined();
-    await store.save(emptyVenueProfiles());
-    await store.clear();
-
-    expect(storage.getItem).not.toHaveBeenCalled();
-    expect(storage.setItem).not.toHaveBeenCalled();
-    expect(storage.removeItem).not.toHaveBeenCalled();
-    expect(storage.value()).toBe('official cache');
-  });
-
-  it('persists when an explicit URL exactly matches the official registry', async () => {
-    const storage = memoryStorage();
-    const store = new VenueProfileStore({
-      environment: 'dev',
-      profileId: PROFILE_ID,
-      registryUrl: VENUE_PROFILE_REGISTRY_URL,
-      storage,
-    });
-
-    await store.save(emptyVenueProfiles());
-
-    expect(storage.setItem).toHaveBeenCalledWith(
-      KEY,
-      JSON.stringify(emptyVenueProfiles()),
-    );
   });
 });

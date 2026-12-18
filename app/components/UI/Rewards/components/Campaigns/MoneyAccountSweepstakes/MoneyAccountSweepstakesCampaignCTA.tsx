@@ -24,7 +24,7 @@ import useRewardsToast from '../../../hooks/useRewardsToast';
 import type { MoneyAccountSweepstakesSeriesStatus } from '../../../utils/moneyAccountSweepstakesSeries';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectProfileControllerProfile } from '../../../../../../selectors/profileController';
-import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
 import { useOpenSocialPostComposer } from '../../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import CampaignOptInSheet from '../CampaignOptInSheet';
 import { CampaignOptInError } from '../../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
@@ -46,7 +46,7 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
 > = ({ campaign, seriesStatus, localizedText, inline = false }) => {
   const navigation = useNavigation<AppNavigationProp>();
   const { openComposer } = useOpenSocialPostComposer();
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const hasSocialProfile = Boolean(
     useSelector(selectProfileControllerProfile)?.profileId,
   );

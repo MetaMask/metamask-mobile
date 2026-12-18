@@ -2,13 +2,13 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { usdcSolanaAsset } from '#app/components/UI/PayWith/constants';
-import type { SheetRef } from '#app/components/UI/Collectibles/components/Sheet';
+import type { SheetRef } from '#app/features/Collectibles/components/Sheet';
 import { strings } from '../../../../locales/i18n';
 import { PayWithSheet } from './PayWithSheet';
 
 const mockToken = usdcSolanaAsset;
 
-jest.mock('#app/components/UI/Collectibles/components/Sheet', () => ({
+jest.mock('#app/features/Collectibles/components/Sheet', () => ({
   Sheet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 

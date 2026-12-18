@@ -46,6 +46,7 @@ import MoneyOnboardingCard, {
   MONEY_ONBOARDING_TOTAL_STEPS,
 } from '../../components/MoneyOnboardingCard';
 import MoneyVbaHomeCard from '../../components/MoneyVbaHomeCard';
+import MoneySrpBackupBanner from '../../components/MoneySrpBackupBanner';
 import {
   getMoneyHomeCard,
   type MoneyHomeCard,
@@ -171,6 +172,8 @@ import {
 import { TransactionMeta } from '@metamask/transaction-controller';
 import useRefreshMusdFiatRate from '../../hooks/useRefreshMusdFiatRate';
 import useMoneyAccountInterest from '../../hooks/useMoneyAccountInterest';
+import useMoneySrpBackupBannerEligibility from '../../hooks/useMoneySrpBackupBannerEligibility';
+
 const Divider = () => <Box className="my-5 h-px bg-border-muted" />;
 
 /** Row is Add + Send + Card, plus Details once the VBA account is ready. */
@@ -189,6 +192,37 @@ const MONEY_ONBOARDING_CLOSE_FADE_MS = 800;
 const MFA_BADGE_PULSE_DELAY_MS = 3200;
 const MFA_BADGE_PULSE_MS = 3000;
 const MFA_SIGN_IN_REFOCUS_GRACE_MS = 1000;
+
+/**
+ * {@link getMoneyHomeCard} decides eligibility from domain state alone. This
+ * resolver layers the cross-frame UI concerns on top: pinning an in-flight
+ * routing VBA card, and overriding the stabilized snapshot for SRP so a
+ * user-driven dismissal takes effect immediately rather than waiting out an
+ * unrelated reload.
+ */
+const resolveRuntimeHomeCard = ({
+  currentHomeCard,
+  displayedHomeCard,
+  routingVbaCard,
+}: {
+  currentHomeCard: MoneyHomeCard;
+  displayedHomeCard: MoneyHomeCard;
+  routingVbaCard: MoneyHomeCard | null;
+}): MoneyHomeCard => {
+  if (currentHomeCard.type === 'money_account_srp_backup') {
+    return currentHomeCard;
+  }
+
+  if (routingVbaCard) {
+    return routingVbaCard;
+  }
+
+  if (displayedHomeCard.type === 'money_account_srp_backup') {
+    return currentHomeCard;
+  }
+
+  return displayedHomeCard;
+};
 
 const MoneyHomeView = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -546,10 +580,14 @@ const MoneyHomeView = () => {
   const isMoneyAccountFunded = Boolean(
     !isBalanceLoading && tokenTotal?.isGreaterThan(0),
   );
+  const showSrpBackupBanner = useMoneySrpBackupBannerEligibility({
+    isMoneyAccountFunded,
+    mfaStatus,
+  });
   const isCardStepSkipped =
     (onboardingProgress[STEPPER_IDS.MONEY] ?? 0) >=
     MONEY_ONBOARDING_TOTAL_STEPS;
-  const liveHomeCard = getMoneyHomeCard({
+  const currentHomeCard = getMoneyHomeCard({
     isEligibilityLoading: isVbaEligibilityLoading,
     isMoneyBalanceLoading: isBalanceLoading,
     isCryptoBalanceLoading,
@@ -567,6 +605,7 @@ const MoneyHomeView = () => {
       vbaHomeCard.type === 'kyc_decision',
     isMusdAvailabilityLoading: musdAvailability.isLoading,
     isMusdUnavailable: musdAvailability.isUnavailable,
+    showSrpBackupBanner,
   });
 
   const metamaskCardMode = deriveMoneyMetaMaskCardMode({
@@ -628,16 +667,16 @@ const MoneyHomeView = () => {
     isVbaEligibilityLoading ||
     !isCardModeResolved;
   const homeCardVariant =
-    'variant' in liveHomeCard ? liveHomeCard.variant : undefined;
-  const stableLiveHomeCard = useMemo(
-    () => liveHomeCard,
+    'variant' in currentHomeCard ? currentHomeCard.variant : undefined;
+  const stableCurrentHomeCard = useMemo(
+    () => currentHomeCard,
     // Same card, new object each render: compare by type and variant.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [liveHomeCard.type, homeCardVariant],
+    [currentHomeCard.type, homeCardVariant],
   );
-  const liveLayout = useMemo(
+  const nextLayout = useMemo(
     () => ({
-      homeCard: stableLiveHomeCard,
+      homeCard: stableCurrentHomeCard,
       cardMode: metamaskCardMode,
       isEmptyState: hasBalanceValue && !isFunded,
       showEarnings: hasBalanceValue && isFunded,
@@ -645,7 +684,7 @@ const MoneyHomeView = () => {
       activityItems,
     }),
     [
-      stableLiveHomeCard,
+      stableCurrentHomeCard,
       metamaskCardMode,
       hasBalanceValue,
       isFunded,
@@ -653,17 +692,26 @@ const MoneyHomeView = () => {
       activityItems,
     ],
   );
-  const [settledLayout, setSettledLayout] = useState<
-    typeof liveLayout | undefined
+  const [stableLayout, setStableLayout] = useState<
+    typeof nextLayout | undefined
   >(undefined);
   useEffect(() => {
     if (!isLayoutLoading) {
-      setSettledLayout(liveLayout);
+      setStableLayout(nextLayout);
     }
-  }, [isLayoutLoading, liveLayout]);
-  const layout = isLayoutLoading && settledLayout ? settledLayout : liveLayout;
-  const isEmptyState = layout.isEmptyState;
-  const moneyHomeCard = routingVbaCard ?? devOverride?.card ?? layout.homeCard;
+  }, [nextLayout, isLayoutLoading]);
+  const renderedLayout =
+    isLayoutLoading && stableLayout ? stableLayout : nextLayout;
+
+  const isEmptyState = renderedLayout.isEmptyState;
+
+  const runtimeHomeCard = resolveRuntimeHomeCard({
+    currentHomeCard,
+    displayedHomeCard: renderedLayout.homeCard,
+    routingVbaCard,
+  });
+
+  const moneyHomeCard = devOverride?.card ?? runtimeHomeCard;
 
   const balanceReady = !isBalanceLoading;
   // Only ready once the preview is no longer settling, so the time-to-content
@@ -1374,12 +1422,12 @@ const MoneyHomeView = () => {
     cardHomeDataStatus === 'success' ||
     cardHomeDataStatus === 'error';
 
-  const metamaskCardSection = layout.cardMode
+  const metamaskCardSection = renderedLayout.cardMode
     ? {
         key: 'metamask-card',
         node: (
           <MoneyMetaMaskCard
-            mode={layout.cardMode}
+            mode={renderedLayout.cardMode}
             onHeaderPress={handleMetaMaskCardHeaderPress}
             onGetNowPress={navigateToCardHome}
             onLinkPress={handleLinkCardPress}
@@ -1408,11 +1456,11 @@ const MoneyHomeView = () => {
     : null;
 
   const shouldShowMetaMaskCardEarly =
-    layout.cardMode !== null && layout.cardMode !== 'upsell';
+    renderedLayout.cardMode !== null && renderedLayout.cardMode !== 'upsell';
 
   const contentSections: { key: string; node: React.ReactNode }[] = [];
 
-  if (isMoneyEarningSectionEnabled && layout.showEarnings) {
+  if (isMoneyEarningSectionEnabled && renderedLayout.showEarnings) {
     contentSections.push({
       key: 'earnings',
       node: (
@@ -1452,14 +1500,17 @@ const MoneyHomeView = () => {
     contentSections.push(metamaskCardSection);
   }
 
-  if (layout.isActivitySettling || layout.activityItems.length >= 1) {
+  if (
+    renderedLayout.isActivitySettling ||
+    renderedLayout.activityItems.length >= 1
+  ) {
     contentSections.push({
       key: 'activity',
-      node: layout.isActivitySettling ? (
+      node: renderedLayout.isActivitySettling ? (
         <MoneyActivityLoading />
       ) : (
         <MoneyActivityList
-          items={layout.activityItems}
+          items={renderedLayout.activityItems}
           moneyAddress={moneyAddress}
           hasMore={hasMoreActivity}
           onHeaderPress={handleActivityHeaderPress}
@@ -1638,6 +1689,14 @@ const MoneyHomeView = () => {
         {mfaStatus === 'not_set_up' ? (
           <MoneyMfaSetupCard onSetUp={handleMfaSetUpPress} isGlass={isGlass} />
         ) : null}
+        {moneyHomeCard.type === 'money_account_srp_backup' && (
+          <Box className="mt-2 px-4">
+            <MoneySrpBackupBanner
+              analyticsContext={{ screenName: SCREEN_NAMES.MONEY_HOME }}
+              isGlass={isGlass}
+            />
+          </Box>
+        )}
         {moneyHomeCard.type === 'vba' && (
           <MoneyVbaHomeCard
             key={devOverride?.id ?? moneyHomeCard.variant}

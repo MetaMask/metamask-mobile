@@ -6,6 +6,7 @@ import {
   type KycMfaChallengeStepMetadata,
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
+import EngineService from '../../../../../../core/EngineService';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
 import { KalshiOtpLayoutSelectorsIDs } from '../../KalshiOtpLayout';
@@ -15,6 +16,11 @@ import VendorMfaStep from './VendorMfaStep';
 jest.mock('../../../../../../util/Logger', () => ({
   __esModule: true,
   default: { log: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../../../../core/EngineService', () => ({
+  __esModule: true,
+  default: { flushState: jest.fn() },
 }));
 
 jest.mock('../../../../../../core/Engine', () => ({
@@ -30,6 +36,8 @@ jest.mock('../../../../../../core/Engine', () => ({
     controllerMessenger: { call: jest.fn() },
   },
 }));
+
+const mockFlushState = EngineService.flushState as jest.Mock;
 
 const flow = Engine.context.VendorOnboardingController as unknown as Record<
   string,
@@ -595,6 +603,29 @@ describe('VendorMfaStep', () => {
     expect(flow.verifyVendorMfaOtp).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the saved step to the router once Kalshi accepts the code', async () => {
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '123456');
+
+    await waitFor(() => expect(mockFlushState).toHaveBeenCalledTimes(1));
+  });
+
+  it('hands nothing to the router when Kalshi refuses the code', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(
+      new KycApiError(400, 'otp_incorrect', 'otp_incorrect'),
+    );
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '123456');
+
+    await waitFor(() => expect(flow.verifyVendorMfaOtp).toHaveBeenCalled());
+    await settle();
+    expect(mockFlushState).not.toHaveBeenCalled();
+  });
+
   it('stays on the code screen with a message after a wrong code', async () => {
     flow.verifyVendorMfaOtp.mockRejectedValue(
       new KycApiError(400, 'otp_incorrect', 'otp_incorrect'),
@@ -628,6 +659,7 @@ describe('VendorMfaStep', () => {
     );
     await settle();
     expect(screen.queryByText('read failed')).toBeNull();
+    expect(mockFlushState).toHaveBeenCalledTimes(1);
   });
 
   it('shows the error when the step read after an unnamed failure is still on the code', async () => {
