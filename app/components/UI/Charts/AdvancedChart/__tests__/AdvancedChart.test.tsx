@@ -2254,6 +2254,45 @@ describe('AdvancedChart', () => {
     });
   });
 
+  it('resends the series without remounting when reframeRevision changes', () => {
+    const { getByTestId, rerender } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        ohlcvSeriesKey="BTC|15m"
+        reframeRevision={0}
+      />,
+    );
+    act(() => {
+      getByTestId('mock-webview').props.onLoadEnd?.();
+    });
+    const sentCount = () =>
+      mockPostMessage.mock.calls.filter(([raw]) =>
+        String(raw).includes('SET_OHLCV_DATA'),
+      ).length;
+    const webView = getByTestId('mock-webview');
+    const before = sentCount();
+
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        ohlcvSeriesKey="BTC|15m"
+        reframeRevision={0}
+      />,
+    );
+    expect(sentCount()).toBe(before);
+
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        ohlcvSeriesKey="BTC|15m"
+        reframeRevision={1}
+      />,
+    );
+
+    expect(sentCount()).toBe(before + 1);
+    expect(getByTestId('mock-webview')).toBe(webView);
+  });
+
   it('removeIndicator does not postMessage before chart is ready', () => {
     const ref = React.createRef<AdvancedChartRef>();
     render(<AdvancedChart ref={ref} ohlcvData={MOCK_BARS} />);

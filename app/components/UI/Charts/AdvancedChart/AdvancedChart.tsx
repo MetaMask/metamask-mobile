@@ -176,6 +176,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       priceDecimals,
       visibleFromMs,
       visibleToMs,
+      reframeRevision,
       lineColorOverride,
       successColorOverride,
       errorColorOverride,
@@ -491,6 +492,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     const visibleFromMsRef = useRef<number | undefined>(visibleFromMs);
     visibleFromMsRef.current = visibleFromMs;
 
+    const reframeRevisionRef = useRef(reframeRevision);
     const visibleToMsRef = useRef<number | undefined>(visibleToMs);
     visibleToMsRef.current = visibleToMs;
     const prevVisibleFromMsSentRef = useRef<number | undefined>(undefined);
@@ -929,6 +931,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       const visibleRangeChanged =
         visibleFromMsRef.current !== prevVisibleFromMsSentRef.current ||
         visibleToMsRef.current !== prevVisibleToMsSentRef.current;
+      const reframeRequested = reframeRevision !== reframeRevisionRef.current;
+      reframeRevisionRef.current = reframeRevision;
 
       if (
         ohlcvSeriesKey !== undefined &&
@@ -960,7 +964,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       // re-frames on the trades. Gated behind slbMode so other consumers (e.g.
       // Perps) keep their stable latest-N-candle viewport + REALTIME_UPDATE path
       // and never take a full-data resend on a visible-range-only change.
-      if (slbModeRef.current && visibleRangeChanged) {
+      if ((slbModeRef.current && visibleRangeChanged) || reframeRequested) {
         beginFullOhlcvLayoutSettle();
         sendOHLCVData(ohlcvData);
         prevOhlcvDataRef.current = ohlcvData;
@@ -998,6 +1002,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       webViewLoaded,
       visibleFromMs,
       visibleToMs,
+      reframeRevision,
       sendOHLCVData,
       postMessage,
       beginFullOhlcvLayoutSettle,
