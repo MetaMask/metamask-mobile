@@ -18,6 +18,7 @@ import {
 } from '@testing-library/react-native';
 import {
   MarketCategory,
+  PERPS_CONSTANTS,
   PERPS_EVENT_VALUE,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
@@ -40,6 +41,7 @@ import {
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import {
+  renderPerpsComponent,
   renderPerpsHomeView,
   type PerpsStreamControls,
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
@@ -58,6 +60,7 @@ import {
   PerpsTradeSheetSelectorsIDs,
   PerpsWatchlistSelectorsIDs,
 } from '../../Perps.testIds';
+import PerpsBalanceBottomSheet from '../../components/PerpsBalanceBottomSheet';
 import { clearExploreSessionTab } from '../../components/PerpsExploreSection/exploreSessionTab';
 import { EXPLORE_WATCHLIST_TAB_ID } from '../../components/PerpsExploreSection/PerpsExploreSection.types';
 import {
@@ -600,12 +603,7 @@ describe('PerpsHomeView', () => {
         screen.getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
       ).toHaveTextContent(formatPerpsBalance('50'));
       expect(
-        screen.getByTestId(
-          getPerpsBalanceVenueSelector.withdraw('hyperliquid'),
-        ),
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(getPerpsBalanceVenueSelector.deposit('lighter')),
+        screen.getByTestId(getPerpsBalanceVenueSelector.pnl('hyperliquid')),
       ).toBeOnTheScreen();
     });
 
@@ -620,6 +618,15 @@ describe('PerpsHomeView', () => {
       });
       expect(
         screen.queryByTestId(getPerpsBalanceVenueSelector.error('lighter')),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.pnl('lighter')),
+      ).toHaveTextContent(/^-$/);
+      expect(
+        screen.queryByTestId(
+          getPerpsBalanceVenueSelector.metricSelectors('lighter')
+            .accountRatioValue,
+        ),
       ).toBeNull();
     });
 
@@ -651,11 +658,87 @@ describe('PerpsHomeView', () => {
       expect(
         screen.queryByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
       ).toBeNull();
+      expect(
+        screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
+      ).toHaveTextContent(PERPS_CONSTANTS.FallbackPriceDisplay);
+      expect(
+        screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toHaveTextContent(
+        new RegExp(`^${PERPS_CONSTANTS.FallbackDataDisplay}$`),
+      );
     });
 
-    it('keeps the sheet to venue rows when two exchanges report without cross exposure', async () => {
+    it('opens the empty breakdown from Home when both exchanges reported and neither is funded, and offers Add funds there', async () => {
+      const { overrides, streamOverrides } =
+        perpsTwoExchangeState('noneFunded');
+      renderPerpsHomeView({
+        overrides: {
+          ...overrides,
+          engine: {
+            backgroundState: {
+              ...overrides.engine?.backgroundState,
+              ...eligibleOverrides.engine.backgroundState,
+              // The preset seeds a pending confirmation transaction. Clear it
+              // so Add funds navigates immediately.
+              TransactionController: { transactions: [] },
+              PerpsController: {
+                ...overrides.engine?.backgroundState?.PerpsController,
+                ...eligibleOverrides.engine.backgroundState.PerpsController,
+              },
+            },
+          },
+        },
+        extraRoutes: [
+          {
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            mount: 'perps-root' as const,
+            Component: createRouteParamsProbe(
+              Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            ) as ComponentType<unknown>,
+          },
+        ],
+        streamOverrides,
+      });
+
+      // Home keeps its own Add funds action in place.
+      expect(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      );
+
+      // The sheet's Add funds opens the deposit confirmation.
+      expect(
+        await screen.findByTestId(
+          getRouteParamsProbeTestId(
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          ),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows a card per exchange with a total and P&L header when two exchanges report without cross exposure', async () => {
       // Cross margin is off and no venue holds a cross position, so there is
-      // no cross margin summary to show next to the venue rows.
+      // no cross margin summary to show next to the exchange cards.
       renderPerpsHomeView(perpsTwoExchangeState('bothFunded'));
       await openBreakdown();
 
@@ -668,11 +751,17 @@ describe('PerpsHomeView', () => {
         screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
       ).toBeOnTheScreen();
       expect(
-        screen.queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
-      ).toBeNull();
+        screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(
           PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY,
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+            .accountRatioValue,
         ),
       ).toBeNull();
       expect(
@@ -687,9 +776,7 @@ describe('PerpsHomeView', () => {
       ).toBeNull();
     });
 
-    it('shows the default exchange cross margin next to the venue rows', async () => {
-      // Perps home passes no venue, so the summary follows the default
-      // exchange, Hyperliquid, which holds the cross position.
+    it('shows per-exchange cross margin metrics on a funded exchange card when cross margin is enabled', async () => {
       renderPerpsHomeView({
         ...perpsTwoExchangeState('crossOnHyperliquid'),
         crossMarginEnabled: true,
@@ -699,15 +786,11 @@ describe('PerpsHomeView', () => {
       await waitFor(() => {
         expect(
           screen.getByTestId(
-            PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_VENUE,
+            getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+              .accountRatioValue,
           ),
-        ).toHaveTextContent('HyperLiquid');
+        ).toHaveTextContent(formatCrossMarginRatio(0.25));
       });
-      expect(
-        screen.getByTestId(
-          PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_RATIO_VALUE,
-        ),
-      ).toHaveTextContent(formatCrossMarginRatio(0.25));
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
       ).toBeOnTheScreen();
