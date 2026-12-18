@@ -33,15 +33,41 @@ export function getRemoteFeatureFlagControllerInstanceOptions({
   messenger: RootMessenger;
   state: NonNullable<WalletOptions['state']>;
 }): RemoteFeatureFlagControllerInstanceOptions {
-  return {
-    clientConfigApiService: new ClientConfigApiService({
-      fetch,
-      config: {
-        client: ClientType.Mobile,
-        environment: getFeatureFlagAppEnvironment(),
-        distribution: getFeatureFlagAppDistribution(),
+  const clientConfigApiService = new ClientConfigApiService({
+    fetch,
+    config: {
+      client: ClientType.Mobile,
+      environment: getFeatureFlagAppEnvironment(),
+      distribution: getFeatureFlagAppDistribution(),
+    },
+  });
+
+  // TEMP (Lighter RC test branch): hardcode the Lighter and multi-provider
+  // flags that are on in the EXP LaunchDarkly environment but off in RC.
+  // Core reads them from RemoteFeatureFlagController state, so patching the
+  // fetched response covers both Mobile selectors and Core. Do not merge.
+  const fetchRemoteFeatureFlags =
+    clientConfigApiService.fetchRemoteFeatureFlags.bind(clientConfigApiService);
+  clientConfigApiService.fetchRemoteFeatureFlags = async () => {
+    const response = await fetchRemoteFeatureFlags();
+    return {
+      ...response,
+      remoteFeatureFlags: {
+        ...response.remoteFeatureFlags,
+        perpsLighterProviderEnabled: {
+          enabled: true,
+          minimumVersion: '8.10.0',
+        },
+        perpsMultiProviderModeEnabled: {
+          enabled: true,
+          minimumVersion: '0.0.0',
+        },
       },
-    }),
+    };
+  };
+
+  return {
+    clientConfigApiService,
     // Apply default feature flag values here.
     defaultFeatureFlags: {
       // Example:
