@@ -17,7 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';
 import { Colors } from '../../../../../util/theme/models';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 const createStyles = (colors: Colors) =>
   StyleSheet.create({

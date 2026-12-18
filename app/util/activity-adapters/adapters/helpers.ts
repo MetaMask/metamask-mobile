@@ -5,7 +5,8 @@
  *
  * Extension dependencies are provided via ActivityAdapterEnvironment.
  */
-import type { CaipChainId, Hex } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import {
   TransactionStatus,
   TransactionType,

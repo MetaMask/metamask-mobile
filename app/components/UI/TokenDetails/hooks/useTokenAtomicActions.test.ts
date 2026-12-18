@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
-import type { CaipAssetType, CaipChainId, Hex } from '@metamask/utils';
+import type { CaipAssetType, CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { RpcEndpointType } from '@metamask/network-controller';
 import {
   AccountGroupAssets,

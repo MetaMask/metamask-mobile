@@ -1,11 +1,7 @@
 import React, { type ReactNode, useCallback, useMemo } from 'react';
 import { View } from 'react-native';
-import {
-  CaipAssetId,
-  CaipAssetType,
-  Hex,
-  isCaipChainId,
-} from '@metamask/utils';
+import { CaipAssetId, CaipAssetType, isCaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { strings } from '../../../../../locales/i18n';
 import { useStyles } from '../../../../component-library/hooks';
 import styleSheet from './Balance.styles';

@@ -2,9 +2,9 @@ import { Token, TrendingAsset } from '@metamask/assets-controllers';
 import {
   CaipAssetType,
   CaipChainId,
-  Hex,
   parseCaipAssetType,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { getTrendingTokenImageUrl } from '../../../UI/Trending/utils/getTrendingTokenImageUrl';
 import {
   formatChainIdToCaip,

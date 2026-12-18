@@ -7,7 +7,7 @@ import {
   TextVariant,
   FontWeight,
 } from '@metamask/design-system-react-native';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import Routes from '../../../../../constants/navigation/Routes';
 
 // Contentful rich text node-type constants (from @contentful/rich-text-types)

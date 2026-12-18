@@ -7,7 +7,7 @@ import {
   validatedVersionGatedFeatureFlag,
 } from '../../../../../util/remoteFeatureFlag';
 import type { RootState } from '../../../../../reducers';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import { parseAllowlistAssets } from '../../utils/parseAllowlistAssets';
 import { isLighterProviderEnabled } from '../../utils/lighterFeatureFlags';
 

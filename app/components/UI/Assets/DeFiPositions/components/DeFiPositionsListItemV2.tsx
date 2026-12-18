@@ -3,7 +3,7 @@ import { TouchableOpacity, View } from 'react-native';
 import type { DeFiProtocolPositionGroup } from '@metamask/assets-controllers';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import {
   Text,
   TextColor,

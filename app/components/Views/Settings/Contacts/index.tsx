@@ -22,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
 import { connect, useSelector } from 'react-redux';
 import type { AddressBookControllerState } from '@metamask/address-book-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import AddressList from '../../confirmations/legacy/components/AddressList';

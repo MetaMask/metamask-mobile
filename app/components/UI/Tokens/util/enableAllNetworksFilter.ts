@@ -1,5 +1,5 @@
 import { NetworkConfiguration } from '@metamask/network-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { NETWORK_CHAIN_ID } from '../../../../util/networks/customNetworks';
 
 export type KnownNetworkConfigurations = {

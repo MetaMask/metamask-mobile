@@ -7,7 +7,7 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { Hex, numberToHex } from '@metamask/utils';
+import { Hex, numberToHex } from '@metamask/byte-utils';
 import { getAddress, Interface, parseUnits } from 'ethers/lib/utils';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';

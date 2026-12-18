@@ -1,4 +1,4 @@
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import {
   ASSET_GLOBAL_WATCHLIST_FLAG_KEY,
   ASSET_UNIFIED_WATCHLIST_FLAG_KEY,

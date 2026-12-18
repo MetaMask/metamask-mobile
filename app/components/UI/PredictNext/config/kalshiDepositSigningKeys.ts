@@ -16,7 +16,7 @@ import {
   bytesToBase64,
   concatBytes,
   stringToBytes,
-} from '@metamask/utils';
+} from '@metamask/byte-utils';
 import { p256 } from '@noble/curves/nist';
 import { sha256 } from '@noble/hashes/sha2';
 import { timestamp } from '../contracts/v1/primitives';

@@ -1,5 +1,5 @@
 import { addBreadcrumb } from '@sentry/react-native';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import {
   CHAIN_IDS,
   TransactionType,

@@ -38,7 +38,7 @@ import {
   SearchMarketsParams,
   UnrealizedPnL,
 } from '../types';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   TransactionType,
   type TransactionMeta,

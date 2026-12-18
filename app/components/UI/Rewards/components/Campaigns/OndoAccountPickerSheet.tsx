@@ -15,7 +15,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import type { AccountGroupObject } from '@metamask/account-tree-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import Badge, {
   BadgeVariant,

@@ -1,5 +1,6 @@
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import type { CaipChainId, Hex } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import React, { useMemo } from 'react';
 import { TOP_TRADERS_QUICK_BUY_FEATURES } from '../../QuickBuy/features';
 import { QuickBuy } from '../../QuickBuy/quickBuy';

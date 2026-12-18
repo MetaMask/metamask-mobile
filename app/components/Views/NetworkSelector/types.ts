@@ -1,5 +1,5 @@
 import { ImageSourcePropType } from 'react-native';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 /**
  * Infura network configuration

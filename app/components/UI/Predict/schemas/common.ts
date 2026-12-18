@@ -1,5 +1,5 @@
 import { define } from '@metamask/superstruct';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 export const HexSchema = define<Hex>('HexSchema', (value) => {
   if (typeof value !== 'string') {

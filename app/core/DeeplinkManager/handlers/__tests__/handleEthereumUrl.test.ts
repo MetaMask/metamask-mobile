@@ -1,6 +1,6 @@
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { toHex } from '@metamask/controller-utils';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { parse, type ParseOutput } from 'eth-url-parser';
 import { Alert } from 'react-native';
 import { ETH_ACTIONS } from '../../../../constants/deeplinks';

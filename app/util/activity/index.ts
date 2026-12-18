@@ -7,7 +7,7 @@ import {
 } from '@metamask/transaction-controller';
 import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../constants/predict-transactions';
 import uniq from 'lodash/uniq';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { BridgeHistoryItem } from '@metamask/bridge-status-controller';
 import { AddressBookControllerState } from '@metamask/address-book-controller';
 import { decodeErc20Transfer } from '../transactions/erc20-transfer';

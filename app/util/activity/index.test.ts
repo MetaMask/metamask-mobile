@@ -18,7 +18,7 @@ import { Token } from '@metamask/assets-controllers';
 import { TX_SUBMITTED, TX_UNAPPROVED } from '../../constants/transaction';
 import { DeepPartial } from '../test/renderWithProvider';
 import { BridgeHistoryItem } from '@metamask/bridge-status-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { AddressBookControllerState } from '@metamask/address-book-controller';
 
 const TEST_ADDRESS_ONE = '0x5a3ca5cd63807ce5e4d7841ab32ce6b6d9bbba2d';

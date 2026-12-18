@@ -5,7 +5,8 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
-import { Hex, type CaipChainId } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { selectNativeCurrencyByChainId } from '../../../../selectors/networkController';
 import {
   selectCurrentCurrency,

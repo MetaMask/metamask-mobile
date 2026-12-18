@@ -25,10 +25,10 @@ import NetworkConnectMultiSelector from '../../NetworkConnect/NetworkConnectMult
 import {
   CaipChainId,
   parseCaipAccountId,
-  hasProperty,
   KnownCaipNamespace,
   isCaipChainId,
 } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import { parseChainId } from '@walletconnect/utils';
 import { NetworkConfiguration } from '@metamask/network-controller';
 import { AccountGroupWithInternalAccounts } from '../../../../selectors/multichainAccounts/accounts.type';

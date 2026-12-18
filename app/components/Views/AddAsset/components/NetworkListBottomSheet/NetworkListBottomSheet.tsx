@@ -22,7 +22,8 @@ import {
   AvatarSize,
   AvatarVariant,
 } from '../../../../../component-library/components/Avatars/Avatar';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { getNetworkImageSource, isTestNet } from '../../../../../util/networks';
 import {
   MultichainNetworkConfiguration,

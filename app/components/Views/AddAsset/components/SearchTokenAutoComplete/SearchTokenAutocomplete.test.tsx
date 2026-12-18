@@ -13,7 +13,8 @@ import {
   SortDirection,
 } from '../../../../UI/Trending/components/TrendingTokensBottomSheet';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
-import { CaipAssetType, CaipChainId, Hex } from '@metamask/utils';
+import { CaipAssetType, CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { toAssetId } from '../../../../UI/Bridge/hooks/useAssetMetadata/utils';
 import {
   convertTrendingAssetsToImporAssets,
