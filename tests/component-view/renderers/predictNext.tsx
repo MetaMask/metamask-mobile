@@ -165,8 +165,18 @@ const FeedScreen = withOrderFlow(
 );
 /** The implementation switch provides the resolved Active Venue to the
  * stack's entry screen. */
-const homeScreenFor = (venueId: PredictVenueId) =>
-  withOrderFlow(() => <PredictHome />, venueId);
+const homeScreenFor = (
+  venueId: PredictVenueId,
+  Extra?: React.ComponentType,
+) => {
+  const Screen = () => (
+    <>
+      <PredictHome />
+      {Extra ? <Extra /> : null}
+    </>
+  );
+  return withOrderFlow(Screen, venueId);
+};
 
 const HomeScreen = homeScreenFor(DEFAULT_VENUE_ID);
 const PortfolioScreen = withOrderFlow(
@@ -368,6 +378,7 @@ export const renderPredictNext = (
     queryClient,
     geolocation,
     kalshiAccount = readyKalshiAccount,
+    extra,
   }: {
     venueId?: PredictVenueId;
     remoteFeatureFlags?: Record<string, unknown>;
@@ -376,6 +387,8 @@ export const renderPredictNext = (
     queryClient?: QueryClient;
     geolocation?: PredictNextGeolocation;
     kalshiAccount?: HomeKalshiAccount;
+    /** A consumer mounted beside Home under the same store and query client. */
+    extra?: React.ComponentType;
   } = {},
 ): ReturnType<typeof renderScreenWithRoutes> => {
   const fixture = initialStatePredictNext(privacyMode)
@@ -383,7 +396,11 @@ export const renderPredictNext = (
     .withOverrides(homeKalshiAccountOverrides(kalshiAccount));
 
   return renderScreenWithRoutes(
-    venueId === DEFAULT_VENUE_ID ? HomeScreen : homeScreenFor(venueId),
+    extra
+      ? homeScreenFor(venueId, extra)
+      : venueId === DEFAULT_VENUE_ID
+        ? HomeScreen
+        : homeScreenFor(venueId),
     { name: PredictNextRoutes.HOME },
     [
       { name: PredictNextRoutes.FEED, Component: FeedScreen },

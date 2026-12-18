@@ -6,6 +6,7 @@ import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import {
   getKalshiAccountReadiness,
+  recordKalshiOnboardingRead,
   recordKalshiOnboardingStatus,
   selectKalshiOnboardingStatusOwner,
   useKalshiOnboardingState,
@@ -13,6 +14,7 @@ import {
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { getPredictCluster } from '../config/predictClusterUrls';
 import { resolveVenueAuthProfile } from '../config/predictConfig';
+import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import { portfolioQueryFamilies } from '../queries/portfolioQueries';
 import { selectPredictConfig } from '../selectors/predictConfig';
 import type { PredictVenueId } from '../types';
@@ -73,7 +75,7 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
   // hint even after a reset has already cleared the entire query client.
   const key = `predict.kalshi.account.${cluster}`;
   const sameOwner = usePortfolioOwner(`${key}.${owner}`, canCheck);
-  const check = useQuery({
+  const check = useQuery<KalshiOnboardingState>({
     queryKey: [
       'predict.kalshi.account',
       cluster,
@@ -85,10 +87,28 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
     retry: false,
     staleTime: 60_000,
     gcTime: 0,
+    // ReactQueryService can publish focus before React commits the locked
+    // tree; this authenticated read waits for unlock through `canCheck`.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
+  const checkedState = check.data;
+  useEffect(() => {
+    if (!needsCheck || !owner) return;
+    if (checkedState !== undefined) {
+      recordKalshiOnboardingStatus(owner, checkedState);
+    } else if (check.isError) {
+      recordKalshiOnboardingRead(owner, 'failed');
+    }
+  }, [check.isError, checkedState, needsCheck, owner]);
+
   const confirmed =
-    readiness === 'unknown' ? check.data : readiness === 'ready';
+    readiness === 'unknown'
+      ? checkedState === undefined
+        ? undefined
+        : checkedState === 'active'
+      : readiness === 'ready';
   const saved = canCheck ? StorageWrapper.getItemSync(key) : null;
   const prefix = `${owner}:`;
   const hint = saved?.startsWith(prefix)
@@ -106,6 +126,7 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
     }
   }, [canCheck, confirmed, key, prefix]);
 
+  const canUseCachedSummary = canCheck && sameOwner;
   const enabled =
     (venueId !== undefined && venueId !== KALSHI_VENUE_ID) ||
     (canCheck && sameOwner && (confirmed ?? hint === 'true'));
@@ -125,5 +146,11 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
       refreshAccount?.({ cancelRefetch: false }).catch(() => undefined);
     }
   }, [canCheck, owner, readiness, refreshAccount]);
-  return { enabled, checking, refreshAccount, recheckRefusal };
+  return {
+    enabled,
+    checking,
+    canUseCachedSummary,
+    refreshAccount,
+    recheckRefusal,
+  };
 };

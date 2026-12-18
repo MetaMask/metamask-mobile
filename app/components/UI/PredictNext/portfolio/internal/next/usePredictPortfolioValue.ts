@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useVenueCapabilities } from '../../../capabilities';
 import { PredictError, PredictErrorCode } from '../../../errors';
@@ -47,17 +47,24 @@ export const usePredictPortfolioValue = ({
   /** The active next Venue; absent while another branch is active. */
   venueId?: PredictVenueId;
 }): PredictPortfolioValue => {
-  const { enabled, checking, recheckRefusal } =
+  const { enabled, checking, canUseCachedSummary, recheckRefusal } =
     useWalletHomePortfolioAccess(venueId);
   const venue = venueId ?? NO_NEXT_VENUE;
   const { data, isError, error } = usePortfolioSummary(venue, { enabled });
   const code = error instanceof PredictError ? error.code : undefined;
   const refused = code === PredictErrorCode.VENUE_ACCOUNT_NOT_ENABLED;
+  const handledRefusal = useRef<Error | null>(null);
   useEffect(() => {
-    if (enabled && refused) {
-      recheckRefusal();
+    if (!refused) {
+      handledRefusal.current = null;
+      return;
     }
-  }, [enabled, refused, recheckRefusal]);
+    if (!enabled || handledRefusal.current === error) return;
+    // One account recheck per refused Summary read. Rechecking changes the
+    // callback, but the same refusal must not clear a confirmed account again.
+    handledRefusal.current = error;
+    recheckRefusal();
+  }, [enabled, error, recheckRefusal, refused]);
 
   const location = useSelector(selectPredictUserLocation);
   const denied = refused || code === PredictErrorCode.GEO_BLOCKED;
@@ -71,7 +78,16 @@ export const usePredictPortfolioValue = ({
         .status === 'blocked');
   return useMemo(() => {
     if (!venueId) return LOADING;
-    if (!enabled) return checking ? LOADING : UNAVAILABLE;
+    if (!enabled) {
+      if (checking) return LOADING;
+      if (!canUseCachedSummary) return UNAVAILABLE;
+      const cached = portfolioValueFromSummary(
+        projectPortfolioSummary({ data, isError }, venueId),
+      );
+      return cached.status === 'ready' && cached.valueUsd > 0
+        ? cached
+        : UNAVAILABLE;
+    }
     if (isError && (checking || capabilities.status === 'loading'))
       return LOADING;
     const value = portfolioValueFromSummary(
@@ -87,6 +103,7 @@ export const usePredictPortfolioValue = ({
     venueId,
     enabled,
     checking,
+    canUseCachedSummary,
     isError,
     data,
     restricted,

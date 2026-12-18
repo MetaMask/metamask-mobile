@@ -1,5 +1,8 @@
 import '../../../../../../tests/component-view/mocks';
+import React from 'react';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { Text } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
@@ -17,7 +20,11 @@ import {
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { recordKalshiOnboardingStatus } from '../../accountReadiness';
+import { KalshiOnboardingClient } from '../../adapters/remote/KalshiOnboardingClient';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
+import type { KalshiOnboardingStatus } from '../../contracts/v1/onboarding';
+import { PredictError, PredictErrorCode } from '../../errors';
+import { usePredictPortfolioValue } from '../../portfolio';
 import { portfolioQueries } from '../../queries/portfolioQueries';
 import { PredictHomeTestIds as Ids } from './PredictHome.testIds';
 
@@ -79,6 +86,11 @@ const EMPTY_SUMMARY = makePredictNextSummary({
   totalValue: '0',
   unrealizedPnl: '0',
 });
+
+const WalletHomeValueProbe = () => {
+  const value = usePredictPortfolioValue();
+  return <Text testID="wallet-home-value">{value.status}</Text>;
+};
 
 const expectNoBalanceOrActions = (
   view: ReturnType<typeof renderPredictNext>,
@@ -315,6 +327,111 @@ describe('Predict Home account readiness', () => {
     expect(view.getByTestId(Ids.ACTIONS)).toBeOnTheScreen();
     expect(readActions(READ_SUMMARY)).toHaveLength(1);
     expect(readActions(READ_POSITIONS)).toHaveLength(1);
+  });
+
+  it('settles Predict Home after Wallet Home rechecks a refused account', async () => {
+    configurePredictNextFeeds({ summary: EMPTY_SUMMARY });
+    let resolveRecheck: (status: KalshiOnboardingStatus) => void = () =>
+      undefined;
+    const recheckStatus = new Promise<KalshiOnboardingStatus>((resolve) => {
+      resolveRecheck = resolve;
+    });
+    const lookup = jest
+      .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
+      .mockResolvedValueOnce({ state: 'active' })
+      .mockReturnValueOnce(recheckStatus);
+    const queryClient = createComponentViewQueryClient();
+    const view = renderPredictNext(false, {
+      queryClient,
+      kalshiAccount: { ...APPROVED_WITH_READ, onboardingStatus: 'active' },
+      extra: WalletHomeValueProbe,
+    });
+
+    await waitFor(() =>
+      expect(view.getByTestId('wallet-home-value')).toHaveTextContent('ready'),
+    );
+    await waitFor(() =>
+      expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent('$0.00'),
+    );
+    expect(lookup).toHaveBeenCalledTimes(1);
+
+    configurePredictNextFeeds({
+      summary: PredictError.from(PredictErrorCode.VENUE_ACCOUNT_NOT_ENABLED),
+    });
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey:
+          portfolioQueries.getPortfolioSummary(KALSHI_VENUE_ID).queryKey,
+      });
+    });
+    await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
+    expect(view.getByTestId(Ids.BALANCE_LOADING)).toBeOnTheScreen();
+
+    configurePredictNextFeeds({ summary: EMPTY_SUMMARY });
+    await act(async () => resolveRecheck({ state: 'active' }));
+
+    await waitFor(() =>
+      expect(view.getByTestId('wallet-home-value')).toHaveTextContent('ready'),
+    );
+    await waitFor(() =>
+      expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent('$0.00'),
+    );
+    expect(view.queryByTestId(Ids.BALANCE_LOADING)).not.toBeOnTheScreen();
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not read the account status on focus or reconnect after locking before React commits', async () => {
+    const wasFocused = focusManager.isFocused();
+    const wasOnline = onlineManager.isOnline();
+    mockDeviceAuthRead(async () => {
+      throw new Error('Device auth failed');
+    });
+    const queryClient = createComponentViewQueryClient();
+    const view = renderPredictNext(false, {
+      queryClient,
+      kalshiAccount: APPROVED_WITH_READ,
+      extra: WalletHomeValueProbe,
+    });
+
+    await view.findByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE);
+    await waitFor(() =>
+      expect(readActions(READ_DEVICE_AUTH).length).toBeGreaterThan(0),
+    );
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getQueryCache()
+          .findAll({ queryKey: ['predict.kalshi.account'] })
+          .every((query) => query.state.fetchStatus === 'idle'),
+      ).toBe(true),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const readsBefore = readActions(READ_DEVICE_AUTH).length;
+    const keyring = createEngineStateHarness(view.store, 'KeyringController');
+    try {
+      const keyringState =
+        view.store.getState().engine.backgroundState.KeyringController;
+      await act(async () => {
+        // Publish the lock and the focus/reconnect events in one batch, before
+        // React commits the locked tree that disables the account check.
+        keyring.publish({ ...keyringState, isUnlocked: false });
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        onlineManager.setOnline(false);
+        onlineManager.setOnline(true);
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+    } finally {
+      keyring.cleanup();
+      focusManager.setFocused(wasFocused);
+      onlineManager.setOnline(wasOnline);
+    }
+
+    expect(readActions(READ_DEVICE_AUTH)).toHaveLength(readsBefore);
   });
 
   it('shows only the banner while a completed read still lags an approved KYC decision', async () => {

@@ -27,10 +27,19 @@ jest.mock('react-redux', () => ({
   useSelector: () => undefined,
 }));
 
+const mockAccess = {
+  enabled: true,
+  checking: false,
+  canUseCachedSummary: true,
+  recheckRefusal: jest.fn(),
+};
+
 jest.mock('../../useWalletHomePortfolioAccess', () => ({
   useWalletHomePortfolioAccess: (venueId?: PredictVenueId) => ({
-    enabled: !!venueId,
-    checking: false,
+    enabled: !!venueId && mockAccess.enabled,
+    checking: mockAccess.checking,
+    canUseCachedSummary: mockAccess.canUseCachedSummary,
+    recheckRefusal: mockAccess.recheckRefusal,
   }),
 }));
 
@@ -54,8 +63,8 @@ const messengerCall = jest.fn();
 
 /** A query client whose default query function calls the messenger the
  * way the app's UI query client does. */
-const createWrapper = () => {
-  const queryClient = new QueryClient({
+const createClient = () =>
+  new QueryClient({
     defaultOptions: {
       queries: {
         retry: false,
@@ -64,13 +73,20 @@ const createWrapper = () => {
       },
     },
   });
-  return ({ children }: { children: React.ReactNode }) =>
+
+const createWrapper =
+  (queryClient = createClient()) =>
+  ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
-};
+
+const summaryKey = ['PredictPortfolioService:getPortfolioSummary', KALSHI];
 
 describe('next usePredictPortfolioValue', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockAccess.enabled = true;
+    mockAccess.checking = false;
+    mockAccess.canUseCachedSummary = true;
   });
 
   it('is the Summary total, read with nothing else', async () => {
@@ -119,6 +135,82 @@ describe('next usePredictPortfolioValue', () => {
     rerender(undefined);
     await waitFor(() => expect(result.current).toEqual({ status: 'loading' }));
 
+    expect(messengerCall).not.toHaveBeenCalled();
+  });
+
+  it('shows a cached positive Summary while access is disabled without reading', () => {
+    const queryClient = createClient();
+    queryClient.setQueryData(summaryKey, summary());
+    mockAccess.enabled = false;
+
+    const { result } = renderHook(
+      () => usePredictPortfolioValue({ venueId: KALSHI }),
+      { wrapper: createWrapper(queryClient) },
+    );
+
+    expect(result.current).toEqual({ status: 'ready', valueUsd: 432.9 });
+    expect(messengerCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another owner', false, summary()],
+    [
+      'zero funds',
+      true,
+      summary({
+        availableBalance: '0' as never,
+        positionsValue: '0' as never,
+        totalValue: '0' as never,
+      }),
+    ],
+  ] as const)(
+    'hides a cached Summary for %s while access is disabled',
+    (_case, canUseCachedSummary, cached) => {
+      const queryClient = createClient();
+      queryClient.setQueryData(summaryKey, cached);
+      mockAccess.enabled = false;
+      mockAccess.canUseCachedSummary = canUseCachedSummary;
+
+      const { result } = renderHook(
+        () => usePredictPortfolioValue({ venueId: KALSHI }),
+        { wrapper: createWrapper(queryClient) },
+      );
+
+      expect(result.current).toEqual({ status: 'unavailable' });
+      expect(messengerCall).not.toHaveBeenCalled();
+    },
+  );
+
+  it('hides a cached failed Summary while access is disabled', async () => {
+    messengerCall.mockRejectedValueOnce(new Error('503'));
+    const queryClient = createClient();
+    await expect(queryClient.query({ queryKey: summaryKey })).rejects.toThrow(
+      '503',
+    );
+    messengerCall.mockClear();
+    mockAccess.enabled = false;
+
+    const { result } = renderHook(
+      () => usePredictPortfolioValue({ venueId: KALSHI }),
+      { wrapper: createWrapper(queryClient) },
+    );
+
+    expect(result.current).toEqual({ status: 'unavailable' });
+    expect(messengerCall).not.toHaveBeenCalled();
+  });
+
+  it('keeps loading precedence over a cached Summary while checking', () => {
+    const queryClient = createClient();
+    queryClient.setQueryData(summaryKey, summary());
+    mockAccess.enabled = false;
+    mockAccess.checking = true;
+
+    const { result } = renderHook(
+      () => usePredictPortfolioValue({ venueId: KALSHI }),
+      { wrapper: createWrapper(queryClient) },
+    );
+
+    expect(result.current).toEqual({ status: 'loading' });
     expect(messengerCall).not.toHaveBeenCalled();
   });
 });
