@@ -90,15 +90,16 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
     refetchOnReconnect: false,
   });
 
-  const checkedState = check.data;
+  const inconsistent = check.data === 'inconsistent';
+  const checkedState = inconsistent ? undefined : check.data;
   useEffect(() => {
     if (!needsCheck || !owner) return;
     if (checkedState !== undefined) {
       recordKalshiOnboardingStatus(owner, checkedState);
-    } else if (check.isError) {
+    } else if (check.isError || inconsistent) {
       recordKalshiOnboardingRead(owner, 'failed');
     }
-  }, [check.isError, checkedState, needsCheck, owner]);
+  }, [check.isError, inconsistent, checkedState, needsCheck, owner]);
 
   const confirmed =
     readiness === 'unknown'

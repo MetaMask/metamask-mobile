@@ -6,6 +6,7 @@ import {
   onlineManager,
 } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { createDeferredPromise } from '@metamask/utils';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import {
   recordKalshiOnboardingStatus,
@@ -379,6 +380,18 @@ describe('usePredictPortfolioValue', () => {
         expectNothingRead();
       });
 
+      it('keeps a saved positive hint when the account check is inconsistent', async () => {
+        mockReduxState = walletState(undefined, 'remembered');
+        jest
+          .mocked(StorageWrapper.getItemSync)
+          .mockReturnValue('remembered:true');
+        mockAccount.mockResolvedValueOnce('inconsistent');
+        mockMessengerCall.mockResolvedValueOnce(KALSHI_SUMMARY);
+        const { result } = renderValue();
+        await waitFor(() => expect(result.current.valueUsd).toBe(168.13));
+        expect(StorageWrapper.setItem).not.toHaveBeenCalled();
+      });
+
       it('does not reuse the first wallet’s fresh Summary when the next wallet also has an account', async () => {
         mockMessengerCall
           .mockResolvedValueOnce(KALSHI_SUMMARY)
@@ -398,19 +411,15 @@ describe('usePredictPortfolioValue', () => {
         jest
           .mocked(StorageWrapper.getItemSync)
           .mockReturnValue('remembered:true');
-        let finish: (state: KalshiOnboardingState) => void;
-        mockAccount.mockReturnValueOnce(
-          new Promise<KalshiOnboardingState>((resolve) => {
-            finish = resolve;
-          }),
-        );
+        const accountCheck = createDeferredPromise<KalshiOnboardingState>();
+        mockAccount.mockReturnValueOnce(accountCheck.promise);
         mockMessengerCall.mockRejectedValueOnce(new Error('signing failed'));
         const client = createClient();
         const { result } = renderValue(client);
         expect(mockMessengerCall).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(client.isFetching()).toBe(1));
         expect(result.current.status).toBe('loading');
-        act(() => finish('none'));
+        act(() => accountCheck.resolve('none'));
         await waitFor(() => expect(result.current.status).toBe('unavailable'));
         expectSavedAccount('remembered:false');
       });
