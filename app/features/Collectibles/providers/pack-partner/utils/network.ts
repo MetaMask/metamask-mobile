@@ -1,5 +1,9 @@
 import { SolScope } from '@metamask/keyring-api';
-import { isCaipAssetType, parseCaipAssetType } from '@metamask/utils';
+import {
+  type CaipAssetType,
+  isCaipAssetType,
+  parseCaipAssetType,
+} from '@metamask/utils';
 
 export type PackPartnerChainId = SolScope.Mainnet | SolScope.Devnet;
 
@@ -14,6 +18,7 @@ export function isPackPartnerChainId(
 export function getPackPartnerSettlement(assetId: string | undefined):
   | {
       chainId: PackPartnerChainId;
+      assetId: CaipAssetType;
       mint: string;
     }
   | undefined {
@@ -22,7 +27,7 @@ export function getPackPartnerSettlement(assetId: string | undefined):
     parseCaipAssetType(assetId);
   if (!isPackPartnerChainId(chainId) || assetNamespace !== 'token')
     return undefined;
-  return { chainId, mint: assetReference };
+  return { assetId, chainId, mint: assetReference };
 }
 
 /** Resolve the chain and NFT the user selected from a public Pack Partner card ID. */

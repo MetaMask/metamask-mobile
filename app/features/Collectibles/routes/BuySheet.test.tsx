@@ -19,20 +19,17 @@ jest.mock(
   }),
 );
 
+jest.mock('#app/selectors/payTokens', () => {
+  const tokens: never[] = [];
+  return { selectWalletPayTokens: () => tokens };
+});
+
 jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
-jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({
-    options: [
-      {
-        ...jest.requireActual('#app/components/UI/PayWith/constants')
-          .usdcSolana,
-        tokenFiatAmount: 10000,
-      },
-    ],
-  }),
+jest.mock('../providers/pack-partner/hooks/useUsdcBalance', () => ({
+  useUsdcBalance: () => ({ status: 'loading', refresh: jest.fn() }),
 }));
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({

@@ -109,7 +109,11 @@ export function CollectibleCard() {
       <HeaderStandardGlass
         onLayout={onHeaderLayout}
         includesTopInset
-        title={isSold ? <SoldBalancePill /> : undefined}
+        title={
+          isSold && offer?.assetId ? (
+            <SoldBalancePill assetId={offer.assetId} />
+          ) : undefined
+        }
         onClose={isSold ? () => navigation.goBack() : undefined}
         closeButtonProps={
           isSold

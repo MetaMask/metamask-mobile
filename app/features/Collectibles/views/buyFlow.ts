@@ -8,6 +8,8 @@ export function getBuyFlowState({
   purchaseResult,
   pendingMemo,
   paymentToken,
+  settlementAssetId = usdcSolanaAssetId,
+  isBalanceLoading,
   totalUsdc,
 }: {
   isBuying: boolean;
@@ -19,6 +21,8 @@ export function getBuyFlowState({
   };
   pendingMemo?: string;
   paymentToken?: Asset;
+  settlementAssetId?: string;
+  isBalanceLoading?: boolean;
   totalUsdc: bigint;
 }) {
   if (isBuying) {
@@ -37,11 +41,15 @@ export function getBuyFlowState({
     return { state: 'awaitingPurchase', memo: pendingMemo } as const;
   }
 
+  if (isBalanceLoading) {
+    return { state: 'loadingBalance' } as const;
+  }
+
   if (!paymentToken) {
     return { state: 'paymentTokenUnavailable' } as const;
   }
 
-  const isUsdcSolana = paymentToken.id === usdcSolanaAssetId;
+  const isUsdcSolana = paymentToken.id === settlementAssetId;
   const { balance, price } = paymentToken;
   const balanceInUsd = isUsdcSolana
     ? balance.amount
@@ -55,7 +63,7 @@ export function getBuyFlowState({
 
   const shortfall = totalUsdc - parseUsdcAmount(balanceInUsd);
   if (shortfall > 0n) {
-    return isUsdcSolana
+    return isUsdcSolana && paymentToken.id === usdcSolanaAssetId
       ? ({ state: 'needsFunds', shortfall } as const)
       : ({ state: 'insufficientFunds' } as const);
   }
