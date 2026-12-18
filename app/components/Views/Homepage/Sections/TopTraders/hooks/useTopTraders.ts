@@ -75,9 +75,14 @@ export const useTopTraders = (
   const initialRequestAccountedForRef = useRef(false);
 
   const { limit, chains, sort, timeframe = '7d', performance } = options ?? {};
-  const query = leaderboardOptions({ limit, chains, sort }, scope, {
-    keepPreviousRanking: options?.keepPreviousRanking,
-  });
+  const keepPreviousRanking = options?.keepPreviousRanking;
+  const query = useMemo(
+    () =>
+      leaderboardOptions({ limit, chains, sort }, scope, {
+        keepPreviousRanking,
+      }),
+    [limit, chains, sort, scope, keepPreviousRanking],
+  );
   const queryHash = hashKey(query.queryKey);
   const isQueryEnabled = (options?.enabled ?? true) && ready && !offline;
   const resolveCacheState = (): SocialCacheState =>
@@ -95,40 +100,42 @@ export const useTopTraders = (
   }
   wasQueryEnabledRef.current = isQueryEnabled;
   const cacheState = cacheStateRef.current;
-  const {
-    data,
-    isLoading,
-    isFetching,
-    isFetched,
-    error,
-    refetch,
-    dataUpdatedAt,
-  } = useQuery<Awaited<ReturnType<typeof query.queryFn>>>({
-    ...query,
-    queryFn: async (context) => {
-      if (!performance || initialRequestAccountedForRef.current) {
-        return query.queryFn(context);
-      }
-      initialRequestAccountedForRef.current = true;
-      return measureSocialDataFetch({
-        tab: performance.tab,
-        cacheState: resolveCacheState(),
-        request: async () => query.queryFn(context),
-      });
-    },
-    enabled: isQueryEnabled,
-  });
+  const { data, isLoading, isFetching, isFetched, error, dataUpdatedAt } =
+    useQuery({
+      ...query,
+      enabled: isQueryEnabled,
+    });
 
   useEffect(() => {
     if (
-      performance &&
-      data !== undefined &&
-      !isFetching &&
-      !initialRequestAccountedForRef.current
+      !performance ||
+      !isQueryEnabled ||
+      initialRequestAccountedForRef.current
     ) {
+      return;
+    }
+    // Observe the shared operation; the UI bridge owns dispatch and retries
+    // are internal to the service.
+    const pending = queryClient.getQueryCache().get(queryHash)?.promise;
+    if (isFetching && pending) {
+      initialRequestAccountedForRef.current = true;
+      measureSocialDataFetch({
+        tab: performance.tab,
+        cacheState,
+        request: async () => pending,
+      }).catch(() => undefined);
+    } else if (data !== undefined && !isFetching) {
       initialRequestAccountedForRef.current = true;
     }
-  }, [data, isFetching, performance]);
+  }, [
+    cacheState,
+    data,
+    isFetching,
+    isQueryEnabled,
+    performance,
+    queryClient,
+    queryHash,
+  ]);
 
   const { isFollowing, isFollowReady, toggleFollow } = useFollowToggleMany();
   const { blockedProfileIds } = useSocialBlockLists();
@@ -173,9 +180,12 @@ export const useTopTraders = (
 
   const refresh = useCallback(async () => {
     if (isQueryEnabled && isSocialReady() && scope === getSocialScope()) {
-      await refetch();
+      await queryClient.invalidateQueries({
+        queryKey: query.queryKey,
+        exact: true,
+      });
     }
-  }, [isQueryEnabled, refetch, scope]);
+  }, [isQueryEnabled, queryClient, query.queryKey, scope]);
 
   return useMemo(
     () => ({

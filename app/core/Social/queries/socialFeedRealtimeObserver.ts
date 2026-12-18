@@ -1,5 +1,5 @@
 import { QueryObserver, type QueryClient } from '@tanstack/react-query';
-import type { FeedItem } from '../client/types';
+import type { FeedItem } from '../types';
 import type { SocialFeedEvent } from '../realtime/normalizeFeedEvent';
 import { socialScopeKey, type SocialScope } from '../session';
 import { cachePolicy } from './cachePolicy';

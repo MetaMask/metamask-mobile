@@ -947,9 +947,7 @@ describe('SocialPostComposerView', () => {
 
   it('stays on the composer and shows a toast when createSwapComment fails', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    mockCreateSwapComment.mockRejectedValue(
-      new SocialApiError('timeout', false, 0),
-    );
+    mockCreateSwapComment.mockRejectedValue(new SocialApiError('auth', false));
 
     renderWithProvider(<SocialPostComposerView />);
 
@@ -976,12 +974,12 @@ describe('SocialPostComposerView', () => {
     expect(getPendingPostsSnapshot()).toHaveLength(0);
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_failed',
-      expect.objectContaining({ asset: 'ETH', failure_reason: 'timeout' }),
+      expect.objectContaining({ asset: 'ETH', failure_reason: 'unknown' }),
     );
   });
 
   it.each(['SLOW', 'UNKNOWN'])(
-    'keeps waiting beyond seven seconds with %s latency before announcing a dispatched timeout',
+    'keeps the draft after a dispatched post loses its response with %s latency',
     async (latency) => {
       const announce = jest.spyOn(
         AccessibilityInfo,
@@ -1017,15 +1015,18 @@ describe('SocialPostComposerView', () => {
       ).toBe(latency === 'SLOW');
       expect(mockDsToast).not.toHaveBeenCalled();
       await act(async () => {
-        pending.reject(new SocialApiError('timeout', true, 0));
+        pending.reject(new SocialApiError('transport', true));
       });
       expect(announce).toHaveBeenCalledWith(
         'social_leaderboard.composer.unconfirmed',
       );
+      expect(
+        screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      ).toHaveDisplayValue('this is alpha');
       expect(mockCreateSwapComment).toHaveBeenCalledTimes(1);
       expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
         'post_failed',
-        expect.objectContaining({ failure_reason: 'timeout' }),
+        expect.objectContaining({ failure_reason: 'unknown' }),
       );
       expect(mockGoBack).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();

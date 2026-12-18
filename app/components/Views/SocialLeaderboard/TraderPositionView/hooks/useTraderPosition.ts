@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  getSocialScope,
+  isSocialReady,
   isTraderDataUnavailable,
   positionByIdOptions,
   useSocialReady,
@@ -28,6 +30,7 @@ export const useTraderPosition = (
 ): UseTraderPositionResult => {
   const scope = useSocialScope();
   const ready = useSocialReady();
+  const client = useQueryClient();
   const canFetch = Boolean(positionId) && ready;
   const { data, isLoading, error, refetch } = useQuery({
     ...positionByIdOptions(positionId ?? '', scope),
@@ -36,14 +39,22 @@ export const useTraderPosition = (
 
   // A live sheet disables automatic reads but explicitly catches up on reconnect.
   const refetchPosition = useCallback(async () => {
-    if (!canFetch) {
+    if (!positionId || !isSocialReady() || scope !== getSocialScope()) {
+      throw new Error('Social position unavailable');
+    }
+    await client.invalidateQueries({
+      queryKey: positionByIdOptions(positionId, scope).queryKey,
+      exact: true,
+      refetchType: 'none',
+    });
+    if (scope !== getSocialScope()) {
       throw new Error('Social position unavailable');
     }
     const result = await refetch({ throwOnError: true });
     if (result.data === null) {
       throw new Error(POSITION_NOT_FOUND);
     }
-  }, [canFetch, refetch]);
+  }, [positionId, client, refetch, scope]);
 
   return {
     position:

@@ -65,7 +65,7 @@ export const useSubmitSocialAppeal = ({
   onSent,
   onFailed,
 }: UseSubmitSocialAppealOptions): UseSubmitSocialAppealResult => {
-  const inFlight = useRef<AbortController | null>(null);
+  const inFlight = useRef<ReturnType<typeof submitSocialAppeal> | null>(null);
   const scope = useSocialScope();
   const ready = useSocialReady();
   const client = useQueryClient();
@@ -73,13 +73,12 @@ export const useSubmitSocialAppeal = ({
 
   useEffect(() => {
     const release = onSocialSessionReset(() => {
-      inFlight.current?.abort();
       inFlight.current = null;
       setIsSubmitting(false);
     });
     return () => {
       release();
-      inFlight.current?.abort();
+      inFlight.current = null;
     };
   }, []);
 
@@ -92,34 +91,31 @@ export const useSubmitSocialAppeal = ({
         onFailed();
         return;
       }
-      const controller = new AbortController();
-      inFlight.current = controller;
-      setIsSubmitting(true);
-
-      submitSocialAppeal(
+      const request = submitSocialAppeal(
         client,
         {
           email: appeal.email,
           description: buildDescription(appeal),
         },
-        controller.signal,
         scope,
-      )
+      );
+      inFlight.current = request;
+      setIsSubmitting(true);
+
+      request
         .then(() => {
-          if (!controller.signal.aborted && scope === getSocialScope()) {
+          if (inFlight.current === request && scope === getSocialScope()) {
             onSent();
           }
         })
         .catch(() => {
-          if (!controller.signal.aborted && scope === getSocialScope()) {
+          if (inFlight.current === request && scope === getSocialScope()) {
             onFailed();
           }
         })
         .finally(() => {
-          if (inFlight.current === controller) {
+          if (inFlight.current === request) {
             inFlight.current = null;
-          }
-          if (!controller.signal.aborted) {
             setIsSubmitting(false);
           }
         });

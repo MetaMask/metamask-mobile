@@ -118,6 +118,27 @@ describe('comment creation', () => {
     },
   );
 
+  it.each(['auth', 'transport'] as const)(
+    'distinguishes a lost response from a rejected sign-in on %s failure',
+    async (kind) => {
+      const { auth, fetchMock, queryClient, breadcrumb } = harness;
+      if (kind === 'auth') {
+        auth.getBearerToken.mockRejectedValueOnce(new Error('Unavailable'));
+      } else {
+        fetchMock.mockRejectedValueOnce(new Error('Connection lost'));
+      }
+
+      const result = await createSwapComment(queryClient, body).catch(
+        (error: unknown) => error,
+      );
+
+      expect(result).toMatchObject({ kind });
+      expect(isCommentSubmissionUnconfirmed(result)).toBe(kind === 'transport');
+      expect(fetchMock).toHaveBeenCalledTimes(kind === 'transport' ? 1 : 0);
+      expect(breadcrumb).not.toHaveBeenCalled();
+    },
+  );
+
   it('refreshes moderation status after a denied write', async () => {
     const { queryClient, fetchMock } = harness;
     const { queryKey } = moderationStatusOptions();

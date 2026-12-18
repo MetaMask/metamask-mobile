@@ -35,15 +35,9 @@ jest.mock('#app/core/Engine', () => ({
   default: { context: {} },
 }));
 
-jest.mock('#app/core/ReactQueryService', () => {
-  const { QueryClient } = jest.requireActual<
-    typeof import('@tanstack/react-query')
-  >('@tanstack/react-query');
-  return {
-    __esModule: true,
-    default: { queryClient: new QueryClient() },
-  };
-});
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
 
 jest.mock('../../../../../util/analytics/analytics', () => ({
   analytics: {

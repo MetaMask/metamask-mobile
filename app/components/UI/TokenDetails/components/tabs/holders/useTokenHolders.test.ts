@@ -8,8 +8,11 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { tokenHoldersOptions, type FeedItem } from '#app/core/Social';
 import {
+  clearSocialTestSession,
   createTokenHoldersPage,
   jsonResponse,
+  resetSocialSession,
+  setupSocialTestSession,
 } from '#app/core/Social/testUtils';
 import type { CaipAssetType } from '@metamask/utils';
 import { useSelector } from 'react-redux';
@@ -50,8 +53,10 @@ const renderTokenHolders = (
 ) => renderHook(() => useTokenHolders(options), { wrapper });
 
 describe('useTokenHolders', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await setupSocialTestSession();
+    resetSocialSession();
     client = new QueryClient();
     mockUseSelector.mockReturnValue(true);
     mockFetchPage = jest
@@ -61,6 +66,7 @@ describe('useTokenHolders', () => {
 
   afterEach(() => {
     cleanup();
+    clearSocialTestSession();
     mockFetchPage.mockRestore();
     client.clear();
   });
