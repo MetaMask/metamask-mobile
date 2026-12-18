@@ -64,6 +64,13 @@ jest.mock(
 );
 
 jest.mock(
+  '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesPackTypeEpicIntervals',
+  () => ({
+    useCollectiblesPackTypeEpicIntervals: () => ({ data: undefined }),
+  }),
+);
+
+jest.mock(
   '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesPacks',
   () => ({ useCollectiblesPacks: () => ({ data: undefined }) }),
 );

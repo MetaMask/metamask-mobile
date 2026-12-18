@@ -6222,7 +6222,19 @@
       "packs_opened_since_epic": {
         "one": "{{count}} pack opened since last Epic",
         "other": "{{count}} packs opened since last Epic"
-      }
+      },
+      "epic_hunt": "Epic hunt",
+      "epic_hunt_since": "packs opened since last Epic",
+      "epic_hunt_average": "Avg. {{count}}",
+      "epic_hunt_chart_title": "Packs between the last {{count}} Epics",
+      "epic_hunt_chart_start": {
+        "one": "{{count}} Epic ago",
+        "other": "{{count}} Epics ago"
+      },
+      "epic_hunt_chart_now": "Now",
+      "epic_hunt_shortest": "Shortest",
+      "epic_hunt_longest": "Longest",
+      "epic_hunt_last": "Last Epic"
     },
     "revealed_card": {
       "unnamed": "Collectible card",
