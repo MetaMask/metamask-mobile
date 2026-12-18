@@ -1,4 +1,4 @@
-import type { LargestPositionsResponse } from '../client/endpoints';
+import type { LargestPositionsResponse } from '../types';
 import { createTraderFeedItem } from './feed';
 import { createFeedActor } from './profiles';
 

@@ -103,7 +103,7 @@ Backend `follow/dto` and `follow.service.ts` return `{ following | followers, co
 
 ### Copy trading
 
-- [ ] `createCopyTradeIntent` — `POST /copy-trade-intents` lives in `client/endpoints/copyTrade.ts`, with contracts in `client/types/copyTrade.ts` and fixtures in `testUtils/copyTrade.ts`. `queries/copyTradeIntent.ts` dispatches the write without blocking the trade. Cases: `useQuickBuyController` before swap submission (quote ID), `PerpsOrderView` immediately after order submission (`oid`), origin + copier account, 201 created vs 200 existing and failure isolation.
+- [ ] `createCopyTradeIntent` — `POST /copy-trade-intents` lives in `SocialDataService.ts`, with contracts in `types/copyTrade.ts` and fixtures in `testUtils/copyTrade.ts`. `queries/copyTradeIntent.ts` dispatches the write without blocking the trade. Cases: `useQuickBuyController` before swap submission (quote ID), `PerpsOrderView` immediately after order submission (`oid`), origin + copier account, 201 created vs 200 existing and failure isolation.
 
 ### GIFs and sharing
 

@@ -9,7 +9,7 @@ import type { Messenger } from '@metamask/messenger';
 import type { AuthenticationController } from '@metamask/profile-sync-controller';
 import { createDeferredPromise, type Json } from '@metamask/utils';
 import { QueryCache } from '@tanstack/query-core';
-import { SocialApiError, SocialHttpError } from './client/SocialApiError';
+import { SocialApiError, SocialHttpError } from './errors';
 import type {
   BlockOptions,
   BlockedContentResponse,
@@ -26,9 +26,11 @@ import type {
   FetchFeedOptions,
   FetchFollowersOptions,
   FetchLeaderboardOptions,
+  FetchOpenPositionForAssetOptions,
   FetchPositionByIdOptions,
   FetchPositionsOptions,
   FetchTokenFeedOptions,
+  FetchTokenPositionsOptions,
   FetchTraderFeedOptions,
   FetchTraderFollowingOptions,
   FetchTraderProfileOptions,
@@ -38,13 +40,19 @@ import type {
   FollowingResponse,
   GifPageResponse,
   GifQueryParams,
+  LargestPositionsResponse,
   LeaderboardResponse,
   ModerationStatusResponse,
+  OpenPositionPnl,
   Position,
   PositionsResponse,
   QuoteTokensResponse,
   ReactToCommentOptions,
   RemoveCommentReactionOptions,
+  SocialAppealRequest,
+  SocialAppealResponse,
+  SocialOgImageRequest,
+  SocialOgImageResponse,
   SupportedNetworksResponse,
   SwapCommentResponse,
   TraderProfileResponse,
@@ -52,19 +60,7 @@ import type {
   UnblockProfileOptions,
   UnfollowOptions,
   UnfollowResponse,
-} from './client/types';
-import type {
-  FetchOpenPositionForAssetOptions,
-  FetchTokenPositionsOptions,
-  LargestPositionsResponse,
-  OpenPositionPnl,
-  SocialAppealRequest,
-  SocialAppealResponse,
-  SocialOgImageRequest,
-  SocialOgImageResponse,
-} from './client/endpoints';
-import { validatePnl } from './client/endpoints/positions';
-import { withQuery } from './client/endpoints/request';
+} from './types';
 import { cachePolicy } from './queries/cachePolicy';
 import {
   SOCIAL_DATA_SERVICE_NAME,
@@ -129,6 +125,44 @@ interface RequestOptions {
   method?: 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   response?: 'void';
+}
+
+type QueryValue = string | number | boolean | readonly string[] | undefined;
+
+/** Repeated keys, not CSV: feed filters and unfollow targets are arrays. */
+function withQuery(path: string, query: Record<string, QueryValue>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        params.append(key, item);
+      }
+    } else if (value !== undefined) {
+      params.append(key, String(value));
+    }
+  }
+  const encoded = params.toString();
+  return encoded ? `${path}?${encoded}` : path;
+}
+
+function validatePnl(pnl: OpenPositionPnl | null): OpenPositionPnl {
+  if (
+    (pnl?.pnlStatus !== 'ready' && pnl?.pnlStatus !== 'in-progress') ||
+    typeof pnl.isOpen !== 'boolean' ||
+    ![
+      pnl.positionAmount,
+      pnl.boughtUsd,
+      pnl.soldUsd,
+      pnl.realizedPnl,
+      pnl.costBasis,
+    ].every(Number.isFinite) ||
+    ![pnl.currentValueUSD, pnl.pnlValueUsd, pnl.pnlPercent].every(
+      (value) => value == null || Number.isFinite(value),
+    )
+  ) {
+    throw new TypeError('Malformed Social position PnL');
+  }
+  return pnl;
 }
 
 const isTransient = (

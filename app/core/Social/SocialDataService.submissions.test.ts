@@ -1,6 +1,6 @@
-import { jsonResponse } from '../../testUtils';
-import { buildTestService, viewer } from '../../testUtils/dataService';
-import type { SocialOgImageRequest } from './index';
+import { jsonResponse } from './testUtils';
+import { buildTestService, viewer } from './testUtils/dataService';
+import type { SocialOgImageRequest } from './types';
 
 let harness: ReturnType<typeof buildTestService>;
 beforeEach(() => {

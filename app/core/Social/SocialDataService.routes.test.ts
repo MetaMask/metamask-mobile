@@ -1,6 +1,6 @@
-import { buildTestService, viewer } from '../../testUtils/dataService';
-import { jsonResponse } from '../../testUtils';
-import type { SocialDataService } from '../../SocialDataService';
+import { buildTestService, viewer } from './testUtils/dataService';
+import { jsonResponse } from './testUtils';
+import type { SocialDataService } from './SocialDataService';
 
 let harness: ReturnType<typeof buildTestService>;
 beforeEach(() => {
@@ -30,20 +30,19 @@ const comment = {
   },
 } as const;
 
-type Endpoints = SocialDataService;
 type RouteCase = [
-  operation: keyof Endpoints,
-  invoke: (api: Endpoints) => Promise<unknown>,
+  operation: keyof SocialDataService,
+  invoke: (service: SocialDataService) => Promise<unknown>,
   path: string,
   overrides?: { method: string; body?: unknown; response?: 'void' },
 ];
 
-describe('Social endpoints', () => {
+describe('SocialDataService routes', () => {
   it.each<RouteCase>([
     [
       'fetchFeed',
-      async (api): Promise<unknown> =>
-        api.fetchFeed(viewer, {
+      async (service): Promise<unknown> =>
+        service.fetchFeed(viewer, {
           scope: 'all',
           chains: ['eip155:1', 'eip155:999'],
           assetIds: ['eip155:1/slip44:60', 'eip155:999/perp:BTC'],
@@ -56,8 +55,8 @@ describe('Social endpoints', () => {
     ],
     [
       'fetchFeed',
-      async (api): Promise<unknown> =>
-        api.fetchFeed(viewer, {
+      async (service): Promise<unknown> =>
+        service.fetchFeed(viewer, {
           scope: 'trending',
           commentedOnly: false,
           chains: [],
@@ -66,14 +65,14 @@ describe('Social endpoints', () => {
     ],
     [
       'fetchFeedItemByCommentId',
-      async (api): Promise<unknown> =>
-        api.fetchFeedItemByCommentId(viewer, { commentId }),
+      async (service): Promise<unknown> =>
+        service.fetchFeedItemByCommentId(viewer, { commentId }),
       '/api/v1/feed/items/by-comment/comment%2Fone',
     ],
     [
       'fetchTraderFeed',
-      async (api): Promise<unknown> =>
-        api.fetchTraderFeed(viewer, {
+      async (service): Promise<unknown> =>
+        service.fetchTraderFeed(viewer, {
           addressOrId,
           commentedOnly: true,
           newerThan: cursor,
@@ -82,8 +81,8 @@ describe('Social endpoints', () => {
     ],
     [
       'fetchTokenFeed',
-      async (api): Promise<unknown> =>
-        api.fetchTokenFeed(viewer, {
+      async (service): Promise<unknown> =>
+        service.fetchTokenFeed(viewer, {
           chain: 'hyperliquid',
           contractAddress: 'dex:BTC',
           status: 'open',
@@ -94,8 +93,8 @@ describe('Social endpoints', () => {
     ],
     [
       'fetchLeaderboard',
-      async (api): Promise<unknown> =>
-        api.fetchLeaderboard(viewer, {
+      async (service): Promise<unknown> =>
+        service.fetchLeaderboard(viewer, {
           sort: 'roi',
           chains: ['base', 'ethereum'],
           limit: 20,
@@ -104,14 +103,14 @@ describe('Social endpoints', () => {
     ],
     [
       'fetchTraderProfile',
-      async (api): Promise<unknown> =>
-        api.fetchTraderProfile(viewer, { addressOrId }),
+      async (service): Promise<unknown> =>
+        service.fetchTraderProfile(viewer, { addressOrId }),
       '/api/v1/traders/trader%2Fone/profile',
     ],
     [
       'fetchOpenPositions',
-      async (api): Promise<unknown> =>
-        api.fetchOpenPositions(viewer, {
+      async (service): Promise<unknown> =>
+        service.fetchOpenPositions(viewer, {
           addressOrId,
           chain: 'base',
           sort: 'latest',
@@ -122,8 +121,8 @@ describe('Social endpoints', () => {
     ],
     [
       'fetchClosedPositions',
-      async (api): Promise<unknown> =>
-        api.fetchClosedPositions(viewer, {
+      async (service): Promise<unknown> =>
+        service.fetchClosedPositions(viewer, {
           addressOrId,
           chain: 'base',
           sort: 'latest',
@@ -134,129 +133,134 @@ describe('Social endpoints', () => {
     ],
     [
       'fetchPositionById',
-      async (api): Promise<unknown> =>
-        api.fetchPositionById(viewer, { positionId: 'position/one' }),
+      async (service): Promise<unknown> =>
+        service.fetchPositionById(viewer, { positionId: 'position/one' }),
       '/api/v1/traders/position/position%2Fone',
     ],
     [
       'fetchFollowers',
-      async (api): Promise<unknown> =>
-        api.fetchFollowers(viewer, { addressOrId, mutuals: true }),
+      async (service): Promise<unknown> =>
+        service.fetchFollowers(viewer, { addressOrId, mutuals: true }),
       '/api/v1/traders/trader%2Fone/followers?mutuals=true',
     ],
     [
       'fetchTraderFollowing',
-      async (api): Promise<unknown> =>
-        api.fetchTraderFollowing(viewer, { addressOrId }),
+      async (service): Promise<unknown> =>
+        service.fetchTraderFollowing(viewer, { addressOrId }),
       '/api/v1/traders/trader%2Fone/following',
     ],
     [
       'fetchFollowing',
-      async (api): Promise<unknown> => api.fetchFollowing(viewer),
+      async (service): Promise<unknown> => service.fetchFollowing(viewer),
       '/api/v1/users/me/following',
     ],
     [
       'fetchMyFollowers',
-      async (api): Promise<unknown> => api.fetchMyFollowers(viewer),
+      async (service): Promise<unknown> => service.fetchMyFollowers(viewer),
       '/api/v1/users/me/followers',
     ],
     [
       'follow',
-      async (api): Promise<unknown> => api.follow(viewer, { targets }),
+      async (service): Promise<unknown> => service.follow(viewer, { targets }),
       '/api/v1/users/me/follows',
       { method: 'PUT', body: { targets } },
     ],
     [
       'unfollow',
-      async (api): Promise<unknown> => api.unfollow(viewer, { targets }),
+      async (service): Promise<unknown> =>
+        service.unfollow(viewer, { targets }),
       '/api/v1/users/me/follows?targets=trader%2Fone&targets=trader%2Btwo',
       { method: 'DELETE' },
     ],
     [
       'refreshNotificationPreferencesCache',
-      async (api): Promise<unknown> =>
-        api.refreshNotificationPreferencesCache(viewer),
+      async (service): Promise<unknown> =>
+        service.refreshNotificationPreferencesCache(viewer),
       '/api/v1/notifications/preferences/cache-refresh',
       { method: 'POST', response: 'void' },
     ],
     [
       'block',
-      async (api): Promise<unknown> =>
-        api.block(viewer, { commentId, reason: 'spam' }),
+      async (service): Promise<unknown> =>
+        service.block(viewer, { commentId, reason: 'spam' }),
       '/api/v1/moderation/block',
       { method: 'PUT', body: { commentId, reason: 'spam' }, response: 'void' },
     ],
     [
       'unblockProfile',
-      async (api): Promise<unknown> =>
-        api.unblockProfile(viewer, { profileId: addressOrId }),
+      async (service): Promise<unknown> =>
+        service.unblockProfile(viewer, { profileId: addressOrId }),
       '/api/v1/moderation/blocks/profiles/trader%2Fone',
       { method: 'DELETE', response: 'void' },
     ],
     [
       'fetchBlockedProfiles',
-      async (api): Promise<unknown> =>
-        api.fetchBlockedProfiles(viewer, { cursor }),
+      async (service): Promise<unknown> =>
+        service.fetchBlockedProfiles(viewer, { cursor }),
       '/api/v1/moderation/blocks/profiles?cursor=%2B%2F%3D%3D%26',
     ],
     [
       'fetchBlockedContent',
-      async (api): Promise<unknown> => api.fetchBlockedContent(viewer, {}),
+      async (service): Promise<unknown> =>
+        service.fetchBlockedContent(viewer, {}),
       '/api/v1/moderation/blocks/content',
     ],
     [
       'fetchModerationStatus',
-      async (api): Promise<unknown> => api.fetchModerationStatus(viewer),
+      async (service): Promise<unknown> =>
+        service.fetchModerationStatus(viewer),
       '/api/v1/moderation/status',
     ],
     [
       'reactToComment',
-      async (api): Promise<unknown> =>
-        api.reactToComment(viewer, { commentId, emotion: '👍' }),
+      async (service): Promise<unknown> =>
+        service.reactToComment(viewer, { commentId, emotion: '👍' }),
       reactionPath,
       { method: 'PUT', body: { emotion: '👍' } },
     ],
     [
       'removeCommentReaction',
-      async (api): Promise<unknown> =>
-        api.removeCommentReaction(viewer, { commentId }),
+      async (service): Promise<unknown> =>
+        service.removeCommentReaction(viewer, { commentId }),
       reactionPath,
       { method: 'DELETE' },
     ],
     [
       'translateComment',
-      async (api): Promise<unknown> =>
-        api.translateComment(viewer, { commentId, targetLanguage: 'es' }),
+      async (service): Promise<unknown> =>
+        service.translateComment(viewer, { commentId, targetLanguage: 'es' }),
       '/api/v1/swap-comment/comment%2Fone/translate',
       { method: 'POST', body: { targetLanguage: 'es' } },
     ],
     [
       'createSwapComment',
-      async (api): Promise<unknown> => api.createSwapComment(viewer, comment),
+      async (service): Promise<unknown> =>
+        service.createSwapComment(viewer, comment),
       '/api/v1/swap-comments',
       { method: 'POST', body: comment },
     ],
     [
       'createCopyTradeIntent',
-      async (api): Promise<unknown> =>
-        api.createCopyTradeIntent(viewer, copyIntent),
+      async (service): Promise<unknown> =>
+        service.createCopyTradeIntent(viewer, copyIntent),
       '/api/v1/copy-trade-intents',
       { method: 'POST', body: copyIntent },
     ],
     [
       'fetchQuoteTokens',
-      async (api): Promise<unknown> => api.fetchQuoteTokens(viewer),
+      async (service): Promise<unknown> => service.fetchQuoteTokens(viewer),
       '/api/v1/tokens/quote-tokens',
     ],
     [
       'fetchSupportedNetworks',
-      async (api): Promise<unknown> => api.fetchSupportedNetworks(viewer),
+      async (service): Promise<unknown> =>
+        service.fetchSupportedNetworks(viewer),
       '/api/v1/supportedNetworks',
     ],
     [
       'fetchTrendingGifs',
-      async (api): Promise<unknown> =>
-        api.fetchTrendingGifs(viewer, {
+      async (service): Promise<unknown> =>
+        service.fetchTrendingGifs(viewer, {
           page: 3,
           per_page: 10,
           locale: 'en_US',
@@ -265,8 +269,8 @@ describe('Social endpoints', () => {
     ],
     [
       'searchGifs',
-      async (api): Promise<unknown> =>
-        api.searchGifs(viewer, {
+      async (service): Promise<unknown> =>
+        service.searchGifs(viewer, {
           q: 'cats & dogs',
           provider: 'klipy',
           enabled: false,
@@ -281,8 +285,9 @@ describe('Social endpoints', () => {
       const { request, service, onAttempt } = harness;
       request.mockResolvedValueOnce(jsonResponse({}));
 
-      await invoke(service);
+      const result = await invoke(service);
 
+      expect(result).toEqual(overrides?.response === 'void' ? undefined : {});
       expect(request).toHaveBeenCalledTimes(1);
       expect(request).toHaveBeenCalledWith(
         `https://social.example.invalid${path}`,

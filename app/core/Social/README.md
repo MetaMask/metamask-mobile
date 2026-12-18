@@ -29,9 +29,11 @@ See [AGENTS.md](AGENTS.md) for the coding checklist.
 - `SocialDataService.ts` implements the HTTP requests, including request-time
   auth, cancellation, a 15-second deadline, one transient GET retry, circuit
   breaking and never-retried commands. `fetchQuery` shares viewer-scoped results
-  in memory; `executeMutation` never reuses a command result.
-- `client/` contains wire types, error classes, validation and URL helpers.
-  Engine supplies the base URL, viewer, Messenger and telemetry sink.
+  in memory; `executeMutation` never reuses a command result. Keep URL encoding
+  and response validation in this file. Engine supplies the base URL, viewer,
+  Messenger and telemetry sink.
+- `types/` contains request and response contracts grouped by domain.
+  `errors.ts` defines sanitized errors and the predicates used to handle them.
 - `domain/` holds pure decisions: position attribution, address verification
   and copy-trade payloads. No Engine, Redux, React or React Native. Export a
   new helper through `index.ts` only if a caller outside Social needs it.

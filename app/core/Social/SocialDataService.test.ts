@@ -6,7 +6,7 @@ import {
   createErrorResponse,
   createPosition,
 } from './testUtils';
-import { SocialApiError } from './client/SocialApiError';
+import { SocialApiError } from './errors';
 
 const position = createPosition();
 const lookup = { positionId: position.positionId };

@@ -2,7 +2,7 @@ import { useQuery } from '@metamask/react-data-query';
 import { createDeferredPromise } from '@metamask/utils';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { buildSocialIntegrationHarness } from '../../../tests/integration/harnesses/social';
-import type { Position } from './client/types';
+import type { Position } from './types';
 import { socialQuery } from './queries/socialQuery';
 import {
   createPosition,

@@ -1,6 +1,6 @@
-import { createTraderFeedItem, jsonResponse } from '../../testUtils';
-import { buildTestService, viewer } from '../../testUtils/dataService';
-import type { OpenPositionPnl } from './index';
+import { createTraderFeedItem, jsonResponse } from './testUtils';
+import { buildTestService, viewer } from './testUtils/dataService';
+import type { OpenPositionPnl } from './types';
 
 let harness: ReturnType<typeof buildTestService>;
 beforeEach(() => {
