@@ -108,4 +108,13 @@ describe('usePerpsMarketPrice', () => {
       expect.objectContaining({ enabled: false }),
     );
   });
+
+  it('falls through to allMids when the focused tick is unusable', () => {
+    mockFocusedPrice.mockReturnValue({ markPrice: 'NaN', price: '0' });
+    mockLivePrices.mockReturnValue({ BTC: { markPrice: '90', price: '89' } });
+
+    const { result } = renderHook(() => usePerpsMarketPrice({ symbol: 'BTC' }));
+
+    expect(result.current).toBe(90);
+  });
 });

@@ -1,6 +1,15 @@
 import { useMemo } from 'react';
-import type { PerpsProviderType } from '@metamask/perps-controller';
+import type {
+  PerpsProviderType,
+  PriceUpdate,
+} from '@metamask/perps-controller';
 import { usePerpsLivePrices, usePerpsLiveFocusedPrice } from './stream';
+
+/** Parses a price string; `'0'`, `'NaN'` and empty values are unusable. */
+const parsePositive = (value?: string): number | undefined => {
+  const parsed = Number.parseFloat(value ?? '');
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+};
 
 export interface UsePerpsMarketPriceParams {
   symbol?: string;
@@ -39,12 +48,10 @@ export const usePerpsMarketPrice = ({
 
   return useMemo(() => {
     if (!symbol || !enabled) return 0;
-    const priceData = focusedPrice ?? livePrices[symbol];
-    // Parse first: '0' and 'NaN' are truthy strings but not usable prices.
-    const markPrice = Number.parseFloat(priceData?.markPrice ?? '');
-    if (Number.isFinite(markPrice) && markPrice > 0) return markPrice;
-    const price = Number.parseFloat(priceData?.price ?? '');
-    if (Number.isFinite(price) && price > 0) return price;
-    return 0;
+    // Validate each source on its own so an unusable focused tick falls
+    // through to the allMids baseline instead of hiding it.
+    const fromSource = (data?: PriceUpdate): number | undefined =>
+      parsePositive(data?.markPrice) ?? parsePositive(data?.price);
+    return fromSource(focusedPrice) ?? fromSource(livePrices[symbol]) ?? 0;
   }, [enabled, focusedPrice, livePrices, symbol]);
 };
