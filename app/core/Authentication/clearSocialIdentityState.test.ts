@@ -1,31 +1,25 @@
 import {
-  getDefaultSocialControllerState,
-  type SocialController,
-  type SocialControllerState,
-} from '@metamask/social-controllers';
-import {
   SOCIAL_LAST_TRADE_AT,
-  SOCIAL_LEADERBOARD_SNAPSHOT_PREFIX,
   SOCIAL_POST_TRADE_PROMPTS,
   SOCIAL_TAB_VISITED,
   SOCIAL_TERMS_ACCEPTED,
-} from '../../constants/storage';
+} from '#app/constants/storage';
 import {
   getLocalSocialProfileSnapshot,
   saveLocalSocialProfile,
-} from '../../components/Views/SocialLeaderboard/MyProfileView/hooks/localSocialProfileStore';
+} from '#app/components/Views/SocialLeaderboard/MyProfileView/hooks/localSocialProfileStore';
 import {
   acceptSocialTerms,
   hasAcceptedSocialTerms,
   resetSocialTermsAcceptance,
-} from '../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
-import StorageWrapper from '../../store/storage-wrapper';
-import Logger from '../Logger';
+} from '#app/components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
+import StorageWrapper from '#app/store/storage-wrapper';
+import Logger from '#app/util/Logger';
 import { clearSocialIdentityState } from './clearSocialIdentityState';
 
 const mockStorage = new Map<string, string>();
 
-jest.mock('../../store/storage-wrapper', () => ({
+jest.mock('#app/store/storage-wrapper', () => ({
   __esModule: true,
   default: {
     getItemSync: jest.fn((key: string) => mockStorage.get(key) ?? null),
@@ -35,11 +29,10 @@ jest.mock('../../store/storage-wrapper', () => ({
     removeItem: jest.fn(async (key: string) => {
       mockStorage.delete(key);
     }),
-    getAllKeys: jest.fn(async () => [...mockStorage.keys()]),
   },
 }));
 
-jest.mock('../Logger', () => ({
+jest.mock('#app/util/Logger', () => ({
   __esModule: true,
   default: {
     error: jest.fn(),
@@ -61,77 +54,38 @@ const onboardedProfile = {
   shareTradingActivity: true,
 };
 
-const populatedSocialState = (): SocialControllerState => ({
-  leaderboardEntries: [
-    {
-      rank: 1,
-      addresses: ['0xabc'],
-      profileId: 'old-profile',
-      name: 'flash_sky_monk',
-      pnl30d: 1,
-      pnlPerChain: {},
-      followerCount: 0,
-      socialHandles: {},
-    },
-  ],
-  followingAddresses: ['0xabc'],
-  followingProfileIds: ['old-profile'],
-});
-
 describe('clearSocialIdentityState', () => {
   const clearState = jest.fn();
-  let socialState = populatedSocialState();
-
-  const socialController = {
-    update: jest.fn((recipe: () => SocialControllerState) => {
-      socialState = recipe();
-    }),
-  };
+  const controllers = { ProfileController: { clearState } };
 
   beforeEach(async () => {
     mockStorage.clear();
-    socialState = populatedSocialState();
     clearState.mockReset();
-    socialController.update.mockClear();
     jest.mocked(Logger.error).mockClear();
     await resetSocialTermsAcceptance();
     saveLocalSocialProfile(onboardedProfile);
   });
 
-  it('clears the persisted profile, follow list, and in-memory overlay', async () => {
-    await clearSocialIdentityState({
-      ProfileController: { clearState },
-      SocialController: socialController as unknown as SocialController,
-    });
+  it('clears the persisted profile and in-memory overlay', async () => {
+    await clearSocialIdentityState(controllers);
 
     expect(clearState).toHaveBeenCalledTimes(1);
-    expect(socialState).toEqual(getDefaultSocialControllerState());
     expect(getLocalSocialProfileSnapshot().profile).toBeNull();
   });
 
-  it('removes per-identity social storage, including leaderboard snapshots', async () => {
+  it('removes per-identity consent and activity without removing unrelated storage', async () => {
     mockStorage.set(SOCIAL_TAB_VISITED, 'true');
     mockStorage.set(SOCIAL_LAST_TRADE_AT, '1700000000000');
     mockStorage.set(SOCIAL_POST_TRADE_PROMPTS, '{}');
     mockStorage.set(SOCIAL_TERMS_ACCEPTED, 'v1');
-    mockStorage.set(
-      `${SOCIAL_LEADERBOARD_SNAPSHOT_PREFIX}pnl:desc:7d`,
-      '{"timestamp":1,"traders":[]}',
-    );
     mockStorage.set('@MetaMask:unrelated', 'keep');
 
-    await clearSocialIdentityState({
-      ProfileController: { clearState },
-      SocialController: socialController as unknown as SocialController,
-    });
+    await clearSocialIdentityState(controllers);
 
     expect(mockStorage.has(SOCIAL_TAB_VISITED)).toBe(false);
     expect(mockStorage.has(SOCIAL_LAST_TRADE_AT)).toBe(false);
     expect(mockStorage.has(SOCIAL_POST_TRADE_PROMPTS)).toBe(false);
     expect(mockStorage.has(SOCIAL_TERMS_ACCEPTED)).toBe(false);
-    expect(
-      mockStorage.has(`${SOCIAL_LEADERBOARD_SNAPSHOT_PREFIX}pnl:desc:7d`),
-    ).toBe(false);
     expect(mockStorage.get('@MetaMask:unrelated')).toBe('keep');
     expect(StorageWrapper.removeItem).toHaveBeenCalledWith(
       SOCIAL_TERMS_ACCEPTED,
@@ -145,10 +99,7 @@ describe('clearSocialIdentityState', () => {
 
     mockStorage.delete(SOCIAL_TERMS_ACCEPTED);
 
-    await clearSocialIdentityState({
-      ProfileController: { clearState },
-      SocialController: socialController as unknown as SocialController,
-    });
+    await clearSocialIdentityState(controllers);
 
     expect(hasAcceptedSocialTerms()).toBe(false);
   });
@@ -160,10 +111,7 @@ describe('clearSocialIdentityState', () => {
     mockStorage.set(SOCIAL_TAB_VISITED, 'true');
 
     await expect(
-      clearSocialIdentityState({
-        ProfileController: { clearState },
-        SocialController: socialController as unknown as SocialController,
-      }),
+      clearSocialIdentityState(controllers),
     ).resolves.toBeUndefined();
 
     expect(mockStorage.has(SOCIAL_TAB_VISITED)).toBe(false);

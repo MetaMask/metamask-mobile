@@ -387,11 +387,6 @@
     "lastUpdated": null,
     "signature": null
   },
-  "SocialController": {
-    "followingAddresses": [],
-    "followingProfileIds": [],
-    "leaderboardEntries": []
-  },
   "ProfileController": {
     "profile": {
       "profileId": "",

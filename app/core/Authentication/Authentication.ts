@@ -80,7 +80,7 @@ import { AnalyticsEventBuilder } from '../../util/analytics/AnalyticsEventBuilde
 import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
 import { createDataDeletionTask as createDataDeletionTaskUtil } from '../../util/analytics/analyticsDataDeletion';
 import { resetProviderToken as depositResetProviderToken } from '../../components/UI/Ramp/utils/ProviderTokenVault';
-import { clearSocialIdentityState } from '../../util/social/clearSocialIdentityState';
+import { clearSocialIdentityState } from './clearSocialIdentityState';
 import {
   setAllowLoginWithRememberMe,
   setOsAuthEnabled,
@@ -1926,6 +1926,16 @@ class AuthenticationService {
     });
   }
 
+  private async retireSocialSession(): Promise<void> {
+    try {
+      const { resetSocialSession } = await import('#app/core/Social');
+      resetSocialSession();
+    } catch {
+      // An optional module must not interrupt wallet deletion or the final query wipe.
+      Logger.log('Social session cleanup failed during wallet reset');
+    }
+  }
+
   /**
    * Resets the wallet state by creating a new wallet and clearing all related state.
    * This is used during wallet deletion/reset flows.
@@ -1961,6 +1971,8 @@ class AuthenticationService {
       // username separately from AuthenticationController, and
       // Engine.resetState does not clear it (that path also recreates the
       // vault on password change for the same SRP).
+      // Retire anonymous and pending work too, even if auth is already empty.
+      await this.retireSocialSession();
       this.clearAuthSession();
       await clearSocialIdentityState(Engine.context);
 
@@ -2012,6 +2024,7 @@ class AuthenticationService {
         // previous social profile into controller state or the query cache.
         // Always wipe, including when a later step throws and resetWalletState
         // swallows it.
+        await this.retireSocialSession();
         this.clearAuthSession();
         await clearSocialIdentityState(Engine.context);
         ReactQueryService.queryClient.clear();

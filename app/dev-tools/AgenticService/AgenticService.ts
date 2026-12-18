@@ -17,6 +17,14 @@ import { persistor } from '../../store';
 import Engine from '../../core/Engine';
 import { Engine as EngineClass } from '../../core/Engine/Engine';
 import ReactQueryService from '../../core/ReactQueryService';
+import { hashKey } from '@tanstack/react-query';
+import {
+  getSocialScope,
+  isSocialReady,
+  onSocialSessionReset,
+  traderPositionsOptions,
+  type Position as SocialPosition,
+} from '#app/core/Social';
 import { MoneyAccountBalanceServiceQueryKeys } from '../../components/UI/Money/queryKeys';
 import {
   passwordSet,
@@ -1583,7 +1591,7 @@ const POST_TO_FEED_PROOF_KEY = '__MM_POST_TO_FEED_PROOF__';
 
 interface PostToFeedProofRestore {
   subscribeToPositions: (...args: unknown[]) => unknown;
-  messengerCall: (...args: unknown[]) => unknown;
+  queryCleanups: (() => void)[];
   previousProfile: unknown;
 }
 
@@ -1614,6 +1622,9 @@ function installPostToFeedProofMock(): {
   if (!address) {
     return { ok: false, error: 'No selected account' };
   }
+  if (!isSocialReady()) {
+    return { ok: false, error: 'Social session is not ready' };
+  }
   if (typeof RemoteFeatureFlagController.setFlagOverride !== 'function') {
     return { ok: false, error: 'Feature flag overrides are unavailable' };
   }
@@ -1625,22 +1636,18 @@ function installPostToFeedProofMock(): {
     return { ok: false, error: 'ProfileController.update is unavailable' };
   }
 
-  const messenger = Engine.controllerMessenger as unknown as {
-    call: (...args: unknown[]) => unknown;
-  };
   const perpsController = PerpsController as {
     subscribeToPositions: (...args: unknown[]) => unknown;
   };
   // Store the restore record before the first patch, so a failure part way
   // through can always be rolled back by clearPostToFeedProofMock.
-  const messengerCall = messenger.call.bind(messenger);
-  const subscribeToPositions =
-    perpsController.subscribeToPositions.bind(perpsController);
-  (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY] = {
-    subscribeToPositions,
-    messengerCall,
+  const restore: PostToFeedProofRestore = {
+    subscribeToPositions:
+      perpsController.subscribeToPositions.bind(perpsController),
+    queryCleanups: [],
     previousProfile: profileController.state?.profile,
-  } satisfies PostToFeedProofRestore;
+  };
+  (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY] = restore;
 
   try {
     RemoteFeatureFlagController.setFlagOverride('perpsSocialEnabled', {
@@ -1666,7 +1673,7 @@ function installPostToFeedProofMock(): {
       };
     });
 
-    const socialPosition = {
+    const socialPosition: SocialPosition = {
       positionId: 'proof-eth-long',
       tokenSymbol: 'ETH',
       tokenName: 'Ethereum',
@@ -1687,23 +1694,43 @@ function installPostToFeedProofMock(): {
       perpLeverage: 3,
       positionAmountWithLeverage: 1,
     };
-    let openFetches = 0;
-    messenger.call = (action: unknown, ...args: unknown[]) => {
-      if (action === 'SocialService:fetchOpenPositions') {
-        openFetches += 1;
-        return Promise.resolve({
-          positions: openFetches === 1 ? [] : [socialPosition],
-          pagination: { hasMore: false },
-        });
-      }
-      if (action === 'SocialService:fetchClosedPositions') {
-        return Promise.resolve({
-          positions: [],
-          pagination: { hasMore: false },
-        });
-      }
-      return messengerCall(action, ...args);
-    };
+    const { queryClient } = ReactQueryService;
+    const scope = getSocialScope();
+    restore.queryCleanups.push(onSocialSessionReset(clearPostToFeedProofMock));
+    for (const status of ['open', 'closed'] as const) {
+      let firstFetch = true;
+      const { queryKey } = traderPositionsOptions(status, address, scope);
+      const pageHash = hashKey(queryKey);
+      const defaults = queryClient.getQueryDefaults(queryKey);
+      const removePage = (): void =>
+        queryClient.removeQueries({ queryKey, exact: true });
+      restore.queryCleanups.push(() => {
+        queryClient.setQueryDefaults(queryKey, defaults);
+        removePage();
+      });
+      removePage();
+      // The hook passes an explicit queryFn, including on forced refresh.
+      // Use the in-memory read override only for this page, never infinite lists.
+      queryClient.setQueryDefaults(queryKey, {
+        ...defaults,
+        persister: (read, context, query) => {
+          if (
+            readPostToFeedProofRestore() !== restore ||
+            query.queryHash !== pageHash
+          ) {
+            return defaults.persister
+              ? defaults.persister(read, context, query)
+              : read(context);
+          }
+          const indexed = status === 'open' && !firstFetch;
+          firstFetch = false;
+          return {
+            positions: indexed ? [socialPosition] : [],
+            pagination: { hasMore: false },
+          };
+        },
+      });
+    }
 
     perpsController.subscribeToPositions = () => () => undefined;
 
@@ -1748,10 +1775,7 @@ function clearPostToFeedProofMock(): { ok: boolean } {
     subscribeToPositions: (...args: unknown[]) => unknown;
   };
   perpsController.subscribeToPositions = restore.subscribeToPositions;
-  const messenger = Engine.controllerMessenger as unknown as {
-    call: (...args: unknown[]) => unknown;
-  };
-  messenger.call = restore.messengerCall;
+  restore.queryCleanups.forEach((cleanup) => cleanup());
   const profileController = Engine.context.ProfileController as unknown as {
     update: (recipe: (state: { profile: unknown }) => void) => void;
   };

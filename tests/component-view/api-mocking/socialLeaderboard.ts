@@ -204,42 +204,6 @@ export function setupLeaderboardApiMock(
 ): SocialRequestSpy {
   clearLeaderboardApiMock();
   restorePreferences = mockPreferences(options.notificationPrefs);
-  const call = getLeaderboardMessengerSpy();
-  const delegate = call.getMockImplementation();
-  let followingFailures = options.followingFailuresBeforeSuccess ?? 0;
-  call.mockImplementation((action, ...args) => {
-    if (action === 'SocialService:fetchFollowing') {
-      return followingFailures-- > 0
-        ? Promise.reject(new Error('Following unavailable'))
-        : Promise.resolve({ following: options.following ?? [] });
-    }
-    if (
-      action === 'SocialController:followTrader' ||
-      action === 'SocialController:unfollowTrader'
-    ) {
-      return Promise.resolve();
-    }
-    if (action === 'SocialService:createSwapComment' && options.swapComment) {
-      return Promise.resolve(options.swapComment);
-    }
-    if (action === 'SocialService:fetchBlockedProfiles')
-      return Promise.resolve({
-        items:
-          options.blockedProfileIds?.map((profileId) => ({
-            profile: { profileId },
-          })) ?? [],
-        pagination: { nextCursor: null },
-      });
-    if (action === 'SocialService:fetchBlockedContent')
-      return Promise.resolve({
-        items:
-          options.blockedCommentIds?.map((id) => ({ type: 'comment', id })) ??
-          [],
-        pagination: { nextCursor: null },
-      });
-    if (action === 'SocialService:block') return Promise.resolve();
-    return delegate?.(action, ...args);
-  });
   const observe = jest.fn<void, [SocialRequest]>();
   requestSpy = observe;
   const {
@@ -252,6 +216,7 @@ export function setupLeaderboardApiMock(
   } = options;
   let leaderboardFailures = options.leaderboardFailuresBeforeSuccess ?? 0;
   let feedFailures = options.feedFailuresBeforeSuccess ?? 0;
+  let followingFailures = options.followingFailuresBeforeSuccess ?? 0;
   let profileFailures = options.traderProfileFailuresBeforeSuccess ?? 0;
   let openPositionReads = 0;
   const follows = new Map(
@@ -424,7 +389,7 @@ export function getSocialRequestSpy(): SocialRequestSpy {
   return requestSpy;
 }
 
-/** The shared messenger used by preference and remaining controller calls. */
+/** For AUS preference assertions only. */
 export function getLeaderboardMessengerSpy(): jest.Mock<
   unknown,
   [string, ...unknown[]]

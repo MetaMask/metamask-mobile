@@ -4,6 +4,7 @@ export {
   getSocialScope,
   isSocialReady,
   onSocialSessionReset,
+  resetSocialSession,
   startSocialSession,
   useSocialReady,
   useSocialScope,

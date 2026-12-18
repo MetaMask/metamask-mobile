@@ -4,6 +4,7 @@ import { selectPrimaryHdKeyringEntropySourceId } from '@metamask/keyring-control
 import { createDeferredPromise } from '@metamask/utils';
 import type { EngineContext } from '#app/core/Engine';
 import { resolveSocialProfileId } from './resolveSocialProfileId';
+import { cleanupLegacySocialCaches } from './legacyCacheCleanup';
 import { SOCIAL_DATA_SERVICE_NAME } from '../queries/socialQuery';
 import { cachePolicy } from '../queries/cachePolicy';
 import { observeSocialQueries } from '../telemetry/queries';
@@ -187,6 +188,7 @@ export async function startSocialSession(): Promise<void> {
     );
   };
   synchronize();
+  cleanupLegacySocialCaches().catch(() => undefined);
 }
 
 /** Shared auth has no AbortSignal. Limit our wait and never cache its raw errors. */
