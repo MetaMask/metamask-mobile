@@ -5,12 +5,16 @@ import {
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import {
+  Theme,
+  useTailwind,
+  useTheme,
+} from '@metamask/design-system-twrnc-preset';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import FireSvg from '../assets/fire.svg';
 import { flameColors } from '#app/features/Collectibles/Collectibles.constants';
 
-type Intensity = keyof typeof flameColors | 'default' | 'muted';
+type Intensity = keyof (typeof flameColors)[Theme] | 'default' | 'muted';
 
 const gaugeRatioTolerance = 1e-9;
 const compactIconSize = 12;
@@ -96,15 +100,18 @@ export function FlameCounter({
   const { intensity, showFlame } = getFlameValues(value, thresholds);
   const iconSize = compact ? compactIconSize : regularIconSize;
   const textVariant = compact ? TextVariant.BodyXs : TextVariant.BodySm;
-  const tw = useTailwind();
+
+  const { color: twColor } = useTailwind();
+  const theme = useTheme();
   const { formatNumber } = useFormatters();
+
   const label = displayText ?? formatNumber(value);
   const colorClass = getColorClass(intensity);
   const flameColor =
     intensity === 'default' || intensity === 'muted'
       ? undefined
-      : flameColors[intensity];
-  const color = flameColor ?? tw.color(colorClass);
+      : flameColors[theme][intensity];
+  const color = flameColor ?? twColor(colorClass);
   const spokenLabel = accessibilityLabel?.(label);
 
   return (
