@@ -413,7 +413,7 @@
     "@metamask/design-system-twrnc-preset": "^0.14.0",
     "@metamask/design-tokens": "^13.0.0",
     "@metamask/earn-controller": "^13.1.0",
-    "@metamask/eip-5792-middleware": "^5.0.1",
+    "@metamask/eip-5792-middleware": "5.0.1",
     "@metamask/eip1193-permission-middleware": "^3.1.1",
     "@metamask/ens-resolver-snap": "^1.2.0",
     "@metamask/error-utils": "^0.1.0",
