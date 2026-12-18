@@ -1275,11 +1275,11 @@ describeForPlatforms('TokenDetailsV1', () => {
         ).getByTestId(TokenHolderRowSelectorsIDs.NAME),
       ).toHaveTextContent(TOKEN_DETAILS_V1_HOLDER_NAMES.openWhale);
       expect(
-        getByTestId(TokenDetailsIds.followingFilterChip),
+        getByTestId(TokenDetailsIds.followingPill('following')),
       ).toBeOnTheScreen();
     });
 
-    it('returns to every holder when the following filter chip is turned off', async () => {
+    it('returns to every holder when the All pill is selected again', async () => {
       setupTokenDetailsV1ApiMocks({
         holders: 'populated',
         followed: 'populated',
@@ -1307,7 +1307,7 @@ describeForPlatforms('TokenDetailsV1', () => {
         ).toHaveLength(1);
       });
 
-      await userEvent.press(getByTestId(TokenDetailsIds.followingFilterChip));
+      await userEvent.press(getByTestId(TokenDetailsIds.followingPill('all')));
 
       await waitFor(() => {
         expect(
@@ -1332,7 +1332,9 @@ describeForPlatforms('TokenDetailsV1', () => {
           FIND_TIMEOUT,
         ),
       );
-      await userEvent.press(getByTestId(TokenDetailsIds.followingFilterChip));
+      await userEvent.press(
+        getByTestId(TokenDetailsIds.followingPill('following')),
+      );
 
       await waitFor(() => {
         expect(messenger).toHaveBeenCalledWith(

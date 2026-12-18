@@ -1,10 +1,12 @@
 import type { TokenDetailsV1TabKey } from './constants/constants';
 
 const TAB_CONTENT = 'token-details-v1-tab-content';
+const FOLLOWING_PILLS = 'token-details-following';
 
 export const TokenDetailsIds = {
   followedHoldersLine: 'token-details-followed-holders-line',
-  followingFilterChip: 'token-details-following-filter-chip',
+  followingPills: FOLLOWING_PILLS,
+  followingPill: (key: string) => `${FOLLOWING_PILLS}-pill-${key}`,
   header: {
     subtitle: 'token-details-subtitle',
     ticker: 'token-details-ticker',

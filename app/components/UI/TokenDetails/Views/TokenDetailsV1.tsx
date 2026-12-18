@@ -75,7 +75,9 @@ import TokenDetailsFeedTab from '../components/tabs/FeedTab';
 import { useTokenHolders } from '../components/tabs/holders/useTokenHolders';
 import TokenDetailsHoldersTab from '../components/tabs/HoldersTab';
 import FollowedHoldersLine from '../components/followedHolders/FollowedHoldersLine';
-import FollowingFilterChip from '../components/followedHolders/FollowingFilterChip';
+import PillRow, {
+  type PillOption,
+} from '../../../Views/TrendingView/components/PillRow';
 import { useFollowedHoldersSummary } from '../components/followedHolders/useFollowedHoldersSummary';
 import TokenDetailsActionsSection from '../components/sections/TokenDetailsActionsSection';
 import TokenDetailsV1TabBar, {
@@ -717,8 +719,15 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
       setFollowingOnly(false);
     }
   }, [showFollowedHolders, followingOnly]);
-  const handleFollowingChipPress = useCallback(() => {
-    setFollowingOnly((current) => !current);
+  const followingPills = useMemo<PillOption[]>(
+    () => [
+      { key: 'all', name: strings('token_details_v1.following.all') },
+      { key: 'following', name: strings('token_details_v1.following.label') },
+    ],
+    [],
+  );
+  const handleFollowingPillSelect = useCallback((key: string) => {
+    setFollowingOnly(key === 'following');
   }, []);
   // Tapping the proof line turns the filter on and jumps to Holders, which
   // lists the followed traders. Without a Holders tab it stays on the page.
@@ -959,12 +968,12 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
 
                   {showFollowedHolders &&
                   (activeTab === 'feed' || activeTab === 'holders') ? (
-                    <Box className="px-4 pt-3">
-                      <FollowingFilterChip
-                        selected={followingOnly}
-                        onPress={handleFollowingChipPress}
-                      />
-                    </Box>
+                    <PillRow
+                      pills={followingPills}
+                      activeKey={followingOnly ? 'following' : 'all'}
+                      onSelect={handleFollowingPillSelect}
+                      testIdPrefix={TokenDetailsIds.followingPills}
+                    />
                   ) : null}
 
                   <GestureDetector gesture={swipeGesture}>
