@@ -17,10 +17,10 @@ jest.mock('../../SDKConnect/utils/DevLogger', () => ({
   log: jest.fn(),
 }));
 
-const mockGetDeviceId = jest.fn();
+const mockGetBoundLedgerDeviceId = jest.fn();
 
 jest.mock('../../Ledger/Ledger', () => ({
-  getDeviceId: () => mockGetDeviceId(),
+  getBoundLedgerDeviceId: () => mockGetBoundLedgerDeviceId(),
 }));
 
 const createMockAdapter = (overrides = {}) => ({
@@ -1018,7 +1018,7 @@ describe('useDeviceConnectionFlow', () => {
       });
 
     it('blocks a different Ledger device and surfaces DeviceMultipleConnected', async () => {
-      mockGetDeviceId.mockResolvedValue('other-device');
+      mockGetBoundLedgerDeviceId.mockResolvedValue('other-device');
       const mockAdapter = createBlockingLedgerAdapter();
       const refs = createMockRefs();
       refs.adapterRef.current = mockAdapter;
@@ -1054,8 +1054,43 @@ describe('useDeviceConnectionFlow', () => {
       });
     });
 
+    it('does not connect when the flow closes during the device id lookup', async () => {
+      let resolveLookup: (deviceId: string) => void = () => undefined;
+      mockGetBoundLedgerDeviceId.mockReturnValue(
+        new Promise<string>((resolve) => {
+          resolveLookup = resolve;
+        }),
+      );
+      const mockAdapter = createBlockingLedgerAdapter();
+      const refs = createMockRefs();
+      refs.adapterRef.current = mockAdapter;
+      const options = createDefaultOptions({ refs });
+
+      const { result } = renderHook(() => useDeviceConnectionFlow(options));
+
+      const { readyPromise } = await capturePendingReadiness(async () =>
+        result.current.ensureDeviceReady('device-123'),
+      );
+
+      let connectPromise: Promise<void> = Promise.resolve();
+      act(() => {
+        connectPromise = result.current.connect('device-123');
+      });
+      await act(async () => {
+        result.current.closeFlow();
+        await expect(readyPromise).resolves.toBe(false);
+      });
+      await act(async () => {
+        resolveLookup('');
+        await connectPromise;
+      });
+
+      expect(mockAdapter.connect).not.toHaveBeenCalled();
+      expect(refs.isConnectingRef.current).toBe(false);
+    });
+
     it('connects when the bound device id matches the target', async () => {
-      mockGetDeviceId.mockResolvedValue('device-123');
+      mockGetBoundLedgerDeviceId.mockResolvedValue('device-123');
       const mockAdapter = createBlockingLedgerAdapter();
       const refs = createMockRefs();
       refs.adapterRef.current = mockAdapter;
@@ -1084,7 +1119,7 @@ describe('useDeviceConnectionFlow', () => {
     it.each(['', undefined])(
       'connects when no device is bound (%p)',
       async (boundDeviceId) => {
-        mockGetDeviceId.mockResolvedValue(boundDeviceId);
+        mockGetBoundLedgerDeviceId.mockResolvedValue(boundDeviceId);
         const mockAdapter = createBlockingLedgerAdapter();
         const refs = createMockRefs();
         refs.adapterRef.current = mockAdapter;
@@ -1111,7 +1146,7 @@ describe('useDeviceConnectionFlow', () => {
     );
 
     it('skips the gate for non-Ledger adapters', async () => {
-      mockGetDeviceId.mockResolvedValue('other-device');
+      mockGetBoundLedgerDeviceId.mockResolvedValue('other-device');
       const mockAdapter = createBlockingLedgerAdapter({
         walletType: HardwareWalletType.Qr,
         requiresDeviceDiscovery: false,
@@ -1133,7 +1168,7 @@ describe('useDeviceConnectionFlow', () => {
         await result.current.connect('device-123');
       });
 
-      expect(mockGetDeviceId).not.toHaveBeenCalled();
+      expect(mockGetBoundLedgerDeviceId).not.toHaveBeenCalled();
       expect(mockAdapter.connect).toHaveBeenCalledWith('device-123');
       expect(options.handleError).not.toHaveBeenCalled();
 
@@ -1144,7 +1179,7 @@ describe('useDeviceConnectionFlow', () => {
     });
 
     it('fails open when the device id lookup rejects', async () => {
-      mockGetDeviceId.mockRejectedValue(new Error('keyring busy'));
+      mockGetBoundLedgerDeviceId.mockRejectedValue(new Error('keyring busy'));
       const mockAdapter = createBlockingLedgerAdapter();
       const refs = createMockRefs();
       refs.adapterRef.current = mockAdapter;
@@ -1172,7 +1207,9 @@ describe('useDeviceConnectionFlow', () => {
     it('fails open when the device id lookup times out', async () => {
       jest.useFakeTimers();
       try {
-        mockGetDeviceId.mockReturnValue(new Promise<string>(() => undefined));
+        mockGetBoundLedgerDeviceId.mockReturnValue(
+          new Promise<string>(() => undefined),
+        );
 
         const mockAdapter = createBlockingLedgerAdapter();
         const refs = createMockRefs();
@@ -1206,7 +1243,9 @@ describe('useDeviceConnectionFlow', () => {
     });
 
     it('forgets the device the keyring rejected after the pre-check fails open', async () => {
-      mockGetDeviceId.mockRejectedValueOnce(new Error('keyring busy'));
+      mockGetBoundLedgerDeviceId.mockRejectedValueOnce(
+        new Error('keyring busy'),
+      );
       const rebindError = createHardwareWalletError(
         ErrorCode.DeviceMultipleConnected,
         HardwareWalletType.Ledger,
@@ -1249,7 +1288,9 @@ describe('useDeviceConnectionFlow', () => {
     });
 
     it('keeps the device id when readiness fails for another reason', async () => {
-      mockGetDeviceId.mockRejectedValueOnce(new Error('keyring busy'));
+      mockGetBoundLedgerDeviceId.mockRejectedValueOnce(
+        new Error('keyring busy'),
+      );
       const mockAdapter = createBlockingLedgerAdapter({
         ensureDeviceReady: jest.fn().mockRejectedValue(new Error('Locked')),
       });
@@ -1287,7 +1328,7 @@ describe('useDeviceConnectionFlow', () => {
     });
 
     it('forgets the device even when the flow closed mid-check', async () => {
-      mockGetDeviceId.mockResolvedValueOnce(undefined);
+      mockGetBoundLedgerDeviceId.mockResolvedValueOnce(undefined);
       let rejectReadiness: ((error: unknown) => void) | undefined;
       const readiness = new Promise<never>((_, reject) => {
         rejectReadiness = reject;

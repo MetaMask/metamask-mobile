@@ -265,6 +265,19 @@ describe('Ledger core', () => {
         expect(mockBridge.updateTransportMethod).not.toHaveBeenCalled();
       });
 
+      it('allows a different device when the wallet has no Ledger accounts', async () => {
+        jest
+          .mocked(ledgerKeyring.getDeviceId)
+          .mockReturnValueOnce('bound-device');
+        jest.mocked(ledgerKeyring.getAccounts).mockResolvedValueOnce([]);
+
+        await expect(
+          connectLedgerHardware(mockTransport, 'other-device'),
+        ).resolves.toBe('appName');
+
+        expect(ledgerKeyring.setDeviceId).toHaveBeenCalledWith('other-device');
+      });
+
       it('allows connecting when no device is bound', async () => {
         jest.mocked(ledgerKeyring.getDeviceId).mockReturnValueOnce('');
 

@@ -57,6 +57,12 @@ jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
   })),
 }));
 
+const mockNavigateWithDetails = jest.fn();
+jest.mock('../../../util/navigation/navUtils', () => ({
+  ...jest.requireActual('../../../util/navigation/navUtils'),
+  navigateWithDetails: (...args: unknown[]) => mockNavigateWithDetails(...args),
+}));
+
 jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
   return {
@@ -748,6 +754,26 @@ describe('LedgerSelectAccount', () => {
       });
 
       expect(mockAccountsController.setAccountName).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('HD path change', () => {
+    it('clears checked accounts from the previous path', async () => {
+      const result = await renderAndWaitForAccounts();
+      await act(async () => {
+        fireEvent(result.getAllByRole('checkbox')[0], 'valueChange', true);
+      });
+      expect(result.getAllByRole('checkbox')[0]).toBeChecked();
+
+      fireEvent.press(result.getByTestId(SELECT_DROP_DOWN));
+      const [, { onValueChange }] = mockNavigateWithDetails.mock.calls[0][1];
+      await act(async () => {
+        await onValueChange(LEDGER_BIP44_PATH);
+      });
+
+      await waitFor(() => {
+        expect(result.getAllByRole('checkbox')[0]).not.toBeChecked();
+      });
     });
   });
 

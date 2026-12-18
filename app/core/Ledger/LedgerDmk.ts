@@ -70,7 +70,7 @@ export const connectLedgerDmkHardware = async (
 
   const bridge = await withLedgerKeyring(async ({ keyring }) => {
     // Same single-device invariant as the legacy connect path.
-    throwIfLedgerDeviceRebindBlocked(keyring, deviceId);
+    await throwIfLedgerDeviceRebindBlocked(keyring, deviceId);
 
     keyring.setDeviceId(deviceId);
     const dmkBridge = assertLedgerDmkBridge(keyring.bridge);

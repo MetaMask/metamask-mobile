@@ -211,6 +211,10 @@ describe('LedgerDmk', () => {
         jest
           .spyOn(ledgerKeyring, 'getDeviceId')
           .mockReturnValueOnce('bound-device');
+        jest.spyOn(ledgerKeyring, 'getAccounts').mockResolvedValueOnce([
+          // @ts-expect-error - partial KeyringAccount fixture for test
+          { address: '0x49b6FFd1BD9d1c64EEf400a64a1e4bBC33E2CAB2' },
+        ]);
 
         const error = await connectLedgerDmkHardware(
           mockSessionId,
@@ -225,6 +229,19 @@ describe('LedgerDmk', () => {
         });
         expect(ledgerKeyring.setDeviceId).not.toHaveBeenCalled();
         expect(mockBridge.updateSessionId).not.toHaveBeenCalled();
+      });
+
+      it('allows a different device when the wallet has no Ledger accounts', async () => {
+        jest
+          .spyOn(ledgerKeyring, 'getDeviceId')
+          .mockReturnValueOnce('bound-device');
+        jest.spyOn(ledgerKeyring, 'getAccounts').mockResolvedValueOnce([]);
+
+        await expect(
+          connectLedgerDmkHardware(mockSessionId, 'other-device'),
+        ).resolves.toBe('appName');
+
+        expect(ledgerKeyring.setDeviceId).toHaveBeenCalledWith('other-device');
       });
 
       it('allows connecting when no device is bound', async () => {

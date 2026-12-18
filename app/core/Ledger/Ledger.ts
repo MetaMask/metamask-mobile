@@ -73,18 +73,29 @@ const createLedgerDeviceError = (
 };
 
 /**
+ * The device the keyring is bound to, or '' while it holds no accounts.
+ *
+ * The keyring keeps the last connected deviceId even when no account was ever
+ * imported from it; there is nothing to protect then, so it binds nothing.
+ */
+const getBoundDeviceId = async (keyring: LedgerKeyring): Promise<string> => {
+  const accounts = await keyring.getAccounts();
+  return accounts.length > 0 ? keyring.getDeviceId() : '';
+};
+
+/**
  * Reject rebinding the keyring to a different physical device.
  *
  * A single `LedgerKeyring` owns one deviceId; `setDeviceId` would silently
  * redirect signing to the wrong device. Callers must invoke this inside the
- * keyring mutex, immediately before `setDeviceId`. An unbound keyring (empty
- * id) and reconnecting the same device are allowed.
+ * keyring mutex, immediately before `setDeviceId`. An unbound keyring (no
+ * accounts) and reconnecting the same device are allowed.
  */
-export const throwIfLedgerDeviceRebindBlocked = (
+export const throwIfLedgerDeviceRebindBlocked = async (
   keyring: LedgerKeyring,
   deviceId: string,
-): void => {
-  const boundDeviceId = keyring.getDeviceId();
+): Promise<void> => {
+  const boundDeviceId = await getBoundDeviceId(keyring);
   if (!boundDeviceId || boundDeviceId === deviceId) {
     return;
   }
@@ -170,7 +181,7 @@ export const connectLedgerHardware = async (
     // A single LedgerKeyring owns one deviceId. Rebinding it to another
     // physical device would silently redirect signing to the wrong device, so
     // reject the rebind here (inside the mutex) instead of failing open.
-    throwIfLedgerDeviceRebindBlocked(keyring, deviceId);
+    await throwIfLedgerDeviceRebindBlocked(keyring, deviceId);
 
     keyring.setDeviceId(deviceId);
     const ledgerBridge = keyring.bridge as unknown as LedgerBridgeConnection;
@@ -231,6 +242,14 @@ export const forgetLedger = async (): Promise<void> => {
  */
 export const getDeviceId = async (): Promise<string> =>
   await withLedgerKeyring(async ({ keyring }) => keyring.getDeviceId());
+
+/**
+ * Get the device the wallet's Ledger accounts belong to.
+ *
+ * @returns The bound DeviceId, or '' when the wallet has no Ledger accounts.
+ */
+export const getBoundLedgerDeviceId = async (): Promise<string> =>
+  await withLedgerKeyring(async ({ keyring }) => getBoundDeviceId(keyring));
 
 /**
  * Check if the path is valid

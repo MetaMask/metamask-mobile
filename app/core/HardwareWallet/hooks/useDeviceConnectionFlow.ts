@@ -11,7 +11,7 @@ import {
 import { HardwareWalletAdapter, EnsureDeviceReadyOptions } from '../types';
 import { createHardwareWalletError } from '../errors';
 import { withLedgerDeviceIdLookupTimeout } from '../helpers';
-import { getDeviceId } from '../../Ledger/Ledger';
+import { getBoundLedgerDeviceId } from '../../Ledger/Ledger';
 import {
   HardwareWalletRefs,
   HardwareWalletStateSetters,
@@ -75,7 +75,9 @@ const assertNoDifferentLedgerDeviceBound = async (
   let boundDeviceId: string | undefined;
 
   try {
-    boundDeviceId = await withLedgerDeviceIdLookupTimeout(getDeviceId());
+    boundDeviceId = await withLedgerDeviceIdLookupTimeout(
+      getBoundLedgerDeviceId(),
+    );
   } catch (error) {
     DevLogger.log(
       '[HardwareWallet] Ledger device id lookup failed — allowing connect:',
@@ -365,6 +367,11 @@ export const useDeviceConnectionFlow = ({
             adapter.walletType,
             targetDeviceId,
           );
+          // The lookup can take seconds; don't open a connection for a flow
+          // the user has already left.
+          if (!pendingReadyResolveRef.current) {
+            return;
+          }
         }
 
         await adapter.connect(targetDeviceId);

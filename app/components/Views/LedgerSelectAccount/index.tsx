@@ -503,6 +503,8 @@ const LedgerSelectAccount = () => {
           </View>
         </View>
         <AccountSelector
+          // Remount on HD path change: checked indexes belong to the old path.
+          key={selectedOption.key}
           accounts={accounts}
           selectedAccounts={existingAccounts}
           nextPage={nextPage}
