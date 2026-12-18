@@ -1,6 +1,8 @@
 import '../../../../tests/component-view/mocks';
+import NetInfo from '@react-native-community/netinfo';
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import type NetInfoMock from '../../../__mocks__/@react-native-community/netinfo';
 import Routes from '../../../constants/navigation/Routes';
 import Engine from '../../../core/Engine';
 import { updateBgState } from '../../../core/redux/slices/engine';
@@ -204,6 +206,7 @@ const expectPlaceAnotherPrediction = async (
 };
 
 describeForPlatforms('ActivityScreen — PredictNext (Kalshi) Activity', () => {
+  const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
   let defaultMessengerCall: ReturnType<
     typeof messengerCall.getMockImplementation
   >;
@@ -225,6 +228,7 @@ describeForPlatforms('ActivityScreen — PredictNext (Kalshi) Activity', () => {
   });
 
   afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
     onlineManager.setOnline(true);
     // Setup disables net connect; without teardown a later suite in the same
     // Jest worker has its axios requests refused by this file's nock.
@@ -406,16 +410,19 @@ describeForPlatforms('ActivityScreen — PredictNext (Kalshi) Activity', () => {
   });
 
   it('pages without repeating a row, and renders entries with absent fields with neutral copy', async () => {
+    // The NetInfo mock defaults to offline, which suppresses list pagination.
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     const screen = renderPredictions(KALSHI_CONFIG);
-    await screen.findByTestId(rowTitle(SETTLEMENT_ID));
 
-    await screen.findByTestId(rowTitle(BARE_SETTLEMENT_ID));
+    await waitFor(() => {
+      expect(screen.getByTestId(rowTitle(BARE_TRADE_ID))).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(rowPrimaryAmount(BARE_SETTLEMENT_ID)),
+      ).toHaveTextContent('+$0.00');
+      expect(screen.getAllByTestId(rowTitle(SETTLEMENT_ID))).toHaveLength(1);
+    });
     expect(canonicalActivityReads().at(-1)?.[3]).toBe('page-2');
-    expect(screen.getAllByTestId(rowTitle(SETTLEMENT_ID))).toHaveLength(1);
     expect(screen.queryByTestId(rowSubtitle(BARE_TRADE_ID))).toBeNull();
-    expect(
-      screen.getByTestId(rowPrimaryAmount(BARE_SETTLEMENT_ID)),
-    ).toHaveTextContent('+$0.00');
 
     fireEvent.press(screen.getByTestId(rowTitle(BARE_SETTLEMENT_ID)));
 
@@ -437,7 +444,9 @@ describeForPlatforms('ActivityScreen — PredictNext (Kalshi) Activity', () => {
   });
 
   it('opens a bare Trade without catalog context using neutral copy and its Outcome side', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     const screen = renderPredictions(KALSHI_CONFIG);
+
     await screen.findByTestId(rowTitle(BARE_TRADE_ID));
 
     fireEvent.press(screen.getByTestId(rowTitle(BARE_TRADE_ID)));
