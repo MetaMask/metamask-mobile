@@ -1,10 +1,10 @@
+import { cachePolicy } from '#app/core/Social';
 import type { HardwareTier } from '../../../../util/deviceCapability';
 import type { NetworkTier } from '../../../../hooks/useNetworkTier';
 import {
   DEFAULT_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_PAGES,
-  MAX_FOLLOWING_POSITIONS_PAGES,
   SLOW_CELLULAR_MAX_PAGES,
 } from './constants';
 
@@ -40,9 +40,9 @@ export const getSocialMarkersDevicePolicy = (
   const isLowHardware = hardwareTier === 'LOW';
   const isOffline = networkTier === 'NONE';
   const isSlowCellular = networkTier === 'SLOW_CELLULAR';
-  let maxPages = isLowHardware
+  let maxPages: number = isLowHardware
     ? LOW_HARDWARE_MAX_PAGES
-    : MAX_FOLLOWING_POSITIONS_PAGES;
+    : cachePolicy.markers.maxPages;
   if (isSlowCellular) maxPages = SLOW_CELLULAR_MAX_PAGES;
 
   return {

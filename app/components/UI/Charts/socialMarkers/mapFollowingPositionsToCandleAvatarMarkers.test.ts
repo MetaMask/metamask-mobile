@@ -1,6 +1,6 @@
-import type { Position, Trade } from '@metamask/social-controllers';
+import type { LargestPositionsResponse, Trade } from '#app/core/Social';
+import { createTraderFeedItem } from '#app/core/Social/testUtils';
 import { mapFollowingPositionsToCandleAvatarMarkersWithLookup } from './mapFollowingPositionsToCandleAvatarMarkers';
-import type { FollowingTokenPositionsResponse } from './types';
 
 const BASE_TS = 1_700_000_000_000;
 
@@ -13,20 +13,18 @@ const makeTrade = (i: number): Trade => ({
   transactionHash: `0x${i}`,
 });
 
-const makeResponse = (tradeCount: number): FollowingTokenPositionsResponse => ({
+const makeResponse = (tradeCount: number): LargestPositionsResponse => ({
   items: [
-    {
-      ...({
-        positionId: 'p1',
-        trades: Array.from({ length: tradeCount }, (_, i) => makeTrade(i)),
-      } as unknown as Position),
+    createTraderFeedItem({
+      positionId: 'p1',
+      trades: Array.from({ length: tradeCount }, (_, i) => makeTrade(i)),
       actor: {
         profileId: 'alice',
         address: '0xalice',
         name: 'Alice',
         imageUrl: 'https://cdn.example/alice.png',
       },
-    },
+    }),
   ],
   pagination: { hasMore: false },
 });
@@ -68,15 +66,14 @@ describe('mapFollowingPositionsToCandleAvatarMarkersWithLookup', () => {
       profileId: string,
       positionValueUSD: number | null,
       tradeIndex: number,
-    ) => ({
-      ...({
+    ) =>
+      createTraderFeedItem({
         positionId: profileId,
         positionValueUSD,
         trades: [makeTrade(tradeIndex)],
-      } as unknown as Position),
-      actor: { profileId, address: `0x${profileId}`, name: profileId },
-    });
-    const response: FollowingTokenPositionsResponse = {
+        actor: { profileId, address: `0x${profileId}`, name: profileId },
+      });
+    const response: LargestPositionsResponse = {
       items: [
         position('small', 10, 0),
         position('unknown', null, 1),

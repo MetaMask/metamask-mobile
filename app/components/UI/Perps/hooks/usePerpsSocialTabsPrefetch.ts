@@ -19,10 +19,10 @@ import {
 import { toSocialFeedRequest } from '../../SocialFeed/data/socialFeedSource';
 import { resolveSocialLeaderboardSource } from '../../SocialLeaderboard/data/socialLeaderboardSource';
 import {
-  buildTokenHoldersQueryKey,
-  fetchTokenHoldersPage,
-  getTokenHoldersNextPageParam,
-} from '../../TokenDetails/components/tabs/holders/tokenHoldersQueries';
+  tokenHoldersOptions,
+  useSocialScope,
+  useSocialReady,
+} from '#app/core/Social';
 
 /** Chains of the Perps Feed query, shared by the tab and this prefetch. */
 export const PERPS_FEED_CHAINS = [HYPERLIQUID_CAIP2_CHAIN_ID];
@@ -58,6 +58,8 @@ export const usePerpsSocialTabsPrefetch = ({
   enabled,
 }: UsePerpsSocialTabsPrefetchParams): void => {
   const queryClient = useQueryClient();
+  const scope = useSocialScope();
+  const ready = useSocialReady();
   const isUnlocked = useSelector(selectIsUnlocked);
   const isLeaderboardEnabled = useSelector(selectSocialLeaderboardEnabled);
   const isLeaderboardPerpsEnabled = useSelector(
@@ -111,34 +113,17 @@ export const usePerpsSocialTabsPrefetch = ({
       isLeaderboardEnabled && holders.status === 'holders'
         ? holders.assetId
         : null;
-    if (holdersAssetId) {
-      const queryKey = buildTokenHoldersQueryKey(holdersAssetId);
-      queryClient.setQueryDefaults(queryKey, {
-        staleTime: PREFETCH_STALE_TIME_MS,
-      });
+    if (holdersAssetId && ready) {
       queryClient
         .infiniteQuery({
-          queryKey,
-          queryFn: async ({
-            pageParam,
-            signal,
-          }: {
-            pageParam: number;
-            signal: AbortSignal;
-          }) =>
-            fetchTokenHoldersPage(holdersAssetId, {
-              page: pageParam,
-              signal,
-            }),
-          initialPageParam: 1,
-          getNextPageParam: getTokenHoldersNextPageParam,
-          staleTime: PREFETCH_STALE_TIME_MS,
-          retry: false,
+          ...tokenHoldersOptions(holdersAssetId, scope),
           pages: 1,
         })
         .catch(() => undefined);
     }
   }, [
+    scope,
+    ready,
     enabled,
     feedAssetIds,
     isLeaderboardEnabled,

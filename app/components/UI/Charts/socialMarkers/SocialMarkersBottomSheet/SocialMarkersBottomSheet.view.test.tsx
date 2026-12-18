@@ -13,7 +13,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -59,6 +59,7 @@ const buildEntry = (
     }),
     position: {
       ...buildPosition({ positionId: `pos-${name}`, tokenSymbol: 'ETH' }),
+      timestamp,
       actor,
     },
   };

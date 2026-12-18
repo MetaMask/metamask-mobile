@@ -1,4 +1,4 @@
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
 
 /** Sheet trade filter: every trade, or one trade direction only. */

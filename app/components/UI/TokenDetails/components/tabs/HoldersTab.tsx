@@ -49,10 +49,8 @@ interface TokenDetailsHoldersTabProps {
  * Holders of the token on screen: each trader's position value, with their
  * unrealized P&L percent under it, highest holding first.
  *
- * The list is its own component rather than Social's `SocialLeaderboard`,
- * which ranks traders globally and has no asset-scoped route. Its data comes
- * from `useTokenHolders`; while the holders route is undeployed that is a dev
- * fixture, and an empty page everywhere else.
+ * The tab shares the asset ranking query with its parent and the Perps
+ * leaderboard, but renders spot-specific metrics and pages on scroll.
  */
 const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
   assetId,

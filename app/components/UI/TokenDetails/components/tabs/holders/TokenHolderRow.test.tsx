@@ -3,11 +3,12 @@ import React from 'react';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import type { TraderFeedRow } from '../../../../SocialFeed/types';
 import { mapFeedItem } from '../../../../SocialFeed/utils/mapFeedItem';
-import { TOKEN_HOLDERS_FIXTURE } from './tokenHolders.fixture';
+import { createTokenHoldersPage } from '#app/core/Social/testUtils';
 import TokenHolderRow from './TokenHolderRow';
 import { TokenDetailsIds } from '../../../testIds';
 
 const TokenHolderRowSelectorsIDs = TokenDetailsIds.holderRow;
+const TOKEN_HOLDERS_FIXTURE = createTokenHoldersPage();
 
 /**
  * A fixture holder, with room to override either half of the row: `core` is

@@ -24,6 +24,8 @@ export {
   reportSocialFailure,
   type SocialFailureContext,
 } from './telemetry/requests';
+export * from './queries/holders';
+export * from './queries/rankings';
 export * from './session';
 export { cachePolicy } from './queries/cachePolicy';
 export * from './queries/feedConstants';
