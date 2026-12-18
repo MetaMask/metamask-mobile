@@ -833,17 +833,14 @@ describe('moneyAccountTransactions', () => {
       expect(result).toEqual([]);
     });
 
-    it('returns empty array when provider is not available for the chain', async () => {
+    it('throws when provider is not available for the chain', async () => {
       mockGetProviderByChainId.mockReturnValue(
         undefined as unknown as ReturnType<typeof getProviderByChainId>,
       );
 
-      const result = await updateMoneyAccountWithdrawTokenAmount(
-        MOCK_TX_META,
-        '1',
-      );
-
-      expect(result).toEqual([]);
+      await expect(
+        updateMoneyAccountWithdrawTokenAmount(MOCK_TX_META, '1'),
+      ).rejects.toThrow('Money Account provider is unavailable');
     });
 
     it('uses recipientOverride as recipient when provided', async () => {

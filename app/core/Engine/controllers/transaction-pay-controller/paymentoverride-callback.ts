@@ -61,7 +61,9 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const moneyAccountAddress = primaryMoneyAccount.address as Hex;
 
   const provider = getProviderByChainId(monadChainId);
-  if (!provider) return [];
+  if (!provider) {
+    throw new Error('Money Account provider for Monad is unavailable');
+  }
 
   // ROUND_DOWN so Max / near-Max never requests more atomic units than the
   // withdrawable money-account balance (ROUND_UP was pushing past balance).

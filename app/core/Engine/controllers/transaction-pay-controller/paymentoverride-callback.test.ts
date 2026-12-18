@@ -251,6 +251,15 @@ describe('getPaymentOverrideData', () => {
     expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
+  it('throws when Monad provider is unavailable', async () => {
+    getProviderByChainIdMock.mockReturnValue(undefined as never);
+
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('Money Account provider for Monad is unavailable');
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['zero amount', '0', '0'],
     ['dust amount rounding down to 0n', '0.0000001', '0'],

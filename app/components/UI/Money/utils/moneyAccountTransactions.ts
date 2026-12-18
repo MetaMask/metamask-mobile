@@ -437,7 +437,9 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   }
 
   const provider = getProviderByChainId(chainIdHex);
-  if (!provider) return [];
+  if (!provider) {
+    throw new Error(`Money Account provider is unavailable for ${chainIdHex}`);
+  }
 
   const amount = BigInt(
     calcTokenValue(amountHuman, MUSD_DECIMALS)
