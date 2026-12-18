@@ -25,6 +25,7 @@ import {
   setLastKnownMoneyBalance,
   setMoneyAccountRedeemableRaw,
 } from '../../../../core/redux/slices/moneyBalance';
+import { MOCK_AVAILABLE_MUSD } from '../Views/MoneyBankWithdraw/mockBankWithdraw';
 
 /**
  * Fetches the live exchange rate for the mUSD token.
@@ -282,22 +283,27 @@ const useMoneyAccountBalance = ({
     ? lastKnownBalance.value
     : undefined;
 
+  // PROTOTYPE(VBA-withdraw): show the same mock balance the bank withdraw
+  // flow lets you send, so Money home and Withdraw always match.
+  const prototypeBalance = new BigNumber(MOCK_AVAILABLE_MUSD);
+  const prototypeBalanceFormatted = moneyFormatUsd(prototypeBalance);
+
   return {
     moneyBalanceQuery,
-    isBalanceLoading,
-    isBalanceFetchError,
-    isBalanceUnavailable,
-    isBalanceDegraded,
+    isBalanceLoading: false,
+    isBalanceFetchError: false,
+    isBalanceUnavailable: false,
+    isBalanceDegraded: false,
     balanceSource,
     usedFallback,
     lastKnownTotalFiatFormatted,
     refetchBalance,
-    tokenTotal,
-    totalFiatFormatted,
-    totalFiatRaw,
-    withdrawableFiatFormatted,
-    withdrawableFiatRaw,
-    withdrawableMusd,
+    tokenTotal: prototypeBalance,
+    totalFiatFormatted: prototypeBalanceFormatted,
+    totalFiatRaw: prototypeBalance.toString(),
+    withdrawableFiatFormatted: prototypeBalanceFormatted,
+    withdrawableFiatRaw: prototypeBalance.toString(),
+    withdrawableMusd: prototypeBalance,
     liquidMusd,
   };
 };
