@@ -148,6 +148,7 @@ export function useImmersveEnableCard(
         ? safeToChecksumAddress(primaryMoneyAccount?.address)
         : undefined;
       let fundedVault: 'standard' | 'premium' | undefined;
+      let reuseOnly = false;
       if (accountAddress && !activeSourceId) {
         const plan = await selectAdmittedMoneyAccountLink({
           address: accountAddress,
@@ -162,8 +163,11 @@ export function useImmersveEnableCard(
                 })
             : undefined,
         });
-        if (plan.kind === 'defer') {
+        if (plan.kind === 'defer' && plan.reason === 'both_funded') {
           throw new Error('Money account funding source is ambiguous');
+        }
+        if (plan.kind === 'defer') {
+          reuseOnly = true;
         }
         if (plan.kind === 'both') {
           fundedVault = plan.fundedVault;
@@ -174,7 +178,8 @@ export function useImmersveEnableCard(
           fundingChannel?.fundingChannelId ?? immersveConfig.fundingChannelId,
         existingId: activeSourceId,
         moneyAccountAddress: accountAddress,
-        fundedVault,
+        ...(fundedVault ? { fundedVault } : {}),
+        ...(reuseOnly ? { reuseOnly: true } : {}),
       });
       dispatch(setImmersveFundingSourceId(id));
       markCardFlowOpened();

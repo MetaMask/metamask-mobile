@@ -97,17 +97,21 @@ const makeJwt = (expMs: number): string => {
 export const buildCardMoneyLinkHarness = ({
   channels,
   moneyAccountAddress,
+  initialSources = [],
+  prerequisites = [],
 }: {
   channels: {
     standard: ImmersveFundingChannel;
     premium: ImmersveFundingChannel;
   };
   moneyAccountAddress: string;
+  initialSources?: StoredSource[];
+  prerequisites?: unknown[];
 }): CardMoneyLinkHandle => {
   const posts: unknown[][] = [];
   const batches: unknown[] = [];
   const confirmed: ((meta: { id: string; hash: string }) => void)[] = [];
-  const sources: StoredSource[] = [];
+  const sources: StoredSource[] = [...initialSources];
   let batchCount = 0;
   const service = {
     get: jest.fn(async () => ({ items: sources })),
@@ -123,7 +127,7 @@ export const buildCardMoneyLinkHarness = ({
         return { id: created.id, network: 'monad-mainnet' };
       }
       if (path === '/api/spending-prerequisites') {
-        return { prerequisites: [] };
+        return { prerequisites };
       }
       return {};
     }),

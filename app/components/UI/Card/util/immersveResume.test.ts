@@ -77,4 +77,19 @@ describe('resolveImmersveFundingSourceId', () => {
     expect(mockGetFundingSources).not.toHaveBeenCalled();
     expect(mockCreateFundingSource).not.toHaveBeenCalled();
   });
+
+  it('asks the controller to reuse a source and not create one', async () => {
+    mockResolveMoneyAccountFundingSourceId.mockResolvedValue('fs-money');
+
+    await resolveImmersveFundingSourceId({
+      fundingChannelId: 'money-channel',
+      moneyAccountAddress: '0x000000000000000000000000000000000000dEaD',
+      reuseOnly: true,
+    });
+
+    expect(mockResolveMoneyAccountFundingSourceId).toHaveBeenCalledWith(
+      '0x000000000000000000000000000000000000dEaD',
+      { fundingChannelId: 'money-channel', reuseOnly: true },
+    );
+  });
 });

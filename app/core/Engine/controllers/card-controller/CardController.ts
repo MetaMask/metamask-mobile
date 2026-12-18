@@ -2929,6 +2929,7 @@ export class CardController extends BaseController<
       fundingChannelId?: string;
       explicitVault?: boolean;
       fundedVault?: 'standard' | 'premium';
+      reuseOnly?: boolean;
     },
   ): Promise<string> {
     const provider = this.getActiveProvider();
