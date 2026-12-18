@@ -2,63 +2,38 @@ import {
   BrokenCircuitError,
   DEFAULT_MAX_CONSECUTIVE_FAILURES,
 } from '@metamask/base-data-service';
-import { Messenger } from '@metamask/messenger';
 import { createUIQueryClient } from '@metamask/react-data-query';
 import { createDeferredPromise } from '@metamask/utils';
 import {
   CancelledError,
-  MutationObserver,
   onlineManager,
   QueryObserver,
-  queryOptions,
 } from '@tanstack/react-query';
-import {
-  SOCIAL_DATA_SERVICE_NAME,
-  SocialDataService,
-} from '../SocialDataService';
-import type { SwapCommentResponse } from '../client/types';
+import { socialQuery, SOCIAL_DATA_SERVICE_NAME } from './socialQuery';
 import { createPosition } from '../testUtils';
-import {
-  requestOptions,
-  socialRead,
-  socialRequestPolicy,
-  socialWritePolicy,
-} from './requestPolicy';
+import { buildTestService, viewer } from '../testUtils/dataService';
 
 const position = createPosition();
 const lookup = { positionId: position.positionId };
 
 describe('Social request policy', () => {
-  const request = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
-  const getBearerToken = jest.fn<Promise<string>, []>();
-  const onAttempt = jest.fn();
-  let service: SocialDataService;
-  const options = queryOptions({
-    queryKey: ['social', 'position', lookup.positionId],
-    ...socialRead(async (opts) =>
-      service.endpoints.fetchPositionById(lookup, opts),
-    ),
-  });
+  let service: ReturnType<typeof buildTestService>['service'];
+  let request: ReturnType<typeof buildTestService>['request'];
+  let getBearerToken: ReturnType<typeof buildTestService>['getBearerToken'];
+  let onAttempt: ReturnType<typeof buildTestService>['onAttempt'];
+  const options = socialQuery('fetchPositionById', viewer, lookup);
   let queryClient: ReturnType<typeof createUIQueryClient>;
 
   beforeEach(() => {
     jest.useFakeTimers();
-    request.mockReset();
-    getBearerToken.mockReset().mockResolvedValue('viewer-token');
-    onAttempt.mockReset();
-    service = new SocialDataService(
-      new Messenger({ namespace: SOCIAL_DATA_SERVICE_NAME }),
-      {
-        baseUrl: 'https://social.example.invalid',
-        fetch: request,
-        getBearerToken,
-        onAttempt,
-      },
-    );
+    const harness = buildTestService();
+    ({ service, request, getBearerToken, onAttempt } = harness);
     queryClient = createUIQueryClient(
-      [],
-      { call: jest.fn(), subscribe: jest.fn(), unsubscribe: jest.fn() },
-      { defaultOptions: { queries: { retry: 2 } } },
+      [SOCIAL_DATA_SERVICE_NAME] as const,
+      harness.root,
+      {
+        defaultOptions: { queries: { retry: 2 } },
+      },
     );
     queryClient.mount();
   });
@@ -71,14 +46,14 @@ describe('Social request policy', () => {
     jest.useRealTimers();
   });
 
-  it('shares one attempt between an observer, fetchQuery and prefetchQuery', async () => {
+  it('shares one attempt between an observer, imperative lookup and service action', async () => {
     request.mockResolvedValue(new Response(JSON.stringify(position)));
     const observer = new QueryObserver(queryClient, options);
 
     const unsubscribe = observer.subscribe(jest.fn());
     const [result] = await Promise.all([
-      queryClient.fetchQuery(options),
-      queryClient.prefetchQuery(options),
+      queryClient.query(options),
+      service.fetchPositionById(viewer, lookup),
     ]);
     unsubscribe();
 
@@ -208,131 +183,77 @@ describe('Social request policy', () => {
     expect(onAttempt).toHaveBeenCalledTimes(2);
   });
 
-  it('propagates query cancellation to the transport without timing out or retrying', async () => {
-    request.mockReturnValue(createDeferredPromise<Response>().promise);
-    const cancelled = queryClient
-      .query(options)
-      .catch((error: unknown) => error);
-    await jest.advanceTimersByTimeAsync(0);
+  it.each(['backoff', 'fetch'])(
+    'cancels service reads during %s without another HTTP attempt',
+    async (phase) => {
+      if (phase === 'backoff') request.mockRejectedValue(new Error('offline'));
+      else request.mockReturnValue(createDeferredPromise<Response>().promise);
+      const pending = service
+        .fetchPositionById(viewer, lookup)
+        .catch((error: unknown) => error);
 
-    await queryClient.cancelQueries({ queryKey: options.queryKey });
-    await jest.advanceTimersByTimeAsync(15_000);
+      await jest.advanceTimersByTimeAsync(0);
+      await service.cancelReads();
+      const result = await pending;
+      await jest.advanceTimersByTimeAsync(15000);
 
-    await expect(cancelled).resolves.toBeInstanceOf(CancelledError);
-    expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
-    expect(onAttempt.mock.calls).toEqual([
-      [expect.objectContaining({ outcome: 'cancellation' })],
-    ]);
-  });
+      expect(result).toBeInstanceOf(CancelledError);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(onAttempt).toHaveBeenCalledTimes(1);
+      if (phase === 'fetch')
+        expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    },
+  );
 
-  it('cancels during service backoff without another HTTP attempt', async () => {
-    request.mockRejectedValue(new Error('offline'));
-    const controller = new AbortController();
-    const pending = service.endpoints
-      .fetchPositionById(lookup, { signal: controller.signal })
-      .catch((error: unknown) => error);
-
-    await jest.advanceTimersByTimeAsync(0);
-    controller.abort();
-    const result = await pending;
-    await jest.advanceTimersByTimeAsync(1000);
-
-    expect(result).toMatchObject({ kind: 'cancellation' });
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(onAttempt).toHaveBeenCalledTimes(1);
-  });
-
-  it('opens the service circuit after consecutive upstream failures', async () => {
+  it('reopens the circuit to a probe after 15 seconds of upstream failure', async () => {
     request.mockResolvedValue(new Response(null, { status: 503 }));
 
     for (let i = 0; i < DEFAULT_MAX_CONSECUTIVE_FAILURES; i++) {
-      // Suppress retries so each invocation contributes one upstream failure.
-      await service.endpoints
-        .fetchPositionById(lookup, { deadline: Date.now() + 500 })
+      await service
+        .refreshNotificationPreferencesCache(viewer)
         .catch(() => undefined);
     }
-    const rejected = service.endpoints.fetchPositionById(lookup);
-
+    const rejected = service.fetchPositionById(viewer, lookup);
     await expect(rejected).rejects.toBeInstanceOf(BrokenCircuitError);
     expect(request).toHaveBeenCalledTimes(DEFAULT_MAX_CONSECUTIVE_FAILURES);
+    await jest.advanceTimersByTimeAsync(15_001);
+    request.mockResolvedValueOnce(new Response(JSON.stringify(position)));
+    await expect(service.fetchPositionById(viewer, lookup)).resolves.toEqual(
+      position,
+    );
   });
 
-  it('shares the original deadline across infinite-query page attempts', async () => {
-    request
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockReturnValueOnce(createDeferredPromise<Response>().promise);
-
-    const result = queryClient
-      .infiniteQuery({
-        queryKey: ['social', 'holders'],
-        ...socialRequestPolicy,
-        queryFn: async ({ signal, pageParam }) =>
-          service.endpoints.fetchTokenHoldersPage(
-            { assetId: 'chain/asset', page: pageParam },
-            requestOptions(signal),
-          ),
-        initialPageParam: 1,
-        getNextPageParam: () => undefined,
-      })
-      .catch((error: unknown) => error);
-    await jest.advanceTimersByTimeAsync(15_000);
-
-    await expect(result).resolves.toMatchObject({ kind: 'timeout' });
-    expect(request).toHaveBeenCalledTimes(2);
-    expect(request.mock.calls[1][1]?.signal?.aborted).toBe(true);
-  });
-
-  it('retries only the failed page of an infinite refetch', async () => {
+  it('retries only the failed page and retains a separate cache entry per page', async () => {
     const first = { items: [], pagination: { hasMore: true } };
     const second = { items: [], pagination: { hasMore: false } };
-    const infiniteOptions = {
-      queryKey: ['social', 'holders'],
-      ...socialRequestPolicy,
-      queryFn: async ({
-        signal,
-        pageParam,
-      }: {
-        signal: AbortSignal;
-        pageParam: number;
-      }) =>
-        service.endpoints.fetchTokenHoldersPage(
-          { assetId: 'chain/asset', page: pageParam },
-          requestOptions(signal),
-        ),
-      initialPageParam: 1,
-      getNextPageParam: () => 2,
-      pages: 2,
-    };
     request
       .mockResolvedValueOnce(new Response(JSON.stringify(first)))
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(second)));
+    const page = (number: number): ReturnType<typeof socialQuery> =>
+      socialQuery('fetchTokenHoldersPage', viewer, {
+        assetId: 'chain/asset',
+        page: number,
+      });
 
-    const result = queryClient.infiniteQuery(infiniteOptions);
+    await queryClient.query(page(1));
+    const result = queryClient.query(page(2));
     await jest.advanceTimersByTimeAsync(1000);
 
-    await expect(result).resolves.toMatchObject({ pages: [first, second] });
-    const [pageOneUrl, pageTwoUrl, retryUrl] = request.mock.calls.map(
-      ([url]) => url,
-    );
-    expect(pageOneUrl).not.toBe(pageTwoUrl);
-    expect(pageTwoUrl).toContain('page=2');
-    expect(retryUrl).toBe(pageTwoUrl);
+    await expect(result).resolves.toEqual(second);
+    await expect(queryClient.query(page(1))).resolves.toEqual(first);
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(request.mock.calls[1][0]).toContain('page=2');
+    expect(request.mock.calls[2][0]).toBe(request.mock.calls[1][0]);
   });
 
   it('fails an offline write immediately without replay on reconnect', async () => {
     request.mockRejectedValue(new Error('offline'));
     onlineManager.setOnline(false);
-    const mutation = new MutationObserver(queryClient, {
-      ...socialWritePolicy,
-      mutationFn: async (): Promise<SwapCommentResponse> =>
-        service.endpoints.createSwapComment({
-          positionUid: position.positionId,
-          commentText: 'Draft',
-        }),
+    const result = service.createSwapComment(viewer, {
+      positionUid: position.positionId,
+      commentText: 'Draft',
     });
-
-    const result = mutation.mutate();
     await expect(result).rejects.toMatchObject({
       kind: 'transport',
       dispatched: true,
@@ -340,7 +261,6 @@ describe('Social request policy', () => {
     onlineManager.setOnline(true);
     await jest.advanceTimersByTimeAsync(15_000);
 
-    expect(mutation.getCurrentResult().isPaused).toBe(false);
     expect(request).toHaveBeenCalledTimes(1);
   });
 });

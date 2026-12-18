@@ -6,7 +6,11 @@ import { observeSocialQueries } from './queries';
 
 jest.mock('@sentry/react-native', () => ({ addBreadcrumb: jest.fn() }));
 
-const queryKey = ['social', 1, 'viewer-id', 'gifs', 'private-search'] as const;
+const queryKey = [
+  'SocialDataService:searchGifs',
+  { generation: 1, profileId: 'viewer-id' },
+  { q: 'private-search' },
+] as const;
 const page = { items: [] };
 
 describe('observeSocialQueries', () => {
@@ -96,7 +100,7 @@ describe('observeSocialQueries', () => {
 
   it.each([
     [['other', 1, 'viewer-id', 'gifs']],
-    [['social', 1, 'viewer-id', 'unrecognized-family']],
+    [['SocialDataService:unrecognized', { profileId: 'viewer-id' }]],
   ] as const)(
     'ignores a key outside the allowed Social families: %p',
     (key) => {

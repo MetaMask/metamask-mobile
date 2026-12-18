@@ -2,12 +2,12 @@
 
 `@MetaMask/social-ai` owns this module and its tests. API operations run through
 the Mobile-owned `SocialDataService`, which extends `@metamask/base-data-service`.
-New endpoints used by Social query options do not require a separate package
-release or a Messenger action per route.
+Engine registers it alongside the legacy `SocialService` during migration.
+New endpoints are named Messenger actions and need no separate Core release.
 
 ## Import boundary
 
-Consumers import from `#app/core/Social`. That entry point keeps query options,
+Feature consumers import from `#app/core/Social`. That entry point keeps query options,
 domain helpers and public types stable while their implementation can move
 within Social. For example, a feature hook imports `positionByIdOptions` from
 `#app/core/Social`, not `#app/core/Social/queries/positions`.
@@ -26,20 +26,17 @@ See [AGENTS.md](AGENTS.md) for the coding checklist.
 
 ## Where code belongs
 
-- `SocialDataService.ts` owns execution policy: one transient GET retry, circuit
-  breaking and never-retried commands. Its internal query and mutation entries
-  use unique, non-identifying keys and expire immediately after execution; they
-  are not shared across calls or persisted.
-- `client/` owns the endpoint contracts and one HTTP attempt, including encoding,
-  authentication, cancellation, the deadline and sanitized telemetry.
-  `client/instance.ts` composes the service with Mobile dependencies and exposes
-  its internal endpoint facade. The foundation doesn't register the service in
-  Engine or switch on any production consumers.
+- `SocialDataService.ts` implements the HTTP requests, including request-time
+  auth, cancellation, a 15-second deadline, one transient GET retry, circuit
+  breaking and never-retried commands. `fetchQuery` shares viewer-scoped results
+  in memory; `executeMutation` never reuses a command result.
+- `client/` contains wire types, error classes, validation and URL helpers.
+  Engine supplies the base URL, viewer, Messenger and telemetry sink.
 - `domain/` holds pure decisions: position attribution, address verification
   and copy-trade payloads. No Engine, Redux, React or React Native. Export a
   new helper through `index.ts` only if a caller outside Social needs it.
-- `queries/` owns reads, pagination, writes and reconciliation. React Query
-  owns reusable Social API responses and in-flight deduplication. All TTLs and page limits live in
+- `queries/` owns query options, pagination and reconciliation. The UI bridge
+  dispatches action keys and subscribes to service cache updates. All TTLs and page limits live in
   [cachePolicy.ts](queries/cachePolicy.ts). `realtime/` manages subscriptions
   on the shared socket and reconciles events with that same cache.
 - `session/` owns viewer identity, readiness, cancellation and legacy cache
@@ -61,51 +58,46 @@ presentation nor wallet reset is a dependency of this module.
 
 ## Example: position by ID
 
-1. Check the backend controller, guard, DTO **and serialized response**. Keep
-   the wire contract in `client/types/`. `client/endpoints/positions.ts` encodes
-   the ID and maps this endpoint's 404 to `null`; shared posts do not treat
-   a 404 as a successful empty response. Register new groups in `client/endpoints/index.ts`.
-2. The internal `socialApiClient` calls `SocialDataService` with Mobile fetch,
-   the build URL and a request-time token lookup. Required authentication fails before dispatch.
-   Only opt into optional auth when the route and UI both allow anonymous use.
-   Never log request data, identifiers or raw errors. Check `httpStatus` and
-   `SocialApiError.kind` inside Social instead of parsing messages. Features
-   use predicates such as `isSocialCancellation` and `isSocialTimeout`.
-3. Define options in `queries/`, using a named [cache policy](queries/cachePolicy.ts)
-   and `socialRead` for the cancellation signal and shared retry deadline.
-   Never enable TanStack retries on top of the service's retry. Keep
-   single and infinite keys distinct. Include every input affecting the response.
-   Expose options through `index.ts`, never the client. Examples:
+Check the backend guard, DTO and serialized response. Implement the request in
+`SocialDataService` and register its [cache policy](queries/cachePolicy.ts) in
+`socialReads`. `fetchPositionById` encodes the ID and maps 404 to `null`
+before caching. A shared post's 404 remains an error. Only explicitly public
+holder requests can omit authentication.
 
-   ```ts
-   const scope = useSocialScope();
-   const result = useQuery({
-     ...positionByIdOptions(positionId, scope),
-     enabled: scope.ready && focused,
-   });
-   ```
+Follow [Core's UI integration pattern](https://github.com/MetaMask/core/blob/main/docs/legacy/data-services-announcement.md#ui-integration).
+Inside Social, build domain options with `socialQuery('fetchPositionById', scope, { positionId })`.
+The key is the action followed by its arguments. For example, this is the
+equivalent hook with the key expanded:
 
-   On explicit, unlocked deeplink entry:
+```ts
+import { useQuery } from '@metamask/react-data-query';
 
-   ```ts
-   const scope = await ensureSocialSession();
-   const position = await queryClient.fetchQuery(
-     positionByIdOptions(positionId, scope),
-   );
-   if (scope !== getSocialScope() || !position) return;
-   ```
+const { generation, profileId, ready } = useSocialScope();
+const result = useQuery<Position | null>({
+  queryKey: [
+    'SocialDataService:fetchPositionById',
+    { generation, profileId },
+    { positionId },
+  ],
+  enabled: ready && focused,
+});
+```
 
-   `scope` is a read-only snapshot of `generation`, `profileId` and `ready`.
-   Pass it intact. Locking pauses reads without changing cache ownership.
-   Token Details projects the enriched result without replacing it. Use
-   `prefetchQuery` only to warm data. React Query owns deduplication and
-   retention. The service retries only the failing GET within the 15-second
-   deadline, not the whole infinite query. Passive prefetch requires
-   `isSocialReady()`; never initiate login from background work.
+No UI `queryFn` or extra retry. Use `queryClient.query(options)` for imperative
+reads and `queryClient.invalidateQueries({ queryKey })` to refresh a UI query
+and its service entry. For a service-only entry, invalidate via Messenger.
+Pass all response inputs, including the page or cursor, in the action arguments.
+Do not reuse a single-page key for an infinite list.
+
+Locking pauses reads without changing cache ownership. Retiring a viewer
+cancels pending work and clears both caches. Never initiate login from
+background work.
 
 ## Writes and live data
 
-Use `socialWritePolicy` for mutations. Guard duplicate user intents, cancel
+Register writes in `commands` and call them through Messenger, e.g.
+`messenger.call('SocialDataService:follow', scope, { targets })`.
+Use `socialWritePolicy` for UI mutations. Guard duplicate user intents, cancel
 conflicting reads and roll back only the affected target in the original
 session. Reconcile dependent keys on success even when fresh: e.g. following
 changes affect profile counts, connections, Following feeds and chart markers.
@@ -122,7 +114,7 @@ do not treat absence from page one alone as a deletion.
 
 Use synthetic factories in `testUtils` and mocked I/O. No local credentials,
 real account data or backend checkout is required. Test encoding and pure
-merges next to the implementation, exercise client/query behavior with the
+merges next to the implementation, exercise service/query behavior with the
 Social integration harness, and test screen interactions in component views.
 Run `yarn jest app/core/Social --runInBand --coverage=false` and the affected
 feature suites. Run integration tests separately with `-c jest.config.integration.js`.

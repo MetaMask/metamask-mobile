@@ -1,121 +1,31 @@
 import { HttpError } from '@metamask/controller-utils';
 import { createDeferredPromise } from '@metamask/utils';
-import { addBreadcrumb } from '@sentry/react-native';
-import { socialApiClient } from './instance';
+import { buildTestService, viewer } from './testUtils/dataService';
 import {
   createCopyTradeIntentResponse,
   createErrorResponse,
   createPosition,
-} from '../testUtils';
-import { createSocialApiClient } from './SocialApiClient';
-import { SocialApiError } from './SocialApiError';
-
-const mockGetBearerToken = jest.fn<Promise<string>, []>();
-jest.mock('#app/core/Engine', () => ({
-  __esModule: true,
-  default: {
-    context: {
-      AuthenticationController: { getBearerToken: mockGetBearerToken },
-    },
-  },
-}));
-jest.mock('#app/core/AppConstants', () => ({
-  SOCIAL_API_URL: 'https://social.example.invalid',
-}));
-jest.mock('@sentry/react-native', () => ({ addBreadcrumb: jest.fn() }));
+} from './testUtils';
+import { SocialApiError } from './client/SocialApiError';
 
 const position = createPosition();
 const lookup = { positionId: position.positionId };
 const comment = { positionUid: position.positionId, commentText: 'Draft' };
 
-describe('SocialApiClient', () => {
-  const request = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
-  const getBearerToken = jest.fn<Promise<string>, []>();
-  const onAttempt = jest.fn();
-  const client = createSocialApiClient({
-    baseUrl: 'https://social.example.invalid/',
-    fetch: request,
-    getBearerToken,
-    onAttempt,
-  });
-
+describe('SocialDataService HTTP', () => {
+  let service: ReturnType<typeof buildTestService>['service'];
+  let request: ReturnType<typeof buildTestService>['request'];
+  let getBearerToken: ReturnType<typeof buildTestService>['getBearerToken'];
+  let onAttempt: ReturnType<typeof buildTestService>['onAttempt'];
   beforeEach(() => {
     jest.useFakeTimers();
-    request.mockReset();
-    getBearerToken.mockReset().mockResolvedValue('viewer-token');
-    onAttempt.mockReset();
+    ({ service, request, getBearerToken, onAttempt } = buildTestService());
   });
-
   afterEach(() => {
+    service.destroy();
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
-
-  it('loads production auth at request time and records only allowlisted breadcrumb data', async () => {
-    mockGetBearerToken.mockResolvedValue('current-token');
-    const network = jest
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(
-        new Response('private error details', { status: 409 }),
-      );
-
-    const result = socialApiClient.createSwapComment(comment);
-
-    await expect(result).rejects.toMatchObject({ httpStatus: 409 });
-    expect(network).toHaveBeenCalledWith(
-      'https://social.example.invalid/api/v1/swap-comments',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer current-token',
-        }),
-      }),
-    );
-    expect(jest.mocked(addBreadcrumb).mock.calls).toEqual([
-      [
-        {
-          category: 'social_service',
-          data: {
-            operation: 'createSwapComment',
-            durationMs: 0,
-            outcome: 'http',
-            httpStatus: 409,
-          },
-        },
-      ],
-    ]);
-  });
-
-  it('resolves auth independently for concurrent calls without caching either response', async () => {
-    getBearerToken
-      .mockResolvedValueOnce('first')
-      .mockResolvedValueOnce('second');
-    request.mockImplementation(
-      async () => new Response(JSON.stringify(position)),
-    );
-
-    const result = await Promise.all([
-      client.fetchPositionById(lookup),
-      client.fetchPositionById(lookup),
-    ]);
-
-    expect(result).toEqual([position, position]);
-    expect(request).toHaveBeenCalledTimes(2);
-    for (const [index, token] of ['first', 'second'].entries()) {
-      expect(request).toHaveBeenNthCalledWith(
-        index + 1,
-        `https://social.example.invalid/api/v1/traders/position/${position.positionId}`,
-        expect.objectContaining({
-          method: 'GET',
-          headers: expect.objectContaining({
-            Authorization: `Bearer ${token}`,
-          }),
-        }),
-      );
-    }
-    expect(onAttempt).toHaveBeenCalledTimes(2);
-    expect(jest.getTimerCount()).toBe(0);
-  });
-
   it.each([200, 201])(
     'encodes and decodes a copy intent with HTTP %i',
     async (status) => {
@@ -129,7 +39,7 @@ describe('SocialApiClient', () => {
         new Response(JSON.stringify(response), { status }),
       );
 
-      const result = await client.createCopyTradeIntent(body);
+      const result = await service.createCopyTradeIntent(viewer, body);
 
       expect(result).toEqual(response);
       expect(request).toHaveBeenCalledWith(
@@ -161,7 +71,7 @@ describe('SocialApiClient', () => {
       throw new Error('Reporting unavailable');
     });
 
-    const result = client.refreshNotificationPreferencesCache();
+    const result = service.refreshNotificationPreferencesCache(viewer);
 
     await expect(result).resolves.toBeUndefined();
     expect(request).toHaveBeenCalledTimes(1);
@@ -176,7 +86,7 @@ describe('SocialApiClient', () => {
         getBearerToken.mockResolvedValue(' ');
       }
 
-      const result = client.createSwapComment(comment);
+      const result = service.createSwapComment(viewer, comment);
 
       await expect(result).rejects.toMatchObject({
         kind: 'auth',
@@ -195,7 +105,7 @@ describe('SocialApiClient', () => {
     const holders = { items: [], pagination: { hasMore: false } };
     request.mockResolvedValue(new Response(JSON.stringify(holders)));
 
-    const result = await client.fetchTokenHoldersPage({
+    const result = await service.fetchTokenHoldersPage(viewer, {
       assetId: 'chain/asset',
     });
 
@@ -208,15 +118,15 @@ describe('SocialApiClient', () => {
   it('retains HTTP status without reading or exposing the error response', async () => {
     const response = new Response(
       JSON.stringify(createErrorResponse('private details')),
-      { status: 503 },
+      { status: 409 },
     );
     request.mockResolvedValue(response);
 
-    const result = client.fetchFeed({ olderThan: 'private-cursor' });
+    const result = service.fetchFeed(viewer, { olderThan: 'private-cursor' });
 
     await expect(result).rejects.toBeInstanceOf(HttpError);
     await expect(result).rejects.toMatchObject({
-      httpStatus: 503,
+      httpStatus: 409,
       socialAttempt: true,
     });
     expect(response.bodyUsed).toBe(false);
@@ -227,7 +137,7 @@ describe('SocialApiClient', () => {
           operation: 'fetchFeed',
           outcome: 'http',
           durationMs: 0,
-          httpStatus: 503,
+          httpStatus: 409,
         },
       ],
     ]);
@@ -236,7 +146,7 @@ describe('SocialApiClient', () => {
   it('lets the position endpoint interpret 404 as an absent position', async () => {
     request.mockResolvedValue(new Response(null, { status: 404 }));
 
-    const result = await client.fetchPositionById(lookup);
+    const result = await service.fetchPositionById(viewer, lookup);
 
     expect(result).toBeNull();
   });
@@ -250,7 +160,7 @@ describe('SocialApiClient', () => {
         request.mockResolvedValue(new Response('private malformed response'));
       }
 
-      const result = client.createSwapComment(comment);
+      const result = service.createSwapComment(viewer, comment);
 
       await expect(result).rejects.toBeInstanceOf(SocialApiError);
       await expect(result).rejects.toMatchObject({
@@ -278,33 +188,27 @@ describe('SocialApiClient', () => {
     async (kind) => {
       const token = createDeferredPromise<string>();
       getBearerToken.mockReturnValue(token.promise);
-      const controller = new AbortController();
 
-      const result = client.createSwapComment(comment, {
-        signal: controller.signal,
-      });
+      const result = service.createSwapComment(viewer, comment);
+      await jest.advanceTimersByTimeAsync(0);
       if (kind === 'timeout') {
-        jest.advanceTimersByTime(15_000);
+        jest.advanceTimersByTime(15000);
       } else {
-        controller.abort();
+        service.clearViewer();
       }
-
       await expect(result).rejects.toMatchObject({ kind, dispatched: false });
       token.resolve('too late');
       await jest.advanceTimersByTimeAsync(0);
       expect(request).not.toHaveBeenCalled();
       expect(onAttempt).toHaveBeenCalledTimes(1);
-      expect(jest.getTimerCount()).toBe(0);
+      expect(onAttempt.mock.calls[0][0].outcome).toBe(kind);
     },
   );
 
-  it('rejects an already cancelled request before starting auth', async () => {
-    const controller = new AbortController();
-    controller.abort();
+  it('rejects a retired viewer before starting auth', async () => {
+    const retired = { ...viewer, generation: 0 };
 
-    const result = client.fetchPositionById(lookup, {
-      signal: controller.signal,
-    });
+    const result = service.fetchPositionById(retired, lookup);
 
     await expect(result).rejects.toMatchObject({
       kind: 'cancellation',
@@ -312,7 +216,6 @@ describe('SocialApiClient', () => {
     });
     expect(getBearerToken).not.toHaveBeenCalled();
   });
-
   it.each(['fetch', 'json'])(
     'marks a comment as dispatched when %s stalls past the deadline',
     async (stage) => {
@@ -326,11 +229,9 @@ describe('SocialApiClient', () => {
         request.mockResolvedValue(response);
       }
 
-      const result = client.createSwapComment(comment, {
-        deadline: Date.now() + 250,
-      });
+      const result = service.createSwapComment(viewer, comment);
       await jest.advanceTimersByTimeAsync(0);
-      jest.advanceTimersByTime(250);
+      jest.advanceTimersByTime(15000);
 
       await expect(result).rejects.toMatchObject({
         kind: 'timeout',
@@ -342,7 +243,7 @@ describe('SocialApiClient', () => {
           {
             operation: 'createSwapComment',
             outcome: 'timeout',
-            durationMs: 250,
+            durationMs: 15000,
             ...(stage === 'json' && { httpStatus: 200 }),
           },
         ],

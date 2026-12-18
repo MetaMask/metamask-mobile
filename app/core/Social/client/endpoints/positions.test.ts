@@ -1,33 +1,39 @@
-import { HttpError } from '@metamask/controller-utils';
-import { createTraderFeedItem } from '../../testUtils';
-import { createEndpoints, type OpenPositionPnl } from './index';
+import { createTraderFeedItem, jsonResponse } from '../../testUtils';
+import { buildTestService, viewer } from '../../testUtils/dataService';
+import type { OpenPositionPnl } from './index';
+
+let harness: ReturnType<typeof buildTestService>;
+beforeEach(() => {
+  harness = buildTestService();
+});
+afterEach(() => harness.service.destroy());
 
 const assetId = 'eip155:999/perp:BTC';
 const walletAddress = '0x0000000000000000000000000000000000000001';
-const options = {
-  signal: new AbortController().signal,
-  deadline: 1700000015000,
-};
 const empty = { items: [], pagination: { hasMore: false } };
 
 describe('position lookup', () => {
   it('represents a missing position as null', async () => {
-    const api = createEndpoints(
-      jest.fn().mockRejectedValue(new HttpError(404)),
-    );
+    harness.request.mockResolvedValueOnce(jsonResponse({}, 404));
 
-    const position = await api.fetchPositionById({ positionId: 'missing' });
+    const position = await harness.service.fetchPositionById(viewer, {
+      positionId: 'missing',
+    });
 
     expect(position).toBeNull();
   });
 
   it('does not treat authorization failure as a missing position', async () => {
-    const error = new HttpError(403);
-    const api = createEndpoints(jest.fn().mockRejectedValue(error));
+    const statusCode = 403;
+    harness.request.mockImplementation(async () =>
+      jsonResponse({}, statusCode),
+    );
 
-    const result = api.fetchPositionById({ positionId: 'private' });
+    const result = harness.service.fetchPositionById(viewer, {
+      positionId: 'private',
+    });
 
-    await expect(result).rejects.toBe(error);
+    await expect(result).rejects.toMatchObject({ httpStatus: statusCode });
   });
 });
 
@@ -43,34 +49,34 @@ describe('token rankings', () => {
       ],
       pagination: { hasMore: true, nextPage: 2 },
     };
-    const request = jest.fn().mockResolvedValue(page);
+    harness.getBearerToken.mockResolvedValueOnce('');
+    harness.request.mockResolvedValueOnce(jsonResponse(page));
 
-    const result = await createEndpoints(request).fetchTokenHoldersPage(
-      { assetId, page: 1 },
-      options,
-    );
+    const result = await harness.service.fetchTokenHoldersPage(viewer, {
+      assetId,
+      page: 1,
+    });
 
-    expect(request).toHaveBeenCalledWith(
-      'fetchTokenHoldersPage',
-      '/api/v1/positions/eip155%3A999%2Fperp%3ABTC',
-      { ...options, auth: 'optional' },
+    expect(harness.request.mock.calls[0][0]).toBe(
+      'https://social.example.invalid/api/v1/positions/eip155%3A999%2Fperp%3ABTC',
     );
     expect(result).toEqual(page);
   });
 
   it('requires authentication for a numbered page of chart markers', async () => {
-    const request = jest.fn().mockResolvedValue(empty);
+    harness.request.mockResolvedValueOnce(jsonResponse(empty));
 
-    await createEndpoints(request).fetchFollowingTokenPositions(
-      { assetId, page: 3 },
-      options,
-    );
+    await harness.service.fetchFollowingTokenPositions(viewer, {
+      assetId,
+      page: 3,
+    });
 
-    expect(request).toHaveBeenCalledWith(
-      'fetchFollowingTokenPositions',
-      '/api/v1/positions/eip155%3A999%2Fperp%3ABTC/followed-by-me?page=3',
-      { ...options, auth: 'required' },
+    expect(harness.request.mock.calls[0][0]).toBe(
+      'https://social.example.invalid/api/v1/positions/eip155%3A999%2Fperp%3ABTC/followed-by-me?page=3',
     );
+    expect(harness.request.mock.calls[0][1]?.headers).toMatchObject({
+      Authorization: 'Bearer viewer-token',
+    });
   });
 
   it.each([
@@ -80,11 +86,9 @@ describe('token rankings', () => {
   ] as const)(
     'returns a terminal page for %s on HTTP %i',
     async (method, status) => {
-      const api = createEndpoints(
-        jest.fn().mockRejectedValue(new HttpError(status)),
-      );
+      harness.request.mockResolvedValueOnce(jsonResponse({}, status));
 
-      const result = await api[method]({ assetId });
+      const result = await harness.service[method](viewer, { assetId });
 
       expect(result).toEqual(empty);
     },
@@ -95,20 +99,24 @@ describe('token rankings', () => {
     ['fetchFollowingTokenPositions', 401],
     ['fetchFollowingTokenPositions', 503],
   ] as const)('preserves the %s HTTP %i failure', async (method, status) => {
-    const error = new HttpError(status);
-    const api = createEndpoints(jest.fn().mockRejectedValue(error));
+    harness.request.mockImplementation(async () => jsonResponse({}, status));
 
-    const result = api[method]({ assetId });
+    const result = harness.service[method](viewer, { assetId });
 
-    await expect(result).rejects.toBe(error);
+    await expect(result).rejects.toMatchObject({ httpStatus: status });
   });
 
   it.each([null, { items: 'not an array' }])(
     'treats malformed ranking %j as empty',
     async (body) => {
-      const api = createEndpoints(jest.fn().mockResolvedValue(body));
+      harness.request.mockResolvedValueOnce(jsonResponse(body));
 
-      const result = await api.fetchFollowingTokenPositions({ assetId });
+      const result = await harness.service.fetchFollowingTokenPositions(
+        viewer,
+        {
+          assetId,
+        },
+      );
 
       expect(result).toEqual(empty);
     },
@@ -128,17 +136,15 @@ describe('wallet open PnL', () => {
   const params = { walletAddress, assetId };
 
   it('retains in-progress PnL without market data for the requested wallet', async () => {
-    const request = jest.fn().mockResolvedValue(pending);
+    harness.request.mockResolvedValueOnce(jsonResponse(pending));
 
-    const result = await createEndpoints(request).fetchOpenPositionForAsset(
+    const result = await harness.service.fetchOpenPositionForAsset(
+      viewer,
       params,
-      options,
     );
 
-    expect(request).toHaveBeenCalledWith(
-      'fetchOpenPositionForAsset',
-      `/api/v2/traders/${walletAddress}/eip155%3A999%2Fperp%3ABTC/open`,
-      options,
+    expect(harness.request.mock.calls[0][0]).toBe(
+      `https://social.example.invalid/api/v2/traders/${walletAddress}/eip155%3A999%2Fperp%3ABTC/open`,
     );
     expect(result).toEqual(pending);
   });
@@ -151,9 +157,12 @@ describe('wallet open PnL', () => {
       positionAmount: 1,
       currentValueUSD: null,
     };
-    const api = createEndpoints(jest.fn().mockResolvedValue(pnl));
+    harness.request.mockResolvedValueOnce(jsonResponse(pnl));
 
-    const result = await api.fetchOpenPositionForAsset(params);
+    const result = await harness.service.fetchOpenPositionForAsset(
+      viewer,
+      params,
+    );
 
     expect(result).toEqual(pnl);
   });
@@ -161,23 +170,27 @@ describe('wallet open PnL', () => {
   it.each([403, 404])(
     'returns null for an unavailable wallet position on %i',
     async (status) => {
-      const request = jest.fn().mockRejectedValue(new HttpError(status));
+      harness.request.mockResolvedValueOnce(jsonResponse({}, status));
 
-      const result =
-        await createEndpoints(request).fetchOpenPositionForAsset(params);
+      const result = await harness.service.fetchOpenPositionForAsset(
+        viewer,
+        params,
+      );
 
       expect(result).toBeNull();
-      expect(request).toHaveBeenCalledTimes(1);
+      expect(harness.request).toHaveBeenCalledTimes(1);
     },
   );
 
   it('propagates failures unrelated to wallet ownership or a missing position', async () => {
-    const error = new HttpError(500);
-    const api = createEndpoints(jest.fn().mockRejectedValue(error));
+    const statusCode = 500;
+    harness.request.mockImplementation(async () =>
+      jsonResponse({}, statusCode),
+    );
 
-    const result = api.fetchOpenPositionForAsset(params);
+    const result = harness.service.fetchOpenPositionForAsset(viewer, params);
 
-    await expect(result).rejects.toBe(error);
+    await expect(result).rejects.toMatchObject({ httpStatus: statusCode });
   });
 
   it.each([
@@ -188,9 +201,9 @@ describe('wallet open PnL', () => {
     { ...pending, costBasis: Number.POSITIVE_INFINITY },
     { ...pending, pnlPercent: '0' },
   ])('rejects malformed PnL (case %#)', async (body) => {
-    const api = createEndpoints(jest.fn().mockResolvedValue(body));
+    harness.request.mockResolvedValueOnce(jsonResponse(body));
 
-    const result = api.fetchOpenPositionForAsset(params);
+    const result = harness.service.fetchOpenPositionForAsset(viewer, params);
 
     await expect(result).rejects.toThrow('Malformed Social position PnL');
   });

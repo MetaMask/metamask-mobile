@@ -1,26 +1,3 @@
-export interface RequestOptions {
-  signal?: AbortSignal;
-  /** Absolute deadline in epoch milliseconds, shared across attempts. */
-  deadline?: number;
-}
-
-/** Cancellation and the deadline always follow the method's domain arguments. */
-export type Endpoint<TResult, TArgs extends unknown[] = []> = (
-  ...args: [...TArgs, options?: RequestOptions]
-) => Promise<TResult>;
-
-/** Defaults to a bearer-authenticated GET with a JSON response. */
-export type SocialRequest = <TResult>(
-  operation: string,
-  path: string,
-  options?: RequestOptions & {
-    method?: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH';
-    body?: unknown;
-    auth?: 'required' | 'optional' | 'none';
-    response?: 'json' | 'void';
-  },
-) => Promise<TResult>;
-
 type QueryValue = string | number | boolean | readonly string[] | undefined;
 
 /** Repeated keys, not CSV: feed filters and unfollow targets are arrays. */

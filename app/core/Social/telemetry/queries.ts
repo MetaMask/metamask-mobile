@@ -1,33 +1,19 @@
 import { addBreadcrumb } from '@sentry/react-native';
 import type { QueryCache } from '@tanstack/react-query';
+import { SOCIAL_DATA_SERVICE_NAME, socialReads } from '../queries/socialQuery';
 
-// Only HTTP-backed families. Never forward an arbitrary key segment, even
-// under the Social prefix: keys also contain viewer IDs and search terms.
-const families = [
-  'feed',
-  'sharedPost',
-  'position',
-  'openPositionForAsset',
-  'openPositions',
-  'closedPositions',
-  'holders',
-  'markers',
-  'traderProfile',
-  'leaderboard',
-  'following',
-  'connections',
-  'moderation',
-  'gifs',
-  'supportedNetworks',
-  'quoteTokens',
-] as const;
+// Never emit caller-supplied key segments (viewer IDs, search terms, etc.).
+const families = new Map(
+  Object.entries(socialReads).map(([method, family]) => [
+    `${SOCIAL_DATA_SERVICE_NAME}:${method}`,
+    family,
+  ]),
+);
 
 function record(
-  label: unknown,
+  family: string,
   cache: 'hit' | 'stale' | 'miss' | 'in_flight',
 ): void {
-  const family = families.find((name) => name === label);
-  if (!family) return;
   try {
     addBreadcrumb({
       category: 'social_query',
@@ -44,7 +30,9 @@ export function observeSocialQueries(cache: QueryCache): () => void {
   const observed = new WeakSet<object>();
   return cache.subscribe((event) => {
     const { query, type } = event;
-    if (query.queryKey[0] !== 'social') return;
+    const [action] = query.queryKey;
+    const family = typeof action === 'string' && families.get(action);
+    if (!family) return;
     if (type === 'observerRemoved') {
       observed.delete(event.observer);
       return;
@@ -59,13 +47,13 @@ export function observeSocialQueries(cache: QueryCache): () => void {
     observed.add(observer);
     if (query.state.data === undefined) {
       record(
-        query.queryKey[3],
+        family,
         query.state.fetchStatus === 'fetching' ? 'in_flight' : 'miss',
       );
     } else {
       const ttl =
         typeof staleTime === 'function' ? staleTime(query) : staleTime;
-      record(query.queryKey[3], query.isStaleByTime(ttl) ? 'stale' : 'hit');
+      record(family, query.isStaleByTime(ttl) ? 'stale' : 'hit');
     }
   });
 }

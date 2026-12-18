@@ -1,9 +1,12 @@
-import { createEndpoints, type SocialOgImageRequest } from './index';
+import { jsonResponse } from '../../testUtils';
+import { buildTestService, viewer } from '../../testUtils/dataService';
+import type { SocialOgImageRequest } from './index';
 
-const options = {
-  signal: new AbortController().signal,
-  deadline: 1700000015000,
-};
+let harness: ReturnType<typeof buildTestService>;
+beforeEach(() => {
+  harness = buildTestService();
+});
+afterEach(() => harness.service.destroy());
 
 describe('appeals', () => {
   const appeal = {
@@ -12,21 +15,13 @@ describe('appeals', () => {
   };
 
   it('submits the appeal and returns the confirmed support ticket', async () => {
-    const request = jest.fn().mockResolvedValue({ ticketId: '42' });
+    harness.request.mockResolvedValueOnce(jsonResponse({ ticketId: '42' }));
 
-    const result = await createEndpoints(request).submitSocialAppeal(
-      appeal,
-      options,
-    );
+    const result = await harness.service.submitSocialAppeal(viewer, appeal);
 
-    expect(request).toHaveBeenCalledWith(
-      'submitSocialAppeal',
-      '/api/v1/appeal',
-      {
-        ...options,
-        method: 'POST',
-        body: appeal,
-      },
+    expect(harness.request).toHaveBeenCalledWith(
+      'https://social.example.invalid/api/v1/appeal',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(appeal) }),
     );
     expect(result).toEqual({ ticketId: '42' });
   });
@@ -34,9 +29,9 @@ describe('appeals', () => {
   it.each([null, { ticketId: 42 }, { ticketId: '' }])(
     'rejects a missing ticket ID (case %#)',
     async (body) => {
-      const api = createEndpoints(jest.fn().mockResolvedValue(body));
+      harness.request.mockResolvedValueOnce(jsonResponse(body));
 
-      const result = api.submitSocialAppeal(appeal);
+      const result = harness.service.submitSocialAppeal(viewer, appeal);
 
       await expect(result).rejects.toThrow('Missing Social appeal ticket ID');
     },
@@ -48,21 +43,13 @@ describe('Open Graph image creation', () => {
 
   it('returns the HTTPS URL exactly as published by the server', async () => {
     const imageUrl = 'https://images.example.invalid/share.png?v=2';
-    const request = jest.fn().mockResolvedValue({ imageUrl });
+    harness.request.mockResolvedValueOnce(jsonResponse({ imageUrl }));
 
-    const result = await createEndpoints(request).createSocialOgImage(
-      card,
-      options,
-    );
+    const result = await harness.service.createSocialOgImage(viewer, card);
 
-    expect(request).toHaveBeenCalledWith(
-      'createSocialOgImage',
-      '/api/v1/og-images',
-      {
-        ...options,
-        method: 'POST',
-        body: card,
-      },
+    expect(harness.request).toHaveBeenCalledWith(
+      'https://social.example.invalid/api/v1/og-images',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(card) }),
     );
     expect(result).toBe(imageUrl);
   });
@@ -74,9 +61,9 @@ describe('Open Graph image creation', () => {
   ])(
     'rejects a missing or non-HTTPS URL without exposing the input (case %#)',
     async (body) => {
-      const api = createEndpoints(jest.fn().mockResolvedValue(body));
+      harness.request.mockResolvedValueOnce(jsonResponse(body));
 
-      const result = api.createSocialOgImage(card);
+      const result = harness.service.createSocialOgImage(viewer, card);
 
       await expect(result).rejects.toThrow(
         'Expected an HTTPS Social share image URL',

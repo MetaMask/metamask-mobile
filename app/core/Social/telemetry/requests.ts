@@ -1,6 +1,6 @@
 import { addBreadcrumb } from '@sentry/react-native';
 import Logger from '#app/util/Logger';
-import type { SocialAttempt } from '../client/SocialApiClient';
+import type { SocialAttempt } from '../SocialDataService';
 
 export function reportSocialAttempt({
   operation,
@@ -109,7 +109,7 @@ export function reportSocialFailure(
   context: SocialFailureContext,
   options?: { breadcrumb?: boolean },
 ): void {
-  // The client already recorded this attempt, including tagged HttpErrors.
+  // The service already recorded this attempt, including tagged HttpErrors.
   if (
     error &&
     typeof error === 'object' &&
