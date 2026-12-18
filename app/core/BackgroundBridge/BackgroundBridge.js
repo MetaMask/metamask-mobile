@@ -88,6 +88,16 @@ import {
 import { parseCaipAccountId } from '@metamask/utils';
 import { toFormattedAddress, areAddressesEqual } from '../../util/address';
 import { isSameOrigin } from '../../util/url';
+import {
+  getMultichainApiMethodMiddlewareMessenger,
+  MULTICHAIN_API_METHOD_MIDDLEWARE_ACTION_NAMES,
+} from '../Engine/messengers/multichain-api-method-middleware-messenger';
+import {
+  resolveSessionMetricsOrigin,
+  METAMASK_CONNECT_UNKNOWN_ORIGIN,
+  WALLETCONNECT_UNKNOWN_ORIGIN,
+} from '../WalletConnect/multichain/router';
+import { RemoteTransport } from '../OriginProvenance';
 import PPOMUtil from '../../lib/ppom/ppom-util';
 import { AccountTreeController } from '@metamask/account-tree-controller';
 import { createTrustSignalsMiddleware } from '../RPCMethods/TrustSignalsMiddleware';
@@ -214,8 +224,14 @@ export class BackgroundBridge extends EventEmitter {
       this.onUnlock,
     );
 
-    // Enable multichain functionality for all connections except for WalletConnect and MMSDK v1.
-    if (!(this.isMMSDK && this.sdkVersion === 'v1') && !this.isWalletConnect) {
+    // Enable multichain functionality for all connections except MMSDK v1.
+    // WalletConnect sessions get a multichain engine too: their non-EVM
+    // requests are driven through it programmatically (handleMultichainRequest)
+    // so the multichain API middleware — including its Dapp Transaction Failed
+    // analytics — handles them, like every other transport.
+    if (!(this.isMMSDK && this.sdkVersion === 'v1')) {
+      this.multichainApiMethodMiddlewareMessenger =
+        getMultichainApiMethodMiddlewareMessenger(Engine.controllerMessenger);
       this.multichainSubscriptionManager = new MultichainSubscriptionManager({
         getNetworkClientById:
           Engine.context.NetworkController.getNetworkClientById.bind(
@@ -228,11 +244,17 @@ export class BackgroundBridge extends EventEmitter {
       });
       this.multichainMiddlewareManager = new MultichainMiddlewareManager();
 
-      this.setupProviderConnectionCaip(
-        mux.createStream('metamask-multichain-provider'),
-      );
+      if (this.isWalletConnect) {
+        // WC has no inpage stream for the CAIP-25 API and no wallet_notify
+        // yet, so the engine is built for programmatic use only.
+        this.multichainEngine = this.setupProviderEngineCaip();
+      } else {
+        this.setupProviderConnectionCaip(
+          mux.createStream('metamask-multichain-provider'),
+        );
 
-      this.setupCaipEventSubscriptions();
+        this.setupCaipEventSubscriptions();
+      }
     }
 
     try {
@@ -357,19 +379,6 @@ export class BackgroundBridge extends EventEmitter {
       params:
         params ?? (await this.getProviderNetworkState(this.channelIdOrOrigin)),
     });
-  }
-
-  /**
-   * Gets supported methods for a given scope using the Multichain Router.
-   *
-   * @param {string} scope - The scope to get supported methods for.
-   * @returns {string[]} Array of supported method names.
-   */
-  getNonEvmSupportedMethods(scope) {
-    return Engine.controllerMessenger.call(
-      'MultichainRoutingService:getSupportedMethods',
-      scope,
-    );
   }
 
   async notifySelectedAddressChanged(selectedAddress) {
@@ -513,7 +522,7 @@ export class BackgroundBridge extends EventEmitter {
       this._handlePermissionControllerStateChange,
     );
 
-    if (!(this.isMMSDK && this.sdkVersion === 'v1') && !this.isWalletConnect) {
+    if (!(this.isMMSDK && this.sdkVersion === 'v1')) {
       controllerMessenger.tryUnsubscribe(
         `${PermissionController.name}:stateChange`,
         this.handleCaipSessionScopeChanges,
@@ -547,6 +556,24 @@ export class BackgroundBridge extends EventEmitter {
         `${AccountTreeController.name}:selectedAccountGroupChange`,
         this.handleSessionChangedFromSelectedAccountGroupChanges,
       );
+    }
+
+    // WalletConnect bridges drive the multichain engine programmatically, so
+    // the engine is torn down here with the session instead of by the
+    // provider stream closing.
+    if (this.isWalletConnect && this.multichainEngine) {
+      this.multichainEngine.destroy();
+      this.multichainEngine = null;
+    }
+
+    // The delegated multichain actions were only for this bridge's engine;
+    // drop the delegation so disconnected bridges stay unreachable from the
+    // root messenger.
+    if (this.multichainApiMethodMiddlewareMessenger) {
+      Engine.controllerMessenger.revoke({
+        messenger: this.multichainApiMethodMiddlewareMessenger,
+        actions: MULTICHAIN_API_METHOD_MIDDLEWARE_ACTION_NAMES,
+      });
     }
 
     this.port.emit('disconnect', { name: this.port.name, data: null });
@@ -704,13 +731,39 @@ export class BackgroundBridge extends EventEmitter {
   setupProviderEngineCaip() {
     const origin = this.channelIdOrOrigin;
 
-    const { NetworkController, AccountsController, PermissionController } =
-      Engine.context;
+    const { NetworkController, PermissionController } = Engine.context;
 
     const engine = new JsonRpcEngine();
 
     // Append origin to each request
     engine.push(createOriginMiddleware({ origin }));
+
+    // Remote transports carry an analytics-safe origin metadata record the
+    // multichain middleware reads for `Dapp Transaction Failed`: never the
+    // raw pairing topic or connection id, which must not enter analytics.
+    if (this.isWalletConnect) {
+      engine.push((req, _res, next) => {
+        req.originMetadata = {
+          transport: RemoteTransport.WalletConnect,
+          selfReportedOrigin: resolveSessionMetricsOrigin(
+            this.url,
+            WALLETCONNECT_UNKNOWN_ORIGIN,
+          ),
+        };
+        return next();
+      });
+    } else if (this.isMMSDK && this.sdkVersion === 'v2') {
+      engine.push((req, _res, next) => {
+        req.originMetadata = {
+          transport: RemoteTransport.MMConnect,
+          selfReportedOrigin: resolveSessionMetricsOrigin(
+            this.url,
+            METAMASK_CONNECT_UNKNOWN_ORIGIN,
+          ),
+        };
+        return next();
+      });
+    }
 
     engine.push(createLoggerMiddleware({ origin }));
 
@@ -731,54 +784,12 @@ export class BackgroundBridge extends EventEmitter {
     engine.push(multichainMethodCallValidatorMiddleware);
 
     engine.push(
-      createMultichainApiMethodMiddleware({
-        findNetworkClientIdByChainId:
-          NetworkController.findNetworkClientIdByChainId.bind(
-            NetworkController,
-          ),
-        listAccounts: AccountsController.listAccounts.bind(AccountsController),
-        requestPermissionsForOrigin: (requestedPermissions, options = {}) =>
-          PermissionController.requestPermissions(
-            { origin },
-            requestedPermissions,
-            options,
-          ),
-        getCaveatForOrigin: PermissionController.getCaveat.bind(
-          PermissionController,
-          origin,
-        ),
-        updateCaveat: PermissionController.updateCaveat.bind(
-          PermissionController,
-          origin,
-        ),
-        getSelectedNetworkClientId: () =>
-          NetworkController.state.selectedNetworkClientId,
-        revokePermissionForOrigin: PermissionController.revokePermission.bind(
-          PermissionController,
-          origin,
-        ),
-
-        getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-        isNonEvmScopeSupported: Engine.controllerMessenger.call.bind(
-          Engine.controllerMessenger,
-          'MultichainRoutingService:isSupportedScope',
-        ),
-        handleNonEvmRequestForOrigin: (params) =>
-          Engine.controllerMessenger.call(
-            'MultichainRoutingService:handleRequest',
-            {
-              ...params,
-              origin: this.origin,
-            },
-          ),
-        getNonEvmAccountAddresses: Engine.controllerMessenger.call.bind(
-          Engine.controllerMessenger,
-          'MultichainRoutingService:getSupportedAccounts',
-        ),
-        sortAccountIdsByLastSelected: sortMultichainAccountsByLastSelected,
-        trackSessionCreatedEvent: () => undefined,
-        getCapabilities: sessionCapabilities.getCapabilities,
-      }),
+      createMultichainApiMethodMiddleware(
+        this.multichainApiMethodMiddlewareMessenger,
+        {
+          getCapabilities: sessionCapabilities.getCapabilities,
+        },
+      ),
     );
 
     engine.push(
@@ -799,9 +810,10 @@ export class BackgroundBridge extends EventEmitter {
       );
 
       // add new notification subscriptions for changed authorizations
-      const sessionScopes = getSessionScopes(caip25Caveat.value, {
-        getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-      });
+      const sessionScopes = getSessionScopes(
+        caip25Caveat.value,
+        this.multichainApiMethodMiddlewareMessenger,
+      );
 
       // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
       // then get the subscriptionManager going for that scope
@@ -1018,9 +1030,10 @@ export class BackgroundBridge extends EventEmitter {
     );
 
     // remove any existing notification subscriptions for removed authorization
-    const removedSessionScopes = getSessionScopes(removedAuthorization, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-    });
+    const removedSessionScopes = getSessionScopes(
+      removedAuthorization,
+      this.multichainApiMethodMiddlewareMessenger,
+    );
     // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
     // then remove middleware and unsubscribe
     Object.entries(removedSessionScopes).forEach(([scope, scopeObject]) => {
@@ -1036,9 +1049,10 @@ export class BackgroundBridge extends EventEmitter {
     });
 
     // add new notification subscriptions for added/changed authorization
-    const changedSessionScopes = getSessionScopes(changedAuthorization, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-    });
+    const changedSessionScopes = getSessionScopes(
+      changedAuthorization,
+      this.multichainApiMethodMiddlewareMessenger,
+    );
 
     // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
     // then get the subscriptionManager going for that scope
@@ -1346,6 +1360,23 @@ export class BackgroundBridge extends EventEmitter {
   }
 
   /**
+   * Route a CAIP-25 JSON-RPC request through this bridge's multichain engine:
+   * WalletConnect sends adapter-mapped non-EVM requests as
+   * `wallet_invokeMethod`, so the multichain API method middleware (notably
+   * its `Dapp Transaction Failed` analytics) handles them.
+   *
+   * @param {object} request - The JSON-RPC request to route through the engine.
+   * @returns {Promise<object>} The JSON-RPC response.
+   */
+  async handleMultichainRequest(request) {
+    const { multichainEngine } = this;
+    if (!multichainEngine) {
+      throw new Error('Multichain engine is not available for this connection');
+    }
+    return multichainEngine.handle(request);
+  }
+
+  /**
    * The metamask-state of the various controllers, made available to the UI
    *
    * TODO: Use controller state instead of flattened state for better auditability
@@ -1435,10 +1466,10 @@ export class BackgroundBridge extends EventEmitter {
     // later call that starts while we're hydrating supersedes this one.
     const generation = ++this.sessionChangedGeneration;
 
-    const sessionScopes = getSessionScopes(newAuthorization, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-      sortAccountIdsByLastSelected: sortMultichainAccountsByLastSelected,
-    });
+    const sessionScopes = getSessionScopes(
+      newAuthorization,
+      this.multichainApiMethodMiddlewareMessenger,
+    );
 
     // Hydrate sessionProperties (including eip155Capabilities) so dapp-side
     // caches stay fresh and can resolve wallet_getCapabilities locally
@@ -1495,9 +1526,10 @@ export class BackgroundBridge extends EventEmitter {
         KnownSessionProperties.SolanaAccountChangedNotifications
       ];
 
-    const sessionScopes = getSessionScopes(caip25Caveat.value, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-    });
+    const sessionScopes = getSessionScopes(
+      caip25Caveat.value,
+      this.multichainApiMethodMiddlewareMessenger,
+    );
 
     const solanaScope =
       sessionScopes[SolScope.Mainnet] ||
@@ -1553,9 +1585,10 @@ export class BackgroundBridge extends EventEmitter {
         KnownSessionProperties.TronAccountChangedNotifications
       ];
 
-    const sessionScopes = getSessionScopes(caip25Caveat.value, {
-      getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-    });
+    const sessionScopes = getSessionScopes(
+      caip25Caveat.value,
+      this.multichainApiMethodMiddlewareMessenger,
+    );
 
     const tronScope =
       sessionScopes[TrxScope.Mainnet] ||

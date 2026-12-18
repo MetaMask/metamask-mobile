@@ -21461,9 +21461,6 @@
     },
     "typescript/prefer-readonly": {
       "count": 3
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/core/Snaps/location/npm.test.ts": {
@@ -21497,34 +21494,6 @@
       "count": 1
     }
   },
-  "app/core/WalletConnect/WalletConnect2Session.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 3
-    }
-  },
-  "app/core/WalletConnect/WalletConnect2Session.ts": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "typescript/prefer-readonly": {
-      "count": 8
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    },
-    "typescript/restrict-template-expressions": {
-      "count": 2
-    }
-  },
   "app/core/WalletConnect/WalletConnectV2.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 6
@@ -21550,24 +21519,6 @@
       "count": 4
     },
     "typescript/promise-function-async": {
-      "count": 2
-    },
-    "typescript/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "app/core/WalletConnect/multichain/router.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 7
-    }
-  },
-  "app/core/WalletConnect/multichain/tron/adapter.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 4
-    }
-  },
-  "app/core/WalletConnect/multichain/tron/adapter.ts": {
-    "typescript/no-unnecessary-type-assertion": {
       "count": 2
     },
     "typescript/restrict-template-expressions": {
@@ -25513,6 +25464,42 @@
   "tests/websocket/server.test.ts": {
     "typescript/no-base-to-string": {
       "count": 2
+    }
+  },
+  "app/core/WalletConnect/WalletConnect2Session.test.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "typescript/promise-function-async": {
+      "count": 3
+    }
+  },
+  "app/core/WalletConnect/WalletConnect2Session.ts": {
+    "typescript/no-floating-promises": {
+      "count": 2
+    },
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    },
+    "typescript/prefer-readonly": {
+      "count": 8
+    },
+    "typescript/promise-function-async": {
+      "count": 1
+    },
+    "typescript/restrict-template-expressions": {
+      "count": 2
+    }
+  },
+  "app/core/WalletConnect/multichain/tron/adapter.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 2
+    },
+    "typescript/restrict-template-expressions": {
+      "count": 1
     }
   }
 }
