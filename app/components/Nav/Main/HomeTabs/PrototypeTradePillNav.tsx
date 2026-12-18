@@ -31,12 +31,8 @@ const SHADOW_BLEED = 12;
 const SHADOW_HEADROOM = 24;
 const ACTIVE_GLASS_TINT_OPACITY_DARK = 0.22;
 const ACTIVE_GLASS_TINT_OPACITY_LIGHT = 0.1;
-/** Pill label size. Kept separate from the tab bar label constants so the tab bar is unaffected. */
-const PILL_LABEL_FONT_SIZE = 14;
-const PILL_LABEL_LINE_HEIGHT = 18;
-
 /** Height of the floating pill nav. */
-export const PROTOTYPE_TRADE_PILL_NAV_HEIGHT = 36;
+export const PROTOTYPE_TRADE_PILL_NAV_HEIGHT = 32;
 
 /** Height of the pill nav plus its gap above the tab bar. */
 export const PROTOTYPE_TRADE_PILL_NAV_SPACE =
@@ -137,7 +133,7 @@ const PrototypeTradePillNav = ({
         <CapsuleGlass
           key={surface.key}
           tintColor={isSelected ? activeTintColor : undefined}
-          className="h-9 px-0"
+          className="h-8 px-0"
         >
           <Pressable
             onPress={() => onSelectTab(surface.key)}
@@ -146,26 +142,22 @@ const PrototypeTradePillNav = ({
             accessibilityLabel={surface.label}
             testID={surface.testID}
             style={tw.style(
-              'h-9 flex-row items-center gap-2 self-stretch overflow-hidden rounded-full px-4',
+              'h-8 flex-row items-center gap-1 self-stretch overflow-hidden rounded-full pl-3 pr-4',
             )}
           >
             <Icon
               name={surface.icon}
-              size={IconSize.Md}
+              size={IconSize.Sm}
               color={
                 isSelected ? IconColor.IconDefault : IconColor.IconAlternative
               }
             />
             <Text
-              variant={TextVariant.BodyXs}
+              variant={TextVariant.BodySm}
               fontWeight={isSelected ? FontWeight.Medium : FontWeight.Regular}
               color={
                 isSelected ? TextColor.TextDefault : TextColor.TextAlternative
               }
-              style={{
-                fontSize: PILL_LABEL_FONT_SIZE,
-                lineHeight: PILL_LABEL_LINE_HEIGHT,
-              }}
               maxFontSizeMultiplier={1}
             >
               {surface.label}
