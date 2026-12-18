@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { formatTradeDayLabel } from '../../../../UI/SocialFeed/utils/formatters';
 import type { TradeAction } from '../../../../UI/SocialFeed/utils/tradeAction';

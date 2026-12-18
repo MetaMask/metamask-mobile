@@ -1,6 +1,6 @@
 /* eslint-disable react/no-unstable-nested-components */
 import { Box } from '@metamask/design-system-react-native';
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,

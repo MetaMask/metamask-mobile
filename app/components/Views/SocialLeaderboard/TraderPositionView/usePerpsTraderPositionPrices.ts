@@ -6,7 +6,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import type { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import { isPerpPosition } from '../../../UI/SocialFeed/utils/perp';
 import {

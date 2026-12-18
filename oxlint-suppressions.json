@@ -12832,11 +12832,6 @@
       "count": 1
     }
   },
-  "app/components/UI/TokenDetails/TraderPositionPnl/traderPositionService.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/TokenDetails/TraderPositionPnl/useOpenPositionHeader.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -16835,9 +16830,6 @@
     }
   },
   "app/components/Views/SocialLeaderboard/TraderPositionView/usePerpsTraderPositionPrices.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -16849,7 +16841,7 @@
   },
   "app/components/Views/SocialLeaderboard/TraderPositionView/useSpotTraderPositionPrices.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/Views/SocialLeaderboard/TraderPositionView/useSpotTraderPositionPrices.ts": {

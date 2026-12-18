@@ -11,7 +11,7 @@ import type { SocialV1FeedAuthor } from '../../../../components/UI/SocialFeed/ty
 import { toWholePercent } from '../../../../components/UI/SocialFeed/utils/feedCardStats';
 import { isProfileVerified } from '../../../../components/UI/SocialFeed/utils/profileVerified';
 import { buildTraderProfileQueryKey } from '../../../../util/social/traderProfileQueries';
-import { resolvePositionAuthorProfileId } from '../../../../util/social/positionOwnership';
+import { resolvePositionAuthorProfileId } from '#app/core/Social';
 
 const LOG_PREFIX = '[socialPositionSheetDeeplink]';
 
