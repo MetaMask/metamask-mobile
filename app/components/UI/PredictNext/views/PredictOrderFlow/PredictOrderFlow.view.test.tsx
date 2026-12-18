@@ -1426,6 +1426,8 @@ describe('PredictOrderFlow', () => {
   });
 
   it('retries an unavailable balance and restores Max when it loads', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
     mockPredictNextMessenger(async (action: string) => {
       if (action === 'PredictPortfolioService:getBalance') {
         throw new Error('Balance unavailable');
@@ -1434,12 +1436,17 @@ describe('PredictOrderFlow', () => {
     });
     await openSheet();
     await waitFor(() =>
-      expect(screen.getByText('Balance unavailable')).toBeOnTheScreen(),
+      expect(screen.getByText('Balance unavailable')).toHaveProp(
+        'accessibilityRole',
+        'alert',
+      ),
     );
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
     ).toBeDisabled();
 
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Balance unavailable. Try again.');
     stubBalance(undefined, '6.70');
     fireEvent.press(screen.getByText('Try again'));
 
@@ -1451,6 +1458,43 @@ describe('PredictOrderFlow', () => {
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
     ).toBeEnabled();
+  });
+
+  it.each(['', 'invalid', 'Infinity'])(
+    'treats an invalid balance of "%s" as unavailable',
+    async (available) => {
+      stubBalance(undefined, available);
+      await openSheet();
+
+      await screen.findByText('Balance unavailable');
+      expect(screen.getByText('Try again')).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
+      ).toBeDisabled();
+    },
+  );
+
+  it('refreshes a low balance without changing the amount or waiting for cache expiry', async () => {
+    stubBalance(undefined, '6.70');
+    stubFetch(() => ({ body: makePreview() }));
+    await openSheet();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),
+      ).toHaveTextContent('Predict balance ($6.70)'),
+    );
+    typeAmount('20');
+    await awaitQuote();
+    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
+
+    stubBalance(undefined, '20.00');
+    fireEvent.press(screen.getByText('Refresh balance'));
+
+    await expectQuoteEnabled();
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),
+    ).toHaveTextContent('Predict balance ($20.00)');
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.ADD_FUNDS)).toBeNull();
   });
 
   it('blocks an above-balance Buy before and after a successful quote', async () => {
@@ -1472,7 +1516,16 @@ describe('PredictOrderFlow', () => {
       screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
     ).toHaveTextContent('Not enough balance');
 
+    stubFetch(() => ({
+      body: {
+        ...(quoteFlatBook('6.70', { priceCents: 50, balance: '6.70' })
+          .body as Record<string, unknown>),
+        previewId: 'bbbbbbbb-1111-4222-8333-444455556666',
+      },
+    }));
     replaceAmount('20', '6.70');
+    await awaitQuote();
+    await expectQuoteEnabled();
     expect(screen.queryByTestId(PredictOrderFlowTestIds.ADD_FUNDS)).toBeNull();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REVIEW),

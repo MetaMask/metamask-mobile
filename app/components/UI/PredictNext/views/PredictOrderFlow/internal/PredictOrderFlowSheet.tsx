@@ -688,13 +688,16 @@ export const PredictOrderFlowSheet = ({
   const isSigningRefusal =
     commitError?.code === PredictErrorCode.QUOTE_UNAVAILABLE &&
     currentReview === undefined;
-  const balance = useMemo(
-    () =>
-      availableBalance === undefined
-        ? undefined
-        : new BigNumber(availableBalance),
-    [availableBalance],
-  );
+  const balance = useMemo(() => {
+    if (availableBalance === undefined) {
+      return undefined;
+    }
+    const parsed = new BigNumber(availableBalance);
+    return parsed.isFinite() ? parsed : undefined;
+  }, [availableBalance]);
+  const refreshBalance = (): void => {
+    balanceQuery.refetch().catch(() => undefined);
+  };
   const exceedsBalance =
     intent.action === 'buy' && Boolean(balance?.isLessThan(amount || '0'));
   const needsFunds =
@@ -1262,6 +1265,10 @@ export const PredictOrderFlowSheet = ({
         </Button>
       );
     }
+    const actionLabel =
+      intent.action === 'buy'
+        ? strings('predict_next.order_preview.buy')
+        : strings('predict_next.order_preview.cash_out');
     return (
       <Button
         variant={ButtonVariant.Primary}
@@ -1275,9 +1282,7 @@ export const PredictOrderFlowSheet = ({
       >
         {exceedsBalance
           ? strings('predict_next.order_preview.insufficient_balance')
-          : intent.action === 'buy'
-            ? strings('predict_next.order_preview.buy')
-            : strings('predict_next.order_preview.cash_out')}
+          : actionLabel}
       </Button>
     );
   };
@@ -1505,7 +1510,7 @@ export const PredictOrderFlowSheet = ({
                 />
               ) : (
                 <OrderQuickAmounts
-                  balance={availableBalance}
+                  balance={balance ? availableBalance : undefined}
                   minimumAmount={MINIMUM_AMOUNT}
                   onSetAmount={handleSetAmount}
                   onMax={handleMaxAmount}
@@ -1539,10 +1544,8 @@ export const PredictOrderFlowSheet = ({
                     <OrderSummaryRows
                       balance={balanceLabel}
                       onRetry={
-                        !balance && balanceQuery.isError
-                          ? (): void => {
-                              balanceQuery.refetch().catch(() => undefined);
-                            }
+                        !balance && !balanceQuery.isPending
+                          ? refreshBalance
                           : undefined
                       }
                     />
@@ -1562,19 +1565,30 @@ export const PredictOrderFlowSheet = ({
                   </Text>
                 ) : null}
                 {statusMessage}
-                {showOrderControls &&
-                  isAmountEditable &&
-                  needsFunds &&
-                  handleAddFunds && (
-                    <Button
-                      variant={ButtonVariant.Tertiary}
-                      size={ButtonSize.Sm}
-                      onPress={handleAddFunds}
-                      testID={PredictOrderFlowTestIds.ADD_FUNDS}
-                    >
-                      {strings('predict_next.portfolio.add_funds')}
-                    </Button>
-                  )}
+                {showOrderControls && isAmountEditable && needsFunds && (
+                  <Box className="flex-row flex-wrap justify-center">
+                    {handleAddFunds && (
+                      <Button
+                        variant={ButtonVariant.Tertiary}
+                        size={ButtonSize.Sm}
+                        onPress={handleAddFunds}
+                        testID={PredictOrderFlowTestIds.ADD_FUNDS}
+                      >
+                        {strings('predict_next.portfolio.add_funds')}
+                      </Button>
+                    )}
+                    {balance && (
+                      <Button
+                        variant={ButtonVariant.Tertiary}
+                        size={ButtonSize.Sm}
+                        isDisabled={balanceQuery.isFetching}
+                        onPress={refreshBalance}
+                      >
+                        {strings('predict_next.order_preview.refresh_balance')}
+                      </Button>
+                    )}
+                  </Box>
+                )}
                 {renderCta()}
                 {showOrderControls && (
                   <Box className="flex-row flex-wrap justify-center gap-1">

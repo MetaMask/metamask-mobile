@@ -4734,6 +4734,8 @@
       "pay_with": "Pay with",
       "predictions_balance": "Predict balance",
       "loading_balance": "Loading balance…",
+      "refresh_balance": "Refresh balance",
+      "balance_unavailable_announcement": "Balance unavailable. Try again.",
       "balance_unavailable": "Balance unavailable",
       "insufficient_balance": "Not enough balance",
       "odds": "Odds",
