@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-deprecated */
 import { createDeferredPromise } from '@metamask/utils';
 import Engine from '#app/core/Engine';
-import { resetSocialSession } from '#app/core/Social';
 import {
   clearSocialTestSession,
   createPosition,
   createTraderProfileResponse,
   jsonResponse,
+  resetSocialSession,
   setupSocialTestSession,
 } from '#app/core/Social/testUtils';
 import Routes from '../../../../../constants/navigation/Routes';

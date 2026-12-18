@@ -9,8 +9,9 @@ import {
   __resetMockNetInfo,
   __setMockNetInfo,
 } from '#app/__mocks__/@react-native-community/netinfo';
-import { quoteTokensOptions, resetSocialSession } from '#app/core/Social';
+import { quoteTokensOptions } from '#app/core/Social';
 import {
+  resetSocialSession,
   createQuoteTokensResponse,
   jsonResponse,
 } from '#app/core/Social/testUtils';

@@ -8,7 +8,7 @@ describe('buildCopyTradeIntentOptions', () => {
     const origin = { commentId: 'comment-1', asset: 'BTC', authorId: 'author' };
     const caip10 = 'eip155:1:0xabc';
 
-    const intent = buildCopyTradeIntentOptions(origin, caip10, execution);
+    const intent = buildCopyTradeIntentOptions({ origin, caip10, execution });
 
     expect(intent).toStrictEqual({
       origin: { kind: 'comment', id: origin.commentId },

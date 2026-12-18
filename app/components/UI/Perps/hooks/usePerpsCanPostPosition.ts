@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CancelledError, focusManager, useQuery } from '@tanstack/react-query';
+import { focusManager, useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
   PERPS_EVENT_PROPERTY,
@@ -7,13 +7,12 @@ import {
   type Position,
 } from '@metamask/perps-controller';
 import {
-  cachePolicy,
   getSocialScope,
   isSocialReady,
+  perpsShareProfileOptions,
   useSocialReady,
   useSocialScope,
   type Position as SocialPosition,
-  resolveSocialProfileId,
 } from '#app/core/Social';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
@@ -188,28 +187,16 @@ export const usePerpsCanPostPosition = (
     isSocialFeedAvailable && socialProfile === undefined;
 
   const { data: lookedUpProfileId } = useQuery({
-    queryKey: [...scope, 'perpsShareProfile'],
-    ...cachePolicy.identity,
-    queryFn: async () => {
-      // A failed session lookup must reject so it is not cached as "no profile".
-      const profileId = resolveSocialProfileId(
-        await Engine.context.AuthenticationController.getSessionProfile(),
-      );
-      if (!profileId || scope !== getSocialScope() || !isSocialReady()) {
-        throw new CancelledError();
-      }
-      try {
-        await fetchAndUpdateProfile(profileId);
-        return profileId;
-      } catch (error) {
-        if (isProfileNotFoundError(error)) {
-          return null;
-        }
-        throw error;
-      }
-    },
+    ...perpsShareProfileOptions(
+      {
+        getSessionProfile: async () =>
+          Engine.context.AuthenticationController.getSessionProfile(),
+        fetchAndUpdateProfile,
+        isProfileNotFoundError,
+      },
+      scope,
+    ),
     enabled: shouldLookUpProfile,
-    retry: false,
   });
 
   const hasProfile = socialProfile !== undefined || Boolean(lookedUpProfileId);

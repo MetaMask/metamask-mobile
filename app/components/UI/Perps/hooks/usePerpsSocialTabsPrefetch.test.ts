@@ -2,7 +2,8 @@ import { renderHook } from '@testing-library/react-native';
 import type { CaipAssetType } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
-import { cachePolicy, tokenHoldersOptions } from '#app/core/Social';
+import { tokenHoldersOptions } from '#app/core/Social';
+import { cachePolicy } from '#app/core/Social/testUtils';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import {
   selectSocialLeaderboardEnabled,
@@ -23,7 +24,7 @@ jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQueryClient: jest.fn(),
 }));
-const mockScope = ['social', 1, 'viewer'] as const;
+const mockScope = { generation: 1, profileId: 'viewer', ready: true } as const;
 let mockActive = true;
 jest.mock('#app/core/Social', () => ({
   ...jest.requireActual('#app/core/Social'),
@@ -127,7 +128,9 @@ describe('usePerpsSocialTabsPrefetch', () => {
     expect(infiniteQuery).toHaveBeenCalledWith(
       expect.objectContaining({
         queryKey: [
-          ...mockScope,
+          'social',
+          mockScope.generation,
+          mockScope.profileId,
           'feed',
           'fetchFeed',
           {

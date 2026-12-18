@@ -1,16 +1,21 @@
 import { ChainId, formatChainIdToCaip } from '@metamask/bridge-controller';
 import { TextColor } from '@metamask/design-system-react-native';
 import { act } from '@testing-library/react-native';
+import { createDeferredPromise } from '@metamask/utils';
 import { BigNumber } from 'ethers';
 import { useDispatch, useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import type {
-  CopyTradeIntentResponse,
-  CreateCopyTradeIntentOptions,
   CopyTradeOrigin,
   Position,
   QuoteTokensResponse,
 } from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  createCopyTradeIntentResponse,
+  setupSocialTestSession,
+  spyOnCopyTradeIntent,
+} from '#app/core/Social/testUtils';
 import Routes from '../../../../constants/navigation/Routes';
 import { BridgeEntryPoint } from '../../HardwareWallet/Swaps/flowStrategy';
 import { notifyHwSubmissionOutcome } from '../../HardwareWallet/Swaps/hwSubmissionOutcome';
@@ -138,10 +143,6 @@ const mockRecordSocialTrade = recordSocialTrade as jest.MockedFunction<
 >;
 const mockResolvePostTradePrompt = jest.fn();
 const mockCanShareCopyTrade = jest.fn();
-export const mockCreateCopyTradeIntent = jest.fn<
-  Promise<CopyTradeIntentResponse>,
-  [CreateCopyTradeIntentOptions]
->();
 const quoteTokens: QuoteTokensResponse = { natives: [], stablecoins: [] };
 const mockIsUnsupportedPostTradeAsset = jest.mocked(
   isUnsupportedPostTradeAsset,
@@ -352,8 +353,6 @@ export const setupDefaultMocks = () => {
   (
     Engine.context.BridgeStatusController.submitIntent as jest.Mock
   ).mockResolvedValue(undefined);
-  // Signing must proceed even when the intent is still pending.
-  mockCreateCopyTradeIntent.mockReturnValue(new Promise(() => undefined));
   (buildQuickBuyToastOptions as jest.Mock).mockImplementation(
     (kind: string) => ({ kind }),
   );
@@ -3172,6 +3171,24 @@ export const runQuickBuyControllerCases = ({
     });
 
     describe('handleConfirm', () => {
+      let mockCreateCopyTradeIntent: ReturnType<typeof spyOnCopyTradeIntent>;
+
+      beforeEach(() => {
+        mockCreateCopyTradeIntent = spyOnCopyTradeIntent();
+      });
+
+      afterEach(() => {
+        mockCreateCopyTradeIntent.mockRestore();
+        clearSocialTestSession();
+      });
+
+      const deferCopyTradeIntent = (): (() => void) => {
+        const response = createCopyTradeIntentResponse();
+        const pending = createDeferredPromise<typeof response>();
+        mockCreateCopyTradeIntent.mockReturnValue(pending.promise);
+        return (): void => pending.resolve(response);
+      };
+
       it('syncs STX and 7702 gas-included flags for the source chain', () => {
         renderHook(createTarget(), jest.fn());
 
@@ -3396,14 +3413,19 @@ export const runQuickBuyControllerCases = ({
         });
 
         it('posts the copy-trade intent before signing', async () => {
+          await setupSocialTestSession();
+          const finishIntent = deferCopyTradeIntent();
+
           await startHardwareWalletConfirm({
             commentId: '7f1a9c2e-5b8d-4e3f-9a6c-1d2e3f4a5b6c',
           });
+          finishIntent();
 
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
             expect.objectContaining({
               execution: { product: 'swaps', quoteId: 'quote-request-1' },
             }),
+            expect.any(Object),
           );
         });
       });
@@ -3562,6 +3584,13 @@ export const runQuickBuyControllerCases = ({
       );
 
       describe('copy-trade intents', () => {
+        beforeEach(async () => {
+          await setupSocialTestSession();
+          mockCreateCopyTradeIntent.mockResolvedValue(
+            createCopyTradeIntentResponse(),
+          );
+        });
+
         const copyTradeOrigin: CopyTradeOrigin = {
           commentId: '7f1a9c2e-5b8d-4e3f-9a6c-1d2e3f4a5b6c',
         };
@@ -3587,6 +3616,7 @@ export const runQuickBuyControllerCases = ({
 
         it('posts a swaps intent for the submitted quote before submitTx', async () => {
           mockQuote();
+          const finishIntent = deferCopyTradeIntent();
           const submitTx = jest.mocked(
             Engine.context.BridgeStatusController.submitTx,
           );
@@ -3603,9 +3633,11 @@ export const runQuickBuyControllerCases = ({
           await act(async () => {
             await result.current.handleConfirm();
           });
+          finishIntent();
 
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
             expectedIntent,
+            expect.any(Object),
           );
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledTimes(1);
           expect(
@@ -3641,6 +3673,7 @@ export const runQuickBuyControllerCases = ({
 
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
             expectedIntent,
+            expect.any(Object),
           );
         });
 
@@ -3736,6 +3769,7 @@ export const runQuickBuyControllerCases = ({
           ).toHaveBeenCalled();
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
             expectedIntent,
+            expect.any(Object),
           );
         });
 

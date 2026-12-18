@@ -41,10 +41,8 @@ import type { SocialContentState } from '#app/components/UI/SocialLeaderboard/so
 import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { usePendingPostsOverlay } from '../../../Views/SocialLeaderboard/pendingPosts/usePendingPostsOverlay';
 import { useSocialTabFirstContentTrace } from '../../../Views/SocialLeaderboard/SocialV1View/performance/useSocialTabFirstContentTrace';
-import {
-  type SocialFeedQuery,
-  SOCIAL_FEED_REVEAL_BATCH_SIZE,
-} from '#app/core/Social';
+import type { SocialFeedQuery } from '#app/core/Social';
+import { SOCIAL_FEED_REVEAL_BATCH_SIZE } from '../data/feedRows';
 import { useSocialFeed } from '../data/useSocialFeed';
 import { useSocialLivePrices } from '../live/SocialLivePricesContext';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';

@@ -2,21 +2,21 @@ import { QueryClient } from '@tanstack/react-query';
 import type { FeedResponse } from '@metamask/social-controllers';
 import { mockPerpFeedItem } from '../mocks/coreFeed.mock';
 import {
-  buildSocialFeedQueryKey,
+  socialFeedOptions,
   FEED_PAGE_LIMIT,
   toSocialFeedRequest,
-  type FeedScope,
+  type SocialFeedQuery,
   feedPrefix,
 } from '#app/core/Social';
 import { readAuthorComment } from '../reactions';
 import { patchFeedCommentEngagementInCache } from './patchFeedCommentEngagementInCache';
 
-const globalFeedKey = (scope: FeedScope) => {
+const globalFeedKey = (scope: SocialFeedQuery['scope']) => {
   const request = toSocialFeedRequest({ scope });
   if (!request) {
     throw new Error('expected a global feed request');
   }
-  return buildSocialFeedQueryKey(request, FEED_PAGE_LIMIT);
+  return socialFeedOptions(request, FEED_PAGE_LIMIT).queryKey;
 };
 
 const feedItem = (commentId: string, count: number) =>
