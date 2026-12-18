@@ -51,6 +51,7 @@ import {
 } from '../../utils/priceRange';
 import { parsePositiveInteger } from '../../utils/recurringSchedule';
 import { getNativeSourceToken } from '../../utils/tokenUtils';
+import MembershipVipBadge from '../../../shared/MembershipVipBadge';
 import { RewardsDiscountBadge } from '../../../Rewards/components/RewardsDiscountBadge';
 import { RecurringConfirmOrderSheetSelectorsIDs } from './RecurringConfirmOrderSheet.testIds';
 import type { RecurringConfirmOrderSheetProps } from './RecurringConfirmOrderSheet.types';
@@ -539,6 +540,9 @@ const RecurringConfirmOrderSheet = ({
           className="flex-wrap"
           testID={RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER}
         >
+          {discountBadge?.type === DiscountType.VIP ? (
+            <MembershipVipBadge />
+          ) : null}
           {discountBadge && !isRewardsTierBadge ? (
             <RewardsDiscountBadge label={discountBadge.label} />
           ) : null}

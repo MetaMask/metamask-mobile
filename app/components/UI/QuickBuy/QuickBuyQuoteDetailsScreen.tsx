@@ -14,6 +14,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useNavigation } from '@react-navigation/native';
+import { DiscountType } from '@metamask/bridge-controller';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { strings } from '../../../../locales/i18n';
 import Routes from '../../../constants/navigation/Routes';
@@ -22,6 +23,7 @@ import { useQuickBuyContext } from './useQuickBuyContext';
 import { getNetworkFeeAsset } from '../Bridge/utils/getNetworkFeeAsset';
 import { getNetworkFeeTooltipData } from '../Bridge/utils/getNetworkFeeTooltipData';
 import { getNativeSourceToken } from '../Bridge/utils/tokenUtils';
+import MembershipVipBadge from '../shared/MembershipVipBadge';
 import { RewardsDiscountBadge } from '../Rewards/components/RewardsDiscountBadge';
 import QuickBuySubScreenHeader from './components/QuickBuySubScreenHeader';
 import QuickBuyQuoteCountdown from './components/QuickBuyQuoteCountdown';
@@ -208,6 +210,9 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
                 alignItems={BoxAlignItems.Center}
                 gap={1}
               >
+                {discountBadge?.type === DiscountType.VIP ? (
+                  <MembershipVipBadge />
+                ) : null}
                 {discountBadge?.label ? (
                   <RewardsDiscountBadge label={discountBadge.label} />
                 ) : null}

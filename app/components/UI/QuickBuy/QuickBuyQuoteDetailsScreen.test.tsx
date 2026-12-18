@@ -9,6 +9,16 @@ jest.mock('./useQuickBuyContext', () => ({
   useQuickBuyContext: jest.fn(),
 }));
 
+jest.mock('../shared/MembershipVipBadge/MembershipVipBadge', () => {
+  const MockReact = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: () =>
+      MockReact.createElement(View, { testID: 'rewards-vip-badge' }),
+  };
+});
+
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
@@ -220,11 +230,30 @@ describe('QuickBuyQuoteDetailsScreen', () => {
     render(<QuickBuyQuoteDetailsScreen />);
 
     expect(screen.queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
     expect(
       screen.queryByTestId('rewards-discount-badge'),
     ).not.toBeOnTheScreen();
     expect(screen.getByText('0.875%')).toBeOnTheScreen();
     expect(screen.getByText('0%')).toBeOnTheScreen();
+  });
+
+  it('shows the VIP badge for a VIP discount', () => {
+    (useQuickBuyContext as jest.Mock).mockReturnValue(
+      buildContext({
+        discountBadge: { type: DiscountType.VIP },
+        baseFeePercentage: '0.875%',
+        metamaskFeePercent: 0.435,
+      }),
+    );
+
+    render(<QuickBuyQuoteDetailsScreen />);
+
+    expect(screen.getByTestId('rewards-vip-badge')).toBeOnTheScreen();
+    expect(screen.queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId('rewards-discount-badge'),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows the promo discount badge label', () => {

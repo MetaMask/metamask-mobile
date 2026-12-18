@@ -91,6 +91,16 @@ jest.mock(
   }),
 );
 
+jest.mock('../../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
+  const MockReact = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: () =>
+      MockReact.createElement(View, { testID: 'rewards-vip-badge' }),
+  };
+});
+
 jest.mock(
   '../../../../Rewards/components/RewardsDiscountBadge/RewardsDiscountBadge',
   () => {
@@ -389,7 +399,7 @@ describe('BridgeMarketViewFooter', () => {
     it.each([
       {
         discountType: 'vip',
-        expectedBadgeTestId: null,
+        expectedBadgeTestId: 'rewards-vip-badge',
         expectedBadgeLabel: undefined,
       },
       {

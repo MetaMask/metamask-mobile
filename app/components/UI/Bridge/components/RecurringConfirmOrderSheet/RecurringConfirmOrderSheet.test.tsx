@@ -24,6 +24,16 @@ import { formatTokenAmount } from '../../utils/currencyUtils';
 import { multiplyAmountByCount } from '../../utils/recurringConfirmTotals';
 import type { EIP7702UpgradeFee } from '../../hooks/useEIP7702UpgradeFee';
 
+jest.mock('../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
+  const MockReact = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: () =>
+      MockReact.createElement(View, { testID: 'rewards-vip-badge' }),
+  };
+});
+
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
   const ReactModule = jest.requireActual('react');
@@ -788,6 +798,7 @@ describe('RecurringConfirmOrderSheet', () => {
     );
 
     expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
     expect(queryByTestId('rewards-discount-badge')).not.toBeOnTheScreen();
     expect(disclaimer).toHaveTextContent(
       strings('bridge.no_mm_fee_with_orange'),
@@ -796,6 +807,45 @@ describe('RecurringConfirmOrderSheet', () => {
       strings('bridge.fee_percentage', { feePercentage: 0.875 }),
     );
     expect(disclaimer).not.toHaveTextContent('No fees with Orange');
+  });
+
+  it('shows the VIP badge for a VIP discount', () => {
+    jest
+      .mocked(useBridgeQuoteDataContext as unknown as jest.Mock)
+      .mockImplementation(() => ({
+        ...mockUseBridgeQuoteData,
+        destTokenAmount: '24.44',
+        formattedQuoteData: {
+          ...mockUseBridgeQuoteData.formattedQuoteData,
+          networkFee: '$1.23',
+        },
+        activeQuote: {
+          ...mockQuoteWithMetadata,
+          quote: {
+            ...mockQuoteWithMetadata.quote,
+            feeData: {
+              metabridge: [
+                {
+                  quoteBpsFee: 43.5,
+                  baseBpsFee: 87.5,
+                  discountType: 'vip',
+                },
+              ],
+            },
+          },
+        },
+      }));
+
+    const { getByTestId, queryByTestId } = renderSheet();
+
+    expect(getByTestId('rewards-vip-badge')).toBeOnTheScreen();
+    expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(queryByTestId('rewards-discount-badge')).not.toBeOnTheScreen();
+    expect(
+      getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),
+    ).toHaveTextContent(
+      `${strings('bridge.fee_percentage', { feePercentage: 0.875 })}${strings('bridge.fee_percentage_meta_mask', { feePercentage: 0.435 })}`,
+    );
   });
 
   it('shows the remaining Orange fee and no badge when the subscription fee is partial', () => {
@@ -807,6 +857,7 @@ describe('RecurringConfirmOrderSheet', () => {
     );
 
     expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
     expect(disclaimer).toHaveTextContent(
       strings('bridge.fee_with_orange', { feePercentage: 0.435 }),
     );
@@ -824,6 +875,7 @@ describe('RecurringConfirmOrderSheet', () => {
     );
 
     expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
     expect(disclaimer).toHaveTextContent(
       strings('bridge.fee_with_orange', { feePercentage: 0.875 }),
     );

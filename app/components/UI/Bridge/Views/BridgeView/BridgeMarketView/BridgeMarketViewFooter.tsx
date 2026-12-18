@@ -31,6 +31,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds.ts';
 import type { TransactionActiveAbTestEntry } from '../../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
+import MembershipVipBadge from '../../../../shared/MembershipVipBadge';
 import { RewardsDiscountBadge } from '../../../../Rewards/components/RewardsDiscountBadge';
 import { useFeeDisclaimer } from '../../../hooks/useFeeDisclaimer';
 import RebateBanner from '../../../../shared/RebateBanner';
@@ -113,6 +114,7 @@ const BridgeFeeDisclaimer = ({
       gap={2}
       testID={BridgeViewSelectorsIDs.FEE_DISCLAIMER}
     >
+      {discountBadge?.type === DiscountType.VIP ? <MembershipVipBadge /> : null}
       {discountBadge && !isFreeBadge && !isRewardsTierBadge ? (
         <RewardsDiscountBadge label={discountBadge.label} />
       ) : null}
