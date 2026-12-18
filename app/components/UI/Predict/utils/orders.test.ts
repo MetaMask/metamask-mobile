@@ -197,23 +197,8 @@ describe('orders utils', () => {
       expect(getPredictBuyAllInCost(preview)).toBe(10.34);
     });
 
-    it('builds effective and original membership BUY fee breakdowns', () => {
+    it('builds the effective BUY fee breakdown', () => {
       const result = buildPredictFeeBreakdowns({
-        preview: {
-          ...preview,
-          feePolicy: {
-            builderCode: 'predict-pro-builder',
-          },
-          originalFees: {
-            ...(preview.fees ?? {}),
-            metamaskFee: 0.2,
-            providerFee: 0.222,
-            marketFee: 0.003,
-            totalFee: 0.422,
-            totalFeePercentage: 4.22,
-            collector: '0x0',
-          },
-        },
         side: Side.BUY,
         order: 10,
         metamaskFee: 0,
@@ -226,31 +211,10 @@ describe('orders utils', () => {
         exchangeFee: 0.23,
         total: 10.23,
       });
-      expect(result.originalFeeBreakdown).toEqual({
-        order: 10,
-        metamaskFee: 0.2,
-        exchangeFee: 0.23,
-        total: 10.43,
-      });
     });
 
-    it('keeps the deposit fee in the original BUY total for a membership preview', () => {
+    it('keeps the deposit fee in the BUY total', () => {
       const result = buildPredictFeeBreakdowns({
-        preview: {
-          ...preview,
-          feePolicy: {
-            builderCode: 'predict-pro-builder',
-          },
-          originalFees: {
-            ...(preview.fees ?? {}),
-            metamaskFee: 0.2,
-            providerFee: 0.222,
-            marketFee: 0.003,
-            totalFee: 0.422,
-            totalFeePercentage: 4.22,
-            collector: '0x0',
-          },
-        },
         side: Side.BUY,
         order: 10,
         metamaskFee: 0,
@@ -265,43 +229,11 @@ describe('orders utils', () => {
         depositFee: 0.5,
         total: 10.73,
       });
-      expect(result.originalFeeBreakdown).toEqual({
-        order: 10,
-        metamaskFee: 0.2,
-        exchangeFee: 0.23,
-        depositFee: 0.5,
-        total: 10.93,
-      });
     });
 
-    it('builds only the effective breakdown when a membership preview has no standard fees', () => {
+    it('builds the effective breakdown for a standard fee', () => {
       expect(
         buildPredictFeeBreakdowns({
-          preview: {
-            ...preview,
-            feePolicy: {
-              builderCode: 'predict-pro-builder',
-            },
-          },
-          side: Side.BUY,
-          order: 10,
-          metamaskFee: 0,
-          total: 10.23,
-        }),
-      ).toEqual({
-        feeBreakdown: {
-          order: 10,
-          metamaskFee: 0,
-          exchangeFee: 0.23,
-          total: 10.23,
-        },
-      });
-    });
-
-    it('builds only the effective breakdown for a standard preview', () => {
-      expect(
-        buildPredictFeeBreakdowns({
-          preview,
           side: Side.BUY,
           order: 10,
           metamaskFee: preview.fees?.metamaskFee ?? 0,
@@ -314,28 +246,11 @@ describe('orders utils', () => {
           exchangeFee: 0.22,
           total: 10.34,
         },
-        originalFeeBreakdown: undefined,
       });
     });
 
-    it('builds effective and original membership SELL fee breakdowns', () => {
+    it('builds the effective SELL fee breakdown', () => {
       const result = buildPredictFeeBreakdowns({
-        preview: {
-          ...preview,
-          side: Side.SELL,
-          feePolicy: {
-            builderCode: 'predict-pro-builder',
-          },
-          originalFees: {
-            ...(preview.fees ?? {}),
-            metamaskFee: 0.2,
-            providerFee: 0.222,
-            marketFee: 0.003,
-            totalFee: 0.422,
-            totalFeePercentage: 4.22,
-            collector: '0x0',
-          },
-        },
         side: Side.SELL,
         order: 20,
         metamaskFee: 0,
@@ -347,12 +262,6 @@ describe('orders utils', () => {
         metamaskFee: 0,
         exchangeFee: 0.23,
         total: 19.77,
-      });
-      expect(result.originalFeeBreakdown).toEqual({
-        order: 20,
-        metamaskFee: 0.2,
-        exchangeFee: 0.23,
-        total: 19.57,
       });
     });
 

@@ -335,7 +335,6 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
     hasOpenedPaymentSelector,
   ]);
   const { feeBreakdown } = buildPredictFeeBreakdowns({
-    preview,
     side: Side.BUY,
     order: currentValue,
     metamaskFee,

@@ -155,8 +155,10 @@ const PredictFeeBreakdownSheet = forwardRef<
                       'predict.fee_summary.metamask_fee_description',
                     )}
                     amount={
-                      feePolicy?.builderCode
-                        ? strings('predict.fee_summary.zero_fee_with_orange')
+                      feePolicy?.builderCode && metamaskFee === 0
+                        ? strings('predict.fee_summary.zero_fee_with_orange', {
+                            amount: formatPrice(0, { maximumDecimals: 2 }),
+                          })
                         : formatPrice(metamaskFee, { maximumDecimals: 2 })
                     }
                   />

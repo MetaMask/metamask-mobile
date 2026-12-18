@@ -31,7 +31,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       return 'MetaMask fee';
     }
     if (key === 'predict.fee_summary.zero_fee_with_orange') {
-      return '$0 with Orange';
+      return `${params?.amount} with Orange`;
     }
     if (key === 'predict.fee_summary.metamask_fee_description') {
       return 'Service fee for processing this prediction';
@@ -290,10 +290,28 @@ describe('PredictFeeBreakdownSheet', () => {
         <TestComponent />,
       );
 
-      expect(getByText('$0 with Orange')).toBeOnTheScreen();
+      expect(getByText('$0.00 with Orange')).toBeOnTheScreen();
       expect(getByText('$10.15')).toBeOnTheScreen();
       expect(queryByText('$10.20')).not.toBeOnTheScreen();
       expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    });
+
+    it('shows the charged MetaMask fee when a builder code is present and the fee is not zero', () => {
+      const TestComponent = () => {
+        const ref = useRef<BottomSheetRef>(null);
+        return (
+          <PredictFeeBreakdownSheet
+            ref={ref}
+            {...defaultProps}
+            feePolicy={{ builderCode: 'predict-pro-builder' }}
+          />
+        );
+      };
+
+      const { getByText, queryByText } = render(<TestComponent />);
+
+      expect(getByText('$0.05')).toBeOnTheScreen();
+      expect(queryByText(/with Orange/)).not.toBeOnTheScreen();
     });
   });
   describe('Bottom sheet behavior', () => {

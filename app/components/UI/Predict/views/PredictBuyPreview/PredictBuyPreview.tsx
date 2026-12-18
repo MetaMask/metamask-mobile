@@ -277,7 +277,6 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
       ? previewAllInCost
       : roundUpToCents(currentValue);
   const { feeBreakdown } = buildPredictFeeBreakdowns({
-    preview,
     side: Side.BUY,
     order: currentValue,
     metamaskFee,

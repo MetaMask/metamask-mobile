@@ -288,7 +288,6 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
   const metamaskFee = preview?.fees?.metamaskFee ?? 0;
   const total = currentValue;
   const { feeBreakdown } = buildPredictFeeBreakdowns({
-    preview,
     side: Side.SELL,
     order: preview?.minAmountReceived ?? 0,
     metamaskFee,
