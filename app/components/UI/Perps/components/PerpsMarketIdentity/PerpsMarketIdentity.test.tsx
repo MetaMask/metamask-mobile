@@ -106,7 +106,7 @@ describe('PerpsMarketIdentity', () => {
 
     const pressable = getByTestId('identity-pressable');
     const content = pressable.findAll(
-      (node) => node.type === 'View' && node !== pressable,
+      (node) => (node.type as string) === 'View' && node !== pressable,
     )[0];
     expect(content).toHaveStyle({ opacity: 0.7 });
     expect(content).not.toHaveStyle({
