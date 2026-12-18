@@ -278,15 +278,21 @@ describe('usePerpsSyncedChartPrice', () => {
       expect(result.current.syncedChartCurrentPrice).toBe(50500);
     });
 
-    it('stays disabled by default and when a fallback price is given', () => {
+    it('disables the live price when useLiveFallback is not set', () => {
       mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
 
       renderSyncedPrice();
+
       expect(mockUsePerpsMarketPrice).toHaveBeenLastCalledWith(
         expect.objectContaining({ enabled: false }),
       );
+    });
+
+    it('disables the live price when a fallback price is given', () => {
+      mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
 
       renderSyncedPrice({ useLiveFallback: true, fallbackPrice: 50123 });
+
       expect(mockUsePerpsMarketPrice).toHaveBeenLastCalledWith(
         expect.objectContaining({ enabled: false }),
       );
