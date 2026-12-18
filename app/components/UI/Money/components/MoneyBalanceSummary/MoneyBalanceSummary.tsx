@@ -31,8 +31,6 @@ import { useTheme } from '../../../../../util/theme';
 import usePrevious from '../../../../hooks/usePrevious';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
-const BALANCE_PLACEHOLDER = moneyFormatUsd(new BigNumber(0));
-
 interface MoneyBalanceSummaryProps {
   displayState: MoneyBalanceDisplayState;
   /**
@@ -88,6 +86,7 @@ const MoneyBalanceSummary = ({
 }: MoneyBalanceSummaryProps) => {
   const { colors } = useTheme();
   const tw = useTailwind();
+  const balancePlaceholder = moneyFormatUsd(new BigNumber(0));
   const previousPrivacyMode = usePrevious(privacyMode);
   const previousDisplayKind = usePrevious(displayState.kind);
   const skipBalanceAnimation =
@@ -201,7 +200,7 @@ const MoneyBalanceSummary = ({
     if (displayState.kind === 'balance') {
       animatedValue = displayState.value;
     } else if (isLoading) {
-      animatedValue = BALANCE_PLACEHOLDER;
+      animatedValue = balancePlaceholder;
     }
 
     if (animateBalance && !privacyMode && animatedValue !== undefined) {
@@ -210,7 +209,7 @@ const MoneyBalanceSummary = ({
           accessible={!onBalancePress}
           animated={!skipBalanceAnimation}
           isLoading={isLoading}
-          loadingValue={BALANCE_PLACEHOLDER}
+          loadingValue={balancePlaceholder}
           testID={
             isLoading
               ? MoneyBalanceSummaryTestIds.BALANCE_LOADING
@@ -246,7 +245,7 @@ const MoneyBalanceSummary = ({
               length={SensitiveTextLength.Long}
               testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
             >
-              {BALANCE_PLACEHOLDER}
+              {balancePlaceholder}
             </SensitiveText>
           );
         }

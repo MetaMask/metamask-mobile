@@ -66,10 +66,7 @@ const formatFiat = (
       const localized = getFormatters(getAppLocale()).formatCurrency(
         value,
         currency,
-        {
-          currencyDisplay: 'narrowSymbol',
-          ...getFractionDigitOptions(hasDecimals, fractionDigits),
-        },
+        getFractionDigitOptions(hasDecimals, fractionDigits),
       );
       // USD always puts "$" before the number, with no space, whatever the app language.
       result =

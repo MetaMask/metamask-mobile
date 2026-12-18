@@ -181,7 +181,7 @@ describe('ActivityDetailsPayFeesAndTotal', () => {
       { state: eurState },
     );
 
-    expect(getByText('$0.04')).toBeOnTheScreen();
+    expect(getByText('US$0.04')).toBeOnTheScreen();
     expect(queryByText('\u20ac0.04')).toBeNull();
   });
 

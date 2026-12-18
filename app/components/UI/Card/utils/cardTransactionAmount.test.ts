@@ -1,9 +1,16 @@
 import I18n from '../../../../../locales/i18n';
+import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import {
   formatCardAmount,
   formatNetworkFeeLabel,
   formatNetworkFeeUsd,
 } from './cardTransactionAmount';
+
+jest.mock('../../../../selectors/currencyRateController', () => ({
+  selectCurrentCurrency: jest.fn(),
+}));
+
+const mockSelectCurrentCurrency = jest.mocked(selectCurrentCurrency);
 
 jest.mock('../../../../../locales/i18n', () => ({
   __esModule: true,
@@ -179,6 +186,28 @@ describe('formatNetworkFeeUsd', () => {
     expect(formatNetworkFeeUsd({ value: 'n/a', currency: 'USDC' })).toBe(
       'n/a USD',
     );
+  });
+
+  describe('when the user currency is not USD', () => {
+    beforeEach(() => {
+      mockSelectCurrentCurrency.mockReturnValue('cad');
+    });
+
+    afterEach(() => {
+      mockSelectCurrentCurrency.mockReset();
+    });
+
+    it('names the dollar on the fee', () => {
+      const result = formatNetworkFeeUsd({ value: '1.5', currency: 'USDC' });
+
+      expect(result).toBe('US$1.50');
+    });
+
+    it('names the dollar on the one cent floor', () => {
+      const result = formatNetworkFeeUsd({ value: '0.005', currency: 'USDC' });
+
+      expect(result).toBe('<US$0.01');
+    });
   });
 });
 

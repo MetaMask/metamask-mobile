@@ -53,17 +53,13 @@ export function getProviderLimitMessage({
     if (buyLimit) {
       if (buyLimit.minAmount != null && amount < buyLimit.minAmount) {
         return strings('fiat_on_ramp.min_purchase_limit', {
-          amount: formatCurrency(buyLimit.minAmount, currency, {
-            currencyDisplay: 'narrowSymbol',
-          }),
+          amount: formatCurrency(buyLimit.minAmount, currency),
         });
       }
 
       if (buyLimit.maxAmount != null && amount > buyLimit.maxAmount) {
         return strings('fiat_on_ramp.max_purchase_limit', {
-          amount: formatCurrency(buyLimit.maxAmount, currency, {
-            currencyDisplay: 'narrowSymbol',
-          }),
+          amount: formatCurrency(buyLimit.maxAmount, currency),
         });
       }
     }

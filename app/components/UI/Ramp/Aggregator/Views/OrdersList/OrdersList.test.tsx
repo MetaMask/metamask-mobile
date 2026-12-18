@@ -300,7 +300,7 @@ describe('OrdersList', () => {
   it.each([
     ['1234.5', 'USD', '$1,234.50'],
     ['1234.5', 'EUR', '€1,234.50'],
-    ['1234.5', 'JPY', '¥1,235'],
+    ['1234.5', 'JPY', 'JP¥1,235'],
   ])(
     'formats a %s %s order fiat amount as %s',
     (amount, currency, expected) => {

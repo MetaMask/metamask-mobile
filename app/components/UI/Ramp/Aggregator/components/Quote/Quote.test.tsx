@@ -109,7 +109,7 @@ describe('Quote Component', () => {
 
   it.each([
     ['EUR', '€', 1234.5, '≈ €1,234.50'],
-    ['JPY', '¥', 1234.5, '≈ ¥1,235'],
+    ['JPY', '¥', 1234.5, '≈ JP¥1,235'],
   ])(
     'formats the %s fiat amount with its currency rules',
     (symbol, denomSymbol, amountOutInFiat, expected) => {

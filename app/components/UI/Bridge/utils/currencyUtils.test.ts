@@ -1,4 +1,5 @@
 import I18n from '../../../../../locales/i18n';
+import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import {
   formatCurrency,
   formatMinimumReceived,
@@ -11,6 +12,12 @@ jest.mock('../../../../../locales/i18n', () => ({
   locale: 'en-US',
   translations: { en: {}, de: {} },
 }));
+
+jest.mock('../../../../selectors/currencyRateController', () => ({
+  selectCurrentCurrency: jest.fn(),
+}));
+
+const mockSelectCurrentCurrency = jest.mocked(selectCurrentCurrency);
 
 describe('getFiatPriceDecimals', () => {
   it.each([4321.5, 12.34, 1, 1.0001, '2200.5'])(
@@ -56,6 +63,7 @@ const setLocale = (locale: string) => {
 describe('formatCurrency', () => {
   afterEach(() => {
     setLocale('en-US');
+    mockSelectCurrentCurrency.mockReset();
   });
 
   it.each([
@@ -80,9 +88,27 @@ describe('formatCurrency', () => {
   );
 
   it('keeps the long symbol for a currency that shares the dollar sign', () => {
+    mockSelectCurrentCurrency.mockReturnValue('usd');
+
     const result = formatCurrency(100, 'CAD');
 
     expect(result).toBe('CA$100.00');
+  });
+
+  it('shows the short symbol for the user currency', () => {
+    mockSelectCurrentCurrency.mockReturnValue('cad');
+
+    const result = formatCurrency(100, 'CAD');
+
+    expect(result).toBe('$100.00');
+  });
+
+  it('names the dollar when the user currency is not USD', () => {
+    mockSelectCurrentCurrency.mockReturnValue('cad');
+
+    const result = formatCurrency(100, 'USD');
+
+    expect(result).toBe('US$100.00');
   });
 
   it('uses USD when the currency is an empty string', () => {

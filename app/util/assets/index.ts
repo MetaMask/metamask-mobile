@@ -1,5 +1,10 @@
+import { getFormatters } from '../../components/hooks/useFormatters';
 import { getIntlNumberFormatter } from '../intl';
 
+/**
+ * @deprecated Use the shared formatters from `useFormatters()` or `getFormatters()`:
+ * `formatCurrency(amount, currency, { minThreshold })` or `formatToken(amount, symbol, { minThreshold })`.
+ */
 export const formatWithThreshold = (
   amount: number | null,
   threshold: number,
@@ -10,16 +15,19 @@ export const formatWithThreshold = (
     return '';
   }
 
-  // Ensures that if we are using currency, we are using the narrow symbol to match existing currencies.
-  // E.g. instead of US$xx.yy we show $xx.yy
-  if (options.currency && !options.currencyDisplay) {
-    options.currencyDisplay = 'narrowSymbol';
+  const { style, currency, ...currencyOptions } = options;
+  if (style === 'currency' && currency) {
+    return getFormatters(locale).formatCurrency(amount, currency, {
+      ...currencyOptions,
+      minThreshold: threshold,
+    });
   }
 
+  const formatter = getIntlNumberFormatter(locale, options);
   if (amount === 0) {
-    return getIntlNumberFormatter(locale, options).format(0);
+    return formatter.format(0);
   }
   return amount < threshold
-    ? `<${getIntlNumberFormatter(locale, options).format(threshold)}`
-    : getIntlNumberFormatter(locale, options).format(amount);
+    ? `<${formatter.format(threshold)}`
+    : formatter.format(amount);
 };

@@ -390,9 +390,7 @@ function BuildQuote() {
   const currency = userRegion?.country?.currency || 'USD';
   const { decimalSeparator } = useCurrency(currency);
   const { currencyPrefix, currencySuffix } = useMemo(() => {
-    const formatted = formatCurrency(1, currency, {
-      currencyDisplay: 'narrowSymbol',
-    });
+    const formatted = formatCurrency(1, currency);
     // Keep locale spacing around suffix currencies while separating the digits
     // so the input cursor remains immediately beside the editable amount.
     const isDigit = (character: string) => character >= '0' && character <= '9';

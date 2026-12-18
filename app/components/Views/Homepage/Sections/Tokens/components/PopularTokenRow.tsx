@@ -103,10 +103,8 @@ interface PopularTokenRowProps {
   token: PopularToken;
 }
 
-// The user's own currency uses its narrow symbol (`$` for USD and CAD), per TMCU-386.
 const formatPrice = (price: number, currency: string): string =>
   getFormatters().formatCurrency(price, currency.toUpperCase(), {
-    currencyDisplay: 'narrowSymbol',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
