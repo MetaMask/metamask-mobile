@@ -121,6 +121,7 @@ export const resolveLegacyIntent = (
           : {}),
       });
     case 'sport': {
+      // Catalog sport ids double as legacy sports tab ids.
       const { id } = intent.sport;
       if (
         linkFeeds.homeRedesignEnabled &&

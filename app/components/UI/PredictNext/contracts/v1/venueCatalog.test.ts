@@ -1052,6 +1052,29 @@ describe('parsePredictVenueCatalog', () => {
 });
 
 describe('Explore sports', () => {
+  beforeEach(() => {
+    jest.mocked(Logger.log).mockClear();
+  });
+  it.each([{}, null])(
+    'logs a malformed Explore sports field: %j',
+    (exploreSports) => {
+      expect(
+        parsePredictVenueCatalog(createCatalog({ exploreSports }), venueId)
+          .exploreSports,
+      ).toEqual([]);
+      expect(Logger.log).toHaveBeenCalledWith(
+        '[PredictNext] Dropped 1 Venue catalog Explore Sport for kalshi',
+        { dropped: [exploreSports] },
+      );
+    },
+  );
+  it('preserves an explicitly empty list', () => {
+    expect(
+      parsePredictVenueCatalog(createCatalog({ exploreSports: [] }), venueId)
+        .exploreSports,
+    ).toEqual([]);
+    expect(Logger.log).not.toHaveBeenCalled();
+  });
   it('keeps the first usable sport per id in server order and resolves only available screens', () => {
     const tennis = { id: 'tennis', title: 'Tennis', feed: 'tennis-games' };
     const football = {
@@ -1077,7 +1100,8 @@ describe('Explore sports', () => {
           null,
           { ...tennis, title: ' ' },
           { ...football, feed: 'missing' },
-          { ...tennis, screen: 'missing' },
+          { ...tennis, id: 'Bad ID' },
+          { ...tennis, title: ' Tennis ', screen: 'missing' },
           football,
           { ...football, title: 'Duplicate' },
         ],
@@ -1085,6 +1109,22 @@ describe('Explore sports', () => {
       venueId,
     );
     expect(catalog.exploreSports).toEqual([tennis, football]);
+    expect(Logger.log).toHaveBeenCalledWith(
+      '[PredictNext] Dropped 1 Venue catalog Explore Sport screen reference for kalshi',
+      { dropped: ['missing'] },
+    );
+    expect(Logger.log).toHaveBeenCalledWith(
+      '[PredictNext] Dropped 5 Venue catalog Explore Sports for kalshi',
+      {
+        dropped: [
+          null,
+          { ...tennis, title: ' ' },
+          { ...football, feed: 'missing' },
+          { ...tennis, id: 'Bad ID' },
+          { ...football, title: 'Duplicate' },
+        ],
+      },
+    );
   });
   it('accepts older catalogs without Explore sports', () => {
     expect(

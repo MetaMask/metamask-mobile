@@ -563,6 +563,7 @@ const parseExploreSports = (
   venueId: PredictVenueId,
 ): PredictExploreSport[] => {
   const sports: PredictExploreSport[] = [];
+  const missingScreens: string[] = [];
   const dropped: unknown[] = Array.isArray(value) ? [] : [value];
   const entries: unknown[] = Array.isArray(value) ? value : [];
   for (const entry of entries) {
@@ -575,15 +576,20 @@ const parseExploreSports = (
       continue;
     }
     const { id, title, feed, screen } = entry;
-    sports.push({
-      id,
-      title,
-      feed,
-      ...(screen && screens.some((item) => item.id === screen)
-        ? { screen }
-        : {}),
-    });
+    const sport = { id, title: title.trim(), feed };
+    if (screen && screens.some((item) => item.id === screen)) {
+      sports.push({ ...sport, screen });
+    } else {
+      if (screen) {
+        missingScreens.push(screen);
+      }
+      sports.push(sport);
+    }
   }
+  logDropped(venueId, missingScreens, [
+    'Explore Sport screen reference',
+    'Explore Sport screen references',
+  ]);
   logDropped(venueId, dropped, ['Explore Sport', 'Explore Sports']);
   return sports;
 };
