@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import Share from 'react-native-share';
 
@@ -382,13 +383,12 @@ describe('AccountActions', () => {
       getByTestId(AccountActionsBottomSheetSelectorsIDs.VIEW_ETHERSCAN),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://etherscan.io/address/0xC4966c0D659D99699BFD7EB54D8fafEE40e4a756#asset-multichain',
         title: 'Etherscan (Multichain)',
-      },
-    });
+      }),
+    );
     expect(jest.mocked(trackBlockExplorerLinkClicked)).toHaveBeenCalledWith(
       expect.any(Function),
       expect.any(Function),
@@ -433,13 +433,12 @@ describe('AccountActions', () => {
       getByTestId(AccountActionsBottomSheetSelectorsIDs.VIEW_ETHERSCAN),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://etherscan.io/address/0xC4966c0D659D99699BFD7EB54D8fafEE40e4a756#asset-multichain',
         title: 'Etherscan (Multichain)',
-      },
-    });
+      }),
+    );
   });
 
   it('navigates to webview with Bitcoin block explorer when View on Block Explorer is clicked', () => {
@@ -460,13 +459,12 @@ describe('AccountActions', () => {
       getByTestId(AccountActionsBottomSheetSelectorsIDs.VIEW_ETHERSCAN),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://mempool.space/address/bc1qwl8399fz829uqvqly9tcatgrgtwp3udnhxfq4k',
         title: 'mempool.space',
-      },
-    });
+      }),
+    );
   });
 
   it('navigates to webview with Solana block explorer when View on Block Explorer is clicked', () => {
@@ -487,13 +485,12 @@ describe('AccountActions', () => {
       getByTestId(AccountActionsBottomSheetSelectorsIDs.VIEW_ETHERSCAN),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://solscan.io/account/7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV',
         title: 'solscan.io',
-      },
-    });
+      }),
+    );
   });
 
   it('opens the Share sheet when Share my public address is clicked', () => {

@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, { useCallback, useMemo } from 'react';
 import { ScrollView, Alert, Image, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -225,13 +226,12 @@ const AccountsMenu = () => {
 
   const goToBrowserUrl = useCallback(
     (url: string, title: string) => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url,
           title,
-        },
-      });
+        }),
+      );
     },
     [navigation],
   );

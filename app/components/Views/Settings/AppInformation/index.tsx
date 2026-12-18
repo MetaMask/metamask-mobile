@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 /* eslint-disable dot-notation */
 import React, { useEffect, useState } from 'react';
 
@@ -76,15 +77,14 @@ const AppInformation = ({ navigation, preinstalledSnaps }: Props) => {
     title: string,
     options?: { hideShareButton?: boolean; useGlassHeader?: boolean },
   ) => {
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url,
         title,
         ...(options?.hideShareButton && { hideShareButton: true }),
         ...(options?.useGlassHeader && { useGlassHeader: true }),
-      },
-    });
+      }),
+    );
   };
 
   const onPrivacyPolicy = () => {
