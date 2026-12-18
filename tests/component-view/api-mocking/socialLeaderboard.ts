@@ -300,9 +300,7 @@ export function setupLeaderboardApiMock(
       }
       if (action === 'SocialService:fetchTraderProfile') {
         if (fetchTraderProfile) {
-          return fetchTraderProfile() as ReturnType<
-            typeof Engine.controllerMessenger.call
-          >;
+          return fetchTraderProfile();
         }
         if (remainingTraderProfileFailures > 0) {
           remainingTraderProfileFailures -= 1;

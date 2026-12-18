@@ -323,14 +323,13 @@ const MyProfileView: React.FC = () => {
   const isPrivacyPending = !isOwner && !liveProfile.profile;
   const privacyLoadError = isPrivacyPending ? liveProfile.error : null;
   const isContentHidden = isBlocked || isPrivate || isPrivacyPending;
-  // A profile link may carry only traderId; while the live profile loads
-  // without a route name, show a skeleton placeholder instead of the raw id.
+  // A profile link may carry only traderId. Until Social API returns the
+  // profile, the only name is that raw id, so the identity is never shown:
+  // a skeleton while the query is pending, nothing once it has failed.
+  const isTraderIdentityUnresolved =
+    !isOwner && Boolean(traderId) && !traderName && !liveProfile.profile;
   const isTraderIdentityPending =
-    !isOwner &&
-    Boolean(traderId) &&
-    !traderName &&
-    !liveProfile.profile &&
-    liveProfile.isLoading;
+    isTraderIdentityUnresolved && !liveProfile.error;
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const viewedTraderAddress = isOwner
     ? undefined
@@ -1011,7 +1010,7 @@ const MyProfileView: React.FC = () => {
           <ProfileHeaderSkeleton />
           <StatsRowSkeleton />
         </Box>
-      ) : (
+      ) : isTraderIdentityUnresolved ? null : (
         <MyProfileHeader
           profile={profile}
           overlayedStats={stats}
@@ -1099,7 +1098,7 @@ const MyProfileView: React.FC = () => {
   );
 
   const renderActionsSection = (stats: OverlayedStats) => {
-    if (isTraderIdentityPending) {
+    if (isTraderIdentityUnresolved) {
       return null;
     }
     let actions = null;
@@ -1332,14 +1331,12 @@ const MyProfileView: React.FC = () => {
           title={
             isTraderIdentityPending ? (
               <Skeleton
-                hideChildren
-                autoPlay
+                width={112}
+                height={20}
                 className="rounded-md"
                 testID={MyProfileViewSelectorsIDs.HEADER_COMPACT_SKELETON}
-              >
-                <Text variant={TextVariant.BodyMd}>Loading trader</Text>
-              </Skeleton>
-            ) : displayProfile ? (
+              />
+            ) : displayProfile && !isTraderIdentityUnresolved ? (
               <TraderHeaderIdentity
                 traderName={displayProfile.displayName}
                 traderImageUrl={displayProfile.imageUrl}

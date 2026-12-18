@@ -1,6 +1,6 @@
 import '../../../../../tests/component-view/mocks';
 import type { TraderProfileResponse } from '@metamask/social-controllers';
-import { act, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../core/Engine';
 import { updateBgState } from '../../../../core/redux/slices/engine';
 import { renderMyProfileView } from '../../../../../tests/component-view/renderers/socialLeaderboard';
@@ -72,7 +72,7 @@ describeForPlatforms('MyProfileView verification', () => {
       following: [],
       traderFeedItems: [],
       openPositions: [],
-      fetchTraderProfile: () => pendingProfile,
+      fetchTraderProfile: async () => pendingProfile,
     });
     const { unmount } = renderMyProfileView({
       params: { traderId: 'trader-1', source: 'deep_link' },
@@ -85,6 +85,10 @@ describeForPlatforms('MyProfileView verification', () => {
         ).toBeOnTheScreen();
       });
       expect(screen.queryByText('trader-1')).not.toBeOnTheScreen();
+      expect(screen.queryByLabelText(/trader-1/u)).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId(MyProfileViewSelectorsIDs.HEADER_COMPACT_SKELETON),
+      ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(MyProfileViewSelectorsIDs.HEADER_COMPACT_IDENTITY),
       ).not.toBeOnTheScreen();
@@ -105,6 +109,83 @@ describeForPlatforms('MyProfileView verification', () => {
         screen.queryByTestId(MyProfileViewSelectorsIDs.LOADING_SKELETON),
       ).not.toBeOnTheScreen();
       expect(screen.queryByText('trader-1')).not.toBeOnTheScreen();
+    } finally {
+      unmount();
+    }
+  });
+
+  it('hides the raw profileId without a skeleton when a profile link fails, then shows the name after retry', async () => {
+    setupLeaderboardApiMock({
+      following: [],
+      traderFeedItems: [],
+      openPositions: [],
+      traderProfile: foreignTraderProfile,
+      traderProfileFailuresBeforeSuccess: 1,
+    });
+    const { unmount } = renderMyProfileView({
+      params: { traderId: 'trader-1', source: 'deep_link' },
+    });
+
+    try {
+      const retryButton = await screen.findByTestId(
+        MyProfileViewSelectorsIDs.POSITIONS_RETRY_BUTTON,
+      );
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.LOADING_SKELETON),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.HEADER_COMPACT_SKELETON),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.HEADER_COMPACT_IDENTITY),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.DISPLAY_NAME),
+      ).not.toBeOnTheScreen();
+      expect(screen.queryByText(/trader-1/u)).not.toBeOnTheScreen();
+      expect(screen.queryByLabelText(/trader-1/u)).not.toBeOnTheScreen();
+
+      fireEvent.press(retryButton);
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(MyProfileViewSelectorsIDs.DISPLAY_NAME),
+        ).toHaveTextContent('alpha.eth');
+      });
+      expect(screen.queryByText(/trader-1/u)).not.toBeOnTheScreen();
+    } finally {
+      unmount();
+    }
+  });
+
+  it('shows the route trader name without a skeleton while a named profile link loads', async () => {
+    setupLeaderboardApiMock({
+      following: [],
+      traderFeedItems: [],
+      openPositions: [],
+      fetchTraderProfile: async () =>
+        new Promise<TraderProfileResponse>(() => undefined),
+    });
+    const { unmount } = renderMyProfileView({
+      params: {
+        traderId: 'trader-1',
+        traderName: 'named.eth',
+        source: 'deep_link',
+      },
+    });
+
+    try {
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(MyProfileViewSelectorsIDs.DISPLAY_NAME),
+        ).toHaveTextContent('named.eth');
+      });
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.LOADING_SKELETON),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.HEADER_COMPACT_SKELETON),
+      ).not.toBeOnTheScreen();
     } finally {
       unmount();
     }
