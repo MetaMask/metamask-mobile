@@ -698,19 +698,26 @@ const VbaDetails = () => {
           }
           const destinationId = logAccountCreateFailure(error.result);
           if (!destinationId) {
-            consecutiveConflictRetriesRef.current += 1;
-            if (consecutiveConflictRetriesRef.current >= MAX_CONFLICT_RETRIES) {
-              pollingDoneRef.current = true;
-              navigateToVbaOnboardingDestination(
-                navigation,
-                ACCOUNT_CREATE_ERROR_DESTINATION.generic,
-                undefined,
-                getAccountCreateFailureLogFields(error.result),
-                sourceCurrency,
-              );
+            if (error.result.kind === 'http' && error.result.status === 409) {
+              consecutiveConflictRetriesRef.current += 1;
+              if (
+                consecutiveConflictRetriesRef.current >= MAX_CONFLICT_RETRIES
+              ) {
+                pollingDoneRef.current = true;
+                navigateToVbaOnboardingDestination(
+                  navigation,
+                  ACCOUNT_CREATE_ERROR_DESTINATION.generic,
+                  undefined,
+                  getAccountCreateFailureLogFields(error.result),
+                  sourceCurrency,
+                );
+              }
+            } else {
+              consecutiveConflictRetriesRef.current = 0;
             }
             return;
           }
+          consecutiveConflictRetriesRef.current = 0;
           pollingDoneRef.current = true;
           navigateToVbaOnboardingDestination(
             navigation,
@@ -721,6 +728,7 @@ const VbaDetails = () => {
           );
           return;
         }
+        consecutiveConflictRetriesRef.current = 0;
         if (!cancelled && accountKeyRef.current === requestKey) {
           setLoadError(true);
         }

@@ -1815,6 +1815,51 @@ describe('VbaDetails', () => {
     }
   });
 
+  it('resets the 409 conflict counter after a non-conflict transient failure', async () => {
+    jest.useFakeTimers();
+    try {
+      setAutoramps([]);
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
+      mockCreateAutoramp.mockRejectedValue({
+        httpStatus: 409,
+        traceId: 'conflict-trace',
+      });
+
+      renderWithProvider(<VbaDetails />);
+
+      await waitFor(() => {
+        expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
+      });
+      expect(mockNavigateToVbaOnboardingDestination).not.toHaveBeenCalled();
+
+      // Second tick hits a transient network error in refreshAutoramp, resetting
+      // the consecutive 409 counter.
+      setAutoramps([{ ...approvedAutoramp, status: 'Pending' }]);
+      mockRefreshAutoramp.mockRejectedValueOnce(new Error('network timeout'));
+      await act(async () => {
+        jest.advanceTimersByTime(10_000);
+      });
+      await waitFor(() => {
+        expect(mockRefreshAutoramp).toHaveBeenCalledTimes(1);
+      });
+
+      // Third tick hits a single 409 again — not consecutive, so it should not
+      // route to error yet.
+      setAutoramps([]);
+      await act(async () => {
+        jest.advanceTimersByTime(10_000);
+      });
+      await waitFor(() => {
+        expect(mockCreateAutoramp).toHaveBeenCalledTimes(2);
+      });
+      expect(mockNavigateToVbaOnboardingDestination).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('ignores cached deposit details when source currency is not resolved', () => {
     mockRegionOverride = 'ZZ';
     setAutoramps([approvedAutoramp]);
