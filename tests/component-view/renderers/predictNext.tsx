@@ -13,11 +13,15 @@ import {
 } from '../render';
 import { initialStatePredictNext } from '../presets/predictNext';
 import { initialStatePredict } from '../presets/predict';
+import type { StateFixtureBuilder } from '../stateFixture';
 import {
   BOTH_VENUES_PREDICT_CONFIG,
   predictVenueState,
 } from '../fixtures/predictNext';
-import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
+import type {
+  DeepPartial,
+  ProviderValues,
+} from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import Engine from '../../../app/core/Engine';
 import type { TransactionMeta } from '@metamask/transaction-controller';
@@ -39,6 +43,7 @@ import {
 } from '@react-navigation/native-stack';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { PredictRoot } from '../../../app/components/UI/PredictNext';
+import PredictUnavailableModal from '../../../app/components/UI/Predict/views/PredictUnavailableModal';
 import {
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
@@ -185,7 +190,7 @@ export interface PredictNextGeolocation {
 }
 
 const withGeolocation = (
-  fixture: ReturnType<typeof initialStatePredictNext>,
+  fixture: StateFixtureBuilder,
   geolocation: PredictNextGeolocation | undefined,
 ) =>
   geolocation
@@ -236,7 +241,9 @@ const PredictRootOrderFlowDestination = (): React.JSX.Element => (
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
   {
-    remoteFeatureFlags,
+    remoteFeatureFlags = {},
+    predictConfig,
+    venueState,
     queryClient,
     geolocation,
     // Order journeys need a signed-in account to quote and submit buys.
@@ -244,6 +251,8 @@ export const renderPredictOrderFlow = (
   }: {
     isSignedIn?: boolean;
     remoteFeatureFlags?: Record<string, unknown>;
+    predictConfig?: PredictConfig;
+    venueState?: Partial<PredictVenueControllerState>;
     /** A caller-owned client, for tests that seed or watch the cache. */
     queryClient?: QueryClient;
     geolocation?: PredictNextGeolocation;
@@ -255,14 +264,27 @@ export const renderPredictOrderFlow = (
     [{ name: Routes.PREDICT.ROOT, Component: PredictRootOrderFlowDestination }],
     {
       state: withGeolocation(
-        remoteFeatureFlags
-          ? initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags)
-          : initialStatePredictNext(),
+        initialStatePredictNext().withRemoteFeatureFlags({
+          ...remoteFeatureFlags,
+          ...(predictConfig ? { predictConfig } : {}),
+        }),
         geolocation,
       )
         .withOverrides({
           engine: {
-            backgroundState: { AuthenticationController: { isSignedIn } },
+            backgroundState: {
+              AuthenticationController: { isSignedIn },
+              ...(venueState
+                ? {
+                    PredictVenueController: {
+                      venueSelectionPreference: null,
+                      lastActiveVenue: null,
+                      sessionDefault: null,
+                      ...venueState,
+                    },
+                  }
+                : {}),
+            },
           },
         })
         .build(),
@@ -422,10 +444,12 @@ export const renderPredictEventScreen = (
     remoteFeatureFlags = {},
     privacyMode = false,
     queryClient,
+    theme,
   }: {
     remoteFeatureFlags?: Record<string, unknown>;
     privacyMode?: boolean;
     queryClient?: QueryClient;
+    theme?: ProviderValues['theme'];
   } = {},
 ) => {
   const showToast = jest.mocked(toast);
@@ -439,6 +463,7 @@ export const renderPredictEventScreen = (
       state: initialStatePredictNext(privacyMode)
         .withRemoteFeatureFlags(remoteFeatureFlags)
         .build(),
+      theme,
     },
     { ...initialParams },
     queryClient,
@@ -657,6 +682,10 @@ export interface RenderPredictRootOptions {
   entryParams?: Record<string, unknown>;
   /** Replaces the built state, for a remount over a previous render's store. */
   state?: DeepPartial<RootState>;
+  /** Where `GeolocationController` places the user. */
+  geolocation?: PredictNextGeolocation;
+  /** A caller-owned client, for tests that warm or read the cache. */
+  queryClient?: QueryClient;
 }
 
 /**
@@ -673,27 +702,33 @@ export const renderPredictRoot = ({
   isSignedIn,
   entryParams,
   state,
+  geolocation,
+  queryClient,
 }: RenderPredictRootOptions) => {
+  const fixture = withGeolocation(
+    initialStatePredict()
+      .withRemoteFeatureFlags({ ...remoteFeatureFlags, predictConfig })
+      .withOverrides({
+        engine: {
+          backgroundState: {
+            ...(isSignedIn !== undefined
+              ? { AuthenticationController: { isSignedIn } }
+              : {}),
+            PredictVenueController: {
+              venueSelectionPreference: null,
+              lastActiveVenue: null,
+              sessionDefault: null,
+              ...venueState,
+            },
+          },
+        },
+      } as DeepPartial<RootState>),
+    geolocation,
+  );
   const providerValues = {
     state:
       state ??
-      initialStatePredict()
-        .withRemoteFeatureFlags({ ...remoteFeatureFlags, predictConfig })
-        .withOverrides({
-          engine: {
-            backgroundState: {
-              ...(isSignedIn !== undefined
-                ? { AuthenticationController: { isSignedIn } }
-                : {}),
-              PredictVenueController: {
-                venueSelectionPreference: null,
-                lastActiveVenue: null,
-                sessionDefault: null,
-                ...venueState,
-              },
-            },
-          },
-        } as DeepPartial<RootState>)
+      fixture
         .withOverrides(
           readyKalshi ? homeKalshiAccountOverrides(readyKalshiAccount) : {},
         )
@@ -707,6 +742,8 @@ export const renderPredictRoot = ({
       PredictRoot,
       { name: Routes.PREDICT.ROOT },
       providerValues,
+      undefined,
+      queryClient,
     );
   }
   const EntryPoint = () => {
@@ -721,6 +758,86 @@ export const renderPredictRoot = ({
     { name: PREDICT_ENTRY_POINT_ROUTE },
     [{ name: Routes.PREDICT.ROOT, Component: PredictRoot }],
     providerValues,
+    undefined,
+    queryClient,
+  );
+};
+
+/** Mounted only while `Routes.PREDICT.MODALS.ROOT` is in the navigation stack. */
+export const PREDICT_MODALS_ROUTE_PROBE_TEST_ID =
+  'predict-modals-root-route-probe';
+
+const RegionBlockModalStack = (): React.JSX.Element => {
+  const ModalStack = createNativeStackNavigator();
+  return (
+    <>
+      <Text testID={PREDICT_MODALS_ROUTE_PROBE_TEST_ID} />
+      <ModalStack.Navigator>
+        <ModalStack.Screen
+          name={Routes.PREDICT.MODALS.UNAVAILABLE}
+          component={PredictUnavailableModal}
+        />
+      </ModalStack.Navigator>
+    </>
+  );
+};
+
+const PredictRootWithRegionBlock = (): React.JSX.Element => {
+  const navigation = useNavigation<AppNavigationProp>();
+  React.useEffect(() => {
+    navigation.navigate(Routes.PREDICT.MODALS.ROOT, {
+      screen: Routes.PREDICT.MODALS.UNAVAILABLE,
+    });
+  }, [navigation]);
+  return <PredictRoot />;
+};
+
+export interface RenderPredictRootWithRegionBlockOptions {
+  predictConfig: PredictConfig;
+  venueState?: Partial<PredictVenueControllerState>;
+  /** Params the Predict root route was opened with, such as a legacy link entry. */
+  rootParams?: Record<string, unknown>;
+}
+
+/**
+ * Mounts the real root `Predict` route in the legacy home with the legacy
+ * region-block sheet opened over it, as `PredictModals` does in the app.
+ */
+export const renderPredictRootWithRegionBlock = ({
+  predictConfig,
+  venueState = {},
+  rootParams,
+}: RenderPredictRootWithRegionBlockOptions): ReturnType<
+  typeof renderScreenWithRoutes
+> => {
+  const overrides: DeepPartial<RootState> = {
+    engine: {
+      backgroundState: {
+        PredictVenueController: {
+          venueSelectionPreference: null,
+          lastActiveVenue: null,
+          sessionDefault: null,
+          ...venueState,
+        },
+      },
+    },
+  };
+  const state = initialStatePredict()
+    .withRemoteFeatureFlags({ predictConfig })
+    .withOverrides(overrides)
+    .build();
+
+  return renderScreenWithRoutes(
+    PredictRootWithRegionBlock,
+    { name: Routes.PREDICT.ROOT },
+    [
+      {
+        name: Routes.PREDICT.MODALS.ROOT,
+        Component: RegionBlockModalStack,
+      },
+    ],
+    { state },
+    rootParams,
   );
 };
 

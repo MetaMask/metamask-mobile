@@ -24,7 +24,7 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       );
 
       const timer = new TimerHelper(
-        'Time since the user taps Money tab until content is visible',
+        'Money tap → Money home content',
         // Android base from the Oct 2026 Pixel 8 Pro baseline (max 6104ms).
         // iOS stays wide until an iOS baseline exists.
         { ios: 60_000, android: 15_600 },
@@ -32,7 +32,7 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       );
       // Report-only until a TestMu baseline exists.
       const activityTimer = new TimerHelper(
-        'Time since the user taps Money tab until activity content is visible',
+        'Money tap → Activity list',
         undefined,
         currentDeviceDetails.platform,
       );

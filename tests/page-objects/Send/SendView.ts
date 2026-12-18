@@ -209,7 +209,7 @@ class SendView {
     for (const digit of amount.split('')) {
       const keyName = digit === '.' ? 'keypad-key-dot' : `keypad-key-${digit}`;
       const el = isAndroid
-        ? Matchers.getElementByText(digit)
+        ? Matchers.getElementByID(keyName)
         : Matchers.getElementByNativeXPath(`//*[contains(@name,'${keyName}')]`);
       await Gestures.waitAndTap(el, {
         elemDescription: `Numpad digit ${digit}`,

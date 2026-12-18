@@ -303,6 +303,7 @@ export const buildPredictNextIntegrationHarness = (
       baseUrl: 'https://predict.example/',
       clientVersion: '1.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       fetch: fetchMock,
       getBearerToken: getBearerTokenMock,
       signRead: async ({ method, path, query }) => ({

@@ -277,6 +277,7 @@ export const PerpsAmountDisplaySelectorsIDs = {
   AMOUNT_ROW: 'perps-amount-display-amount-row',
   AMOUNT_LABEL: 'perps-amount-display-amount',
   AMOUNT_UNIT_LABEL: 'perps-amount-display-amount-unit',
+  SECONDARY_LABEL: 'perps-amount-display-secondary',
   MAX_LABEL: 'perps-amount-display-max',
   TOUCHABLE: 'perps-amount-display-touchable',
 };
@@ -526,6 +527,8 @@ export const PerpsMarketDetailsViewSelectorsIDs = {
   MARKET_HOURS_BOTTOM_SHEET_TOOLTIP:
     'perps-market-details-market-hours-bottom-sheet-tooltip',
   STOP_LOSS_PROMPT_BANNER: 'perps-market-details-stop-loss-prompt-banner',
+  OTHER_EXCHANGE_POSITION_BANNER:
+    'perps-market-details-other-exchange-position-banner',
   SERVICE_INTERRUPTION_BANNER:
     'perps-market-details-service-interruption-banner',
 };
@@ -554,6 +557,7 @@ export const PerpsProMarketViewSelectorsIDs = {
   MARKET_PRICE: 'perps-pro-market-price',
   MARKET_PRICE_CHANGE: 'perps-pro-market-price-change',
   CHART_PANEL: 'perps-pro-market-chart-panel',
+  CHART_EDGE_GUARD: 'perps-pro-market-chart-edge-guard',
   CHART_CONTENT: 'perps-pro-market-chart-content',
   CHART_OHLCV: 'perps-pro-market-chart-ohlcv',
   CHART_SKELETON: 'perps-pro-market-chart-skeleton',
@@ -851,6 +855,7 @@ export const PerpsProOrderFormSelectorsIDs = {
   SUMMARY: 'perps-pro-order-form-summary',
   SUMMARY_MARGIN: 'perps-pro-order-form-summary-margin',
   SUMMARY_LIQUIDATION: 'perps-pro-order-form-summary-liquidation',
+  SUMMARY_LIQUIDATION_VALUE: 'perps-pro-order-form-summary-liquidation-value',
   SUMMARY_SLIPPAGE: 'perps-pro-order-form-summary-slippage',
   SUMMARY_SLIPPAGE_BUTTON: 'perps-pro-order-form-summary-slippage-button',
   SUMMARY_FEES: 'perps-pro-order-form-summary-fees',
@@ -1090,6 +1095,16 @@ export const PerpsStopLossPromptSelectorsIDs = {
 } as const;
 
 // ========================================
+// PERPS OTHER EXCHANGE POSITION BANNER SELECTORS
+// ========================================
+
+export const PerpsOtherExchangePositionBannerSelectorsIDs = {
+  CONTAINER: 'perps-other-exchange-position-banner',
+  VIEW_POSITION: 'perps-other-exchange-position-banner-view-position',
+  CLOSE_BUTTON: 'perps-other-exchange-position-banner-close-button',
+} as const;
+
+// ========================================
 // PERPS GTM MODAL SELECTORS
 // ========================================
 
@@ -1245,6 +1260,7 @@ export const PerpsClosePositionBottomSheetSelectorsIDs = {
   ORDER_TYPE_MARKET: 'close-position-bottom-sheet-order-type-market',
   ORDER_TYPE_LIMIT: 'close-position-bottom-sheet-order-type-limit',
   LIMIT_PRICE_INPUT: 'close-position-bottom-sheet-limit-price-input',
+  LIMIT_PRICE_CURRENCY: 'close-position-bottom-sheet-limit-price-currency',
   LIMIT_PRICE_ROW: 'close-position-bottom-sheet-limit-price-row',
   LIMIT_PRICE_CURSOR: 'close-position-bottom-sheet-limit-price-cursor',
   LIMIT_PRESET_MID: 'close-position-bottom-sheet-limit-preset-mid',

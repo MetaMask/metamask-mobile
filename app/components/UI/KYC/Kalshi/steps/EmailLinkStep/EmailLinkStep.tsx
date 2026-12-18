@@ -23,6 +23,7 @@ import {
 import { errorMessage } from '../../hooks/useKalshiAction';
 import { useKalshiMfa, type KalshiMfaSession } from '../../hooks/useKalshiMfa';
 import {
+  flushKalshiState,
   KALSHI_VENDOR,
   logKalshiError,
   refreshKalshiStep,
@@ -40,6 +41,14 @@ import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 interface EmailLinkStepProps {
   mfaSession: KalshiMfaSession;
   onBack: () => void;
+  /** Runs once kyc-api took a code, or said the session moved on. */
+  onVerified?: () => void;
+  /**
+   * The user came back here from the vendor MFA code, so the email code has
+   * already been used. The page opens on the code boxes and sends nothing
+   * until the user asks, because a new code starts the link over.
+   */
+  reopened?: boolean;
 }
 
 interface SendOptions {
@@ -90,11 +99,16 @@ const showStartSessionErrorAlert = (
  * Kalshi. When Kalshi's binding changed during the link, the link starts
  * again with a new code, to this email or another one.
  */
-const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
+const EmailLinkStep = ({
+  mfaSession,
+  onBack,
+  onVerified,
+  reopened = false,
+}: EmailLinkStepProps) => {
   const { verify } = useKalshiMfa(mfaSession);
   const { VendorOnboardingController } = Engine.context;
   const [emailSent, setEmailSent] = useState(
-    () => getKalshiEmailCodeSentAt() !== undefined,
+    () => reopened || getKalshiEmailCodeSentAt() !== undefined,
   );
   const [editingEmail, setEditingEmail] = useState(false);
   const [codeEmail, setCodeEmail] = useState<string | undefined>(() =>
@@ -374,6 +388,8 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
           }),
         ),
       );
+      flushKalshiState();
+      onVerified?.();
       return undefined;
     } catch (caught) {
       const linkOutcome = getKalshiLinkOutcome(caught);

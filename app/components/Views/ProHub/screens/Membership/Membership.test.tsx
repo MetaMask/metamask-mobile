@@ -8,11 +8,11 @@ import {
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
   SUBSCRIPTION_STATUSES,
-  type PricingResponse,
   type Subscription,
 } from '@metamask/subscription-controller';
 import Membership from './Membership';
 import { MembershipTestIds } from './Membership.testIds';
+import { ResumeMembershipSheetTestIds } from '../../components/ResumeMembershipSheet';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../../reducers';
@@ -31,6 +31,11 @@ const BILLING_PORTAL_URL = 'https://billing.stripe.com/p/session/test';
 
 jest.mock('../../hooks/useProHubTotalEarnings', () => ({
   useProHubTotalEarnings: () => mockUseProHubTotalEarnings(),
+}));
+
+jest.mock('../../../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
+  __esModule: true,
+  default: () => ({ ratePercentFormatted: '7%' }),
 }));
 
 jest.mock('@react-navigation/native', () => {
@@ -105,35 +110,6 @@ const subscription: Subscription = {
   isEligibleForSupport: true,
 };
 
-const pricing: PricingResponse = {
-  products: [
-    {
-      name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
-      prices: [
-        {
-          interval: RECURRING_INTERVALS.month,
-          currency: 'usd',
-          unitAmount: 999,
-          unitDecimals: 2,
-          trialPeriodDays: 0,
-          minBillingCycles: 1,
-          minBillingCyclesForBalance: 1,
-        },
-        {
-          interval: RECURRING_INTERVALS.year,
-          currency: 'usd',
-          unitAmount: 9900,
-          unitDecimals: 2,
-          trialPeriodDays: 0,
-          minBillingCycles: 1,
-          minBillingCyclesForBalance: 1,
-        },
-      ],
-    },
-  ],
-  paymentMethods: [],
-};
-
 const createStoreState = (
   membershipSubscription: Subscription | null = subscription,
 ) =>
@@ -144,7 +120,6 @@ const createStoreState = (
           subscriptions:
             membershipSubscription === null ? [] : [membershipSubscription],
           trialedProducts: [],
-          pricing,
         },
       },
     },
@@ -227,6 +202,25 @@ describe('Membership', () => {
       expect(getByTestId(MembershipTestIds.STATS_SECTION)).toBeOnTheScreen();
     });
 
+    it('renders the status row as Active for an active plan', () => {
+      const { getByTestId } = renderMembership();
+
+      expect(getByTestId(MembershipTestIds.STATUS_ROW)).toHaveTextContent(
+        toRegex(strings('pro_hub.membership_status.active')),
+      );
+    });
+
+    it('renders the status row as Inactive for an inactive plan', () => {
+      const { getByTestId } = renderMembership({
+        ...subscription,
+        status: SUBSCRIPTION_STATUSES.unpaid,
+      });
+
+      expect(getByTestId(MembershipTestIds.STATUS_ROW)).toHaveTextContent(
+        toRegex(strings('pro_hub.membership_status.deactivated')),
+      );
+    });
+
     it('renders the annual plan from SubscriptionController state', () => {
       const { getByTestId } = renderMembership();
 
@@ -235,21 +229,15 @@ describe('Membership', () => {
       );
     });
 
-    it('hides the trial tag when the plan is not in a trial', () => {
-      const { queryByTestId } = renderMembership();
-
-      expect(queryByTestId(MembershipTestIds.TRIAL_TAG)).toBeNull();
-    });
-
-    it('renders the trial tag while the plan is in a trial', () => {
+    it('renders the trial label as the plan value while the plan is in a trial', () => {
       const { getByTestId } = renderMembership({
         ...subscription,
         status: SUBSCRIPTION_STATUSES.trialing,
         trialPeriodDays: 14,
       });
 
-      expect(getByTestId(MembershipTestIds.TRIAL_TAG)).toHaveTextContent(
-        strings('pro_subscription.plans.trial', { days: 14 }),
+      expect(getByTestId(MembershipTestIds.PLAN_ROW)).toHaveTextContent(
+        toRegex(strings('pro_subscription.plans.trial', { days: 14 })),
       );
     });
 
@@ -303,38 +291,12 @@ describe('Membership', () => {
       ).toBeOnTheScreen();
     });
 
-    it('renders the total row with original and discounted prices', () => {
+    it('renders the total row with only the plan price', () => {
       const { getByTestId } = renderMembership();
       const totalRow = getByTestId(MembershipTestIds.TOTAL_ROW);
 
       expect(totalRow).toHaveTextContent(
-        toRegex(formatSubscriptionFiat(119.88, 'usd')),
-      );
-      expect(totalRow).toHaveTextContent(
         toRegex(formatSubscriptionFiat(99, 'usd')),
-      );
-    });
-
-    it('labels the total for screen readers with the original and current price', () => {
-      const { getByLabelText } = renderMembership();
-
-      expect(
-        getByLabelText(
-          strings('pro_hub.membership.total_with_original_a11y', {
-            original: formatSubscriptionFiat(119.88, 'usd'),
-            total: formatSubscriptionFiat(99, 'usd'),
-          }),
-        ),
-      ).toBeOnTheScreen();
-    });
-
-    it('renders the savings tag on an annual plan', () => {
-      const { getByTestId } = renderMembership();
-
-      expect(getByTestId(MembershipTestIds.SAVINGS_TAG)).toHaveTextContent(
-        strings('pro_hub.membership.saved_per_year', {
-          amount: formatSubscriptionFiat(20.88, 'usd'),
-        }),
       );
     });
 
@@ -452,6 +414,22 @@ describe('Membership', () => {
 
       expect(getByTestId(MembershipTestIds.INVOICES_ROW)).toHaveTextContent(
         strings('pro_hub.membership.invoices'),
+      );
+    });
+
+    it('renders the withdraw from contract row with its description', () => {
+      const { getByTestId } = renderMembership();
+      const withdrawRow = getByTestId(
+        MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW,
+      );
+
+      expect(withdrawRow).toHaveTextContent(
+        toRegex(strings('pro_hub.membership.withdraw_from_contract')),
+      );
+      expect(withdrawRow).toHaveTextContent(
+        toRegex(
+          strings('pro_hub.membership.withdraw_from_contract_description'),
+        ),
       );
     });
 
@@ -853,6 +831,30 @@ describe('Membership', () => {
           },
         }),
       );
+    });
+
+    it('shows the resume confirmation sheet on success and closes it on Let’s go', async () => {
+      mockUnCancelSubscription.mockResolvedValueOnce(undefined);
+      const { getByTestId, queryByTestId } =
+        renderMembership(pendingCancellation);
+
+      expect(
+        queryByTestId(ResumeMembershipSheetTestIds.SHEET),
+      ).not.toBeOnTheScreen();
+
+      fireEvent.press(getByTestId(MembershipTestIds.RESUME_MEMBERSHIP_ROW));
+
+      await waitFor(() =>
+        expect(
+          getByTestId(ResumeMembershipSheetTestIds.TITLE),
+        ).toHaveTextContent(strings('pro_hub.membership.resume_sheet.title')),
+      );
+
+      fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
+
+      expect(
+        queryByTestId(ResumeMembershipSheetTestIds.SHEET),
+      ).not.toBeOnTheScreen();
     });
   });
 });
