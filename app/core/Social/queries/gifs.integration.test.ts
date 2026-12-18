@@ -1,6 +1,6 @@
 import { buildSocialIntegrationHarness } from '../../../../tests/integration/harnesses/social';
 import { CancelledError, InfiniteQueryObserver } from '@tanstack/react-query';
-import { resetSocialSession } from '../session';
+import { resetSocialSession } from '../session/lifecycle';
 import { createGifPageResponse, jsonResponse } from '../testUtils';
 import { cachePolicy } from './cachePolicy';
 import { gifPagesOptions } from './gifs';

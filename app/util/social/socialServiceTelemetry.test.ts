@@ -5,7 +5,7 @@ import {
   extractHttpStatus,
   reportSocialFailure,
   type SocialFailureContext,
-} from './requests';
+} from './socialServiceTelemetry';
 
 jest.mock('@sentry/react-native', () => ({
   addBreadcrumb: jest.fn(),

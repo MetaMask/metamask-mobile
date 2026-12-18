@@ -2,7 +2,7 @@ import type { CaipAssetType } from '@metamask/utils';
 import type { FeedItem } from '../types';
 import type { SocialFeedRealtimeScope } from '../realtime/SocialRealtime';
 import { createTraderFeedItem, createFeedActor } from '../testUtils';
-import { FEED_CAIP2_CHAINS } from './feedConstants';
+import { FEED_CAIP2_CHAINS } from '../domain/feedNetworks';
 const mockSpotFeedItem = (overrides: Partial<FeedItem> = {}) =>
   createTraderFeedItem({
     chain: 'ethereum',

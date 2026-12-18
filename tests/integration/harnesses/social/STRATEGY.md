@@ -5,8 +5,8 @@ production session, `SocialDataService` and Mobile `ReactQueryService`. The retu
 `wrapper` mounts hooks on the same `queryClient` used for imperative reads.
 Use `messenger.call` for commands or to exercise the registered service directly.
 Do not supply a UI `queryFn`: the action and arguments come from `queryKey`.
-Only Engine auth/keyring state, `fetchMock` and the Sentry `breadcrumb` sink
-are synthetic. Supply fresh responses via `jsonResponse` and the factories in
+Only Engine auth/keyring state and `fetchMock` are synthetic.
+Supply fresh responses via `jsonResponse` and the factories in
 `#app/core/Social/testUtils`; unconfigured requests never reach the network.
 
 Call `destroy()` after each test to clear the viewer, cache and HTTP spy.

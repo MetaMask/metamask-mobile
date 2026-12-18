@@ -1,11 +1,11 @@
-import { socialScopeKey, getSocialScope } from '../session';
-import { socialQuery } from './socialQuery';
+import { scopeKey, getSocialScope } from '../session/lifecycle';
+import { readQueryOptions } from './queryOptions';
 
 export const markerPrefix = (scope = getSocialScope()) =>
-  [...socialScopeKey(scope), 'markers'] as const;
+  [...scopeKey(scope), 'markers'] as const;
 
 export const supportedNetworksOptions = (scope = getSocialScope()) =>
-  socialQuery('fetchSupportedNetworks', scope);
+  readQueryOptions('fetchSupportedNetworks', scope);
 
 export const quoteTokensOptions = (scope = getSocialScope()) =>
-  socialQuery('fetchQuoteTokens', scope);
+  readQueryOptions('fetchQuoteTokens', scope);

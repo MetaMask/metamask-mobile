@@ -1,6 +1,6 @@
 import type { AuthorComment, FeedItem } from '../types';
 import type { SocialFeedEvent } from '../realtime/normalizeFeedEvent';
-import { FEED_PAGE_LIMIT } from './feedConstants';
+import { FEED_PAGE_LIMIT } from './feedPagination';
 
 /**
  * Most posts the realtime layer holds at once: socket-only rows in the list,

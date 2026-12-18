@@ -11,22 +11,18 @@ import type {
   SocialAppealResponse,
   UnblockProfileOptions,
 } from '../types';
-import {
-  socialScopeKey,
-  getSocialScope,
-  isSocialReady,
-  type SocialScope,
-} from '../session';
-import { assertCurrent } from './assertCurrent';
+import { scopeKey, getSocialScope, isSocialReady } from '../session/lifecycle';
+import { type SocialScope } from '../session/viewer';
+import { assertCurrentScope } from '../session/assertCurrentScope';
 import { cachePolicy } from './cachePolicy';
 import { feedPrefix, sharedPostOptions } from './feed';
-import { socialQuery, socialWritePolicy } from './socialQuery';
+import { readQueryOptions, writePolicy } from './queryOptions';
 
 export const moderationPrefix = (scope = getSocialScope()) =>
-  [...socialScopeKey(scope), 'moderation'] as const;
+  [...scopeKey(scope), 'moderation'] as const;
 
 export const moderationStatusOptions = (scope = getSocialScope()) =>
-  socialQuery('fetchModerationStatus', scope);
+  readQueryOptions('fetchModerationStatus', scope);
 
 export async function invalidateModerationStatus(
   client: QueryClient,
@@ -86,7 +82,7 @@ async function readBlockedIds(
   let cursor: string | null = null;
   for (let page = 0; page < 20; page++) {
     if (signal.aborted) throw new CancelledError();
-    assertCurrent(scope);
+    assertCurrentScope(scope);
     const params: FetchBlockedListOptions = cursor ? { cursor } : {};
     if (kind === 'profiles') {
       const result = await Engine.controllerMessenger.call(
@@ -196,11 +192,11 @@ export async function changeSocialBlock(
 
   const cache = client.getMutationCache();
   const mutation = cache.build(client, {
-    ...socialWritePolicy,
+    ...writePolicy,
     mutationKey,
     mutationFn: async () => {
       const { default: Engine } = await import('#app/core/Engine');
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       return blocking
         ? Engine.controllerMessenger.call(
             'SocialDataService:block',
@@ -246,7 +242,7 @@ export async function changeSocialBlock(
     feedPrefix(scope),
     commentId
       ? sharedPostOptions(commentId, scope).queryKey
-      : [...socialScopeKey(scope), 'sharedPost'],
+      : [...scopeKey(scope), 'sharedPost'],
   ];
   for (const key of keys) {
     client
@@ -269,11 +265,11 @@ export async function submitSocialAppeal(
 ): Promise<SocialAppealResponse> {
   const cache = client.getMutationCache();
   const mutation = cache.build(client, {
-    ...socialWritePolicy,
+    ...writePolicy,
     mutationKey: [...moderationPrefix(scope), 'appeal'],
     mutationFn: async () => {
       const { default: Engine } = await import('#app/core/Engine');
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       return Engine.controllerMessenger.call(
         'SocialDataService:submitSocialAppeal',
         scope,

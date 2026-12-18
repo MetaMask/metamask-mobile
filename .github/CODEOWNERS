@@ -367,6 +367,7 @@ app/components/UI/MarketInsights/                                    @MetaMask/s
 app/components/UI/WhatsHappening/                                    @MetaMask/social-ai
 app/components/Views/Homepage/Sections/TopTraders/                   @MetaMask/social-ai
 app/core/Social/                                                     @MetaMask/social-ai
+app/core/Social/**/*.test.*                                          @MetaMask/social-ai @MetaMask/qa
 app/core/Engine/controllers/ai-digest-controller-init*               @MetaMask/social-ai
 app/core/Engine/messengers/ai-digest-controller-messenger*           @MetaMask/social-ai
 app/core/DeeplinkManager/handlers/legacy/handleSocialLeaderboardUrl.ts    @MetaMask/social-ai

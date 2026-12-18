@@ -1,27 +1,20 @@
-import { useSyncExternalStore } from 'react';
-import { useIsFetching, type QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { selectPrimaryHdKeyringEntropySourceId } from '@metamask/keyring-controller';
 import { createDeferredPromise } from '@metamask/utils';
+import { SOCIAL_DATA_SERVICE_NAME } from '#app/constants/data-services';
 import type { EngineContext } from '#app/core/Engine';
-import { resolveSocialProfileId } from './resolveSocialProfileId';
 import { cleanupLegacySocialCaches } from './legacyCacheCleanup';
-import { SOCIAL_DATA_SERVICE_NAME } from '../queries/socialQuery';
-import { cachePolicy } from '../queries/cachePolicy';
-import { observeSocialQueries } from '../telemetry/queries';
+import { resolveSocialProfileId } from './resolveSocialProfileId';
+import type { SocialScope } from './viewer';
 
 const IDENTITY_TIMEOUT_MS = 15_000;
-
-export interface SocialScope {
-  readonly generation: number;
-  readonly profileId: string | null;
-  readonly ready: boolean;
-}
+const IDENTITY_GC_TIME_MS = 10 * 60_000;
 
 // Readiness pauses work, but does not partition a viewer's cached data.
-export const socialScopeKey = ({ generation, profileId }: SocialScope) =>
+export const scopeKey = ({ generation, profileId }: SocialScope) =>
   ['social', generation, profileId] as const;
 
-const socialQueries = {
+const viewerQueries = {
   predicate: ({ queryKey }: { queryKey: readonly unknown[] }): boolean =>
     queryKey[0] === 'social' ||
     (typeof queryKey[0] === 'string' &&
@@ -44,23 +37,17 @@ let unsubscribe: (() => void) | undefined;
 export const getSocialScope = (): SocialScope => scope;
 export const isSocialReady = (): boolean => scope.ready;
 
-function subscribe(listener: () => void): () => void {
+/** A captured scope is current only while its ready snapshot is active. */
+export const isCurrentScope = (captured: SocialScope): boolean =>
+  captured === scope && scope.ready;
+
+export function subscribeToScope(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-export function useSocialScope(): SocialScope {
-  return useSyncExternalStore(subscribe, getSocialScope);
-}
-
-export function useSocialReady(): boolean {
-  return useSyncExternalStore(subscribe, isSocialReady);
-}
-
-export function useSocialSessionPending(): boolean {
-  const key = socialScopeKey(useSocialScope());
-  return useIsFetching({ queryKey: [...key, 'identity'] }) > 0;
-}
+export const identityQueryKey = (viewer: SocialScope) =>
+  [...scopeKey(viewer), 'identity'] as const;
 
 export function onSocialSessionReset(handler: () => void): () => void {
   resetHandlers.add(handler);
@@ -74,7 +61,7 @@ function notify(): void {
 function cancelReads(): void {
   // TanStack aborts synchronously. Never defer removal across a new sign-in.
   controllers?.SocialDataService?.cancelReads().catch(() => undefined);
-  queryClient?.cancelQueries(socialQueries).catch(() => undefined);
+  queryClient?.cancelQueries(viewerQueries).catch(() => undefined);
 }
 
 /** Retire first: cancellation, lease disposal and removal can all run callbacks. */
@@ -91,7 +78,20 @@ export function resetSocialSession(): void {
       // A broken transport must not prevent other leases or data being cleared.
     }
   });
-  queryClient?.removeQueries(socialQueries);
+  queryClient?.removeQueries(viewerQueries);
+  notify();
+}
+
+// Lock clears keyrings. Wait for the primary identity without losing same-viewer data.
+function pauseViewer(isUnlocked: boolean): void {
+  if (!scope.ready && isUnlocked) {
+    return;
+  }
+  if (scope.ready) {
+    pausedViewer = scope;
+    scope = { ...scope, ready: false };
+  }
+  cancelReads();
   notify();
 }
 
@@ -124,16 +124,7 @@ function synchronize(): void {
   }
   signedIn = true;
   if (!id) {
-    // Lock clears keyrings, and recreating the same vault changes their IDs.
-    // Pause until the primary identity is known, preserving same-viewer data.
-    if (scope.ready || !keyring.isUnlocked) {
-      if (scope.ready) {
-        pausedViewer = scope;
-        scope = { ...scope, ready: false };
-      }
-      cancelReads();
-      notify();
-    }
+    pauseViewer(keyring.isUnlocked);
     return;
   }
   if (id !== scope.profileId || !scope.ready) {
@@ -168,8 +159,6 @@ export async function startSocialSession(): Promise<void> {
     resetSocialSession();
   }
   queryClient = service.queryClient;
-  const cache = queryClient?.getQueryCache?.();
-  const stopTelemetry = cache && observeSocialQueries(cache);
   controllers = context;
   controllerMessenger.subscribe(
     'AuthenticationController:stateChange',
@@ -177,7 +166,6 @@ export async function startSocialSession(): Promise<void> {
   );
   controllerMessenger.subscribe('KeyringController:stateChange', synchronize);
   unsubscribe = (): void => {
-    stopTelemetry?.();
     controllerMessenger.unsubscribe(
       'AuthenticationController:stateChange',
       synchronize,
@@ -250,8 +238,9 @@ export async function ensureSocialSession(): Promise<SocialScope> {
   }
   if (!scope.ready) {
     await queryClient.query({
-      ...cachePolicy.identity,
-      queryKey: [...socialScopeKey(startingScope), 'identity'],
+      staleTime: Infinity,
+      gcTime: IDENTITY_GC_TIME_MS,
+      queryKey: identityQueryKey(startingScope),
       retry: false,
       networkMode: 'always',
       queryFn: resolveIdentity,

@@ -1,3 +1,11 @@
+// Engine composition
+export { SocialDataService } from './SocialDataService';
+export type {
+  SocialDataServiceActions,
+  SocialDataServiceEvents,
+  SocialDataServiceMessenger,
+} from './SocialDataService';
+
 // Session
 export {
   ensureSocialSession,
@@ -6,11 +14,14 @@ export {
   onSocialSessionReset,
   resetSocialSession,
   startSocialSession,
+} from './session/lifecycle';
+export {
   useSocialReady,
   useSocialScope,
   useSocialSessionPending,
-} from './session';
-export type { SocialScope } from './session';
+} from './session/hooks';
+export type { SocialScope } from './session/viewer';
+export { resolveSocialProfileId } from './session/resolveSocialProfileId';
 export { getSocialProfileId } from './session/getSocialProfileId';
 
 // Errors and reporting
@@ -19,8 +30,6 @@ export {
   isSocialCancellation,
   isTraderDataUnavailable,
 } from './errors';
-export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
-export type { SocialFailureContext } from './telemetry/requests';
 
 // Profiles
 export type {
@@ -84,12 +93,12 @@ export {
 export type { FeedActorSummary, FeedItem, FeedResponse } from './types/feed';
 export {
   FEED_CAIP2_CHAINS,
-  FEED_PAGE_LIMIT,
   HYPERLIQUID_CAIP2_CHAIN_ID,
   HYPERLIQUID_CHAIN_NAME,
   chainNameToId,
   isSupportedChain,
-} from './queries/feedConstants';
+} from './domain/feedNetworks';
+export { FEED_PAGE_LIMIT } from './queries/feedPagination';
 export {
   toFeedAssetId,
   toSocialFeedItemMatcher,

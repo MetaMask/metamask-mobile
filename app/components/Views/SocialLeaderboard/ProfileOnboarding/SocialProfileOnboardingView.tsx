@@ -68,7 +68,8 @@ import {
   XAuthError,
   XAuthErrorType,
 } from '../../../../core/XAuthService';
-import { getSocialProfileId, reportSocialFailure } from '#app/core/Social';
+import { getSocialProfileId } from '#app/core/Social';
+import { reportSocialFailure } from '#app/util/social/socialServiceTelemetry';
 import { finishProfileOnboardingToSocialTab } from '../Onboarding/socialLeaderboardOnboardingNavigation';
 import MarketingMoment from '../../../UI/MarketingMoment';
 import MarketingMomentTitle from '../../../UI/MarketingMomentTitle';

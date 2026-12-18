@@ -18,7 +18,7 @@ import {
   HYPERLIQUID_CAIP2_CHAIN_ID,
   chainNameToId,
   HYPERLIQUID_CHAIN_NAME,
-} from './feedConstants';
+} from '../domain/feedNetworks';
 
 export type { FeedScope };
 

@@ -1,5 +1,5 @@
 import { SocialApiError } from '../errors';
-import { getSocialScope } from '../session';
+import { getSocialScope } from '../session/lifecycle';
 import type { SocialOgImageRequest } from '../types';
 
 export const createSocialOgImage = async (

@@ -1,7 +1,11 @@
 import { buildSocialIntegrationHarness } from '../../../../tests/integration/harnesses/social';
 import { createDeferredPromise } from '@metamask/utils';
 import { waitFor } from '@testing-library/react-native';
-import { socialScopeKey, getSocialScope, resetSocialSession } from '../session';
+import {
+  scopeKey,
+  getSocialScope,
+  resetSocialSession,
+} from '../session/lifecycle';
 import {
   blockedIds,
   blockListOptions,
@@ -156,11 +160,11 @@ describe('Viewer moderation through Mobile React Query', () => {
     const affected = [
       blockListOptions('profiles').queryKey,
       blockListOptions('comments').queryKey,
-      [...socialScopeKey(scope), 'feed', { scope: 'following' }],
-      [...socialScopeKey(scope), 'sharedPost', { commentId }],
+      [...scopeKey(scope), 'feed', { scope: 'following' }],
+      [...scopeKey(scope), 'sharedPost', { commentId }],
     ];
     const unaffected = [
-      [...socialScopeKey(scope), 'sharedPost', { commentId: 'other' }],
+      [...scopeKey(scope), 'sharedPost', { commentId: 'other' }],
       ['social', scope.generation, 'another-viewer', 'feed'],
     ];
     for (const key of [...affected, ...unaffected]) {
@@ -210,7 +214,7 @@ describe('Viewer moderation through Mobile React Query', () => {
   it('keeps posts suppressed until a successful unblock and invalidates shared posts', async () => {
     const { queryClient, fetchMock } = harness;
     const shared = [
-      ...socialScopeKey(getSocialScope()),
+      ...scopeKey(getSocialScope()),
       'sharedPost',
       { commentId: comment.id },
     ];

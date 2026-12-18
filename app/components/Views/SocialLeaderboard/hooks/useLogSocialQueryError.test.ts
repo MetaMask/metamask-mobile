@@ -2,7 +2,7 @@ import { HttpError } from '@metamask/controller-utils';
 import { addBreadcrumb } from '@sentry/react-native';
 import { renderHook } from '@testing-library/react-native';
 import Logger from '#app/util/Logger';
-import type { SocialFailureContext } from '#app/core/Social';
+import type { SocialFailureContext } from '#app/util/social/socialServiceTelemetry';
 import { useLogSocialQueryError } from './useLogSocialQueryError';
 
 jest.mock('@sentry/react-native', () => ({

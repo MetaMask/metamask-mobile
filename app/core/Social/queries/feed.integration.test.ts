@@ -1,5 +1,5 @@
 import { buildSocialIntegrationHarness } from '../../../../tests/integration/harnesses/social';
-import { resetSocialSession } from '../session';
+import { resetSocialSession } from '../session/lifecycle';
 import { createFeedItem, createFeedResponse, jsonResponse } from '../testUtils';
 import {
   sharedPostOptions,

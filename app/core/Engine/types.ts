@@ -567,7 +567,7 @@ import type {
   SocialDataService,
   SocialDataServiceActions,
   SocialDataServiceEvents,
-} from '#app/core/Social/SocialDataService';
+} from '#app/core/Social';
 import {
   ProfileController,
   ProfileService,

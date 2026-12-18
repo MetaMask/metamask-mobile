@@ -18,7 +18,10 @@ export async function setupSocialTestSession(
 ): Promise<void> {
   clearSocialTestSession();
   const [{ default: Engine }, { startSocialSession, resetSocialSession }] =
-    await Promise.all([import('#app/core/Engine'), import('../session')]);
+    await Promise.all([
+      import('#app/core/Engine'),
+      import('../session/lifecycle'),
+    ]);
   const { context, controllerMessenger } = Engine;
   const profile = { profileId, canonicalProfileId: profileId };
   const keyring = context?.KeyringController;
@@ -49,10 +52,14 @@ export async function setupSocialTestSession(
         },
       },
     },
-    controllerMessenger: Object.assign(
-      { subscribe: jest.fn(), unsubscribe: jest.fn() },
-      controllerMessenger,
-    ),
+    controllerMessenger: {
+      ...controllerMessenger,
+      subscribe:
+        controllerMessenger?.subscribe?.bind(controllerMessenger) ?? jest.fn(),
+      unsubscribe:
+        controllerMessenger?.unsubscribe?.bind(controllerMessenger) ??
+        jest.fn(),
+    },
   });
   let destroyService: (() => void) | undefined;
   restore = (): void => {

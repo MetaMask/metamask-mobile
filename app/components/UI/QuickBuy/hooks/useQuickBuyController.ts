@@ -113,11 +113,8 @@ import type { TransactionMeta } from '@metamask/transaction-controller';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../selectors/accountsController';
 import { selectSourceWalletAddress } from '../../../../selectors/bridge';
 import { isHardwareAccount } from '../../../../util/address';
-import {
-  reportSocialFailure,
-  postCopyTradeIntent,
-  type CopyTradeOrigin,
-} from '#app/core/Social';
+import { postCopyTradeIntent, type CopyTradeOrigin } from '#app/core/Social';
+import { reportSocialFailure } from '#app/util/social/socialServiceTelemetry';
 import {
   isSocialTradeSource,
   recordSocialTrade,

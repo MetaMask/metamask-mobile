@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from 'react';
 import {
   reportSocialFailure,
   type SocialFailureContext,
-} from '#app/core/Social';
+} from '#app/util/social/socialServiceTelemetry';
 
 // Multiple React Query observers receive the same error instance.
 const reportedQueryErrors = new WeakSet<object>();

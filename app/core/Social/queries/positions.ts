@@ -1,14 +1,14 @@
-import { getSocialScope } from '../session';
+import { getSocialScope } from '../session/lifecycle';
 import type { FetchOpenPositionForAssetOptions } from '../types';
-import { socialQuery } from './socialQuery';
+import { readQueryOptions } from './queryOptions';
 
 /** Keep the enriched wire result intact. Each observer selects its own projection. */
 export const positionByIdOptions = (
   positionId: string,
   scope = getSocialScope(),
-) => socialQuery('fetchPositionById', scope, { positionId });
+) => readQueryOptions('fetchPositionById', scope, { positionId });
 
 export const openPositionForAssetOptions = (
   params: FetchOpenPositionForAssetOptions,
   scope = getSocialScope(),
-) => socialQuery('fetchOpenPositionForAsset', scope, params);
+) => readQueryOptions('fetchOpenPositionForAsset', scope, params);

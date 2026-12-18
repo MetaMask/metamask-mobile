@@ -5,8 +5,8 @@ import {
   type CopyTradeIntent,
 } from '../domain/copyTradeIntent';
 import { isSocialCancellation } from '../errors';
-import { getSocialScope } from '../session';
-import { reportSocialFailure } from '../telemetry/requests';
+import { getSocialScope } from '../session/lifecycle';
+import { reportSocialFailure } from '#app/util/social/socialServiceTelemetry';
 
 export async function createCopyTradeIntent(
   intent: CopyTradeIntent,

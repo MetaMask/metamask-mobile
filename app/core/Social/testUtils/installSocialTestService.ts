@@ -12,7 +12,7 @@ import {
   SocialDataService,
   type SocialDataServiceMessenger,
 } from '../SocialDataService';
-import { getSocialScope } from '../session';
+import { getSocialScope } from '../session/lifecycle';
 
 /** Route just the Social namespace through a real service on the mocked Engine. */
 export function installSocialTestService(): () => void {

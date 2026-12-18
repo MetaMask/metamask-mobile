@@ -9,22 +9,24 @@ import {
   onlineManager,
   QueryObserver,
 } from '@tanstack/react-query';
-import { socialQuery, SOCIAL_DATA_SERVICE_NAME } from './socialQuery';
-import { createPosition } from '../testUtils';
-import { buildTestService, viewer } from '../testUtils/dataService';
+import { SOCIAL_DATA_SERVICE_NAME } from '#app/constants/data-services';
+import { readQueryOptions } from './queries/queryOptions';
+import { createPosition } from './testUtils';
+import { buildTestService, viewer } from './testUtils/dataService';
 
 const position = createPosition();
 const lookup = { positionId: position.positionId };
 
-describe('Social request policy', () => {
+describe('Social data service policy', () => {
   let service: ReturnType<typeof buildTestService>['service'];
   let request: ReturnType<typeof buildTestService>['request'];
   let getBearerToken: ReturnType<typeof buildTestService>['getBearerToken'];
-  const options = socialQuery('fetchPositionById', viewer, lookup);
+  const options = readQueryOptions('fetchPositionById', viewer, lookup);
   let queryClient: ReturnType<typeof createUIQueryClient>;
 
   beforeEach(() => {
     jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const harness = buildTestService();
     ({ service, request, getBearerToken } = harness);
     queryClient = createUIQueryClient(
@@ -172,15 +174,16 @@ describe('Social request policy', () => {
     );
   });
 
-  it('retries only the failed page and retains a separate cache entry per page', async () => {
+  it('retries only the failed page and refetches an earlier page on demand', async () => {
     const first = { items: [], pagination: { hasMore: true } };
     const second = { items: [], pagination: { hasMore: false } };
     request
       .mockResolvedValueOnce(new Response(JSON.stringify(first)))
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(second)));
+      .mockResolvedValueOnce(new Response(JSON.stringify(second)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(first)));
     const page = (number: number) =>
-      socialQuery('fetchTokenHoldersPage', viewer, {
+      readQueryOptions('fetchTokenHoldersPage', viewer, {
         assetId: 'chain/asset',
         page: number,
       });
@@ -190,10 +193,11 @@ describe('Social request policy', () => {
     await jest.advanceTimersByTimeAsync(1000);
 
     await expect(result).resolves.toEqual(second);
-    expect(queryClient.getQueryData(page(1).queryKey)).toEqual(first);
-    expect(request).toHaveBeenCalledTimes(3);
+    await expect(queryClient.query(page(1))).resolves.toEqual(first);
+    expect(request).toHaveBeenCalledTimes(4);
     expect(request.mock.calls[1][0]).toContain('page=2');
     expect(request.mock.calls[2][0]).toBe(request.mock.calls[1][0]);
+    expect(request.mock.calls[3][0]).toBe(request.mock.calls[0][0]);
   });
 
   it('fails an offline write immediately without replay on reconnect', async () => {

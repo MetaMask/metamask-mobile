@@ -58,6 +58,6 @@ export const createFeedResponse = ({
   items,
   pagination: pagination ?? {
     newerCursor: cursorFor(items[0]),
-    olderCursor: cursorFor(items[items.length - 1]),
+    olderCursor: cursorFor(items.at(-1)),
   },
 });

@@ -6,7 +6,8 @@ import {
 import type { Position } from '../types';
 import { cachePolicy } from '../queries/cachePolicy';
 import { positionByIdOptions } from '../queries/positions';
-import { socialScopeKey, getSocialScope, type SocialScope } from '../session';
+import { scopeKey, getSocialScope } from '../session/lifecycle';
+import { type SocialScope } from '../session/viewer';
 import { isPosition, type SocialPositionEvent } from './normalizeFeedEvent';
 import { acquireSocialRealtime } from './SocialRealtime';
 
@@ -25,7 +26,7 @@ export const livePositionOptions = (
 ): ReturnType<typeof queryOptions<LivePosition>> =>
   queryOptions<LivePosition>({
     ...cachePolicy.position,
-    queryKey: [...socialScopeKey(scope), 'livePosition', positionId],
+    queryKey: [...scopeKey(scope), 'livePosition', positionId],
     queryFn: skipToken,
   });
 

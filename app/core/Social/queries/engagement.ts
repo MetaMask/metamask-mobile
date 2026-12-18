@@ -15,16 +15,12 @@ import type {
   RemoveCommentReactionOptions,
   TranslateCommentOptions,
 } from '../types';
-import {
-  socialScopeKey,
-  getSocialScope,
-  isSocialReady,
-  type SocialScope,
-} from '../session';
-import { assertCurrent } from './assertCurrent';
+import { scopeKey, getSocialScope, isSocialReady } from '../session/lifecycle';
+import { type SocialScope } from '../session/viewer';
+import { assertCurrentScope } from '../session/assertCurrentScope';
 import { feedPrefix, sharedPostOptions } from './feed';
 import { invalidateModerationStatus } from './moderation';
-import { socialWritePolicy } from './socialQuery';
+import { writePolicy } from './queryOptions';
 
 type ReactionCount = Pick<CommentReaction, 'emotion' | 'count'>;
 
@@ -116,7 +112,7 @@ async function writeEngagement<TResult>(
   intent: string[],
   write: (messenger: RootExtendedMessenger) => Promise<TResult>,
 ): Promise<TResult> {
-  const mutationKey = [...socialScopeKey(scope), ...intent];
+  const mutationKey = [...scopeKey(scope), ...intent];
   if (
     !isSocialReady() ||
     scope !== getSocialScope() ||
@@ -126,11 +122,11 @@ async function writeEngagement<TResult>(
   }
   const cache = client.getMutationCache();
   const mutation = cache.build(client, {
-    ...socialWritePolicy,
+    ...writePolicy,
     mutationKey,
     mutationFn: async () => {
       const { default: Engine } = await import('#app/core/Engine');
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       return write(Engine.controllerMessenger);
     },
   });

@@ -1,6 +1,6 @@
 import { focusManager } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
-import { useSocialReady } from '../session';
+import { useSocialReady } from '../session/hooks';
 
 export * from './SocialRealtime';
 export * from './livePosition';

@@ -7,8 +7,8 @@ import {
   getSocialScope,
   isSocialReady,
   onSocialSessionReset,
-  type SocialScope,
-} from '../session';
+} from '../session/lifecycle';
+import { type SocialScope } from '../session/viewer';
 import {
   isFeedEvent,
   normalizeFeedEvent,

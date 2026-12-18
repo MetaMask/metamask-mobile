@@ -6,11 +6,12 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import type { Position, PositionsResponse } from '../types';
-import { getSocialScope, socialScopeKey } from '../session';
+import { getSocialScope, scopeKey } from '../session/lifecycle';
 import { resolveSocialProfileId } from '../session/resolveSocialProfileId';
-import { assertCurrent } from './assertCurrent';
+import { assertCurrentScope } from '../session/assertCurrentScope';
 import { cachePolicy } from './cachePolicy';
-import { socialQuery, socialQueryKey } from './socialQuery';
+import { readQueryOptions } from './queryOptions';
+import { readQueryKey } from './queryKeys';
 
 export function perpsShareProfileOptions(
   {
@@ -27,13 +28,13 @@ export function perpsShareProfileOptions(
   scope = getSocialScope(),
 ) {
   return queryOptions({
-    queryKey: [...socialScopeKey(scope), 'perpsShareProfile'] as const,
+    queryKey: [...scopeKey(scope), 'perpsShareProfile'] as const,
     ...cachePolicy.identity,
     retry: false,
     queryFn: async () => {
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       const profileId = resolveSocialProfileId(await getSessionProfile());
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       // An unavailable or changed session is not a cacheable "no profile".
       if (!profileId || profileId !== scope.profileId) {
         throw new CancelledError();
@@ -54,7 +55,7 @@ export function perpsShareProfileOptions(
 export const traderProfileOptions = (
   addressOrId: string,
   scope = getSocialScope(),
-) => socialQuery('fetchTraderProfile', scope, { addressOrId });
+) => readQueryOptions('fetchTraderProfile', scope, { addressOrId });
 
 export type TraderPositionsStatus = 'open' | 'closed';
 export type TraderPositionsInfiniteData = InfiniteData<
@@ -80,7 +81,7 @@ export function traderPositionsOptions(
   scope = getSocialScope(),
 ) {
   const { params, method } = positionsRequest(status, addressOrId);
-  return socialQuery(method, scope, { ...params, page: 1 });
+  return readQueryOptions(method, scope, { ...params, page: 1 });
 }
 
 export function paginatedTraderPositionsOptions(
@@ -90,12 +91,12 @@ export function paginatedTraderPositionsOptions(
 ) {
   const { family, params } = positionsRequest(status, addressOrId);
   return infiniteQueryOptions({
-    queryKey: [...socialScopeKey(scope), family, params, 'infinite'] as const,
+    queryKey: [...scopeKey(scope), family, params, 'infinite'] as const,
     ...cachePolicy[family],
     retry: false,
     queryFn: async ({ pageParam }) => {
       const { default: Engine } = await import('#app/core/Engine');
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       const input = { ...params, page: pageParam };
       return status === 'open'
         ? Engine.controllerMessenger.call(
@@ -161,8 +162,8 @@ export async function invalidateTraderPositions(
     (['open', 'closed'] as const).flatMap((status) => {
       const { method, family } = positionsRequest(status, addressOrId);
       return [
-        socialQueryKey(method, scope, { addressOrId }),
-        [...socialScopeKey(scope), family, { addressOrId }],
+        readQueryKey(method, scope, { addressOrId }),
+        [...scopeKey(scope), family, { addressOrId }],
       ].map(async (queryKey) =>
         client.invalidateQueries({ queryKey, refetchType: 'none' }),
       );

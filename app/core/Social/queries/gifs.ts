@@ -1,6 +1,6 @@
 import { infiniteQueryOptions } from '@tanstack/react-query';
-import { getSocialScope, socialScopeKey } from '../session';
-import { assertCurrent } from './assertCurrent';
+import { getSocialScope, scopeKey } from '../session/lifecycle';
+import { assertCurrentScope } from '../session/assertCurrentScope';
 import { cachePolicy } from './cachePolicy';
 
 /** Locale is the provider's normalized country code, not the UI language. */
@@ -18,13 +18,13 @@ export function gifPagesOptions(
     ...(q && { q }),
   };
   return infiniteQueryOptions({
-    queryKey: [...socialScopeKey(scope), 'gifs', 'infinite', params] as const,
+    queryKey: [...scopeKey(scope), 'gifs', 'infinite', params] as const,
     ...cachePolicy.gifs,
     retry: false,
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
       const { default: Engine } = await import('#app/core/Engine');
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       const input = { ...params, page: pageParam };
       return q
         ? Engine.controllerMessenger.call(
@@ -58,13 +58,7 @@ export function klipyGifPagesOptions<TPage extends { hasNext: boolean }>(
 ) {
   const search = query.trim();
   return infiniteQueryOptions({
-    queryKey: [
-      ...socialScopeKey(scope),
-      'klipy',
-      'gifs',
-      country,
-      search,
-    ] as const,
+    queryKey: [...scopeKey(scope), 'klipy', 'gifs', country, search] as const,
     ...cachePolicy.gifs,
     retry: false,
     initialPageParam: 1,

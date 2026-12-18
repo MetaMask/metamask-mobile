@@ -2,12 +2,8 @@ import { buildSocialIntegrationHarness } from '../../../../tests/integration/har
 import { createDeferredPromise } from '@metamask/utils';
 import { CancelledError, useQuery } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
-import {
-  getSocialScope,
-  resetSocialSession,
-  useSocialReady,
-  useSocialScope,
-} from '../session';
+import { getSocialScope, resetSocialSession } from '../session/lifecycle';
+import { useSocialReady, useSocialScope } from '../session/hooks';
 import { openPositionForAssetOptions, positionByIdOptions } from './positions';
 import { createPosition, jsonResponse } from '../testUtils';
 

@@ -2,7 +2,7 @@ import { buildSocialIntegrationHarness } from '../../../../tests/integration/har
 import { onlineManager } from '@tanstack/react-query';
 import { createDeferredPromise } from '@metamask/utils';
 import { waitFor } from '@testing-library/react-native';
-import { resetSocialSession } from '../session';
+import { resetSocialSession } from '../session/lifecycle';
 import { createCopyTradeIntentResponse, jsonResponse } from '../testUtils';
 import { createCopyTradeIntent } from './copyTradeIntent';
 import { createSocialOgImage } from './sharing';

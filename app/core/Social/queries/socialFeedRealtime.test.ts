@@ -1,7 +1,7 @@
 import type { AuthorComment, FeedItem as CoreFeedItem } from '../types';
 import type { SocialFeedEvent } from '../realtime/normalizeFeedEvent';
 import { createTraderFeedItem } from '../testUtils';
-import { FEED_PAGE_LIMIT } from './feedConstants';
+import { FEED_PAGE_LIMIT } from './feedPagination';
 import {
   SOCIAL_FEED_REALTIME_BUFFER_SIZE,
   foldRealtimeRows,

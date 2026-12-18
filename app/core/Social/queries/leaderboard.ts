@@ -1,8 +1,9 @@
 import { partialMatchKey, queryOptions } from '@tanstack/react-query';
 import { isTraderDataUnavailable } from '../errors';
-import { getSocialScope } from '../session';
+import { getSocialScope } from '../session/lifecycle';
 import type { FetchLeaderboardOptions } from '../types';
-import { socialQuery, socialQueryKey } from './socialQuery';
+import { readQueryOptions } from './queryOptions';
+import { readQueryKey } from './queryKeys';
 
 export const leaderboardOptions = (
   params: FetchLeaderboardOptions = {},
@@ -10,7 +11,7 @@ export const leaderboardOptions = (
   { keepPreviousRanking = false } = {},
 ) =>
   queryOptions({
-    ...socialQuery('fetchLeaderboard', scope, params),
+    ...readQueryOptions('fetchLeaderboard', scope, params),
     // A mounted observer can retain previous data even after removeQueries.
     placeholderData: (previous, previousQuery) =>
       keepPreviousRanking &&
@@ -18,7 +19,7 @@ export const leaderboardOptions = (
       previousQuery &&
       partialMatchKey(
         previousQuery.queryKey,
-        socialQueryKey('fetchLeaderboard', scope),
+        readQueryKey('fetchLeaderboard', scope),
       ) &&
       !isTraderDataUnavailable(previousQuery.state.error)
         ? previous

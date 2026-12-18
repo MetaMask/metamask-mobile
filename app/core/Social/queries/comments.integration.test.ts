@@ -2,7 +2,7 @@ import { buildSocialIntegrationHarness } from '../../../../tests/integration/har
 import { createDeferredPromise } from '@metamask/utils';
 import { onlineManager } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react-native';
-import { getSocialScope, resetSocialSession } from '../session';
+import { getSocialScope, resetSocialSession } from '../session/lifecycle';
 import {
   createModerationStatusResponse,
   createPendingSwapCommentResponse,

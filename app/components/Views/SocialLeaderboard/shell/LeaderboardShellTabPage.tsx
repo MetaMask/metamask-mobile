@@ -25,7 +25,7 @@ import { PullToRefresh } from '../../../../component-library/components-temp/Pul
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
-import { reportSocialFailure } from '#app/core/Social';
+import { reportSocialFailure } from '#app/util/social/socialServiceTelemetry';
 import {
   SocialLeaderboard,
   type SocialLeaderboardFilters,

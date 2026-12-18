@@ -18,13 +18,13 @@ import {
   type SocialPerformanceContext,
 } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import {
-  reportSocialFailure,
   invalidateFollowingFeed,
   useSocialReady,
   useSocialScope,
   type SocialFeedQuery,
   type SocialScope,
 } from '#app/core/Social';
+import { reportSocialFailure } from '#app/util/social/socialServiceTelemetry';
 import SocialFeed, {
   type SocialFeedProps,
 } from '../../../UI/SocialFeed/components/SocialFeed';

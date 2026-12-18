@@ -1,6 +1,8 @@
 import type { InfiniteData } from '@tanstack/react-query';
 import type { FeedItem, FeedResponse } from '../types';
 
+export const FEED_PAGE_LIMIT = 30;
+
 type Window = InfiniteData<FeedResponse, string | undefined>;
 
 export const feedItemTime = (item: FeedItem): number => {

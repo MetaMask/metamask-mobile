@@ -5,23 +5,20 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import type { FollowingResponse, TraderProfileResponse } from '../types';
-import {
-  socialScopeKey,
-  getSocialScope,
-  isSocialReady,
-  type SocialScope,
-} from '../session';
-import { assertCurrent } from './assertCurrent';
+import { scopeKey, getSocialScope, isSocialReady } from '../session/lifecycle';
+import { type SocialScope } from '../session/viewer';
+import { assertCurrentScope } from '../session/assertCurrentScope';
 import { followingFeedPrefixes } from './feed';
 import { traderProfileOptions } from './profiles';
 import { markerPrefix } from './rankings';
-import { socialQuery, socialQueryKey, socialWritePolicy } from './socialQuery';
+import { readQueryOptions, writePolicy } from './queryOptions';
+import { readQueryKey } from './queryKeys';
 
 export const followingKey = (scope = getSocialScope()) =>
-  socialQueryKey('fetchFollowing', scope);
+  readQueryKey('fetchFollowing', scope);
 
 export const followingOptions = (scope = getSocialScope()) =>
-  socialQuery('fetchFollowing', scope);
+  readQueryOptions('fetchFollowing', scope);
 
 export const followersOptions = (
   addressOrId?: string,
@@ -29,16 +26,16 @@ export const followersOptions = (
   scope = getSocialScope(),
 ) =>
   addressOrId
-    ? socialQuery('fetchFollowers', scope, {
+    ? readQueryOptions('fetchFollowers', scope, {
         addressOrId,
         ...(mutuals && { mutuals }),
       })
-    : socialQuery('fetchMyFollowers', scope);
+    : readQueryOptions('fetchMyFollowers', scope);
 
 export const traderFollowingOptions = (
   addressOrId: string,
   scope = getSocialScope(),
-) => socialQuery('fetchTraderFollowing', scope, { addressOrId });
+) => readQueryOptions('fetchTraderFollowing', scope, { addressOrId });
 
 /** A returned row proves membership. Only a complete page proves absence. */
 export function isFollowingComplete(data?: FollowingResponse): boolean {
@@ -53,7 +50,7 @@ export interface FollowIntent {
 }
 
 export const followMutationKey = (scope = getSocialScope()) =>
-  [...socialScopeKey(scope), 'changeFollow'] as const;
+  [...scopeKey(scope), 'changeFollow'] as const;
 
 export function isFollowPending(
   client: QueryClient,
@@ -74,7 +71,7 @@ function profileKeys(client: QueryClient, scope: SocialScope, id: string) {
   const canonical = traderProfileOptions(id, scope).queryKey;
   const aliases = client
     .getQueriesData<TraderProfileResponse>({
-      queryKey: socialQueryKey('fetchTraderProfile', scope),
+      queryKey: readQueryKey('fetchTraderProfile', scope),
     })
     .filter(
       ([key, data]) =>
@@ -95,17 +92,17 @@ export const followMutationOptions = (
   scope = getSocialScope(),
 ) =>
   mutationOptions({
-    ...socialWritePolicy,
+    ...writePolicy,
     mutationKey: followMutationKey(scope),
     async onMutate({ target, follow }: FollowIntent) {
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       const keys = profileKeys(client, scope, target);
       await Promise.all(
         [followingKey(scope), ...keys].map(async (queryKey) =>
           client.cancelQueries({ queryKey }),
         ),
       );
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       // Patch the shared response itself, never a screen-local count delta.
       return keys.map((queryKey) => {
         const before = client.getQueryData<TraderProfileResponse>(queryKey);
@@ -123,7 +120,7 @@ export const followMutationOptions = (
     },
     async mutationFn({ target, follow }: FollowIntent) {
       const { default: Engine } = await import('#app/core/Engine');
-      assertCurrent(scope);
+      assertCurrentScope(scope);
       const params = { targets: [target] };
       return follow
         ? Engine.controllerMessenger.call(
@@ -153,9 +150,9 @@ export const followMutationOptions = (
         listKey,
         ...profileKeys(client, scope, target),
         ...(scope.profileId ? profileKeys(client, scope, scope.profileId) : []),
-        socialQueryKey('fetchMyFollowers', scope),
-        socialQueryKey('fetchFollowers', scope),
-        socialQueryKey('fetchTraderFollowing', scope),
+        readQueryKey('fetchMyFollowers', scope),
+        readQueryKey('fetchFollowers', scope),
+        readQueryKey('fetchTraderFollowing', scope),
         ...followingFeedPrefixes(scope),
         markerPrefix(scope),
       ];

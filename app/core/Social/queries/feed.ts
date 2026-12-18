@@ -6,23 +6,25 @@ import {
 } from '@tanstack/react-query';
 import { SocialApiError, isTraderDataUnavailable } from '../errors';
 import type { FeedResponse } from '../types';
-import { socialScopeKey, getSocialScope, type SocialScope } from '../session';
+import { scopeKey, getSocialScope } from '../session/lifecycle';
+import { type SocialScope } from '../session/viewer';
 import { cachePolicy } from './cachePolicy';
-import { FEED_PAGE_LIMIT } from './feedConstants';
 import {
+  FEED_PAGE_LIMIT,
   getSocialFeedNextPageParam,
   getSocialFeedPreviousPageParam,
   reconcileFeedWindow,
 } from './feedPagination';
 import type { SocialFeedRequest } from './socialFeedSource';
 
-export * from './feedConstants';
+export * from '../domain/feedNetworks';
+export { FEED_PAGE_LIMIT } from './feedPagination';
 export * from './socialFeedSource';
 export * from './socialFeedRealtime';
 export { feedWindowContains } from './feedPagination';
 
 export const feedPrefix = (scope = getSocialScope()) =>
-  [...socialScopeKey(scope), 'feed'] as const;
+  [...scopeKey(scope), 'feed'] as const;
 
 export const buildSocialFeedQueryKey = (
   request: SocialFeedRequest,
@@ -58,7 +60,7 @@ export const sharedPostOptions = (
   scope = getSocialScope(),
 ) =>
   queryOptions({
-    queryKey: [...socialScopeKey(scope), 'sharedPost', { commentId }] as const,
+    queryKey: [...scopeKey(scope), 'sharedPost', { commentId }] as const,
     ...cachePolicy.sharedPost,
     retry: false,
     queryFn: async () => {
@@ -132,7 +134,7 @@ export function socialFeedOptions(
 ) {
   const queryKey = request
     ? buildSocialFeedQueryKey(request, limit, scope)
-    : ([...socialScopeKey(scope), 'idleFeed'] as const);
+    : ([...scopeKey(scope), 'idleFeed'] as const);
   const { maxPages, ...policy } = cachePolicy.feed;
   return {
     queryKey,

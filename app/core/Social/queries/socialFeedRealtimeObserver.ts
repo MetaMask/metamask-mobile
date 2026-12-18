@@ -1,7 +1,8 @@
 import { QueryObserver, type QueryClient } from '@tanstack/react-query';
 import type { FeedItem } from '../types';
 import type { SocialFeedEvent } from '../realtime/normalizeFeedEvent';
-import { socialScopeKey, type SocialScope } from '../session';
+import { scopeKey } from '../session/lifecycle';
+import { type SocialScope } from '../session/viewer';
 import { cachePolicy } from './cachePolicy';
 import type { FeedWindow } from './feed';
 import { feedWindowContains } from './feedPagination';
@@ -186,7 +187,7 @@ export function observeRealtimeFeed<
   const empty = initialState<Row>();
   const observer = stream
     ? new QueryObserver<State<Row>>(client, {
-        queryKey: [...socialScopeKey(scope), 'feedRealtime', stream],
+        queryKey: [...scopeKey(scope), 'feedRealtime', stream],
         ...cachePolicy.feed,
         enabled: false,
         structuralSharing: false,

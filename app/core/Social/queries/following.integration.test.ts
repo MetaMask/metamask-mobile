@@ -10,7 +10,11 @@ import {
   createTraderProfileResponse,
   jsonResponse,
 } from '../testUtils';
-import { socialScopeKey, getSocialScope, resetSocialSession } from '../session';
+import {
+  scopeKey,
+  getSocialScope,
+  resetSocialSession,
+} from '../session/lifecycle';
 import { traderProfileOptions } from './profiles';
 import {
   followMutationOptions,
@@ -58,23 +62,23 @@ describe('viewer-scoped follow writes', () => {
       followersOptions(target, true).queryKey,
       traderFollowingOptions(target).queryKey,
       [
-        ...socialScopeKey(scope),
+        ...scopeKey(scope),
         'feed',
         'fetchFeed',
         { scope: 'following', limit: 30 },
         'infinite',
       ],
       [
-        ...socialScopeKey(scope),
+        ...scopeKey(scope),
         'feed',
         'fetchFeed',
         { scope: 'following_v1', limit: 30 },
         'infinite',
       ],
-      [...socialScopeKey(scope), 'markers', 'asset'],
+      [...scopeKey(scope), 'markers', 'asset'],
     ];
     const unrelated = [
-      ...socialScopeKey(scope),
+      ...scopeKey(scope),
       'feed',
       'fetchFeed',
       { scope: 'trending' },

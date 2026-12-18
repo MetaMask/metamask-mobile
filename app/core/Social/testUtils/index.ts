@@ -7,7 +7,7 @@ export * from './moderation';
 export * from './positions';
 export * from './profiles';
 export * from './reference';
-export * from './session';
+export { clearSocialTestSession, setupSocialTestSession } from './session';
 export { SocialApiError, SocialHttpError } from '../errors';
 export type {
   FollowingResponse,
@@ -15,8 +15,8 @@ export type {
   SwapCommentResponse,
 } from '../types';
 export { cachePolicy } from '../queries/cachePolicy';
-export { FEED_CAIP2_CHAINS } from '../queries/feedConstants';
-export { getSocialScope, resetSocialSession } from '../session';
+export { FEED_CAIP2_CHAINS } from '../domain/feedNetworks';
+export { getSocialScope, resetSocialSession } from '../session/lifecycle';
 
 /** Install before setupSocialTestSession binds the service's Messenger actions. */
 export function spyOnCopyTradeIntent() {

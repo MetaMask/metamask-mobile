@@ -38,7 +38,8 @@ import {
   selectSourceWalletAddress,
 } from '../../../../selectors/bridge';
 import { getDecimalChainId } from '../../../../util/networks';
-import { reportSocialFailure, type CopyTradeOrigin } from '#app/core/Social';
+import { type CopyTradeOrigin } from '#app/core/Social';
+import { reportSocialFailure } from '#app/util/social/socialServiceTelemetry';
 import {
   QuickBuyEventProperties,
   buildQuickBuySharedAnalyticsProperties,

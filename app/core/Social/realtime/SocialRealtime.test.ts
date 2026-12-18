@@ -1,7 +1,7 @@
 import { createDeferredPromise } from '@metamask/utils';
 import { waitFor } from '@testing-library/react-native';
 import type { WebSocketSubscription } from '@metamask/core-backend';
-import { resetSocialSession } from '../session';
+import { resetSocialSession } from '../session/lifecycle';
 import {
   clearSocialTestSession,
   createFeedItem,

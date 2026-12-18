@@ -5,16 +5,16 @@ import {
 } from '@tanstack/react-query';
 import { SocialApiError, SocialHttpError } from '../errors';
 import type { CreateSwapCommentOptions, SwapCommentResponse } from '../types';
-import { getSocialScope, isSocialReady, socialScopeKey } from '../session';
+import { getSocialScope, isSocialReady, scopeKey } from '../session/lifecycle';
 import { cachePolicy } from './cachePolicy';
 import { feedPrefix } from './feed';
 import { invalidateModerationStatus } from './moderation';
-import { socialWritePolicy } from './socialQuery';
+import { writePolicy } from './queryOptions';
 
 /** Only local writes populate this cache. The feed owns the rendered card type. */
 export const pendingPostsOptions = <TCard>(scope = getSocialScope()) =>
   queryOptions<TCard[]>({
-    queryKey: [...socialScopeKey(scope), 'pendingPosts'],
+    queryKey: [...scopeKey(scope), 'pendingPosts'],
     queryFn: skipToken,
     ...cachePolicy.pendingPosts,
   });
@@ -33,8 +33,8 @@ export async function createSwapComment(
 ): Promise<SwapCommentResponse> {
   const cache = client.getMutationCache();
   const mutation = cache.build(client, {
-    ...socialWritePolicy,
-    mutationKey: [...socialScopeKey(scope), 'createSwapComment'],
+    ...writePolicy,
+    mutationKey: [...scopeKey(scope), 'createSwapComment'],
     mutationFn: async () => {
       const { default: Engine } = await import('#app/core/Engine');
       if (!isSocialReady() || getSocialScope() !== scope) {

@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, type InfiniteData } from '@tanstack/react-query';
 import type { LargestPositionsResponse } from '../types';
-import { socialScopeKey, getSocialScope } from '../session';
+import { scopeKey, getSocialScope } from '../session/lifecycle';
 import { cachePolicy } from './cachePolicy';
 import { markerPrefix } from './rankings';
 
@@ -33,12 +33,7 @@ function rankingPagination(cap: number) {
 
 export function tokenHoldersOptions(assetId: string, scope = getSocialScope()) {
   return infiniteQueryOptions({
-    queryKey: [
-      ...socialScopeKey(scope),
-      'holders',
-      assetId,
-      'infinite',
-    ] as const,
+    queryKey: [...scopeKey(scope), 'holders', assetId, 'infinite'] as const,
     ...cachePolicy.holders,
     retry: false,
     ...rankingPagination(cachePolicy.holders.maxPages),
