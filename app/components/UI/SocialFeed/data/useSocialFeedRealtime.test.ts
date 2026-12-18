@@ -5,13 +5,12 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import {
+  type acquireSocialRealtime,
   type AuthorComment,
   type FeedItem as CoreFeedItem,
   type FeedWindow,
   type SocialFeedEvent,
-  type SocialFeedEventListener,
   type SocialFeedRealtimeScope,
-  type SocialRealtimeCallbacks,
   type SocialScope,
   SOCIAL_FEED_REALTIME_BUFFER_SIZE,
 } from '#app/core/Social';
@@ -31,6 +30,8 @@ import {
 import React from 'react';
 import { useSocialFeedRealtime } from './useSocialFeedRealtime';
 
+type SocialRealtimeCallbacks = Parameters<typeof acquireSocialRealtime>[1];
+
 let client: QueryClient;
 const wrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(QueryClientProvider, { client }, children);
@@ -38,7 +39,11 @@ const wrapper = ({ children }: { children: React.ReactNode }) =>
 const mockAcquire = jest.fn();
 const mockRelease = jest.fn();
 let mockAvailable = true;
-let mockScope: SocialScope = ['social', 1, 'viewer'];
+let mockScope: SocialScope = {
+  generation: 1,
+  profileId: 'viewer',
+  ready: true,
+};
 
 jest.mock('#app/core/Social', () => ({
   ...jest.requireActual('#app/core/Social'),
@@ -52,6 +57,7 @@ jest.mock('#app/core/Social', () => ({
 interface HookProps {
   rows?: TraderFeedRow[];
   newest?: FeedWindow;
+  unavailable?: boolean;
   dataUpdatedAt?: number;
   realtimeScope?: SocialFeedRealtimeScope | null;
   active?: boolean;
@@ -104,7 +110,7 @@ const buildCall = (uid: string): AuthorComment => ({
 });
 
 describe('useSocialFeedRealtime', () => {
-  let listener: SocialFeedEventListener | undefined;
+  let listener: SocialRealtimeCallbacks['onEvent'];
   let reconnectListener: (() => void) | undefined;
   let refresh: jest.Mock<Promise<void>, []>;
 
@@ -113,6 +119,7 @@ describe('useSocialFeedRealtime', () => {
       ({
         rows = NO_ROWS,
         newest,
+        unavailable,
         dataUpdatedAt,
         realtimeScope = 'all',
         active = true,
@@ -124,7 +131,7 @@ describe('useSocialFeedRealtime', () => {
         streamKey,
       }: HookProps) =>
         useSocialFeedRealtime(
-          { rows, newest, dataUpdatedAt, refresh },
+          { rows, newest, unavailable, dataUpdatedAt, refresh },
           {
             realtimeScope,
             active,
@@ -160,7 +167,7 @@ describe('useSocialFeedRealtime', () => {
     client = new QueryClient();
     jest.clearAllMocks();
     mockAvailable = true;
-    mockScope = ['social', 1, 'viewer'];
+    mockScope = { generation: 1, profileId: 'viewer', ready: true };
     listener = undefined;
     reconnectListener = undefined;
     refresh = jest.fn().mockResolvedValue(undefined);
@@ -240,6 +247,19 @@ describe('useSocialFeedRealtime', () => {
     expect(positionIds(result.current?.posts ?? [])).toEqual(['held']);
   });
 
+  it('clears visible and held events when the HTTP feed becomes unavailable', () => {
+    const { result, rerender } = renderRealtime();
+    emit(buildEvent('visible'));
+    rerender({ paused: true });
+    emit(buildEvent('held'));
+
+    rerender({ paused: true, unavailable: true });
+
+    expect(result.current?.posts).toEqual([]);
+    expect(result.current?.realtime.pendingNewCount).toBe(0);
+    expect(result.current?.realtime.hasPendingUpdate('held')).toBe(false);
+  });
+
   it('removes missing rows only inside a newly reconciled HTTP window', () => {
     const rowAt = (second: number) =>
       buildRow({
@@ -303,7 +323,9 @@ describe('useSocialFeedRealtime', () => {
 
   it('keeps newer eligible revisions during catch-up without marking HTTP fresh', () => {
     const key = [
-      ...mockScope,
+      'social',
+      mockScope.generation,
+      mockScope.profileId,
       'feed',
       'fetchFeed',
       { scope: 'all' },
@@ -343,7 +365,7 @@ describe('useSocialFeedRealtime', () => {
     const { result, rerender } = renderRealtime();
     emit(buildEvent('old-session'));
 
-    mockScope = ['social', 2, 'viewer'];
+    mockScope = { generation: 2, profileId: 'viewer', ready: true };
     rerender({});
 
     expect(result.current?.posts).toEqual([]);
@@ -910,6 +932,33 @@ describe('useSocialFeedRealtime', () => {
 
     expect(positionIds(result.current?.posts ?? [])).toEqual(['pos-a']);
     expect(result.current?.posts[0]?.realtimeEventId).toBeUndefined();
+  });
+
+  it('keeps live reaction counts when pagination leaves HTTP engagement unchanged', () => {
+    const authorComment = buildCall('call-a');
+    const first = buildRow({ positionId: 'pos-a', revision: 1, authorComment });
+    const { result, rerender } = renderRealtime({ rows: [first] });
+    emit(
+      buildEvent('pos-a', {
+        revision: 2,
+        data: {
+          authorComment: {
+            ...authorComment,
+            engagement: {
+              reactions: [{ emotion: '👍', count: 4, profiles: [] }],
+              userReaction: null,
+            },
+          },
+        },
+      }),
+    );
+
+    rerender({ rows: [first, buildRow({ positionId: 'pos-b' })] });
+
+    expect(
+      result.current?.posts.find((post) => post.commentId === 'call-a')
+        ?.reactions,
+    ).toEqual([{ emotion: '👍', count: 4 }]);
   });
 
   it('clears the rest authorComment when a realtime update carries a null authorComment', () => {

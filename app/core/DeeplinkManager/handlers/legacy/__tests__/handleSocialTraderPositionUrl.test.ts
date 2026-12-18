@@ -467,7 +467,9 @@ describe('handleSocialTraderPositionUrl', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
     expect(mockInvalidateQueries).toHaveBeenNthCalledWith(1, {
       queryKey: [
-        ...getSocialScope(),
+        'social',
+        getSocialScope().generation,
+        getSocialScope().profileId,
         'openPositions',
         { addressOrId: 'trader-1' },
       ],
@@ -475,7 +477,9 @@ describe('handleSocialTraderPositionUrl', () => {
     });
     expect(mockInvalidateQueries).toHaveBeenNthCalledWith(2, {
       queryKey: [
-        ...getSocialScope(),
+        'social',
+        getSocialScope().generation,
+        getSocialScope().profileId,
         'closedPositions',
         { addressOrId: 'trader-1' },
       ],

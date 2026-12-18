@@ -124,7 +124,7 @@ describe('useFollowingTokenCandleAvatarMarkers', () => {
     expect(mockUseFollowingTokenPositions).toHaveBeenCalledWith(ETH_ASSET, {
       enabled: true,
       canFetch: true,
-      maxPages: 25,
+      maxPages: undefined,
     });
     expect(mockUseResolvedAvatarMarkers).toHaveBeenCalledWith(
       expect.any(Array),

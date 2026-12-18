@@ -1,7 +1,7 @@
 import { infiniteQueryOptions, type InfiniteData } from '@tanstack/react-query';
 import type { LargestPositionsResponse } from '../client/endpoints';
 import { SocialApiError } from '../client/SocialApiError';
-import { getSocialScope, isSocialReady } from '../session';
+import { socialScopeKey, getSocialScope, isSocialReady } from '../session';
 import { socialApiClient } from '../client/instance';
 import { cachePolicy } from './cachePolicy';
 import { markerPrefix } from './rankings';
@@ -36,12 +36,17 @@ function rankingPagination(cap: number) {
 
 export function tokenHoldersOptions(assetId: string, scope = getSocialScope()) {
   return infiniteQueryOptions({
-    queryKey: [...scope, 'holders', assetId, 'infinite'] as const,
+    queryKey: [
+      ...socialScopeKey(scope),
+      'holders',
+      assetId,
+      'infinite',
+    ] as const,
     ...cachePolicy.holders,
     ...socialRequestPolicy,
     ...rankingPagination(cachePolicy.holders.maxPages),
     queryFn: async ({ pageParam, signal }) => {
-      const anonymous = scope[2] === null;
+      const anonymous = scope.profileId === null;
       if (scope !== getSocialScope() || (!anonymous && !isSocialReady())) {
         throw new SocialApiError('auth', false, Date.now());
       }

@@ -1,27 +1,23 @@
 import {
-  type AuthorComment,
   type SocialFeedEvent,
   type PendingRealtimeEvent,
   mergeRealtimeFeedItem,
   isNewerThanServer,
-  shouldDeferPendingNewRow,
 } from '#app/core/Social';
 import type { SocialV1FeedPost, TraderFeedRow } from '../types';
 import { getFeedItemId } from '../utils/feedItemId';
 import { mapFeedItem } from '../utils/mapFeedItem';
 import { toSocialFeedPosts } from '../utils/toSocialFeedPosts';
+
+/** Automatic reveals advance at most this many rows per scroll adjustment. */
+export const SOCIAL_FEED_REVEAL_BATCH_SIZE = 2;
+
 export interface SocialFeedRow extends TraderFeedRow {
   stableId: string;
   sortTimestamp: number;
   realtimeEventId?: string;
   feedItemId: string;
   revision?: number;
-  /**
-   * The HTTP engagement this row last reconciled with. A fold takes the
-   * server's engagement again only once this reference changes, so loading
-   * another page or patching another post keeps the live socket counts.
-   */
-  serverEngagement?: AuthorComment['engagement'];
 }
 
 /** The id realtime revisions of this row carry. */
@@ -90,7 +86,6 @@ export const applyRealtimeEventToRow = (
         : undefined,
     feedItemId: event.feedItemId,
     revision: event.revision,
-    serverEngagement: row?.core.authorComment?.engagement,
   };
 };
 
@@ -123,7 +118,7 @@ export const mergeRealtimeRows = ({
   serverRows.forEach((row) => {
     const feedItemId = getRowFeedItemId(row);
     serverById.set(feedItemId, row);
-    if (shouldDeferPendingNewRow(pending.get(feedItemId))) {
+    if (pending.get(feedItemId)?.isNew) {
       return;
     }
     const revised = revisedRows.get(feedItemId);
