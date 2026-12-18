@@ -6,7 +6,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { PackOddsContent } from '#app/features/Collectibles/components/PackOddsContent';
+import { PackOddsContent } from '#app/features/Collectibles/components/packs/PackOddsContent';
 import {
   Sheet,
   type SheetRef,

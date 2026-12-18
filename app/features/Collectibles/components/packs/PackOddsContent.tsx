@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, KeyValueRow, Text } from '@metamask/design-system-react-native';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { gaugeRatioThresholds } from '#app/features/Collectibles/Collectibles.constants';
 import { FlameCounter } from '#app/features/Collectibles/components/FlameCounter';
