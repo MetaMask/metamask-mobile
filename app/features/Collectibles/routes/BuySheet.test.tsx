@@ -29,12 +29,7 @@ jest.mock('../hooks/useBuyPacks', () => ({
 }));
 
 jest.mock('../providers/pack-partner/hooks/useUsdcBalance', () => ({
-  useUsdcBalance: () => ({
-    status: 'ready',
-    baseUnits: 10_000_000_000n,
-    formatted: '10000.00',
-    refresh: jest.fn(),
-  }),
+  useUsdcBalance: () => ({ status: 'loading', refresh: jest.fn() }),
 }));
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({

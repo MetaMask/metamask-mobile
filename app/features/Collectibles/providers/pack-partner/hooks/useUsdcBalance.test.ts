@@ -1,8 +1,9 @@
 import { act, waitFor } from '@testing-library/react-native';
 import { createDeferredPromise } from '@metamask/utils';
+import { __setMockNetInfo } from '../../../../../__mocks__/@react-native-community/netinfo';
 import { SolScope } from '@metamask/keyring-api';
 import Logger from '../../../../../util/Logger';
-import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
+import { selectPackPartnerInternalAccount } from '../selectors/account';
 import { MOCK_INTERNAL_ACCOUNT } from '../../../testUtils/packPartnerFixtures';
 import {
   createTestState,
@@ -17,11 +18,6 @@ import {
 import { readUsdcBalance } from '../services/usdcBalance';
 import { useUsdcBalance } from './useUsdcBalance';
 
-let mockNetworkTier: 'NONE' | 'WIFI' = 'WIFI';
-
-jest.mock('../../../../../hooks/useNetworkTier', () => ({
-  useNetworkTier: () => mockNetworkTier,
-}));
 jest.mock('../../../../../util/Logger', () => ({
   __esModule: true,
   default: { log: jest.fn(), error: jest.fn() },
@@ -29,34 +25,18 @@ jest.mock('../../../../../util/Logger', () => ({
 jest.mock('../services/usdcBalance', () => ({
   readUsdcBalance: jest.fn(),
 }));
-jest.mock('../../../../../selectors/multichainAccounts/accounts', () => ({
-  ...jest.requireActual('../../../../../selectors/multichainAccounts/accounts'),
-  selectSelectedInternalAccountByScope: jest.fn(),
-}));
+jest.mock('../selectors/account');
 
-jest.mock(
-  '../../../hooks/collectibles-api/useCollectiblesQueryOptions',
-  () => ({
-    useCollectiblesQueryOptions: (enabled: boolean) => ({
-      enabled,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-    }),
-  }),
-);
-
-const mockReadUsdcBalance = jest.mocked(readUsdcBalance);
-const accountByScope = jest.fn();
+const read = jest.mocked(readUsdcBalance);
+const account = jest.mocked(selectPackPartnerInternalAccount);
+const renderBalance = () =>
+  renderHookWithQueryClient(() => useUsdcBalance(MAINNET_ASSET));
 
 describe('useUsdcBalance', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockNetworkTier = 'WIFI';
-    mockReadUsdcBalance.mockReset().mockResolvedValue(12_500_000n);
-    jest
-      .mocked(selectSelectedInternalAccountByScope)
-      .mockReturnValue(accountByScope);
-    accountByScope.mockReturnValue(MOCK_INTERNAL_ACCOUNT);
+    read.mockResolvedValue(12_500_000n);
+    account.mockReturnValue(MOCK_INTERNAL_ACCOUNT);
   });
 
   it.each([
@@ -68,7 +48,8 @@ describe('useUsdcBalance', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.baseUnits).toBe(12_500_000n);
     expect(result.current.formatted).toBe('12.50');
-    expect(mockReadUsdcBalance).toHaveBeenCalledWith(
+    expect(account).toHaveBeenCalledWith(expect.anything(), scope);
+    expect(read).toHaveBeenCalledWith(
       MOCK_INTERNAL_ACCOUNT.address,
       scope,
       mint,
@@ -77,11 +58,9 @@ describe('useUsdcBalance', () => {
 
   it('shows loading without inventing a zero balance', async () => {
     const pending = createDeferredPromise<bigint>();
-    mockReadUsdcBalance.mockReturnValue(pending.promise);
+    read.mockReturnValue(pending.promise);
 
-    const { result } = renderHookWithQueryClient(() =>
-      useUsdcBalance(MAINNET_ASSET),
-    );
+    const { result } = renderBalance();
 
     expect(result.current.status).toBe('loading');
     expect(result.current.baseUnits).toBeUndefined();
@@ -95,7 +74,7 @@ describe('useUsdcBalance', () => {
     if (!assets) throw new Error('Missing test AssetsController');
     assets.assetPreferences = { [MAINNET_ASSET]: { hidden: true } };
     assets.assetsBalance = {};
-    mockReadUsdcBalance.mockResolvedValue(30_000_000n);
+    read.mockResolvedValue(30_000_000n);
 
     const { result } = renderHookWithQueryClient(
       () => useUsdcBalance(MAINNET_ASSET),
@@ -103,21 +82,6 @@ describe('useUsdcBalance', () => {
     );
 
     await waitFor(() => expect(result.current.baseUnits).toBe(30_000_000n));
-  });
-
-  it('returns an explicitly confirmed zero balance as ready', async () => {
-    mockReadUsdcBalance.mockResolvedValue(0n);
-    const { result } = renderHookWithQueryClient(() =>
-      useUsdcBalance(MAINNET_ASSET),
-    );
-    await waitFor(() => expect(result.current.status).toBe('ready'));
-
-    await act(async () => {
-      await expect(result.current.refresh()).resolves.toEqual({
-        status: 'ready',
-        baseUnits: 0n,
-      });
-    });
   });
 
   it('rechecks the same asset when returning from funding', async () => {
@@ -129,38 +93,34 @@ describe('useUsdcBalance', () => {
     funding = true;
     rerender(undefined);
     expect(result.current.status).toBe('unavailable');
-    mockReadUsdcBalance.mockResolvedValue(50_000_000n);
+    read.mockResolvedValue(50_000_000n);
     funding = false;
     rerender(undefined);
     await waitFor(() => expect(result.current.baseUnits).toBe(50_000_000n));
-    expect(mockReadUsdcBalance).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it('returns a fresh balance on refresh instead of stale data', async () => {
-    const { result } = renderHookWithQueryClient(() =>
-      useUsdcBalance(MAINNET_ASSET),
-    );
-    await waitFor(() => expect(result.current.baseUnits).toBe(12_500_000n));
-    mockReadUsdcBalance.mockResolvedValue(50_123_456n);
+  it.each([0n, 50_123_456n])(
+    'refreshes a previous balance to %s',
+    async (baseUnits) => {
+      const { result } = renderBalance();
+      await waitFor(() => expect(result.current.baseUnits).toBe(12_500_000n));
+      read.mockResolvedValue(baseUnits);
 
-    await act(async () => {
-      await expect(result.current.refresh()).resolves.toEqual({
-        status: 'ready',
-        baseUnits: 50_123_456n,
+      await act(async () => {
+        await expect(result.current.refresh()).resolves.toEqual({
+          status: 'ready',
+          baseUnits,
+        });
       });
-    });
-
-    await waitFor(() => expect(result.current.baseUnits).toBe(50_123_456n));
-  });
+      await waitFor(() => expect(result.current.baseUnits).toBe(baseUnits));
+    },
+  );
 
   it('marks refresh unavailable on failure and logs a sanitized breadcrumb', async () => {
-    const { result } = renderHookWithQueryClient(() =>
-      useUsdcBalance(MAINNET_ASSET),
-    );
+    const { result } = renderBalance();
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    mockReadUsdcBalance.mockRejectedValue(
-      new TypeError('Network request failed'),
-    );
+    read.mockRejectedValue(new TypeError('Network request failed'));
 
     await act(async () => {
       await expect(result.current.refresh()).resolves.toEqual({
@@ -170,7 +130,7 @@ describe('useUsdcBalance', () => {
 
     await waitFor(() => expect(result.current.status).toBe('unavailable'));
     expect(result.current.baseUnits).toBe(12_500_000n);
-    expect(mockReadUsdcBalance).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(2);
     expect(Logger.log).toHaveBeenCalledWith(
       'PackPartner: USDC balance refresh failed',
       expect.objectContaining({ code: 'NETWORK_ERROR' }),
@@ -179,11 +139,9 @@ describe('useUsdcBalance', () => {
   });
 
   it('does not query while offline', async () => {
-    mockNetworkTier = 'NONE';
+    __setMockNetInfo({ type: 'none', isInternetReachable: false });
 
-    const { result } = renderHookWithQueryClient(() =>
-      useUsdcBalance(MAINNET_ASSET),
-    );
+    const { result } = renderBalance();
     await act(async () => {
       await expect(result.current.refresh()).resolves.toEqual({
         status: 'unavailable',
@@ -191,31 +149,18 @@ describe('useUsdcBalance', () => {
     });
 
     expect(result.current.status).toBe('unavailable');
-    expect(mockReadUsdcBalance).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('isolates a changed address even when the account id stays the same', async () => {
-    const first = renderHookWithQueryClient(() =>
-      useUsdcBalance(MAINNET_ASSET),
-    );
-    await waitFor(() => expect(first.result.current.status).toBe('ready'));
-    first.unmount();
+    const { result, rerender } = renderBalance();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
     const address = '11111111111111111111111111111111';
-    accountByScope.mockReturnValue({ ...MOCK_INTERNAL_ACCOUNT, address });
-    mockReadUsdcBalance.mockResolvedValue(3_000_000n);
-
-    const second = renderHookWithQueryClient(
-      () => useUsdcBalance(MAINNET_ASSET),
-      { queryClient: first.queryClient },
-    );
-
-    await waitFor(() =>
-      expect(second.result.current.baseUnits).toBe(3_000_000n),
-    );
-    expect(mockReadUsdcBalance).toHaveBeenLastCalledWith(
-      address,
-      SolScope.Mainnet,
-      MAINNET_MINT,
-    );
+    account.mockReturnValue({ ...MOCK_INTERNAL_ACCOUNT, address });
+    read.mockResolvedValue(3_000_000n);
+    rerender(undefined);
+    await waitFor(() => expect(result.current.baseUnits).toBe(3_000_000n));
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(read.mock.lastCall?.[0]).toBe(address);
   });
 });

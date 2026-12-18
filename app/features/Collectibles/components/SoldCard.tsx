@@ -34,12 +34,7 @@ export function SoldBalancePill({ assetId }: { assetId: string }) {
   const settlement = getPackPartnerSettlement(assetId);
   const usdcBalance = useUsdcBalance(assetId);
 
-  if (
-    !settlement ||
-    usdcBalance.status !== 'ready' ||
-    usdcBalance.baseUnits === undefined
-  )
-    return null;
+  if (!settlement || usdcBalance.status !== 'ready') return null;
 
   return (
     <View

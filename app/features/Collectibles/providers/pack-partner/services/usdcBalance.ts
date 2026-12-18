@@ -1,5 +1,14 @@
 import { HttpError } from '@metamask/core-backend';
 import { SolScope } from '@metamask/keyring-api';
+import {
+  array,
+  is,
+  unknown,
+  literal,
+  pattern,
+  string,
+  type as struct,
+} from '@metamask/superstruct';
 import { apiClient } from '../../../../../core/apiClient';
 import { USDC_DECIMALS } from '../constants/packPartner';
 import { parseUsdcAmount } from '../utils/format';
@@ -8,27 +17,13 @@ import { isFetchNetworkError } from './errors';
 
 const SOLANA_DEVNET_RPC_URL = 'https://api.devnet.solana.com';
 
-interface DevnetTokenAccount {
-  account?: {
-    data?: {
-      parsed?: {
-        info?: {
-          tokenAmount?: {
-            amount?: unknown;
-            decimals?: unknown;
-          };
-        };
-      };
-    };
-  };
-}
-
-interface DevnetRpcResponse {
-  error?: unknown;
-  result?: {
-    value?: DevnetTokenAccount[];
-  };
-}
+const rpcResult = struct({ result: struct({ value: array(unknown()) }) });
+const tokenAmount = struct({
+  amount: pattern(string(), /^\d+$/u),
+  decimals: literal(USDC_DECIMALS),
+});
+const parsed = struct({ info: struct({ tokenAmount }) });
+const tokenAccount = struct({ account: struct({ data: struct({ parsed }) }) });
 
 /** Retry one transient read failure; cancellation and permanent failures are terminal. */
 export const shouldRetryUsdcBalance = (
@@ -67,35 +62,21 @@ async function readDevnetUsdcBalance(
       '',
     );
   }
-  const payload = (await response.json()) as DevnetRpcResponse;
-  if (payload.error || !Array.isArray(payload.result?.value)) {
+  const payload: unknown = await response.json();
+  if (!is(payload, rpcResult) || 'error' in payload) {
     throw new Error('USDC balance unavailable');
   }
-  return payload.result.value.reduce((total, entry) => {
-    const tokenAmount = entry.account?.data?.parsed?.info?.tokenAmount;
-    if (
-      tokenAmount?.decimals !== USDC_DECIMALS ||
-      typeof tokenAmount.amount !== 'string' ||
-      !/^\d+$/u.test(tokenAmount.amount)
-    ) {
-      throw new Error('Malformed USDC balance');
-    }
-    return total + BigInt(tokenAmount.amount);
-  }, 0n);
+  let total = 0n;
+  for (const entry of payload.result.value) {
+    if (!is(entry, tokenAccount)) throw new Error('Malformed USDC balance');
+    total += BigInt(entry.account.data.parsed.info.tokenAmount.amount);
+  }
+  return total;
 }
 
 /**
- * Read the settlement USDC balance on Solana Mainnet or Devnet.
- *
- * Mainnet reads directly from MetaMask's Accounts API without `AssetsController`
- * so hidden USDC is never omitted and failed refreshes never return stale state.
- * Devnet queries the public Solana Devnet RPC directly because CAS in Accounts API
- * does not serve Solana Devnet.
- *
- * @param address - Selected Solana address.
- * @param scope - Reviewed settlement network.
- * @param usdcMint - Reviewed settlement mint.
- * @returns USDC base units; an absent mint in a processed response means zero.
+ * Read settlement USDC in base units, including hidden tokens. Devnet uses
+ * Solana RPC because the Accounts API only serves Mainnet for Solana.
  */
 export async function readUsdcBalance(
   address: string,
@@ -120,7 +101,6 @@ export async function readUsdcBalance(
         staleTime: 0,
         gcTime: 0,
         bypassServerCache: true,
-        // Retry at the transport only; the observing hook must not retry again.
         retry: shouldRetryUsdcBalance,
       },
     );
@@ -137,8 +117,7 @@ export async function readUsdcBalance(
   const balance = balances.find(
     (item) => item.object === 'token' && item.assetId === expectedAssetId,
   );
-  // Trust a processed API portfolio as complete: an absent mint means zero.
-  // Failed or incomplete reads are rejected above, never treated as zero.
+  // Only a fully processed portfolio can confirm a missing mint as zero.
   if (!balance) return 0n;
   if (
     balance.decimals !== USDC_DECIMALS ||

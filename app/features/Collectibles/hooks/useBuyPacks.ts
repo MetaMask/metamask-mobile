@@ -146,27 +146,25 @@ export function useBuyPacks(
           throw new UnsupportedPaymentAssetError();
         }
 
-        // Never block recovery of an already-submitted purchase on a new balance read.
+        // A status check above must still work when the original payment emptied the wallet.
         const balance = await refreshBalance();
         const state = store.getState();
         const current = selectPackPartnerInternalAccount(
           state,
           settlement.chainId,
         );
+        const matchesAccount = (candidate: typeof selectedAccount) =>
+          candidate?.id === id && candidate.address === address;
         if (
           !selectIsUnlocked(state) ||
-          selectedAccount?.id !== id ||
-          selectedAccount.address !== address ||
-          current?.id !== id ||
-          current.address !== address
+          !matchesAccount(selectedAccount) ||
+          !matchesAccount(current)
         ) {
           throw createPackPartnerError({ code: 'CONFIGURATION_ERROR' });
         }
-        if (
-          balance.status !== 'ready' ||
-          balance.baseUnits <
-            parseBaseUnits(pack.priceAmount) * BigInt(request.quantity)
-        ) {
+        const total =
+          parseBaseUnits(pack.priceAmount) * BigInt(request.quantity);
+        if (balance.status !== 'ready' || balance.baseUnits < total) {
           throw new Error('Insufficient or unavailable USDC balance');
         }
 

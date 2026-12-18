@@ -46,10 +46,7 @@ import {
 import { InlineInfo } from '#app/components/UI/InlineInfo/InlineInfo';
 import { useBuyPacks } from '../hooks/useBuyPacks';
 import { getSelectedCurrency } from '../../../selectors/assets/assets-controller';
-import {
-  selectWalletPayTokens,
-  type WalletPayToken,
-} from '../../../selectors/payTokens';
+import { selectWalletPayTokens } from '../../../selectors/payTokens';
 import { getPackPartnerSettlement } from '../providers/pack-partner/utils/network';
 import { getBuyFlowState, type BuyFlowState } from './buyFlow';
 import { collectiblesRoutes } from '../routeNames';
@@ -78,27 +75,39 @@ function getButtonLabel(
   }
 }
 
-// The portfolio can omit hidden USDC or return a synthetic zero. Reuse its
-// exchange rate only, and derive both displayed amounts from the settlement read.
-function buildUsdcToken(
-  token: Asset,
-  walletToken: WalletPayToken | undefined,
-  amount: string,
-  currency: string,
-  formatCurrency: ReturnType<typeof useFormatters>['formatCurrency'],
-): WalletPayToken {
-  const price = walletToken?.price;
-  const rate = price?.assetPriceType === 'fungible' ? price.price : undefined;
-  const fiatValue = Number(amount) * (rate ?? 0);
-  return {
-    ...token,
-    balance: { amount },
-    fiatValue,
-    balanceInSelectedCurrency:
-      rate || Number(amount) === 0
-        ? formatCurrency(fiatValue, currency)
-        : undefined,
+function usePaymentTokens(assetId: string, isFunding: boolean) {
+  const { formatCurrency } = useFormatters();
+  const currency = useSelector(getSelectedCurrency);
+  const walletTokens = useSelector(selectWalletPayTokens);
+  const settlement = getPackPartnerSettlement(assetId);
+  const usdc = {
+    ...usdcSolanaAsset,
+    id: settlement?.assetId ?? usdcSolanaAssetId,
+    chainId: settlement?.chainId ?? usdcSolanaAsset.chainId,
   };
+
+  // Re-enable the query on return from funding to read the new balance.
+  const balance = useUsdcBalance(isFunding ? undefined : assetId);
+  const tokens = walletTokens.filter(
+    ({ id }) => id !== assetId && id !== usdcSolanaAssetId,
+  );
+  if (settlement && balance.status === 'ready') {
+    // The portfolio may hide USDC. Only reuse its exchange rate.
+    const price = walletTokens.find(({ id }) => id === assetId)?.price;
+    const rate = price?.assetPriceType === 'fungible' ? price.price : undefined;
+    const amount = balance.formatted;
+    const fiatValue = Number(amount) * (rate ?? 0);
+    tokens.unshift({
+      ...usdc,
+      balance: { amount },
+      fiatValue,
+      balanceInSelectedCurrency:
+        rate || balance.baseUnits === 0n
+          ? formatCurrency(fiatValue, currency)
+          : undefined,
+    });
+  }
+  return { usdc, tokens, balance };
 }
 
 interface Props {
@@ -109,7 +118,7 @@ interface Props {
 export function BuySheetView({ pack, onDismiss }: Props) {
   const navigation = useNavigation();
   const { style } = useTailwind();
-  const { formatNumber, formatCurrency } = useFormatters();
+  const { formatNumber } = useFormatters();
   const [quantity, setQuantity] = useState(quantityOptions.at(0) ?? 1);
   const { value: isAutoBuyback, setValue: setAutoBuyback } = useBoolean();
   const { value: isSkipReveals, setValue: setSkipReveals } = useBoolean();
@@ -119,37 +128,16 @@ export function BuySheetView({ pack, onDismiss }: Props) {
 
   const { openQuickBuy, quickBuySheet, isQuickBuyOpen } = useQuickBuySheet();
 
-  const settlement = getPackPartnerSettlement(pack.assetId);
+  const { usdc, tokens, balance } = usePaymentTokens(
+    pack.assetId,
+    isQuickBuyOpen,
+  );
   const [alternative, setAlternative] = useState<Asset>();
-  const isUsdcSolana = !alternative;
-  // Pausing the read while Quick Buy is open forces a fresh read on return.
-  const usdcBalance = useUsdcBalance(isQuickBuyOpen ? undefined : pack.assetId);
-  const walletTokens = useSelector(selectWalletPayTokens);
-  const currency = useSelector(getSelectedCurrency);
-  const walletUsdc = walletTokens.find((token) => token.id === pack.assetId);
-  const settlementToken = {
-    ...usdcSolanaAsset,
-    id: settlement?.assetId ?? usdcSolanaAssetId,
-    chainId: settlement?.chainId ?? usdcSolanaAsset.chainId,
-  };
-  const usdcToken =
-    settlement &&
-    usdcBalance.status === 'ready' &&
-    usdcBalance.formatted !== undefined &&
-    usdcBalance.baseUnits !== undefined
-      ? buildUsdcToken(
-          settlementToken,
-          walletUsdc,
-          usdcBalance.formatted,
-          currency,
-          formatCurrency,
-        )
-      : undefined;
-  const paymentToken = alternative
-    ? walletTokens.find((token) => token.id === alternative.id)
-    : usdcToken;
-  const displayToken = paymentToken ?? alternative ?? settlementToken;
-  const purchase = useBuyPacks(pack, paymentToken?.id, usdcBalance.refresh);
+  const selectedToken = alternative ?? usdc;
+  const isUsdcSolana = selectedToken.id === pack.assetId;
+  const paymentToken = tokens.find(({ id }) => id === selectedToken.id);
+  const displayToken = paymentToken ?? selectedToken;
+  const purchase = useBuyPacks(pack, paymentToken?.id, balance.refresh);
   const { mutate: buyPacks, reset: resetPurchase } = purchase;
   const paymentAssetRejected = purchase.failure === 'unsupportedPaymentAsset';
   const tokenBalance = paymentToken?.balance.amount;
@@ -161,7 +149,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
     pendingMemo: purchase.pendingMemo,
     paymentToken,
     settlementAssetId: pack.assetId,
-    isBalanceLoading: isUsdcSolana && usdcBalance.status === 'loading',
+    isBalanceLoading: isUsdcSolana && balance.status === 'loading',
     totalUsdc,
   });
   const { state } = flow;
@@ -579,13 +567,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
 
       <PayWithSheet
         ref={payWithRef}
-        tokens={[
-          ...(usdcToken ? [usdcToken] : []),
-          ...walletTokens.filter(
-            (token) =>
-              token.id !== pack.assetId && token.id !== usdcSolanaAssetId,
-          ),
-        ]}
+        tokens={tokens}
         selectedAssetId={displayToken.id}
         onSelect={(token) => {
           setAlternative(token.id === pack.assetId ? undefined : token);
