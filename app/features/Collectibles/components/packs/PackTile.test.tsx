@@ -1,11 +1,11 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import render from '#app/util/test/renderWithProvider';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { createPackTypeItem } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { homePackFrom } from '#app/features/Collectibles/utils/packTypes';
-import { PackTile } from '#app/features/Collectibles/components/PackTile';
+import { PackTile } from '#app/features/Collectibles/components/packs/PackTile';
 
 const pack = homePackFrom(
   createPackTypeItem({ imageUrl: 'https://example.com/pack.webp' }),

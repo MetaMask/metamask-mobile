@@ -31,7 +31,7 @@ import {
 } from '../utils/collection';
 import { FilterAndSortControl } from '../components/filters/FilterAndSortControl';
 import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
-import { CardTile } from '../components/CardTile';
+import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import { CollectionSkeleton } from '../components/CollectionSkeleton';
 import { View } from '#app/components/UI/primitives/View';
 

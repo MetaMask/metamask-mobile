@@ -27,7 +27,7 @@ import { getHardwareTier } from '#app/util/deviceCapability';
 import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import { FlashList } from '#app/components/UI/primitives/FlashList';
 import { View } from '#app/components/UI/primitives/View';
-import { CardTile } from '#app/features/Collectibles/components/CardTile';
+import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import { JustOpenedSection } from '#app/features/Collectibles/components/JustOpenedSection';
 import { StatsRow } from '#app/features/Collectibles/components/StatsRow';
 import { CardTileSkeleton } from '#app/features/Collectibles/components/cards/CardTileSkeleton';
@@ -42,7 +42,7 @@ import {
   slotRatio,
   springAnimation,
   useCarouselIndex,
-} from '#app/features/Collectibles/components/PackCarousel';
+} from '#app/features/Collectibles/components/packs/PackCarousel';
 import type { SheetRef } from '#app/features/Collectibles/components/Sheet';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { usePackTypes } from '#app/features/Collectibles/hooks/collectibles-api/usePackTypes';

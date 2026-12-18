@@ -18,13 +18,13 @@ import {
   type CollectiblesStackParamList,
 } from '#app/features/Collectibles/routeNames';
 import type { OpenedPack } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
-import { CardTile } from '#app/features/Collectibles/components/CardTile';
+import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import {
   CollectiblesCarouselSkeleton,
   TileGap,
 } from '#app/features/Collectibles/components/CollectiblesCarousel';
 import { LandingSection } from '#app/features/Collectibles/components/LandingSection';
-import { packTileWidth } from '#app/features/Collectibles/components/PackTile';
+import { packTileWidth } from '#app/features/Collectibles/components/packs/PackTile';
 
 const justOpenedCardsLimit = 10;
 

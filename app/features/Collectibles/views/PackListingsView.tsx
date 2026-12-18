@@ -21,7 +21,7 @@ import { usePacksCatalog } from '../hooks/usePacksCatalog';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
 import { FilterAndSortControl } from '../components/filters/FilterAndSortControl';
-import { PackListingTile } from '../components/PackListingTile';
+import { PackListingTile } from '#app/features/Collectibles/components/packs/PackListingTile';
 import { PackListingsSkeleton } from '../components/packs/PackListingsSkeleton';
 import { BuySheet } from '../routes/BuySheet';
 import type { SheetRef } from '../components/Sheet';

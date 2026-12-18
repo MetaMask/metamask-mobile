@@ -43,7 +43,10 @@ import {
   type CollectiblesStackParamList,
 } from '../routeNames';
 import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/collection';
-import { SoldBalancePill, SoldCardFooter } from '../components/SoldCard';
+import {
+  SoldBalancePill,
+  SoldCardFooter,
+} from '#app/features/Collectibles/components/cards/SoldCard';
 
 export function CollectibleCard() {
   const { style } = useTailwind();
