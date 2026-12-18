@@ -66,13 +66,14 @@ export const useKalshiOnboardingState = (): KalshiOnboardingStateView => {
 };
 
 /**
- * Whether the readiness is final for now. `checking` while Predict's own
+ * `idle` before a read starts, `checking` while Predict's own
  * onboarding read, the only source that tells an approved KYC decision
  * apart, has not answered yet. `failed` when that read failed and can be
  * asked again, `unavailable` when it cannot run here.
  */
 export type PredictAccountReadinessCheck =
   | 'settled'
+  | 'idle'
   | 'checking'
   | 'failed'
   | 'unavailable';
@@ -96,7 +97,7 @@ const toCheck = (
       // A completed read can lag an approved KYC decision (it answered
       // `kyc_review`). Nothing failed: the banner speaks for the account
       // until the next read catches up.
-      return hasRecordedStatus ? 'settled' : 'checking';
+      return hasRecordedStatus ? 'settled' : 'idle';
     case 'reading':
       return 'checking';
     case 'failed':

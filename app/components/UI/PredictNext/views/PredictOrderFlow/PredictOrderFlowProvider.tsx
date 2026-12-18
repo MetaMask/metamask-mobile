@@ -280,6 +280,10 @@ const SupportedOrderFlowSheet = ({
       return { status: 'admitted' };
     }
     if (restriction.status === 'allowed') {
+      // Wait only for a running read. On a cold entry, setup starts the read.
+      if (check === 'checking') {
+        return { status: 'pending' };
+      }
       return readiness === 'ready' && check === 'settled'
         ? { status: 'admitted' }
         : { status: 'setup' };
@@ -296,10 +300,15 @@ const SupportedOrderFlowSheet = ({
     supported ? admit() : { status: 'pending' },
   );
   if (supported && admission.status === 'pending') {
-    setAdmission(admit());
+    const next = admit();
+    if (next.status !== 'pending') {
+      setAdmission(next);
+    }
   }
   const rejected =
-    admission.status === 'pending' && capabilities.status !== 'loading';
+    admission.status === 'pending' &&
+    !supported &&
+    capabilities.status !== 'loading';
   const { switchVenue } = useVenueSwitchOffer(intent.venueId);
   const canSwitchVenue =
     admission.status === 'regionBlocked' &&

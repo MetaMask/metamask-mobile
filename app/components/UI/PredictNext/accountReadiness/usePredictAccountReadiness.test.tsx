@@ -47,10 +47,10 @@ const renderReadiness = (
 describe('usePredictAccountReadiness', () => {
   beforeEach(resetKalshiOnboardingStatusForTesting);
 
-  it('checks an approved KYC decision before any onboarding read', () => {
+  it('reports idle before the first read of an approved KYC decision', () => {
     const { result } = renderReadiness('kalshi' as PredictVenueId);
 
-    expect(result.current).toEqual({ readiness: 'unknown', check: 'checking' });
+    expect(result.current).toEqual({ readiness: 'unknown', check: 'idle' });
   });
 
   it.each([
@@ -135,6 +135,6 @@ describe('usePredictAccountReadiness', () => {
 
     const { result } = renderReadiness('kalshi' as PredictVenueId);
 
-    expect(result.current).toEqual({ readiness: 'unknown', check: 'checking' });
+    expect(result.current).toEqual({ readiness: 'unknown', check: 'idle' });
   });
 });

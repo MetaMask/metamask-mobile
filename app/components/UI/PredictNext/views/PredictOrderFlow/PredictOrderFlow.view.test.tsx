@@ -39,7 +39,10 @@ import {
   parsePredictLink,
   resolvePredictLink,
 } from '../../navigation/entry/link';
-import { recordKalshiOnboardingStatus } from '../../accountReadiness';
+import {
+  recordKalshiOnboardingRead,
+  recordKalshiOnboardingStatus,
+} from '../../accountReadiness';
 import { KalshiOnboardingTestIds } from '../../../KYC/Kalshi/KalshiOnboarding.testIds';
 import { initialStatePredict } from '../../../../../../tests/component-view/presets/predict';
 import { KalshiWalletActivationTestIds } from '../../walletActivation/KalshiWalletActivation.testIds';
@@ -50,6 +53,7 @@ import { PredictVenueSelectorTestIds } from '../../venueSelection/PredictVenueSe
 import { PredictDepositScreenTestIds } from '../PredictDeposit/PredictDepositScreen.testIds';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
+import { marketDataQueries } from '../../queries/marketDataQueries';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import {
@@ -712,6 +716,33 @@ describe('PredictOrderFlow', () => {
       ).toBeNull();
     },
   );
+
+  it('waits for an in-flight activation check and opens the buy in place when active', async () => {
+    const queryClient = createComponentViewQueryClient();
+    queryClient.setQueryData(
+      marketDataQueries.getVenueCatalog(KALSHI_VENUE_ID).queryKey,
+      KALSHI_STATIC_VENUE_CATALOG,
+    );
+    renderPredictOrderFlow(BuyProbe, {
+      queryClient,
+      kalshiAccount: { step: 'decision', status: 'approved' },
+    });
+    act(() => recordKalshiOnboardingRead(PREDICT_KALSHI_KEYRING_ID, 'reading'));
+    fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+
+    const destination = getRouteParamsProbeTestId(Routes.PREDICT.ROOT);
+    expect(screen.queryByTestId(destination)).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
+    ).not.toBeOnTheScreen();
+
+    act(() =>
+      recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'active'),
+    );
+
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
+    expect(screen.queryByTestId(destination)).not.toBeOnTheScreen();
+  });
 
   it('allows Cash Out before setup', async () => {
     await openSheet(SellProbe, {
