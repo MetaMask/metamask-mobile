@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import {
   BottomSheet,
   Box,

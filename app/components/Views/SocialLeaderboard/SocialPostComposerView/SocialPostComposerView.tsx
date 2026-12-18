@@ -1,9 +1,4 @@
 import {
-  feedPrefix,
-  getSocialScope,
-  invalidateModerationStatus,
-} from '#app/core/Social';
-import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
@@ -24,7 +19,15 @@ import {
   ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import type { Position } from '@metamask/social-controllers';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  createSwapComment,
+  getSocialScope,
+  isCommentSubmissionUnconfirmed,
+  useSocialScope,
+  type Position,
+  type SocialScope,
+} from '#app/core/Social';
 import {
   StackActions,
   useNavigation,
@@ -57,7 +60,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
-import ReactQueryService from '../../../../core/ReactQueryService';
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { popToSocialTab } from '../Onboarding/socialLeaderboardOnboardingNavigation';
@@ -66,6 +68,7 @@ import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight/useKeyboardH
 import { useTheme } from '../../../../util/theme';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { useNetworkLatency } from '#app/hooks/useNetworkLatency';
 import HeaderBaseGlass from '../../../../component-library/components-temp/HeaderBaseGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { selectIsProfileTradingActivityPrivate } from '../../../../selectors/profileController';
@@ -86,10 +89,6 @@ import {
 } from '../../../UI/SocialFeed/utils/perp';
 import { SocialFeedSurfaceProvider } from '../../../UI/SocialFeed/SocialFeedSurface';
 import SocialFeedGif from '../../../UI/SocialFeed/components/SocialFeedGif';
-import {
-  extractHttpStatus,
-  reportSocialServiceFailure,
-} from '../../../../util/social/socialServiceTelemetry';
 import { addPendingPost } from '../pendingPosts/pendingPostsStore';
 import type {
   SocialV1FeedAuthor,
@@ -97,11 +96,6 @@ import type {
 } from '../../../UI/SocialFeed/types';
 import { appendKlipyGifUrlToCommentText } from '../../../UI/SocialFeed/utils/klipyGifComment';
 import { buildPendingPost } from './buildPendingPost';
-import { createSwapComment } from './createSwapCommentApi';
-import {
-  CreateSwapCommentTimeoutError,
-  withCreateSwapCommentTimeout,
-} from './createSwapCommentTimeout';
 import { resolvePostFailureReason } from './resolvePostFailureReason';
 import {
   COMPOSER_COMMENT_MAX_LENGTH,
@@ -265,10 +259,10 @@ const createComposerTextStore = () => {
 };
 type ComposerTextStore = ReturnType<typeof createComposerTextStore>;
 
-const useComposerText = <T,>(
+const useComposerText = <Value,>(
   store: ComposerTextStore,
-  select: (text: string) => T,
-): T => useSyncExternalStore(store.subscribe, () => select(store.get()));
+  select: (text: string) => Value,
+): Value => useSyncExternalStore(store.subscribe, () => select(store.get()));
 
 const ComposerTextInput = ({
   store,
@@ -459,8 +453,11 @@ const ComposerPreview = ({
   );
 };
 
-const SocialPostComposerEditor: React.FC = () => {
+const SocialPostComposerEditor: React.FC<{ scope: SocialScope }> = ({
+  scope,
+}) => {
   const tw = useTailwind();
+  const client = useQueryClient();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
@@ -475,6 +472,8 @@ const SocialPostComposerEditor: React.FC = () => {
   const inputRef = useRef<TextInput>(null);
   const [textStore] = useState(createComposerTextStore);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [selectedPosition, setSelectedPosition] = useState<{
     position: Position;
     isClosed: boolean;
@@ -516,6 +515,7 @@ const SocialPostComposerEditor: React.FC = () => {
       : Math.max(insets.bottom, 12);
   const [hardwareTier] = useState(() => getHardwareTier());
   const networkTier = useNetworkTier();
+  const latency = useNetworkLatency();
   // UX matrix (app/util/deviceCapability/README.md): offline, and LOW hardware on
   // a slow network (less animation, rare poll), keep the preview static. Every
   // other cell stays live and the provider applies reduced motion and throttling.
@@ -641,9 +641,8 @@ const SocialPostComposerEditor: React.FC = () => {
   }, [routeParams, tradeInFlightParams]);
   const handlePost = useCallback(async () => {
     const rawText = textStore.get();
-    const scope = getSocialScope();
     const caption = rawText.trim();
-    if (isSubmitting) {
+    if (submitting.current || scope !== getSocialScope()) {
       return;
     }
     // The position toast takes priority when both a position and words are
@@ -675,129 +674,42 @@ const SocialPostComposerEditor: React.FC = () => {
     if (countComposerCharacters(rawText) > COMPOSER_COMMENT_MAX_LENGTH) {
       return;
     }
+    if (networkTier === 'NONE') {
+      toast({
+        severity: ToastSeverity.Danger,
+        title: strings('social_leaderboard.composer.offline'),
+        showCloseButton: false,
+      });
+      return;
+    }
+    const target = tradeInFlightParams
+      ? { tradeInFlight: tradeInFlightParams }
+      : selectedPosition
+        ? { positionUid: selectedPosition.position.positionId }
+        : null;
+    if (!target) return;
     const commentText = appendKlipyGifUrlToCommentText(caption, gifUri);
     const postContent = { has_gif: Boolean(gifUri) };
+    // A second tap can run before React commits the disabled button.
+    submitting.current = true;
     fireImpact(ImpactMoment.PrimaryCTA);
     setIsSubmitting(true);
+    setUnconfirmed(false);
+    let comment;
     try {
-      let created;
-      if (tradeInFlightParams) {
-        created = await withCreateSwapCommentTimeout(
-          createSwapComment({
-            commentText,
-            tradeInFlight: tradeInFlightParams,
-            source: 'metamask-mobile',
-          }),
-        );
-      } else if (selectedPosition) {
-        created = await withCreateSwapCommentTimeout(
-          createSwapComment({
-            commentText,
-            positionUid: selectedPosition.position.positionId,
-            source: 'metamask-mobile',
-          }),
-        );
-      } else {
-        return;
-      }
-      playSuccessNotification().catch(() => undefined);
-      if (scope !== getSocialScope()) return;
-      const comment = created;
-      const pendingPost = buildPendingPost(
-        comment,
-        () => {
-          const name = comment.author.name || authorName;
-          const avatarUri = comment.author.images?.sm ?? profile?.imageUrl;
-          const author = {
-            id: comment.author.id,
-            username: name,
-            avatarUri,
-            winRatePercent: null,
-            verified: profile?.verified === true,
-          };
-          const timestampMs = comment.timestamp * 1000;
-          let item: SocialV1FeedItem;
-          if (tradeInFlightPreview) {
-            item =
-              'product' in tradeInFlightPreview
-                ? mapPerpsOrderInFlightToFeedItem(
-                    tradeInFlightPreview,
-                    caption,
-                    {
-                      author,
-                      timestamp: timestampMs,
-                      commentGifUrl: gifUri ?? undefined,
-                    },
-                  )
-                : mapTradeInFlightToFeedItem(tradeInFlightPreview, caption, {
-                    author,
-                    timestamp: timestampMs,
-                    commentGifUrl: gifUri ?? undefined,
-                  });
-          } else if (selectedPosition) {
-            item = mapPositionToFeedItem(selectedPosition.position, caption, {
-              isClosed: selectedPosition.isClosed,
-              author,
-              commentGifUrl: gifUri ?? undefined,
-            });
-          } else {
-            return null;
-          }
-          return {
-            id: comment.uid,
-            authorHandle: name,
-            authorImageUrl: avatarUri,
-            timestampMs,
-            reactions: [],
-            gifUri: gifUri ?? undefined,
-            item,
-            position: tradeInFlightParams
-              ? undefined
-              : selectedPosition?.position,
-          };
+      comment = await createSwapComment(
+        client,
+        {
+          ...target,
+          commentText,
+          source: 'metamask-mobile',
         },
-        { isTradeInFlight: tradeInFlightParams != null },
+        scope,
       );
-      if (pendingPost && profile?.profileId) {
-        addPendingPost(ReactQueryService.queryClient, {
-          ownerProfileId: profile.profileId,
-          post: pendingPost,
-        });
-      } else if (tradeInFlightParams) {
-        toast({
-          severity: ToastSeverity.Success,
-          title: strings('social_leaderboard.composer.post_pending_index'),
-          showCloseButton: false,
-        });
-      }
-      await ReactQueryService.queryClient.invalidateQueries({
-        queryKey: feedPrefix(),
-      });
-      trackInteraction(Interaction.POST_SUBMITTED, {
-        outcome: Outcome.SUCCESS,
-        ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
-        ...(analyticsAsset ? { asset: analyticsAsset } : {}),
-        ...postContent,
-        post_id: comment.uid,
-        ...(comment.author.id ? { author_trader_id: comment.author.id } : {}),
-        has_thesis: caption.length > 0,
-        has_attached_position: true,
-        is_held_position: selectedPosition != null && !tradeInFlightParams,
-        ...tradeCorrelation,
-      });
-      trackInteraction(Interaction.POST_SHARED, {
-        share_destination: ShareDestination.METAMASK_POST,
-        ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
-      });
-      landOnTrendingFeed(navigation);
     } catch (error) {
-      // The social API refuses a banned author's post with a 403, the same
-      // status as a wallet they don't own; the status tells the two apart.
-      if (extractHttpStatus(error) === 403) {
-        invalidateModerationStatus(ReactQueryService.queryClient, scope).catch(
-          () => undefined,
-        );
-      }
+      if (scope !== getSocialScope()) return;
+      submitting.current = false;
+      setIsSubmitting(false);
       trackInteraction(Interaction.POST_FAILED, {
         outcome: Outcome.FAILED,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
@@ -806,39 +718,120 @@ const SocialPostComposerEditor: React.FC = () => {
         failure_reason: resolvePostFailureReason(error),
         ...tradeCorrelation,
       });
-      // The 7s timeout already reports itself from withCreateSwapCommentTimeout.
-      if (!(error instanceof CreateSwapCommentTimeoutError)) {
-        reportSocialServiceFailure(error, {
-          surface: 'post_composer',
-          operation: 'create_comment',
-          extraMessage: 'Social post composer create comment failed',
-          source: 'SocialPostComposerView',
-          endpoint: 'create_comment',
-          ...(profile?.profileId ? { profileId: profile.profileId } : {}),
+      if (isCommentSubmissionUnconfirmed(error)) {
+        setUnconfirmed(true);
+        AccessibilityInfo.announceForAccessibility(
+          strings('social_leaderboard.composer.unconfirmed'),
+        );
+      } else {
+        AccessibilityInfo.announceForAccessibility(
+          strings('social_leaderboard.composer.post_failed_announcement'),
+        );
+        toast({
+          severity: ToastSeverity.Danger,
+          title: strings('social_leaderboard.composer.post_failed'),
+          showCloseButton: false,
         });
       }
-      // The toast is visual only, so announce the failure for screen readers.
-      AccessibilityInfo.announceForAccessibility(
-        strings('social_leaderboard.composer.post_failed_announcement'),
+      return;
+    }
+    if (scope !== getSocialScope()) return;
+    playSuccessNotification().catch(() => undefined);
+    const pendingPost = buildPendingPost(
+      comment,
+      () => {
+        const name = comment.author.name || authorName;
+        const avatarUri = comment.author.images?.sm ?? profile?.imageUrl;
+        const author = {
+          id: comment.author.id,
+          username: name,
+          avatarUri,
+          winRatePercent: null,
+          verified: profile?.verified === true,
+        };
+        const timestampMs = comment.timestamp * 1000;
+        let item: SocialV1FeedItem;
+        if (tradeInFlightPreview) {
+          item =
+            'product' in tradeInFlightPreview
+              ? mapPerpsOrderInFlightToFeedItem(tradeInFlightPreview, caption, {
+                  author,
+                  timestamp: timestampMs,
+                  commentGifUrl: gifUri ?? undefined,
+                })
+              : mapTradeInFlightToFeedItem(tradeInFlightPreview, caption, {
+                  author,
+                  timestamp: timestampMs,
+                  commentGifUrl: gifUri ?? undefined,
+                });
+        } else if (selectedPosition) {
+          item = mapPositionToFeedItem(selectedPosition.position, caption, {
+            isClosed: selectedPosition.isClosed,
+            author,
+            commentGifUrl: gifUri ?? undefined,
+          });
+        } else {
+          return null;
+        }
+        return {
+          id: comment.uid,
+          authorHandle: name,
+          authorImageUrl: avatarUri,
+          timestampMs,
+          reactions: [],
+          gifUri: gifUri ?? undefined,
+          item,
+          position: tradeInFlightParams
+            ? undefined
+            : selectedPosition?.position,
+        };
+      },
+      { isTradeInFlight: tradeInFlightParams != null },
+    );
+    if (pendingPost && scope.profileId) {
+      addPendingPost(
+        client,
+        {
+          ownerProfileId: scope.profileId,
+          post: pendingPost,
+        },
+        scope,
       );
+    } else if (tradeInFlightParams && !comment.positionUid) {
       toast({
-        severity: ToastSeverity.Danger,
-        title: strings('social_leaderboard.composer.post_failed'),
+        severity: ToastSeverity.Success,
+        title: strings('social_leaderboard.composer.post_pending_index'),
         showCloseButton: false,
       });
-    } finally {
-      setIsSubmitting(false);
     }
+    trackInteraction(Interaction.POST_SUBMITTED, {
+      outcome: Outcome.SUCCESS,
+      ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
+      ...(analyticsAsset ? { asset: analyticsAsset } : {}),
+      ...postContent,
+      post_id: comment.uid,
+      ...(comment.author.id ? { author_trader_id: comment.author.id } : {}),
+      has_thesis: caption.length > 0,
+      has_attached_position: true,
+      is_held_position: selectedPosition != null && !tradeInFlightParams,
+      ...tradeCorrelation,
+    });
+    trackInteraction(Interaction.POST_SHARED, {
+      share_destination: ShareDestination.METAMASK_POST,
+      ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
+    });
+    if (navigation.isFocused()) landOnTrendingFeed(navigation);
   }, [
     authorName,
     analyticsAsset,
     analyticsTradeType,
     gifUri,
-    isSubmitting,
+    client,
     navigation,
+    networkTier,
     profile?.imageUrl,
-    profile?.profileId,
     profile?.verified,
+    scope,
     selectedPosition,
     textStore,
     trackInteraction,
@@ -883,9 +876,9 @@ const SocialPostComposerEditor: React.FC = () => {
                 store={textStore}
                 isSubmitting={isSubmitting}
                 onPress={handlePost}
-                onBlocked={(blocked_submit_reason) =>
+                onBlocked={(reason) =>
                   trackInteraction(Interaction.SUBMIT_BLOCKED, {
-                    blocked_submit_reason,
+                    blocked_submit_reason: reason,
                   })
                 }
               />
@@ -919,6 +912,29 @@ const SocialPostComposerEditor: React.FC = () => {
                 inputRef={inputRef}
                 onImageChange={handleImageInsert}
               />
+              {unconfirmed ? (
+                <Box gap={1}>
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    color={TextColor.ErrorDefault}
+                  >
+                    {strings('social_leaderboard.composer.unconfirmed')}
+                  </Text>
+                  <Text
+                    variant={TextVariant.BodySm}
+                    color={TextColor.TextAlternative}
+                  >
+                    {strings('social_leaderboard.composer.check_before_retry')}
+                  </Text>
+                </Box>
+              ) : isSubmitting && latency === 'SLOW' ? (
+                <Text
+                  variant={TextVariant.BodySm}
+                  color={TextColor.TextAlternative}
+                >
+                  {strings('social_leaderboard.composer.slow_connection')}
+                </Text>
+              ) : null}
             </Box>
 
             <ComposerPreview
@@ -1023,7 +1039,13 @@ const SocialPostComposerEditor: React.FC = () => {
 
 const SocialPostComposerView: React.FC = () => {
   const isPrivate = useSelector(selectIsProfileTradingActivityPrivate);
-  return isPrivate ? <PrivateComposerContent /> : <SocialPostComposerEditor />;
+  const scope = useSocialScope();
+  // A draft belongs to its viewer, including when signing back into that same profile.
+  return isPrivate ? (
+    <PrivateComposerContent />
+  ) : (
+    <SocialPostComposerEditor key={scope.generation} scope={scope} />
+  );
 };
 
 export default SocialPostComposerView;

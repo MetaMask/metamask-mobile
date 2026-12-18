@@ -13,7 +13,7 @@ export type { SocialScope } from './session';
 export { getSocialProfileId } from './session/getSocialProfileId';
 
 // Errors and reporting
-export { isTraderDataUnavailable } from './errors';
+export { extractSocialHttpStatus, isTraderDataUnavailable } from './errors';
 export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
 export type { SocialFailureContext } from './telemetry/requests';
 
@@ -90,7 +90,6 @@ export type {
   SocialFeedSource,
 } from './queries/socialFeedSource';
 export {
-  feedPrefix,
   invalidateFollowingFeed,
   sharedPostOptions,
   socialFeedOptions,
@@ -116,13 +115,21 @@ export type { PendingRealtimeEvent } from './queries/socialFeedRealtime';
 export { observeRealtimeFeed } from './queries/socialFeedRealtimeObserver';
 
 // Comments and reactions
-export type { TranslateCommentOptions } from './types/comments';
+export type {
+  SwapCommentResponse,
+  TradeInFlight,
+  TranslateCommentOptions,
+} from './types/comments';
 export type {
   AuthorComment,
   CommentReaction,
   CommentTranslation,
 } from './types/engagement';
-export { pendingPostsOptions } from './queries/comments';
+export {
+  createSwapComment,
+  isCommentSubmissionUnconfirmed,
+  pendingPostsOptions,
+} from './queries/comments';
 export {
   changeCommentReaction,
   keepReactionOrder,
@@ -138,7 +145,6 @@ export {
   blockListOptions,
   blockedIds,
   changeSocialBlock,
-  invalidateModerationStatus,
   moderationStatusOptions,
   submitSocialAppeal,
 } from './queries/moderation';

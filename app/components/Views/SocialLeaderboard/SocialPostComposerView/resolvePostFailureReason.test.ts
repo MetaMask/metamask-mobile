@@ -1,14 +1,21 @@
-import { CreateSwapCommentTimeoutError } from './createSwapCommentTimeout';
+import { HttpError } from '@metamask/controller-utils';
+import { SocialApiError, SocialHttpError } from '#app/core/Social/testUtils';
 import { resolvePostFailureReason } from './resolvePostFailureReason';
 
 describe('resolvePostFailureReason', () => {
   it.each([
-    [new CreateSwapCommentTimeoutError(), 'timeout'],
-    [{ httpStatus: 403 }, 'ban'],
-    [new Error('Trade is below 10 USD minimum'), 'min_balance'],
-    [{ httpStatus: 402 }, 'min_balance'],
+    [new SocialApiError('transport', true), 'unknown'],
+    [new SocialHttpError(403), 'ban'],
+    [new Error('Trade is below 10 USD minimum'), 'unknown'],
+    [new SocialHttpError(402), 'min_balance'],
+    [new HttpError(403), 'unknown'],
+    [{ httpStatus: 402 }, 'unknown'],
+    [{ kind: 'timeout' }, 'unknown'],
+    [new SocialApiError('auth', false), 'unknown'],
     [new Error('network down'), 'unknown'],
   ])('maps %p', (error, reason) => {
-    expect(resolvePostFailureReason(error)).toBe(reason);
+    const result = resolvePostFailureReason(error);
+
+    expect(result).toBe(reason);
   });
 });
