@@ -3,7 +3,11 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { StyleSheet, View, Text } from 'react-native';
 import ReusableModal, { ReusableModalRef } from '../../UI/ReusableModal';
 import { fontStyles } from '../../../styles/common';
-import StyledButton from '../../UI/StyledButton';
+import {
+  Box,
+  Button,
+  ButtonVariant,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import { useTheme } from '../../../util/theme';
 
@@ -11,9 +15,6 @@ import { useTheme } from '../../../util/theme';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const createStyles = (colors: any) =>
   StyleSheet.create({
-    fill: {
-      flex: 1,
-    },
     screen: { justifyContent: 'center' },
     modal: {
       backgroundColor: colors.background.default,
@@ -44,13 +45,6 @@ const createStyles = (colors: any) =>
     divider: {
       height: 1,
       backgroundColor: colors.border.muted,
-    },
-    buttonsContainer: {
-      flexDirection: 'row',
-      padding: 16,
-    },
-    buttonDivider: {
-      width: 8,
     },
   });
 
@@ -83,23 +77,22 @@ const AssetHideConfirmation = () => {
   );
 
   const renderButtons = () => (
-    <View style={styles.buttonsContainer}>
-      <StyledButton
+    <Box className="flex-row gap-2 p-4">
+      <Button
+        variant={ButtonVariant.Secondary}
+        className="flex-1"
         onPress={triggerCancel}
-        containerStyle={styles.fill}
-        type={'normal'}
       >
         {strings('wallet.hide_token.cancel_cta')}
-      </StyledButton>
-      <View style={styles.buttonDivider} />
-      <StyledButton
+      </Button>
+      <Button
+        variant={ButtonVariant.Primary}
+        className="flex-1"
         onPress={triggerConfirm}
-        containerStyle={styles.fill}
-        type={'confirm'}
       >
         {strings('wallet.hide_token.confirm_cta')}
-      </StyledButton>
-    </View>
+      </Button>
+    </Box>
   );
 
   return (
