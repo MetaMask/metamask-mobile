@@ -152,8 +152,7 @@ interface PredictOrderFlowSheetProps {
   analytics: OrderSheetAnalytics;
   service: PredictOrderService;
   onClose: () => void;
-  /** Leaves for the deposit. Offered under an `insufficient_balance` quote
-   * only when given, which is when deposits are ready for the Venue. */
+  /** Leaves for the deposit. Present only when deposits are ready for the Venue. */
   onAddFunds?: () => void;
   /** Asked on the Buy or Cash out tap, before anything is committed. False
    * stops the Commit; the caller shows why. */
@@ -689,14 +688,34 @@ export const PredictOrderFlowSheet = ({
   const isSigningRefusal =
     commitError?.code === PredictErrorCode.QUOTE_UNAVAILABLE &&
     currentReview === undefined;
+  const balance = useMemo(() => {
+    if (availableBalance === undefined) {
+      return undefined;
+    }
+    const parsed = new BigNumber(availableBalance);
+    return parsed.isFinite() ? parsed : undefined;
+  }, [availableBalance]);
+  const refreshBalance = (): void => {
+    balanceQuery.refetch().catch(() => undefined);
+  };
+  const exceedsBalance =
+    intent.action === 'buy' && Boolean(balance?.isLessThan(amount || '0'));
+  const needsFunds =
+    intent.action === 'buy' &&
+    (Boolean(balance?.isZero()) ||
+      exceedsBalance ||
+      quoteError?.code === PredictErrorCode.INSUFFICIENT_BALANCE);
   const canReview =
+    !exceedsBalance &&
     phase === 'input' &&
     preview !== null &&
     !isQuoting &&
     !isExpired &&
     !isStale;
   const canRefresh =
-    !isStale && (isExpired || Boolean(quoteError) || isSigningRefusal);
+    !isStale &&
+    !exceedsBalance &&
+    (isExpired || Boolean(quoteError) || isSigningRefusal);
 
   // A Market that stopped trading (an Up/Down window that just closed) is
   // refused with the message below. Reading its Feeds again, once per Event,
@@ -1004,17 +1023,14 @@ export const PredictOrderFlowSheet = ({
    * maximum spend fees included, so the backend quotes a debit within it.
    * The chip is disabled below the minimum, so this never sets less. */
   const handleMaxAmount = useCallback(() => {
-    if (!isAmountEditable || !availableBalance) {
+    if (!isAmountEditable || !balance) {
       return;
     }
-    const balance = new BigNumber(availableBalance).decimalPlaces(
-      2,
-      BigNumber.ROUND_DOWN,
-    );
+    const maxAmount = balance.decimalPlaces(2, BigNumber.ROUND_DOWN);
     leaveCommit();
     orderAnalytics.amountEntered('max');
-    setAmount(sanitizeUsdInput(toAmountInput(balance)));
-  }, [availableBalance, isAmountEditable, leaveCommit, orderAnalytics]);
+    setAmount(sanitizeUsdInput(toAmountInput(maxAmount)));
+  }, [balance, isAmountEditable, leaveCommit, orderAnalytics]);
   /** Sets a quick-contract chip's count, in hundredths. */
   const handleSetContracts = useCallback(
     (next: BigNumber, preset: 'quarter' | 'half' | 'max') => {
@@ -1114,9 +1130,7 @@ export const PredictOrderFlowSheet = ({
       ? preview.estimatedNetProceeds
       : '0.00',
   );
-  const balanceLabel = availableBalance
-    ? new BigNumber(availableBalance).toFormat(2, BigNumber.ROUND_DOWN)
-    : undefined;
+  const balanceLabel = balance?.toFormat(2, BigNumber.ROUND_DOWN);
 
   const statusMessage = useMemo(() => {
     if (isStale) {
@@ -1179,7 +1193,7 @@ export const PredictOrderFlowSheet = ({
       return null;
     }
     if (quoteError) {
-      const message = (
+      return (
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.ErrorDefault}
@@ -1188,22 +1202,6 @@ export const PredictOrderFlowSheet = ({
         >
           {quoteError.message}
         </Text>
-      );
-      return handleAddFunds &&
-        quoteError.code === PredictErrorCode.INSUFFICIENT_BALANCE ? (
-        <Box className="items-center">
-          {message}
-          <Button
-            variant={ButtonVariant.Tertiary}
-            size={ButtonSize.Sm}
-            onPress={handleAddFunds}
-            testID={PredictOrderFlowTestIds.ADD_FUNDS}
-          >
-            {strings('predict_next.portfolio.add_funds')}
-          </Button>
-        </Box>
-      ) : (
-        message
       );
     }
     // A Commit in flight outlives its quote: the expiry no longer applies.
@@ -1232,7 +1230,6 @@ export const PredictOrderFlowSheet = ({
     isStale,
     maxContracts,
     minimumContracts,
-    handleAddFunds,
     phase,
     preview,
     quoteError,
@@ -1268,6 +1265,10 @@ export const PredictOrderFlowSheet = ({
         </Button>
       );
     }
+    const actionLabel =
+      intent.action === 'buy'
+        ? strings('predict_next.order_preview.buy')
+        : strings('predict_next.order_preview.cash_out');
     return (
       <Button
         variant={ButtonVariant.Primary}
@@ -1279,9 +1280,9 @@ export const PredictOrderFlowSheet = ({
         isDisabled={!canCommit}
         testID={PredictOrderFlowTestIds.REVIEW}
       >
-        {intent.action === 'buy'
-          ? strings('predict_next.order_preview.buy')
-          : strings('predict_next.order_preview.cash_out')}
+        {exceedsBalance
+          ? strings('predict_next.order_preview.insufficient_balance')
+          : actionLabel}
       </Button>
     );
   };
@@ -1509,7 +1510,7 @@ export const PredictOrderFlowSheet = ({
                 />
               ) : (
                 <OrderQuickAmounts
-                  balance={availableBalance}
+                  balance={balance ? availableBalance : undefined}
                   minimumAmount={MINIMUM_AMOUNT}
                   onSetAmount={handleSetAmount}
                   onMax={handleMaxAmount}
@@ -1540,7 +1541,16 @@ export const PredictOrderFlowSheet = ({
                       )}
                     </Text>
                   ) : (
-                    <OrderSummaryRows balance={balanceLabel} />
+                    <OrderSummaryRows
+                      balance={balanceLabel}
+                      onRetry={
+                        !balance &&
+                        !balanceQuery.isPending &&
+                        !balanceQuery.isFetching
+                          ? refreshBalance
+                          : undefined
+                      }
+                    />
                   )}
                 </Box>
               )}
@@ -1557,6 +1567,30 @@ export const PredictOrderFlowSheet = ({
                   </Text>
                 ) : null}
                 {statusMessage}
+                {showOrderControls && isAmountEditable && needsFunds && (
+                  <Box className="flex-row flex-wrap justify-center">
+                    {handleAddFunds && (
+                      <Button
+                        variant={ButtonVariant.Tertiary}
+                        size={ButtonSize.Sm}
+                        onPress={handleAddFunds}
+                        testID={PredictOrderFlowTestIds.ADD_FUNDS}
+                      >
+                        {strings('predict_next.portfolio.add_funds')}
+                      </Button>
+                    )}
+                    {balance && (
+                      <Button
+                        variant={ButtonVariant.Tertiary}
+                        size={ButtonSize.Sm}
+                        isDisabled={balanceQuery.isFetching}
+                        onPress={refreshBalance}
+                      >
+                        {strings('predict_next.order_preview.refresh_balance')}
+                      </Button>
+                    )}
+                  </Box>
+                )}
                 {renderCta()}
                 {showOrderControls && (
                   <Box className="flex-row flex-wrap justify-center gap-1">
