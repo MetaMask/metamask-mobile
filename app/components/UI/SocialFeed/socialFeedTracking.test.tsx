@@ -132,7 +132,7 @@ describe('useSocialFeedSessionAnalytics', () => {
     expect(mockTrackFeedSession).not.toHaveBeenCalled();
   });
 
-  it('ends the session when the app backgrounds and starts a new one on return', () => {
+  it('ends the session when the app backgrounds', () => {
     renderHook(() =>
       useSocialFeedSessionAnalytics('social_trending', undefined),
     );
@@ -141,20 +141,45 @@ describe('useSocialFeedSessionAnalytics', () => {
       jest.advanceTimersByTime(3000);
       appStateListener?.('background');
     });
+
     expect(mockTrackFeedSession).toHaveBeenLastCalledWith(
       expect.objectContaining({
         is_session_end: true,
         session_time_in_feed: 3,
       }),
     );
+  });
+
+  it('starts a new session when the app returns to the foreground', () => {
+    renderHook(() =>
+      useSocialFeedSessionAnalytics('social_trending', undefined),
+    );
+    act(() => {
+      appStateListener?.('background');
+    });
+    mockTrackFeedSession.mockClear();
 
     act(() => {
       appStateListener?.('active');
     });
-    expect(mockTrackFeedSession).toHaveBeenCalledTimes(3);
-    expect(mockTrackFeedSession).toHaveBeenLastCalledWith(
+
+    expect(mockTrackFeedSession).toHaveBeenCalledTimes(1);
+    expect(mockTrackFeedSession).toHaveBeenCalledWith(
       expect.objectContaining({ is_session_end: false, scroll_count: 0 }),
     );
+  });
+
+  it('keeps the session open when the app becomes inactive', () => {
+    renderHook(() =>
+      useSocialFeedSessionAnalytics('social_trending', undefined),
+    );
+    mockTrackFeedSession.mockClear();
+
+    act(() => {
+      appStateListener?.('inactive');
+    });
+
+    expect(mockTrackFeedSession).not.toHaveBeenCalled();
   });
 
   it('ends the session when the feed leaves the screen', () => {

@@ -376,12 +376,18 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     [isLoading || awaitingResult, Boolean(error), posts.length > 0],
     isActive,
   );
+  // `PerpsMarketDetailsView` passes `isActive={false}` to keep the native
+  // refresh control and toggles feed visibility via `enabled`.
+  const isFeedVisible =
+    isFocused &&
+    enabled &&
+    (location === 'perps_market_details' || (isActive ?? true));
   const { recordScroll: recordFeedScroll } = useSocialFeedSessionAnalytics(
     location,
     analyticsSource,
     {
       enabled: analyticsEnabled !== false,
-      isActive: isFocused && (isActive ?? true),
+      isActive: isFeedVisible,
     },
   );
   const handleScrollBeginDrag = useCallback(() => {

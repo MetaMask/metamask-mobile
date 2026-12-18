@@ -132,8 +132,9 @@ export const useSocialFeedTracking = (): SocialFeedTracking =>
   useContext(Context);
 
 /**
- * False while the app is backgrounded or inactive. A null state (not read
- * yet) counts as foreground, since the feed is on screen when it mounts.
+ * False while the app is backgrounded. `inactive` (iOS Control Center,
+ * notification pull-down, app switcher) keeps the session open, and a null
+ * state (not read yet) counts as foreground since the feed is on screen.
  */
 const useIsAppInForeground = (): boolean => {
   const [appState, setAppState] = useState<string | null>(
@@ -143,7 +144,7 @@ const useIsAppInForeground = (): boolean => {
     const subscription = AppState.addEventListener('change', setAppState);
     return () => subscription.remove();
   }, []);
-  return appState !== 'background' && appState !== 'inactive';
+  return appState !== 'background';
 };
 
 /**
