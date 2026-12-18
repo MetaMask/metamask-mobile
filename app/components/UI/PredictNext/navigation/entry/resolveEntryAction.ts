@@ -15,10 +15,16 @@ export const resolveEntryAction = (
   ) {
     // Only legacy sport actions need these flags. Read at dispatch time so
     // unrelated entry surfaces don't subscribe to sports configuration.
+    let state;
+    try {
+      state = ReduxService.store.getState();
+    } catch {
+      return resolvePredictIntent(intent, implementation);
+    }
     return resolvePredictIntent(
       intent,
       implementation,
-      readLegacyLinkFeeds(ReduxService.store.getState()),
+      readLegacyLinkFeeds(state),
     );
   }
   return resolvePredictIntent(intent, implementation);

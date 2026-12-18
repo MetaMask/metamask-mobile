@@ -31,14 +31,10 @@ it.each([
   ['soccer', Routes.PREDICT.MARKET_LIST],
 ] as const)('routes football with only the %s remote tab', (id, screen) => {
   jest.mocked(selectPredictHomeRedesignEnabledFlag).mockReturnValue(true);
-  jest
-    .mocked(selectPredictSportsFeedConfig)
-    .mockReturnValue({
-      ...DEFAULT_PREDICT_SPORTS_FEED_FLAG,
-      tabs: DEFAULT_PREDICT_SPORTS_FEED_FLAG.tabs.filter(
-        (tab) => tab.id === id,
-      ),
-    });
+  jest.mocked(selectPredictSportsFeedConfig).mockReturnValue({
+    ...DEFAULT_PREDICT_SPORTS_FEED_FLAG,
+    tabs: DEFAULT_PREDICT_SPORTS_FEED_FLAG.tabs.filter((tab) => tab.id === id),
+  });
   expect(resolveEntryAction(intent, legacy)).toMatchObject({
     target: { params: { screen } },
   });
@@ -65,4 +61,13 @@ it('skips legacy store reads for Kalshi', () => {
     }),
   ).toMatchObject({ status: 'ready' });
   expect(ReduxService.store.getState).not.toHaveBeenCalled();
+});
+it('falls back to the market list when the store is unavailable', () => {
+  jest.mocked(ReduxService.store.getState).mockImplementationOnce(() => {
+    throw new Error('Redux store does not exist!');
+  });
+  expect(resolveEntryAction(intent, legacy)).toMatchObject({
+    target: { params: { screen: Routes.PREDICT.MARKET_LIST } },
+  });
+  expect(selectPredictHomeRedesignEnabledFlag).not.toHaveBeenCalled();
 });
