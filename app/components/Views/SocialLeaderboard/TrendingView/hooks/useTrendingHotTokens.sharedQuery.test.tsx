@@ -93,6 +93,7 @@ jest.mock('../../../../UI/SocialFeed/socialFeedTracking', () => ({
     children,
   useSocialFeedTracking: () => ({}),
   useSocialFeedScreenView: jest.fn(),
+  useSocialFeedSessionAnalytics: () => ({ recordScroll: jest.fn() }),
   socialFeedTracksLocation: () => false,
 }));
 
