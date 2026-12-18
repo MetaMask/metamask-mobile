@@ -668,29 +668,71 @@ describe('PerpsHomeView', () => {
       );
     });
 
-    it('offers Add funds on the sheet when both exchanges reported and neither is funded', async () => {
-      renderPerpsComponent(
-        PerpsBalanceBottomSheet as unknown as ComponentType<
-          Record<string, unknown>
-        >,
-        {
-          isVisible: true,
-          onClose: jest.fn(),
-          buttonLocation: PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
+    it('opens the empty breakdown from Home when both exchanges reported and neither is funded, and offers Add funds there', async () => {
+      const { overrides, streamOverrides } =
+        perpsTwoExchangeState('noneFunded');
+      renderPerpsHomeView({
+        overrides: {
+          ...overrides,
+          engine: {
+            backgroundState: {
+              ...overrides.engine?.backgroundState,
+              ...eligibleOverrides.engine.backgroundState,
+              // The preset seeds a pending confirmation transaction. Clear it
+              // so Add funds navigates immediately.
+              TransactionController: { transactions: [] },
+              PerpsController: {
+                ...overrides.engine?.backgroundState?.PerpsController,
+                ...eligibleOverrides.engine.backgroundState.PerpsController,
+              },
+            },
+          },
         },
-        perpsTwoExchangeState('noneFunded'),
+        extraRoutes: [
+          {
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            mount: 'perps-root' as const,
+            Component: createRouteParamsProbe(
+              Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            ) as ComponentType<unknown>,
+          },
+        ],
+        streamOverrides,
+      });
+
+      // Home keeps its own Add funds action in place.
+      expect(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON,
+        ),
       );
 
       expect(
-        await screen.findByTestId(
-          PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
-        ),
+        await screen.findByTestId(getPerpsBalanceVenueSelector.row('lighter')),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
       ).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      );
+
+      // The sheet's Add funds opens the deposit confirmation.
       expect(
-        screen.getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+        await screen.findByTestId(
+          getRouteParamsProbeTestId(
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          ),
+        ),
       ).toBeOnTheScreen();
     });
 

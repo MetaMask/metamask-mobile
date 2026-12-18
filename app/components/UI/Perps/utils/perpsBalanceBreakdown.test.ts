@@ -156,13 +156,21 @@ describe('getPerpsVenueCardFigures', () => {
     );
   });
 
-  it('treats a missing P&L as zero and an empty venue as unfunded', () => {
+  it('keeps a missing P&L undefined and an empty venue unfunded', () => {
     const figures = getPerpsVenueCardFigures(
       available('lighter', { unrealizedPnl: '' }),
     );
 
     expect(figures).toEqual(
-      expect.objectContaining({ unrealizedPnl: 0, isFunded: false }),
+      expect.objectContaining({ unrealizedPnl: undefined, isFunded: false }),
     );
+  });
+
+  it('keeps a genuine zero P&L as zero', () => {
+    const figures = getPerpsVenueCardFigures(
+      available('lighter', { unrealizedPnl: '0' }),
+    );
+
+    expect(figures.unrealizedPnl).toBe(0);
   });
 });

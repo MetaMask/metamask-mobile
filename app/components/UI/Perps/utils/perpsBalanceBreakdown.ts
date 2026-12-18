@@ -80,7 +80,8 @@ export const getPerpsBalanceBreakdown = ({
 };
 
 export interface PerpsVenueCardFigures {
-  unrealizedPnl: number;
+  /** `undefined` when the exchange reported no P&L; a real zero stays `0`. */
+  unrealizedPnl: number | undefined;
   isFunded: boolean;
   accountRatio: number | undefined;
   maintenanceMargin: number | undefined;
@@ -95,8 +96,9 @@ export const getPerpsVenueCardFigures = (
 ): PerpsVenueCardFigures => {
   const { state } = venue;
   const summary = calculateCrossMarginAccountSummaryFromAccount(state);
+  const parsedPnl = Number.parseFloat(state.unrealizedPnl);
   return {
-    unrealizedPnl: Number.parseFloat(state.unrealizedPnl || '0'),
+    unrealizedPnl: Number.isFinite(parsedPnl) ? parsedPnl : undefined,
     isFunded: isFundedPerpsVenue(venue),
     accountRatio: summary.accountRatio,
     maintenanceMargin: summary.maintenanceMargin,
