@@ -35,6 +35,15 @@ jest.mock('#app/components/UI/primitives/Image', () => ({
   Image: jest.requireActual('react-native').View,
 }));
 
+const ownerAddress = 'Owner111111111111111111111111111111111111111';
+
+jest.mock(
+  '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount',
+  () => ({
+    usePackPartnerAccount: () => ({ id: 'acc-1', address: ownerAddress }),
+  }),
+);
+
 const { formatCurrency } = getFormatters();
 
 const tokenId = 'CbyTyVeJ9NAQ9yEmYsHwcndaeyyWmi2Gq5QsgToAGh2u';
@@ -47,6 +56,7 @@ function buildCard(overrides: Partial<ApiCard> = {}): ApiCard {
     gradingId: '9991115392',
     nftStandard: 'pnft',
     memoId: 'cc-memo',
+    owner: ownerAddress,
     buyback: {
       status: 'available',
       amount: '31450000',
@@ -275,6 +285,28 @@ describe('CardDetailsScreen', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.revealed_card.card_safe')),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows Open pack when the card has no owner', () => {
+    render(buildCard({ owner: undefined, sourcePackType: 'pokemon-50' }));
+
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.card_details.open_pack'),
+      }),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the owner address in token details for another owners card', () => {
+    const otherOwner = 'Other222222222222222222222222222222222222222';
+    render(buildCard({ owner: otherOwner, sourcePackType: 'pokemon-50' }));
+
+    expect(screen.getByText(otherOwner)).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.card_details.open_pack'),
+      }),
     ).toBeOnTheScreen();
   });
 });

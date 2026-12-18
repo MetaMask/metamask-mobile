@@ -218,7 +218,7 @@ function PackDetailContent({
         <CardTile
           card={item}
           onPress={() =>
-            navigation.navigate(collectiblesRoutes.card, {
+            navigation.navigate(collectiblesRoutes.cardDetails, {
               cardId: item.cardId,
             })
           }

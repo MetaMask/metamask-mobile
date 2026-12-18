@@ -92,7 +92,7 @@ export const JustOpenedSection = ({
       <CardTile
         card={item.card}
         onPress={() =>
-          navigation.navigate(collectiblesRoutes.card, {
+          navigation.navigate(collectiblesRoutes.cardDetails, {
             cardId: item.card.cardId,
           })
         }

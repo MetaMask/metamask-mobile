@@ -121,6 +121,7 @@ interface Props {
     | 'grade'
     | 'external_id'
     | 'nftStandard'
+    | 'owner'
   >;
 }
 
@@ -163,6 +164,13 @@ export function CardInfo({ card }: Props) {
           label={strings('collectibles.card_details.token_standard')}
           value={card.nftStandard}
         />
+        {card.owner && (
+          <CopyRow
+            label={strings('collectibles.card_details.owner')}
+            value={card.owner}
+            copyLabel={strings('collectibles.card_details.copy_owner')}
+          />
+        )}
       </InfoSection>
     </View>
   );
