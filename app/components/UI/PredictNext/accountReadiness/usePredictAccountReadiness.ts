@@ -29,7 +29,10 @@ export interface KalshiOnboardingStateView {
   status: KycStepStatus | null | undefined;
   /** The onboarding state the KYC step and Predict's own read stand for. */
   onboardingState: KalshiOnboardingState | undefined;
-  /** Predict's last answer, which can lag a KYC approval. */
+  /**
+   * Predict's last answer, which can lag a KYC approval. It can also confirm
+   * a Venue Account before KYC has loaded a step.
+   */
   recordedState: KalshiOnboardingState | undefined;
   /** Where Predict's own onboarding read is. */
   read: KalshiOnboardingStatusReadPhase;

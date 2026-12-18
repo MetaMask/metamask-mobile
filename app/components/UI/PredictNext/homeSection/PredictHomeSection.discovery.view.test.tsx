@@ -9,8 +9,11 @@ import {
   renderComponentViewScreen,
   renderScreenWithRoutes,
 } from '../../../../../tests/component-view/render';
-import { withOrderAccount } from '../../../../../tests/component-view/renderers/predictNext';
 import { initialStatePredict } from '../../../../../tests/component-view/presets/predict';
+import {
+  readyKalshiAccountOverrides,
+  withOrderAccount,
+} from '../../../../../tests/component-view/renderers/predictNext';
 import {
   PREDICT_NEXT_FEED_IDS,
   configurePredictNextCatalog,
@@ -128,6 +131,8 @@ const stateFor = ({
   withOrderAccount(
     initialStatePredict()
       .withRemoteFeatureFlags({ predictConfig })
+      // Ready accounts are unlocked so Home's own status read can run.
+      .withOverrides(ready ? readyKalshiAccountOverrides() : {})
       .withOverrides({
         engine: {
           backgroundState: {
@@ -254,8 +259,8 @@ const waitForDiscoveryReads = async (view: View, feedCount: number) => {
       actionCalls('PredictMarketDataService:getVenueCatalog').length,
     ).toBeGreaterThan(0);
     expect(distinctFeedReads()).toHaveLength(feedCount);
+    expect(view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY)).toBeNull();
   });
-  await act(async () => undefined);
 };
 
 /** Serves every other read as configured but never settles `action`, or
@@ -771,11 +776,10 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
           CRYPTO_FEED_ID,
         ),
       );
-      await act(async () => undefined);
 
       // The fixture serves the NCAAF Events for any Feed but NFL Games.
       expect(
-        view.getByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1')),
+        await view.findByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1')),
       ).toBeOnTheScreen();
       expect(
         view.queryByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
