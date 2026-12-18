@@ -128,9 +128,16 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const sheetRef = useRef<BottomSheetRef>(null);
   const pendingReferralCode = useSelector(selectPendingMoneyReferralCode);
-  const offeredReferralCode = route.params?.referralCode
-    ? (pendingReferralCode ?? route.params.referralCode)
-    : undefined;
+  const [offeredReferralCode, setOfferedReferralCode] = useState(
+    route.params?.referralCode,
+  );
+  if (
+    route.params?.referralCode &&
+    pendingReferralCode &&
+    pendingReferralCode !== offeredReferralCode
+  ) {
+    setOfferedReferralCode(pendingReferralCode);
+  }
   const initialReferralCode = offeredReferralCode ?? '';
   const entryType = route.params?.entryType;
   const hasTrackedOfferViewedRef = useRef(false);

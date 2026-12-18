@@ -338,6 +338,27 @@ describe('AcceptInviteSheet', () => {
     expect(store.getState().rewardsMoney.answeredReferralCode).toBe('KOL2');
   });
 
+  it('does not revert to the initial route code if pendingReferralCode is cleared while mounted', async () => {
+    const { getByTestId, store, unmount } = await renderSheet('KOL1');
+    act(() => {
+      store.dispatch(setPendingReferralCode('KOL1'));
+      store.dispatch(setPendingReferralCode('KOL2'));
+    });
+    mockCreateEventBuilder.mockClear();
+
+    act(() => {
+      store.dispatch(setPendingReferralCode(null));
+    });
+
+    expect(getByTestId(TEST_IDS.CODE_INPUT).props.value).toBe('KOL2');
+    expect(mockCreateEventBuilder).not.toHaveBeenCalled();
+
+    fireEvent.press(getByTestId(TEST_IDS.CLOSE));
+    unmount();
+
+    expect(store.getState().rewardsMoney.answeredReferralCode).toBe('KOL2');
+  });
+
   it('leaves a pending deeplink code untouched when a sheet opened without a code closes', async () => {
     const { store, unmount } = await renderSheet();
     act(() => {
