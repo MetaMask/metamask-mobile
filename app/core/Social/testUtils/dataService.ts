@@ -16,11 +16,7 @@ import type { SocialScope } from '../session';
 export const viewer = { generation: 1, profileId: 'viewer' };
 
 interface TestService {
-  root: Messenger<
-    MockAnyNamespace,
-    MessengerActions<SocialDataServiceMessenger>,
-    MessengerEvents<SocialDataServiceMessenger>
-  >;
+  root: Messenger<MockAnyNamespace>;
   service: SocialDataService;
   request: jest.Mock<Promise<Response>, Parameters<typeof fetch>>;
   getBearerToken: jest.Mock<Promise<string>, []>;
@@ -29,7 +25,7 @@ interface TestService {
 
 /** Real action delegation with synthetic auth and HTTP boundaries. */
 export function buildTestService(): TestService {
-  const root: TestService['root'] = new Messenger({
+  const root = new Messenger({
     namespace: MOCK_ANY_NAMESPACE,
   });
   const request = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
@@ -37,12 +33,18 @@ export function buildTestService(): TestService {
     .fn<Promise<string>, []>()
     .mockResolvedValue('viewer-token');
   const onAttempt = jest.fn<void, [SocialAttempt]>();
-  root.registerActionHandler(
+  // The UI bridge dispatches dynamic keys; service wiring checks concrete actions.
+  const serviceRoot: Messenger<
+    MockAnyNamespace,
+    MessengerActions<SocialDataServiceMessenger>,
+    MessengerEvents<SocialDataServiceMessenger>
+  > = root;
+  serviceRoot.registerActionHandler(
     'AuthenticationController:getBearerToken',
     getBearerToken,
   );
   const service = new SocialDataService({
-    messenger: getSocialDataServiceMessenger(root),
+    messenger: getSocialDataServiceMessenger(serviceRoot),
     baseUrl: 'https://social.example.invalid/',
     fetch: request,
     getScope: (): SocialScope => ({ ...viewer, ready: true }),
