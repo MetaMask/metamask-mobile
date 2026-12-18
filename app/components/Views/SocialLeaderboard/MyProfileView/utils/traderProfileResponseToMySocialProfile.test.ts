@@ -1,4 +1,5 @@
-import type { TraderProfileResponse } from '@metamask/social-controllers';
+import type { TraderProfileResponse } from '#app/core/Social';
+import { createTraderProfileResponse } from '#app/core/Social/testUtils';
 import { traderProfileResponseToMySocialProfile } from './traderProfileResponseToMySocialProfile';
 
 const live: TraderProfileResponse = {
@@ -28,6 +29,14 @@ const live: TraderProfileResponse = {
 };
 
 describe('traderProfileResponseToMySocialProfile', () => {
+  it('does not expose the public profile ID as a linked wallet', () => {
+    const response = createTraderProfileResponse();
+
+    const result = traderProfileResponseToMySocialProfile(response);
+
+    expect(result.linkedAccountAddress).toBeNull();
+  });
+
   it('maps live trader profile fields onto the V1 profile shape', () => {
     const result = traderProfileResponseToMySocialProfile(live, {
       handle: 'alpha',

@@ -57,12 +57,15 @@ jest.mock('./SocialFeedVirtualized', () => {
   };
 });
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => ({
-    profileId: undefined,
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => ({
+      profileId: undefined,
+      isLoading: false,
+    }),
   }),
-}));
+);
 
 const mockSelectEnabled = jest.mocked(selectSocialLeaderboardEnabled);
 const mockUseSocialFeed = jest.mocked(useSocialFeed);

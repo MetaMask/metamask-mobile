@@ -1,11 +1,11 @@
-import StorageWrapper from '../../store/storage-wrapper';
+import StorageWrapper from '#app/store/storage-wrapper';
 import {
   getSocialProfileCreatedAt,
   hasSocialProfileFromLinkedAddress,
   recordSocialProfileCreatedAt,
 } from './socialProfileAnalytics';
 
-jest.mock('../../store/storage-wrapper', () => ({
+jest.mock('#app/store/storage-wrapper', () => ({
   getItemSync: jest.fn(),
   setItem: jest.fn(),
 }));

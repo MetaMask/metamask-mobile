@@ -29,3 +29,5 @@ export { cachePolicy } from './queries/cachePolicy';
 export * from './queries/feedConstants';
 export * from './domain/positionOwnership';
 export * from './queries/positions';
+export * from './domain/verifiedAddresses';
+export * from './queries/profiles';

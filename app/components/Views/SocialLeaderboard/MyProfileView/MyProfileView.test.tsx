@@ -548,6 +548,7 @@ const foreignTraderProfileResult = (
   isLoading: false,
   error: null,
   isFollowing,
+  isFollowReady: true,
   toggleFollow,
   refresh: jest.fn().mockResolvedValue(undefined),
 });
@@ -593,6 +594,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -765,6 +767,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -831,6 +834,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -1305,6 +1309,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: refreshLiveProfile,
     });
@@ -1399,6 +1404,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -2117,6 +2123,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: true,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -2140,6 +2147,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: true,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -2473,6 +2481,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -2654,6 +2663,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -2846,6 +2856,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });
@@ -2947,6 +2958,7 @@ describe('MyProfileView', () => {
       isLoading: false,
       error: null,
       isFollowing: false,
+      isFollowReady: true,
       toggleFollow: jest.fn().mockResolvedValue(undefined),
       refresh: jest.fn().mockResolvedValue(undefined),
     });

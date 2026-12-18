@@ -172,12 +172,15 @@ jest.mock('../hooks/useFollowWithNotificationSetup', () => ({
   }),
 }));
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => ({
-    profileId: 'viewer-profile',
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => ({
+      profileId: 'viewer-profile',
+      isLoading: false,
+    }),
   }),
-}));
+);
 
 jest.mock('../../../../../locales/i18n', () => ({
   strings: (key: string) => key,

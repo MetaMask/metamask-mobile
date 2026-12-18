@@ -103,9 +103,12 @@ const mockUseSocialProfileId = jest.fn<MockSocialProfileIdResult, []>(() => ({
   profileId: 'viewer-1',
   isLoading: false,
 }));
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => mockUseSocialProfileId(),
-}));
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => mockUseSocialProfileId(),
+  }),
+);
 
 interface EntryProps {
   postId: string;

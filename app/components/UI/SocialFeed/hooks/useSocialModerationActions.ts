@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { reportSocialServiceFailure } from '../../../../util/social/socialServiceTelemetry';
-import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
+import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderboard/hooks/useRequireSocialProfileOnboarding';
 import {
   SocialEvent,

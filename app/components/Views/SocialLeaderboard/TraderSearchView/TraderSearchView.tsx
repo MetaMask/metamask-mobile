@@ -17,7 +17,7 @@ import { strings } from '../../../../../locales/i18n';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { getHardwareTier } from '../../../../util/deviceCapability';
-import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
+import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { useScreenTransitionComplete } from '../../../hooks/useScreenTransitionComplete';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import ExploreSearchBar from '../../TrendingView/components/ExploreSearchBar/ExploreSearchBar';

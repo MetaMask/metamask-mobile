@@ -47,11 +47,14 @@ jest.mock('../../../hooks/useScreenTransitionComplete', () => ({
   useScreenTransitionComplete: (): boolean => mockIsTransitionComplete,
 }));
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: (): { profileId: string | undefined } => ({
-    profileId: mockProfileId,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: (): { profileId: string | undefined } => ({
+      profileId: mockProfileId,
+    }),
   }),
-}));
+);
 
 const mockUseTraderSearch = jest.fn<UseTraderSearchResult, [string]>();
 jest.mock('./useTraderSearch', () => ({

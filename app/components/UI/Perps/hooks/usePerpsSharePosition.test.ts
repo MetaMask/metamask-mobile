@@ -5,7 +5,12 @@ import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
 import type { Json } from '@metamask/utils';
 import type { Position } from '@metamask/perps-controller';
-import type { Position as SocialPosition } from '@metamask/social-controllers';
+import type { Position as SocialPosition } from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  mockSocialOpenPosition,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import { getDefaultProfileControllerState } from '@metamask/profile-controller';
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../reducers';
@@ -19,15 +24,30 @@ let mockSelectedAccountAddress = PERPS_ACCOUNT_ADDRESS;
 const mockNavigate = jest.fn();
 const mockGetSessionProfile = jest.fn();
 const mockFetchAndUpdateProfile = jest.fn();
+const mockQueryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+});
 
-jest.mock('../../../../core/Engine', () => ({
-  context: {
-    AuthenticationController: {
-      getSessionProfile: () => mockGetSessionProfile(),
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      AuthenticationController: {
+        getSessionProfile: () => mockGetSessionProfile(),
+      },
+      ProfileController: {
+        fetchAndUpdateProfile: (profileId: string) =>
+          mockFetchAndUpdateProfile(profileId),
+      },
     },
-    ProfileController: {
-      fetchAndUpdateProfile: (profileId: string) =>
-        mockFetchAndUpdateProfile(profileId),
+  },
+}));
+
+jest.mock('#app/core/ReactQueryService', () => ({
+  __esModule: true,
+  default: {
+    get queryClient(): QueryClient {
+      return mockQueryClient;
     },
   },
 }));
@@ -100,11 +120,9 @@ const socialProfile = {
   updatedAt: '',
 };
 
-const indexedEthLong = {
-  tokenSymbol: 'ETH',
-  chain: 'hyperliquid',
-  perpPositionType: 'long',
-} as SocialPosition;
+const indexedEthLong = mockSocialOpenPosition({
+  profileId: socialProfile.profileId,
+});
 
 let activeState: RootState;
 
@@ -140,11 +158,6 @@ const pnlCardNavigation = [
   { position, marketPrice },
 ];
 
-const createQueryClient = () =>
-  new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
-
 const createDeferred = <T>() => {
   let resolve: (value: T) => void = () => undefined;
   let reject: (error: unknown) => void = () => undefined;
@@ -155,18 +168,15 @@ const createDeferred = <T>() => {
   return { promise, resolve, reject };
 };
 
-const renderWithGates = (
-  {
-    perpsSocialEnabled = true,
-    hasSocialProfile = true,
-    isSignedIn = true,
-  }: {
-    perpsSocialEnabled?: boolean;
-    hasSocialProfile?: boolean;
-    isSignedIn?: boolean;
-  } = {},
-  queryClient = createQueryClient(),
-) => {
+const renderWithGates = ({
+  perpsSocialEnabled = true,
+  hasSocialProfile = true,
+  isSignedIn = true,
+}: {
+  perpsSocialEnabled?: boolean;
+  hasSocialProfile?: boolean;
+  isSignedIn?: boolean;
+} = {}) => {
   const remoteFeatureFlags: Record<string, Json> = {
     [PERPS_SOCIAL_ENABLED_FLAG_KEY]: {
       enabled: true,
@@ -196,7 +206,7 @@ const renderWithGates = (
 
   return renderHook(() => usePerpsSharePosition(), {
     wrapper: ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: queryClient }, children),
+      createElement(QueryClientProvider, { client: mockQueryClient }, children),
   });
 };
 
@@ -207,7 +217,8 @@ const flushQueries = async () => {
 };
 
 describe('usePerpsSharePosition', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await setupSocialTestSession(socialProfile.profileId);
     jest.clearAllMocks();
     mockSelectedAccountAddress = PERPS_ACCOUNT_ADDRESS;
     jest.mocked(getVersion).mockReturnValue('8.17.0');
@@ -220,6 +231,11 @@ describe('usePerpsSharePosition', () => {
       publishSocialProfile();
       return socialProfile;
     });
+  });
+
+  afterEach(() => {
+    clearSocialTestSession();
+    mockQueryClient.clear();
   });
 
   it('opens the Share position sheet with the Perps account when the user can post to the Social feed', () => {
@@ -394,16 +410,12 @@ describe('usePerpsSharePosition', () => {
 
   it('does not keep a failed session lookup as a missing profile when the screen remounts', async () => {
     mockGetSessionProfile.mockRejectedValueOnce(new Error('Network error'));
-    const queryClient = createQueryClient();
-    const firstMount = renderWithGates(
-      { hasSocialProfile: false },
-      queryClient,
-    );
+    const firstMount = renderWithGates({ hasSocialProfile: false });
     await waitFor(() => expect(mockGetSessionProfile).toHaveBeenCalledTimes(1));
     await flushQueries();
     firstMount.unmount();
 
-    renderWithGates({ hasSocialProfile: false }, queryClient);
+    renderWithGates({ hasSocialProfile: false });
 
     await waitFor(() =>
       expect(mockFetchAndUpdateProfile).toHaveBeenCalledWith(
@@ -417,21 +429,14 @@ describe('usePerpsSharePosition', () => {
     mockFetchAndUpdateProfile.mockRejectedValue(
       new Error('GET_PROFILE_FAILED: 404'),
     );
-    const queryClient = createQueryClient();
-    const firstMount = renderWithGates(
-      { hasSocialProfile: false },
-      queryClient,
-    );
+    const firstMount = renderWithGates({ hasSocialProfile: false });
     await waitFor(() =>
       expect(mockFetchAndUpdateProfile).toHaveBeenCalledTimes(1),
     );
     await flushQueries();
     firstMount.unmount();
 
-    const { result } = renderWithGates(
-      { hasSocialProfile: false },
-      queryClient,
-    );
+    const { result } = renderWithGates({ hasSocialProfile: false });
     await flushQueries();
 
     expect(mockFetchAndUpdateProfile).toHaveBeenCalledTimes(1);

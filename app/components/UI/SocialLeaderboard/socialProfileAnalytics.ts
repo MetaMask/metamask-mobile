@@ -1,4 +1,4 @@
-import StorageWrapper from '../../store/storage-wrapper';
+import StorageWrapper from '#app/store/storage-wrapper';
 
 const SOCIAL_PROFILE_CREATED_AT_KEY = 'socialProfileCreatedAt';
 

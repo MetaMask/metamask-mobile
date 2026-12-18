@@ -1,8 +1,12 @@
 import { createElement, type ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
 import { getDefaultProfileControllerState } from '@metamask/profile-controller';
@@ -12,8 +16,14 @@ import {
   PERPS_EVENT_VALUE,
   type Position,
 } from '@metamask/perps-controller';
-import type { Position as SocialPosition } from '@metamask/social-controllers';
+import type { Position as SocialPosition } from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  mockSocialOpenPosition,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
+import Engine from '#app/core/Engine';
 import type { RootState } from '../../../../reducers';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';
 import {
@@ -38,15 +48,10 @@ const OTHER_ADDRESS = '0x0000000000000000000000000000000000000002';
 
 const perpsPosition = { symbol: 'ETH', size: '2.5' } as Position;
 
-const indexedEthLong = {
-  positionId: 'social-eth-long',
-  tokenSymbol: 'ETH',
-  chain: 'hyperliquid',
-  perpPositionType: 'long',
-} as SocialPosition;
+const indexedEthLong = mockSocialOpenPosition();
 
 const mockRefetchOpen = jest.fn().mockResolvedValue(undefined);
-const mockInvalidateSocialQueries = jest.fn().mockResolvedValue(undefined);
+const mockQueryClient = new QueryClient();
 
 const mockTraderPositionsState: {
   openPositions: SocialPosition[];
@@ -58,17 +63,18 @@ const mockTraderPositionsState: {
   address: '',
 };
 
-jest.mock('../../../../core/Engine', () => ({
-  context: {
-    AuthenticationController: {
-      getSessionProfile: jest.fn(),
-    },
-    ProfileController: {
-      fetchAndUpdateProfile: jest.fn(),
-    },
-    SocialService: {
-      invalidateQueries: (...args: unknown[]) =>
-        mockInvalidateSocialQueries(...args),
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: { ProfileController: { fetchAndUpdateProfile: jest.fn() } },
+  },
+}));
+
+jest.mock('#app/core/ReactQueryService', () => ({
+  __esModule: true,
+  default: {
+    get queryClient() {
+      return mockQueryClient;
     },
   },
 }));
@@ -163,12 +169,9 @@ const renderCanPost = ({
   } as unknown as RootState;
   mockUseSelector.mockImplementation((selector) => selector(state));
 
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
   return renderHook(() => usePerpsCanPostPosition(watchPosition), {
     wrapper: ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: queryClient }, children),
+      createElement(QueryClientProvider, { client: mockQueryClient }, children),
   });
 };
 
@@ -301,14 +304,17 @@ describe('postPerpsPositionToFeed', () => {
 });
 
 describe('usePerpsCanPostPosition', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await setupSocialTestSession('profile-1');
     netInfoMock.__resetMockNetInfo();
     jest.mocked(getVersion).mockReturnValue('8.17.0');
     mockTraderPositionsState.openPositions = [indexedEthLong];
     mockTraderPositionsState.isLoadingOpen = false;
     mockTraderPositionsState.address = '';
   });
+
+  afterEach(clearSocialTestSession);
 
   it('can post when the flags, profile, linked wallet, and indexed position all match', () => {
     const { result } = renderCanPost();
@@ -328,6 +334,28 @@ describe('usePerpsCanPostPosition', () => {
     const { result } = renderCanPost(gates);
 
     expect(result.current.canPost(perpsPosition)).toBe(false);
+  });
+
+  it('retries an unavailable session identity on remount instead of caching a missing profile', async () => {
+    jest
+      .mocked(Engine.context.AuthenticationController.getSessionProfile)
+      .mockResolvedValueOnce({
+        identifierId: 'identifier',
+        metaMetricsId: 'metrics',
+        profileId: '',
+        canonicalProfileId: '',
+      });
+    const first = renderCanPost({ hasSocialProfile: false });
+    await waitFor(() => expect(mockQueryClient.isFetching()).toBe(0));
+    first.unmount();
+
+    renderCanPost({ hasSocialProfile: false });
+
+    await waitFor(() =>
+      expect(
+        Engine.context.ProfileController.fetchAndUpdateProfile,
+      ).toHaveBeenCalledWith('profile-1'),
+    );
   });
 
   it('cannot post when the indexed positions do not match', () => {
@@ -359,6 +387,7 @@ describe('usePerpsCanPostPosition', () => {
     });
 
     afterEach(() => {
+      focusManager.setFocused(undefined);
       jest.useRealTimers();
     });
 
@@ -375,35 +404,44 @@ describe('usePerpsCanPostPosition', () => {
       expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
     });
 
-    it('drops the cached service positions of the linked wallet before each reload', async () => {
+    it('pauses indexing when the session is no longer ready', async () => {
+      clearSocialTestSession();
+
       renderCanPost({ watchPosition: perpsPosition });
       await advanceAndFlush();
 
-      expect(mockInvalidateSocialQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchOpenPositions', LINKED_ADDRESS],
-        refetchType: 'none',
-      });
-      expect(
-        mockInvalidateSocialQueries.mock.invocationCallOrder[0],
-      ).toBeLessThan(mockRefetchOpen.mock.invocationCallOrder[0]);
+      expect(mockRefetchOpen).not.toHaveBeenCalled();
     });
 
-    it('still reloads when the service cache fails to clear', async () => {
-      mockInvalidateSocialQueries.mockRejectedValueOnce(new Error('boom'));
+    it('pauses in the background without spending the remaining attempts', async () => {
+      const { intervalMs, maxAttempts } = DEFAULT_UNINDEXED_POSITION_REFRESH;
       renderCanPost({ watchPosition: perpsPosition });
-      await advanceAndFlush();
-
+      act(() => focusManager.setFocused(false));
+      await advanceAndFlush(intervalMs * maxAttempts);
       expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+
+      act(() => focusManager.setFocused(true));
+      await advanceAndFlush(intervalMs * maxAttempts);
+
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(maxAttempts);
     });
 
-    it('still reloads when clearing the service cache throws right away', async () => {
-      mockInvalidateSocialQueries.mockImplementationOnce(() => {
-        throw new Error('SocialService is not available');
-      });
+    it('keeps the next indexing pull on schedule across rapid focus changes', async () => {
+      const { intervalMs } = DEFAULT_UNINDEXED_POSITION_REFRESH;
       renderCanPost({ watchPosition: perpsPosition });
-      await advanceAndFlush();
+
+      await advanceAndFlush(intervalMs / 2);
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await advanceAndFlush(intervalMs / 2 - 1);
 
       expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+      await advanceAndFlush(1);
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(2);
     });
 
     it('keeps polling when a reload fails', async () => {
@@ -458,7 +496,6 @@ describe('usePerpsCanPostPosition', () => {
       renderCanPost();
       await advanceAndFlush();
 
-      expect(mockInvalidateSocialQueries).not.toHaveBeenCalled();
       expect(mockRefetchOpen).not.toHaveBeenCalled();
     });
 
@@ -471,7 +508,6 @@ describe('usePerpsCanPostPosition', () => {
       renderCanPost({ watchPosition: perpsPosition });
       await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3);
 
-      expect(mockInvalidateSocialQueries).not.toHaveBeenCalled();
       expect(mockRefetchOpen).not.toHaveBeenCalled();
     });
 
@@ -481,7 +517,6 @@ describe('usePerpsCanPostPosition', () => {
       renderCanPost({ watchPosition: perpsPosition });
       await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3);
 
-      expect(mockInvalidateSocialQueries).not.toHaveBeenCalled();
       expect(mockRefetchOpen).not.toHaveBeenCalled();
     });
 

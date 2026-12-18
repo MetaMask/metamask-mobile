@@ -68,12 +68,15 @@ jest.mock('../MyProfileView/hooks', () => ({
   useMyProfile: () => mockUseMyProfile(),
 }));
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => ({
-    profileId: undefined,
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => ({
+      profileId: undefined,
+      isLoading: false,
+    }),
   }),
-}));
+);
 
 jest.mock('../hooks/useOpenSocialPostComposer', () => ({
   useOpenSocialPostComposer: () => ({ openComposer: mockOpenComposer }),

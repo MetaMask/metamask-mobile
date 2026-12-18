@@ -3,7 +3,7 @@ import {
   SESSION_EXPIRED_COPY,
   SERVER_ERROR_COPY,
   createProfileApiErrorCopy,
-} from '../../../../util/social/profileApiErrorCopy';
+} from '#app/components/UI/SocialLeaderboard/errors/profileApiErrorCopy';
 
 /**
  * Copy for the X disconnect codes that give the user something specific to do.

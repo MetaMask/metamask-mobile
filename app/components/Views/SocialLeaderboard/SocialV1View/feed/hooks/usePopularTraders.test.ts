@@ -29,15 +29,18 @@ jest.mock('../../../../Homepage/Sections/TopTraders/hooks', () => ({
     mockUseTopTraders(options),
 }));
 
-jest.mock('../../../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: (): {
-    profileId: string | undefined;
-    isLoading: boolean;
-  } => ({
-    profileId: mockViewer.profileId,
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: (): {
+      profileId: string | undefined;
+      isLoading: boolean;
+    } => ({
+      profileId: mockViewer.profileId,
+      isLoading: false,
+    }),
   }),
-}));
+);
 
 jest.mock('../../../TopTradersView/traderMetric', () => ({
   rankTradersByMetric: jest.fn((traders: TopTrader[]) => traders),

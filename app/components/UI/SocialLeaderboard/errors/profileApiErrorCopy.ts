@@ -3,7 +3,7 @@ import {
   ProfileApiErrorCode,
   type ProfileApiErrorCodeId,
 } from '@metamask/profile-controller';
-import { strings } from '../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 
 /**
  * Builds the "code to user-facing copy" helpers the Social surfaces share.

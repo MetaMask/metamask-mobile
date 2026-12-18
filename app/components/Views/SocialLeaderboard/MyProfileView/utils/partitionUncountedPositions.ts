@@ -1,4 +1,4 @@
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import { isPerpPosition } from '../../../../UI/SocialFeed/utils/perp';
 import { getPositionFlagLabelKey } from '../../TraderProfileView/utils/positionFlags';
 import type { ProfileAssetFilter } from './splitPositionsByType';

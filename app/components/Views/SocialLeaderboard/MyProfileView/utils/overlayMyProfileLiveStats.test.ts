@@ -1,7 +1,4 @@
-import type {
-  Position,
-  TraderProfileResponse,
-} from '@metamask/social-controllers';
+import type { Position, TraderProfileResponse } from '#app/core/Social';
 import type { MySocialProfile } from '../hooks/useMyProfile';
 import {
   FAKE_STATS_PREFIX,
