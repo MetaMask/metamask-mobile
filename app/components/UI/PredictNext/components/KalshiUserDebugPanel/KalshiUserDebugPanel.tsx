@@ -35,6 +35,7 @@ import {
 import { createKalshiActivationClient } from '../../walletActivation/createKalshiActivationClient';
 import { resolveVenueAuthProfile } from '../../config/predictConfig';
 import { selectPredictConfig } from '../../selectors/predictConfig';
+import { probeKalshiSignature } from './probeKalshiSignature';
 import { KalshiUserDebugTestIds as TestIds } from './KalshiUserDebugPanel.testIds';
 
 const LOADING = 'loading…';
@@ -97,6 +98,7 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
   const [visible, setVisible] = useState(false);
   const [profileId, setProfileId] = useState<string>();
   const [venueState, setVenueState] = useState<string>();
+  const [signatureCheck, setSignatureCheck] = useState<string>();
   const [kycStep, setKycStep] = useState<string>();
   const [stepUpStatus, setStepUpStatus] = useState<string>();
   const [stepUpLoading, setStepUpLoading] = useState(false);
@@ -156,6 +158,18 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
       .catch((error: unknown) => setVenueState(describeVenueError(error)));
   }, []);
 
+  /** TEMPORARY. Tests the v1 signing profile without creating an order. */
+  const loadSignatureCheck = useCallback((): void => {
+    setSignatureCheck(LOADING);
+    probeKalshiSignature()
+      .then(setSignatureCheck)
+      .catch((error: unknown) =>
+        setSignatureCheck(
+          error instanceof Error ? `error: ${error.message}` : 'error',
+        ),
+      );
+  }, []);
+
   const handleToggle = (): void => {
     if (visible) {
       setVisible(false);
@@ -164,6 +178,7 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
     setVisible(true);
     loadProfileId().catch(() => undefined);
     loadStatuses();
+    loadSignatureCheck();
   };
 
   const copyProfileId = (): void => {
@@ -248,6 +263,16 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
             testID={TestIds.VENUE_STATE}
           >
             {venueState ?? '—'}
+          </Text>
+          <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
+            Kalshi signature
+          </Text>
+          <Text
+            variant={TextVariant.BodySm}
+            selectable
+            testID={TestIds.SIGNATURE_CHECK}
+          >
+            {signatureCheck ?? '—'}
           </Text>
           <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
             KYC step
