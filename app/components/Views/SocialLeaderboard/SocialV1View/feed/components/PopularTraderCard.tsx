@@ -40,22 +40,22 @@ export interface PopularTraderCardProps {
 }
 
 const AVATAR_SIZE = 40;
-/** Figma card frame is 176px wide, including the 1px border. */
+/** Keep the carousel tile at the 176px design width. */
 export const POPULAR_TRADER_CARD_WIDTH = 176;
 
 /**
- * Overrides `Card`'s filled defaults (`p-4 bg-section`) with the outlined
- * tile. The 16px `rounded-2xl` corner stays the design-system default.
- * Later utilities win in `tw.style`.
+ * Matches the Home Top traders tile: the muted filled surface with `p-4`
+ * padding. Later utilities win in `tw.style`.
  */
-export const POPULAR_TRADER_CARD_SURFACE = `w-[${POPULAR_TRADER_CARD_WIDTH}px] overflow-hidden border border-muted bg-transparent p-3`;
+export const POPULAR_TRADER_CARD_SURFACE = `w-[${POPULAR_TRADER_CARD_WIDTH}px] overflow-hidden bg-muted p-4`;
 
 /**
  * PopularTraderCard -- discovery tile for the Trending Popular traders rail.
  *
- * Outlined stack from the North Star card: 40px avatar, name, medium
- * follower count, and a 40px muted Follow button. The identity block is
- * pressable independently of the follow button.
+ * Stacked 40px avatar, name, medium follower count, and the Follow button.
+ * The surface, spacing and Follow button hierarchy match the Home Top
+ * traders card; the identity block is pressable independently of the
+ * follow button.
  */
 const PopularTraderCard: React.FC<PopularTraderCardProps> = ({
   trader,
@@ -68,7 +68,7 @@ const PopularTraderCard: React.FC<PopularTraderCardProps> = ({
 
   return (
     <Card
-      className={`${POPULAR_TRADER_CARD_SURFACE} items-center gap-3`}
+      className={`${POPULAR_TRADER_CARD_SURFACE} items-center gap-4`}
       testID={testID ?? getPopularTraderCardTestId(trader.id)}
     >
       <Pressable
@@ -130,7 +130,9 @@ const PopularTraderCard: React.FC<PopularTraderCardProps> = ({
         </Box>
       </Pressable>
       <Button
-        variant={ButtonVariant.Secondary}
+        variant={
+          trader.isFollowing ? ButtonVariant.Secondary : ButtonVariant.Primary
+        }
         size={ButtonSize.Md}
         isFullWidth
         onPress={() => onFollowPress(trader.id)}

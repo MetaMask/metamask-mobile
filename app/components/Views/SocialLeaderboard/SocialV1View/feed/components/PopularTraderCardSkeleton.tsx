@@ -18,11 +18,13 @@ const PopularTraderCardSkeleton: React.FC = () => {
       testID={PopularTradersCarouselSelectorsIDs.SKELETON}
     >
       <SocialFeedSkeletonPlaceholder>
-        <View style={tw.style('items-center gap-3')}>
-          <View style={tw.style('w-10 h-10 rounded-full')} />
-          <View style={tw.style('items-center gap-1 w-full')}>
-            <View style={tw.style('w-16 h-6 rounded')} />
-            <View style={tw.style('w-24 h-5 rounded')} />
+        <View style={tw.style('items-center gap-4')}>
+          <View style={tw.style('items-center gap-3 w-full')}>
+            <View style={tw.style('w-10 h-10 rounded-full')} />
+            <View style={tw.style('items-center gap-1 w-full')}>
+              <View style={tw.style('w-16 h-6 rounded')} />
+              <View style={tw.style('w-24 h-5 rounded')} />
+            </View>
           </View>
           <View style={tw.style('w-full h-10 rounded-full')} />
         </View>
