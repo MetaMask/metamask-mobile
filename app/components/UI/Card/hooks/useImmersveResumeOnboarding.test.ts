@@ -12,6 +12,11 @@ const mockPatchContactDetails = jest.fn();
 const mockRecordProviderOnboardingStarted = jest.fn();
 const mockRecordCardActivated = jest.fn();
 const mockResolveMoneyAccountFundingSourceId = jest.fn();
+const mockSelectAdmittedMoneyAccountLink = jest.fn();
+jest.mock('../util/selectAdmittedMoneyAccountLink', () => ({
+  selectAdmittedMoneyAccountLink: (...args: unknown[]) =>
+    mockSelectAdmittedMoneyAccountLink(...args),
+}));
 jest.mock('../../../../core/Engine', () => ({
   context: {
     CardController: {
@@ -126,6 +131,7 @@ describe('useImmersveResumeOnboarding', () => {
     mockPrimaryMoneyAccount = null;
     mockSignIn.mockResolvedValue({ done: true });
     mockGetResumeCardInfo.mockResolvedValue(null);
+    mockSelectAdmittedMoneyAccountLink.mockResolvedValue({ kind: 'single' });
     mockGetFundingSources.mockResolvedValue([]);
     mockCreateFundingSource.mockResolvedValue({ id: 'fs-new' });
     mockGetSpendingPrerequisites.mockResolvedValue({ prerequisites: [] });
@@ -351,6 +357,61 @@ describe('useImmersveResumeOnboarding', () => {
       type: 'card/setImmersveFundingSourceId',
       payload: 'fs-money',
     });
+  });
+
+  it('reuses a source without choosing a vault when positions are unavailable', async () => {
+    mockCountryFunding = {
+      GB: { source: 'moneyAccount', fundingChannelId: 'money-channel' },
+    };
+    mockPrimaryMoneyAccount = {
+      address: '0x000000000000000000000000000000000000dead',
+    };
+    mockSelectAdmittedMoneyAccountLink.mockResolvedValue({
+      kind: 'defer',
+      reason: 'positions_unavailable',
+    });
+    mockResolveMoneyAccountFundingSourceId.mockRejectedValue(
+      new Error('Money account funding source is unavailable'),
+    );
+
+    const { result } = renderHook(() => useImmersveResumeOnboarding());
+    await act(async () => {
+      await expect(result.current(PARAMS)).rejects.toThrow(/unavailable/);
+    });
+
+    expect(mockResolveMoneyAccountFundingSourceId).toHaveBeenCalledWith(
+      '0x000000000000000000000000000000000000dEaD',
+      expect.objectContaining({
+        fundingChannelId: 'money-channel',
+        reuseOnly: true,
+      }),
+    );
+    expect(
+      mockResolveMoneyAccountFundingSourceId.mock.calls[0]?.[1],
+    ).not.toHaveProperty('fundedVault');
+    expect(mockCreateFundingSource).not.toHaveBeenCalled();
+  });
+
+  it('does not resolve a source when both vaults are funded', async () => {
+    mockCountryFunding = {
+      GB: { source: 'moneyAccount', fundingChannelId: 'money-channel' },
+    };
+    mockPrimaryMoneyAccount = {
+      address: '0x000000000000000000000000000000000000dead',
+    };
+    mockSelectAdmittedMoneyAccountLink.mockResolvedValue({
+      kind: 'defer',
+      reason: 'both_funded',
+    });
+
+    const { result } = renderHook(() => useImmersveResumeOnboarding());
+    await act(async () => {
+      await result.current(PARAMS);
+    });
+
+    expect(mockResolveMoneyAccountFundingSourceId).not.toHaveBeenCalled();
+    expect(mockCreateFundingSource).not.toHaveBeenCalled();
+    expect(mockRoute).not.toHaveBeenCalled();
   });
 
   it('does not create a wallet source when the Money account address is missing', async () => {

@@ -143,6 +143,7 @@ export const useImmersveResumeOnboarding = () => {
         }
         const activeSourceId = resume?.fundingSourceIds?.[0];
         let fundedVault: 'standard' | 'premium' | undefined;
+        let reuseOnly = false;
         if (isMoneyAccountChannel && moneyAccountAddress && !activeSourceId) {
           const plan = await selectAdmittedMoneyAccountLink({
             address: moneyAccountAddress,
@@ -157,7 +158,7 @@ export const useImmersveResumeOnboarding = () => {
                   })
               : undefined,
           });
-          if (plan.kind === 'defer') {
+          if (plan.kind === 'defer' && plan.reason === 'both_funded') {
             Logger.error(
               new Error('Money Account funding source is ambiguous'),
               {
@@ -170,6 +171,9 @@ export const useImmersveResumeOnboarding = () => {
             );
             return;
           }
+          if (plan.kind === 'defer') {
+            reuseOnly = true;
+          }
           if (plan.kind === 'both') {
             fundedVault = plan.fundedVault;
           }
@@ -181,7 +185,8 @@ export const useImmersveResumeOnboarding = () => {
           moneyAccountAddress: isMoneyAccountChannel
             ? moneyAccountAddress
             : undefined,
-          fundedVault,
+          ...(fundedVault ? { fundedVault } : {}),
+          ...(reuseOnly ? { reuseOnly: true } : {}),
         });
         dispatch(setImmersveFundingSourceId(id));
 

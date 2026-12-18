@@ -1070,6 +1070,8 @@ export class ImmersveProvider implements ICardProvider {
       explicitVault?: boolean;
       /** Initial source only. A verified `existingId` wins over this. */
       fundedVault?: 'standard' | 'premium';
+      /** Reuse a verified or sole owned source. Never create one. */
+      reuseOnly?: boolean;
     },
   ): Promise<CardFundingSourceResult> {
     const vaultChannels = this.getMoneyAccountVaultChannels();
@@ -1132,7 +1134,9 @@ export class ImmersveProvider implements ICardProvider {
       if (onVault) {
         return onVault;
       }
-      if (owned.length > 0) {
+      // A requested vault is strict. A channel preference still reuses the
+      // only Money source, including one left on another channel.
+      if (options?.fundedVault !== undefined && owned.length > 0) {
         throw new CardProviderError(
           CardProviderErrorCode.Unknown,
           'Money account funding source is ambiguous',
@@ -1160,6 +1164,12 @@ export class ImmersveProvider implements ICardProvider {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Money account funding source is not indexed yet',
+      );
+    }
+    if (options?.reuseOnly) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money account funding source is unavailable',
       );
     }
     return this.createFundingSource(
@@ -1309,13 +1319,18 @@ export class ImmersveProvider implements ICardProvider {
         fundedVault: params.fundedVault === 'premium' ? 'premium' : 'standard',
       },
     );
+    const sourceChannel = this.#moneyAccountChannels().find(
+      (channel) => channel.fundingChannelId === source.fundingChannelId,
+    );
     if (
-      source.fundingChannelId &&
-      source.fundingChannelId !== funded.fundingChannelId
+      !source.fundingChannelId ||
+      source.fundingChannelId !== funded.fundingChannelId ||
+      !sourceChannel ||
+      !areAddressesEqual(sourceChannel.spenderAddress, funded.spenderAddress)
     ) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
-        'Money account funding source is ambiguous',
+        'Money account approve spender does not match the funding channel',
       );
     }
     const { prerequisites } = await this.getSpendingPrerequisites(

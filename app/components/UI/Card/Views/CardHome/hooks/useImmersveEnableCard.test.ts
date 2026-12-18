@@ -39,6 +39,12 @@ jest.mock('../../../util/immersveResume', () => ({
     mockResolveFundingSourceId(...args),
 }));
 
+const mockSelectAdmittedMoneyAccountLink = jest.fn();
+jest.mock('../../../util/selectAdmittedMoneyAccountLink', () => ({
+  selectAdmittedMoneyAccountLink: (...args: unknown[]) =>
+    mockSelectAdmittedMoneyAccountLink(...args),
+}));
+
 jest.mock('./useImmersveCardProvisioning', () => ({
   useImmersveCardProvisioning: jest.fn(),
 }));
@@ -85,6 +91,7 @@ describe('useImmersveEnableCard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsApproving = false;
+    mockSelectAdmittedMoneyAccountLink.mockResolvedValue({ kind: 'single' });
     (useNavigation as jest.Mock).mockReturnValue({ navigate: mockNavigate });
     mockUseSelector.mockImplementation((selector) => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -771,6 +778,75 @@ describe('useImmersveEnableCard', () => {
         { type: 'kyc' },
         { navigateFromRoot: true, countryKey: 'GB' },
       );
+    });
+
+    const selectMoneyAccount = () => {
+      const baseSelector = mockUseSelector.getMockImplementation();
+      mockUseSelector.mockImplementation((selector) => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const money = require('../../../../../../selectors/moneyAccountController');
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const flags = require('../../../../../../selectors/featureFlagController/card');
+        if (selector === money.selectPrimaryMoneyAccount) {
+          return { address: '0x000000000000000000000000000000000000dead' };
+        }
+        if (selector === flags.selectCardImmersveCountryFunding) {
+          return {
+            GB: { source: 'moneyAccount', fundingChannelId: 'money-channel' },
+          };
+        }
+        return baseSelector?.(selector);
+      });
+      mockGetResumeCardInfo.mockResolvedValue(null);
+    };
+
+    it('retries a source lookup when positions stay unavailable', async () => {
+      selectMoneyAccount();
+      mockSelectAdmittedMoneyAccountLink.mockResolvedValue({
+        kind: 'defer',
+        reason: 'positions_unavailable',
+      });
+      mockResolveFundingSourceId
+        .mockRejectedValueOnce(new Error('unavailable'))
+        .mockResolvedValueOnce('fs-existing');
+      const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
+
+      await act(async () => {
+        result.current.continueVerification();
+      });
+      expect(mockRoute).not.toHaveBeenCalled();
+
+      await act(async () => {
+        result.current.continueVerification();
+      });
+
+      expect(mockResolveFundingSourceId).toHaveBeenCalledTimes(2);
+      expect(mockResolveFundingSourceId.mock.calls[1]?.[0]).toEqual(
+        expect.objectContaining({
+          reuseOnly: true,
+          moneyAccountAddress: '0x000000000000000000000000000000000000dEaD',
+        }),
+      );
+      expect(mockResolveFundingSourceId.mock.calls[1]?.[0]).not.toHaveProperty(
+        'fundedVault',
+      );
+      expect(mockRoute).toHaveBeenCalled();
+    });
+
+    it('does not resolve a source when both vaults are funded', async () => {
+      selectMoneyAccount();
+      mockSelectAdmittedMoneyAccountLink.mockResolvedValue({
+        kind: 'defer',
+        reason: 'both_funded',
+      });
+      const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
+
+      await act(async () => {
+        result.current.continueVerification();
+      });
+
+      expect(mockResolveFundingSourceId).not.toHaveBeenCalled();
+      expect(mockRoute).not.toHaveBeenCalled();
     });
 
     it('does not route when the funding source cannot be resolved', async () => {

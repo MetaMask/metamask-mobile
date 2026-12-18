@@ -116,6 +116,45 @@ describe('Card Money Account dual link', () => {
     );
   });
 
+  it('does not create a funding source while a source cannot be reused', async () => {
+    const { controller, posts } = buildCardMoneyLinkHarness({
+      moneyAccountAddress: MONEY,
+      channels: {
+        standard: channel(STANDARD, 'standard-channel'),
+        premium: channel(PREMIUM, 'premium-channel'),
+      },
+    });
+
+    await expect(
+      controller.resolveMoneyAccountFundingSourceId(MONEY, { reuseOnly: true }),
+    ).rejects.toThrow(/unavailable/);
+    expect(posts.filter(([path]) => path === '/api/funding-sources')).toEqual(
+      [],
+    );
+  });
+
+  it('creates the funded source once a vault is known', async () => {
+    const { controller, posts } = buildCardMoneyLinkHarness({
+      moneyAccountAddress: MONEY,
+      channels: {
+        standard: channel(STANDARD, 'standard-channel'),
+        premium: channel(PREMIUM, 'premium-channel'),
+      },
+    });
+
+    await expect(
+      controller.resolveMoneyAccountFundingSourceId(MONEY, {
+        fundedVault: 'premium',
+      }),
+    ).resolves.toBe('fs-premium');
+    expect(posts.filter(([path]) => path === '/api/funding-sources')).toEqual([
+      [
+        '/api/funding-sources',
+        expect.objectContaining({ fundingChannelId: 'premium-channel' }),
+      ],
+    ]);
+  });
+
   it('does not approve when the funded spender does not match', async () => {
     const { controller, batches } = buildCardMoneyLinkHarness({
       moneyAccountAddress: MONEY,
@@ -125,6 +164,7 @@ describe('Card Money Account dual link', () => {
       },
       prerequisites: [
         {
+          status: 'action-required',
           actionType: 'smart_contract_write',
           params: {
             params: {

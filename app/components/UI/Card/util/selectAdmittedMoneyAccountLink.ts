@@ -59,7 +59,7 @@ export async function selectAdmittedMoneyAccountLink({
     },
   });
   if (read.kind !== 'ready') {
-    return { kind: 'defer' };
+    return { kind: 'defer', reason: 'positions_unavailable' };
   }
   queryClient?.setQueryData(positionsKey, { positions: read.positions });
   return planAdmittedMoneyAccountLink({

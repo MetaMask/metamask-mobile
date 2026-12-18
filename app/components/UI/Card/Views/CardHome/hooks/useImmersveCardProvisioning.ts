@@ -482,8 +482,12 @@ export function useImmersveCardProvisioning(
         }
         let verifiedSourceId = existingId;
         let fundedVault: 'standard' | 'premium' | undefined;
+        let reuseOnly = false;
         if (isMoneyAccountChannel && moneyAccountAddress) {
           const resume = await controller.getResumeCardInfo();
+          if (cancelled) {
+            return;
+          }
           const cardSourceId = resume?.fundingSourceIds?.[0];
           if (cardSourceId) {
             verifiedSourceId = cardSourceId;
@@ -500,8 +504,14 @@ export function useImmersveCardProvisioning(
                     })
                 : undefined,
             });
-            if (plan.kind === 'defer') {
+            if (cancelled) {
+              return;
+            }
+            if (plan.kind === 'defer' && plan.reason === 'both_funded') {
               throw new Error('Money account funding source is ambiguous');
+            }
+            if (plan.kind === 'defer') {
+              reuseOnly = true;
             }
             if (plan.kind === 'both') {
               fundedVault = plan.fundedVault;
@@ -512,7 +522,8 @@ export function useImmersveCardProvisioning(
           fundingChannelId,
           existingId: verifiedSourceId,
           moneyAccountAddress,
-          fundedVault,
+          ...(fundedVault ? { fundedVault } : {}),
+          ...(reuseOnly ? { reuseOnly: true } : {}),
         });
         if (cancelled) return;
         // A Money account reconcile ignores the stored wallet source, so the
