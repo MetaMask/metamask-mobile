@@ -4560,6 +4560,150 @@ describe('CardController — data pass-throughs', () => {
         expect(provider.completeMoneyAccountLink).not.toHaveBeenCalled();
       });
 
+      const positiveAfterZeroRead = (premium: string): jest.Mock =>
+        jest
+          .fn()
+          .mockResolvedValueOnce([
+            {
+              tokenAddress: TOKEN_ADDRESS,
+              spender: DELEGATION_CONTRACT,
+              allowance: '0',
+            },
+            {
+              tokenAddress: premium,
+              spender: DELEGATION_CONTRACT,
+              allowance: '1',
+            },
+          ])
+          .mockResolvedValue([
+            {
+              tokenAddress: TOKEN_ADDRESS,
+              spender: DELEGATION_CONTRACT,
+              allowance: '1',
+            },
+          ]);
+
+      it('stops when a fresh allowance has no approval in history', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: positiveAfterZeroRead(premium),
+        });
+        const handle = buildLinkMessenger({ transactionsStateOverride: [] });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        await expect(
+          controller.linkMoneyAccountCard({
+            moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+            delegationAmountHuman: '10',
+            approveBothVaults: true,
+            fundedVault: 'standard',
+          }),
+        ).rejects.toThrow(/no confirmed hash/);
+        expect(handle.addTransactionBatchCalls).toHaveLength(0);
+        expect(provider.completeMoneyAccountLink).not.toHaveBeenCalled();
+      });
+
+      it('stops when a fresh allowance follows a failed approval', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: positiveAfterZeroRead(premium),
+        });
+        const handle = buildLinkMessenger({
+          transactionsStateOverride: [
+            {
+              id: 'failed-standard',
+              status: 'failed',
+              chainId: '0x8f',
+              txParams: {
+                to: TOKEN_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(DELEGATION_CONTRACT, '1'),
+              },
+            },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        await expect(
+          controller.linkMoneyAccountCard({
+            moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+            delegationAmountHuman: '10',
+            approveBothVaults: true,
+            fundedVault: 'standard',
+          }),
+        ).rejects.toThrow(/no confirmed hash/);
+        expect(handle.addTransactionBatchCalls).toHaveLength(0);
+        expect(provider.completeMoneyAccountLink).not.toHaveBeenCalled();
+      });
+
+      it('reuses the confirmed hash when the allowance becomes positive', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: positiveAfterZeroRead(premium),
+        });
+        const handle = buildLinkMessenger({
+          transactionsStateOverride: [
+            {
+              id: 'confirmed-standard',
+              status: 'confirmed',
+              hash: '0xconfirmed',
+              chainId: '0x8f',
+              txParams: {
+                to: TOKEN_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(DELEGATION_CONTRACT, '1'),
+              },
+            },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        await controller.linkMoneyAccountCard({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: '10',
+          approveBothVaults: true,
+          fundedVault: 'standard',
+        });
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(0);
+        expect(provider.completeMoneyAccountLink).toHaveBeenCalledWith(
+          expect.objectContaining({
+            txHash: '0xconfirmed',
+            confirmedApprovals: [
+              expect.objectContaining({
+                tokenAddress: TOKEN_ADDRESS,
+                txHash: '0xconfirmed',
+              }),
+            ],
+          }),
+          mockTokenSet,
+        );
+      });
+
       it('does not treat an unresolved confirmation as a finished approval', async () => {
         const premium = '0x0000000000000000000000000000000000000333';
         const provider = buildMockProvider({
