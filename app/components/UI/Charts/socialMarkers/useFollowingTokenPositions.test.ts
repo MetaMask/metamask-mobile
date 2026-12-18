@@ -121,6 +121,31 @@ describe('useFollowingTokenPositions', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    [429, ['1', '2'], 3],
+    [403, undefined, 2],
+  ] as const)(
+    'respects marker access when the page budget grows after a %i refresh error',
+    async (status, expectedProfiles, requests) => {
+      const { result, rerender } = render({ maxPages: 1 });
+      await waitFor(() => expect(result.current.data).toEqual(page('1', true)));
+      fetchMock.mockResolvedValueOnce(jsonResponse({}, status));
+      await act(async () => client.refetchQueries());
+      await waitFor(() =>
+        expect(result.current.error).toMatchObject({ httpStatus: status }),
+      );
+
+      rerender({ maxPages: 2 });
+
+      await waitFor(() =>
+        expect(
+          result.current.data?.items.map((item) => item.actor.profileId),
+        ).toEqual(expectedProfiles),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(requests);
+    },
+  );
+
   it('shows no markers when the first page fails', async () => {
     fetchMock.mockResolvedValue(jsonResponse({}, 429));
 
@@ -145,21 +170,28 @@ describe('useFollowingTokenPositions', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('stops the auto-pager when disabled during a request', async () => {
-    const next = createDeferredPromise<Response>();
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(page('a', true)))
-      .mockReturnValueOnce(next.promise);
-    const { result, rerender } = render();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  it.each(['disabled', 'signed out'])(
+    'stops the auto-pager when %s during a request',
+    async (condition) => {
+      const next = createDeferredPromise<Response>();
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse(page('a', true)))
+        .mockReturnValueOnce(next.promise);
+      const { result, rerender } = render();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
-    rerender({ enabled: false });
-    await act(async () => next.resolve(jsonResponse(page('b', true))));
+      if (condition === 'signed out') {
+        act(resetSocialSession);
+      } else {
+        rerender({ enabled: false });
+      }
+      await act(async () => next.resolve(jsonResponse(page('b', true))));
 
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(result.current.data).toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(result.current.data).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it.each(['locked', 'signed out', 'offline', 'disabled', 'missing asset'])(
     'does not send a request when %s',

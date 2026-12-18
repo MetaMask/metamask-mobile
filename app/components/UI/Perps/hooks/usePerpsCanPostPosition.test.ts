@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import {
@@ -23,6 +23,7 @@ import {
   setupSocialTestSession,
 } from '#app/core/Social/testUtils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
+import Engine from '#app/core/Engine';
 import type { RootState } from '../../../../reducers';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';
 import {
@@ -335,6 +336,28 @@ describe('usePerpsCanPostPosition', () => {
     expect(result.current.canPost(perpsPosition)).toBe(false);
   });
 
+  it('retries an unavailable session identity on remount instead of caching a missing profile', async () => {
+    jest
+      .mocked(Engine.context.AuthenticationController.getSessionProfile)
+      .mockResolvedValueOnce({
+        identifierId: 'identifier',
+        metaMetricsId: 'metrics',
+        profileId: '',
+        canonicalProfileId: '',
+      });
+    const first = renderCanPost({ hasSocialProfile: false });
+    await waitFor(() => expect(mockQueryClient.isFetching()).toBe(0));
+    first.unmount();
+
+    renderCanPost({ hasSocialProfile: false });
+
+    await waitFor(() =>
+      expect(
+        Engine.context.ProfileController.fetchAndUpdateProfile,
+      ).toHaveBeenCalledWith('profile-1'),
+    );
+  });
+
   it('cannot post when the indexed positions do not match', () => {
     mockTraderPositionsState.openPositions = [];
     const { result } = renderCanPost();
@@ -401,6 +424,24 @@ describe('usePerpsCanPostPosition', () => {
       await advanceAndFlush(intervalMs * maxAttempts);
 
       expect(mockRefetchOpen).toHaveBeenCalledTimes(maxAttempts);
+    });
+
+    it('keeps the next indexing pull on schedule across rapid focus changes', async () => {
+      const { intervalMs } = DEFAULT_UNINDEXED_POSITION_REFRESH;
+      renderCanPost({ watchPosition: perpsPosition });
+
+      await advanceAndFlush(intervalMs / 2);
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await advanceAndFlush(intervalMs / 2 - 1);
+
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+      await advanceAndFlush(1);
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(2);
     });
 
     it('keeps polling when a reload fails', async () => {
