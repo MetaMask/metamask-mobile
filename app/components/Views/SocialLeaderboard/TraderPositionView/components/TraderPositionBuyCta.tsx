@@ -21,13 +21,13 @@ import {
 } from '../abTestConfig';
 import TraderPositionQuickBuy, {
   positionToQuickBuyTarget,
-  type QuickBuyTarget,
 } from '../../../../UI/QuickBuy';
 import type { QuickBuyTradeMode } from '../../../../UI/QuickBuy/types';
 import { useQuickBuySetup } from '../../../../UI/QuickBuy/hooks/useQuickBuySetup';
 import {
   PostTradeShareOwner,
   usePostTradeShareReopen,
+  type PostTradeShareReopen,
 } from '../../PostTradeShareBottomSheet';
 import type {
   QuickBuyOriginalEntryPoint,
@@ -214,11 +214,7 @@ const TraderPositionBuyCta: React.FC<TraderPositionBuyCtaProps> = ({
   }, []);
 
   const handlePostSwapReopen = useCallback(
-    (
-      reopenTarget: QuickBuyTarget,
-      _copyTradeOrigin?: unknown,
-      tradeMode?: QuickBuyTradeMode,
-    ) => {
+    ({ target: reopenTarget, tradeMode }: PostTradeShareReopen) => {
       if (
         target &&
         target.tokenAddress === reopenTarget.tokenAddress &&
