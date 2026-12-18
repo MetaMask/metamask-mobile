@@ -1,6 +1,6 @@
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '..';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 
 export const STABLE_TOKENS_FLAG = 'stableTokens' as const;

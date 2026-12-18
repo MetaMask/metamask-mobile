@@ -3,10 +3,10 @@ import { rpcErrors } from '@metamask/rpc-errors';
 import {
   CaipAccountId,
   CaipChainId,
-  Hex,
   KnownCaipNamespace,
   parseCaipChainId,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   NavigationContainerRef,
   ParamListBase,

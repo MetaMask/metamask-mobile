@@ -171,10 +171,11 @@ _signing_flask_uat: &signing_flask_uat
 #   internal: MetaMask Internal (io.metamask.MetaMask-Internal / io.metamask.internal),
 #             installs next to MetaMask; built from main-<environment>-internal
 # When an environment lists both, CI builds both apps in parallel with the same build
-# number (nightly-build.yml, runway-rc-builds.yml, build-and-upload-to-testflight.yml).
+# number (nightly-build.yml, runway-rc-builds.yml).
 # CI reads this map at the branch being built (resolve-app-distribution.yml), so branches
 # cut before a change keep their own distribution. A manual build-and-upload-to-testflight.yml
-# run can override it with its `app` input. Production ships to main only and is not listed.
+# run ignores the map and uploads to the apps its `app` input picks (main, internal or both).
+# Production ships to main only and is not listed.
 #
 # Rollout (MCRM-168):
 #   Setup:   rc, exp, dev, beta: [main]. Internal stays off until its App Store Connect app,

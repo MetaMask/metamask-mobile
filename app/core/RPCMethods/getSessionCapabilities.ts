@@ -1,6 +1,6 @@
 import type { EIP5792Messenger } from '@metamask/eip-5792-middleware';
 import { createSessionCapabilitiesCache } from '@metamask/multichain-api-middleware';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 import Engine from '../Engine';
 import { store } from '../../store';

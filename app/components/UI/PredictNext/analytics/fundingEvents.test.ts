@@ -9,6 +9,7 @@ import type {
   PredictWithdrawReceipt,
 } from '../types';
 import {
+  type PredictDepositBackendCode,
   buildDepositApiStatusProperties,
   buildDepositStepProperties,
   buildWithdrawResultProperties,
@@ -105,6 +106,22 @@ describe('buildDepositStepProperties', () => {
         { amount: '12.50' as PredictAmount },
       ),
     ).toMatchObject({ status: 'submitted', amount_usd: 12.5 });
+  });
+});
+
+describe('deposit step backend code', () => {
+  it('sends the backend refusal code with its failed step', () => {
+    expect(
+      buildDepositStepProperties(
+        {
+          status: 'client_failed',
+          failure_reason: 'deposit_rejected',
+          failure_stage: 'prepare',
+          backend_code: 'deposit_address_invalid',
+        },
+        {},
+      ),
+    ).toMatchObject({ backend_code: 'deposit_address_invalid' });
   });
 });
 
@@ -240,6 +257,50 @@ describe('depositOutcomeSteps', () => {
         status: 'client_failed',
         failure_reason: failureReason,
         failure_stage: stage,
+      },
+    ]);
+  });
+
+  it.each([
+    'deposit_rejected',
+    'deposit_address_invalid',
+    'address_request_lost',
+  ] satisfies PredictDepositBackendCode[])(
+    'sends the API refusal code %s on a failed prepare step',
+    (backendCode) => {
+      expect(
+        depositOutcomeSteps({
+          kind: 'failed',
+          stage: 'prepare',
+          error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+            metadata: { bodyCode: backendCode },
+          }),
+        }),
+      ).toEqual([
+        {
+          status: 'client_failed',
+          failure_reason: 'deposit_rejected',
+          failure_stage: 'prepare',
+          backend_code: backendCode,
+        },
+      ]);
+    },
+  );
+
+  it('leaves out a refusal code this build does not send', () => {
+    expect(
+      depositOutcomeSteps({
+        kind: 'failed',
+        stage: 'prepare',
+        error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+          metadata: { bodyCode: 'unrecognized_refusal' },
+        }),
+      }),
+    ).toStrictEqual([
+      {
+        status: 'client_failed',
+        failure_reason: 'deposit_rejected',
+        failure_stage: 'prepare',
       },
     ]);
   });

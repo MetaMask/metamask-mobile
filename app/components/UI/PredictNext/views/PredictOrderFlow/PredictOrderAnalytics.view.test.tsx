@@ -496,7 +496,13 @@ describe('Predict Order analytics', () => {
       makeBuyPreview(),
       { status: 500, body: {} },
       { status: 500, body: {} },
-      { body: makeBuyReceipt({ status: 'rejected', ...unresolved }) },
+      {
+        body: makeBuyReceipt({
+          status: 'rejected',
+          rejectionCode: 'insufficient_balance',
+          ...unresolved,
+        }),
+      },
     );
     renderApp();
 
@@ -514,7 +520,10 @@ describe('Predict Order analytics', () => {
     expect(statuses().filter((status) => status === 'rejected')).toHaveLength(
       1,
     );
-    expect(withStatus('rejected')[0]).not.toHaveProperty('failure_reason');
+    expect(withStatus('rejected')[0]).toHaveProperty(
+      'failure_reason',
+      'insufficient_balance',
+    );
     expect(sentEvents('Predict Order Sheet Interacted')).toEqual([
       expect.objectContaining({
         interaction_type: 'keep_checking_clicked',

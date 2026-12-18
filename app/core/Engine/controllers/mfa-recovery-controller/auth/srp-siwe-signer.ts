@@ -11,14 +11,14 @@ import type {
   EventConstraint,
   Messenger,
 } from '@metamask/messenger';
+import { assert } from '@metamask/type-utils';
 import {
-  assert,
   bytesToHex,
   concatBytes,
   createDataView,
   hexToBytes,
   stringToBytes,
-} from '@metamask/utils';
+} from '@metamask/byte-utils';
 import { secp256k1 } from '@noble/curves/secp256k1';
 import { keccak_256 as keccak256 } from '@noble/hashes/sha3';
 import { MfaRecoveryControllerError } from '../errors';

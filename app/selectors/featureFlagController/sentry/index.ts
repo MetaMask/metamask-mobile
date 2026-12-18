@@ -1,4 +1,4 @@
-import { isPlainObject } from '@metamask/utils';
+import { isPlainObject } from '@metamask/type-utils';
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '..';
 
