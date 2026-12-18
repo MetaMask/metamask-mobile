@@ -397,7 +397,7 @@ describe('WaysToEarnTab', () => {
       label: 'payout address is not a Money account',
       status: 422,
       reason: 'PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT',
-      message: () => REFERRAL_LOCALIZED_TEXT.claimFailureUnavailableToast,
+      message: () => REFERRAL_LOCALIZED_TEXT.claimFailureAddressBlockedToast,
     },
     {
       caseId: 'G4',

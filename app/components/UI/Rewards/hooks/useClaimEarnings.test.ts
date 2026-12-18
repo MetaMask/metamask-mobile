@@ -1490,7 +1490,7 @@ describe('useClaimEarnings', () => {
     },
   );
 
-  it('shows the unavailable toast when the payout address is not a Money account', async () => {
+  it('shows the address-blocked toast when the payout address is not a Money account', async () => {
     mockEngineCall.mockRejectedValue(
       new RewardsMoneyClaimRefusalError(
         422,
@@ -1504,14 +1504,14 @@ describe('useClaimEarnings', () => {
     });
 
     expect(mockErrorToast).toHaveBeenCalledWith(
-      localizedText.claimFailureUnavailableToast,
+      localizedText.claimFailureAddressBlockedToast,
     );
     expect(onClaimsPaused).not.toHaveBeenCalled();
     expect(onTaxRequired).not.toHaveBeenCalled();
     expect(onSubmitted).not.toHaveBeenCalled();
     expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
       claim_type: 'cashback',
-      failure_reason: 'other',
+      failure_reason: 'payout_not_money_account',
     });
   });
 
