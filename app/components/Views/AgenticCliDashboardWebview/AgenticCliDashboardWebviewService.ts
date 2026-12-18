@@ -27,6 +27,7 @@ const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
 const DEV_API_ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
   /^https:\/\/test-dashboard\.web3auth\.io$/,
   /^https:\/\/dev-developer\.metamask\.io$/,
+  /^https:\/\/dev-developer\.metamask\.com$/,
 ];
 
 const UAT_ALLOWED_ORIGIN_PATTERNS: RegExp[] = [

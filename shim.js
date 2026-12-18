@@ -367,7 +367,7 @@ if (enableApiCallLogs || isTestEnvironment) {
   const PROXY_BYPASS_PATTERNS = [
     '.node.web3auth.io',
     '.uat-node.web3auth.io',
-    'auth-service.uat-api.cx.metamask.io',
+    'auth-service.uat-api.cx.metamask.com',
   ];
 
   const shouldBypassProxy = (targetUrl) => {
