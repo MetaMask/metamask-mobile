@@ -6,8 +6,10 @@
 
 Branch suffixes below follow `refactor/social-mobile-`. Each feature owns its query definitions, consumer hooks, invalidations, fixtures and regression tests. Check these boxes on `main` as changes land, not on parallel branches. The route inventory below records the target contracts; it is not a claim that every caller has already switched.
 
-- [ ] **Foundation** (`01-foundation` → `main`): CODEOWNERS, client and contracts for all 35 HTTP operations, session primitives, error and retry policy, cache lifetimes, telemetry and opt-in test harnesses only. No production import, startup work, socket subscription or legacy removal.
-- [ ] **Activation** (`activation`, after foundation): observe the viewer after Engine starts and before deeplinks; enable shared HTTP fixtures alongside messenger fixtures. No legacy cache deletion.
+The public surface grows with production callers. Each feature adds its own explicit exports to `#app/core/Social` and removes any it stops using. When combining parallel branches, keep the union of **live** contracts, not every export from either branch. In particular, the composer retires `feedPrefix` and `invalidateModerationStatus`. Tests use `#app/core/Social/testUtils` for anything not needed by production.
+
+- [ ] **Foundation** (`01-foundation` → `main`): CODEOWNERS, client and contracts for all 35 HTTP operations, session primitives, error and retry policy, cache lifetimes, telemetry and opt-in test harnesses only. No public `index.ts`, production import, startup work, socket subscription or legacy removal.
+- [ ] **Activation** (`activation`, after foundation): expose only `startSocialSession`, observe the viewer after Engine starts and before deeplinks; enable shared HTTP fixtures alongside messenger fixtures. No legacy cache deletion.
 
 After activation, positions, holders, media and realtime can start in parallel. Profiles and rankings follow the position path:
 

@@ -8,7 +8,15 @@ export * from './positions';
 export * from './profiles';
 export * from './reference';
 export * from './session';
+export { SocialApiError, SocialHttpError } from '../client/SocialApiError';
+export type {
+  FollowingResponse,
+  QuoteTokensResponse,
+  SwapCommentResponse,
+} from '../client/types';
+export { cachePolicy } from '../queries/cachePolicy';
 export { FEED_CAIP2_CHAINS } from '../queries/feedConstants';
+export { getSocialScope, resetSocialSession } from '../session';
 
 /** A fresh response per request, including bodyless mutation responses. */
 export const jsonResponse = (body?: unknown, status = 200): Response =>
