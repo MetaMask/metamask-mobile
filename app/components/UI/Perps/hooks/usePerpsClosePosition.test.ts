@@ -33,7 +33,7 @@ import { openPostTradeComposer } from '../../../Views/SocialLeaderboard/PostTrad
 import {
   incrementShareSheetCount,
   markClaimSheetSeen,
-} from '../../../../util/social/postTradePromptStorage';
+} from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage';
 
 const mockNavigate = jest.fn();
 const mockPositionsSubscribe = jest.fn();
@@ -86,10 +86,13 @@ jest.mock('../../../../util/Logger', () => ({
 jest.mock('../../../../../locales/i18n', () => ({
   strings: jest.fn((key) => key),
 }));
-jest.mock('../../../../util/social/postTradePromptStorage', () => ({
-  incrementShareSheetCount: jest.fn(),
-  markClaimSheetSeen: jest.fn(),
-}));
+jest.mock(
+  '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage',
+  () => ({
+    incrementShareSheetCount: jest.fn(),
+    markClaimSheetSeen: jest.fn(),
+  }),
+);
 jest.mock(
   '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams',
   () => ({

@@ -29,12 +29,15 @@ import NavigationService from '../../../core/NavigationService';
 import {
   incrementShareSheetCount,
   markClaimSheetSeen,
-} from '../../../util/social/postTradePromptStorage';
+} from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage';
 
-jest.mock('../../../util/social/postTradePromptStorage', () => ({
-  incrementShareSheetCount: jest.fn(),
-  markClaimSheetSeen: jest.fn(),
-}));
+jest.mock(
+  '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage',
+  () => ({
+    incrementShareSheetCount: jest.fn(),
+    markClaimSheetSeen: jest.fn(),
+  }),
+);
 
 jest.mock('../../../core/NavigationService', () => ({
   __esModule: true,

@@ -8,7 +8,7 @@ import type { QuickBuySheetSource } from '../../../UI/QuickBuy/analytics';
 import { useQuickBuySheet } from '../../../UI/QuickBuy/QuickBuySheetHost';
 import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
 import { toSpotCopyTradeTarget } from '../../../UI/SocialFeed/utils/copyTrade';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import type { CopyTradeOrigin } from '#app/core/Social';
 import {
   usePostTradeShareReopen,
   type PostTradeShareOwnerId,

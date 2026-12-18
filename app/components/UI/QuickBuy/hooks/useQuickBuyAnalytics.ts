@@ -12,7 +12,7 @@ import {
   setSourceToken,
 } from '../../../../core/redux/slices/bridge';
 import Engine from '../../../../core/Engine';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import type { CopyTradeOrigin } from '#app/core/Social';
 import { useSocialLeaderboardAnalytics } from '../../../Views/SocialLeaderboard/analytics';
 import { buildSpotCopyTradeSubmittedProperties } from '../../../Views/SocialLeaderboard/analytics/buildSpotCopyTradeSubmittedProperties';
 import {

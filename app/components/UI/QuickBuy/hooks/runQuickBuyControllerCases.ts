@@ -1,10 +1,16 @@
 import { ChainId, formatChainIdToCaip } from '@metamask/bridge-controller';
 import { TextColor } from '@metamask/design-system-react-native';
-import type { Position } from '@metamask/social-controllers';
 import { act } from '@testing-library/react-native';
 import { BigNumber } from 'ethers';
 import { useDispatch, useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
+import type {
+  CopyTradeIntentResponse,
+  CreateCopyTradeIntentOptions,
+  CopyTradeOrigin,
+  Position,
+  QuoteTokensResponse,
+} from '#app/core/Social';
 import Routes from '../../../../constants/navigation/Routes';
 import { BridgeEntryPoint } from '../../HardwareWallet/Swaps/flowStrategy';
 import { notifyHwSubmissionOutcome } from '../../HardwareWallet/Swaps/hwSubmissionOutcome';
@@ -82,12 +88,14 @@ import {
   useCanShareCopyTrade,
   usePostTradePromptResolver,
 } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/usePostTradePromptResolver';
-import { isUnsupportedPostTradeAsset } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
+import {
+  getCachedQuoteTokens,
+  isUnsupportedPostTradeAsset,
+} from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
 import { useAddPopularNetwork } from '../../../hooks/useAddPopularNetwork';
 import { PopularList } from '../../../../util/networks/customNetworks';
 import { getTokenExchangeRate } from '../../Bridge/utils/exchange-rates';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
-import { recordSocialTrade } from '../../../../util/social/socialActivityStorage';
+import { recordSocialTrade } from '#app/components/UI/SocialLeaderboard/socialActivityStorage';
 
 const mockUseQuickBuyAnalytics = useQuickBuyAnalytics as jest.MockedFunction<
   typeof useQuickBuyAnalytics
@@ -130,6 +138,11 @@ const mockRecordSocialTrade = recordSocialTrade as jest.MockedFunction<
 >;
 const mockResolvePostTradePrompt = jest.fn();
 const mockCanShareCopyTrade = jest.fn();
+export const mockCreateCopyTradeIntent = jest.fn<
+  Promise<CopyTradeIntentResponse>,
+  [CreateCopyTradeIntentOptions]
+>();
+const quoteTokens: QuoteTokensResponse = { natives: [], stablecoins: [] };
 const mockIsUnsupportedPostTradeAsset = jest.mocked(
   isUnsupportedPostTradeAsset,
 );
@@ -339,7 +352,8 @@ export const setupDefaultMocks = () => {
   (
     Engine.context.BridgeStatusController.submitIntent as jest.Mock
   ).mockResolvedValue(undefined);
-  (Engine.controllerMessenger.call as jest.Mock).mockResolvedValue({});
+  // Signing must proceed even when the intent is still pending.
+  mockCreateCopyTradeIntent.mockReturnValue(new Promise(() => undefined));
   (buildQuickBuyToastOptions as jest.Mock).mockImplementation(
     (kind: string) => ({ kind }),
   );
@@ -353,6 +367,7 @@ export const setupDefaultMocks = () => {
   });
   (getTokenExchangeRate as jest.Mock).mockResolvedValue(undefined);
   mockResolvePostTradePrompt.mockReturnValue({ kind: 'none' });
+  jest.mocked(getCachedQuoteTokens).mockReturnValue(quoteTokens);
   mockIsUnsupportedPostTradeAsset.mockReturnValue(false);
   (usePostTradePromptResolver as jest.Mock).mockReturnValue(
     mockResolvePostTradePrompt,
@@ -3385,8 +3400,7 @@ export const runQuickBuyControllerCases = ({
             commentId: '7f1a9c2e-5b8d-4e3f-9a6c-1d2e3f4a5b6c',
           });
 
-          expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-            'SocialService:createCopyTradeIntent',
+          expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
             expect.objectContaining({
               execution: { product: 'swaps', quoteId: 'quote-request-1' },
             }),
@@ -3504,41 +3518,48 @@ export const runQuickBuyControllerCases = ({
         ).not.toHaveBeenCalled();
       });
 
-      it('logs feature:social when submitTx fails', async () => {
-        const submitError = new Error('user rejected');
-        (
-          Engine.context.BridgeStatusController.submitTx as jest.Mock
-        ).mockRejectedValue(submitError);
-
-        setupQuoteSourceMock(
-          createQuoteState({
-            activeQuote: createActiveQuote(),
-            destTokenAmount: '1',
+      it.each([
+        {
+          type: 'structured error',
+          submitError: Object.assign(new Error('private account'), {
+            httpStatus: 403,
+            quoteId: 'private quote',
           }),
-        );
+          fields: { kind: 'http', httpStatus: 403 },
+        },
+        {
+          type: 'string',
+          submitError: 'private rejection',
+          fields: { kind: 'unknown' },
+        },
+      ])(
+        'redacts a submitTx rejection supplied as a $type',
+        async ({ submitError, fields }) => {
+          (
+            Engine.context.BridgeStatusController.submitTx as jest.Mock
+          ).mockRejectedValue(submitError);
 
-        const { result } = renderHook(createTarget(), jest.fn());
-
-        await act(async () => {
-          await result.current.handleConfirm();
-        });
-
-        expect(Logger.error).toHaveBeenCalledWith(
-          submitError,
-          expect.objectContaining({
-            tags: expect.objectContaining({
-              feature: 'social',
-              surface: 'quick_buy',
-              operation: 'submit_tx',
-              source: 'useQuickBuyController',
+          setupQuoteSourceMock(
+            createQuoteState({
+              activeQuote: createActiveQuote(),
+              destTokenAmount: '1',
             }),
-            extras: expect.objectContaining({
-              message: 'Error submitting QuickBuy tx at useQuickBuyController',
-            }),
-          }),
-        );
-        expect(mockRecordSocialTrade).not.toHaveBeenCalled();
-      });
+          );
+
+          const { result } = renderHook(createTarget(), jest.fn());
+
+          await act(async () => {
+            await result.current.handleConfirm();
+          });
+
+          expect(Logger.error).toHaveBeenCalledTimes(1);
+          expect(Logger.error).toHaveBeenCalledWith(
+            new Error('Social operation failed'),
+            { tags: { feature: 'social', operation: 'submit_tx', ...fields } },
+          );
+          expect(mockRecordSocialTrade).not.toHaveBeenCalled();
+        },
+      );
 
       describe('copy-trade intents', () => {
         const copyTradeOrigin: CopyTradeOrigin = {
@@ -3552,9 +3573,6 @@ export const runQuickBuyControllerCases = ({
             quoteId: 'b16f3319-fb64-4b15-9a16-ff8769195eb2',
           },
         };
-        const mockMessengerCall = () =>
-          Engine.controllerMessenger.call as jest.Mock;
-
         const mockQuote = () => {
           setupQuoteSourceMock(
             createQuoteState({
@@ -3569,15 +3587,9 @@ export const runQuickBuyControllerCases = ({
 
         it('posts a swaps intent for the submitted quote before submitTx', async () => {
           mockQuote();
-          const callOrder: string[] = [];
-          mockMessengerCall().mockImplementation(() => {
-            callOrder.push('intent');
-          });
-          (
-            Engine.context.BridgeStatusController.submitTx as jest.Mock
-          ).mockImplementation(async () => {
-            callOrder.push('submitTx');
-          });
+          const submitTx = jest.mocked(
+            Engine.context.BridgeStatusController.submitTx,
+          );
           const { result } = renderHook(
             createTarget(),
             jest.fn(),
@@ -3592,11 +3604,13 @@ export const runQuickBuyControllerCases = ({
             await result.current.handleConfirm();
           });
 
-          expect(mockMessengerCall()).toHaveBeenCalledWith(
-            'SocialService:createCopyTradeIntent',
+          expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
             expectedIntent,
           );
-          expect(callOrder).toStrictEqual(['intent', 'submitTx']);
+          expect(mockCreateCopyTradeIntent).toHaveBeenCalledTimes(1);
+          expect(
+            mockCreateCopyTradeIntent.mock.invocationCallOrder[0],
+          ).toBeLessThan(submitTx.mock.invocationCallOrder[0]);
         });
 
         it('posts a swaps intent for a sell', async () => {
@@ -3625,8 +3639,7 @@ export const runQuickBuyControllerCases = ({
             await result.current.handleConfirm();
           });
 
-          expect(mockMessengerCall()).toHaveBeenCalledWith(
-            'SocialService:createCopyTradeIntent',
+          expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
             expectedIntent,
           );
         });
@@ -3639,7 +3652,7 @@ export const runQuickBuyControllerCases = ({
             await result.current.handleConfirm();
           });
 
-          expect(mockMessengerCall()).not.toHaveBeenCalled();
+          expect(mockCreateCopyTradeIntent).not.toHaveBeenCalled();
           expect(
             Engine.context.BridgeStatusController.submitTx,
           ).toHaveBeenCalled();
@@ -3668,7 +3681,7 @@ export const runQuickBuyControllerCases = ({
             await result.current.handleConfirm();
           });
 
-          expect(mockMessengerCall()).not.toHaveBeenCalled();
+          expect(mockCreateCopyTradeIntent).not.toHaveBeenCalled();
           expect(
             Engine.context.BridgeStatusController.submitTx,
           ).toHaveBeenCalled();
@@ -3698,12 +3711,12 @@ export const runQuickBuyControllerCases = ({
           });
 
           expect(mockGoToBuy).toHaveBeenCalled();
-          expect(mockMessengerCall()).not.toHaveBeenCalled();
+          expect(mockCreateCopyTradeIntent).not.toHaveBeenCalled();
         });
 
         it('submits the swap when the intent request rejects', async () => {
           mockQuote();
-          mockMessengerCall().mockRejectedValue(new Error('500'));
+          mockCreateCopyTradeIntent.mockRejectedValue(new Error('500'));
           const { result } = renderHook(
             createTarget(),
             jest.fn(),
@@ -3721,22 +3734,15 @@ export const runQuickBuyControllerCases = ({
           expect(
             Engine.context.BridgeStatusController.submitTx,
           ).toHaveBeenCalled();
-          expect(Logger.error).toHaveBeenCalledWith(
-            expect.any(Error),
-            expect.objectContaining({
-              tags: expect.objectContaining({
-                operation: 'create_copy_trade_intent',
-              }),
-            }),
+          expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
+            expectedIntent,
           );
         });
 
-        it('submits the swap when the intent action is not registered', async () => {
+        it('submits the swap when intent dispatch throws synchronously', async () => {
           mockQuote();
-          mockMessengerCall().mockImplementation(() => {
-            throw new Error(
-              'A handler for SocialService:createCopyTradeIntent has not been registered',
-            );
+          mockCreateCopyTradeIntent.mockImplementation(() => {
+            throw new Error('Dispatch failed');
           });
           const { result } = renderHook(
             createTarget(),
@@ -4727,6 +4733,16 @@ export const runQuickBuyControllerCases = ({
             );
           });
 
+          it('keeps normal swap feedback while the quote-token list is unavailable', async () => {
+            jest.mocked(getCachedQuoteTokens).mockReturnValue(undefined);
+            mockShareSheetPrompt();
+
+            await submit();
+
+            expectNormalQuickBuyFeedback();
+            expect(mockIsUnsupportedPostTradeAsset).not.toHaveBeenCalled();
+          });
+
           describe('quote token positions', () => {
             beforeEach(() => {
               mockIsUnsupportedPostTradeAsset.mockReturnValue(true);
@@ -4741,6 +4757,7 @@ export const runQuickBuyControllerCases = ({
               expect(mockIsUnsupportedPostTradeAsset).toHaveBeenCalledWith(
                 target.tokenAddress,
                 target.chain,
+                quoteTokens,
               );
             });
 
@@ -4804,6 +4821,7 @@ export const runQuickBuyControllerCases = ({
             expect(mockIsUnsupportedPostTradeAsset).toHaveBeenCalledWith(
               target.tokenAddress,
               target.chain,
+              quoteTokens,
             );
             expect(getPostTradeShareSession()).toEqual(
               expect.objectContaining({ tradeInFlightChain: 'robinhood' }),
@@ -5146,6 +5164,26 @@ export const runQuickBuyControllerCases = ({
 
         expect(mockAddPopularNetwork).toHaveBeenCalledTimes(1);
         expect(mockAddPopularNetwork).toHaveBeenCalledWith(baseNetwork, false);
+      });
+
+      it('redacts the network and exception when auto-add fails', async () => {
+        mockAddPopularNetwork.mockRejectedValueOnce(new Error('private URL'));
+        const { result } = renderHook(createTarget(), jest.fn());
+
+        await act(async () => {
+          result.current.handleSelectReceiveToken(baseReceiveToken);
+        });
+
+        expect(Logger.error).toHaveBeenCalledWith(
+          new Error('Social operation failed'),
+          {
+            tags: {
+              feature: 'social',
+              operation: 'auto_add_network',
+              kind: 'unknown',
+            },
+          },
+        );
       });
 
       it('does not add the network when the receive token chain is already configured', () => {
@@ -6156,79 +6194,6 @@ export const runQuickBuyControllerCases = ({
         });
 
         expect(mockTrackTradeCompleted).not.toHaveBeenCalled();
-      });
-
-      it('tags submit failures with unknown chain ids when tokens omit chainId', async () => {
-        mockUsePayWithTokens.mockReturnValue({
-          options: [createSourceToken({ chainId: undefined })],
-          isLoading: false,
-        });
-        mockUseQuickBuySetup.mockReturnValue({
-          chainId: '0x1',
-          destToken: {
-            address: '0xDEST',
-            decimals: 18,
-            symbol: 'TARGET',
-            name: 'Target Token',
-          } as BridgeToken,
-          isLoading: false,
-          isUnsupportedChain: false,
-        });
-        setupQuoteSourceMock(
-          createQuoteState({
-            activeQuote: createActiveQuote(),
-            destTokenAmount: '1',
-          }),
-        );
-        const submitError = new Error('user rejected');
-        (
-          Engine.context.BridgeStatusController.submitTx as jest.Mock
-        ).mockRejectedValue(submitError);
-
-        const { result } = renderHook(createTarget(), jest.fn());
-
-        await act(async () => {
-          await result.current.handleConfirm();
-        });
-
-        expect(Logger.error).toHaveBeenCalledWith(
-          submitError,
-          expect.objectContaining({
-            tags: expect.objectContaining({
-              sourceChainId: 'unknown',
-              destChainId: 'unknown',
-            }),
-          }),
-        );
-      });
-
-      it('logs a string submit failure as an Error', async () => {
-        setupQuoteSourceMock(
-          createQuoteState({
-            activeQuote: createActiveQuote(),
-            destTokenAmount: '1',
-          }),
-        );
-        (
-          Engine.context.BridgeStatusController.submitTx as jest.Mock
-        ).mockRejectedValue('rejected');
-
-        const { result } = renderHook(createTarget(), jest.fn());
-
-        await act(async () => {
-          await result.current.handleConfirm();
-        });
-
-        expect(Logger.error).toHaveBeenCalledWith(
-          expect.objectContaining({ message: 'rejected' }),
-          expect.objectContaining({
-            tags: expect.objectContaining({
-              feature: 'social',
-              surface: 'quick_buy',
-              operation: 'submit_tx',
-            }),
-          }),
-        );
       });
 
       it('does not track receive_token_selected when the same symbol is re-selected', () => {

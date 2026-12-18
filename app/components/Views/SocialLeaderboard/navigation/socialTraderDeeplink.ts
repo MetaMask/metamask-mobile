@@ -9,18 +9,19 @@ import {
   SOCIAL_PROFILE_POSITION_SUBPATH,
   SOCIAL_PROFILE_SUBPATH,
 } from '../../../../core/DeeplinkManager/util/deeplinks/socialDeeplinkPath';
-import Logger from '../../../../util/Logger';
 import {
   createSocialOgImage,
-  getSocialOgDefaultImageUrl,
+  getSocialScope,
   type SocialOgImageRequest,
-} from './socialOgImageService';
-import { logSocialOgShare } from './socialOgShareLog';
+} from '#app/core/Social';
 import {
   resolveSocialSharePromoCode,
   withSocialSharePromoCode,
 } from './socialSharePromoCode';
-import type { SocialLinkOpenGraph } from './socialShareOpenGraph';
+import {
+  SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL,
+  type SocialLinkOpenGraph,
+} from './socialShareOpenGraph';
 
 const SHORT_LINK_TIMEOUT_MS = 8000;
 const OG_IMAGE_TIMEOUT_MS = 6000;
@@ -264,53 +265,23 @@ export const createSocialBranchShortUrl = async (
         }
       : {}),
   };
-  logSocialOgShare('Branch createBranchUniversalObject input', {
-    identifier: deeplinkPath,
-    options: universalObjectOptions,
-  });
-  logSocialOgShare('Branch generateShortUrl input', {
-    linkProperties,
-    controlParams,
-    timeoutMs,
-  });
-
   const pending = (async () => {
     const created = await branch.createBranchUniversalObject(
       deeplinkPath,
       universalObjectOptions,
     );
     universalObject = created;
-    logSocialOgShare('Branch universal object created', {
-      ident: created.ident,
-    });
     const { url } = await created.generateShortUrl(
       linkProperties,
       controlParams as Parameters<CreatedObject['generateShortUrl']>[1],
     );
-    logSocialOgShare('Branch generateShortUrl returned', { url });
     return url;
   })();
 
   try {
     const shortUrl = await withTimeout(pending, timeoutMs);
-    if (isHttpsUrl(shortUrl)) {
-      logSocialOgShare('Using Branch short link', { shortUrl });
-      return shortUrl;
-    }
-    logSocialOgShare(
-      'Branch returned a non-https url; using the canonical url',
-      { shortUrl, canonicalUrl },
-    );
-    return canonicalUrl;
-  } catch (error) {
-    logSocialOgShare('Branch short link failed; using the canonical url', {
-      error: error instanceof Error ? error.message : String(error),
-      canonicalUrl,
-    });
-    Logger.error(
-      error instanceof Error ? error : new Error(String(error)),
-      'Social share Branch short link failed',
-    );
+    return isHttpsUrl(shortUrl) ? shortUrl : canonicalUrl;
+  } catch {
     return canonicalUrl;
   } finally {
     pending
@@ -339,23 +310,16 @@ const openShareSheet = (
   content: SocialShareContent,
   onShared?: () => void,
 ): void => {
-  logSocialOgShare('Opening share sheet', content);
   Share.open({
     ...content,
     failOnCancel: false,
   })
     .then((result) => {
-      const completed = didCompleteNativeShare(result);
-      logSocialOgShare('Share sheet closed', { result, completed });
-      if (completed) {
+      if (didCompleteNativeShare(result)) {
         onShared?.();
       }
     })
-    .catch((error: unknown) => {
-      logSocialOgShare('Share sheet failed', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
+    .catch(() => undefined);
 };
 
 /**
@@ -369,44 +333,30 @@ export const resolveSocialShareImageUrl = async (
   timeoutMs: number = OG_IMAGE_TIMEOUT_MS,
   context: SocialShareCardContext = {},
 ): Promise<string> => {
+  if (signal?.aborted) {
+    return SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL;
+  }
+  const scope = getSocialScope();
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener('abort', abort);
-  logSocialOgShare('Resolving card image', { timeoutMs });
   try {
     const work = (async () => {
       const built = await buildRequest(context);
-      const request = built ?? { kind: 'generic' as const };
-      logSocialOgShare(
-        built
-          ? 'Card request built'
-          : 'Screen could not fill a card; requesting the generic card',
-        request,
+      if (controller.signal.aborted || scope !== getSocialScope()) {
+        return SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL;
+      }
+      return createSocialOgImage(
+        built ?? { kind: 'generic' },
+        controller.signal,
       );
-      return createSocialOgImage(request, controller.signal);
     })();
-    const imageUrl = await withTimeout(work, timeoutMs);
-    logSocialOgShare('Card image resolved', { imageUrl });
-    return imageUrl;
-  } catch (error) {
+    // Bound the entire user wait, including building the chart. The client's
+    // HTTP deadline is independent and includes bearer resolution.
+    return await withTimeout(work, timeoutMs);
+  } catch {
     controller.abort();
-    const defaultImageUrl = getSocialOgDefaultImageUrl();
-    logSocialOgShare(
-      signal?.aborted
-        ? 'Card request aborted by a newer share; using the default card'
-        : 'Card request failed; using the default card',
-      {
-        error: error instanceof Error ? error.message : String(error),
-        defaultImageUrl,
-      },
-    );
-    if (!signal?.aborted) {
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        'Social share og-image request failed',
-      );
-    }
-    return defaultImageUrl;
+    return SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL;
   } finally {
     signal?.removeEventListener('abort', abort);
   }
@@ -432,21 +382,13 @@ const deliverSocialShareLink = async (
   activeShareAbort?.abort();
   const controller = new AbortController();
   activeShareAbort = controller;
-  const isCurrent = () => generation === shareGeneration;
-  logSocialOgShare('Share started', {
-    generation,
-    routeUrl,
-    linkMode: SOCIAL_SHARE_LINK_MODE,
-    openGraph,
-    hasCardBuilder: Boolean(buildOgImageRequest),
-  });
+  const scope = getSocialScope();
+  const isCurrent = () =>
+    generation === shareGeneration && scope === getSocialScope();
 
   return (async () => {
     const promoCode = await resolveSocialSharePromoCode();
     if (!isCurrent()) {
-      logSocialOgShare('Share superseded after the promo code step', {
-        generation,
-      });
       return false;
     }
     const canonicalUrl = withSocialSharePromoCode(routeUrl, promoCode);
@@ -460,50 +402,21 @@ const deliverSocialShareLink = async (
         { promoCode },
       );
       if (!isCurrent()) {
-        logSocialOgShare('Share superseded after the card step', {
-          generation,
-        });
         return false;
       }
       preview = { ...openGraph, imageUrl };
-    } else if (!openGraph) {
-      logSocialOgShare('No preview copy (missing trader name); skipping card', {
-        generation,
-      });
     }
-    logSocialOgShare('Preview ready for link generation', {
-      generation,
-      canonicalUrl,
-      deeplinkPath,
-      linkMode: SOCIAL_SHARE_LINK_MODE,
-      preview,
-    });
     const sharedUrl = withSocialShareMarker(
       SOCIAL_SHARE_LINK_MODE === 'branch-short'
         ? await createSocialBranchShortUrl(canonicalUrl, deeplinkPath, preview)
         : buildSocialLongShareUrl(canonicalUrl, preview),
     );
-    logSocialOgShare('Share link generated', {
-      generation,
-      linkMode: SOCIAL_SHARE_LINK_MODE,
-      sharedUrl,
-    });
     if (!isCurrent()) {
-      logSocialOgShare('Share superseded after link generation', {
-        generation,
-        sharedUrl,
-      });
       return false;
     }
     onLinkReady(sharedUrl);
     return true;
-  })().catch((error: unknown) => {
-    logSocialOgShare('Share flow threw', {
-      generation,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return false;
-  });
+  })().catch(() => false);
 };
 
 const shareLink = async (

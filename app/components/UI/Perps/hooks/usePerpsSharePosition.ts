@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { Position } from '@metamask/perps-controller';
-import type { Position as SocialPosition } from '@metamask/social-controllers';
+import type { Position as SocialPosition } from '#app/core/Social';
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import type { PerpsSharePositionSource } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';

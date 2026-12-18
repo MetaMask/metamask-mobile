@@ -1,6 +1,6 @@
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import {
-  isQuoteTokenListLoaded,
+  getCachedQuoteTokens,
   isUnsupportedPostTradeAsset,
 } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
 import {
@@ -42,16 +42,6 @@ const getUnitPriceLabel = (
     : undefined;
 };
 
-/**
- * Quote assets are natives and stables. Social-api does not build positions
- * for them, so they cannot be the token a post is about.
- */
-const isQuoteAsset = (token: BridgeToken): boolean =>
-  isUnsupportedPostTradeAsset(
-    token.address,
-    formatChainIdToCaip(token.chainId),
-  );
-
 const toShareTarget = (
   token: BridgeToken,
   side: 'buy' | 'sell',
@@ -89,7 +79,8 @@ export const resolveSwapSocialPostTrade = ({
   }
   // Without the quote-token list, a quote asset looks like a position, so
   // quote-to-quote swaps and sells would be offered as buys.
-  if (!isQuoteTokenListLoaded()) {
+  const quoteTokens = getCachedQuoteTokens();
+  if (!quoteTokens) {
     return undefined;
   }
   if (!isSpotPostTradeShareEligible(Number(sourceUsd))) {
@@ -99,6 +90,13 @@ export const resolveSwapSocialPostTrade = ({
   const isCrossChain =
     formatChainIdToCaip(sourceToken.chainId) !==
     formatChainIdToCaip(destToken.chainId);
+
+  const isQuoteAsset = (token: BridgeToken): boolean =>
+    isUnsupportedPostTradeAsset(
+      token.address,
+      formatChainIdToCaip(token.chainId),
+      quoteTokens,
+    );
 
   const target = !isQuoteAsset(destToken)
     ? toShareTarget(

@@ -3,7 +3,7 @@ import {
   buildCopyTradeIntentOptions,
   type CopyTradeOrigin,
   type CreateCopyTradeIntentOptions,
-} from '../../../../util/social/copyTradeIntent';
+} from '#app/core/Social';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
 import { orderTypeHasExchangeOrderId } from './perpsPostTradeShare';
 

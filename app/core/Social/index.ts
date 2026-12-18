@@ -17,6 +17,9 @@ export {
   SocialHttpError,
   isTraderDataUnavailable,
 } from './client/SocialApiError';
+export { createSocialOgImage } from './queries/sharing';
+export * from './domain/copyTradeIntent';
+export { postCopyTradeIntent } from './queries/copyTradeIntent';
 export { getSocialProfileId } from './session/getSocialProfileId';
 export { resolveSocialProfileId } from './session/resolveSocialProfileId';
 export {

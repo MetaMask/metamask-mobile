@@ -1,5 +1,5 @@
-import { SOCIAL_POST_TRADE_PROMPTS } from '../../constants/storage';
-import StorageWrapper from '../../store/storage-wrapper';
+import { SOCIAL_POST_TRADE_PROMPTS } from '#app/constants/storage';
+import StorageWrapper from '#app/store/storage-wrapper';
 import {
   getShareSheetCount,
   hasSeenClaimSheet,
@@ -7,7 +7,7 @@ import {
   markClaimSheetSeen,
 } from './postTradePromptStorage';
 
-jest.mock('../../store/storage-wrapper', () => ({
+jest.mock('#app/store/storage-wrapper', () => ({
   getItemSync: jest.fn(),
   setItem: jest.fn(),
 }));

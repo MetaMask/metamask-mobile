@@ -1,5 +1,5 @@
-import { SOCIAL_LAST_TRADE_AT } from '../../constants/storage';
-import StorageWrapper from '../../store/storage-wrapper';
+import { SOCIAL_LAST_TRADE_AT } from '#app/constants/storage';
+import StorageWrapper from '#app/store/storage-wrapper';
 import {
   hasRecentSocialTrade,
   isSocialTradeSource,
@@ -8,9 +8,9 @@ import {
   SOCIAL_RECENT_ACTIVITY_WINDOW_MS,
 } from './socialActivityStorage';
 
-jest.mock('../../store/storage-wrapper', () => ({
+jest.mock('#app/store/storage-wrapper', () => ({
   getItemSync: jest.fn(),
-  setItem: jest.fn(() => Promise.resolve()),
+  setItem: jest.fn(async () => undefined),
 }));
 
 const mockStorage = StorageWrapper as jest.Mocked<typeof StorageWrapper>;

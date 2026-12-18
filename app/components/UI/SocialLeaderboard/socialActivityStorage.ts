@@ -1,6 +1,6 @@
 import { MetaMetricsSwapsEventSource } from '@metamask/bridge-controller';
-import { SOCIAL_LAST_TRADE_AT } from '../../constants/storage';
-import StorageWrapper from '../../store/storage-wrapper';
+import { SOCIAL_LAST_TRADE_AT } from '#app/constants/storage';
+import StorageWrapper from '#app/store/storage-wrapper';
 
 export const SOCIAL_RECENT_ACTIVITY_WINDOW_MS = 48 * 60 * 60 * 1000;
 

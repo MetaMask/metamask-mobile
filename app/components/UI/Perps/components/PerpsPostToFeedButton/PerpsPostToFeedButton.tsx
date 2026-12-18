@@ -5,7 +5,7 @@ import {
   ButtonVariant,
 } from '@metamask/design-system-react-native';
 import type { Position } from '@metamask/perps-controller';
-import type { Position as SocialPosition } from '@metamask/social-controllers';
+import type { Position as SocialPosition } from '#app/core/Social';
 import { strings } from '../../../../../../locales/i18n';
 import { useOpenSocialPostComposer } from '../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import {
