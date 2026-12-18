@@ -37,10 +37,21 @@ jest.mock('#app/components/UI/primitives/Image', () => ({
 
 const ownerAddress = 'Owner111111111111111111111111111111111111111';
 
+let mockWalletItems: { cardId: string }[] = [];
+
 jest.mock(
   '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount',
   () => ({
     usePackPartnerAccount: () => ({ id: 'acc-1', address: ownerAddress }),
+  }),
+);
+
+jest.mock(
+  '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCards',
+  () => ({
+    useCollectiblesWalletCards: () => ({
+      data: { items: mockWalletItems },
+    }),
   }),
 );
 
@@ -111,6 +122,7 @@ function render(card?: ApiCard) {
 
 describe('CardDetailsScreen', () => {
   beforeEach(() => {
+    mockWalletItems = [];
     mockGetCard.mockReset().mockResolvedValue(buildCard());
     mockGoBack.mockClear();
   });
@@ -285,6 +297,19 @@ describe('CardDetailsScreen', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.revealed_card.card_safe')),
+    ).toBeOnTheScreen();
+  });
+
+  it('treats a card in the wallet as owned even when owner is missing', () => {
+    mockWalletItems = [{ cardId: 'card-1' }];
+    render(buildCard({ owner: undefined }));
+
+    expect(
+      screen.getByText(
+        strings('collectibles.revealed_card.confirm_buyback', {
+          amount: formatCurrency(31.45, 'USD'),
+        }),
+      ),
     ).toBeOnTheScreen();
   });
 

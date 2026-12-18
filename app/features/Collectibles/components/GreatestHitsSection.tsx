@@ -21,7 +21,7 @@ function keyExtractor(card: CollectiblesInventoryCard) {
 }
 
 export function GreatestHitsSection() {
-  const navigation =
+  const { navigate } =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { data, isLoading } = useCollectiblesPacks({
     sort: 'insuredValue',
@@ -47,7 +47,7 @@ export function GreatestHitsSection() {
         <CardTile
           card={item}
           onPress={() =>
-            navigation.navigate(collectiblesRoutes.cardDetails, {
+            navigate(collectiblesRoutes.cardDetails, {
               cardId: item.cardId,
             })
           }

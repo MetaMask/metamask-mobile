@@ -39,11 +39,12 @@ import {
 } from '#app/features/Collectibles/Collectibles.constants';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { useCollectiblesCard } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesCard';
+import { useCollectiblesWalletCards } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCards';
 import { usePackType } from '#app/features/Collectibles/hooks/collectibles-api/usePackType';
 import { useCurrentTime } from '#app/features/Collectibles/hooks/useCurrentTime';
 import { useShareCard } from '#app/features/Collectibles/hooks/useShareCard';
 import { usePackPartnerAccount } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
-import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/buyback';
+import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/collection';
 import type {
   collectiblesRoutes,
   CollectiblesStackParamList,
@@ -141,7 +142,7 @@ function OpenPackFooter({ packType }: OpenPackFooterProps) {
 
 export function CardDetailsScreen() {
   const { style } = useTailwind();
-  const navigation = useNavigation();
+  const { goBack } = useNavigation();
   const { params } =
     useRoute<
       RouteProp<
@@ -162,9 +163,19 @@ export function CardDetailsScreen() {
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
   );
   const account = usePackPartnerAccount();
+  const { data: walletCards } = useCollectiblesWalletCards(
+    account?.address ?? '',
+    {},
+    { enabled: Boolean(account?.address) },
+  );
   const optionsSheetRef = useRef<SheetRef>(null);
 
-  const isOwner = Boolean(card?.owner && card.owner === account?.address);
+  const isInWallet = Boolean(
+    card && walletCards?.items.some((item) => item.cardId === card.cardId),
+  );
+  const isOwner = Boolean(
+    (card?.owner && card.owner === account?.address) || isInWallet,
+  );
   const offer = card?.buyback;
   const timeLeftMs =
     offer?.expiresAt === undefined ? undefined : offer.expiresAt - now;
@@ -181,7 +192,7 @@ export function CardDetailsScreen() {
       <HeaderStandardGlass
         isFloating={false}
         backdrop="none"
-        onBack={() => navigation.goBack()}
+        onBack={goBack}
         backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
         endButtonIconProps={
           card && isOwner

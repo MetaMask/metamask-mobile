@@ -37,7 +37,7 @@ export const JustOpenedSection = ({
   packType?: string;
 }>): React.JSX.Element => {
   const focused = useIsFocused();
-  const navigation =
+  const { navigate } =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const hardware = getHardwareTier();
   const network = useNetworkTier();
@@ -92,7 +92,7 @@ export const JustOpenedSection = ({
       <CardTile
         card={item.card}
         onPress={() =>
-          navigation.navigate(collectiblesRoutes.cardDetails, {
+          navigate(collectiblesRoutes.cardDetails, {
             cardId: item.card.cardId,
           })
         }

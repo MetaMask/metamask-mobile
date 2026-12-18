@@ -42,7 +42,7 @@ import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '../routeNames';
-import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/buyback';
+import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/collection';
 import { SoldBalancePill, SoldCardFooter } from '../components/SoldCard';
 
 export function CollectibleCard() {
@@ -51,7 +51,7 @@ export function CollectibleCard() {
     useRoute<
       RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.card>
     >();
-  const navigation =
+  const { goBack, popTo } =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatCurrency } = useFormatters();
   const {
@@ -110,7 +110,7 @@ export function CollectibleCard() {
         onLayout={onHeaderLayout}
         includesTopInset
         title={isSold ? <SoldBalancePill /> : undefined}
-        onClose={isSold ? () => navigation.goBack() : undefined}
+        onClose={isSold ? goBack : undefined}
         closeButtonProps={
           isSold
             ? {
@@ -187,7 +187,7 @@ export function CollectibleCard() {
               isFullWidth
               variant={ButtonVariant.Secondary}
               onPress={() =>
-                navigation.popTo(
+                popTo(
                   collectiblesRoutes.home,
                   { tab: 'collection' },
                   { merge: true },
