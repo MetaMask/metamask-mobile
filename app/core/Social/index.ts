@@ -1,31 +1,30 @@
-export * from './client/types';
-export type {
-  FetchOpenPositionForAssetOptions,
-  FetchTokenPositionsOptions,
-  LargestPositionsResponse,
-  OpenPositionPnl,
-  SocialAppealRequest,
-  SocialAppealResponse,
-  SocialOgImageRequest,
-  SocialOgImageResponse,
-  SocialOgImageTheme,
-  SocialOgProfileCard,
-  SocialOgTradeCard,
-} from './client/endpoints';
+// Session
 export {
-  SocialApiError,
-  SocialHttpError,
-  isTraderDataUnavailable,
-} from './client/SocialApiError';
-export { getSocialProfileId } from './session/getSocialProfileId';
-export { resolveSocialProfileId } from './session/resolveSocialProfileId';
+  getSocialScope,
+  isSocialReady,
+  startSocialSession,
+  useSocialReady,
+  useSocialScope,
+} from './session';
+
+// Errors and reporting
+export { isTraderDataUnavailable } from './client/SocialApiError';
+
+// Positions
+export type { Trade } from './client/types/positions';
+export type { LargestPositionsResponse } from './client/endpoints/positions';
+
+// Rankings and holders
 export {
-  extractHttpStatus,
-  reportSocialFailure,
-  type SocialFailureContext,
-} from './telemetry/requests';
-export * from './queries/holders';
-export * from './queries/rankings';
-export * from './session';
-export { cachePolicy } from './queries/cachePolicy';
-export * from './queries/feedConstants';
+  followingTokenPositionsOptions,
+  selectFollowingTokenPositions,
+  tokenHoldersOptions,
+} from './queries/holders';
+
+// Reference data
+export type { SupportedNetworksResponse } from './client/types/reference';
+export { supportedNetworksOptions } from './queries/rankings';
+
+// Feed
+export type { FeedActorSummary, FeedItem } from './client/types/feed';
+export { FEED_CAIP2_CHAINS } from './queries/feedConstants';

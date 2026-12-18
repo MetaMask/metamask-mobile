@@ -8,11 +8,9 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createDeferredPromise } from '@metamask/utils';
 import { useSelector } from 'react-redux';
+import { type LargestPositionsResponse } from '#app/core/Social';
 import {
   resetSocialSession,
-  type LargestPositionsResponse,
-} from '#app/core/Social';
-import {
   clearSocialTestSession,
   createFeedActor,
   createTraderFeedItem,
@@ -94,16 +92,20 @@ describe('useFollowingTokenPositions', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it.each([1, 5, 25])(
-    'stops at the %i-page device budget',
-    async (maxPages) => {
+  it.each([
+    { maxPages: 1, expected: 1 },
+    { maxPages: 5, expected: 5 },
+    { maxPages: undefined, expected: 25 },
+  ])(
+    'stops at $expected pages for device cap $maxPages',
+    async ({ maxPages, expected }) => {
       const { result } = render({ maxPages });
 
       await waitFor(() =>
-        expect(result.current.data?.items).toHaveLength(maxPages),
+        expect(result.current.data?.items).toHaveLength(expected),
       );
 
-      expect(fetchMock).toHaveBeenCalledTimes(maxPages);
+      expect(fetchMock).toHaveBeenCalledTimes(expected);
     },
   );
 
