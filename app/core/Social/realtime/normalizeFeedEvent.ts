@@ -6,7 +6,7 @@ import type {
   Position,
   ProfileIdentity,
   Trade,
-} from '../client/types';
+} from '../types';
 
 export interface SocialPositionEvent {
   version: 1;

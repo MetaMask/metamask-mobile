@@ -1,4 +1,4 @@
-import type { AuthorComment, FeedItem } from '../client/types';
+import type { AuthorComment, FeedItem } from '../types';
 import type { SocialFeedEvent } from '../realtime/normalizeFeedEvent';
 import { FEED_PAGE_LIMIT } from './feedConstants';
 
