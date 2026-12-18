@@ -323,13 +323,19 @@ const MyProfileView: React.FC = () => {
   const isPrivacyPending = !isOwner && !liveProfile.profile;
   const privacyLoadError = isPrivacyPending ? liveProfile.error : null;
   const isContentHidden = isBlocked || isPrivate || isPrivacyPending;
-  // A profile link may carry only traderId. Until Social API returns the
-  // profile, the only name is that raw id, so the identity is never shown:
-  // a skeleton while the query is pending, nothing once it has failed.
+  // Never render a raw route ID. Only show a skeleton during an active load.
   const isTraderIdentityUnresolved =
     !isOwner && Boolean(traderId) && !traderName && !liveProfile.profile;
   const isTraderIdentityPending =
-    isTraderIdentityUnresolved && !liveProfile.error;
+    isTraderIdentityUnresolved && liveProfile.isLoading;
+  const loadingProfileLabel = strings(
+    'social_leaderboard.trader_profile.loading',
+  );
+  useEffect(() => {
+    if (isFocused && isTraderIdentityPending) {
+      AccessibilityInfo.announceForAccessibility(loadingProfileLabel);
+    }
+  }, [isFocused, isTraderIdentityPending, loadingProfileLabel]);
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const viewedTraderAddress = isOwner
     ? undefined
@@ -1006,7 +1012,12 @@ const MyProfileView: React.FC = () => {
       onLayout={handleTitleSectionLayout}
     >
       {isTraderIdentityPending ? (
-        <Box testID={MyProfileViewSelectorsIDs.LOADING_SKELETON}>
+        <Box
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={loadingProfileLabel}
+          testID={MyProfileViewSelectorsIDs.LOADING_SKELETON}
+        >
           <ProfileHeaderSkeleton />
           <StatsRowSkeleton />
         </Box>
@@ -1331,6 +1342,7 @@ const MyProfileView: React.FC = () => {
           title={
             isTraderIdentityPending ? (
               <Skeleton
+                accessible={false}
                 width={112}
                 height={20}
                 className="rounded-md"

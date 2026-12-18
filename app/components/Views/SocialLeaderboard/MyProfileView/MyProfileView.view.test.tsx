@@ -84,6 +84,9 @@ describeForPlatforms('MyProfileView verification', () => {
           screen.getByTestId(MyProfileViewSelectorsIDs.LOADING_SKELETON),
         ).toBeOnTheScreen();
       });
+      expect(
+        screen.getByRole('progressbar', { name: 'Loading trader profile' }),
+      ).toBeOnTheScreen();
       expect(screen.queryByText('trader-1')).not.toBeOnTheScreen();
       expect(screen.queryByLabelText(/trader-1/u)).not.toBeOnTheScreen();
       expect(
