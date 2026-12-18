@@ -1014,10 +1014,9 @@ describe('SocialFeedVirtualized', () => {
     renderFeed({ refreshProgressViewOffset: 120 });
 
     expect(
-      StyleSheet.flatten(
-        screen.getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
-      ),
-    ).toEqual(expect.objectContaining({ top: 120 }));
+      screen.getByTestId('feed-scroll').props.refreshControl.props
+        .indicatorTopInset,
+    ).toBe(120);
   });
 
   it('applies contentTopInset as top padding on the list container', () => {
