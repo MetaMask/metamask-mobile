@@ -13030,14 +13030,6 @@
       "count": 1
     }
   },
-  "app/components/UI/TokenDetails/components/tabs/HoldersTab.integration.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/TokenDetails/components/tabs/HoldersTab.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -13054,27 +13046,6 @@
   "app/components/UI/TokenDetails/components/tabs/OverviewTab.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    }
-  },
-  "app/components/UI/TokenDetails/components/tabs/holders/tokenHoldersQueries.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/TokenDetails/components/tabs/holders/useTokenHolders.test.ts": {
-    "typescript/no-base-to-string": {
-      "count": 1
-    }
-  },
-  "app/components/UI/TokenDetails/components/tabs/holders/useTokenHolders.ts": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/UI/TokenDetails/components/useAssetVisibility.ts": {

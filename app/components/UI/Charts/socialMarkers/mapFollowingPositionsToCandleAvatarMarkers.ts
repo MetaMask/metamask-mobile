@@ -1,11 +1,11 @@
-import type { Trade } from '@metamask/social-controllers';
+import type {
+  FeedActorSummary,
+  FeedItem,
+  LargestPositionsResponse,
+  Trade,
+} from '#app/core/Social';
 import { tradeTimestampToMs } from '../../SocialFeed/utils/tradeTimestamp';
 import type { AvatarMarker } from '../AdvancedChart/AdvancedChart.types';
-import type {
-  FollowingPositionActor,
-  FollowingPositionItem,
-  FollowingTokenPositionsResponse,
-} from './types';
 import { EMPTY_CANDLE_AVATAR_MARKERS } from './constants';
 
 /**
@@ -16,9 +16,9 @@ import { EMPTY_CANDLE_AVATAR_MARKERS } from './constants';
 export interface CandleAvatarMarkerEntry {
   /** The marker id; unique per fill, so it doubles as a stable list key. */
   id: string;
-  actor: FollowingPositionActor;
+  actor: FeedActorSummary;
   trade: Trade;
-  position: FollowingPositionItem;
+  position: FeedItem;
 }
 
 /** Marker id → its originating trade/actor (see {@link CandleAvatarMarkerEntry}). */
@@ -31,7 +31,7 @@ export interface CandleAvatarMarkersResult {
 }
 
 /** USD size used to rank positions; missing/invalid values sort last. */
-const positionValueOf = (position: FollowingPositionItem): number => {
+const positionValueOf = (position: FeedItem): number => {
   const value = position.positionValueUSD;
   return typeof value === 'number' && Number.isFinite(value)
     ? value
@@ -42,9 +42,7 @@ const positionValueOf = (position: FollowingPositionItem): number => {
  * Positions ordered biggest first by `positionValueUSD`. The sort is stable,
  * so equal (or missing) values keep the API's own order.
  */
-const rankPositions = (
-  items: readonly FollowingPositionItem[],
-): FollowingPositionItem[] =>
+const rankPositions = (items: readonly FeedItem[]): FeedItem[] =>
   [...items].sort((a, b) => positionValueOf(b) - positionValueOf(a));
 
 /**
@@ -58,7 +56,7 @@ const rankPositions = (
  * (0 = biggest trader), so every trade of the same position shares a rank.
  */
 export function mapFollowingPositionsToCandleAvatarMarkers(
-  response: FollowingTokenPositionsResponse | undefined | null,
+  response: LargestPositionsResponse | undefined | null,
 ): AvatarMarker[] {
   return mapFollowingPositionsToCandleAvatarMarkersWithLookup(response).markers;
 }
@@ -69,7 +67,7 @@ export function mapFollowingPositionsToCandleAvatarMarkers(
  * marker tap can render every trade on that candle.
  */
 export function mapFollowingPositionsToCandleAvatarMarkersWithLookup(
-  response: FollowingTokenPositionsResponse | undefined | null,
+  response: LargestPositionsResponse | undefined | null,
 ): CandleAvatarMarkersResult {
   if (!response?.items?.length) return EMPTY_CANDLE_AVATAR_MARKERS;
 

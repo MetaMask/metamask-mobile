@@ -25,14 +25,12 @@ jest.mock('../../SocialFeed/data/socialFeedQueries', () => ({
   fetchSocialFeedPage: jest.fn(),
   getSocialFeedNextPageParam: jest.fn(),
 }));
-jest.mock(
-  '../../TokenDetails/components/tabs/holders/tokenHoldersQueries',
-  () => ({
-    buildTokenHoldersQueryKey: jest.fn(() => ['holders-key']),
-    fetchTokenHoldersPage: jest.fn(),
-    getTokenHoldersNextPageParam: jest.fn(),
-  }),
-);
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  useSocialScope: () => ({ generation: 1, profileId: 'viewer', ready: true }),
+  useSocialReady: () => true,
+  tokenHoldersOptions: () => ({ queryKey: ['holders-key'] }),
+}));
 
 const FEED_ASSET_IDS = [
   'eip155:999/slip44:BTC',
@@ -81,7 +79,7 @@ describe('usePerpsSocialTabsPrefetch', () => {
     expect(infiniteQuery).toHaveBeenCalledWith(
       expect.objectContaining({ pages: 1, retry: false }),
     );
-    expect(setQueryDefaults).toHaveBeenCalledTimes(2);
+    expect(setQueryDefaults).toHaveBeenCalledTimes(1);
     expect(setQueryDefaults).toHaveBeenCalledWith(expect.anything(), {
       staleTime: 60000,
     });

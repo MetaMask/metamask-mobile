@@ -8,14 +8,15 @@ import { mapFeedItem } from '../../../SocialFeed/utils/mapFeedItem';
 import TokenDetailsHoldersTab, {
   TokenDetailsHoldersTabSelectorsIDs,
 } from './HoldersTab';
-import { TOKEN_HOLDERS_FIXTURE } from './holders/tokenHolders.fixture';
+import { createTokenHoldersPage } from '#app/core/Social/testUtils';
 import { TokenDetailsIds } from '../../testIds';
-
-const TokenHolderRowSelectorsIDs = TokenDetailsIds.holderRow;
 import {
   useTokenHolders,
   type TokenHoldersState,
 } from './holders/useTokenHolders';
+
+const TokenHolderRowSelectorsIDs = TokenDetailsIds.holderRow;
+const TOKEN_HOLDERS_FIXTURE = createTokenHoldersPage();
 
 jest.mock(
   '../../../../../selectors/featureFlagController/socialLeaderboard',
@@ -310,9 +311,9 @@ describe('TokenDetailsHoldersTab', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         'SocialV1ProfileView',
         expect.objectContaining({
-          traderId: '2b1c8e44-55a9-4a0e-9f8d-7c2e4b6a1f02',
+          traderId: TOKEN_HOLDERS_FIXTURE.items[1].actor.profileId,
           traderName: 'degenmachine',
-          traderAddress: '0x3f5ce5fbfe3e9af3971dd833d26ba9b5c936f0be',
+          traderAddress: TOKEN_HOLDERS_FIXTURE.items[1].actor.address,
           source: 'trader_feed',
         }),
         {},
