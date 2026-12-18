@@ -64,7 +64,7 @@ import type { HomePack } from '#app/features/Collectibles/types/packs';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import { BuySheet } from '#app/features/Collectibles/routes/BuySheet';
 
 interface Props {
@@ -255,7 +255,7 @@ function PackDetailContent({
         <CardTile
           card={item}
           onPress={() =>
-            navigate(collectiblesRoutes.cardDetails, {
+            navigate(collectiblesRoutes.cardDetail, {
               cardId: item.cardId,
             })
           }

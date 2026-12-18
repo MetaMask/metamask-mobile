@@ -4,7 +4,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import { strings } from '../../../../locales/i18n';
 import type { CollectiblesInventoryCard } from '../types/collectibles';
 import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
@@ -47,7 +47,7 @@ export function GreatestHitsSection() {
         <CardTile
           card={item}
           onPress={() =>
-            navigate(collectiblesRoutes.cardDetails, {
+            navigate(collectiblesRoutes.cardDetail, {
               cardId: item.cardId,
             })
           }

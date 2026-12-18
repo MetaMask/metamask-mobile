@@ -32,7 +32,7 @@ import {
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import {
   CollectiblesCarousel,
   CollectiblesCarouselEmpty,

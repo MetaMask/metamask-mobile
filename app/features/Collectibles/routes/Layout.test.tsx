@@ -16,7 +16,7 @@ import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.tes
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 import { createPack } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/features/Collectibles/services/clients/collectiblesApiScope';

@@ -1,10 +1,6 @@
 import React, { useRef } from 'react';
 import { ScrollView } from 'react-native';
-import {
-  useNavigation,
-  useRoute,
-  type RouteProp,
-} from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -48,10 +44,7 @@ import { useCurrentTime } from '#app/hooks/useCurrentTime';
 import { useShareCard } from '#app/features/Collectibles/hooks/useShareCard';
 import { usePackPartnerAccount } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
 import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/collection';
-import type {
-  collectiblesRoutes,
-  CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+
 import { BuySheet } from '#app/features/Collectibles/routes/BuySheet';
 
 function getTimeLeftLabel(timeLeftMs: number) {
@@ -123,16 +116,13 @@ function OpenPackFooter({ packType }: OpenPackFooterProps) {
   );
 }
 
-export function CardDetailsScreen() {
+interface Props {
+  cardId: string;
+}
+
+export function CardDetailView({ cardId }: Props) {
   const { style } = useTailwind();
   const { goBack } = useNavigation();
-  const { params } =
-    useRoute<
-      RouteProp<
-        CollectiblesStackParamList,
-        typeof collectiblesRoutes.cardDetails
-      >
-    >();
   const { formatCurrency } = useFormatters();
   const {
     data: card,
@@ -140,7 +130,7 @@ export function CardDetailsScreen() {
     isEnabled,
     isPaused,
     refetch,
-  } = useCollectiblesCard(params.cardId, true);
+  } = useCollectiblesCard(cardId, true);
   const now = useCurrentTime(minuteMs);
   const handleShare = useShareCard(
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,

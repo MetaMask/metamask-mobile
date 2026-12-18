@@ -3,8 +3,8 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export const collectiblesRoutes = {
   root: 'Collectibles',
   home: 'CollectiblesHome',
-  card: 'CollectiblesCard',
-  cardDetails: 'CollectiblesCardDetails',
+  reveal: 'CollectiblesReveal',
+  cardDetail: 'CollectiblesCardDetail',
   packDetail: 'CollectiblesPackDetail',
 } as const;
 
@@ -34,8 +34,8 @@ export type CollectiblesStackParamList = Record<
   typeof collectiblesRoutes.home,
   CollectiblesHomeParams | undefined
 > &
-  Record<typeof collectiblesRoutes.card, CardParams> &
-  Record<typeof collectiblesRoutes.cardDetails, CardParams> &
+  Record<typeof collectiblesRoutes.reveal, CardParams> &
+  Record<typeof collectiblesRoutes.cardDetail, CardParams> &
   Record<typeof collectiblesRoutes.packDetail, PackDetailParams>;
 
 export type CollectiblesParamList = ReactNavigation.RootParamList &

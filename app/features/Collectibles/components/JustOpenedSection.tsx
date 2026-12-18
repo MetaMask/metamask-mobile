@@ -16,7 +16,7 @@ import { useJustOpened } from '#app/features/Collectibles/hooks/useJustOpened';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import type { OpenedPack } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
 import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import {
@@ -92,7 +92,7 @@ export const JustOpenedSection = ({
       <CardTile
         card={item.card}
         onPress={() =>
-          navigate(collectiblesRoutes.cardDetails, {
+          navigate(collectiblesRoutes.cardDetail, {
             cardId: item.card.cardId,
           })
         }
