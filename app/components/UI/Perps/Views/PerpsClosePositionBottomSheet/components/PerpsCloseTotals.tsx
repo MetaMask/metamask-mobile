@@ -80,6 +80,18 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
   const pnlRowTestID =
     testIDs?.pnlRow ?? PerpsClosePositionBottomSheetSelectorsIDs.TOTAL_PNL_ROW;
 
+  const receiveRow = (
+    <KeyValueRow
+      variant={KeyValueRowVariant.Summary}
+      className="h-8"
+      keyLabel={strings('perps.close_position.total_receive')}
+      value={formatCloseSummaryFiat(receiveAmount)}
+      valueTextProps={{
+        testID: receiveValueTestID,
+      }}
+    />
+  );
+
   return (
     <>
       {showMargin ? (
@@ -103,6 +115,8 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
           }}
         />
       ) : null}
+
+      {!showFees ? receiveRow : null}
 
       <KeyValueRow
         variant={KeyValueRowVariant.Summary}
@@ -143,15 +157,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
         />
       ) : null}
 
-      <KeyValueRow
-        variant={KeyValueRowVariant.Summary}
-        className="h-8"
-        keyLabel={strings('perps.close_position.total_receive')}
-        value={formatCloseSummaryFiat(receiveAmount)}
-        valueTextProps={{
-          testID: receiveValueTestID,
-        }}
-      />
+      {showFees ? receiveRow : null}
     </>
   );
 };

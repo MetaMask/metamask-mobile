@@ -749,6 +749,47 @@ describe('usePerpsCloseAllCalculations', () => {
       expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps both updated leg rates when the older points request finishes last', async () => {
+      const positions = [
+        createMockPosition({ symbol: 'BTC' }),
+        createMockPosition({ symbol: 'ETH' }),
+      ];
+      const priceData = { BTC: { price: '50000' }, ETH: { price: '50000' } };
+      const older = createDeferredPromise<EstimatedPointsDto>();
+      const newer = createDeferredPromise<EstimatedPointsDto>();
+      mockEstimatePoints
+        .mockResolvedValueOnce(createMockPointsResult())
+        .mockReturnValueOnce(older.promise)
+        .mockReturnValueOnce(newer.promise);
+      const { result } = renderHook(() =>
+        usePerpsCloseAllCalculations({ positions, priceData }),
+      );
+      await waitFor(() =>
+        expect(mockSubscribeToFeeRates).toHaveBeenCalledTimes(2),
+      );
+      const updatedRate = createMockFeeResult({
+        feeRate: 0.002,
+        protocolFeeRate: 0.001,
+        metamaskFeeRate: 0.001,
+      });
+
+      await act(async () => {
+        mockSubscribeToFeeRates.mock.calls.forEach(([{ callback, symbol }]) => {
+          callback({ symbol, taker: updatedRate, maker: updatedRate });
+        });
+      });
+      await act(async () =>
+        newer.resolve(createMockPointsResult({ pointsEstimate: 120 })),
+      );
+      await act(async () =>
+        older.resolve(createMockPointsResult({ pointsEstimate: 50 })),
+      );
+
+      expect(mockEstimatePoints).toHaveBeenCalledTimes(3);
+      expect(result.current.avgMetamaskFeeRate).toBeCloseTo(0.001, 8);
+      expect(result.current.totalEstimatedPoints).toBe(120);
+    });
+
     it('handles fee calculation errors gracefully', async () => {
       // Arrange
       const positions = [createMockPosition()];

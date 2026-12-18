@@ -153,6 +153,19 @@ const batchAmountFor = (
   return Number.isFinite(batchValue) ? batchValue?.toString() : undefined;
 };
 
+function logCloseAllError(
+  operation: string,
+  error: unknown,
+  network: string,
+  providerId?: Position['providerId'],
+): void {
+  const name = `usePerpsCloseAllCalculations.${operation}`;
+  Logger.error(ensureError(error, name), {
+    tags: { feature: PERPS_CONSTANTS.FeatureName },
+    context: { name, data: { network, providerId } },
+  });
+}
+
 /**
  * Quote each leg's close fee from its own venue.
  *
@@ -192,16 +205,7 @@ async function quoteCloseFees(
           points: null,
         };
       } catch (error) {
-        Logger.error(
-          ensureError(error, 'usePerpsCloseAllCalculations.quoteCloseFees'),
-          {
-            tags: { feature: PERPS_CONSTANTS.FeatureName },
-            context: {
-              name: 'usePerpsCloseAllCalculations.quoteCloseFees',
-              data: { providerId: position.providerId, network },
-            },
-          },
-        );
+        logCloseAllError('quoteCloseFees', error, network, position.providerId);
         return {
           position,
           fees: {},
@@ -275,16 +279,15 @@ async function estimateQuotePoints(
       activityContext: { perpsContext },
     });
   } catch (error) {
-    Logger.error(
-      ensureError(error, 'usePerpsCloseAllCalculations.estimatePoints'),
-      {
-        tags: { feature: PERPS_CONSTANTS.FeatureName },
-        context: {
-          name: 'usePerpsCloseAllCalculations.estimatePoints',
-          data: { providerId: activeProvider, network },
-        },
-      },
+    const venues = new Set(
+      results.map(
+        ({ position }) =>
+          position.providerId ?? resolveProviderId(activeProvider),
+      ),
     );
+    const providerId =
+      venues.size === 1 ? venues.values().next().value : undefined;
+    logCloseAllError('estimatePoints', error, network, providerId);
     return null;
   }
 }
@@ -392,7 +395,7 @@ export function usePerpsCloseAllCalculations({
         activeProvider,
         network,
       );
-      if (cancelled) return;
+      if (cancelled || results !== settledResults) return;
       appliedFeeSignature = signature;
       setQuote((previous) => {
         if (previous?.key !== quoteKey || previous.hasError) return previous;
@@ -462,33 +465,17 @@ export function usePerpsCloseAllCalculations({
             );
             settledResults = nextResults;
             applyFeeRates(nextResults, account).catch((error) => {
-              Logger.error(
-                ensureError(
-                  error,
-                  'usePerpsCloseAllCalculations.applyFeeRates',
-                ),
-                {
-                  tags: { feature: PERPS_CONSTANTS.FeatureName },
-                  context: {
-                    name: 'usePerpsCloseAllCalculations.applyFeeRates',
-                    data: { providerId: position.providerId, network },
-                  },
-                },
+              logCloseAllError(
+                'applyFeeRates',
+                error,
+                network,
+                position.providerId,
               );
             });
           },
           onError: (error) => {
             if (cancelled) return;
-            Logger.error(
-              ensureError(error, 'usePerpsCloseAllCalculations.feeRates'),
-              {
-                tags: { feature: PERPS_CONSTANTS.FeatureName },
-                context: {
-                  name: 'usePerpsCloseAllCalculations.feeRates',
-                  data: { providerId: position.providerId, network },
-                },
-              },
-            );
+            logCloseAllError('feeRates', error, network, position.providerId);
           },
         });
         unsubscribers.push(unsubscribe);
@@ -502,16 +489,7 @@ export function usePerpsCloseAllCalculations({
       })
       .catch((error) => {
         if (cancelled) return;
-        Logger.error(
-          ensureError(error, 'usePerpsCloseAllCalculations.fetchQuote'),
-          {
-            tags: { feature: PERPS_CONSTANTS.FeatureName },
-            context: {
-              name: 'usePerpsCloseAllCalculations.fetchQuote',
-              data: { network },
-            },
-          },
-        );
+        logCloseAllError('fetchQuote', error, network);
         setQuote({ key: quoteKey, results: [], hasError: true });
       });
     return () => {
