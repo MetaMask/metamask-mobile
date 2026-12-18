@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import I18n from '../../../../../locales/i18n';
-import { type FetchGifPageParams, type Gif, type GifPage } from './gifPage';
+import { useEffect, useState } from 'react';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type QueryKey,
+  type UseInfiniteQueryOptions,
+} from '@tanstack/react-query';
+import type { Gif, GifPage } from './gifPage';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -9,112 +14,77 @@ export interface UseGifPagesResult<TCode extends string> {
   isLoading: boolean;
   error: TCode | null;
   loadMore: () => void;
+  loadPrevious: () => void;
   retry: () => void;
 }
 
-const mergeGifs = (current: Gif[], next: Gif[]): Gif[] => {
+export function mergeGifPages(pages: GifPage[]): Gif[] {
   const seen = new Set<string>();
-  return [...current, ...next].filter((gif) => {
-    if (seen.has(gif.id)) {
-      return false;
-    }
-    seen.add(gif.id);
-    return true;
-  });
-};
+  return pages
+    .flatMap(({ gifs }) => gifs)
+    .filter(({ id }) => {
+      if (seen.has(id)) {
+        return false;
+      }
+      seen.add(id);
+      return true;
+    });
+}
 
-export const useGifPages = <TCode extends string>(
+export function useGifPages<
+  TPage,
+  TError,
+  TKey extends QueryKey,
+  TCode extends string,
+>(
   query: string,
   enabled: boolean,
-  fetchPage: (params: FetchGifPageParams) => Promise<GifPage>,
-  toErrorCode: (caught: unknown) => TCode,
-): UseGifPagesResult<TCode> => {
-  const [gifs, setGifs] = useState<Gif[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [error, setError] = useState<TCode | null>(null);
-  const [hasNext, setHasNext] = useState(false);
-  const pageRef = useRef(1);
-  const requestRef = useRef(0);
-  const queryRef = useRef(query);
-  const fetchPageRef = useRef(fetchPage);
-  const toErrorCodeRef = useRef(toErrorCode);
-  queryRef.current = query;
-  fetchPageRef.current = fetchPage;
-  toErrorCodeRef.current = toErrorCode;
-
-  const loadPage = useCallback(async (page: number, append: boolean) => {
-    const requestId = requestRef.current + 1;
-    requestRef.current = requestId;
-    if (append) {
-      setIsLoadingMore(true);
-    } else {
-      setIsLoading(true);
-    }
-    setError(null);
-    try {
-      const result = await fetchPageRef.current({
-        query: queryRef.current,
-        page,
-        locale: I18n.locale,
-      });
-      if (requestId !== requestRef.current) {
-        return;
-      }
-      setGifs((current) =>
-        append ? mergeGifs(current, result.gifs) : result.gifs,
-      );
-      setHasNext(result.hasNext);
-      pageRef.current = page;
-    } catch (caught) {
-      if (requestId !== requestRef.current) {
-        return;
-      }
-      if (!append) {
-        setGifs([]);
-      }
-      setHasNext(false);
-      setError(toErrorCodeRef.current(caught));
-    } finally {
-      if (requestId === requestRef.current) {
-        setIsLoading(false);
-        setIsLoadingMore(false);
-      }
-    }
-  }, []);
-
+  options: UseInfiniteQueryOptions<TPage, TError, Gif[], TKey, number>,
+  toErrorCode: (error: unknown) => TCode,
+): UseGifPagesResult<TCode> {
+  // Switch keys immediately to detach superseded reads. Only dispatch the
+  // new search after the user stops typing; trending needs no delay.
+  const search = query.trim();
+  const [settled, setSettled] = useState('');
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || !search) {
+      setSettled('');
       return undefined;
     }
-    pageRef.current = 1;
-    setHasNext(false);
-    const delay = query.trim() ? SEARCH_DEBOUNCE_MS : 0;
-    const handle = setTimeout(() => {
-      loadPage(1, false).catch(() => undefined);
-    }, delay);
-    return () => {
-      clearTimeout(handle);
-    };
-  }, [enabled, loadPage, query]);
+    const timer = setTimeout(() => setSettled(search), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [enabled, search]);
 
-  useEffect(
-    () => () => {
-      requestRef.current += 1;
+  const ready = enabled && (!search || search === settled);
+  const client = useQueryClient();
+  const result = useInfiniteQuery({ ...options, enabled: ready });
+  const canPage = ready && !result.isFetching;
+  const isLoading =
+    enabled && (!ready || (result.isFetching && !result.data?.length));
+  return {
+    gifs: result.data ?? [],
+    isLoading,
+    error: !isLoading && result.error ? toErrorCode(result.error) : null,
+    loadMore: () => {
+      if (canPage && result.hasNextPage) {
+        result.fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
+      }
     },
-    [],
-  );
-
-  const loadMore = useCallback(() => {
-    if (!hasNext || isLoading || isLoadingMore) {
-      return;
-    }
-    loadPage(pageRef.current + 1, true).catch(() => undefined);
-  }, [hasNext, isLoading, isLoadingMore, loadPage]);
-
-  const retry = useCallback(() => {
-    loadPage(1, false).catch(() => undefined);
-  }, [loadPage]);
-
-  return { gifs, isLoading, error, loadMore, retry };
-};
+    loadPrevious: () => {
+      if (canPage && result.hasPreviousPage) {
+        result
+          .fetchPreviousPage({ cancelRefetch: false })
+          .catch(() => undefined);
+      }
+    },
+    retry: () => {
+      if (canPage) {
+        // Infinite refetch replays every retained page, possibly starting
+        // after an evicted page one. Retry only this provider/search.
+        client
+          .resetQueries({ queryKey: options.queryKey, exact: true })
+          .catch(() => undefined);
+      }
+    },
+  };
+}
