@@ -1,7 +1,7 @@
 import type {
   CopyTradeExecution,
   CreateCopyTradeIntentOptions,
-} from '../client/types/copyTrade';
+} from '../types/copyTrade';
 
 /**
  * Social post a trade is being copied from. Threaded from the feed into the

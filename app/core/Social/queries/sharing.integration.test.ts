@@ -51,14 +51,42 @@ describe('Social sharing', () => {
     );
   });
 
-  it('aborts an image request while waiting for authentication', async () => {
-    const token = createDeferredPromise<string>();
-    harness.auth.getBearerToken.mockReturnValueOnce(token.promise);
+  it('skips a superseded card before dispatch', async () => {
     const controller = new AbortController();
+    controller.abort();
+
     const pending = createSocialOgImage({ kind: 'generic' }, controller.signal);
-    await waitFor(() => expect(harness.auth.getBearerToken).toHaveBeenCalled());
+
+    await expect(pending).rejects.toMatchObject({
+      kind: 'cancellation',
+      dispatched: false,
+    });
+    expect(harness.auth.getBearerToken).not.toHaveBeenCalled();
+  });
+
+  it('ignores a card superseded while rendering', async () => {
+    const controller = new AbortController();
+    const response = createDeferredPromise<Response>();
+    harness.fetchMock.mockReturnValueOnce(response.promise);
+    const pending = createSocialOgImage({ kind: 'generic' }, controller.signal);
+    await waitFor(() => expect(harness.fetchMock).toHaveBeenCalledTimes(1));
 
     controller.abort();
+    response.resolve(jsonResponse({ imageUrl: 'https://social.test/old.png' }));
+
+    await expect(pending).rejects.toMatchObject({
+      kind: 'cancellation',
+      dispatched: true,
+    });
+  });
+
+  it('aborts an image request if the viewer retires during authentication', async () => {
+    const token = createDeferredPromise<string>();
+    harness.auth.getBearerToken.mockReturnValueOnce(token.promise);
+    const pending = createSocialOgImage({ kind: 'generic' });
+    await waitFor(() => expect(harness.auth.getBearerToken).toHaveBeenCalled());
+
+    resetSocialSession();
     token.resolve('test-bearer');
 
     await expect(pending).rejects.toMatchObject({ kind: 'cancellation' });
@@ -116,9 +144,12 @@ describe('Social sharing', () => {
     response.resolve(jsonResponse(copyResponse));
 
     await expect(pending).rejects.toMatchObject({ kind: 'cancellation' });
-    await expect(createSocialOgImage({ kind: 'generic' })).rejects.toThrow(
-      'Social session unavailable',
-    );
+    await expect(
+      createSocialOgImage({ kind: 'generic' }),
+    ).rejects.toMatchObject({
+      kind: 'cancellation',
+      dispatched: false,
+    });
     expect(harness.fetchMock).toHaveBeenCalledTimes(1);
   });
 });

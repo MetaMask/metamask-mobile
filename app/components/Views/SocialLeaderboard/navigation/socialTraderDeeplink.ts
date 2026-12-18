@@ -351,8 +351,7 @@ export const resolveSocialShareImageUrl = async (
         controller.signal,
       );
     })();
-    // Bound the entire user wait, including building the chart. The client's
-    // HTTP deadline is independent and includes bearer resolution.
+    // Bound the share sheet's wait, including building the chart.
     return await withTimeout(work, timeoutMs);
   } catch {
     controller.abort();

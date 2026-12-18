@@ -1,25 +1,37 @@
-import { socialApiClient } from '../client/instance';
-import type { CopyTradeIntentResponse } from '../client/types/copyTrade';
+import Engine from '#app/core/Engine';
+import type { CopyTradeIntentResponse } from '../types';
 import {
   buildCopyTradeIntentOptions,
   type CopyTradeIntent,
 } from '../domain/copyTradeIntent';
+import { isSocialCancellation } from '../errors';
+import { getSocialScope } from '../session';
 import { reportSocialFailure } from '../telemetry/requests';
-import { writeForViewer } from './requestPolicy';
 
 export async function createCopyTradeIntent(
   intent: CopyTradeIntent,
 ): Promise<CopyTradeIntentResponse> {
-  const body = buildCopyTradeIntentOptions(intent);
-  return writeForViewer(async (options) =>
-    socialApiClient.createCopyTradeIntent(body, options),
+  // Dispatch synchronously before Quick Buy submits the trade.
+  return Engine.controllerMessenger.call(
+    'SocialDataService:createCopyTradeIntent',
+    getSocialScope(),
+    buildCopyTradeIntentOptions(intent),
   );
+}
+
+function reportIntentFailure(error: unknown): void {
+  if (isSocialCancellation(error)) return;
+  try {
+    reportSocialFailure(error, { operation: 'create_copy_trade_intent' });
+  } catch {
+    // Logging must not throw into the trade flow either.
+  }
 }
 
 /**
  * Fire-and-forget copy-trade intents. A copy must never fail, wait on, or
  * surface an error to the trade it rides along with, so building the intents
- * and dispatching them are isolated. HTTP attempts are reported by the client.
+ * and dispatching them are isolated.
  *
  * @param buildIntent - Returns the intent to send; undefined sends nothing.
  */
@@ -29,15 +41,9 @@ export function postCopyTradeIntent(
   try {
     const intent = buildIntent();
     if (intent) {
-      createCopyTradeIntent(intent).catch(() => undefined);
+      createCopyTradeIntent(intent).catch(reportIntentFailure);
     }
   } catch (error) {
-    try {
-      reportSocialFailure(error, {
-        operation: 'create_copy_trade_intent',
-      });
-    } catch {
-      // Logging must not throw into the trade flow either.
-    }
+    reportIntentFailure(error);
   }
 }

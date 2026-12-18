@@ -16,6 +16,7 @@ import {
   clearSocialTestSession,
   createCopyTradeIntentResponse,
   setupSocialTestSession,
+  getSocialScope,
   spyOnCopyTradeIntent,
 } from '#app/core/Social/testUtils';
 import {
@@ -4173,11 +4174,11 @@ describe('PerpsOrderView', () => {
     };
 
     beforeEach(async () => {
-      await setupSocialTestSession();
       mockSelectedEvmAccount = { address: '0xTRADER' };
       mockCreateCopyTradeIntent = spyOnCopyTradeIntent().mockResolvedValue(
         createCopyTradeIntentResponse(),
       );
+      await setupSocialTestSession();
       clearPostTradeShareSession();
       mockOrderSize('100', 3);
     });
@@ -4202,14 +4203,11 @@ describe('PerpsOrderView', () => {
       });
 
       expect(mockCreateCopyTradeIntent).toHaveBeenCalledTimes(1);
-      expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
-        {
-          origin: { kind: 'comment', id: 'comment-1' },
-          copierAccount: { caip10: 'eip155:42161:0xTRADER' },
-          execution: { product: 'perps', oid: '42' },
-        },
-        expect.any(Object),
-      );
+      expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(getSocialScope(), {
+        origin: { kind: 'comment', id: 'comment-1' },
+        copierAccount: { caip10: 'eip155:42161:0xTRADER' },
+        execution: { product: 'perps', oid: '42' },
+      });
     });
 
     it('posts no intent for an order opened outside a social post', async () => {
