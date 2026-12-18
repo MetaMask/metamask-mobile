@@ -36,6 +36,7 @@ describe('SCREEN_DEPTH', () => {
       selectQuote: 2,
       selectNetwork: 2,
       priceImpactConfirm: 1,
+      slippage: 2,
     });
   });
 });
