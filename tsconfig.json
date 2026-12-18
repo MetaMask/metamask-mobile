@@ -95,6 +95,8 @@
     "metro.config.js",
     "jest.config.js",
     "app/core/InpageBridgeWeb3.js",
-    "scripts/inpage-bridge/dist"
+    "scripts/inpage-bridge/dist",
+    // Checked on release/* pull requests only, by tsconfig.scheme-checked-url.json.
+    "app/util/url/schemeCheckedUrl.test-d.tsx"
   ]
 }
