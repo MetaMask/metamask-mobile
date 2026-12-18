@@ -83,6 +83,13 @@ jest.mock('../../hooks/useProHubEarnings', () => ({
   useProHubEarnings: () => mockEarnings,
 }));
 
+jest.mock('../../hooks/useProHubTotalEarnings', () => ({
+  useProHubTotalEarnings: () => ({
+    amount: mockEarnings.money,
+    isLoading: false,
+  }),
+}));
+
 jest.mock('../../hooks/useMoneyAccountPlusBenefits', () => ({
   ...jest.requireActual('../../hooks/useMoneyAccountPlusBenefits'),
   useMoneyAccountPlusBenefits: () => mockBenefits,
