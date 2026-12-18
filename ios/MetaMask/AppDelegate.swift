@@ -88,7 +88,7 @@ class AppDelegate: ExpoAppDelegate {
     // JS registers the correct URL after its first run.
     // Registration replaces the entry with the same key (including the one JS
     // registered), so the URL must follow the persisted endpoint map.
-    let endpointMap = MMEndpointMapStore.sharedStore
+    let endpointMap = MMEndpointMapStore.shared
     let startupPrefetches = [
       ("https://phishing-detection.api.cx.metamask.io/v1/stalelist", "phishing-stalelist"),
       ("https://client-side-detection.api.cx.metamask.io/v1/request-blocklist", "phishing-c2-blocklist"),
