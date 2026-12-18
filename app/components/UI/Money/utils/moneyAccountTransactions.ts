@@ -420,6 +420,10 @@ export async function updateMoneyAccountWithdrawTokenAmount(
     recipientOverride ??
     selectSelectedAccountGroupEvmInternalAccount(state)?.address;
   const chainIdHex = transactionMeta.chainId as Hex;
+  if (!primaryMoneyAccount?.address || !recipient) {
+    return [];
+  }
+
   // Core requires the base vault config. Throw so a missing or wrong-chain
   // config is not read as "no override" and silently skipped.
   if (
@@ -429,10 +433,6 @@ export async function updateMoneyAccountWithdrawTokenAmount(
     throw new Error(
       'Money Account base vault config is missing or on another chain',
     );
-  }
-
-  if (!primaryMoneyAccount?.address || !recipient) {
-    return [];
   }
 
   const provider = getProviderByChainId(chainIdHex);

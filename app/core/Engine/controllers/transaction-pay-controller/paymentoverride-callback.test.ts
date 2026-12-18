@@ -209,21 +209,22 @@ describe('getPaymentOverrideData', () => {
     expect(result).toStrictEqual({ calls: [] });
   });
 
-  it('returns empty array when primary money account is missing', async () => {
+  it('rejects when primary money account is missing', async () => {
     selectPrimaryMoneyAccountMock.mockReturnValue(undefined);
 
-    const result = await getPaymentOverrideData(buildRequest(), mockMessenger);
-
-    expect(result).toStrictEqual({ calls: [] });
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('primary account address is missing');
     expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
-  it('returns empty array when money account has no address', async () => {
+  it('rejects when money account has no address', async () => {
     selectPrimaryMoneyAccountMock.mockReturnValue({} as never);
 
-    const result = await getPaymentOverrideData(buildRequest(), mockMessenger);
-
-    expect(result).toStrictEqual({ calls: [] });
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('primary account address is missing');
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
   it('rejects when base vault config is missing, even if a premium config exists', async () => {

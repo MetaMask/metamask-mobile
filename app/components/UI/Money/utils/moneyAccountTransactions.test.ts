@@ -775,6 +775,18 @@ describe('moneyAccountTransactions', () => {
       expect(mockGetRate).not.toHaveBeenCalled();
     });
 
+    it('returns empty array without throwing when there is no money account, even if baseVaultConfig is missing', async () => {
+      mockSelectVaultConfig.mockReturnValue(undefined);
+      mockSelectPrimaryMoneyAccount.mockReturnValue(undefined);
+
+      const result = await updateMoneyAccountWithdrawTokenAmount(
+        MOCK_TX_META,
+        '1',
+      );
+
+      expect(result).toEqual([]);
+    });
+
     it('throws when baseVaultConfig is missing, even if a premium config exists', async () => {
       mockSelectVaultConfig.mockReturnValue(undefined);
       jest

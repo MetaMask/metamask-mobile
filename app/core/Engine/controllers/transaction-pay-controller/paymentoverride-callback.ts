@@ -43,7 +43,9 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const baseVaultConfig = selectMoneyAccountVaultConfig(state);
   const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
   const monadChainId = CHAIN_IDS.MONAD as Hex;
-  if (!primaryMoneyAccount?.address) return [];
+  if (!primaryMoneyAccount?.address) {
+    throw new Error('Money Account primary account address is missing');
+  }
 
   // Core requires the base vault config. Returning [] here would be read as
   // "no override" and the deposit would be submitted without the withdraw.
