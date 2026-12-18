@@ -2,7 +2,7 @@ import '../../_mocks_/initialState';
 import { createBridgeTestState } from '../../testUtils';
 import { useRecipientDisplayData } from './useRecipientDisplayData';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { EthAccountType, EthScope } from '@metamask/keyring-api';
 import { AccountWalletType, AccountGroupType } from '@metamask/account-api';
 

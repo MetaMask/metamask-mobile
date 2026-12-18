@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import QuoteDetailsRecipientKeyValueRow from './QuoteDetailsRecipientKeyValueRow';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { AvatarAccountType } from '../../../../../component-library/components/Avatars/Avatar/variants/AvatarAccount/AvatarAccount.types';
 import Routes from '../../../../../constants/navigation/Routes';
 

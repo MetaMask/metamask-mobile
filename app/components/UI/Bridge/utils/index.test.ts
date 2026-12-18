@@ -8,7 +8,7 @@ import {
 } from './index';
 import AppConstants from '../../../../core/AppConstants';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SolScope } from '@metamask/keyring-api';
 import Engine from '../../../../core/Engine';
 import {

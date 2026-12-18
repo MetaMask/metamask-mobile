@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { BN } from 'ethereumjs-util';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
