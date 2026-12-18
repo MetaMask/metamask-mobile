@@ -1,33 +1,26 @@
 import { createElement, type ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
-import {
-  focusManager,
-  QueryClient,
-  QueryClientProvider,
-} from '@tanstack/react-query';
+import { act, cleanup, renderHook } from '@testing-library/react-native';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
+import ReactQueryService from '#app/core/ReactQueryService';
 import { paginatedTraderPositionsOptions } from '#app/core/Social';
 import {
   clearSocialTestSession,
   createPosition,
   createPositionsResponse,
   jsonResponse,
+  resetSocialSession,
   setupSocialTestSession,
 } from '#app/core/Social/testUtils';
 import { useTraderPositions } from './useTraderPositions';
 
-const mockClient = new QueryClient();
+const { queryClient: mockClient } = ReactQueryService;
 jest.mock('#app/core/Engine', () => ({
   __esModule: true,
   default: { context: {} },
 }));
-jest.mock('#app/core/ReactQueryService', () => ({
-  __esModule: true,
-  default: {
-    get queryClient() {
-      return mockClient;
-    },
-  },
-}));
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
 
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(QueryClientProvider, { client: mockClient }, children);
@@ -67,6 +60,7 @@ describe('useTraderPositions foreground polling', () => {
   });
 
   afterEach(() => {
+    cleanup();
     clearSocialTestSession();
     mockClient.clear();
     focusManager.setFocused(undefined);
@@ -173,7 +167,7 @@ describe('useTraderPositions foreground polling', () => {
 
     await tick();
     rerender({ refetchInterval: interval });
-    act(() => clearSocialTestSession());
+    act(() => resetSocialSession());
     await tick();
 
     expect(globalThis.fetch).not.toHaveBeenCalled();

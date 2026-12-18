@@ -1,4 +1,4 @@
-import type { Position, TraderProfile } from '../client/types';
+import type { Position, TraderProfile } from '../types';
 
 /**
  * The profile id to attribute a position to. A link's `traderId` is only a

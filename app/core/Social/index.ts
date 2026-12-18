@@ -12,12 +12,12 @@ export type { SocialScope } from './session';
 export { getSocialProfileId } from './session/getSocialProfileId';
 
 // Errors and reporting
-export { isTraderDataUnavailable } from './client/SocialApiError';
+export { isTraderDataUnavailable } from './errors';
 export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
 export type { SocialFailureContext } from './telemetry/requests';
 
 // Profiles
-export type { TraderProfileResponse } from './client/types/profiles';
+export type { TraderProfileResponse } from './types/profiles';
 export {
   buildVerifiedAddressMatcher,
   partitionVerifiedRows,
@@ -43,9 +43,9 @@ export type {
 export {
   DEVELOPER_POSITION_FLAG,
   INSIDER_POSITION_FLAG,
-} from './client/types/positions';
-export type { Position, Trade } from './client/types/positions';
-export type { OpenPositionPnl } from './client/endpoints/positions';
+} from './types/positions';
+export type { Position, Trade } from './types/positions';
+export type { OpenPositionPnl } from './types';
 export { resolvePositionAuthorProfileId } from './domain/positionOwnership';
 export {
   openPositionForAssetOptions,

@@ -225,7 +225,7 @@ describe('usePerpsSharePosition', () => {
     mockTraderPositionsState.openPositions = [indexedEthLong];
     mockTraderPositionsState.isLoadingOpen = false;
     mockGetSessionProfile.mockResolvedValue({
-      profileId: 'session-profile-id',
+      profileId: socialProfile.profileId,
     });
     mockFetchAndUpdateProfile.mockImplementation(async () => {
       publishSocialProfile();
@@ -273,7 +273,7 @@ describe('usePerpsSharePosition', () => {
 
     await waitFor(() =>
       expect(mockFetchAndUpdateProfile).toHaveBeenCalledWith(
-        'session-profile-id',
+        socialProfile.profileId,
       ),
     );
   });
@@ -281,13 +281,13 @@ describe('usePerpsSharePosition', () => {
   it('loads the Social profile with the canonical profile id of a merged session', async () => {
     mockGetSessionProfile.mockResolvedValue({
       profileId: 'session-profile-id',
-      canonicalProfileId: 'canonical-profile-id',
+      canonicalProfileId: socialProfile.profileId,
     });
     renderWithGates({ hasSocialProfile: false });
 
     await waitFor(() =>
       expect(mockFetchAndUpdateProfile).toHaveBeenCalledWith(
-        'canonical-profile-id',
+        socialProfile.profileId,
       ),
     );
   });
@@ -419,7 +419,7 @@ describe('usePerpsSharePosition', () => {
 
     await waitFor(() =>
       expect(mockFetchAndUpdateProfile).toHaveBeenCalledWith(
-        'session-profile-id',
+        socialProfile.profileId,
       ),
     );
     expect(mockGetSessionProfile).toHaveBeenCalledTimes(2);
