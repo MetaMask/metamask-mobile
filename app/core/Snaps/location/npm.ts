@@ -1,6 +1,7 @@
 /* eslint-disable import-x/prefer-default-export */
 import { VirtualFile } from '@metamask/snaps-utils';
-import { assert, getErrorMessage } from '@metamask/utils';
+import { assert } from '@metamask/type-utils';
+import { getErrorMessage } from '@metamask/error-utils';
 import { NativeModules } from 'react-native';
 import ReactNativeBlobUtil, { FetchBlobResponse } from 'react-native-blob-util';
 import {

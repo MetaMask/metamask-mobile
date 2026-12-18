@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { mockRevealedCard } from '#app/features/Collectibles/mocks/revealedCard';
-import { CardDetails } from './CardDetails';
+import { CardSummary } from '#app/features/Collectibles/components/cards/CardSummary';
 
 jest.mock('#app/util/deviceCapability', () => ({
   getHardwareTier: () => null,
@@ -19,9 +19,9 @@ jest.mock('#app/components/UI/primitives/Image', () => ({
 
 const card = { ...mockRevealedCard, imageUrl: 'https://example.com/slab.png' };
 
-describe('CardDetails', () => {
+describe('CardSummary', () => {
   it('shows the card in color without a sold ribbon', () => {
-    render(<CardDetails card={card} />);
+    render(<CardSummary card={card} />);
 
     expect(screen.getByText(card.name)).toBeOnTheScreen();
     expect(screen.queryByTestId(collectiblesTestIds.soldRibbon)).toBeNull();
@@ -33,7 +33,7 @@ describe('CardDetails', () => {
   });
 
   it('marks a sold card with a ribbon and grayscale slab', () => {
-    render(<CardDetails card={card} isSold />);
+    render(<CardSummary card={card} isSold />);
 
     expect(screen.getAllByTestId(collectiblesTestIds.soldRibbon)).toHaveLength(
       2,

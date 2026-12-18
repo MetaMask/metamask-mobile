@@ -1,4 +1,5 @@
-import { isObject, type Json } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
+import type { Json } from '@metamask/utils';
 import type { RpcRequest } from '../types';
 import type {
   TronAddress,

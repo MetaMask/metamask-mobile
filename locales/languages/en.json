@@ -1900,6 +1900,7 @@
       "retry": "Try again",
       "posting": "Posting...",
       "post_failed": "Couldn't create post. Try again.",
+      "post_failed_position_closed_cutoff": "Positions closed more than 3 hours ago can't be posted.",
       "toast_add_position": "Add a position to post",
       "toast_add_words": "Add a few words to post",
       "linked_account_missing": "Your linked Social account isn't in this wallet.",
@@ -6249,6 +6250,9 @@
       "token_id": "Token ID",
       "token_standard": "Token standard",
       "copy_token_id": "Copy token ID",
+      "owner": "Owner",
+      "copy_owner": "Copy owner address",
+      "open_pack": "Open pack",
       "copied": "Copied",
       "hours_left": "{{count}}h left to accept buyback",
       "minutes_left": "{{count}}m left to accept buyback",
@@ -6277,13 +6281,33 @@
       },
       "all_prices": "All prices",
       "lowest_price": "Lowest price",
+      "highest_price": "Highest price",
+      "most_popular": "Most popular",
+      "epic_hunt": "Highest probability",
       "filter_sort": "{{filter}} · {{sort}}",
-      "filter": "Filter packs",
-      "sort": "Sort packs",
+      "filter_sort_with_price": "{{countLabel}} · {{sort}} · {{priceRange}}",
+      "price_summary": {
+        "under": "Under ${{lower}}",
+        "over": "Over ${{upper}}"
+      },
       "open_price": "Open · {{price}}",
       "open_pack_price": "Open {{name}}, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
-      "empty": "No packs available right now"
+      "empty": "No packs available right now",
+      "no_results": "No packs match your search or filters",
+      "error": "Couldn't load packs"
+    },
+    "filter_and_sort": {
+      "title": "Filter and sort",
+      "price": "Price",
+      "sort_by": "Sort by",
+      "price_range": {
+        "under": "<${{lower}}",
+        "between": "${{lower}}-${{upper}}",
+        "over": ">${{upper}}"
+      },
+      "clear": "Clear",
+      "apply": "Apply"
     },
     "carousel": {
       "powered_by": "Powered by",
@@ -6312,8 +6336,12 @@
         "other": "{{formattedCount}} items"
       },
       "newest": "Newest",
-      "filter": "Filter cards",
-      "sort": "Sort cards",
+      "oldest": "Oldest",
+      "highest_value": "Highest value",
+      "lowest_value": "Lowest value",
+      "rarity": "Rarity",
+      "grade": "Grade",
+      "name": "A–Z",
       "card_label": "{{name}}, {{value}}",
       "buyback_hours": "Buyback · {{count}}h left",
       "buyback_minutes": "Buyback · {{count}}m left",
@@ -10887,6 +10915,11 @@
     "balance_no_account": "No MetaMask Money account found",
     "balance_hide_hint": "Hides your balance",
     "balance_show_hint": "Shows your balance",
+    "srp_backup_banner": {
+      "title": "Back up your Secret Recovery Phrase",
+      "description": "You’ll need it to access MetaMask Money on new devices.",
+      "cta": "Back up now"
+    },
     "onboarding": {
       "step_1": {
         "title": "Earn up to {{apy}}% APY",

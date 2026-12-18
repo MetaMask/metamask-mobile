@@ -43,7 +43,7 @@ import {
   MultichainNetworkController,
   type MultichainNetworkControllerMessenger,
 } from '@metamask/multichain-network-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 /**
  * Unrestricted root messenger for harness wiring. Action/event unions are

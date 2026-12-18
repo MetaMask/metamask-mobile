@@ -11,11 +11,11 @@ import { isEqual } from 'lodash';
 
 import {
   CaipChainId,
-  Hex,
   Json,
   KnownCaipNamespace,
   parseCaipChainId,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import Routes from '../../../app/constants/navigation/Routes';
 import ppomUtil from '../../../app/lib/ppom/ppom-util';
 import { updateConfirmationMetric } from '../redux/slices/confirmationMetrics';

@@ -2,8 +2,10 @@ import { strings } from '../../../../locales/i18n';
 import walletCards from '#app/features/Collectibles/services/clients/fixtures/walletCards.json';
 import type { CollectiblesCard } from '#app/features/Collectibles/types/collectibles';
 import {
+  defaultCollectionFilters,
   getBuybackLabel,
   getCollectionValue,
+  getVisibleCollectionCards,
   searchCardsByName,
   sortNewestFirst,
 } from '#app/features/Collectibles/utils/collection';
@@ -75,6 +77,62 @@ describe('searchCardsByName', () => {
 
   it('keeps every card for a blank query', () => {
     expect(searchCardsByName(cards, '  ')).toHaveLength(2);
+  });
+});
+
+describe('getVisibleCollectionCards', () => {
+  const cards = [
+    card({
+      cardId: 'recent',
+      name: 'Zapdos',
+      insuredValue: '500000000',
+      rarity: 'rare',
+      grade: 'MINT 9',
+      acquiredAt: isoAt(now),
+    }),
+    card({
+      cardId: 'old',
+      name: 'Articuno',
+      insuredValue: '100000000',
+      rarity: 'epic',
+      grade: 'GEM-MT 10',
+      acquiredAt: isoAt(now - hourMs),
+    }),
+    card({
+      cardId: 'unvalued',
+      name: 'Moltres',
+      insuredValue: null,
+      rarity: 'common',
+      grade: null,
+      acquiredAt: isoAt(now - 2 * hourMs),
+    }),
+  ];
+
+  it('includes both price boundaries and excludes cards without an insured value', () => {
+    const results = getVisibleCollectionCards(
+      cards,
+      { ...defaultCollectionFilters, priceRange: 'between' },
+      '',
+    );
+
+    expect(results.map(({ cardId }) => cardId)).toEqual(['recent', 'old']);
+  });
+
+  it.each([
+    ['oldest', ['unvalued', 'old', 'recent']],
+    ['highest_value', ['recent', 'old', 'unvalued']],
+    ['lowest_value', ['old', 'recent', 'unvalued']],
+    ['rarity', ['old', 'recent', 'unvalued']],
+    ['grade', ['old', 'recent', 'unvalued']],
+    ['name', ['old', 'unvalued', 'recent']],
+  ] as const)('sorts cards by %s', (sort, expected) => {
+    const results = getVisibleCollectionCards(
+      cards,
+      { ...defaultCollectionFilters, sort },
+      '',
+    );
+
+    expect(results.map(({ cardId }) => cardId)).toEqual(expected);
   });
 });
 

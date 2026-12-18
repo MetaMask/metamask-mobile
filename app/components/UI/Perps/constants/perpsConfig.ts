@@ -552,3 +552,11 @@ export const PERPS_LIVE_TRADES_CONFIG = {
   AvatarSize: 40,
   AnimationDurationMs: 250,
 } as const;
+
+/**
+ * Headroom on the Pay With deposit quote for market orders, as a fraction of
+ * the deposit the order needs. That deposit follows the mark price, and each
+ * new amount makes Pay fetch a new quote and drop the current one. The quote
+ * is kept while it covers the deposit and the order inputs are unchanged.
+ */
+export const PAY_WITH_TOKEN_QUOTE_BUFFER = 0.01;

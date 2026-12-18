@@ -1,9 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SvgUri } from 'react-native-svg';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { PackCategoryFilter } from '#app/features/Collectibles/components/PackCategoryFilter';
+import { PackCategoryFilter } from '#app/features/Collectibles/components/filters/PackCategoryFilter';
 
 jest.mock('react-native-svg', () => ({
   ...jest.requireActual('react-native-svg'),

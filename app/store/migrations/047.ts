@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import { isObject, hasProperty } from '@metamask/utils';
+import { isObject, hasProperty } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 import { AccountsControllerState } from '@metamask/accounts-controller';
 import { toChecksumHexAddress } from '@metamask/controller-utils';

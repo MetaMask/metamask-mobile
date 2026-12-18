@@ -3,6 +3,10 @@ import { AppThemeKey } from '../../util/theme/models';
 import { UserState } from './types';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
+import {
+  CLEAR_ONBOARDING,
+  type ClearOnboardingAction,
+} from '../../actions/onboarding';
 
 export * from './types';
 
@@ -33,6 +37,7 @@ export const userInitialState: UserState = {
   musdConversionAssetDetailCtasSeen: {},
   moneySplashSeen: false,
   vbaSplashSeen: false,
+  moneyAccountSrpBackupBannerDismissed: false,
   moneyEarnBannerDismissedTokens: {},
   tokenOverviewChartType: ChartType.Line,
   tokenOverviewChartInterval: DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
@@ -50,7 +55,7 @@ export const userInitialState: UserState = {
 /* eslint-disable @typescript-eslint/default-param-last */
 const userReducer = (
   state: UserState = userInitialState,
-  action: UserAction,
+  action: UserAction | ClearOnboardingAction,
 ): UserState => {
   switch (action.type) {
     case UserActionType.LOGIN:
@@ -192,6 +197,19 @@ const userReducer = (
       return {
         ...state,
         vbaSplashSeen: action.payload.seen,
+      };
+    case UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED:
+      return {
+        ...state,
+        moneyAccountSrpBackupBannerDismissed: action.payload.dismissed,
+      };
+    case CLEAR_ONBOARDING:
+      return {
+        ...state,
+        moneySplashSeen: userInitialState.moneySplashSeen,
+        vbaSplashSeen: userInitialState.vbaSplashSeen,
+        moneyAccountSrpBackupBannerDismissed:
+          userInitialState.moneyAccountSrpBackupBannerDismissed,
       };
     case UserActionType.SET_MONEY_EARN_BANNER_DISMISSED:
       return {

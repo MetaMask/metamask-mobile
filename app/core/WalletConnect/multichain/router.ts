@@ -1,4 +1,5 @@
 import type { CaipChainId } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import type {
   MultichainEngineCaller,
   RpcMethod,
