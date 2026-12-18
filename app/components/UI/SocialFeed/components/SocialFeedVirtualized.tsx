@@ -46,7 +46,10 @@ import { SOCIAL_FEED_REVEAL_BATCH_SIZE } from '../data/socialFeedRealtime';
 import { useSocialFeed } from '../data/useSocialFeed';
 import { useSocialLivePrices } from '../live/SocialLivePricesContext';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';
-import { useSocialFeedScreenView } from '../socialFeedTracking';
+import {
+  useSocialFeedScreenView,
+  useSocialFeedSessionAnalytics,
+} from '../socialFeedTracking';
 import type { SocialV1FeedPost } from '../types';
 import {
   buildSocialFeedListItems,
@@ -373,6 +376,17 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     [isLoading || awaitingResult, Boolean(error), posts.length > 0],
     isActive,
   );
+  const { recordScroll: recordFeedScroll } = useSocialFeedSessionAnalytics(
+    location,
+    analyticsSource,
+    {
+      enabled: analyticsEnabled !== false,
+      isActive: isFocused && (isActive ?? true),
+    },
+  );
+  const handleScrollBeginDrag = useCallback(() => {
+    recordFeedScroll();
+  }, [recordFeedScroll]);
 
   // The socket brings the post in, so this feed never polls for it. A feed
   // without a pending surface passes its posts through (Following pins none).
@@ -740,6 +754,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                   onScroll={scrollHandler}
                   scrollEventThrottle={16}
                   onMomentumScrollEnd={handleScrollSettled}
+                  onScrollBeginDrag={handleScrollBeginDrag}
                   onScrollEndDrag={handleScrollSettled}
                   onStartReached={
                     enabled && hasPreviousPage ? loadPrevious : undefined
