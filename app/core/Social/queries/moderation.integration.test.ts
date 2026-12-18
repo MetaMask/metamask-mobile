@@ -96,7 +96,7 @@ describe('Viewer moderation through Mobile React Query', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
     await changeSocialBlock(queryClient, { block: { profileId } });
-    stale.resolve(jsonResponse(empty));
+    stale.resolve(jsonResponse({ ...empty, cursor: 'stale' }));
     await oldRead;
     await waitFor(() =>
       expect(queryClient.getQueryState(options.queryKey)?.isInvalidated).toBe(
@@ -105,8 +105,10 @@ describe('Viewer moderation through Mobile React Query', () => {
     );
     const lagging = await queryClient.query(options);
 
-    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][0]).toEqual(
+      expect.stringMatching(/\/blocks\/profiles$/u),
+    );
     expect(blockedIds(lagging).has(profileId)).toBe(true);
     await queryClient.invalidateQueries({ queryKey: options.queryKey });
     expect(blockedIds(await queryClient.query(options)).has(profileId)).toBe(
@@ -142,7 +144,9 @@ describe('Viewer moderation through Mobile React Query', () => {
     expect(blockedIds(queryClient.getQueryData(queryKey))).toEqual(
       new Set(['second']),
     );
-    expect(queryClient.getQueryState(status)?.isInvalidated).toBe(true);
+    await waitFor(() =>
+      expect(queryClient.getQueryState(status)?.isInvalidated).toBe(true),
+    );
   });
 
   it('reconciles both lists, feeds and only the reported shared comment for this viewer', async () => {
@@ -263,11 +267,7 @@ describe('Viewer moderation through Mobile React Query', () => {
       const { queryClient, fetchMock, breadcrumb } = harness;
       fetchMock.mockResolvedValueOnce(jsonResponse({ ticketId: '42' }, 201));
 
-      const result = await submitSocialAppeal(
-        queryClient,
-        body,
-        new AbortController().signal,
-      );
+      const result = await submitSocialAppeal(queryClient, body);
 
       expect(result).toEqual({ ticketId: '42' });
       expect(fetchMock.mock.calls[0][1]).toMatchObject({
@@ -276,19 +276,7 @@ describe('Viewer moderation through Mobile React Query', () => {
         body: JSON.stringify(body),
       });
       expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
-      expect(breadcrumb.mock.calls).toEqual([
-        [
-          {
-            category: 'social_service',
-            data: {
-              operation: 'submitSocialAppeal',
-              durationMs: expect.any(Number),
-              outcome: 'success',
-              httpStatus: 201,
-            },
-          },
-        ],
-      ]);
+      expect(breadcrumb).not.toHaveBeenCalled();
     });
 
     it.each([400, 401, 429, 502, 504])(
@@ -297,11 +285,7 @@ describe('Viewer moderation through Mobile React Query', () => {
         const { queryClient, fetchMock } = harness;
         fetchMock.mockResolvedValueOnce(jsonResponse({}, status));
 
-        const result = submitSocialAppeal(
-          queryClient,
-          body,
-          new AbortController().signal,
-        );
+        const result = submitSocialAppeal(queryClient, body);
 
         await expect(result).rejects.toMatchObject({ httpStatus: status });
         expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -312,11 +296,7 @@ describe('Viewer moderation through Mobile React Query', () => {
       const { auth, fetchMock, queryClient } = harness;
       auth.getBearerToken.mockRejectedValueOnce(new Error('Unavailable'));
 
-      const result = submitSocialAppeal(
-        queryClient,
-        body,
-        new AbortController().signal,
-      );
+      const result = submitSocialAppeal(queryClient, body);
 
       await expect(result).rejects.toMatchObject({ kind: 'auth' });
       expect(fetchMock).not.toHaveBeenCalled();

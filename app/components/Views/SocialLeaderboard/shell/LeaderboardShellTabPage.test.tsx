@@ -308,16 +308,24 @@ describe('LeaderboardShellTabPage', () => {
       );
     });
 
-    it('skips reporting an HTTP failure already recorded by the client', async () => {
-      mockRefresh.mockRejectedValueOnce({
-        socialAttempt: true,
-        httpStatus: 503,
-      });
+    it('reports a final refresh failure once with its HTTP status', async () => {
+      mockRefresh.mockRejectedValueOnce({ httpStatus: 503 });
 
       await refresh();
 
       expect(mockRefresh).toHaveBeenCalledTimes(1);
-      expect(Logger.error).not.toHaveBeenCalled();
+      expect(Logger.error).toHaveBeenCalledTimes(1);
+      expect(Logger.error).toHaveBeenCalledWith(
+        new Error('Social operation failed'),
+        {
+          tags: {
+            feature: 'social',
+            operation: 'pull_to_refresh',
+            kind: 'http',
+            httpStatus: 503,
+          },
+        },
+      );
     });
   });
 

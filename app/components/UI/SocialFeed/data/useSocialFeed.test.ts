@@ -7,7 +7,6 @@ import {
 } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
-  sharedPostOptions,
   FEED_CAIP2_CHAINS,
   FEED_PAGE_LIMIT,
   socialFeedOptions,
@@ -123,17 +122,6 @@ describe('useSocialFeed', () => {
     mockUseSocialFeedRealtime.mockImplementation(
       jest.requireActual('./useSocialFeedRealtime').useSocialFeedRealtime,
     );
-  });
-
-  it('overwrites a cached shared post on a later HTTP 404', async () => {
-    const { client } = createWrapper();
-    const options = sharedPostOptions('comment-1');
-    client.setQueryData(options.queryKey, mockSpotFeedItem());
-    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({}, 404));
-
-    await client.fetchQuery({ ...options, staleTime: 0 });
-
-    expect(client.getQueryData(options.queryKey)).toBeNull();
   });
 
   it('stays idle for a null source', () => {

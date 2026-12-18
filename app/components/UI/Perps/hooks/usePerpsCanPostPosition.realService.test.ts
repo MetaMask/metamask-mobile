@@ -1,8 +1,9 @@
 import { createElement, type ReactNode } from 'react';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { cleanup, renderHook, waitFor } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import ReactQueryService from '#app/core/ReactQueryService';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
 import type { Json } from '@metamask/utils';
@@ -26,15 +27,10 @@ const perpsPosition = { symbol: 'ETH', size: '2.5' } as Position;
 
 const indexedEthLong = mockSocialOpenPosition();
 
-const mockQueryClient = new QueryClient();
-jest.mock('#app/core/ReactQueryService', () => ({
-  __esModule: true,
-  default: {
-    get queryClient() {
-      return mockQueryClient;
-    },
-  },
-}));
+const { queryClient } = ReactQueryService;
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
 
 jest.mock('#app/core/Engine', () => ({
   __esModule: true,
@@ -97,7 +93,7 @@ const buildState = (): RootState =>
     },
   }) as unknown as RootState;
 
-describe('usePerpsCanPostPosition with the Social HTTP client and React Query', () => {
+describe('usePerpsCanPostPosition with SocialDataService and React Query', () => {
   const mockFetch = jest.fn();
   const originalFetch = global.fetch;
   let openPositionReads = 0;
@@ -124,13 +120,13 @@ describe('usePerpsCanPostPosition with the Social HTTP client and React Query', 
   });
 
   afterEach(() => {
+    cleanup();
     clearSocialTestSession();
-    mockQueryClient.clear();
+    queryClient.clear();
     global.fetch = originalFetch;
   });
 
   it('shows Post to feed once the index catches up, without leaving the screen', async () => {
-    const queryClient = mockQueryClient;
     const state = buildState();
     jest.mocked(useSelector).mockImplementation((selector) => selector(state));
 

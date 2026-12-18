@@ -5,7 +5,8 @@ import {
   renderHook,
   waitFor,
 } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import ReactQueryService from '#app/core/ReactQueryService';
 import { leaderboardOptions } from '#app/core/Social';
 import {
   resetSocialSession,
@@ -21,7 +22,7 @@ import { useTopTraders } from './useTopTraders';
 
 // Isolate the ranking projection and first-request trace. Membership writes
 // are exercised with the real queries in TopTradersSection.view.test.tsx.
-const mockClient = new QueryClient();
+const { queryClient: mockClient } = ReactQueryService;
 const mockIsFollowing = jest.fn();
 const mockIsFollowReady = jest.fn();
 const mockToggle = jest.fn();
@@ -32,14 +33,9 @@ jest.mock('#app/core/Engine', () => ({
   __esModule: true,
   default: { context: {} },
 }));
-jest.mock('#app/core/ReactQueryService', () => ({
-  __esModule: true,
-  default: {
-    get queryClient() {
-      return mockClient;
-    },
-  },
-}));
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
 jest.mock('#app/hooks/useNetworkTier', () => ({
   useNetworkTier: () => mockNetwork,
 }));
@@ -206,7 +202,8 @@ describe('useTopTraders', () => {
     await result.current.refresh();
     expect(globalThis.fetch).not.toHaveBeenCalled();
     const params = { chains: ['base'], sort: 'pnl' as const, limit: 5 };
-    mockClient.setQueryData(leaderboardOptions(params).queryKey, page);
+    await mockClient.fetchQuery(leaderboardOptions(params));
+    jest.mocked(globalThis.fetch).mockClear();
 
     rerender({ ...params, enabled: true });
 
@@ -250,17 +247,17 @@ describe('useTopTraders', () => {
   it.each([401, 403, 404, 410, 429])(
     'reconciles retained rows after a %i refresh failure',
     async (status) => {
-      mockClient.setQueryData(leaderboardOptions().queryKey, page);
+      const { result } = renderHook(() => useTopTraders(), { wrapper });
+      await waitFor(() => expect(result.current.traders).toHaveLength(2));
       jest
         .mocked(globalThis.fetch)
         .mockResolvedValueOnce(jsonResponse({}, status));
-      const { result } = renderHook(() => useTopTraders(), { wrapper });
 
       await act(async () => result.current.refresh());
 
       await waitFor(() => expect(result.current.error).not.toBeNull());
       expect(result.current.traders).toHaveLength(status === 429 ? 2 : 0);
-      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
     },
   );
 

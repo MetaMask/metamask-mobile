@@ -1,11 +1,8 @@
 import { infiniteQueryOptions, type InfiniteData } from '@tanstack/react-query';
-import type { LargestPositionsResponse } from '../client/endpoints';
-import { SocialApiError } from '../client/SocialApiError';
-import { socialScopeKey, getSocialScope, isSocialReady } from '../session';
-import { socialApiClient } from '../client/instance';
+import type { LargestPositionsResponse } from '../types';
+import { socialScopeKey, getSocialScope } from '../session';
 import { cachePolicy } from './cachePolicy';
 import { markerPrefix } from './rankings';
-import { requestOptions, socialRequestPolicy } from './requestPolicy';
 
 function rankingPagination(cap: number) {
   return {
@@ -43,17 +40,15 @@ export function tokenHoldersOptions(assetId: string, scope = getSocialScope()) {
       'infinite',
     ] as const,
     ...cachePolicy.holders,
-    ...socialRequestPolicy,
+    retry: false,
     ...rankingPagination(cachePolicy.holders.maxPages),
-    queryFn: async ({ pageParam, signal }) => {
-      const anonymous = scope.profileId === null;
-      if (scope !== getSocialScope() || (!anonymous && !isSocialReady())) {
-        throw new SocialApiError('auth', false, Date.now());
-      }
+    queryFn: async ({ pageParam }) => {
+      const { default: Engine } = await import('#app/core/Engine');
       // Even a best-effort token lookup can sign a passive viewer in.
-      return socialApiClient.fetchTokenHoldersPage(
-        { assetId, page: pageParam, anonymous },
-        requestOptions(signal),
+      return Engine.controllerMessenger.call(
+        'SocialDataService:fetchTokenHoldersPage',
+        scope,
+        { assetId, page: pageParam, anonymous: scope.profileId === null },
       );
     },
   });
@@ -68,15 +63,14 @@ export function followingTokenPositionsOptions(
   return infiniteQueryOptions({
     queryKey: [...markerPrefix(scope), assetId, 'infinite'] as const,
     ...cachePolicy.markers,
-    ...socialRequestPolicy,
+    retry: false,
     ...rankingPagination(cap),
-    queryFn: async ({ pageParam, signal }) => {
-      if (scope !== getSocialScope() || !isSocialReady()) {
-        throw new SocialApiError('auth', false, Date.now());
-      }
-      return socialApiClient.fetchFollowingTokenPositions(
+    queryFn: async ({ pageParam }) => {
+      const { default: Engine } = await import('#app/core/Engine');
+      return Engine.controllerMessenger.call(
+        'SocialDataService:fetchFollowingTokenPositions',
+        scope,
         { assetId, page: pageParam },
-        requestOptions(signal),
       );
     },
   });

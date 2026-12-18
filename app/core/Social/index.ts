@@ -16,9 +16,8 @@ export { getSocialProfileId } from './session/getSocialProfileId';
 export {
   extractSocialHttpStatus,
   isSocialCancellation,
-  isSocialTimeout,
   isTraderDataUnavailable,
-} from './client/SocialApiError';
+} from './errors';
 export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
 export type { SocialFailureContext } from './telemetry/requests';
 
@@ -27,7 +26,7 @@ export type {
   FetchLeaderboardOptions,
   ProfileSummary,
   TraderProfileResponse,
-} from './client/types/profiles';
+} from './types/profiles';
 export {
   buildVerifiedAddressMatcher,
   partitionVerifiedRows,
@@ -53,12 +52,9 @@ export type {
 export {
   DEVELOPER_POSITION_FLAG,
   INSIDER_POSITION_FLAG,
-} from './client/types/positions';
-export type { Position, Trade, TradeAction } from './client/types/positions';
-export type {
-  LargestPositionsResponse,
-  OpenPositionPnl,
-} from './client/endpoints/positions';
+} from './types/positions';
+export type { Position, Trade, TradeAction } from './types/positions';
+export type { LargestPositionsResponse, OpenPositionPnl } from './types';
 export { resolvePositionAuthorProfileId } from './domain/positionOwnership';
 export {
   openPositionForAssetOptions,
@@ -77,18 +73,14 @@ export {
 export type {
   QuoteTokensResponse,
   SupportedNetworksResponse,
-} from './client/types/reference';
+} from './types/reference';
 export {
   quoteTokensOptions,
   supportedNetworksOptions,
 } from './queries/rankings';
 
 // Feed
-export type {
-  FeedActorSummary,
-  FeedItem,
-  FeedResponse,
-} from './client/types/feed';
+export type { FeedActorSummary, FeedItem, FeedResponse } from './types/feed';
 export {
   FEED_CAIP2_CHAINS,
   FEED_PAGE_LIMIT,
@@ -133,10 +125,7 @@ export type { PendingRealtimeEvent } from './queries/socialFeedRealtime';
 export { observeRealtimeFeed } from './queries/socialFeedRealtimeObserver';
 
 // Following
-export type {
-  FollowersResponse,
-  FollowingResponse,
-} from './client/types/following';
+export type { FollowersResponse, FollowingResponse } from './types/following';
 export {
   followMutationKey,
   followMutationOptions,
@@ -155,12 +144,12 @@ export type {
   SwapCommentResponse,
   TradeInFlight,
   TranslateCommentOptions,
-} from './client/types/comments';
+} from './types/comments';
 export type {
   AuthorComment,
   CommentReaction,
   CommentTranslation,
-} from './client/types/engagement';
+} from './types/engagement';
 export {
   createSwapComment,
   isCommentSubmissionUnconfirmed,
@@ -174,7 +163,7 @@ export {
 } from './queries/engagement';
 
 // Moderation
-export type { BlockOptions } from './client/types/moderation';
+export type { BlockOptions } from './types/moderation';
 export {
   SOCIAL_APPEAL_DESCRIPTION_MAX_LENGTH,
   SOCIAL_APPEAL_EMAIL_MAX_LENGTH,
@@ -190,9 +179,9 @@ export type { CopyTradeOrigin } from './domain/copyTradeIntent';
 export { postCopyTradeIntent } from './queries/copyTradeIntent';
 
 // Sharing
-export type { SocialOgImageRequest } from './client/endpoints/ogImages';
+export type { SocialOgImageRequest } from './types/ogImages';
 export { createSocialOgImage } from './queries/sharing';
 
 // GIFs
-export type { GifPageResponse } from './client/types/gifs';
+export type { GifPageResponse } from './types/gifs';
 export { gifPagesOptions, klipyGifPagesOptions } from './queries/gifs';

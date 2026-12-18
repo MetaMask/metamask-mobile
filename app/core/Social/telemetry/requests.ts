@@ -1,23 +1,5 @@
 import { addBreadcrumb } from '@sentry/react-native';
 import Logger from '#app/util/Logger';
-import type { SocialAttempt } from '../client/SocialApiClient';
-
-export function reportSocialAttempt({
-  operation,
-  durationMs,
-  outcome,
-  httpStatus,
-}: SocialAttempt): void {
-  addBreadcrumb({
-    category: 'social_service',
-    data: {
-      operation,
-      durationMs,
-      outcome,
-      ...(httpStatus !== undefined && { httpStatus }),
-    },
-  });
-}
 
 type SocialEndpoint =
   | 'feed'
@@ -44,6 +26,7 @@ const operations = new Set<string>([
 
 const failureKinds = [
   'http',
+  'encode',
   'decode',
   'auth',
   'transport',
@@ -107,16 +90,6 @@ export function reportSocialFailure(
   context: SocialFailureContext,
   options?: { breadcrumb?: boolean },
 ): void {
-  // The client already recorded this attempt, including tagged HttpErrors.
-  if (
-    error &&
-    typeof error === 'object' &&
-    'socialAttempt' in error &&
-    error.socialAttempt === true
-  ) {
-    return;
-  }
-
   const fields = failureFields(context.operation, error, context.durationMs);
   Logger.error(new Error('Social operation failed'), {
     tags: { feature: 'social', ...fields },

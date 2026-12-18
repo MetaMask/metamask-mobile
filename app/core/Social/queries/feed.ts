@@ -4,13 +4,9 @@ import {
   type InfiniteData,
   type QueryFunctionContext,
 } from '@tanstack/react-query';
-import {
-  SocialApiError,
-  isTraderDataUnavailable,
-} from '../client/SocialApiError';
-import type { FeedResponse } from '../client/types';
-import { socialScopeKey, getSocialScope, isSocialReady } from '../session';
-import { socialApiClient } from '../client/instance';
+import { SocialApiError, isTraderDataUnavailable } from '../errors';
+import type { FeedResponse } from '../types';
+import { socialScopeKey, getSocialScope, type SocialScope } from '../session';
 import { cachePolicy } from './cachePolicy';
 import { FEED_PAGE_LIMIT } from './feedConstants';
 import {
@@ -18,11 +14,6 @@ import {
   getSocialFeedPreviousPageParam,
   reconcileFeedWindow,
 } from './feedPagination';
-import {
-  requestOptions,
-  socialRead,
-  socialRequestPolicy,
-} from './requestPolicy';
 import type { SocialFeedRequest } from './socialFeedSource';
 
 export * from './feedConstants';
@@ -69,21 +60,21 @@ export const sharedPostOptions = (
   queryOptions({
     queryKey: [...socialScopeKey(scope), 'sharedPost', { commentId }] as const,
     ...cachePolicy.sharedPost,
-    ...socialRead(async (options) => {
-      if (!isSocialReady() || getSocialScope() !== scope) {
-        throw new SocialApiError('auth', false, options.deadline ?? Date.now());
-      }
+    retry: false,
+    queryFn: async () => {
+      const { default: Engine } = await import('#app/core/Engine');
       try {
-        return await socialApiClient.fetchFeedItemByCommentId(
+        return await Engine.controllerMessenger.call(
+          'SocialDataService:fetchFeedItemByCommentId',
+          scope,
           { commentId },
-          options,
         );
       } catch (error) {
         // Replace a previously cached post, including on later offline visits.
         if (isTraderDataUnavailable(error)) return null;
         throw error;
       }
-    }),
+    },
   });
 
 /** Pagination and local engagement changes must not replay an old window
@@ -94,33 +85,36 @@ type FeedData = InfiniteData<Page, string | undefined>;
 type FeedContext = QueryFunctionContext<readonly unknown[], string | undefined>;
 
 async function readPage(
+  scope: SocialScope,
   request: SocialFeedRequest,
   limit: number,
   cursor: string | undefined,
   backward: boolean,
-  signal: AbortSignal,
 ): Promise<FeedResponse> {
+  const { default: Engine } = await import('#app/core/Engine');
   const paging = !cursor
     ? { limit }
     : backward
       ? { limit, newerThan: cursor }
       : { limit, olderThan: cursor };
-  const options = requestOptions(signal);
   switch (request.action) {
     case 'fetchFeed':
-      return socialApiClient.fetchFeed(
+      return Engine.controllerMessenger.call(
+        'SocialDataService:fetchFeed',
+        scope,
         { ...request.options, ...paging },
-        options,
       );
     case 'fetchTraderFeed':
-      return socialApiClient.fetchTraderFeed(
+      return Engine.controllerMessenger.call(
+        'SocialDataService:fetchTraderFeed',
+        scope,
         { ...request.options, ...paging },
-        options,
       );
     case 'fetchTokenFeed':
-      return socialApiClient.fetchTokenFeed(
+      return Engine.controllerMessenger.call(
+        'SocialDataService:fetchTokenFeed',
+        scope,
         { ...request.options, ...paging },
-        options,
       );
     default:
       return request satisfies never;
@@ -143,7 +137,7 @@ export function socialFeedOptions(
   return {
     queryKey,
     ...policy,
-    ...socialRequestPolicy,
+    retry: false as const,
     pages: 1,
     // Only virtualized global feeds support scrolling back into evicted pages.
     ...(windowed
@@ -159,8 +153,8 @@ export function socialFeedOptions(
       pageParam,
       direction,
     }: FeedContext): Promise<Page> => {
-      if (!request || !isSocialReady() || scope !== getSocialScope()) {
-        throw new SocialApiError('auth', false, Date.now());
+      if (!request) {
+        throw new SocialApiError('cancellation', false);
       }
       const old = client.getQueryData<FeedData>(queryKey);
       const backward = direction === 'backward';
@@ -169,11 +163,11 @@ export function socialFeedOptions(
         (pageParam === undefined || pageParam === old?.pageParams[0]);
       try {
         const page = await readPage(
+          scope,
           request,
           limit,
           head ? undefined : pageParam,
           backward,
-          signal,
         );
         return head
           ? {

@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/no-deprecated */
+import { hashKey, partialMatchKey } from '@tanstack/react-query';
 import Routes from '../../../../../constants/navigation/Routes';
 import NavigationService from '../../../../NavigationService';
 import ReactQueryService from '../../../../ReactQueryService';
 import {
-  getSocialScope,
+  paginatedTraderPositionsOptions,
   positionByIdOptions,
+  traderPositionsOptions,
   traderProfileOptions,
 } from '#app/core/Social';
 import {
@@ -192,6 +194,9 @@ describe('handleSocialTraderPositionUrl', () => {
 
   describe('shared position link on Social V1', () => {
     const position = { positionId: 'position-1', tokenSymbol: 'PEPE' };
+    const isPositionRead = (queryKey: unknown[]) =>
+      hashKey(queryKey) ===
+      hashKey(positionByIdOptions(position.positionId).queryKey);
     const profileResponse = {
       profile: {
         profileId: 'trader-1',
@@ -211,7 +216,7 @@ describe('handleSocialTraderPositionUrl', () => {
       positionError?: Error;
     } = {}) => {
       mockQuery.mockImplementation(({ queryKey }: { queryKey: unknown[] }) => {
-        if (queryKey[3] === 'position') {
+        if (isPositionRead(queryKey)) {
           return positionError
             ? Promise.reject(positionError)
             : Promise.resolve(positionResult);
@@ -270,7 +275,7 @@ describe('handleSocialTraderPositionUrl', () => {
 
     it('opens the sheet with a fallback author when the profile lookup fails', async () => {
       mockQuery.mockImplementation(({ queryKey }: { queryKey: unknown[] }) =>
-        queryKey[3] === 'position'
+        isPositionRead(queryKey)
           ? Promise.resolve(position)
           : Promise.reject(new Error('profile failure')),
       );
@@ -305,12 +310,12 @@ describe('handleSocialTraderPositionUrl', () => {
         const ownedPosition = { ...position, profileId: ownerProfileId };
         mockQuery.mockImplementation(
           ({ queryKey }: { queryKey: unknown[] }) => {
-            if (queryKey[3] === 'position') {
+            if (isPositionRead(queryKey)) {
               return Promise.resolve(ownedPosition);
             }
-            const { addressOrId } = queryKey[4] as { addressOrId: string };
+            const ownerKey = traderProfileOptions('owner-1').queryKey;
             return Promise.resolve(
-              addressOrId === 'owner-1'
+              hashKey(queryKey) === hashKey(ownerKey)
                 ? ownerProfileResponse
                 : profileResponse,
             );
@@ -464,27 +469,20 @@ describe('handleSocialTraderPositionUrl', () => {
       actionPath: '?positionId=position-1&traderId=trader-1',
     });
 
-    expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
-    expect(mockInvalidateQueries).toHaveBeenNthCalledWith(1, {
-      queryKey: [
-        'social',
-        getSocialScope().generation,
-        getSocialScope().profileId,
-        'openPositions',
-        { addressOrId: 'trader-1' },
-      ],
-      refetchType: 'none',
-    });
-    expect(mockInvalidateQueries).toHaveBeenNthCalledWith(2, {
-      queryKey: [
-        'social',
-        getSocialScope().generation,
-        getSocialScope().profileId,
-        'closedPositions',
-        { addressOrId: 'trader-1' },
-      ],
-      refetchType: 'none',
-    });
+    for (const status of ['open', 'closed'] as const) {
+      for (const { queryKey } of [
+        traderPositionsOptions(status, 'trader-1'),
+        paginatedTraderPositionsOptions(status, 'trader-1'),
+      ]) {
+        expect(
+          mockInvalidateQueries.mock.calls.some(
+            ([filters]) =>
+              filters.refetchType === 'none' &&
+              partialMatchKey(queryKey, filters.queryKey),
+          ),
+        ).toBe(true);
+      }
+    }
 
     const firstInvalidationOrder =
       mockInvalidateQueries.mock.invocationCallOrder[0];

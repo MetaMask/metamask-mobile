@@ -1,4 +1,4 @@
-import { INSIDER_POSITION_FLAG } from '../client/types';
+import { INSIDER_POSITION_FLAG } from '../types';
 import {
   createClosedPositionsResponse,
   createCopyTradeIntentResponse,

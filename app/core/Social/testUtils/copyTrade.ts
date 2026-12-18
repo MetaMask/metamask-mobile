@@ -1,4 +1,4 @@
-import type { CopyTradeIntentResponse } from '../client/types';
+import type { CopyTradeIntentResponse } from '../types';
 import { createAuthorComment } from './positions';
 import { createProfileSummary } from './profiles';
 

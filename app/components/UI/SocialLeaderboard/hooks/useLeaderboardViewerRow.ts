@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getSocialScope,
   isSocialReady,
@@ -53,6 +53,7 @@ export const useLeaderboardViewerRow = (
   scope: LeaderboardViewerScope,
 ): UseLeaderboardViewerRowResult => {
   const { profile } = useMyProfile();
+  const client = useQueryClient();
   const viewer = useSocialScope();
   const ready = useSocialReady();
 
@@ -83,11 +84,7 @@ export const useLeaderboardViewerRow = (
   const shouldFetchProfile = Boolean(
     enabled && ready && profile?.profileId && !matchedViewer,
   );
-  const {
-    data: liveProfile,
-    error: liveProfileError,
-    refetch: refetchViewerProfile,
-  } = useQuery({
+  const { data: liveProfile, error: liveProfileError } = useQuery({
     ...traderProfileOptions(profile?.profileId ?? '', viewer),
     enabled: shouldFetchProfile,
     refetchOnWindowFocus: false,
@@ -97,13 +94,17 @@ export const useLeaderboardViewerRow = (
   const refreshViewerProfile = useCallback(async () => {
     if (
       !shouldFetchProfile ||
+      !profile?.profileId ||
       !isSocialReady() ||
       viewer !== getSocialScope()
     ) {
       return;
     }
-    await refetchViewerProfile();
-  }, [refetchViewerProfile, shouldFetchProfile, viewer]);
+    await client.invalidateQueries({
+      queryKey: traderProfileOptions(profile.profileId, viewer).queryKey,
+      exact: true,
+    });
+  }, [client, profile?.profileId, shouldFetchProfile, viewer]);
 
   const viewerRow = useMemo((): LeaderboardViewerRow | null => {
     if (!enabled || !profile) {

@@ -14,6 +14,7 @@ export function clearSocialTestSession(): void {
  */
 export async function setupSocialTestSession(
   profileId = 'social-test-viewer',
+  { installService = true } = {},
 ): Promise<void> {
   clearSocialTestSession();
   const [{ default: Engine }, { startSocialSession, resetSocialSession }] =
@@ -53,11 +54,19 @@ export async function setupSocialTestSession(
       controllerMessenger,
     ),
   });
+  let destroyService: (() => void) | undefined;
   restore = (): void => {
     resetSocialSession();
+    destroyService?.();
     Object.assign(Engine, { context, controllerMessenger });
   };
   try {
+    if (installService) {
+      const { installSocialTestService } = await import(
+        './installSocialTestService'
+      );
+      destroyService = installSocialTestService();
+    }
     await startSocialSession();
   } catch (error) {
     clearSocialTestSession();

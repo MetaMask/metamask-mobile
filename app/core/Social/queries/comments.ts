@@ -3,22 +3,13 @@ import {
   skipToken,
   type QueryClient,
 } from '@tanstack/react-query';
-import { SocialApiError, SocialHttpError } from '../client/SocialApiError';
-import type {
-  CreateSwapCommentOptions,
-  SwapCommentResponse,
-} from '../client/types';
-import {
-  getSocialScope,
-  isSocialReady,
-  onSocialSessionReset,
-  socialScopeKey,
-} from '../session';
-import { socialApiClient } from '../client/instance';
+import { SocialApiError, SocialHttpError } from '../errors';
+import type { CreateSwapCommentOptions, SwapCommentResponse } from '../types';
+import { getSocialScope, isSocialReady, socialScopeKey } from '../session';
 import { cachePolicy } from './cachePolicy';
 import { feedPrefix } from './feed';
 import { invalidateModerationStatus } from './moderation';
-import { requestOptions, socialWritePolicy } from './requestPolicy';
+import { socialWritePolicy } from './socialQuery';
 
 /** Only local writes populate this cache. The feed owns the rendered card type. */
 export const pendingPostsOptions = <TCard>(scope = getSocialScope()) =>
@@ -40,24 +31,22 @@ export async function createSwapComment(
   body: CreateSwapCommentOptions,
   scope = getSocialScope(),
 ): Promise<SwapCommentResponse> {
-  const controller = new AbortController();
-  const release = onSocialSessionReset(() => controller.abort());
   const cache = client.getMutationCache();
   const mutation = cache.build(client, {
     ...socialWritePolicy,
     mutationKey: [...socialScopeKey(scope), 'createSwapComment'],
     mutationFn: async () => {
+      const { default: Engine } = await import('#app/core/Engine');
       if (!isSocialReady() || getSocialScope() !== scope) {
-        throw new SocialApiError('auth', false, Date.now());
+        throw new SocialApiError('auth', false);
       }
-      const options = requestOptions(controller.signal);
-      const comment = await socialApiClient.createSwapComment(body, options);
+      const comment = await Engine.controllerMessenger.call(
+        'SocialDataService:createSwapComment',
+        scope,
+        body,
+      );
       if (typeof comment?.uid !== 'string' || !comment.uid.trim()) {
-        throw new SocialApiError(
-          'decode',
-          true,
-          options.deadline ?? Date.now(),
-        );
+        throw new SocialApiError('decode', true);
       }
       return comment;
     },
@@ -65,7 +54,7 @@ export async function createSwapComment(
   try {
     const comment = await mutation.execute(undefined);
     if (scope !== getSocialScope()) {
-      throw new SocialApiError('cancellation', true, Date.now());
+      throw new SocialApiError('cancellation', true);
     }
     // All global, wallet/profile and token variants (including aliases).
     // A cold GET already in flight can otherwise settle after the write.
@@ -84,7 +73,6 @@ export async function createSwapComment(
     }
     throw error;
   } finally {
-    release();
     mutation.destroy();
     cache.remove(mutation);
   }

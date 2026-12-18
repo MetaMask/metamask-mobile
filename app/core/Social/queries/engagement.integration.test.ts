@@ -167,10 +167,12 @@ describe('Social comment engagement', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     write.resolve(jsonResponse(saved));
     await pending;
+    expect(queryClient.getQueryState(options.queryKey)?.fetchStatus).toBe(
+      'idle',
+    );
     stale.resolve(jsonResponse(post));
     await refresh;
 
-    expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(true);
     expect(
       queryClient.getQueryData(options.queryKey)?.authorComment?.engagement,
     ).toMatchObject(saved);
@@ -229,7 +231,9 @@ describe('Social comment engagement', () => {
     expect(rows?.[1].authorComment?.engagement).toMatchObject(accepted);
     expect(queryClient.getQueryState(key)?.dataUpdatedAt).toBe(42);
     expect(queryClient.getQueryData(shared)).toBe(refreshed);
-    expect(queryClient.getQueryState(status)?.isInvalidated).toBe(true);
+    await waitFor(() =>
+      expect(queryClient.getQueryState(status)?.isInvalidated).toBe(true),
+    );
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
